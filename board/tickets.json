@@ -23443,7 +23443,7 @@
     {
       "id": 5044,
       "title": "D3782: house rule for theorems with many conclusions: ∧ up to three, Prop record beyond when callers use parts separately; confirm how stitchwort search and auto.rs fact-splitting treat a record conclusion/hypothesis vs ∧, count std's long conjunctions, draft the proving-guide rule and the follow-up tickets (teach search/auto record fields; convert Stream.findRepeatSome to Stream.FoundRepeat first)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
