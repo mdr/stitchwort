@@ -15,6 +15,7 @@ mod guide;
 mod indexed_families;
 mod kernel_dump;
 mod lambda_shadow;
+mod lint_fix;
 mod no_effect;
 mod opcode_census;
 mod open_goals;

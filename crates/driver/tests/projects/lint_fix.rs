@@ -1,0 +1,371 @@
+//! `stitchwort lint --fix`'s engine (docs/proposals/lint.md §3): each
+//! class's trial keeps exactly the hashes it promises, a fix its trial
+//! refuses is left out and reported, `--fix=NAME` applies only that lint,
+//! and an excluded file is never touched.
+//!
+//! The lints so far are all of the same-term class, so the other classes
+//! are tried with fixes this file finds itself ([`lint_fix::fix_with`]),
+//! each a textual rewrite with the class a lint of that kind would have.
+
+use std::collections::BTreeMap;
+
+use stitchwort_driver::declhash::DeclHash;
+use stitchwort_driver::driver::{Session, with_stack};
+use stitchwort_driver::fixes;
+use stitchwort_driver::lint_fix::{self, Candidate, Report, Selection};
+use stitchwort_driver::live::{LiveProject, Progress};
+use stitchwort_elab::lint::{FixClass, Level};
+
+const STACK: usize = 16 * 1024 * 1024;
+
+fn project(files: &[(&str, &str)], config: &str) -> LiveProject {
+    let mut session = Session::navigable_for_stack(STACK);
+    session.use_test_std_cache();
+    let files: BTreeMap<String, String> = files
+        .iter()
+        .map(|(p, t)| (p.to_string(), t.to_string()))
+        .collect();
+    let mut live = LiveProject::new(session, "fixes", Some(config.to_string()), files);
+    while let Progress::Checked { .. } = live.step().expect("not cancelled") {}
+    live
+}
+
+fn run<T: Send>(f: impl FnOnce() -> T + Send) -> T {
+    with_stack(STACK, f)
+}
+
+fn hashes(live: &LiveProject) -> BTreeMap<String, DeclHash> {
+    (live.declaration_hashes().into_iter())
+        .map(|d| (d.name.clone(), d))
+        .collect()
+}
+
+/// The names whose content hash differs between `before` and `after`.
+fn moved(before: &BTreeMap<String, DeclHash>, after: &BTreeMap<String, DeclHash>) -> Vec<String> {
+    assert_eq!(
+        before.keys().collect::<Vec<_>>(),
+        after.keys().collect::<Vec<_>>()
+    );
+    (before.iter())
+        .filter(|(name, d)| after[*name].hash != d.hash)
+        .map(|(name, _)| name.clone())
+        .collect()
+}
+
+/// A finder of one textual rewrite, `from` to `to` wherever `from` is in
+/// the file `path`, as the lint `lint` of class `class`.
+fn rewrite(
+    lint: &'static str,
+    class: FixClass,
+    path: &'static str,
+    from: &'static str,
+    to: &'static str,
+) -> impl Fn(&LiveProject) -> Vec<Candidate> {
+    move |live: &LiveProject| {
+        let Some(text) = live.text(path) else {
+            return Vec::new();
+        };
+        (text.match_indices(from))
+            .map(|(start, _)| {
+                let line = text[..start].matches('\n').count() as u32;
+                let column = (start - text[..start].rfind('\n').map_or(0, |i| i + 1)) as u32;
+                Candidate {
+                    lint,
+                    class,
+                    level: Level::Warning,
+                    path: path.to_string(),
+                    edits: vec![fixes::Edit {
+                        range: [line, column, line, column + from.len() as u32],
+                        new_text: to.to_string(),
+                    }],
+                }
+            })
+            .collect()
+    }
+}
+
+fn applied(report: &Report) -> Vec<(&str, Option<&str>)> {
+    (report.applied.iter())
+        .map(|f| (f.lint, f.declaration.as_deref()))
+        .collect()
+}
+
+const CONFIG: &str = "sources: [src]\n";
+
+const LAMBDAS: &str = "\
+namespace Fixes
+
+import Std (List, Nat, Bool)
+
+type Op = | Add | Multiply
+
+def costs (operators: List Op): List Nat := operators.map (op =>
+  match op with
+    | Add => 1
+    | Multiply => 2)
+
+def adds (operators: List Op): List Op := operators.filter (op =>
+  match op with
+    | Add => True
+    | _ => False)
+
+def total (operators: List Op): Nat := (costs operators).sum
+";
+
+#[test]
+fn a_same_term_fix_keeps_every_hash() {
+    run(|| {
+        // A declaration no fix touches keeps its layout, unformatted.
+        let untidy = "def untidy:  Nat :=   1\n";
+        let source = format!("{LAMBDAS}\n{untidy}");
+        let mut live = project(&[("src/fixes.sw", &source)], CONFIG);
+        let before = hashes(&live);
+        let report = lint_fix::fix(&mut live, Selection::Unasked, &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(
+            applied(&report),
+            [("match-lambda", Some("costs")), ("matches", Some("adds"))]
+        );
+        let text = &report.after["src/fixes.sw"];
+        assert!(
+            text.contains("operators.map (match\n  | Add => 1\n"),
+            "{text}"
+        );
+        assert!(text.contains("operators.filter (matches | Add)"), "{text}");
+        assert!(text.ends_with(untidy), "{text}");
+        assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+    })
+}
+
+#[test]
+fn fix_named_applies_only_that_lint() {
+    run(|| {
+        let mut live = project(&[("src/fixes.sw", LAMBDAS)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("matches"), &|_| true).expect("fixed");
+        assert_eq!(applied(&report), [("matches", Some("adds"))]);
+        let text = &report.after["src/fixes.sw"];
+        assert!(text.contains("operators.map (op =>"), "{text}");
+    })
+}
+
+#[test]
+fn an_excluded_file_is_left_alone() {
+    run(|| {
+        let other = LAMBDAS.replace("namespace Fixes", "namespace Fixes.Other");
+        let config = "sources: [src]\nlint:\n  exclude: [src/other.sw]\n";
+        let mut live = project(
+            &[("src/fixes.sw", LAMBDAS), ("src/other.sw", &other)],
+            config,
+        );
+        let report = lint_fix::fix(&mut live, Selection::Unasked, &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(report.after.keys().collect::<Vec<_>>(), ["src/fixes.sw"]);
+        assert_eq!(live.text("src/other.sw"), Some(other.as_str()));
+        // A fix found there by other means is still never tried.
+        let find = rewrite(
+            "matches",
+            FixClass::SameTerm,
+            "src/other.sw",
+            "(costs operators).sum",
+            "(costs operators).sum + 0",
+        );
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(
+            report.applied.is_empty() && report.after.is_empty(),
+            "{report:?}"
+        );
+    })
+}
+
+const NUMBERS: &str = "\
+namespace Numbers
+
+import Std (Nat, Eq)
+
+def limit: Nat := 1 + 1
+
+def double: Nat := limit * 2
+
+def other: Nat := 7
+
+theorem doubleIsFour: double = 4 := byComputing
+
+theorem otherIsSeven: other = 7 := byComputing
+";
+
+#[test]
+fn a_same_statement_fix_moves_only_the_reproved_theorem() {
+    run(|| {
+        let flipped = "Eq.flipped (byComputing: 7 = other)";
+        let source = NUMBERS.replace(
+            "other = 7 := byComputing",
+            &format!("other = 7 := {flipped}"),
+        );
+        let mut live = project(&[("src/numbers.sw", &source)], CONFIG);
+        let before = hashes(&live);
+        let find = rewrite(
+            "test-proof",
+            FixClass::SameStatement,
+            "src/numbers.sw",
+            "Eq.flipped (byComputing: 7 = other)",
+            "byComputing",
+        );
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [("test-proof", Some("otherIsSeven"))]);
+        let after = hashes(&live);
+        assert_eq!(moved(&before, &after), ["Numbers.otherIsSeven"]);
+        let name = "Numbers.otherIsSeven";
+        assert_eq!(before[name].type_hash, after[name].type_hash);
+    })
+}
+
+#[test]
+fn a_convertible_fix_moves_only_the_edited_and_what_mentions_them() {
+    run(|| {
+        let mut live = project(&[("src/numbers.sw", NUMBERS)], CONFIG);
+        let before = hashes(&live);
+        let find = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/numbers.sw",
+            "1 + 1",
+            "2",
+        );
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [("test-convertible", Some("limit"))]);
+        let after = hashes(&live);
+        assert_eq!(
+            moved(&before, &after),
+            ["Numbers.double", "Numbers.doubleIsFour", "Numbers.limit"]
+        );
+        for name in ["Numbers.limit", "Numbers.double"] {
+            assert_eq!(before[name].type_hash, after[name].type_hash, "{name}");
+        }
+        // The fixed file is a golden both formatters keep as it is: the
+        // Rust formatter's golden test, and `task fmt:twin` for the
+        // self-hosted one (whose slices take this file).
+        let golden = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../fmt/tests/it/golden/lint-fix-convertible.after.sw"
+        ))
+        .expect("the golden file");
+        let golden: String = (golden.split_inclusive('\n'))
+            .skip_while(|line| line.starts_with("--"))
+            .collect();
+        assert_eq!(report.after["src/numbers.sw"], golden);
+    })
+}
+
+#[test]
+fn a_fix_its_trial_refuses_is_left_out_and_reported() {
+    run(|| {
+        // Not convertible: without a theorem about it, the trial finds
+        // `limit`'s meaning changed; with one, the theorem fails, and the
+        // only fix tried is blamed.
+        let unproved = NUMBERS.replace("theorem doubleIsFour: double = 4 := byComputing\n", "");
+        for (source, reason) in [
+            (
+                unproved.as_str(),
+                "its new term isn't convertible with the old",
+            ),
+            (
+                NUMBERS,
+                "fixing the convertible lints would cause an error in `doubleIsFour` \
+                 (src/numbers.sw, line 11): `byComputing` can't prove this",
+            ),
+        ] {
+            let mut live = project(&[("src/numbers.sw", source)], CONFIG);
+            let before = hashes(&live);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/numbers.sw",
+                "1 + 1",
+                "3",
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            assert!(report.clean(), "{report:?}");
+            assert!(
+                report.applied.is_empty() && report.after.is_empty(),
+                "{report:?}"
+            );
+            let refused: Vec<_> = (report.refused.iter())
+                .map(|f| (f.lint, f.declaration.as_deref(), f.reason.as_str()))
+                .collect();
+            assert_eq!(refused, [("test-convertible", Some("limit"), reason)]);
+            assert_eq!(live.text("src/numbers.sw"), Some(source));
+            assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+        }
+    })
+}
+
+#[test]
+fn a_proved_equal_fix_is_applied_only_when_its_lint_is_named() {
+    run(|| {
+        let mut live = project(&[("src/numbers.sw", NUMBERS)], CONFIG);
+        // `double` is `limit * 2` by a theorem about `*`, not by the
+        // definition of `double`; as a proved-equal fix, the trial asks
+        // only that nothing new is reported. A broken proof would be:
+        // `limit * 3` makes `doubleIsFour` fail, and is refused.
+        let good = rewrite(
+            "test-proved",
+            FixClass::ProvedEqual,
+            "src/numbers.sw",
+            "limit * 2",
+            "2 * limit",
+        );
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &good).expect("fixed");
+        assert!(
+            report.applied.is_empty() && report.after.is_empty(),
+            "{report:?}"
+        );
+        let before = hashes(&live);
+        let report =
+            lint_fix::fix_with(&mut live, Selection::Named("test-proved"), &good).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [("test-proved", Some("double"))]);
+        assert_eq!(
+            moved(&before, &hashes(&live)),
+            ["Numbers.double", "Numbers.doubleIsFour"]
+        );
+        let bad = rewrite(
+            "test-proved",
+            FixClass::ProvedEqual,
+            "src/numbers.sw",
+            "2 * limit",
+            "3 * limit",
+        );
+        let report =
+            lint_fix::fix_with(&mut live, Selection::Named("test-proved"), &bad).expect("fixed");
+        assert!(report.applied.is_empty(), "{report:?}");
+        assert_eq!(report.refused.len(), 1, "{report:?}");
+        assert_eq!(report.refused[0].declaration.as_deref(), Some("double"));
+    })
+}
+
+#[test]
+fn a_fix_in_a_theorem_statement_is_skipped() {
+    run(|| {
+        let mut live = project(&[("src/numbers.sw", NUMBERS)], CONFIG);
+        let find = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/numbers.sw",
+            "double = 4",
+            "double = 2 + 2",
+        );
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(
+            report.applied.is_empty() && report.after.is_empty(),
+            "{report:?}"
+        );
+        assert_eq!(report.skipped.len(), 1, "{report:?}");
+        assert_eq!(
+            report.skipped[0].declaration.as_deref(),
+            Some("doubleIsFour")
+        );
+    })
+}

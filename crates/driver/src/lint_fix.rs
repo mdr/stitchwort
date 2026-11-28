@@ -1,0 +1,638 @@
+//! Applying lints' fixes in bulk, `stitchwort lint --fix`
+//! (docs/proposals/lint.md §3): each fix is tried on the checked project
+//! ([`LiveProject::trial`]) with the promise its lint's class makes, and
+//! kept only if the trial finds nothing.
+//!
+//! The classes are tried one after another, the safest first, each on the
+//! project as the classes before it left it, so a fix is always computed
+//! from the text it edits. Within a class every fix is tried at once; a
+//! fix the trial blames for a problem (a new diagnostic in its declaration,
+//! or its declaration's hash moving against the promise) is refused, with
+//! the other fixes of its lint in that declaration, and the rest are tried
+//! again, as `stitchwort sweep` does, up to [`MAX_ROUNDS`]. A problem no
+//! fix accounts for is a bug in a lint and stops the run.
+//!
+//! Rules that hold for every class: a fix inside a theorem's statement is
+//! never applied (the editor offers it); a file `lint: exclude:` lists is
+//! never touched; and after the edits only the declarations they touched
+//! are formatted, so a fix never leaves layout the formatter would change
+//! and never reformats code it didn't touch.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use stitchwort_elab::lint::{FixClass, Level, Lint};
+use stitchwort_syntax::ast::Decl;
+use stitchwort_syntax::{DEFAULT_STACK, SourceMap, Span, parse_module_within};
+
+use crate::at::{offset_at, position_at};
+use crate::fixes::{self, FixKind};
+use crate::live::{LiveProject, Place, Problems, Promise, TrialOutcome};
+use crate::rewind::Cancelled;
+
+/// Rounds of trial and refusal per class before giving up.
+pub const MAX_ROUNDS: usize = 12;
+
+/// The classes in the order they are tried.
+const CLASSES: [FixClass; 4] = [
+    FixClass::SameTerm,
+    FixClass::SameStatement,
+    FixClass::Convertible,
+    FixClass::ProvedEqual,
+];
+
+/// Which fixes to apply.
+#[derive(Clone, Copy, Debug)]
+pub enum Selection {
+    /// `--fix`: those of lints at level `warning` or `error` whose class
+    /// [`FixClass::fixed_unasked`].
+    Unasked,
+    /// `--fix=NAME`: every fix of this lint, at any level and of any class.
+    Named(&'static str),
+}
+
+impl Selection {
+    fn wants(self, lint: &str, class: FixClass, level: Level) -> bool {
+        match self {
+            Selection::Unasked => {
+                class.fixed_unasked() && matches!(level, Level::Warning | Level::Error)
+            }
+            Selection::Named(name) => name == lint,
+        }
+    }
+}
+
+/// One fix to try: a lint's edits of one file.
+#[derive(Clone, Debug)]
+pub struct Candidate {
+    /// The lint's name, `match-some`.
+    pub lint: &'static str,
+    pub class: FixClass,
+    pub level: Level,
+    /// The file, as the project names it.
+    pub path: String,
+    /// The edits, in the file's text as it is now; they don't overlap.
+    pub edits: Vec<fixes::Edit>,
+}
+
+/// Finds the fixes the project has now. [`lint_candidates`] is the lints';
+/// a test can bring its own.
+pub type Finder<'a> = dyn Fn(&LiveProject) -> Vec<Candidate> + 'a;
+
+/// A fix as reported.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fixed {
+    pub lint: &'static str,
+    pub class: FixClass,
+    pub path: String,
+    /// The top-level declaration it is in, as named in its file.
+    pub declaration: Option<String>,
+    /// From 1, in the text the fix was found in.
+    pub line: u32,
+    /// Why it was left out (refused or skipped); empty for an applied fix.
+    pub reason: String,
+}
+
+/// What a run did.
+#[derive(Debug, Default)]
+pub struct Report {
+    pub applied: Vec<Fixed>,
+    /// Fixes a trial refused.
+    pub refused: Vec<Fixed>,
+    /// Fixes not tried: in a statement, or overlapping another fix.
+    pub skipped: Vec<Fixed>,
+    /// Problems no fix accounts for: a bug in a lint. The run stopped.
+    pub leftover: Vec<String>,
+    /// Trials run.
+    pub rounds: usize,
+    /// The edited files' texts before and after, by path.
+    pub before: BTreeMap<String, String>,
+    pub after: BTreeMap<String, String>,
+}
+
+impl Report {
+    /// Whether every trial ended clean, so the texts in `after` can be
+    /// written.
+    pub fn clean(&self) -> bool {
+        self.leftover.is_empty()
+    }
+}
+
+/// Why the project can't be fixed at all.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FixError {
+    /// The trial refused to run (the project doesn't check, a file doesn't
+    /// parse): its messages.
+    Refused(Vec<String>),
+    Cancelled,
+}
+
+impl From<Cancelled> for FixError {
+    fn from(_: Cancelled) -> Self {
+        FixError::Cancelled
+    }
+}
+
+/// The promise a class's trial holds its fixes to.
+pub fn promise_of(class: FixClass) -> Promise {
+    match class {
+        FixClass::SameTerm | FixClass::None => Promise::SameMeaning {
+            renames: BTreeMap::new(),
+        },
+        FixClass::SameStatement => Promise::ProofsOnly {
+            renames: BTreeMap::new(),
+        },
+        FixClass::Convertible => Promise::Convertible {
+            renames: BTreeMap::new(),
+        },
+        FixClass::ProvedEqual => Promise::NoNewDiagnostics,
+    }
+}
+
+/// The lints' fixes in the project now, in the files `files` allows.
+pub fn lint_candidates(live: &LiveProject, files: &dyn Fn(&str) -> bool) -> Vec<Candidate> {
+    let mut out = Vec::new();
+    for finding in live.lint_findings() {
+        if !files(&finding.path) || finding.lint.class == FixClass::None {
+            continue;
+        }
+        let Some(text) = live.text(&finding.path) else {
+            continue;
+        };
+        let fix = fixes::fixes_for(text, finding.lint.code, finding.range, &[], None, None)
+            .into_iter()
+            .find(|f| f.kind == FixKind::Lint);
+        if let Some(fix) = fix {
+            out.push(Candidate {
+                lint: finding.lint.name,
+                class: finding.lint.class,
+                level: finding.level,
+                path: finding.path,
+                edits: fix.edits,
+            });
+        }
+    }
+    out
+}
+
+/// Applies the lints' fixes that `selection` picks to the files `files`
+/// allows, as the module says. The project must be checked; it is left
+/// checked with the applied fixes, and the texts to write are the report's
+/// `after` (when it is [`Report::clean`]).
+pub fn fix(
+    live: &mut LiveProject,
+    selection: Selection,
+    files: &dyn Fn(&str) -> bool,
+) -> Result<Report, FixError> {
+    fix_with(live, selection, &|live: &LiveProject| {
+        lint_candidates(live, files)
+    })
+}
+
+/// [`fix`] with the fixes `find` finds.
+pub fn fix_with(
+    live: &mut LiveProject,
+    selection: Selection,
+    find: &Finder,
+) -> Result<Report, FixError> {
+    let mut report = Report::default();
+    for class in CLASSES {
+        fix_class(live, selection, class, find, &mut report)?;
+        if !report.clean() {
+            break;
+        }
+    }
+    report
+        .before
+        .retain(|path, text| live.text(path).is_some_and(|now| now != text.as_str()));
+    for path in report.before.keys() {
+        if let Some(now) = live.text(path) {
+            report.after.insert(path.clone(), now.to_string());
+        }
+    }
+    Ok(report)
+}
+
+/// Where a fix is: its declaration and line, and whether it is in a
+/// theorem's statement.
+struct Located {
+    declaration: Option<String>,
+    line: u32,
+    in_statement: bool,
+    /// The top-level declaration's index, for formatting.
+    unit: Option<usize>,
+    start: usize,
+    end: usize,
+}
+
+/// A declaration of a file: its signature and equations together, as
+/// the byte span they cover and its name.
+struct Unit {
+    name: Option<String>,
+    span: (usize, usize),
+    /// The spans of the theorem statements in it.
+    statements: Vec<(usize, usize)>,
+}
+
+/// The top-level declarations of `text`, in order, or none if it doesn't
+/// parse.
+fn units(text: &str) -> Option<Vec<Unit>> {
+    let file = SourceMap::new().add("fix.sw", text);
+    let module = parse_module_within(file, text, DEFAULT_STACK).ok()?;
+    let mut out: Vec<Unit> = Vec::new();
+    let range = |s: Span| (s.start as usize, s.end as usize);
+    for decl in &module.decls {
+        let (name, statement) = match decl {
+            Decl::Signature {
+                name, ty, theorem, ..
+            } => (Some(name.text.clone()), theorem.then(|| range(ty.span()))),
+            Decl::Equation { name, .. }
+            | Decl::Data { name, .. }
+            | Decl::Ability { name, .. }
+            | Decl::Rules { name, .. } => (Some(name.text.clone()), None),
+            Decl::Test { .. } => (None, None),
+        };
+        let span = range(decl.span());
+        match out.last_mut() {
+            // A definition's equations follow its signature.
+            Some(last)
+                if name.is_some() && last.name == name && matches!(decl, Decl::Equation { .. }) =>
+            {
+                last.span.1 = last.span.1.max(span.1);
+            }
+            _ => out.push(Unit {
+                name,
+                span,
+                statements: Vec::new(),
+            }),
+        }
+        if let (Some(s), Some(last)) = (statement, out.last_mut()) {
+            last.statements.push(s);
+        }
+    }
+    Some(out)
+}
+
+fn locate(units: Option<&[Unit]>, text: &str, c: &Candidate) -> Located {
+    let start = c
+        .edits
+        .iter()
+        .map(|e| offset_at(text, e.range[0], e.range[1]))
+        .min()
+        .unwrap_or(0);
+    let end = c
+        .edits
+        .iter()
+        .map(|e| offset_at(text, e.range[2], e.range[3]))
+        .max()
+        .unwrap_or(start);
+    let found = units.and_then(|units| units.iter().enumerate().rfind(|(_, u)| u.span.0 <= start));
+    let in_statement = found.is_some_and(|(_, u)| {
+        u.statements
+            .iter()
+            .any(|&(from, to)| start < to && from < end.max(start + 1))
+    });
+    Located {
+        declaration: found.and_then(|(_, u)| u.name.clone()),
+        line: position_at(text, start.min(text.len())).0 + 1,
+        in_statement,
+        unit: found.map(|(i, _)| i),
+        start,
+        end,
+    }
+}
+
+/// A fix the trial refused, by what is refused with it: its lint in its
+/// declaration of its file.
+type Key = (String, &'static str, Option<String>);
+
+fn fix_class(
+    live: &mut LiveProject,
+    selection: Selection,
+    class: FixClass,
+    find: &Finder,
+    report: &mut Report,
+) -> Result<(), FixError> {
+    let mut refused: BTreeSet<Key> = BTreeSet::new();
+    // Fixes already reported as skipped, so a later round doesn't again.
+    let mut skipped: BTreeSet<(String, u32, &'static str)> = BTreeSet::new();
+    // Once a trial finds a problem no fix's declaration accounts for (a
+    // proof about a declaration that a proved-equal fix changed, say), the
+    // fixes are tried one at a time, so the problem has a fix to blame.
+    let mut alone = false;
+    let mut rounds = 0;
+    loop {
+        rounds += 1;
+        if (rounds > MAX_ROUNDS && !alone) || rounds > 50 * MAX_ROUNDS {
+            report.leftover.push(format!(
+                "the {} fixes didn't settle in {MAX_ROUNDS} rounds",
+                class.name()
+            ));
+            return Ok(());
+        }
+        let mut by_file: BTreeMap<String, Vec<(Candidate, Located)>> = BTreeMap::new();
+        let mut layouts: BTreeMap<String, Option<Vec<Unit>>> = BTreeMap::new();
+        for c in find(live) {
+            if c.class != class || !selection.wants(c.lint, c.class, c.level) {
+                continue;
+            }
+            if live.lint_excluded(&c.path) {
+                continue;
+            }
+            let Some(text) = live.text(&c.path) else {
+                continue;
+            };
+            let layout = layouts.entry(c.path.clone()).or_insert_with(|| units(text));
+            let at = locate(layout.as_deref(), text, &c);
+            let key = (c.path.clone(), c.lint, at.declaration.clone());
+            if refused.contains(&key) {
+                continue;
+            }
+            if at.in_statement {
+                if skipped.insert((c.path.clone(), at.line, c.lint)) {
+                    report.skipped.push(fixed(
+                        &c,
+                        &at,
+                        "it is in a theorem's statement: the editor offers it",
+                    ));
+                }
+                continue;
+            }
+            by_file.entry(c.path.clone()).or_default().push((c, at));
+        }
+        // Of overlapping fixes the first is tried; the others are found
+        // again in the text it leaves, in the next round.
+        let mut tried: Vec<(Candidate, Located)> = Vec::new();
+        let mut edits = Vec::new();
+        for (path, mut found) in by_file {
+            if alone && !tried.is_empty() {
+                break;
+            }
+            found.sort_by_key(|(_, at)| (at.start, at.end));
+            let mut kept: Vec<(Candidate, Located)> = Vec::new();
+            for (c, at) in found {
+                if kept.last().is_some_and(|(_, last)| at.start < last.end) {
+                    continue;
+                }
+                kept.push((c, at));
+            }
+            if alone {
+                kept.truncate(1);
+            }
+            let text = live.text(&path).expect("found in it").to_string();
+            let Some(new) = apply(&text, &kept, layouts[&path].as_deref()) else {
+                continue;
+            };
+            if new == text {
+                continue;
+            }
+            report
+                .before
+                .entry(path.clone())
+                .or_insert_with(|| text.clone());
+            edits.push(whole_file(&path, &text, &new));
+            tried.extend(kept);
+        }
+        if edits.is_empty() {
+            return Ok(());
+        }
+        report.rounds += 1;
+        let trial = match live.trial(&edits, &promise_of(class))? {
+            TrialOutcome::Checked(trial) => trial,
+            TrialOutcome::Refused(refusals) => {
+                let doing = format!("fixing the {} lints", class.name());
+                return Err(FixError::Refused(
+                    refusals.iter().map(|r| r.describe(&doing)).collect(),
+                ));
+            }
+        };
+        if trial.problems.is_empty() {
+            live.keep(trial);
+            for (c, at) in &tried {
+                report.applied.push(fixed(c, at, ""));
+            }
+            // Fixes that overlapped these are found in the new text.
+            continue;
+        }
+        let problems = trial.problems.clone();
+        live.restore(trial)?;
+        let doing = format!("fixing the {} lints", class.name());
+        let mut blamed = blame(&problems, &tried, class);
+        if blamed.is_empty() {
+            // A same-term or same-statement fix changes nothing outside
+            // its own declaration: a problem elsewhere is a bug in a lint.
+            let elsewhere_allowed = !class.needs_no_trial();
+            match tried.len() {
+                1 if elsewhere_allowed => {
+                    let reason = problems.describe(&doing).join("; ");
+                    blamed.push((0, reason));
+                }
+                n if n > 1 && elsewhere_allowed && !alone => {
+                    alone = true;
+                    continue;
+                }
+                _ => {
+                    report.leftover = problems.describe(&doing);
+                    return Ok(());
+                }
+            }
+        }
+        for (index, reason) in blamed {
+            let (c, at) = &tried[index];
+            if refused.insert((c.path.clone(), c.lint, at.declaration.clone())) {
+                report.refused.push(fixed(c, at, &reason));
+            }
+        }
+    }
+}
+
+fn fixed(c: &Candidate, at: &Located, reason: &str) -> Fixed {
+    Fixed {
+        lint: c.lint,
+        class: c.class,
+        path: c.path.clone(),
+        declaration: at.declaration.clone(),
+        line: at.line,
+        reason: reason.to_string(),
+    }
+}
+
+/// The fixes among `tried` that `problems` lead back to, by index, each
+/// with why: a new diagnostic in a fixed declaration, or a fixed
+/// declaration whose meaning changed against the promise. A changed
+/// declaration that only uses another changed one is not blamed on its
+/// own fixes: it may have moved because of the other.
+fn blame(
+    problems: &Problems,
+    tried: &[(Candidate, Located)],
+    class: FixClass,
+) -> Vec<(usize, String)> {
+    let mut out: BTreeMap<usize, String> = BTreeMap::new();
+    let in_declaration = |path: &str, name: &str| -> Vec<usize> {
+        tried
+            .iter()
+            .enumerate()
+            .filter(|(_, (c, at))| {
+                c.path == path
+                    && at.declaration.as_deref().is_some_and(|d| {
+                        d == name
+                            || name
+                                .strip_prefix(d)
+                                .is_some_and(|rest| rest.starts_with('.'))
+                    })
+            })
+            .map(|(i, _)| i)
+            .collect()
+    };
+    for d in &problems.diagnostics {
+        let Some(name) = &d.declaration else { continue };
+        for i in in_declaration(&d.path, name) {
+            out.entry(i)
+                .or_insert_with(|| format!("it would cause {}: {}", d.code, d.message));
+        }
+    }
+    for c in &problems.changed {
+        if c.uses.is_some() {
+            continue;
+        }
+        let Some(path) = &c.path else { continue };
+        let what = match class {
+            FixClass::Convertible => "its new term isn't convertible with the old",
+            _ => "it would change what the declaration means",
+        };
+        for i in in_declaration(path, &c.name) {
+            out.entry(i).or_insert_with(|| what.to_string());
+        }
+    }
+    out.into_iter().collect()
+}
+
+/// `text` with the fixes `kept` applied, then the declarations they are
+/// in formatted. `None` if an edit doesn't fit the text.
+fn apply(text: &str, kept: &[(Candidate, Located)], layout: Option<&[Unit]>) -> Option<String> {
+    let mut edits: Vec<(usize, usize, &str)> = Vec::new();
+    for (c, _) in kept {
+        for e in &c.edits {
+            let start = offset_at(text, e.range[0], e.range[1]);
+            let end = offset_at(text, e.range[2], e.range[3]);
+            if end < start || end > text.len() {
+                return None;
+            }
+            edits.push((start, end, &e.new_text));
+        }
+    }
+    edits.sort_by_key(|&(start, end, _)| (start, end));
+    if edits.windows(2).any(|w| w[1].0 < w[0].1) {
+        return None;
+    }
+    let mut out = text.to_string();
+    for (start, end, new) in edits.into_iter().rev() {
+        out.replace_range(start..end, new);
+    }
+    let touched: BTreeSet<usize> = kept.iter().filter_map(|(_, at)| at.unit).collect();
+    Some(match layout {
+        Some(layout) => format_units(&out, layout.len(), &touched),
+        None => out,
+    })
+}
+
+/// `text` with its top-level declarations `touched` (by index) formatted,
+/// and the rest as written. As it is if the formatter refuses the file or
+/// the declarations don't line up with those of the text the indices were
+/// taken from (`count` of them).
+pub fn format_units(text: &str, count: usize, touched: &BTreeSet<usize>) -> String {
+    let Ok(formatted) = stitchwort_fmt::format(text) else {
+        return text.to_string();
+    };
+    let (Some(now), Some(tidy)) = (units(text), units(&formatted)) else {
+        return text.to_string();
+    };
+    if now.len() != count || tidy.len() != count {
+        return text.to_string();
+    }
+    let mut out = text.to_string();
+    for &i in touched.iter().rev() {
+        let (from, to) = now[i].span;
+        let (tidy_from, tidy_to) = tidy[i].span;
+        out.replace_range(from..to, &formatted[tidy_from..tidy_to]);
+    }
+    out
+}
+
+/// An edit replacing all of `old` with `new`.
+pub fn whole_file(path: &str, old: &str, new: &str) -> crate::live::Edit {
+    let lines = old.split('\n').count() as u32 - 1;
+    let last = old.rsplit('\n').next().unwrap_or("");
+    crate::live::Edit {
+        place: Place::Program(path.to_string()),
+        range: [0, 0, lines, last.encode_utf16().count() as u32],
+        new_text: new.to_string(),
+    }
+}
+
+/// The lint `name` names, for `--fix=NAME`, or what's wrong with it.
+pub fn named(name: &str) -> Result<&'static Lint, String> {
+    match stitchwort_elab::lint::by_name(name) {
+        Some(lint) if lint.class != FixClass::None => Ok(lint),
+        Some(_) => Err(format!("`{name}` has no fix")),
+        None => Err(match stitchwort_elab::lint::nearest(name) {
+            Some(near) => format!("`{name}` isn't a lint: did you mean `{near}`?"),
+            None => format!(
+                "`{name}` isn't a lint; the lints are {}",
+                stitchwort_elab::lint::names()
+            ),
+        }),
+    }
+}
+
+/// The lines of `before` and `after` that differ, as a unified diff with
+/// one hunk per run of changes and no context: for `--dry-run`.
+pub fn diff(path: &str, before: &str, after: &str) -> String {
+    let old: Vec<&str> = before.lines().collect();
+    let new: Vec<&str> = after.lines().collect();
+    let mut out = format!("--- {path}\n+++ {path}\n");
+    // The longest common subsequence of lines, by dynamic programming:
+    // files are small and only the edited ones are compared.
+    let (n, m) = (old.len(), new.len());
+    let mut table = vec![vec![0u32; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            table[i][j] = if old[i] == new[j] {
+                table[i + 1][j + 1] + 1
+            } else {
+                table[i + 1][j].max(table[i][j + 1])
+            };
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    let mut hunk: Option<(usize, usize, Vec<String>)> = None;
+    let flush = |hunk: &mut Option<(usize, usize, Vec<String>)>, out: &mut String| {
+        if let Some((a, b, lines)) = hunk.take() {
+            let removed = lines.iter().filter(|l| l.starts_with('-')).count();
+            let added = lines.len() - removed;
+            out.push_str(&format!("@@ -{},{removed} +{},{added} @@\n", a + 1, b + 1));
+            for l in lines {
+                out.push_str(&l);
+                out.push('\n');
+            }
+        }
+    };
+    while i < n || j < m {
+        if i < n && j < m && old[i] == new[j] {
+            flush(&mut hunk, &mut out);
+            i += 1;
+            j += 1;
+        } else if i < n && (j == m || table[i + 1][j] >= table[i][j + 1]) {
+            hunk.get_or_insert_with(|| (i, j, Vec::new()))
+                .2
+                .push(format!("-{}", old[i]));
+            i += 1;
+        } else {
+            hunk.get_or_insert_with(|| (i, j, Vec::new()))
+                .2
+                .push(format!("+{}", new[j]));
+            j += 1;
+        }
+    }
+    flush(&mut hunk, &mut out);
+    out
+}

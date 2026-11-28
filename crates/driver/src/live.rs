@@ -41,7 +41,8 @@ pub(crate) mod term_diff;
 pub(crate) mod trial;
 pub use term_diff::Difference;
 pub use trial::{
-    ChangedMeaning, Edit, NewDiagnostic, Problems, Promise, Refusal, Trial, TrialOutcome,
+    ChangedMeaning, Edit, LintFinding, NewDiagnostic, Problems, Promise, Refusal, Trial,
+    TrialOutcome,
 };
 
 /// A file an answer is about.

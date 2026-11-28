@@ -71,12 +71,24 @@ pub(super) enum RenameJob {
         result: Option<Value>,
         document_changes: bool,
     },
+    /// `workspace/executeCommand` of [`super::lint_fix::LINT_FIX`]: a
+    /// lint's fix, tried first (`super::lint_fix`).
+    LintFix {
+        id: RequestId,
+        path: PathBuf,
+        /// The lint's code.
+        code: String,
+        edits: Vec<([u32; 4], String)>,
+        document_changes: bool,
+    },
 }
 
 impl RenameJob {
     pub(super) fn path(&self) -> Option<&Path> {
         match self {
-            RenameJob::Prepare { path, .. } | RenameJob::Rename { path, .. } => Some(path),
+            RenameJob::Prepare { path, .. }
+            | RenameJob::Rename { path, .. }
+            | RenameJob::LintFix { path, .. } => Some(path),
             _ => None,
         }
     }
@@ -102,7 +114,7 @@ pub(super) struct Failure {
     data: Option<Value>,
 }
 
-fn fail(message: impl Into<String>) -> Failure {
+pub(super) fn fail(message: impl Into<String>) -> Failure {
     Failure {
         code: ErrorCode::RequestFailed,
         message: message.into(),
@@ -116,7 +128,8 @@ impl Checker {
             RenameJob::Prepare { id, .. }
             | RenameJob::Rename { id, .. }
             | RenameJob::Anyway { id, .. }
-            | RenameJob::Reply { id, .. } => id.clone(),
+            | RenameJob::Reply { id, .. }
+            | RenameJob::LintFix { id, .. } => id.clone(),
         };
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.rename_run(job)));
         match ran {
@@ -175,6 +188,13 @@ impl Checker {
                 self.offered_reply(&id, result.as_ref(), document_changes);
                 None
             }
+            RenameJob::LintFix {
+                path,
+                code,
+                edits,
+                document_changes,
+                ..
+            } => Some(self.lint_fix(&path, &code, edits, document_changes)),
         }
     }
 
@@ -552,7 +572,7 @@ fn refusal_message(plan: &RenamePlan, problems: &Problems) -> String {
     message
 }
 
-fn file_of(key: &Path, relative: &str) -> PathBuf {
+pub(super) fn file_of(key: &Path, relative: &str) -> PathBuf {
     let mut full = key.to_path_buf();
     full.extend(relative.split('/'));
     full

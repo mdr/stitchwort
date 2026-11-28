@@ -75,6 +75,8 @@ pub(super) fn promise_name(promise: &Promise) -> &'static str {
         Promise::SameMeaning { .. } => "same-meaning",
         Promise::SameStatement { .. } => "same-statement",
         Promise::ProofsOnly { .. } => "proofs-only",
+        Promise::Convertible { .. } => "convertible",
+        Promise::NoNewDiagnostics => "no-new-diagnostics",
     }
 }
 

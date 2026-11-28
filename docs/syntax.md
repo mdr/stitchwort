@@ -795,6 +795,13 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
 
 - **Levels.** *warning*: shown by `check` (a `try:` line gives the fix) and in the editor's Problems; *hint*: shown in the editor (LSP severity Hint, with the fix as a `refactor.rewrite` action), the playground and by `stitchwort lint`, while `check` prints only how many there are; *error*: fails `check`; *off*: not reported. `check`'s exit status is otherwise unchanged by lints (D3786).
 - **`stitchwort lint [TARGETS]`** checks as `check` does (files or namespaces, sharing the check cache) and shows every lint at its level, ending `lints: 0 errors, 2 warnings, 1 hint`. It exits 1 when a lint at level warning or error fires.
+- **`stitchwort lint --fix [TARGETS]`** applies the fixes of the lints at level warning or error whose class keeps the program's meaning, each first tried on the checked project with the promise its class makes (the trial `stitchwort rename` uses), then formats the declarations it touched and only those. **`--fix=NAME`** applies every fix of that one lint, at any level and of any class. **`--dry-run`** prints the diff and writes nothing; **`--json`** prints the result (version 1: `applied`, `refused`, `skipped`, each with lint, class, file, line and declaration, and each file's diff). A fix inside a theorem's statement is never applied (the editor still offers it), nor one in a file `lint: exclude:` lists. A fix its trial blames for a problem is refused, listed with why, and the rest are tried again, in rounds; a problem no fix accounts for writes nothing and exits 1. The classes (docs/proposals/lint.md §3.2):
+  - *same term*: another spelling of the same core term; every hash is kept. `--fix` applies it.
+  - *same statement*: changes only proofs; every statement, and every definition's hash without proofs, is kept. `--fix` applies it.
+  - *convertible*: a new term definitionally equal to the old; each edited declaration's type is kept and its old and new bodies are convertible (what `theorem _: old = new := byComputing` would check), and nothing new is reported. Hashes move through the edited declarations and what mentions them. `--fix` applies it, outside statements.
+  - *proved equal*: right by a std theorem, not by conversion; only "nothing new is reported" is checked, so a proof the edit breaks refuses it. Only `--fix=NAME` applies it.
+
+  The lints so far are all same term; the other classes arrive with later lints (`to-set`, `insert-new`, `bool-compare`, …).
 - **Configuration**, in `stitchwort.yaml`:
 
   ```yaml
@@ -807,7 +814,7 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
 
   An unknown lint or level is `E-PROJECT-CONFIG`, with the nearest name. Levels are applied when the diagnostics are reported, not when the code is checked, so changing them needs no re-check.
 - **`@[allow "match-some"]`** before a `def`, an `export` or a `theorem` silences that lint on the declaration; several are `@[allow "a", allow "b"]`. An unknown name is `E-ATTRIBUTE`. A test takes no attributes.
-- **In the editor**, each fixable lint offers its fix (a preferred `quickfix` for a warning, a `refactor.rewrite` for a hint) and "Allow `name` on `f`", which adds the `@[allow]` line.
+- **In the editor**, each fixable lint offers its fix (a preferred `quickfix` for a warning, a `refactor.rewrite` for a hint) and "Allow `name` on `f`", which adds the `@[allow]` line. A same-term or same-statement fix is the edit itself; a convertible or proved-equal fix is a command, `stitchwort.lintFix`, which runs the trial first and applies the edit only if it finds nothing, else says what it found.
 
 Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`; `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
 

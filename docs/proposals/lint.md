@@ -1,7 +1,7 @@
 # `stitchwort lint`: weaknesses spotted, fixes offered
 
 **Status:** accepted (D3785, D3786, D3787, Matt, 28 Nov 2026); stage L0
-built (SW-5065, 28 Nov 2026), the rest to come. Written on 28 November 2026
+built (SW-5065, 28 Nov 2026), L1 built (SW-5066, 28 Nov 2026), the rest to come. Written on 28 November 2026
 from `main` at `ba4e4bec9`. Claims
 about Stitchwort are read from the code at that commit; claims about LSP,
 VS Code and CodeMirror cite the source read while writing (§9).
@@ -281,6 +281,22 @@ Rules that hold for every class:
   through a server command that runs the trial first and says what it
   found, as the editor's rename does.
 
+*As built in L1 (SW-5066):* `stitchwort_driver::lint_fix` tries the
+classes in turn, each on the project the one before left. Same statement
+uses `Promise::ProofsOnly`; convertible is `Promise::Convertible`, which
+asks the kernel's conversion of the old and new bodies directly (the check
+the scratch `theorem _: old = new := byComputing` would make; the old body
+has no name once the project is re-checked, so its ids are read by name)
+and compares the types outside proof positions; proved equal is
+`Promise::NoNewDiagnostics`. A problem no fix's declaration accounts for (a
+theorem about a declaration a convertible or proved-equal fix changed)
+makes the class's fixes go one at a time, so each problem has a fix to
+blame; for the first two classes it is a bug in a lint, and nothing is
+written. `--fix` alone takes only warning- and error-level lints; hints
+need `--fix=NAME`. The editor's command is `stitchwort.lintFix`. Fixes that
+overlap (a lambda inside another) are applied outer first and the inner
+found again in the next round.
+
 ### 3.3 Proved tools
 
 `tools/fmt` is a proved tool, and D3688 forbids making it accept less. A
@@ -311,6 +327,14 @@ the same, so the self-hosted one agrees. Two rules keep it that way:
   (`tools/fmt/src/Syntax/ParseWalkMatch.sw` and others name them); a lint
   whose fix introduces a construct outside a slice's grammar is listed in
   its entry, and stage L1's test formats a fixed file with both.
+  *Found in L1 (SW-5066):* the self-hosted parser reads clause lambdas, but
+  the formatter's slices don't take them yet: its executable (built 27 Nov)
+  refuses `match |` and `matches |` ("outside slice 6a"), so a file the
+  clause-lambda lints fixed is refused by it, never formatted differently.
+  The fixed file of L1's test (`crates/fmt/tests/it/golden/
+  lint-fix-clause-lambdas.after.sw`) is a golden of the Rust formatter, so
+  `task fmt:twin` compares the self-hosted one on it once its slices reach
+  clause lambdas.
 
 ## 4. Naming and config
 
@@ -562,7 +586,7 @@ as data); the median lane runs at about a third of its estimate.
 | Stage | Ticket | Model | Estimate | What |
 |---|---|---|---|---|
 | L0 | SW-5065, **done** | Opus | 90 min | The framework: a lint registry (name, code, default level, class, where it looks), `Severity::Hint` in `crates/syntax`, `lint:` in `stitchwort.yaml` (levels, exclude), `@[allow]` and `L-ALLOW-UNUSED`, levels applied at report time with the cache unchanged, `check`'s summary line, `stitchwort lint` (report only, exit status), the LSP's severity 4 and kinds; the three clause-lambda lints with their fixes; a cost measurement on one AoC day and one std namespace; guide and `docs/syntax.md` |
-| L1 | new | Opus | 75 min | `lint --fix`, `--fix=NAME`, `--dry-run`, `--json`: the trial per class, `Promise::Convertible` (the scratch convertibility theorem), rounds of refusal as in `sweep`, formatting of the touched declarations; the editor's trial command for the last two classes; a test per class that a fix keeps the promised hashes, and one that a fixed file formats the same with both formatters |
+| L1 | SW-5066, **done** | Opus | 75 min | `lint --fix`, `--fix=NAME`, `--dry-run`, `--json`: the trial per class, `Promise::Convertible` (the scratch convertibility theorem), rounds of refusal as in `sweep`, formatting of the touched declarations; the editor's trial command for the last two classes; a test per class that a fix keeps the promised hashes, and one that a fixed file formats the same with both formatters |
 | L2 | new | Sonnet | 40 min | The style `W-` codes of §6 become `L-` lints (renamed codes, tests and docs updated, std's hard-wired list as its level table); `W-MATCH-TOTAL`'s fix |
 | L3 | new | Sonnet | 60 min | Lints 4, 8, 9, 10 (`to-set`, `option-map`, `bool-compare`, `is-empty`), with fixes |
 | L4 | new | Sonnet | 60 min | Lints 5, 6, 7 (`insert-new`, `conjunction-record`, `named-arguments`) |
