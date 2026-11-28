@@ -2146,10 +2146,10 @@ fn go_to_definition_on_a_declaration_with_an_error_goes_to_its_name() {
 #[test]
 fn go_to_definition_on_a_standard_library_type_goes_to_its_declaration() {
     big_stack(|| {
-        let text = "namespace Demo\n\ndef flip (b: Bool): Bool := if b then False else True\n";
+        let text = "namespace Demo\n\ndef keep (b: Bool): Bool := b\n";
         let mut s = Session::open(text);
         assert!(s.diagnostics.is_empty(), "{:?}", s.diagnostics);
-        let at = json!({"line": 2, "character": "def flip (b: ".len()});
+        let at = json!({"line": 2, "character": "def keep (b: ".len()});
         let found = s.request(
             "textDocument/definition",
             json!({"textDocument": {"uri": URI}, "position": at}),

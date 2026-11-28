@@ -51,3 +51,45 @@ expression: warnings
     │ 
     │ Note: the earlier arms together cover it
 ────╯
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/redundant-arms.sw:40:17 ]
+    │
+ 40 │ test "both" := [both True False, both False True, both False False] == [1, 2, 3]
+    │                 ───────┬────┬──  
+    │                        ╰───────── `first` (argument 1)
+    │                        │    │    
+    │                        ╰───────── name the literal arguments
+    │                             │    
+    │                             ╰──── `second` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/redundant-arms.sw:40:34 ]
+    │
+ 40 │ test "both" := [both True False, both False True, both False False] == [1, 2, 3]
+    │                                  ───────┬─────┬─  
+    │                                         ╰───────── `first` (argument 1)
+    │                                         │     │   
+    │                                         ╰───────── name the literal arguments
+    │                                               │   
+    │                                               ╰─── `second` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/redundant-arms.sw:40:51 ]
+    │
+ 40 │ test "both" := [both True False, both False True, both False False] == [1, 2, 3]
+    │                                                   ───────┬┬────┬──  
+    │                                                          ╰────────── `first` (argument 1)
+    │                                                           │    │    
+    │                                                           ╰───────── name the literal arguments
+    │                                                                │    
+    │                                                                ╰──── `second` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments

@@ -1799,6 +1799,14 @@ fn selection_ranges_walk_outward_through_the_expressions() {
 /// under one (line 4).
 const DECREASING_PROGRAM: &str = "def down (n: Nat): Nat\n  decreasing n\n:=\n  let a := Std.List.range 0 4 |> .sumBy (d => if h: d < n then down d else 0)\n  let b := if h: 0 < n then down 0 else 1\n  a + b\n";
 
+/// The diagnostics without the lint hints (severity 4): a test about
+/// something else says nothing of `named-arguments` on its fixture's calls.
+fn without_hints(published: Vec<Value>) -> Vec<Value> {
+    (published.into_iter())
+        .filter(|d| d["severity"] != 4)
+        .collect()
+}
+
 #[test]
 fn a_recursive_call_of_a_decreasing_function_navigates_to_it() {
     let dir = temp_dir("decreasing-rec");
@@ -1807,7 +1815,10 @@ fn a_recursive_call_of_a_decreasing_function_navigates_to_it() {
     let uri = uri(&file);
     let mut client = Client::start();
     client.open(&uri, DECREASING_PROGRAM);
-    assert_eq!(client.diagnostics(&uri, 1), Vec::<Value>::new());
+    assert_eq!(
+        without_hints(client.diagnostics(&uri, 1)),
+        Vec::<Value>::new()
+    );
     let lines: Vec<&str> = DECREASING_PROGRAM.lines().collect();
     for line in [3usize, 4] {
         let ch = lines[line].find("down").unwrap() as u32;
@@ -2945,7 +2956,10 @@ fn parameter_defaults_show_in_hover_and_completion() {
     let uri = uri(&file);
     let mut client = Client::start();
     client.open(&uri, text);
-    assert_eq!(client.diagnostics(&uri, 1), Vec::<Value>::new());
+    assert_eq!(
+        without_hints(client.diagnostics(&uri, 1)),
+        Vec::<Value>::new()
+    );
 
     // Hover on the call's head: the header as written, the default in it.
     let hover = client.at("textDocument/hover", &uri, 1, 20);
@@ -3476,8 +3490,15 @@ fn every_quick_fix_of_the_server_is_in_check_index() {
             json!({"textDocument": {"uri": uri}, "range": d["range"],
                    "context": {"diagnostics": [d]}}),
         );
+        // "Allow `lint` on …" is the editor's alone: `check --index` has no
+        // such fix.
         let fixes: Vec<Value> = (actions.as_array().into_iter().flatten())
             .filter(|a| a["kind"] == "quickfix" && a.get("edit").is_some())
+            .filter(|a| {
+                !a["title"]
+                    .as_str()
+                    .is_some_and(|t| t.starts_with("Allow `"))
+            })
             .cloned()
             .collect();
         if fixes.is_empty() {
@@ -3604,6 +3625,12 @@ fn lints_are_warnings_or_hints_with_their_fixes() {
                 "quickfix".to_string(),
                 false,
                 "@[allow \"match-some\"]\n".to_string()
+            ),
+            (
+                "Fix all stitchwort lints".to_string(),
+                "source.fixAll.stitchwort".to_string(),
+                false,
+                "match some | 0 => 0".to_string()
             ),
         ]
     );

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PROOF-ONLY] Error: `Effect.Comp.Done` takes a computation apart, so it can only be used in a proof
@@ -12,4 +12,13 @@ expression: output
     │ Note 1: `Effect.Comp`'s constructors and eliminators may be used in a `theorem`, or a `def` whose type ends in `Prop` or a type: what it computes is never run
     │ 
     │ Note 2: a program passes computations as thunks `() -> {Fail} a` and observes them with a handler such as `Fail.toResult` or `Fail.orElse`
+────╯
+[L-BOOL-COMPARE] Warning: a `Bool` compared with a `Bool` literal is the `Bool` or its negation
+    ╭─[ reject/effect-runtime-sees-tree.sw:18:33 ]
+    │
+ 18 │ test "runtime sees the tree" := finishedNow (() => failing 0) == False
+    │                                 ───────────────────┬──────────────────  
+    │                                                    ╰──────────────────── write `!` and the `Bool`
+    │ 
+    │ Note: proved equal by `Bool.beqFalse` (std); the quick fix "Drop the comparison with a `Bool` literal" does it, and the result is worth checking
 ────╯

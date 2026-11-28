@@ -2,6 +2,34 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ reject/cases-step-budget.sw:24:3 ]
+    │
+ 24 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
+    │   ───────┬───┬──┬  
+    │          ╰───────── name the literal arguments
+    │              │  │  
+    │              ╰───── `from` (argument 1)
+    │                 │  
+    │                 ╰── `until` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ reject/cases-step-budget.sw:24:35 ]
+    │
+ 24 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
+    │                                   ───────┬───┬──┬  
+    │                                          ╰───────── name the literal arguments
+    │                                              │  │  
+    │                                              ╰───── `from` (argument 1)
+    │                                                 │  
+    │                                                 ╰── `until` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
 [E-CASES-BUDGET] Error: `cases` took more than 20,000,000 evaluation steps without closing every case
     ╭─[ reject/cases-step-budget.sw:26:102 ]
     │
