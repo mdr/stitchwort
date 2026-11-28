@@ -23621,12 +23621,12 @@
     {
       "id": 5056,
       "title": "Std additions from AoC 2018 day 1: Stream.takeSuccLast, cycleTakeWithin, cycle whole-pass fold (+ sum corollaries), List.scanLeftLast, Int.absNonneg, Int mul-cancel in <, Int x < (x / d + 1) * d, Int.absMul + Int.absLe; D3783 Set.insertNew: Option (Set k)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt, 28 Nov (pasted spec). D3783 yes ('start work on these without starting other general lane work'): Set.insertNew returns Option (Set k), None when the key was there. Restated per orchestrator: 6 on Int with 0 < m; 7 for any Int, 0 < d; 8 as absMul + absLe.",
+      "body": "Matt, 28 Nov (pasted spec). D3783 yes ('start work on these without starting other general lane work'): Set.insertNew returns Option (Set k), None when the key was there. Restated per orchestrator: 6 on Int with 0 < m; 7 for any Int, 0 < d; 8 as absMul + absLe.\n\nProgress: std lemmas added (Stream.takeSuccLast/takeAdd/cycleTakeWithin/cycleTakeLength/cycleTakeLap/cycleFoldLap/cycleFoldPass/cycleSumPass/cycleSumPasses, List.scanLeftLast, Int.absNonneg/absNatAbs/absMul/absLe/ltOfMulLtMul/ltDivSuccMul, Set.insertNew + insertNewNone/Some/OfAbsent), guide + syntax.md lines; prelude hash snapshot moved. Checked: each touched std file, std tests, pinned_hashes, guide test.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
