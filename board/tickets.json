@@ -23495,12 +23495,12 @@
     {
       "id": 5047,
       "title": "D3782: Stream.FoundRepeat record for findRepeatSome and Cells.findRepeatSome; SeenOk as a record (after SW-5045, SW-5046)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "",
+      "body": "Progress: Stream.FoundRepeat, Stream.Cells.FoundRepeat and SeenOk records in Stream/Stream.sw; Stream file checks, 26 Stream tests pass, prelude snapshot moved.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
