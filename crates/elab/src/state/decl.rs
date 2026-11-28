@@ -327,7 +327,7 @@ pub(crate) struct Decl {
     /// The conditions (by span) of the guards whose refined arms are being
     /// checked (`matching::refined_guard`): a `rewrite` in them that finds
     /// nothing because the refinement already replaced the condition is a
-    /// warning, not an error (`W-REWRITE-GUARD-REFINED`, D3701).
+    /// warning, not an error (`L-REWRITE-UNNEEDED`, D3701).
     pub(crate) guard_refined: RefCell<Vec<Span>>,
     /// Above 0 while a guarded proof arm whose refined split failed is
     /// checked again unrefined (`check::check_guard_if`): the guards inside

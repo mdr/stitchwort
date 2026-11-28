@@ -4,7 +4,7 @@ expression: json
 ---
 [
   {
-    "code": "W-ARROW-FORALL",
+    "code": "L-FORALL-ARROW",
     "file": 0,
     "fixes": [
       {
@@ -57,7 +57,7 @@ expression: json
     "severity": "warning"
   },
   {
-    "code": "W-ARROW-FORALL",
+    "code": "L-FORALL-ARROW",
     "file": 0,
     "fixes": [
       {
@@ -110,7 +110,7 @@ expression: json
     "severity": "warning"
   },
   {
-    "code": "W-ARROW-FORALL",
+    "code": "L-FORALL-ARROW",
     "file": 0,
     "fixes": [
       {
@@ -163,7 +163,7 @@ expression: json
     "severity": "warning"
   },
   {
-    "code": "W-ARROW-FORALL",
+    "code": "L-FORALL-ARROW",
     "file": 0,
     "fixes": [
       {
@@ -216,7 +216,7 @@ expression: json
     "severity": "warning"
   },
   {
-    "code": "W-ARROW-FORALL",
+    "code": "L-FORALL-ARROW",
     "file": 0,
     "fixes": [
       {

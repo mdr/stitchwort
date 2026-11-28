@@ -1,4 +1,4 @@
--- expect-warning: W-THEOREM-FORALL
+-- expect-warning: L-THEOREM-BINDERS
 -- The after-colon form is kept on purpose to test binder introduction.
 -- `cases` closes a case by a part of a hypothesis
 -- (docs/proposals/bool-as-proposition.md §9): a side of a conjunction, or

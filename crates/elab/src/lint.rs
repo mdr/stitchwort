@@ -142,6 +142,22 @@ pub const INSERT_NEW: &str = "L-INSERT-NEW";
 pub const CONJUNCTION_RECORD: &str = "L-CONJUNCTION-RECORD";
 pub const NAMED_ARGUMENTS: &str = "L-NAMED-ARGUMENTS";
 
+// The style warnings the checker already gave, under their lint codes
+// (docs/proposals/lint.md §6). Each is raised where it was before, with its
+// default level's severity; `Lint::fix` for these is in `stitchwort_driver::fixes`.
+pub const FORALL_ARROW: &str = "L-FORALL-ARROW";
+pub const THEOREM_BINDERS: &str = "L-THEOREM-BINDERS";
+pub const REWRITE_THEN_COMPUTING: &str = "L-REWRITE-THEN-COMPUTING";
+pub const REWRITE_JOIN: &str = "L-REWRITE-JOIN";
+pub const REWRITE_UNNEEDED: &str = "L-REWRITE-UNNEEDED";
+pub const PROOF_CHAIN: &str = "L-PROOF-CHAIN";
+pub const RECEIVER_FIRST: &str = "L-RECEIVER-FIRST";
+pub const IMPORT_TWICE: &str = "L-IMPORT-TWICE";
+pub const DECREASING_UNUSED: &str = "L-DECREASING-UNUSED";
+pub const FACTS_UNUSED: &str = "L-FACTS-UNUSED";
+pub const WALK_UNUSED: &str = "L-WALK-UNUSED";
+pub const REWRITE_UNUSED: &str = "L-REWRITE-UNUSED";
+
 /// Every lint.
 pub const LINTS: &[Lint] = &[
     Lint {
@@ -173,6 +189,114 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write `matches |`"),
         doc: "a lambda that only matches on its parameters and whose last alternative is \
               `_ => False` is `matches | p => c`, with `=> True` left out",
+    },
+    Lint {
+        name: "forall-arrow",
+        code: FORALL_ARROW,
+        level: Level::Warning,
+        class: FixClass::SameTerm,
+        looks: "statements",
+        fix: Some("Write ∀ instead of ->"),
+        doc: "a statement's `A -> B` between propositions is written `∀ _: A, B`",
+    },
+    Lint {
+        name: "theorem-binders",
+        code: THEOREM_BINDERS,
+        level: Level::Warning,
+        class: FixClass::SameStatement,
+        looks: "theorem statements",
+        fix: Some("Move ∀ variables before the colon"),
+        doc: "a theorem's leading `∀` variables are binders before the colon",
+    },
+    Lint {
+        name: "rewrite-then-computing",
+        code: REWRITE_THEN_COMPUTING,
+        level: Level::Warning,
+        class: FixClass::SameTerm,
+        looks: "proofs",
+        fix: Some("Drop `then byComputing`"),
+        doc: "`rewrite … then byComputing` closes a goal `rewrite` already closes",
+    },
+    Lint {
+        name: "rewrite-join",
+        code: REWRITE_JOIN,
+        level: Level::Warning,
+        class: FixClass::SameTerm,
+        looks: "proofs",
+        fix: Some("Join into one `rewrite`"),
+        doc: "`rewrite a then rewrite b` is `rewrite a, b`",
+    },
+    Lint {
+        name: "rewrite-unneeded",
+        code: REWRITE_UNNEEDED,
+        level: Level::Warning,
+        class: FixClass::SameStatement,
+        looks: "proofs",
+        fix: Some("Drop the rewrite"),
+        doc: "a `rewrite` step whose guard is already refined does nothing",
+    },
+    Lint {
+        name: "proof-chain",
+        code: PROOF_CHAIN,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "proofs",
+        fix: None,
+        doc: "an equality chained by nesting `trans` reads better as a `calc`",
+    },
+    Lint {
+        name: "receiver-first",
+        code: RECEIVER_FIRST,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "definitions' signatures",
+        fix: None,
+        doc: "a function meant to be called with `.` has its main value first",
+    },
+    Lint {
+        name: "import-twice",
+        code: IMPORT_TWICE,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "imports",
+        fix: None,
+        doc: "a name imported twice",
+    },
+    Lint {
+        name: "decreasing-unused",
+        code: DECREASING_UNUSED,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "`decreasing` annotations",
+        fix: None,
+        doc: "a `decreasing` annotation the definition doesn't need",
+    },
+    Lint {
+        name: "facts-unused",
+        code: FACTS_UNUSED,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "proofs",
+        fix: None,
+        doc: "an item of `facts` no step uses",
+    },
+    Lint {
+        name: "walk-unused",
+        code: WALK_UNUSED,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "proofs",
+        fix: None,
+        doc: "an item of a `walk` no step uses",
+    },
+    Lint {
+        name: "rewrite-unused",
+        code: REWRITE_UNUSED,
+        level: Level::Warning,
+        class: FixClass::None,
+        looks: "proofs",
+        fix: None,
+        doc: "a rule of `rewrite repeatedly` that applies nowhere",
     },
     Lint {
         name: "allow-unused",
@@ -216,6 +340,36 @@ pub const LINTS: &[Lint] = &[
               better with the parameters named: `f (atLeast := 1) (atMost := 3)`",
     },
 ];
+
+/// The levels the standard library and the core give lints that differ
+/// from their defaults, in the form of a project's `lint: levels:`
+/// (docs/proposals/lint.md §1.3). The library keeps its conventions: a
+/// library file that gives a lint at level `error` doesn't load.
+pub const STD_LEVELS: &[(&str, Level)] = &[("receiver-first", Level::Error)];
+
+impl Lint {
+    /// This lint's level in the standard library's files.
+    pub fn std_level(&self) -> Level {
+        STD_LEVELS
+            .iter()
+            .find(|(name, _)| *name == self.name)
+            .map_or(self.level, |(_, level)| *level)
+    }
+
+    /// Whether the lint marks code that can be deleted, so the editor fades
+    /// it (`DiagnosticTag.Unnecessary`).
+    pub fn unnecessary(&self) -> bool {
+        matches!(
+            self.code,
+            REWRITE_UNNEEDED
+                | IMPORT_TWICE
+                | DECREASING_UNUSED
+                | FACTS_UNUSED
+                | WALK_UNUSED
+                | REWRITE_UNUSED
+        )
+    }
+}
 
 pub fn by_name(name: &str) -> Option<&'static Lint> {
     LINTS.iter().find(|l| l.name == name)
@@ -325,33 +479,28 @@ impl Elaborator {
         )
     }
 
-    /// The lints of a declaration that checked: `attrs` are its attributes
-    /// (for `@[allow …]`), `bodies` the expressions it is made of. Names
-    /// are resolved as in the item being elaborated.
-    pub(crate) fn lints(
-        &self,
-        attrs: &[stitchwort_syntax::ast::Attribute],
-        bodies: &[&Expr],
-    ) -> Vec<Diagnostic> {
-        self.lints_at(attrs, &Site::default(), bodies)
-    }
-
-    /// [`Self::lints`] for a declaration whose signature is `site`'s.
-    pub(crate) fn lints_at(
-        &self,
-        attrs: &[stitchwort_syntax::ast::Attribute],
-        site: &Site,
-        bodies: &[&Expr],
-    ) -> Vec<Diagnostic> {
-        // Programs only: the core's warnings reach every program, and the
-        // library's are pinned at none new (`warning_pins.tsv`); the library
-        // gets its own levels and its sweep in later stages
-        // (docs/proposals/lint.md §7, L2 and L5). `STITCHWORT_LINTS=0`
-        // turns them off, to measure what they cost.
+    /// Whether lints are reported: programs only. The core's warnings reach
+    /// every program, and the library's are pinned (`warning_pins.tsv`) at
+    /// the style warnings it had, so the new lints wait for the library's
+    /// sweep (docs/proposals/lint.md §7, L5). `STITCHWORT_LINTS=0` turns
+    /// them off, to measure what they cost.
+    fn lints_on(&self) -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let on =
             *ON.get_or_init(|| stitchwort_core::env_flag::env_flag_or("STITCHWORT_LINTS", true));
-        if self.unit.loading_prelude || !self.library_stack_is_empty() || !on {
+        !self.unit.loading_prelude && self.library_stack_is_empty() && on
+    }
+
+    /// The lints a declaration that checked has of its own, found in the
+    /// expressions `bodies` it is made of. Names are resolved as in the
+    /// item being elaborated.
+    pub(crate) fn lints(&self, bodies: &[&Expr]) -> Vec<Diagnostic> {
+        self.lints_at(&Site::default(), bodies)
+    }
+
+    /// [`Self::lints`] for a declaration whose signature is `site`'s.
+    pub(crate) fn lints_at(&self, site: &Site, bodies: &[&Expr]) -> Vec<Diagnostic> {
+        if !self.lints_on() {
             return Vec::new();
         }
         let mut found = Vec::new();
@@ -385,31 +534,59 @@ impl Elaborator {
             stack.extend(children.iter().copied());
         }
         found.sort_by_key(|d: &Diagnostic| d.labels.first().map_or(0, |l| l.span.start));
-        let allows: Vec<(&str, Span)> = (attrs.iter())
-            .filter(|a| a.name.text == ALLOW)
-            .filter_map(|a| a.arg.as_ref().map(|(name, _)| (name.as_str(), a.span)))
-            .collect();
-        let fired: Vec<&str> = found.iter().map(|d| d.code).collect();
-        let allowed = |code: &str| {
-            (allows.iter()).any(|(name, _)| by_name(name).is_some_and(|l| l.code == code))
-        };
-        let mut out: Vec<Diagnostic> = found.into_iter().filter(|d| !allowed(d.code)).collect();
-        for (name, span) in &allows {
-            let Some(lint) = by_name(name) else {
+        found
+    }
+
+    /// Applies the `@[allow …]` attributes of the declarations `members`
+    /// (item index and attributes) to every lint among `found`, which are
+    /// tagged with their item: a lint a declaration allows is dropped, and
+    /// an allow of a lint that didn't fire there is itself a hint.
+    pub(crate) fn apply_allows(
+        &self,
+        members: &[(usize, &[stitchwort_syntax::ast::Attribute])],
+        found: &mut Vec<(usize, Diagnostic)>,
+    ) {
+        if !self.lints_on() {
+            return;
+        }
+        for &(item, attrs) in members {
+            let allows: Vec<(&str, Span)> = (attrs.iter())
+                .filter(|a| a.name.text == ALLOW)
+                .filter_map(|a| a.arg.as_ref().map(|(name, _)| (name.as_str(), a.span)))
+                .collect();
+            if allows.is_empty() {
                 continue;
+            }
+            let fired: Vec<&'static str> = (found.iter())
+                .filter(|(i, d)| *i == item && by_code(d.code).is_some())
+                .map(|(_, d)| d.code)
+                .collect();
+            let allowed = |code: &str| {
+                (allows.iter()).any(|(name, _)| by_name(name).is_some_and(|l| l.code == code))
             };
-            if lint.code != ALLOW_UNUSED && !fired.contains(&lint.code) {
-                out.push(
-                    Diagnostic::hint(
-                        ALLOW_UNUSED,
-                        format!("`{name}` doesn't fire here, so this allows nothing"),
-                    )
-                    .with_label(*span, format!("`{name}` finds nothing in this declaration"))
-                    .with_note("remove the attribute"),
-                );
+            found.retain(|(i, d)| *i != item || !allowed(d.code));
+            for (name, span) in &allows {
+                let Some(lint) = by_name(name) else {
+                    continue;
+                };
+                // `L-THEOREM-BINDERS` is found by the driver from the file's
+                // text, after the checker is done, which allows it itself.
+                if lint.code != ALLOW_UNUSED
+                    && lint.code != THEOREM_BINDERS
+                    && !fired.contains(&lint.code)
+                {
+                    found.push((
+                        item,
+                        Diagnostic::hint(
+                            ALLOW_UNUSED,
+                            format!("`{name}` doesn't fire here, so this allows nothing"),
+                        )
+                        .with_label(*span, format!("`{name}` finds nothing in this declaration"))
+                        .with_note("remove the attribute"),
+                    ));
+                }
             }
         }
-        out
     }
 }
 

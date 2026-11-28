@@ -1,4 +1,4 @@
-//! `W-PROOF-CHAIN` (D3656, docs/research/readable-proofs.md R1): a proof
+//! `L-PROOF-CHAIN` (D3656, docs/research/readable-proofs.md R1): a proof
 //! that chains equalities by nesting `trans`, `Eq.trans a (Eq.trans b c)`
 //! or `(a.trans b).trans c`, where a `calc` would state each intermediate
 //! term.
@@ -13,7 +13,7 @@ use stitchwort_syntax::ast::{Decl, Expr, Guard};
 
 use crate::check::{Arg, spine};
 
-pub(crate) const CODE: &str = "W-PROOF-CHAIN";
+pub(crate) const CODE: &str = "L-PROOF-CHAIN";
 
 /// The operands of `e` if it is a call of `trans`: the proofs it joins.
 fn trans_operands(e: &Expr) -> Option<Vec<&Expr>> {
@@ -86,7 +86,7 @@ pub(crate) fn warnings(equations: &[Decl]) -> Vec<Diagnostic> {
 }
 
 fn diagnostic(e: &Expr) -> Diagnostic {
-    Diagnostic::warning(
+    Diagnostic::hint(
         CODE,
         "a chain of equalities is written with `trans` nested; a `calc` states each step",
     )

@@ -56,7 +56,7 @@ impl Target {
 }
 
 /// `@[noReceiver]`: the definition, in a type's namespace, isn't meant to
-/// be called with `.` or `|>`, so `W-RECEIVER-NOT-FIRST` doesn't apply to
+/// be called with `.` or `|>`, so `L-RECEIVER-FIRST` doesn't apply to
 /// it (D309): a helper, or a `Prop` whose order reads better as it is.
 pub(crate) const NO_RECEIVER: &str = "noReceiver";
 
@@ -91,7 +91,7 @@ pub(crate) const REGISTRY: &[Spec] = &[
         argument: "",
         doc: "a definition in a type's namespace that isn't called with `.` or `|>` (a helper, \
               or a `Prop`), so it may take the type's value after another parameter without \
-              the warning `W-RECEIVER-NOT-FIRST`",
+              the warning `L-RECEIVER-FIRST`",
     },
     Spec {
         name: TAILREC,

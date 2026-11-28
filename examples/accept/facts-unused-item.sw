@@ -1,4 +1,4 @@
--- expect-warning: W-FACTS-UNUSED
+-- expect-warning: L-FACTS-UNUSED
 -- A listed term no part of the goal used is warned about at the term, so a
 -- list doesn't only grow.
 

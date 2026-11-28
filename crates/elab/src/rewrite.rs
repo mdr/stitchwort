@@ -614,7 +614,7 @@ fn refined_by_guard(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<bo
     }
 }
 
-/// `W-REWRITE-GUARD-REFINED` for rule `index` of the goal rewrite `expr`,
+/// `L-REWRITE-UNNEEDED` for rule `index` of the goal rewrite `expr`,
 /// one of `pointless` such rules (D3701). Its label covers what the quick
 /// fix drops: the whole `rewrite … then` when every rule is pointless (or
 /// the `rewrite` itself, which the fix replaces with `byComputing`, when

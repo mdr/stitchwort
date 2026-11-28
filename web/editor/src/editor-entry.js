@@ -17,7 +17,7 @@ import { EditorView, keymap, lineNumbers, drawSelection, Decoration, WidgetType 
 import { EditorState, StateField, StateEffect, RangeSetBuilder, Prec } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { indentUnit } from "@codemirror/language";
-import { lintGutter } from "@codemirror/lint";
+import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { LSPClient, LSPPlugin, languageServerExtensions, jumpToDefinition, formatDocument } from "@codemirror/lsp-client";
 
 /** The prefix of the library's documents: `stitchwort-std:Std/List.sw`. */
@@ -235,6 +235,7 @@ export class Editor {
           for (const [uri, version] of Object.entries(m.params.versions)) this.checkedVersions.set(uri, version);
         }
         for (const h of this.handlers) h(data.lsp);
+        if (m.method === "textDocument/publishDiagnostics") this.fadeUnnecessary(m.params);
         // Setting diagnostics hides the message under the pointer, which isn't asked for again until it moves.
         if (m.method === "textDocument/publishDiagnostics") { const view = this.views.get(m.params.uri); if (view) replayPointer(view); }
       } else if (data.tick !== undefined) {
@@ -411,6 +412,29 @@ export class Editor {
   checkFirst(uris) {
     this.focused = uris;
     this.client.notification("stitchwort/focus", { uris });
+  }
+
+  /**
+   * `@codemirror/lsp-client` keeps a diagnostic's range, severity and message and drops its `tags`, so
+   * text a lint calls unnecessary (tag 1) isn't faded. When a publish carries any, the diagnostics the
+   * client just set are set again, the same ones with `markClass: "cm-lintRange-unnecessary"` on the tagged.
+   */
+  fadeUnnecessary(params) {
+    if (!params.diagnostics.some((d) => d.tags?.includes(1))) return;
+    const file = this.client.workspace.getFile(params.uri);
+    if (!file || (params.version != null && params.version != file.version)) return;
+    const view = file.getView();
+    const plugin = view && LSPPlugin.get(view);
+    if (!plugin) return;
+    const at = (position) => plugin.unsyncedChanges.mapPos(plugin.fromPosition(position, plugin.syncedDoc));
+    const severity = (s) => (s == 1 ? "error" : s == 2 ? "warning" : s == 3 ? "info" : "hint");
+    view.dispatch(setDiagnostics(view.state, params.diagnostics.map((d) => ({
+      from: at(d.range.start),
+      to: at(d.range.end),
+      severity: severity(d.severity ?? 1),
+      message: d.message,
+      ...(d.tags?.includes(1) ? { markClass: "cm-lintRange-unnecessary" } : {}),
+    }))));
   }
 
   /** The diagnostics the server last published for `uri` (LSP's), or `null` if none yet. */

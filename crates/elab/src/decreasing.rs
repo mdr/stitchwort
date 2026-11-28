@@ -1170,7 +1170,7 @@ impl Elaborator {
         if !used {
             self.unit.warnings.push(
                 Diagnostic::warning(
-                    "W-DECREASING-UNUSED",
+                    "L-DECREASING-UNUSED",
                     format!(
                         "`{}` never calls itself, so it doesn't need `decreasing`",
                         def_name.text

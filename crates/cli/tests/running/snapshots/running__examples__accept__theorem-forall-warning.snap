@@ -2,7 +2,7 @@
 source: crates/cli/tests/examples.rs
 expression: warnings
 ---
-[W-THEOREM-FORALL] Warning: the statement of `addZero` starts with `∀`
+[L-THEOREM-BINDERS] Warning: the statement of `addZero` starts with `∀`
     ╭─[ accept/theorem-forall-warning.sw:11:18 ]
     │
  11 │ theorem addZero: ∀ (n: Nat) => n + 0 = n

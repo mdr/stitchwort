@@ -2,7 +2,7 @@
 source: crates/cli/tests/examples.rs
 expression: output
 ---
-[W-ARROW-FORALL] Warning: this statement is written as a function type: `∀` is for a statement
+[L-FORALL-ARROW] Warning: this statement is written as a function type: `∀` is for a statement
     ╭─[ reject/termination-wrapper-index-refines-proof.sw:10:12 ]
     │
  10 │ theorem f: (s: Sq) → T s → Unit

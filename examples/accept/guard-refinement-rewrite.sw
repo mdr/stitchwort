@@ -1,4 +1,4 @@
--- expect-warning: W-REWRITE-GUARD-REFINED
+-- expect-warning: L-REWRITE-UNNEEDED
 -- A `rewrite` that a guard's refinement made pointless warns instead of
 -- failing (D3701): the guard already replaced its condition in the goal, so
 -- a rewrite by the guard's own fact, or by a guarded definition's equation,

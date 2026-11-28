@@ -1,4 +1,4 @@
--- expect-warning: W-REWRITE-REPEATEDLY-UNUSED
+-- expect-warning: L-REWRITE-UNUSED
 -- A listed rule that never rewrote anything, or a set none of whose rules
 -- did, warns: an unused rule hides which ones the proof needs. A call
 -- checked once per case (`cases then`) warns only about a rule no case used.

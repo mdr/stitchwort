@@ -2,7 +2,7 @@
 -- a `T`, so `x.f a b`, `x |> T.f a b` and `T.f x a b` are the same call. Other
 -- arguments come next and functions last, so a trailing lambda reads well.
 -- A definition in `T`'s namespace that takes a `T`, but not first, gets the
--- warning W-RECEIVER-NOT-FIRST, unless it is marked `@[noReceiver]`: a helper
+-- warning L-RECEIVER-FIRST, unless it is marked `@[noReceiver]`: a helper
 -- not meant to be called with `.` or `|>` (D309).
 
 import Std (List)

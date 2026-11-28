@@ -3678,9 +3678,9 @@ impl Elaborator {
             .iter()
             .any(|(_, d)| d.severity == stitchwort_syntax::Severity::Error);
         for (index, decl, equations) in members.iter().filter(|_| !failed) {
-            let Decl::Signature { attrs, .. } = decl else {
+            if !matches!(decl, Decl::Signature { .. }) {
                 continue;
-            };
+            }
             let bodies: Vec<&Expr> = (equations.iter())
                 .flat_map(|eq| match eq {
                     Decl::Equation { guard, rhs, .. } => {
@@ -3698,7 +3698,7 @@ impl Elaborator {
                 },
             };
             found.extend(
-                self.lints_at(attrs, &site, &bodies)
+                self.lints_at(&site, &bodies)
                     .into_iter()
                     .map(|d| (*index, d)),
             );
@@ -3710,6 +3710,15 @@ impl Elaborator {
                     .chain(crate::rewrite_then::warnings(equations))
                     .map(|d| (*index, d)),
             );
+        }
+        let attrs: Vec<(usize, &[stitchwort_syntax::ast::Attribute])> = (members.iter())
+            .filter_map(|(index, decl, _)| match decl {
+                Decl::Signature { attrs, .. } => Some((*index, attrs.as_slice())),
+                _ => None,
+            })
+            .collect();
+        if !failed {
+            self.apply_allows(&attrs, &mut found);
         }
         found
     }

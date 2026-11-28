@@ -2915,7 +2915,7 @@ impl Elaborator {
                 if entry.iter().any(|(k, _)| *k == key) {
                     diagnostics.push(
                         Diagnostic::warning(
-                            "W-IMPORT-TWICE",
+                            "L-IMPORT-TWICE",
                             format!("`{}` is imported twice", display(&key)),
                         )
                         .with_label(item.span, "imported again here"),
@@ -3060,7 +3060,7 @@ impl Elaborator {
                 if twice {
                     diagnostics.push(
                         Diagnostic::warning(
-                            "W-IMPORT-TWICE",
+                            "L-IMPORT-TWICE",
                             format!("`import {} (..)` is written twice", display(k)),
                         )
                         .with_label(dots, "written again here"),

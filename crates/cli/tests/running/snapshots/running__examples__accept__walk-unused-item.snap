@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[W-WALK-UNUSED-ITEM] Warning: this lemma fits no call the walk met
+[L-WALK-UNUSED] Warning: this lemma fits no call the walk met
     ╭─[ accept/walk-unused-item.sw:18:25 ]
     │
  18 │   byWalking [givesLook, oneEqOne]

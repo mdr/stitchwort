@@ -1,5 +1,5 @@
 {
-  "next": 5075,
+  "next": 5078,
   "tickets": [
     {
       "id": 47,
@@ -23802,12 +23802,12 @@
     {
       "id": 5067,
       "title": "Lint L2: the twelve style W- warnings become L- lints (D3787); W-MATCH-TOTAL gains its fix (after SW-5065)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).",
+      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).\n\nBuilt (Sonnet lane): twelve style W- codes renamed to L- lints and registered (hint: proof-chain), std level table lint::STD_LEVELS (receiver-first error), @[allow] applied per declaration, theorem-binders --fix, W-MATCH-TOTAL fix. Commit 5454c53bd. Deferred: fixes for import-twice, decreasing-unused, facts-unused, walk-unused, rewrite-unused; matches W-MATCH-TOTAL fix.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
@@ -23854,12 +23854,12 @@
     {
       "id": 5071,
       "title": "Lint L6: playground unnecessary-tag styling and hint check; VS Code source.fixAll.stitchwort (after SW-5066)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 28 Nov on D3789 (L6 when a slot frees).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
@@ -23899,6 +23899,45 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "Working friction from SW-5065 and SW-5066.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5075,
+      "title": "Lint: the convertible trial can't compare a body with a case (old body no longer a definition; the kernel panicked 'a case outside a definition's case tree got stuck', now refused); register the old body as a scratch definition for the comparison, so option-map and to-set fixes inside matches work",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Found by SW-5068 (L3). term_diff::convertible from SW-5066. option-map's fix is always refused until this lands; to-set only works in case-free bodies.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5076,
+      "title": "Lint conjunction-record: flag a take-apart only when its head is a theorem concluding 4+ conjuncts, as lint.md words it",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Found by SW-5069: today any 3-deep .left/.right chain in a theorem fires.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5077,
+      "title": "Lint docs: Detail/replacement aren't kept by the check cache (fix data rides in labels); an expression's span may exclude its brackets; lint --fix needs a project; the try: line for hints appears only in lint; clippy disallowed-types HashMap",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "Working friction from SW-5068, SW-5069, SW-5067.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
