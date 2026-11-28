@@ -1,0 +1,7 @@
+# expect-error: E-PROJECT-CONFIG
+# A lint name that isn't one is refused, with the nearest name, so a typo
+# doesn't leave a lint on.
+sources: [src]
+lint:
+  levels:
+    match-sone: off

@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[L-MATCH-SOME] Error: this lambda only matches on its parameter: write `match some |`
+   ╭─[ lint-level-error/src/main.sw:3:53 ]
+   │
+ 3 │ ╭─▶ def evens (xs: List Nat): List Nat := xs.filterMap (x =>
+   ┆ ┆   
+ 7 │ ├─▶     | _ => None)
+   │ │                      
+   │ ╰────────────────────── write `match some | p => e`, without the `Some`s and the last `_ => None`
+   │     
+   │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+───╯
+try: write `match some |`

@@ -8,6 +8,9 @@ pub enum Severity {
     /// an error, but a declaration with one is unfinished, so `check` still
     /// fails (docs/proposals/lsp-goal-holes.md).
     Goal,
+    /// A suggestion: a hint-level lint (docs/proposals/lint.md §2). Shown
+    /// in the editor and by `stitchwort lint`; `check` only counts them.
+    Hint,
 }
 
 /// A message attached to a span of source code.
@@ -298,6 +301,10 @@ impl Diagnostic {
 
     pub fn warning(code: &'static str, message: impl Into<String>) -> Self {
         Self::new(Severity::Warning, code, message)
+    }
+
+    pub fn hint(code: &'static str, message: impl Into<String>) -> Self {
+        Self::new(Severity::Hint, code, message)
     }
 
     pub fn goal(message: impl Into<String>) -> Self {

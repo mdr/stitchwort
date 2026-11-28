@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCHES] Warning: this lambda only matches on its parameter: write `matches |`
+    ╭─[ accept/lint-matches.sw:9:62 ]
+    │
+  9 │ ╭─▶ def corrupted (scans: List Scan): List Scan := scans.filter (scan =>
+    ┆ ┆   
+ 12 │ ├─▶     | _ => False)
+    │ │                       
+    │ ╰─────────────────────── write `matches | p`, without the last `_ => False`
+    │     
+    │     Note: `matches | p => c` is the lambda `x => match x with | p => c | _ => False`, and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it
+────╯
+try: write `matches |`
+[L-MATCHES] Warning: this lambda only matches on its parameter: write `matches |`
+    ╭─[ accept/lint-matches.sw:14:48 ]
+    │
+ 14 │ ╭─▶ def bad (scans: List Scan): Bool := scans.any (scan =>
+    ┆ ┆   
+ 18 │ ├─▶     | _ => False)
+    │ │                       
+    │ ╰─────────────────────── write `matches | p`, without the last `_ => False`
+    │     
+    │     Note: `matches | p => c` is the lambda `x => match x with | p => c | _ => False`, and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it
+────╯
+try: write `matches |`

@@ -18,6 +18,7 @@ pub mod driver;
 pub mod fingerprint;
 pub mod fixes;
 pub mod float_gate;
+pub mod lint;
 pub mod live;
 pub mod marks;
 pub mod nav;

@@ -111,6 +111,7 @@ pub fn render(sources: &SourceMap, diagnostic: &Diagnostic, color: bool) -> Stri
         Severity::Error => ReportKind::Error,
         Severity::Warning => ReportKind::Warning,
         Severity::Goal => ReportKind::Custom("Goal", palette.ariadne(Role::Goal)),
+        Severity::Hint => ReportKind::Custom("Hint", palette.ariadne(Role::Secondary)),
     };
 
     let Some(primary) = diagnostic.primary_span() else {
@@ -153,6 +154,7 @@ pub fn render(sources: &SourceMap, diagnostic: &Diagnostic, color: bool) -> Stri
                     Severity::Error => Role::Error,
                     Severity::Warning => Role::Warning,
                     Severity::Goal => Role::Goal,
+                    Severity::Hint => Role::Secondary,
                 })
             } else {
                 palette.ariadne(Role::Secondary)
@@ -188,6 +190,10 @@ pub fn render(sources: &SourceMap, diagnostic: &Diagnostic, color: bool) -> Stri
         .write(cache, &mut out)
         .expect("writing to a Vec cannot fail");
     let mut out = String::from_utf8(out).expect("ariadne writes UTF-8");
+    if diagnostic.severity == Severity::Hint && !color {
+        // ariadne colours a report kind of its own whatever the setting.
+        out = without_colour(&out);
+    }
     if diagnostic.code == "GOAL" {
         // ariadne colours a report kind of its own whatever the setting.
         if !color {
@@ -253,6 +259,7 @@ pub fn render_compact(
         Severity::Error => ("error", Role::Error),
         Severity::Warning => ("warning", Role::Warning),
         Severity::Goal => ("goal", Role::Goal),
+        Severity::Hint => ("hint", Role::Secondary),
     };
     let colour = palette.sgr(role, "1");
     let paint = |code: &str, text: &str| {

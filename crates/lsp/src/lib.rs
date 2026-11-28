@@ -591,7 +591,7 @@ pub fn capabilities() -> serde_json::Value {
         "workspaceSymbolProvider": true,
         "documentFormattingProvider": true,
         "documentRangeFormattingProvider": true,
-        "codeActionProvider": { "codeActionKinds": ["quickfix"] },
+        "codeActionProvider": { "codeActionKinds": ["quickfix", "refactor.rewrite"] },
         "renameProvider": { "prepareProvider": true },
         "executeCommandProvider": { "commands": [rename::RENAME_ANYWAY, SEARCH_PROOF, SELECT_RANGE] }
     })
@@ -2079,13 +2079,19 @@ impl Main {
                     .iter()
                     .map(|e| lsp_types::TextEdit::new(range(e.range), e.new_text.clone()))
                     .collect();
+                // A hint's fix is a refactoring, not the fix for a problem
+                // (docs/proposals/lint.md §2.2); a warning's keeps the term,
+                // so it is the preferred fix.
+                let hint = d.severity == Some(DiagnosticSeverity::HINT);
                 let mut action = serde_json::json!({
                     "title": fix.title,
-                    "kind": "quickfix",
+                    "kind": if fix.kind == FixKind::Lint && hint { "refactor.rewrite" } else { "quickfix" },
                     "diagnostics": [d],
                     "edit": with_edits(&edits),
                 });
-                if fix.kind != FixKind::Style {
+                if fix.kind == FixKind::Lint {
+                    action["isPreferred"] = (!hint).into();
+                } else if !matches!(fix.kind, FixKind::Style | FixKind::Allow) {
                     action["isPreferred"] = (actions.is_empty()).into();
                 }
                 if fix.kind == FixKind::AddArms {
@@ -5278,6 +5284,9 @@ fn diagnostic(
             Severity::Error => DiagnosticSeverity::ERROR,
             Severity::Warning => DiagnosticSeverity::WARNING,
             Severity::Goal => DiagnosticSeverity::INFORMATION,
+            // Not Information, which open goals use, and which VS Code
+            // lists in Problems (docs/proposals/lint.md §2.2).
+            Severity::Hint => DiagnosticSeverity::HINT,
         }),
         code: Some(NumberOrString::String(d.code.to_string())),
         code_description: None,

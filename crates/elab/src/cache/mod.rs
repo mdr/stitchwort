@@ -100,7 +100,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 48;
+pub const FORMAT: u32 = 49;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -3360,9 +3360,10 @@ impl Elaborator {
         let warnings_at = e.w.bytes.len();
         e.w.usize(warnings.len());
         for d in warnings {
-            if d.severity != Severity::Warning {
+            if !matches!(d.severity, Severity::Warning | Severity::Hint) {
                 return Err("an error".to_string());
             }
+            e.w.bool(d.severity == Severity::Hint);
             e.str(d.code);
             e.str(&d.message);
             e.w.usize(d.labels.len());
@@ -5490,7 +5491,11 @@ fn module_of(name: &str, path: &str) -> Read<Name> {
 
 /// A warning, as `encode` writes it.
 fn read_warning(b: &mut Body) -> Read<Diagnostic> {
+    let hint = b.r.bool()?;
     let mut d = Diagnostic::warning(static_code(&b.string()?), b.string()?);
+    if hint {
+        d.severity = Severity::Hint;
+    }
     let k = b.count()?;
     for _ in 0..k {
         d.labels.push(Label {

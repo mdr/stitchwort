@@ -1,0 +1,6 @@
+# expect-error: L-MATCH-SOME
+# A lint at level `error` fails the check, as an error does.
+sources: [src]
+lint:
+  levels:
+    match-some: error

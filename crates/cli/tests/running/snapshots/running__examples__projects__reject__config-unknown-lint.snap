@@ -1,0 +1,6 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PROJECT-CONFIG] Error: `config-unknown-lint/stitchwort.yaml`: `lint: levels:` names `match-sone`, which isn't a lint
+  note: did you mean `match-some`? The lints are `match-some`, `match-lambda`, `matches`, `allow-unused`

@@ -41,7 +41,7 @@ fn updating() -> bool {
 }
 
 /// Subcommands that take `--no-cache`.
-const CACHED: [&str; 5] = ["check", "test", "run", "axioms", "build"];
+const CACHED: [&str; 6] = ["check", "lint", "test", "run", "axioms", "build"];
 
 /// The result of `stitchwort ARGS` in the examples folder: whether it
 /// succeeded, and standard output followed by standard error.

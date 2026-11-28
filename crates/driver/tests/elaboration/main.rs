@@ -22,6 +22,7 @@ mod interfaces;
 mod lambda_migration;
 mod lambda_printer;
 mod lexical_recovery;
+mod lints;
 mod named_arguments;
 mod natives;
 mod negative_arguments;

@@ -2014,6 +2014,15 @@ struct RawConfig {
     sources: Option<Vec<String>>,
     audit: Option<RawAudit>,
     check: Option<RawCheck>,
+    lint: Option<RawLint>,
+}
+
+/// `lint:` in `stitchwort.yaml` (docs/proposals/lint.md §4).
+#[derive(serde::Deserialize, Default)]
+#[serde(deny_unknown_fields, rename_all = "kebab-case")]
+struct RawLint {
+    levels: Option<std::collections::BTreeMap<String, String>>,
+    exclude: Option<Vec<String>>,
 }
 
 /// `check:` in `stitchwort.yaml` (SW-2762).
@@ -2041,6 +2050,8 @@ pub struct Config {
     pub allowed_axioms: Option<Vec<String>>,
     /// What `stitchwort check` does with an open goal (`check: open-goals:`).
     pub open_goals: OpenGoals,
+    /// The lints' levels and the files they skip (`lint:`).
+    pub lint: crate::lint::LintConfig,
 }
 
 /// How `stitchwort check` treats an open goal (`?`), per project
@@ -2114,6 +2125,18 @@ pub fn parse_config(file: FileId, display: &str, text: &str) -> Result<Config, D
             .with_note("the settings are `warn` and `fail` (the default)"));
         }
     };
+    let raw_lint = raw.lint.unwrap_or_default();
+    let lint = crate::lint::LintConfig::new(
+        raw_lint.levels.unwrap_or_default(),
+        raw_lint.exclude.unwrap_or_default(),
+    )
+    .map_err(|(what, note)| {
+        let d = config_error(display, what);
+        match note {
+            Some(note) => d.with_note(note),
+            None => d,
+        }
+    })?;
     let allowed_axioms = raw.audit.and_then(|a| a.allowed_axioms);
     if let Some(unknown) = allowed_axioms
         .iter()
@@ -2133,6 +2156,7 @@ pub fn parse_config(file: FileId, display: &str, text: &str) -> Result<Config, D
         sources: normalised,
         allowed_axioms,
         open_goals,
+        lint,
     })
 }
 
@@ -2151,8 +2175,10 @@ fn yaml_error(file: FileId, display: &str, text: &str, e: &serde_saphyr::Error) 
             note = Some("the known key under `audit:` is `allowed-axioms`");
         } else if expected.contains("open-goals") {
             note = Some("the known key under `check:` is `open-goals`");
+        } else if expected.contains("levels") {
+            note = Some("the known keys under `lint:` are `levels` and `exclude`");
         } else if expected.contains("sources") || expected.contains("audit") {
-            note = Some("the known keys are `sources`, `audit` and `check`");
+            note = Some("the known keys are `sources`, `audit`, `check` and `lint`");
         }
         format!("unknown key `{key}`")
     } else {
@@ -2653,7 +2679,8 @@ impl Session {
             self.include_from(include);
         }
         let sources = project_sources(files, project, &mut self.sources)?;
-        self.load_project_sources(project, sources, target)
+        let loaded = self.load_project_sources(project, sources, target);
+        self.with_lint_levels(files, project, loaded)
     }
 
     /// [`Session::load_project`], for a command that does `load` with the
@@ -2669,7 +2696,38 @@ impl Session {
             self.include_from(include);
         }
         let sources = project_sources(files, project, &mut self.sources)?;
-        self.load_project_sources_for(project, sources, target, load)
+        let loaded = self.load_project_sources_for(project, sources, target, load);
+        self.with_lint_levels(files, project, loaded)
+    }
+
+    /// `loaded`, with the project's lint levels applied to its diagnostics
+    /// (`lint:` in `stitchwort.yaml`, read again: `project_sources` has
+    /// checked it). A lint at level `error` fails the load.
+    fn with_lint_levels(
+        &mut self,
+        files: &dyn Files,
+        project: &str,
+        loaded: Result<Loaded, Vec<Diagnostic>>,
+    ) -> Result<Loaded, Vec<Diagnostic>> {
+        let display = format!("{project}/{CONFIG}");
+        let lint = (files.read(CONFIG).ok())
+            .and_then(|text| files.config(&text, &display, &mut SourceMap::new()).ok())
+            .map(|config| config.lint)
+            .unwrap_or_default();
+        match loaded {
+            Ok(loaded) => {
+                lint.apply(&self.sources, &mut self.warnings);
+                if self.warnings.iter().any(|d| d.severity == Severity::Error) {
+                    Err(std::mem::take(&mut self.warnings))
+                } else {
+                    Ok(loaded)
+                }
+            }
+            Err(mut diagnostics) => {
+                lint.apply(&self.sources, &mut diagnostics);
+                Err(diagnostics)
+            }
+        }
     }
 }
 

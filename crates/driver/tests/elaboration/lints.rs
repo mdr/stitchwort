@@ -1,0 +1,165 @@
+//! The clause-lambda lints (docs/proposals/lint.md, stage L0): where they
+//! fire, that their fixes keep every hash (they write the same term), and
+//! what a project's `lint:` levels make of them.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use stitchwort_core::DefId;
+use stitchwort_core::hash::def_hash;
+use stitchwort_driver::at::offset_at;
+use stitchwort_driver::driver::Session;
+use stitchwort_driver::fixes::{FixKind, fixes_of};
+use stitchwort_driver::project::{DiskFiles, Target};
+use stitchwort_syntax::{Diagnostic, Severity};
+
+fn example(name: &str) -> (String, String) {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../examples/accept/{name}"));
+    let text = std::fs::read_to_string(&path).unwrap();
+    (path.display().to_string(), text)
+}
+
+/// The session for `text`, which must check.
+fn checked(name: &str, text: &str) -> Session {
+    let mut session = Session::eager();
+    if let Err(errors) = session.load(name, text) {
+        panic!("{name}: {errors:#?}");
+    }
+    session
+}
+
+fn lints(session: &Session) -> Vec<&Diagnostic> {
+    (session.warnings.iter())
+        .filter(|d| d.code.starts_with("L-"))
+        .collect()
+}
+
+/// The hash of each definition `text` declares (`def name …` at the start
+/// of a line), by its path.
+fn hashes(session: &Session, text: &str) -> BTreeMap<String, String> {
+    let names: Vec<&str> = (text.lines())
+        .filter_map(|l| l.strip_prefix("def "))
+        .filter_map(|l| l.split([' ', ':', '(']).next())
+        .collect();
+    let g = &session.elab.ev();
+    let _op = g
+        .machine
+        .budget
+        .operation(stitchwort_core::Limits::default());
+    let found: BTreeMap<String, String> = (0..g.env.defs().len())
+        .filter(|&i| {
+            let path = g.env.defs()[i].path();
+            names
+                .iter()
+                .any(|n| &**path == *n || path.ends_with(&format!(".{n}")))
+        })
+        .map(|i| {
+            let hash = def_hash(g, DefId(i)).unwrap().unwrap().hex();
+            (g.env.defs()[i].path().to_string(), hash)
+        })
+        .collect();
+    assert!(found.len() >= names.len(), "{names:?} {found:?}");
+    found
+}
+
+#[test]
+fn clause_lambda_fixes_keep_every_hash() {
+    for name in [
+        "lint-match-some.sw",
+        "lint-match-lambda.sw",
+        "lint-matches.sw",
+        "lint-own-constructors.sw",
+    ] {
+        let (path, text) = example(name);
+        let before = checked(&path, &text);
+        let mut edits = Vec::new();
+        for d in lints(&before) {
+            let fixes: Vec<_> = (fixes_of(&before.sources, d).into_iter())
+                .filter(|f| f.kind == FixKind::Lint)
+                .collect();
+            assert_eq!(fixes.len(), 1, "{name}: one fix for {d:?}");
+            for e in &fixes[0].edits {
+                let from = offset_at(&text, e.range[0], e.range[1]);
+                let to = offset_at(&text, e.range[2], e.range[3]);
+                edits.push((from, to, e.new_text.clone()));
+            }
+        }
+        assert!(!edits.is_empty(), "{name} gives no fixes");
+        edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+        let mut fixed = text.clone();
+        for (from, to, new_text) in edits {
+            fixed.replace_range(from..to, &new_text);
+        }
+        let after = checked(&path, &fixed);
+        assert!(
+            lints(&after).is_empty(),
+            "{name}, fixed, still has lints:\n{fixed}\n{:#?}",
+            lints(&after)
+        );
+        assert_eq!(
+            hashes(&before, &text),
+            hashes(&after, &fixed),
+            "{name}, fixed:\n{fixed}"
+        );
+    }
+}
+
+#[test]
+fn a_users_own_some_and_false_are_not_options_and_bools() {
+    let (path, text) = example("lint-own-constructors.sw");
+    let session = checked(&path, &text);
+    let codes: Vec<&str> = lints(&session).iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["L-MATCH-LAMBDA", "L-MATCH-LAMBDA"]);
+}
+
+#[test]
+fn no_clause_lambda_lint_fires_where_no_clause_lambda_fits() {
+    let (path, text) = example("lint-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+#[test]
+fn an_allow_that_allows_nothing_is_a_hint() {
+    let (path, text) = example("lint-allow-unused.sw");
+    let session = checked(&path, &text);
+    let found: Vec<(&str, Severity)> = (lints(&session).iter())
+        .map(|d| (d.code, d.severity))
+        .collect();
+    assert_eq!(found, [("L-ALLOW-UNUSED", Severity::Hint)]);
+}
+
+fn project(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../examples/projects/{name}"))
+}
+
+#[test]
+fn a_projects_levels_and_excluded_files_apply() {
+    let root = project("accept/lint-levels");
+    let mut session = Session::eager();
+    let files = DiskFiles { root };
+    if let Err(errors) = session.load_project(&files, "lint-levels", &Target::Everything) {
+        panic!("{errors:#?}");
+    }
+    let found: Vec<(&str, Severity, String)> = (lints(&session).iter())
+        .map(|d| {
+            let file = d.labels[0].span.file;
+            (d.code, d.severity, session.sources.get(file).name.clone())
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            (
+                "L-MATCH-LAMBDA",
+                Severity::Hint,
+                "lint-levels/src/main.sw".to_string()
+            ),
+            (
+                "L-MATCH-SOME",
+                Severity::Warning,
+                "lint-levels/src/main.sw".to_string()
+            ),
+        ]
+    );
+}

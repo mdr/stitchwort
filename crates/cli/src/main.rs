@@ -101,6 +101,45 @@ fn color_on_stderr() -> bool {
 
 /// Whether goals are shown in full (`--full-goals`).
 static FULL_GOALS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// `stitchwort lint`: hints are printed, and a warning-level lint fails the
+/// run (docs/proposals/lint.md §1.3). Otherwise `check` only counts hints.
+static LINT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn lint_mode() -> bool {
+    LINT_MODE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// What the lints among `reported` add to a check's result: whether they
+/// fail it (one at level `error`, or in `stitchwort lint` one at
+/// `warning`), and the line saying how many there are, if any.
+fn lint_summary(reported: &[Diagnostic]) -> (bool, Option<String>) {
+    let lints = || reported.iter().filter(|d| stitchwort_cli::lint::is_lint(d));
+    let count = |severity: Severity| lints().filter(|d| d.severity == severity).count();
+    let (errors, warnings, hints) = (
+        count(Severity::Error),
+        count(Severity::Warning),
+        count(Severity::Hint),
+    );
+    let plural = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
+    if lint_mode() {
+        let failed = errors + warnings > 0;
+        let line = format!(
+            "lints: {}, {}, {}",
+            plural(errors, "error"),
+            plural(warnings, "warning"),
+            plural(hints, "hint")
+        );
+        (failed, Some(line))
+    } else {
+        let line = (hints > 0).then(|| {
+            format!(
+                "{}, not shown: `stitchwort lint` lists them",
+                plural(hints, "lint hint")
+            )
+        });
+        (errors > 0, line)
+    }
+}
 
 /// A session for the compiler thread.
 fn new_session(navigation: bool) -> Session {
@@ -504,6 +543,24 @@ enum Command {
         /// the --expand options or a file. `auto` (the default) is the
         /// cores, at most 8 and one per 2 GB of memory. Also
         /// STITCHWORT_JOBS; `--jobs 1` runs one job
+        #[arg(short = 'j', long, value_name = "N", value_parser = parse_jobs)]
+        jobs: Option<usize>,
+    },
+    /// Report the lints, style suggestions with fixes (docs/syntax.md,
+    /// "Lints"): what `check` reports, with every lint shown at its level,
+    /// hints too. Fails if a lint at level `warning` or `error` fires, so
+    /// a clean run can be required
+    Lint {
+        /// Files (a name ending in `.sw`, or with a `/`), or namespaces of
+        /// the project (all of them if none are named); not both
+        targets: Vec<String>,
+        /// The project folder, if not the folder you're in or the nearest
+        /// one above it
+        #[arg(long)]
+        project: Option<PathBuf>,
+        #[command(flatten)]
+        cache: CacheArgs,
+        /// Check with N workers side by side, as `check --jobs`
         #[arg(short = 'j', long, value_name = "N", value_parser = parse_jobs)]
         jobs: Option<usize>,
     },
@@ -1071,7 +1128,7 @@ impl Command {
 
 /// `check --counterexamples` (docs/proposals/counterexample-search.md
 /// §7.3, D1159).
-#[derive(clap::Args)]
+#[derive(clap::Args, Default)]
 struct CounterexampleArgs {
     /// Also search every theorem's statement for a counterexample, its
     /// proof checked or not, and print each one found, then how many
@@ -1263,7 +1320,7 @@ fn main() -> ExitCode {
     // exit with the status for "did not finish", rather than nothing at all
     // (SW-4032). Before any other thread starts, as `catch_signals` is.
     #[cfg(unix)]
-    if matches!(&cli.command, Command::Check { .. }) {
+    if matches!(&cli.command, Command::Check { .. } | Command::Lint { .. }) {
         catch_check_signals();
     }
     // A program run natively may switch the terminal to keys mode: the
@@ -1356,6 +1413,25 @@ fn run(cli: Cli) -> ExitCode {
             (carry_over || carry_over_from_environment(), recheck),
             jobs_asked(jobs),
         ),
+        Command::Lint {
+            targets,
+            project,
+            cache,
+            jobs,
+        } => {
+            LINT_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
+            check(
+                &targets,
+                project.as_deref(),
+                None,
+                &[],
+                (false, false, false, false),
+                &CounterexampleArgs::default(),
+                &cache,
+                (false, false),
+                jobs_asked(jobs),
+            )
+        }
         Command::StdSource { path } => match stitchwort_cli::nav::std_source(&path, STACK) {
             Some(text) => {
                 print!("{text}");
@@ -2146,7 +2222,7 @@ fn load_project_into(
         &project.files,
         target,
         Load::Everything,
-        stitchwort_cli::project::OpenGoals::Fail,
+        None,
         reported,
     )
     .is_some()
@@ -2159,9 +2235,10 @@ fn load_project_counting(
     files: &dyn Files,
     target: &Target,
     load: Load,
-    open_goals: stitchwort_cli::project::OpenGoals,
+    config: Option<&stitchwort_cli::project::Config>,
     reported: &mut Vec<Diagnostic>,
 ) -> Option<(usize, Option<TheoremCount>)> {
+    let open_goals = config.map_or(Default::default(), |c| c.open_goals);
     match session.load_project_for(files, &project.name, target, load) {
         Ok(loaded) => {
             reported.extend(std::mem::take(&mut session.warnings));
@@ -2467,9 +2544,13 @@ fn check(
                 report_stopped_early_diagnostic(diagnostic);
                 stopped = true;
             }
-            ok &= loaded && goals == 0;
+            let (lint_failed, lint_line) = lint_summary(&reported);
+            ok &= loaded && goals == 0 && !lint_failed;
             if loaded && goals == 0 {
                 eprintln!("checked {path}");
+            }
+            if let Some(line) = lint_line {
+                eprintln!("{line}");
             }
             report_carried_over(&session, recheck);
             if let Some(index) = index {
@@ -2601,7 +2682,7 @@ fn check(
         &files,
         &target,
         load,
-        config.open_goals,
+        Some(&config),
         &mut reported,
     );
     let goals = goals_open(&reported);
@@ -2616,6 +2697,7 @@ fn check(
     {
         inputs.record(&**store);
     }
+    let (lint_failed, lint_line) = lint_summary(&reported);
     let mut ok = checked.is_some() && goals == 0;
     if let (true, Some((count, theorems))) = (ok, checked) {
         let plural = if count == 1 { "" } else { "s" };
@@ -2636,6 +2718,10 @@ fn check(
             None => eprintln!("checked {count} namespace{plural} of {}", project.name),
         }
     }
+    if let Some(line) = lint_line {
+        eprintln!("{line}");
+    }
+    ok &= !lint_failed;
     report_carried_over(&session, recheck);
     if let Some(index) = index {
         let root = format!("{}/", project.name);
@@ -3321,7 +3407,7 @@ fn test(
                 &project.files,
                 &target,
                 Load::Everything,
-                config.open_goals,
+                Some(&config),
                 &mut reported,
             )
             .is_some();
@@ -6634,6 +6720,9 @@ fn report(sources: &SourceMap, diagnostics: &[Diagnostic]) {
     static SEEN_NOTES: std::sync::Mutex<Option<stitchwort_core::collections::HashSet<String>>> =
         std::sync::Mutex::new(None);
     for diagnostic in diagnostics {
+        if diagnostic.severity == Severity::Hint && !lint_mode() {
+            continue;
+        }
         let diagnostic = &stitchwort_cli::render::with_repeated_generic_notes_cut(
             diagnostic,
             SEEN_NOTES
