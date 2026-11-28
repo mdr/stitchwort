@@ -156,6 +156,16 @@ function registerTestingPanel(context, cliPath, serverTests) {
     return item;
   }
 
+  // A file item's description: its test count, and passed/total once every
+  // test has an outcome from a run.
+  function describeFile(item) {
+    const tests = [];
+    item.children.forEach((c) => tests.push(info.get(c)));
+    const known = tests.every((t) => t.outcome !== undefined);
+    const passed = tests.filter((t) => t.outcome === 'passed').length;
+    item.description = run.fileDescription(tests.length, known && tests.length ? passed : undefined);
+  }
+
   // The tests of a file: the server's, or the text's.
   // After one failed ask the rest of a sweep skips the server.
   let serverUp = true;
@@ -184,9 +194,11 @@ function registerTestingPanel(context, cliPath, serverTests) {
       }
       // The declaration's whole range, so Run Test at Cursor finds the test
       // the cursor is in; the text fallback knows only the start.
+      info.get(child).outcome = undefined; // the edit may have changed it
       child.range = new vscode.Range(t.line, t.character, t.endLine ?? t.line, t.endCharacter ?? t.character);
     }
     item.canResolveChildren = false;
+    describeFile(item);
   }
 
   async function refreshFile(uri) {
@@ -287,7 +299,7 @@ function registerTestingPanel(context, cliPath, serverTests) {
 
   // Reports one finished CLI run on the items it covered.
   // A `fresh` job (a continuous rerun) reports only what ran now and failures.
-  function report(testRun, job, result) {
+  function report(testRun, job, result, collected) {
     const { covered } = job;
     if (job.fresh && (result.cancelled || result.error)) {
       if (result.error && !result.cancelled) testRun.appendOutput(result.error.replace(/\r?\n/g, '\r\n') + '\r\n');
@@ -303,12 +315,14 @@ function registerTestingPanel(context, cliPath, serverTests) {
       return;
     }
     const reported = new Set();
+    const entries = [];
     for (const t of job.fresh ? run.freshResults(result.tests) : result.tests) {
       const abs = t.file ? run.reportedPath(job.project, job.project, t.file) : job.file;
       const item = covered.find((i) => info.get(i).name === t.name && (!abs || info.get(i).file === abs));
-      testRun.appendOutput(`${run.summaryLine(t)}\r\n`);
+      entries.push({ file: abs ? path.relative(job.project, abs) : '(unknown file)', test: t });
       if (!item) continue;
       reported.add(item.id);
+      info.get(item).outcome = t.outcome;
       item.description = t.cached ? 'cached' : undefined;
       if (t.outcome === 'passed') {
         testRun.passed(item);
@@ -326,6 +340,9 @@ function registerTestingPanel(context, cliPath, serverTests) {
         else testRun.errored(item, message);
       }
     }
+    for (const line of run.groupedLines(entries)) testRun.appendOutput(`${line}\r\n`);
+    if (collected) collected.push(...entries.map((e) => e.test));
+    for (const i of covered) if (i.parent && info.get(i.parent).file) describeFile(i.parent);
     // Tests the run did not mention (the file was edited meanwhile).
     if (!job.fresh) for (const i of covered) if (!reported.has(i.id)) testRun.skipped(i);
   }
@@ -364,13 +381,16 @@ function registerTestingPanel(context, cliPath, serverTests) {
         const mine = (abort = new AbortController());
         const testRun = controller.createTestRun(request);
         const jobs = projects.map((dir) => ({ project: dir, fresh: true, covered: leaves(projectItem(dir)).filter((i) => info.get(i).name !== undefined) }));
+        const started = Date.now();
+        const collected = [];
         await run.runPool(
           jobs,
           run.PARALLEL_RUNS,
           (job) => run.runTestsJson(cliPath(), run.testArgs({}), job.project, mine.signal),
-          (job, result) => report(testRun, job, result),
+          (job, result) => report(testRun, job, result, collected),
           () => mine.signal.aborted,
         );
+        if (collected.length) testRun.appendOutput(`${run.totalLine(collected, Date.now() - started)}\r\n`);
         testRun.end();
       }, 300);
       const onSave = vscode.workspace.onDidSaveTextDocument((doc) => {
@@ -406,16 +426,19 @@ function registerTestingPanel(context, cliPath, serverTests) {
         runnable.push(job);
       }
     }
+    const started = Date.now();
+    const collected = [];
     await run.runPool(
       runnable,
       run.PARALLEL_RUNS,
       (job) => run.runTestsJson(cliPath(), run.testArgs({ target: job.target, only: job.only }), job.project, abort.signal),
       (job, result) => {
         job.done = true;
-        report(testRun, job, result);
+        report(testRun, job, result, collected);
       },
       () => token.isCancellationRequested,
     );
+    if (collected.length) testRun.appendOutput(`${run.totalLine(collected, Date.now() - started)}\r\n`);
     // Runs that never started because of a stop.
     for (const job of runnable) if (!job.done) job.covered.forEach((i) => testRun.skipped(i));
     testRun.end();

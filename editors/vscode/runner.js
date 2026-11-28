@@ -55,6 +55,54 @@ function summaryLine(t) {
   return `${mark} ${t.name}${cached}${why}`;
 }
 
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// "5 tests, 4 passed, 1 failed (3 cached)": the counts of a group of tests.
+// Tests that are neither passed nor failed are counted as unfinished, but only when there are some.
+function countsText(tests) {
+  const n = (o) => tests.filter((t) => t.outcome === o).length;
+  const parts = [`${n('passed')} passed`, `${n('failed')} failed`];
+  const other = tests.length - n('passed') - n('failed');
+  if (other) parts.push(`${other} unfinished`);
+  const cached = tests.filter((t) => t.cached).length;
+  return `${parts.join(', ')}${cached ? ` (${cached} cached)` : ''}`;
+}
+
+// Groups `entries` (`{ file, test }`, `file` the path to show) by file, files
+// in path order and each file's tests in the order given.
+function groupByFile(entries) {
+  const groups = new Map();
+  for (const { file, test } of entries) {
+    if (!groups.has(file)) groups.set(file, []);
+    groups.get(file).push(test);
+  }
+  return [...groups.keys()].sort().map((file) => ({ file, tests: groups.get(file) }));
+}
+
+// The output lines of a run's results: a heading per file with its counts,
+// then its tests indented two spaces.
+function groupedLines(entries) {
+  const lines = [];
+  for (const { file, tests } of groupByFile(entries)) {
+    lines.push(`${file}: ${plural(tests.length, 'test', 'tests')}, ${countsText(tests)}`);
+    for (const t of tests) lines.push(`  ${summaryLine(t)}`);
+  }
+  return lines;
+}
+
+// "1738 tests: 1738 passed, 0 failed (1700 cached), 6.3 s"; the time is left
+// out when `ms` is undefined.
+function totalLine(tests, ms) {
+  const time = ms === undefined ? '' : `, ${(ms / 1000).toFixed(1)} s`;
+  return `${plural(tests.length, 'test', 'tests')}: ${countsText(tests)}${time}`;
+}
+
+// A file item's description in the Testing panel: "5 tests" before a run,
+// "4/5" once `passed` (a count) is known for every test.
+function fileDescription(total, passed) {
+  return passed === undefined ? plural(total, 'test', 'tests') : `${passed}/${total}`;
+}
+
 // The text of a failed test for a message: why, then the two sides.
 function failureText(t) {
   const lines = [t.message || 'failed'];
@@ -252,6 +300,11 @@ module.exports = {
   testArgs,
   runTestsJson,
   summaryLine,
+  countsText,
+  groupByFile,
+  groupedLines,
+  totalLine,
+  fileDescription,
   failureText,
   summary,
   discoverTests,

@@ -213,3 +213,32 @@ test('a burst of saves makes one call', async () => {
   await new Promise((r) => setTimeout(r, 60));
   assert.deepStrictEqual(calls, [3]);
 });
+
+test('output is grouped by file with counts, then a total line', () => {
+  const t = (name, outcome, cached, message) => ({ name, outcome, cached, message });
+  const entries = [
+    { file: 'src/B.sw', test: t('b1', 'passed', true) },
+    { file: 'src/A.sw', test: t('a1', 'passed', true) },
+    { file: 'src/B.sw', test: t('b2', 'failed', false, '`==` is False') },
+    { file: 'src/A.sw', test: t('a2', 'passed', false) },
+  ];
+  assert.deepStrictEqual(run.groupByFile(entries).map((g) => [g.file, g.tests.length]), [['src/A.sw', 2], ['src/B.sw', 2]]);
+  assert.deepStrictEqual(run.groupedLines(entries), [
+    'src/A.sw: 2 tests, 2 passed, 0 failed (1 cached)',
+    '  ✓ a1 (cached)',
+    '  ✓ a2',
+    'src/B.sw: 2 tests, 1 passed, 1 failed (1 cached)',
+    '  ✓ b1 (cached)',
+    '  ✗ b2: `==` is False',
+  ]);
+  const tests = entries.map((e) => e.test);
+  assert.strictEqual(run.totalLine(tests, 6312), '4 tests: 3 passed, 1 failed (2 cached), 6.3 s');
+  assert.strictEqual(run.totalLine(tests.slice(0, 1)), '1 test: 1 passed, 0 failed (1 cached)');
+  assert.strictEqual(run.countsText([t('x', 'unfinished')]), '0 passed, 0 failed, 1 unfinished');
+});
+
+test('file descriptions: count, then passed out of total', () => {
+  assert.strictEqual(run.fileDescription(5), '5 tests');
+  assert.strictEqual(run.fileDescription(1), '1 test');
+  assert.strictEqual(run.fileDescription(5, 4), '4/5');
+});
