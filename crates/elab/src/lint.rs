@@ -138,6 +138,9 @@ pub const MATCH_SOME: &str = "L-MATCH-SOME";
 pub const MATCH_LAMBDA: &str = "L-MATCH-LAMBDA";
 pub const MATCHES: &str = "L-MATCHES";
 pub const ALLOW_UNUSED: &str = "L-ALLOW-UNUSED";
+pub const INSERT_NEW: &str = "L-INSERT-NEW";
+pub const CONJUNCTION_RECORD: &str = "L-CONJUNCTION-RECORD";
+pub const NAMED_ARGUMENTS: &str = "L-NAMED-ARGUMENTS";
 
 // The style warnings the checker already gave, under their lint codes
 // (docs/proposals/lint.md §6). Each is raised where it was before, with its
@@ -304,6 +307,38 @@ pub const LINTS: &[Lint] = &[
         fix: None,
         doc: "an `@[allow \"name\"]` on a declaration where that lint doesn't fire",
     },
+    Lint {
+        name: "insert-new",
+        code: INSERT_NEW,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `Set.insertNew` (check the result)"),
+        doc: "`if s.contains k then a else … s.insert k …` on a `Set` is `match s.insertNew k \
+              with | None => a | Some s => …`, one lookup instead of two (`Set.insertNewNone`, \
+              `Set.insertNewSome`)",
+    },
+    Lint {
+        name: "conjunction-record",
+        code: CONJUNCTION_RECORD,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "theorems' statements, and `.left`/`.right` take-aparts in their proofs",
+        fix: None,
+        doc: "a theorem concluding four or more facts joined by `∧`, or a proof taking one \
+              apart with `.right.right…`, is better as a proposition record with a name for \
+              each fact (docs/proving-guide.md, \"Writing statements\")",
+    },
+    Lint {
+        name: "named-arguments",
+        code: NAMED_ARGUMENTS,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' bodies and tests, not proofs",
+        fix: Some("Name the literal arguments"),
+        doc: "a call passing two or more `Nat`, `Int` or `Bool` literals positionally reads \
+              better with the parameters named: `f (atLeast := 1) (atMost := 3)`",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -460,15 +495,39 @@ impl Elaborator {
     /// expressions `bodies` it is made of. Names are resolved as in the
     /// item being elaborated.
     pub(crate) fn lints(&self, bodies: &[&Expr]) -> Vec<Diagnostic> {
+        self.lints_at(&Site::default(), bodies)
+    }
+
+    /// [`Self::lints`] for a declaration whose signature is `site`'s.
+    pub(crate) fn lints_at(&self, site: &Site, bodies: &[&Expr]) -> Vec<Diagnostic> {
         if !self.lints_on() {
             return Vec::new();
         }
         let mut found = Vec::new();
         let mut stack: Vec<&Expr> = bodies.to_vec();
         let mut children = Vec::new();
+        let set_params = self.set_params(site);
+        let mut inner_calls: stitchwort_core::collections::HashSet<*const Expr> =
+            Default::default();
+        found.extend(self.statement_lints(site));
         while let Some(expr) = stack.pop() {
             if let Some(code) = clause_lambda_kind(self, expr) {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
+            }
+            if let Some(d) = self.insert_new(expr, &set_params) {
+                found.push(d);
+            }
+            if site.theorem {
+                found.extend(take_apart(expr, &mut inner_calls));
+            } else if let Expr::App(f, _) = expr {
+                if !inner_calls.contains(&(expr as *const Expr)) {
+                    found.extend(self.named_arguments(expr));
+                }
+                let mut head: &Expr = f;
+                while let Expr::App(inner, _) = head {
+                    inner_calls.insert(head as *const Expr);
+                    head = inner;
+                }
             }
             children.clear();
             sub_expressions(expr, &mut children);
@@ -529,6 +588,431 @@ impl Elaborator {
             }
         }
     }
+}
+
+/// What a declaration's lints look at besides its bodies.
+#[derive(Default)]
+pub(crate) struct Site<'a> {
+    /// Whether it is a theorem: its body is a proof, which `named-arguments`
+    /// leaves alone, and which `conjunction-record` reads for take-aparts.
+    pub theorem: bool,
+    /// Its signature's type, parameters and result.
+    pub signature: Option<&'a Expr>,
+}
+
+/// The shape of a `Set` lookup followed by an insert of the same key, which
+/// `Set.insertNew` does in one: `if s.contains k then a else … s.insert k …`.
+#[derive(Debug)]
+pub struct InsertNew {
+    /// The set's name.
+    pub set: String,
+    /// Whether it was written `s.contains k`, rather than `Set.contains s k`.
+    pub dotted: bool,
+    pub key: Span,
+    /// The `insert` calls the `Some` arm replaces by the new set.
+    pub inserts: Vec<Span>,
+    pub then: Span,
+    pub otherwise: Span,
+}
+
+/// Whether `a` and `b` are the same expression, of the small forms a key is
+/// written in.
+fn same_expr(a: &Expr, b: &Expr) -> bool {
+    match (a, b) {
+        (Expr::Var(x), Expr::Var(y)) => x.text == y.text,
+        (Expr::Num(x, _), Expr::Num(y, _)) => x == y,
+        (Expr::Bracketed(x, _), y) | (y, Expr::Bracketed(x, _)) => same_expr(x, y),
+        (Expr::App(f, x), Expr::App(g, y)) | (Expr::Tuple(f, x, _), Expr::Tuple(g, y, _)) => {
+            same_expr(f, g) && same_expr(x, y)
+        }
+        (Expr::Binary(o, x, y), Expr::Binary(p, z, w)) => {
+            std::mem::discriminant(o) == std::mem::discriminant(p)
+                && same_expr(x, z)
+                && same_expr(y, w)
+        }
+        _ => false,
+    }
+}
+
+/// The arguments of the call `expr`, and its head.
+pub fn call_parts(expr: &Expr) -> (&Expr, Vec<&Expr>) {
+    let mut args = Vec::new();
+    let mut head = expr;
+    while let Expr::App(f, a) = head {
+        args.push(&**a);
+        head = f;
+    }
+    args.reverse();
+    (head, args)
+}
+
+/// `Set.contains s k` or `s.contains k`: the set, the key, and whether it
+/// was the dotted form. `is_std` says whether a written `Set.contains` is
+/// the library's, `is_set` whether a name is a parameter of type `Set _`.
+fn set_call<'a>(
+    expr: &'a Expr,
+    method: &str,
+    is_std: &dyn Fn(&str) -> bool,
+    is_set: &dyn Fn(&str) -> bool,
+) -> Option<(&'a str, &'a Expr, bool)> {
+    let (head, args) = call_parts(expr);
+    match head {
+        Expr::Var(head) => {
+            let qualified = format!("Set.{method}");
+            if head.text != qualified || !is_std(&qualified) {
+                return None;
+            }
+            let [Expr::Var(set), key] = args[..] else {
+                return None;
+            };
+            Some((set.text.as_str(), key, false))
+        }
+        Expr::Field(receiver, name, _) if name.text == method => {
+            let (Expr::Var(set), [key]) = (&**receiver, &args[..]) else {
+                return None;
+            };
+            is_set(&set.text).then_some((set.text.as_str(), *key, true))
+        }
+        _ => None,
+    }
+}
+
+/// [`InsertNew`] for `expr`, if it is one; `is_std` and `is_set` as for
+/// [`set_call`].
+pub fn insert_new_shape(
+    expr: &Expr,
+    is_std: &dyn Fn(&str) -> bool,
+    is_set: &dyn Fn(&str) -> bool,
+) -> Option<InsertNew> {
+    let Expr::If {
+        binder: None,
+        cond,
+        then,
+        otherwise,
+        ..
+    } = expr
+    else {
+        return None;
+    };
+    let (set, key, dotted) = set_call(cond, "contains", is_std, is_set)?;
+    // The `insert` calls in the `else` arm, and no other use of the set
+    // there: it is the new set from the `Some` onwards.
+    let mut inserts = Vec::new();
+    let mut stack = vec![&**otherwise];
+    let mut children = Vec::new();
+    while let Some(e) = stack.pop() {
+        if let Some((s, k, _)) = set_call(e, "insert", is_std, is_set)
+            && s == set
+            && same_expr(k, key)
+        {
+            inserts.push(e.span());
+            continue;
+        }
+        if matches!(e, Expr::Var(n) if n.text == set) {
+            return None;
+        }
+        children.clear();
+        sub_expressions(e, &mut children);
+        stack.extend(children.iter().copied());
+    }
+    if inserts.is_empty() || mentions_insert(then, set, key, is_std, is_set) {
+        return None;
+    }
+    inserts.sort_by_key(|s| s.start);
+    Some(InsertNew {
+        set: set.to_string(),
+        dotted,
+        key: key.span(),
+        inserts,
+        then: then.span(),
+        otherwise: otherwise.span(),
+    })
+}
+
+fn mentions_insert(
+    expr: &Expr,
+    set: &str,
+    key: &Expr,
+    is_std: &dyn Fn(&str) -> bool,
+    is_set: &dyn Fn(&str) -> bool,
+) -> bool {
+    let mut stack = vec![expr];
+    let mut children = Vec::new();
+    while let Some(e) = stack.pop() {
+        if let Some((s, k, _)) = set_call(e, "insert", is_std, is_set)
+            && s == set
+            && same_expr(k, key)
+        {
+            return true;
+        }
+        children.clear();
+        sub_expressions(e, &mut children);
+        stack.extend(children.iter().copied());
+    }
+    false
+}
+
+/// How many `.left` and `.right` steps end the field access `expr`.
+fn take_apart_depth(expr: &Expr) -> usize {
+    let mut depth = 0;
+    let mut at = expr;
+    while let Expr::Field(inner, name, _) = at
+        && matches!(name.text.as_str(), "left" | "right")
+    {
+        depth += 1;
+        at = inner;
+    }
+    depth
+}
+
+/// A proof's take-apart three or more deep: `found.right.right.left`. Only
+/// the outermost field access of a chain is reported, so `inner` holds the
+/// ones inside.
+fn take_apart(
+    expr: &Expr,
+    inner: &mut stitchwort_core::collections::HashSet<*const Expr>,
+) -> Option<Diagnostic> {
+    let Expr::Field(under, ..) = expr else {
+        return None;
+    };
+    if inner.contains(&(expr as *const Expr)) {
+        return None;
+    }
+    let mut at: &Expr = under;
+    while let Expr::Field(next, ..) = at {
+        inner.insert(at as *const Expr);
+        at = next;
+    }
+    (take_apart_depth(expr) >= 3).then(|| {
+        Diagnostic::hint(
+            CONJUNCTION_RECORD,
+            "this takes a conjunction apart three or more deep",
+        )
+        .with_label(
+            expr.span(),
+            "a record with a name for each fact would read as a field",
+        )
+        .with_note(
+            "`.right.right.left` says nothing about which fact it is: a theorem concluding \
+             four or more facts is stated as a proposition record, one field each \
+             (docs/proving-guide.md, \"Writing statements\")",
+        )
+    })
+}
+
+/// The leaves of the conjunction `expr`: `a ∧ b ∧ c` has three.
+fn conjuncts(expr: &Expr) -> usize {
+    match expr {
+        Expr::Binary(stitchwort_syntax::ast::BinOp::And, a, b) => conjuncts(a) + conjuncts(b),
+        Expr::Bracketed(e, _) => conjuncts(e),
+        _ => 1,
+    }
+}
+
+impl Elaborator {
+    /// The parameters of the declaration whose type is `Set _`.
+    fn set_params(&self, site: &Site) -> Vec<String> {
+        let mut out = Vec::new();
+        let mut ty = site.signature;
+        while let Some(Expr::Pi { name, dom, cod, .. }) = ty {
+            let (head, _) = call_parts(dom);
+            if let Expr::Var(h) = head
+                && matches!(
+                    self.resolve(&h.text),
+                    Resolved::Found { global: Global::Data(_), key: "Std.Set", ref rest, .. }
+                        if rest.is_empty()
+                )
+            {
+                out.push(name.text.clone());
+            }
+            ty = Some(cod);
+        }
+        out
+    }
+
+    /// Whether the written `name` is the library's definition `name`, not
+    /// one of the program's.
+    fn is_std_def(&self, name: &str) -> bool {
+        matches!(
+            self.resolve(name),
+            Resolved::Found { global: Global::Def(_), key, ref rest, .. }
+                if rest.is_empty() && key.strip_prefix("Std.") == Some(name)
+        )
+    }
+
+    fn insert_new(&self, expr: &Expr, set_params: &[String]) -> Option<Diagnostic> {
+        insert_new_shape(expr, &|n| self.is_std_def(n), &|n| {
+            set_params.iter().any(|p| p == n)
+        })?;
+        Some(
+            Diagnostic::hint(
+                INSERT_NEW,
+                "this looks the key up in the set, then inserts it: `insertNew` does both",
+            )
+            .with_label(
+                expr.span(),
+                "`match s.insertNew k with | None => … | Some s => …` looks it up once",
+            )
+            .with_note(
+                "`Set.insertNew s k` is `None` exactly when `s` contains `k` \
+                 (`Set.insertNewNone`), else `Some (s.insert k)` (`Set.insertNewSome`); proofs \
+                 about this `if` may need the `match`, so the fix is offered to check",
+            ),
+        )
+    }
+
+    /// The statement lints: a conclusion of four or more `∧`s.
+    fn statement_lints(&self, site: &Site) -> Vec<Diagnostic> {
+        if !site.theorem {
+            return Vec::new();
+        }
+        let mut conclusion = site.signature;
+        while let Some(e) = conclusion {
+            match e {
+                Expr::Pi { cod, .. } | Expr::Arrow(_, cod) => conclusion = Some(cod),
+                _ => break,
+            }
+        }
+        match conclusion {
+            Some(e) if conjuncts(e) >= 4 => {
+                vec![
+                Diagnostic::hint(
+                    CONJUNCTION_RECORD,
+                    format!("this theorem concludes {} facts joined by `∧`", conjuncts(e)),
+                )
+                .with_label(e.span(), "conclude a proposition record with a name for each fact")
+                .with_note(
+                    "past three facts, a proposition record names each one, and its users write \
+                     `found.bounded` for `found.right.right.left` (docs/proving-guide.md, \
+                     \"Writing statements\")",
+                ),
+            ]
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// `named-arguments` for the call `expr`, whose head is the outermost
+    /// application of its arguments.
+    fn named_arguments(&self, expr: &Expr) -> Option<Diagnostic> {
+        use stitchwort_core::term::{Icit, Term};
+        let (Expr::Var(head), args) = call_parts(expr) else {
+            return None;
+        };
+        if args.iter().any(|a| {
+            matches!(
+                a,
+                Expr::NamedArg(_, _, _, stitchwort_syntax::ast::Bracket::Round)
+            )
+        }) {
+            return None;
+        }
+        let Resolved::Found {
+            global: Global::Def(id),
+            rest,
+            ..
+        } = self.resolve(&head.text)
+        else {
+            return None;
+        };
+        let def = self.kernel.def(id);
+        if !rest.is_empty() || def.theorem() {
+            return None;
+        }
+        let registry = self.kernel.env.registry();
+        let (nat, int, boolean) = (
+            registry.data(Builtin::Nat),
+            registry.data(Builtin::Int),
+            registry.data(Builtin::Bool),
+        );
+        let mut params = Vec::new();
+        let mut ty = def.ty().strip_loc();
+        while let Term::Pi(x, icit, dom, cod, _) = ty {
+            if *icit == Icit::Explicit {
+                let kind = match dom.strip_loc() {
+                    Term::Data(d, _) if Some(*d) == nat => 'n',
+                    Term::Data(d, _) if Some(*d) == int => 'i',
+                    Term::Data(d, _) if Some(*d) == boolean => 'b',
+                    _ => '_',
+                };
+                params.push((x.to_string(), kind));
+            }
+            ty = cod.strip_loc();
+        }
+        let positional: Vec<&Expr> = args
+            .iter()
+            .copied()
+            .filter(|a| !matches!(a, Expr::NamedArg(..)))
+            .collect();
+        if positional.len() > params.len() {
+            return None;
+        }
+        let mut named = Vec::new();
+        for (i, (arg, (name, kind))) in positional.iter().zip(&params).enumerate() {
+            let literal = match (arg, kind) {
+                (Expr::Num(..), 'n' | 'i') => true,
+                (Expr::Neg(inner, ..), 'i') => matches!(**inner, Expr::Num(..)),
+                (Expr::Var(v), 'b') => {
+                    self.names_builtin_ctor(&v.text, Builtin::True)
+                        || self.names_builtin_ctor(&v.text, Builtin::False)
+                }
+                _ => false,
+            };
+            if literal && usable_name(name) {
+                named.push((i, name.clone(), arg.span()));
+            }
+        }
+        if named.len() < 2 {
+            return None;
+        }
+        let mut d = Diagnostic::hint(
+            NAMED_ARGUMENTS,
+            format!("this call passes {} literals by position", named.len()),
+        )
+        .with_label(expr.span(), "name the literal arguments");
+        for (i, name, span) in &named {
+            d = d.with_label(*span, format!("`{name}` (argument {})", i + 1));
+        }
+        Some(d.with_note(
+            "a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` \
+             is the same call, the same term",
+        ))
+    }
+}
+
+/// Whether a parameter's name can be written as a named argument.
+fn usable_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != "_"
+        && !name.contains('%')
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '\'')
+        && !name.starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// What the fix of the lint diagnostic `d` needs besides its text: for
+/// `named-arguments`, each literal argument's position among the call's
+/// positional arguments and the parameter's name (`1:atMost 2:braced`). The
+/// diagnostic's labels hold it, since the cache keeps labels and not
+/// details.
+pub fn fix_data(d: &Diagnostic) -> Option<String> {
+    fix_data_of(d.code, d.labels.iter().map(|l| l.message.as_str()))
+}
+
+/// [`fix_data`] from the diagnostic's code and its labels' messages.
+pub fn fix_data_of<'a>(code: &str, labels: impl Iterator<Item = &'a str>) -> Option<String> {
+    (code == NAMED_ARGUMENTS).then(|| {
+        let items: Vec<String> = labels
+            .skip(1)
+            .filter_map(|message| {
+                let (name, rest) = message.strip_prefix('`')?.split_once("` (argument ")?;
+                let n: usize = rest.strip_suffix(')')?.parse().ok()?;
+                Some(format!("{}:{name}", n - 1))
+            })
+            .collect();
+        items.join(" ")
+    })
 }
 
 fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {

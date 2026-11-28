@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-CONJUNCTION-RECORD] Hint: this theorem concludes 4 facts joined by `∧`
+   ╭─[ accept/lint-conjunction-record.sw:9:66 ]
+   │
+ 9 │ theorem small ∀ (a b c d: Prop) (ha: a) (hb: b) (hc: c) (hd: d): a ∧ b ∧ c ∧ d := (ha, hb, hc, hd)
+   │                                                                  ──────┬──────  
+   │                                                                        ╰──────── conclude a proposition record with a name for each fact
+   │ 
+   │ Note: past three facts, a proposition record names each one, and its users write `found.bounded` for `found.right.right.left` (docs/proving-guide.md, "Writing statements")
+───╯
+[L-CONJUNCTION-RECORD] Hint: this takes a conjunction apart three or more deep
+    ╭─[ accept/lint-conjunction-record.sw:11:60 ]
+    │
+ 11 │ theorem third ∀ (a b c d: Prop) (all: a ∧ b ∧ c ∧ d): c := all.right.right.left
+    │                                                            ──────────┬─────────  
+    │                                                                      ╰─────────── a record with a name for each fact would read as a field
+    │ 
+    │ Note: `.right.right.left` says nothing about which fact it is: a theorem concluding four or more facts is stated as a proposition record, one field each (docs/proving-guide.md, "Writing statements")
+────╯

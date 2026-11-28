@@ -734,7 +734,8 @@ pub fn index_data_of(
             counterexample: d.counterexample_data().cloned(),
             missing: d.missing_data().cloned(),
             import: d.import_data().cloned(),
-            replacement: d.replacement_data().map(str::to_string),
+            replacement: (d.replacement_data().map(str::to_string))
+                .or_else(|| stitchwort_elab::lint::fix_data(d)),
             fixes,
         });
     }

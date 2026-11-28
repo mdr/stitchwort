@@ -360,6 +360,8 @@ lint:
     - src/Generated.sw    # files no lint reports on
 ```
 
+Three more lints are hints, shown by `stitchwort lint` and the editor, never by `check`. `named-arguments` notices a call that passes two or more number or boolean literals by position and writes the parameter names (`window items (atLeast := 1) (atMost := 3)`); the fix is the same term, so `--fix=named-arguments` keeps every hash. `insert-new` notices `if seen.contains x then … else … seen.insert x …` on a `Set` and offers `match seen.insertNew x with | None => … | Some seen => …`, one lookup instead of two; it is proved equal, not the same term, so only `--fix=insert-new` applies it, and the trial refuses it if a proof about the function breaks. `conjunction-record` flags a theorem concluding four or more facts joined by `∧`, and the `.right.right.left` take-aparts of one in a proof: a proposition record with a name for each fact reads better, and has no fix, since its field names are yours to choose.
+
 The lints are listed in the reference (`docs/syntax.md`, "Lints").
 
 ## Functions as values

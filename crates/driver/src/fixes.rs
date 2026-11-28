@@ -129,12 +129,18 @@ pub fn fixes_for(
             })
         } else {
             (lint.fix)
-                .zip(clause_lambda(text, code, from, to))
-                .map(|(title, edit)| Fix {
+                .zip(lint_edits(text, code, from, to, replacement))
+                .map(|(title, edits)| Fix {
                     title: title.to_string(),
                     kind: FixKind::Lint,
-                    applicability: Applicability::Certain,
-                    edits: vec![edit],
+                    // A fix that is proved, not a rewording, is for the
+                    // person to check.
+                    applicability: if lint.class == stitchwort_elab::lint::FixClass::ProvedEqual {
+                        Applicability::Check
+                    } else {
+                        Applicability::Certain
+                    },
+                    edits,
                 })
         };
         // A choice to make, not a fix to apply unread: `check` doesn't
@@ -241,7 +247,11 @@ pub fn fixes_of(sources: &SourceMap, diagnostic: &Diagnostic) -> Vec<Fix> {
         span(text, start, end),
         &arms,
         import,
-        diagnostic.replacement_data(),
+        diagnostic
+            .replacement_data()
+            .map(str::to_string)
+            .or_else(|| stitchwort_elab::lint::fix_data(diagnostic))
+            .as_deref(),
     )
 }
 
@@ -353,6 +363,103 @@ fn at_target(label: &str) -> Option<&str> {
 }
 
 /// The range between two byte offsets.
+/// The edits of the lint `code`'s fix for the code at `from..to`: `data` is
+/// what `stitchwort_elab::lint::fix_data` gives for the diagnostic.
+fn lint_edits(
+    text: &str,
+    code: &str,
+    from: usize,
+    to: usize,
+    data: Option<&str>,
+) -> Option<Vec<Edit>> {
+    use stitchwort_elab::lint::{INSERT_NEW, NAMED_ARGUMENTS};
+    match code {
+        INSERT_NEW => insert_new(text, from, to).map(|e| vec![e]),
+        NAMED_ARGUMENTS => named_arguments(text, from, to, data?),
+        _ => clause_lambda(text, code, from, to).map(|e| vec![e]),
+    }
+}
+
+/// `text[from..to]` parsed as an expression where it stands, with the
+/// padding that keeps its layout columns, and the expression.
+fn parse_where_it_stands(
+    text: &str,
+    from: usize,
+    to: usize,
+) -> Option<(String, stitchwort_syntax::ast::Expr)> {
+    let written = text.get(from..to)?;
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
+    let padded = format!("{pad}{written}");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", padded.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &padded).ok()?;
+    Some((padded, expr))
+}
+
+/// `Set.insertNew` for `if s.contains k then a else … s.insert k …`.
+fn insert_new(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let (padded, expr) = parse_where_it_stands(text, from, to)?;
+    let shape = stitchwort_elab::lint::insert_new_shape(&expr, &|_| true, &|_| true)?;
+    let at = |s: stitchwort_syntax::Span| padded.get(s.start as usize..s.end as usize);
+    let (key, then) = (at(shape.key)?, at(shape.then)?);
+    let key = if key.contains(char::is_whitespace) && !key.starts_with('(') {
+        format!("({key})")
+    } else {
+        key.to_string()
+    };
+    // The `else` arm with each `insert` call replaced by the new set, which
+    // the `Some` arm names as the old one.
+    let (start, end) = (shape.otherwise.start as usize, shape.otherwise.end as usize);
+    let mut otherwise = padded.get(start..end)?.to_string();
+    for call in shape.inserts.iter().rev() {
+        let (mut a, mut b) = (call.start as usize - start, call.end as usize - start);
+        // The brackets around a call that is now a name go too.
+        if a > 0 && otherwise[..a].ends_with('(') && otherwise[b..].starts_with(')') {
+            (a, b) = (a - 1, b + 1);
+        }
+        otherwise.replace_range(a..b, &shape.set);
+    }
+    let column = text[..from].rfind('\n').map_or(from, |i| from - i - 1);
+    let indent = " ".repeat(column + 2);
+    let set = &shape.set;
+    let scrutinee = if shape.dotted {
+        format!("{set}.insertNew {key}")
+    } else {
+        format!("Set.insertNew {set} {key}")
+    };
+    let new_text = format!(
+        "match {scrutinee} with\n{indent}| None => {then}\n{indent}| Some {set} => {otherwise}"
+    );
+    Some(Edit {
+        range: span(text, from, to),
+        new_text,
+    })
+}
+
+/// A call whose literal arguments are named: `data` lists them as
+/// `position:name` (the position among the positional arguments).
+fn named_arguments(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
+    use stitchwort_syntax::ast::Expr;
+    let (padded, expr) = parse_where_it_stands(text, from, to)?;
+    let pad = padded.len() - (to - from);
+    let (_, args) = stitchwort_elab::lint::call_parts(&expr);
+    let positional: Vec<&Expr> = (args.into_iter())
+        .filter(|a| !matches!(a, Expr::NamedArg(..)))
+        .collect();
+    let mut edits = Vec::new();
+    for item in data.split_whitespace() {
+        let (index, name) = item.split_once(':')?;
+        let arg = positional.get(index.parse::<usize>().ok()?)?.span();
+        let (a, b) = (arg.start as usize, arg.end as usize);
+        edits.push(Edit {
+            range: span(text, from + a - pad, from + b - pad),
+            new_text: format!("({name} := {})", padded.get(a..b)?),
+        });
+    }
+    (!edits.is_empty()).then_some(edits)
+}
+
 /// The clause lambda for the lambda at `from..to` that a clause-lambda lint
 /// (`code`) reported: `x => match x with | p => Some e | _ => None` as
 /// `match some | p => e`, and likewise `matches |` and `match |`. The
