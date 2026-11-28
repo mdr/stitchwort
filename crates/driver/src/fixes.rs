@@ -113,7 +113,7 @@ pub fn fixes_for(
     if let Some(lint) = stitchwort_elab::lint::by_code(code) {
         let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
         let rewrite = (lint.fix)
-            .zip(clause_lambda(text, code, from, to))
+            .zip(lint_rewrite(text, code, from, to))
             .map(|(title, edit)| Fix {
                 title: title.to_string(),
                 kind: FixKind::Lint,
@@ -384,6 +384,249 @@ fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Edit>
         range: span(text, from, to),
         new_text: out,
     })
+}
+
+/// The edit for the lint `code` that reported `from..to` in `text`, or none
+/// if the text there isn't what the lint found (it has changed since).
+fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_elab::lint::{BOOL_COMPARE, IS_EMPTY, OPTION_MAP, TO_SET};
+    match code {
+        TO_SET | OPTION_MAP | BOOL_COMPARE | IS_EMPTY => {
+            // The span of an operand or a condition starts inside its
+            // brackets: take the ones before it that close in it.
+            let (from, to) = bracket_range(text, from, to)?;
+            let written = text.get(from..to)?;
+            let new_text = match code {
+                TO_SET => to_set(written)?,
+                OPTION_MAP => option_map(text, from, to)?,
+                BOOL_COMPARE => bool_compare(written)?,
+                _ => is_empty(written)?,
+            };
+            Some(Edit {
+                range: span(text, from, to),
+                new_text,
+            })
+        }
+        _ => clause_lambda(text, code, from, to),
+    }
+}
+
+/// `from..to` with the brackets it is missing: the `(`s just before it that
+/// its own `)`s close, and the `)`s just after it that close its own `(`s
+/// (a span ends before the bracket that closes its last argument). None if
+/// they aren't there.
+fn bracket_range(text: &str, from: usize, to: usize) -> Option<(usize, usize)> {
+    let (mut open, mut before) = (0usize, 0usize);
+    for c in text.get(from..to)?.chars() {
+        match c {
+            '(' => open += 1,
+            ')' if open > 0 => open -= 1,
+            ')' => before += 1,
+            _ => {}
+        }
+    }
+    let mut start = from;
+    for _ in 0..before {
+        let rest = text[..start].trim_end();
+        rest.ends_with('(').then_some(())?;
+        start = rest.len() - 1;
+    }
+    let mut end = to;
+    for _ in 0..open {
+        let rest = &text[end..];
+        let skipped = rest.len() - rest.trim_start().len();
+        rest[skipped..].starts_with(')').then_some(())?;
+        end += skipped + 1;
+    }
+    Some((start, end))
+}
+
+/// Whether `text` is one atom, or in brackets as a whole: it can take a `.`
+/// or a `!` in front as it is.
+fn is_atom(text: &str) -> bool {
+    let name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '\'');
+    text.chars().all(name) && !text.is_empty() || wholly_bracketed(text)
+}
+
+fn wholly_bracketed(text: &str) -> bool {
+    if !text.starts_with('(') {
+        return false;
+    }
+    let mut depth = 0usize;
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return i + 1 == text.len();
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+fn bracketed(text: &str) -> String {
+    if is_atom(text) {
+        text.to_string()
+    } else {
+        format!("({text})")
+    }
+}
+
+/// `Set.fromList xs` as `xs.toSet`, and `Map.fromList xs` as `xs.toMap`; a
+/// bare `Set.fromList` after a `|>` as the method section `.toSet`.
+fn to_set(written: &str) -> Option<String> {
+    let written = written.trim();
+    let method = |name: &str| match name.rsplit('.').next() {
+        Some("fromList") if name.ends_with("Set.fromList") => Some("toSet"),
+        Some("fromList") if name.ends_with("Map.fromList") => Some("toMap"),
+        _ => None,
+    };
+    let Some((head, arg)) = written.split_once(char::is_whitespace) else {
+        return method(written).map(|m| format!(".{m}"));
+    };
+    let arg = arg.trim();
+    method(head).map(|m| format!("{}.{m}", bracketed(arg)))
+}
+
+/// The two sides of the one `==` that is not in brackets, trimmed.
+fn sides(written: &str) -> Option<(&str, &str)> {
+    let mut depth = 0i32;
+    let mut at = None;
+    let bytes = written.as_bytes();
+    for (i, c) in written.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' | ']' | '}' => depth -= 1,
+            '=' if depth == 0 && bytes.get(i + 1) == Some(&b'=') => {
+                if at.is_some() || i > 0 && matches!(bytes[i - 1], b'=' | b'!' | b'<' | b'>') {
+                    return None;
+                }
+                at = Some(i);
+            }
+            _ => {}
+        }
+    }
+    let at = at?;
+    Some((written[..at].trim(), written[at + 2..].trim()))
+}
+
+/// `b == True` as `b`, `b == False` as `!b`, `if c then True else False` as
+/// `c` and `if c then False else True` as `!c`.
+fn bool_compare(written: &str) -> Option<String> {
+    let negated = |operand: &str, truth: bool| {
+        if truth {
+            operand.to_string()
+        } else {
+            format!("!{}", bracketed(operand))
+        }
+    };
+    let written = written.trim();
+    if let Some(rest) = written.strip_prefix("if")
+        && rest.starts_with(char::is_whitespace)
+    {
+        let (head, otherwise) = rest.rsplit_once("else")?;
+        let (cond, then) = head.rsplit_once("then")?;
+        let truth = |t: &str| match t.trim() {
+            "True" => Some(true),
+            "False" => Some(false),
+            _ => None,
+        };
+        let (then, otherwise) = (truth(then)?, truth(otherwise)?);
+        return (then != otherwise).then(|| negated(cond.trim(), then));
+    }
+    let (left, right) = sides(written)?;
+    match (left, right) {
+        (operand, "True") => Some(negated(operand, true)),
+        (operand, "False") => Some(negated(operand, false)),
+        ("True", operand) => Some(negated(operand, true)),
+        ("False", operand) => Some(negated(operand, false)),
+        _ => None,
+    }
+}
+
+/// `xs.length == 0` as `xs.isEmpty`, and `0 == List.length xs` as
+/// `List.isEmpty xs`.
+fn is_empty(written: &str) -> Option<String> {
+    let (left, right) = sides(written)?;
+    let side = match (left, right) {
+        (side, "0") | ("0", side) => side,
+        _ => return None,
+    };
+    if let Some(receiver) = side.strip_suffix(".length") {
+        return Some(format!("{receiver}.isEmpty"));
+    }
+    let (head, rest) = side.split_once(char::is_whitespace)?;
+    let prefix = head.strip_suffix("length")?;
+    Some(format!("{prefix}isEmpty {}", rest.trim()))
+}
+
+fn balanced(t: &str) -> Option<&str> {
+    (t.matches('(').count() == t.matches(')').count()).then_some(t)
+}
+
+/// `match o with | None => None | Some x => Some e` as `o.map (x => e)`, and
+/// with `Some x => e` as `o.flatMap (x => e)`.
+fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
+    use stitchwort_syntax::ast::{Expr, MatchKind, Pattern};
+    let written = text.get(from..to)?;
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
+    let padded = format!("{pad}{written}");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", padded.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &padded).ok()?;
+    let Expr::Match {
+        scrutinees,
+        alts,
+        kind: MatchKind::Match,
+        ..
+    } = &expr
+    else {
+        return None;
+    };
+    let [scrutinee] = &scrutinees[..] else {
+        return None;
+    };
+    // A span ends before the bracket that closes its last argument, so the
+    // pieces are cut between the keywords and the alternatives' bars.
+    let index = alts.iter().position(
+        |a| matches!(&a.patterns[..], [Pattern::Ctor(n, ..)] if n.text.ends_with("Some")),
+    )?;
+    let some = &alts[index];
+    let [Pattern::Ctor(_, args, _)] = &some.patterns[..] else {
+        return None;
+    };
+    let [Pattern::Var(x)] = &args[..] else {
+        return None;
+    };
+    let body = some.body.as_ref()?;
+    let body_start = body.span().start as usize;
+    let end = alts
+        .get(index + 1)
+        .map_or(padded.len(), |a| a.span.start as usize);
+    let body_text = padded.get(body_start..end)?.trim();
+    let (method, inner) = match body {
+        Expr::App(f, _) if matches!(&**f, Expr::Var(n) if n.text.ends_with("Some")) => {
+            let value = body_text.get(f.span().end as usize - body_start..)?.trim();
+            ("map", balanced(value)?)
+        }
+        _ => ("flatMap", balanced(body_text)?),
+    };
+    let receiver = padded
+        .get(scrutinee.expr.span().start as usize..alts.first()?.span.start as usize)?
+        .trim_end()
+        .strip_suffix("with")?
+        .trim();
+    let receiver = balanced(receiver)?;
+    Some(format!(
+        "{}.{method} ({} => {inner})",
+        bracketed(receiver),
+        x.text
+    ))
 }
 
 /// The fix "Allow `lint` on `name`" for a lint reported on line `line`

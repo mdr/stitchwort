@@ -789,6 +789,10 @@ A lint is a style suggestion the checker makes about a declaration once it check
 | `match-some` | `L-MATCH-SOME` | warning | a lambda that only matches on its parameters (`x => match x with`, or `x y => match x, y with`, each parameter used only as its scrutinee), whose results are each `Some e` and whose last alternative is `_ => None` | `match some \| p => e`, the `Some`s and the last alternative dropped |
 | `matches` | `L-MATCHES` | warning | such a lambda whose last alternative is `_ => False` | `matches \| p => c`, the last alternative and each unguarded `=> True` dropped |
 | `match-lambda` | `L-MATCH-LAMBDA` | warning | any other such lambda | `match \| p => e` |
+| `to-set` | `L-TO-SET` | warning | `Set.fromList xs` or `Map.fromList xs` (the library's, also after a `\|>`) where `xs` isn't a list literal | `xs.toSet`, `xs.toMap`, or the method section `.toSet` after a `\|>`; *convertible* (`List.toSet` is defined as `Set.fromList`) |
+| `option-map` | `L-OPTION-MAP` | hint | a `match` on an `Option` with `None => None` and `Some x => e` (no guards, the pattern a plain variable) | `o.map (x => e')` when `e` is `Some e'`, else `o.flatMap (x => e)`; *convertible* (`Option.map` is defined by those alternatives) |
+| `bool-compare` | `L-BOOL-COMPARE` | warning | `b == True`, `b == False`, `if c then True else False` and `if c then False else True`, where `True` and `False` are `Bool`'s and `c` is a `Bool` (an `if` on a proposition is left alone) | `b`, `!b`, `c`, `!c`; *proved equal* by `Bool.beqTrue`, `Bool.beqFalse`, `Bool.ifTrueElseFalse`, `Bool.ifFalseElseTrue` |
+| `is-empty` | `L-IS-EMPTY` | warning | `xs.length == 0` or `0 == List.length xs`, with `length` the library's `List.length` | `xs.isEmpty`; *proved equal* by `List.lengthEqZeroIsEmpty` |
 | `allow-unused` | `L-ALLOW-UNUSED` | hint | an `@[allow "name"]` where that lint doesn't fire | none |
 
 A lambda with a written parameter type (`(x: T) => …`) is left alone: the clause lambda has nowhere to write the type. Each fix writes the same term (every hash is kept; see [Clause lambdas](#clause-lambdas-match--match-some--and-matches-)), keeping the alternatives' text and layout.
@@ -801,7 +805,7 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
   - *convertible*: a new term definitionally equal to the old; each edited declaration's type is kept and its old and new bodies are convertible (what `theorem _: old = new := byComputing` would check), and nothing new is reported. Hashes move through the edited declarations and what mentions them. `--fix` applies it, outside statements.
   - *proved equal*: right by a std theorem, not by conversion; only "nothing new is reported" is checked, so a proof the edit breaks refuses it. Only `--fix=NAME` applies it.
 
-  The lints so far are all same term; the other classes arrive with later lints (`to-set`, `insert-new`, `bool-compare`, …).
+  Same term: the three clause-lambda lints. Convertible: `to-set`, `option-map`. Proved equal: `bool-compare`, `is-empty`. A convertible fix is refused, for now, where the declaration's body (old or new) has a `case` on a variable, which the trial can't compare (every `match` and every clause is one): `option-map`'s fix is therefore always refused until the trial compares them (docs/proposals/lint.md §3.2).
 - **Configuration**, in `stitchwort.yaml`:
 
   ```yaml
@@ -816,7 +820,7 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
 - **`@[allow "match-some"]`** before a `def`, an `export` or a `theorem` silences that lint on the declaration; several are `@[allow "a", allow "b"]`. An unknown name is `E-ATTRIBUTE`. A test takes no attributes.
 - **In the editor**, each fixable lint offers its fix (a preferred `quickfix` for a warning, a `refactor.rewrite` for a hint) and "Allow `name` on `f`", which adds the `@[allow]` line. A same-term or same-statement fix is the edit itself; a convertible or proved-equal fix is a command, `stitchwort.lintFix`, which runs the trial first and applies the edit only if it finds nothing, else says what it found.
 
-Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`; `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
+Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`, `lint-to-set.sw`, `lint-option-map.sw`, `lint-bool-compare.sw`, `lint-is-empty.sw`, `lint-values-not-firing.sw`; `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
 
 ## Microtypes
 

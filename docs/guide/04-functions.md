@@ -360,6 +360,8 @@ lint:
     - src/Generated.sw    # files no lint reports on
 ```
 
+Four more lints look at values rather than lambdas: `to-set` (`xs.toSet` for `Set.fromList xs`, and `.toMap`), `option-map` (`.map` or `.flatMap` for a `match` that leaves `None` as `None`), `bool-compare` (`done` for `done == True`, `!done` for `done == False`, and the same for an `if` that gives `True` and `False`) and `is-empty` (`xs.isEmpty` for `xs.length == 0`, which walks the whole list). Their fixes write a new term, not the same one, so `stitchwort lint --fix` applies `to-set`'s only after checking that the new definition computes the same, and `bool-compare`'s and `is-empty`'s (justified by a std theorem each) only when you name them, `--fix=is-empty`.
+
 The lints are listed in the reference (`docs/syntax.md`, "Lints").
 
 ## Functions as values

@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-IS-EMPTY] Warning: `xs.length == 0` walks the whole list: write `xs.isEmpty`
+   ╭─[ accept/lint-is-empty.sw:7:37 ]
+   │
+ 7 │ def nothing (xs: List Nat): Bool := xs.length == 0
+   │                                     ───────┬──────  
+   │                                            ╰──────── write `xs.isEmpty`
+   │ 
+   │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
+───╯
+try: write `.isEmpty`
+[L-IS-EMPTY] Warning: `xs.length == 0` walks the whole list: write `xs.isEmpty`
+   ╭─[ accept/lint-is-empty.sw:9:41 ]
+   │
+ 9 │ def nothingLeft (xs: List Nat): Bool := 0 == List.length xs
+   │                                         ─────────┬─────────  
+   │                                                  ╰─────────── write `xs.isEmpty`
+   │ 
+   │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
+───╯
+try: write `.isEmpty`
+[L-IS-EMPTY] Warning: `xs.length == 0` walks the whole list: write `xs.isEmpty`
+    ╭─[ accept/lint-is-empty.sw:11:38 ]
+    │
+ 11 │ def noPairs (xs: List Nat): Bool := (xs ++ xs).length == 0
+    │                                      ──────────┬──────────  
+    │                                                ╰──────────── write `xs.isEmpty`
+    │ 
+    │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
+────╯
+try: write `.isEmpty`

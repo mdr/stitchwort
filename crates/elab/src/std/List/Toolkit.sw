@@ -420,6 +420,11 @@ def List.isEmpty: (xs: List a) → Bool
   | [] => True
   | [x, ..xs] => False
 
+--| `xs.length == 0` is `xs.isEmpty`, which is the `is-empty` lint's rewrite.
+theorem List.lengthEqZeroIsEmpty ∀ (xs: List a): (List.length xs == 0) = List.isEmpty xs := match xs with
+  | [] => byComputing
+  | [x, ..rest] => byComputing
+
 --| `xs.isEmpty` reads as `xs = []`.
 @[reading]
 theorem List.isEmptyReads ∀ (xs: List a): List.isEmpty xs ↔ xs = [] := match xs with

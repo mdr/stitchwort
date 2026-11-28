@@ -3621,6 +3621,77 @@ fn lints_are_warnings_or_hints_with_their_fixes() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// `to-set` is a convertible lint, so its fix is a command that runs the
+/// trial first (`stitchwort.lintFix`), preferred; `bool-compare`'s is proved
+/// equal, so it is offered as a rewrite to check, not preferred
+/// (docs/proposals/lint.md §3.2).
+#[test]
+fn convertible_and_proved_equal_lint_fixes_are_commands() {
+    let dir = temp_dir("value-lints");
+    let write = |path: &str, text: &str| {
+        let file = dir.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write("stitchwort.yaml", "sources: [src]\n");
+    let text = "namespace Demo\n\nimport Std (List, Nat, Set, Bool)\n\n\
+                def distinct (xs: List Nat): Set Nat := Set.fromList xs\n\n\
+                def done (b: Bool): Bool := b == True\n";
+    write("src/demo.sw", text);
+    let uri = uri(&dir.join("src/demo.sw"));
+    let mut client = Client::start();
+    client.open(&uri, text);
+    let published = client.diagnostics(&uri, 1);
+    let found: Vec<(&str, i64)> = (published.iter())
+        .map(|d| (d["code"].as_str().unwrap(), d["severity"].as_i64().unwrap()))
+        .collect();
+    assert_eq!(
+        found,
+        [("L-TO-SET", 2), ("L-BOOL-COMPARE", 2)],
+        "{published:?}"
+    );
+    let mut command = |d: &Value| {
+        let actions = client.request(
+            "textDocument/codeAction",
+            json!({"textDocument": {"uri": uri}, "range": d["range"],
+                   "context": {"diagnostics": [d]}}),
+        );
+        let first = actions[0].clone();
+        (
+            first["title"].as_str().unwrap().to_string(),
+            first["kind"].as_str().unwrap().to_string(),
+            first["isPreferred"].as_bool().unwrap(),
+            first["command"]["command"].as_str().unwrap().to_string(),
+            first["command"]["arguments"][0]["edits"][0]["newText"]
+                .as_str()
+                .unwrap()
+                .to_string(),
+        )
+    };
+    assert_eq!(
+        command(&published[0]),
+        (
+            "Write `.toSet` or `.toMap`".to_string(),
+            "quickfix".to_string(),
+            true,
+            "stitchwort.lintFix".to_string(),
+            "xs.toSet".to_string()
+        )
+    );
+    assert_eq!(
+        command(&published[1]),
+        (
+            "Drop the comparison with a `Bool` literal (check the result)".to_string(),
+            "refactor.rewrite".to_string(),
+            false,
+            "stitchwort.lintFix".to_string(),
+            "b".to_string()
+        )
+    );
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Closing the editor while the checker is loading a cold library (a
 /// project cache with none of its entries) returns at once, and leaves
 /// no temporary file in the cache.

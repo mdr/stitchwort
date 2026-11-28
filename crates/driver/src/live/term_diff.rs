@@ -212,6 +212,13 @@ pub(crate) fn convertible(
             let Ok(old_body) = translate(g, old_body, &old.names, ids, &mut Vec::new()) else {
                 return false;
             };
+            // A body's case tree runs only inside its own definition: on
+            // a variable it gets stuck, which the machine treats as a bug.
+            // The old body isn't a definition any more, so what has a case
+            // is not decided here.
+            if has_case(&old_body) || has_case(new_body) {
+                return false;
+            }
             let values = stitchwort_core::value::eval(g, &[], &old_body)
                 .and_then(|a| stitchwort_core::value::eval(g, &[], new_body).map(|b| (a, b)));
             values
@@ -220,6 +227,18 @@ pub(crate) fn convertible(
         }
         _ => false,
     }
+}
+
+/// Whether `term` has a `case` anywhere in it.
+fn has_case(term: &Term) -> bool {
+    let mut pending = vec![term];
+    while let Some(term) = pending.pop() {
+        if matches!(term, Term::Case(..) | Term::NumCase(..)) {
+            return true;
+        }
+        term.for_each_child(|child, _| pending.push(child));
+    }
+    false
 }
 
 /// A difference where an old name has no declaration now.
