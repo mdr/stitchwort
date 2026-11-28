@@ -318,8 +318,8 @@ and deletes it once the work is merged or dropped (D2193, D2200, Matt,
   starts from `origin/main`.
 - Both build through **kache**, a compiler cache (in the devShell), set up
   in `.claude/worktrees/.cargo/config.toml`, which the tasks write and cargo
-  finds above each checkout. A new checkout's release build takes about 9 s
-  once another checkout has built the same code (72 s cold). Build-script
+  finds above each checkout. A new checkout's first release build takes about
+  9 s once another checkout has built the same code (72 s cold). Build-script
   runs aren't cached, so the driver's build fingerprint is always computed
   afresh. The main checkout doesn't use kache: every merge is built and
   tested without it. The same file switches off two of kache's shortcuts
@@ -327,9 +327,10 @@ and deletes it once the work is merged or dropped (D2193, D2200, Matt,
   without making a checkout.
 - Both clone the AoC, roguelike and `tools/fmt` check caches
   (`.stitchwort/`) copy-on-write, so a first `stitchwort check` of AoC
-  takes about 3 s, not a minute, and both build the release CLI
-  (`target/release/stitchwort`, plain features) before they return, so a
-  lane starts with a binary. A failed build only prints a warning (SW-4788).
+  takes about 3 s, not a minute. Neither builds the release CLI
+  (`target/release/stitchwort`, plain features): they return as soon as the
+  checkout and its caches are ready, and the lane's first build fills it
+  through kache.
 - The recipe is in `Taskfile.yml` (`LANE_SETUP`), so it changes in one
   place. Measurements behind it: sccache and a cloned `target/` were tried
   first (66 s and 48 s).

@@ -55,16 +55,10 @@ vars:
     # (gitignored); without it the pre-commit hook, installed in the shared
     # git dir, fails every commit here (D3681, SW-3952).
     (cd "$wt" && nix develop -c true >/dev/null 2>&1) || echo "warning: couldn't set up the pre-commit hook in $wt: run nix develop there" >&2
-    # The release CLI, so a lane's first `target/release/stitchwort` run
-    # doesn't wait for a build (SW-4788): seconds through kache once main's
-    # code has been built in another checkout. A failure only warns, so a
-    # broken main never stops a lane from starting.
-    sw_t0=$(date +%s)
-    if (cd "$wt" && nix develop -c cargo build --release -q -p stitchwort-cli); then
-      echo "built the release CLI in $(( $(date +%s) - sw_t0 )) s" >&2
-    else
-      echo "warning: the release build failed in $wt after $(( $(date +%s) - sw_t0 )) s; the worktree is still made, build it yourself" >&2
-    fi
+    # No build here (SW-5032): the caller is an orchestrator that must stay
+    # responsive, and a release build is minutes when the compiler crates
+    # changed. The lane's first build fills target/release/stitchwort through
+    # kache, seconds once main's code has been built in another checkout.
   # The release CLI the AoC and `.sw` tasks run (on Linux the devShell sets
   # CARGO_BUILD_TARGET, the musl target, which cargo puts in its own folder).
   SW: '{{.ROOT_DIR}}/target/{{if .CARGO_BUILD_TARGET}}{{.CARGO_BUILD_TARGET}}/{{end}}release/stitchwort'
@@ -1204,13 +1198,15 @@ tasks:
       - ./editors/vscode/install.sh
 
   # Lane checkouts (CLAUDE.md, D2193, D2200), set up by LANE_SETUP above.
-  # Measured 2 Nov 2026, a release build of the workspace in a new checkout:
-  # 71 s cold, 48 s from a cloned target/, 8 s through kache once another
-  # checkout has built the same code. AoC check 64 s cold, 2.9 s with the
-  # cloned check cache. The recipe lives here so it can change in one place.
+  # Neither task builds (SW-5032): the lane's first build fills the release
+  # CLI through kache. Measured 2 Nov 2026, a release build of the workspace in
+  # a new checkout: 71 s cold, 48 s from a cloned target/, 8 s through kache
+  # once another checkout has built the same code. AoC check 64 s cold, 2.9 s
+  # with the cloned check cache. The recipe lives here so it can change in one
+  # place.
   worktree:new:
     silent: true
-    desc: 'Make a lane worktree from local main, with the release CLI built through kache and the AoC, roguelike and tools/fmt check caches cloned; refuses if board/tickets.json has uncommitted changes in the main checkout (task worktree:new -- SW-1083: .claude/worktrees/SW-1083, branch lane/SW-1083)'
+    desc: 'Make a lane worktree from local main, with the AoC, roguelike and tools/fmt check caches cloned (the lane''s first build fills the release CLI through kache); refuses if board/tickets.json has uncommitted changes in the main checkout (task worktree:new -- SW-1083: .claude/worktrees/SW-1083, branch lane/SW-1083)'
     cmds:
       - |
         set -eu
@@ -1438,7 +1434,7 @@ tasks:
 
   scratch:new:
     silent: true
-    desc: 'Make a scratch clone for a DeepSeek task from local main, no remote, release CLI built through kache, check caches cloned; refuses if board/tickets.json has uncommitted changes in the main checkout (task scratch:new -- sw-1083: .claude/worktrees/scratch-sw-1083; delete with rm -rf)'
+    desc: 'Make a scratch clone for a DeepSeek task from local main, no remote, check caches cloned (the lane''s first build fills the release CLI through kache); refuses if board/tickets.json has uncommitted changes in the main checkout (task scratch:new -- sw-1083: .claude/worktrees/scratch-sw-1083; delete with rm -rf)'
     cmds:
       - |
         set -eu
