@@ -23767,15 +23767,20 @@
     {
       "id": 5065,
       "title": "Lint L0 (docs/proposals/lint.md §7): lint framework (registry, Severity::Hint, lint: in stitchwort.yaml, @[allow], levels at report time, check summary, stitchwort lint report-only, LSP severity 4) plus match-some, match-lambda, matches with editor quick fixes",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3785, D3786, D3787 yes (Matt, 28 Nov).\nLane (Opus, 28 Nov, est. 90 min): built L0. Registry `crates/elab/src/lint.rs` (match-some, match-lambda, matches, allow-unused), run in `Elaborator::group` after a declaration checks and on each checked test, names resolved in the item's scope; not in the core (its warnings reach every program). `Severity::Hint`; cache stores a hint flag (FORMAT 49). `lint: levels/exclude` in stitchwort.yaml (`crates/driver/src/lint.rs`), applied in `Session::load_project*` and the LSP's `LiveProject::answers`; error level fails the load. Fixes from the text in `fixes.rs` (same term; hashes kept, tested) plus \"Allow `x` on `f`\" (applicability check, not printed by check). `stitchwort lint` (report only, exit 1 on warning/error lints); check prints `N lint hints, not shown`. LSP: severity 4, `refactor.rewrite` for a hint's fix, preferred quickfix for a warning's. Cost: tools/fmt `Syntax` (no firings) 4.88 s on vs 4.86 s off (3 runs each, within noise); AoC 2024 Day12.Proofs+Tests (8 firings) 1.42 vs 1.33 s, most of it reporting the 8 warnings. Deferred: `Some _ => True` to `.isSome` (convertible, L3), `source.fixAll` (L6), std level table (L2).\n",
+      "body": "D3785, D3786, D3787 yes (Matt, 28 Nov).\nLane (Opus, 28 Nov, est. 90 min): built L0. Registry `crates/elab/src/lint.rs` (match-some, match-lambda, matches, allow-unused), run in `Elaborator::group` after a declaration checks and on each checked test, names resolved in the item's scope; not in the core (its warnings reach every program). `Severity::Hint`; cache stores a hint flag (FORMAT 49). `lint: levels/exclude` in stitchwort.yaml (`crates/driver/src/lint.rs`), applied in `Session::load_project*` and the LSP's `LiveProject::answers`; error level fails the load. Fixes from the text in `fixes.rs` (same term; hashes kept, tested) plus \"Allow `x` on `f`\" (applicability check, not printed by check). `stitchwort lint` (report only, exit 1 on warning/error lints); check prints `N lint hints, not shown`. LSP: severity 4, `refactor.rewrite` for a hint's fix, preferred quickfix for a warning's. Cost: tools/fmt `Syntax` (no firings) 4.88 s on vs 4.86 s off (3 runs each, within noise); AoC 2024 Day12.Proofs+Tests (8 firings) 1.42 vs 1.33 s, most of it reporting the 8 warnings. Deferred: `Some _ => True` to `.isSome` (convertible, L3), `source.fixAll` (L6), std level table (L2).\n\nDone (Opus): verifier 86/87 (two attribute-list snapshots now name allow, accepted by orchestrator, 7cd0c5240); wasm ok; check --no-cache 0 errors: tools/fmt 97 L- warnings, aoc 38, rogue/sf/book 0. Lints skip std/core until L2 (orchestrator's call). Cache FORMAT 48→49. Model result: opus, worked, 54 min (est. 90).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "54f056adc",
+        "97a7ee6ce",
+        "5ff9c138d",
+        "7cd0c5240"
+      ]
     },
     {
       "id": 5066,
