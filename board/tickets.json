@@ -23854,12 +23854,12 @@
     {
       "id": 5071,
       "title": "Lint L6: playground unnecessary-tag styling and hint check; VS Code source.fixAll.stitchwort (after SW-5066)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 28 Nov on D3789 (L6 when a slot frees).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
