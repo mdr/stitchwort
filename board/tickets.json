@@ -23495,7 +23495,7 @@
     {
       "id": 5047,
       "title": "D3782: Stream.FoundRepeat record for findRepeatSome and Cells.findRepeatSome; SeenOk as a record (after SW-5045, SW-5046)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
