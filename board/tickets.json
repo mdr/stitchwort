@@ -23264,7 +23264,7 @@
     {
       "id": 5033,
       "title": "2021 day 11 peak heap tripled (363 kB to 1.1 MB, bench run-machine-aoc-2021-11) since SW-5005: flashesIn does afterSteps.take steps |> .sumBy .zeros, holding 100 caverns at once; read it with Stream.fold instead, keep the theorems, bench back under threshold",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
