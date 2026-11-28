@@ -23512,15 +23512,20 @@
     {
       "id": 5048,
       "title": "D3782: heldTouches, closeWaiting and std's 4+ part Prop definitions to records; add the rule to proving-guide 'Writing statements' (after SW-5047)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "",
+      "body": "Done (Sonnet): HeldTouches, CloseWaits, Cells.FoundIndex, SoundParts records, same facts (checked by orchestrator); six recursive defs and AgreesParts (SW-5055) left with reasons; rule in proving-guide. Verifier 21/21, std Stream 26/26; tools/fmt had 4 tuple sites for CloseWaits, fixed by orchestrator (1336c0f41), check --no-cache 0 errors. Model result: sonnet, needed fixes (tools/fmt callers unchecked), 7 min (est. 45).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "99c54e9d1",
+        "195386d69",
+        "64aca8eaf",
+        "1336c0f41"
+      ]
     },
     {
       "id": 5049,
