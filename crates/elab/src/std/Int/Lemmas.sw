@@ -145,6 +145,24 @@ theorem Int.modAddMul ∀ (x d q: Int): (x + d * q) % d = x % d :=
         (Int.modNonneg x d)
         (Int.modLtAbs x d))
 
+--| Adding `n` whole steps of a nonzero `step` adds `n` to the quotient and
+--| keeps the remainder: the quotient and remainder halves of one fact, so
+--| [`Int.addMulMod`] and [`Int.addMulDiv`] are its two projections.
+theorem Int.addMulDivMod ∀ (x step n: Int)
+    (nonzero: step ≠ 0):
+    ((x + n * step) / step = x / step + n) ∧ ((x + n * step) % step = x % step) :=
+  let law: step * (x / step + n) + x % step = x + n * step := algebra [Int.divAddMod x step]
+  Int.divModUnique (x + n * step) step (x / step + n) (x % step) law (Int.modNonneg x step) (Int.modLtAbs x step)
+
+--| Adding `n` whole steps of a nonzero `step` keeps the remainder (`n` may be
+--| negative). Same as [`Int.modAddMul`] with the factors the other way round.
+theorem Int.addMulMod ∀ (x step n: Int) (nonzero: step ≠ 0): (x + n * step) % step = x % step :=
+  And.right (Int.addMulDivMod x step n nonzero)
+
+--| Adding `n` whole steps of a nonzero `step` adds `n` to the quotient.
+theorem Int.addMulDiv ∀ (x step n: Int) (nonzero: step ≠ 0): (x + n * step) / step = x / step + n :=
+  And.left (Int.addMulDivMod x step n nonzero)
+
 --| With `x = d * quotient + remainder`, the remainder plus `y` is `x + y`
 --| less `d * quotient`.
 theorem Int.remainderAddRegroup ∀ (x y d quotient remainder: Int)
@@ -332,9 +350,10 @@ theorem Int.ltDivSuccMul ∀ (x d: Int) (positive: 0 < d): x < (x / d + 1) * d :
   let expand: (x / d + 1) * d = d * (x / d) + d := algebra
   arithmetic [split, small, expand]
 
---| From `-s ≤ q * k ≤ s` to `q * |k| ≤ s`, for a count `q`: the two sides together say `|q * k| ≤ s` ([`Int.absLe`]),
+--| From `-s ≤ q * k ≤ s` to `q * |k| ≤ s`, for a count `q` (`q` copies of a step `k` stay within `s` of 0 in either
+--| direction, so `q` copies of its size do too): the two sides together say `|q * k| ≤ s` ([`Int.absLe`]),
 --| and `|q * k|` is `q * |k|` ([`Int.absMul`]).
-theorem Int.absLeCountExample ∀ (k s: Int) (q: Nat)
+theorem Int.mulAbsLeOfBounds ∀ (k s: Int) (q: Nat)
     (above: 0 - s ≤ q.toInt * k)
     (below: q.toInt * k ≤ s):
     q.toInt * k.abs ≤ s :=
@@ -344,6 +363,9 @@ theorem Int.absLeCountExample ∀ (k s: Int) (q: Nat)
 test "Int.absNonneg, Int.absMul" := (-3: Int).abs == 3 ∧ (-3 * 4: Int).abs == (-3: Int).abs * (4: Int).abs
 test "Int.absLe" := (0 - 5 ≤ (-4: Int) ∧ (-4: Int) ≤ 5) == ((-4: Int).abs ≤ 5)
 test "Int.ltOfMulLtMul" := (-2: Int) * 3 < 1 * 3 ∧ (-2: Int) < 1
+test "Int.addMulMod, Int.addMulDiv" :=
+  (-7 + (-2) * 3: Int) % 3 == (-7: Int) % 3 ∧ (-7 + (-2) * 3: Int) / 3 == (-7: Int) / 3 + (-2)
+test "Int.mulAbsLeOfBounds" := (3: Int) * (-4: Int).abs == 12 ∧ (0 - 12: Int) ≤ (3: Int) * -4
 test "Int.ltDivSuccMul" := (-7: Int) < (-7 / 3 + 1) * 3 ∧ (8: Int) < (8 / 3 + 1) * 3
 
 test "Int.toNatCheckedSome, Int.toNatCheckedNone" := (5: Int).toNatChecked == Some 5 ∧ (-5: Int).toNatChecked == None
