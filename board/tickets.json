@@ -23860,12 +23860,12 @@
     {
       "id": 5070,
       "title": "Lint L5: sweep lint --fix over aoc, std, tools/fmt, rogue, reviewed; @[allow] where deliberate (after SW-5068, SW-5069)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 28 Nov: 'ffs get going' (fix all the warnings). Split: SW-5070 = aoc; second ticket = sf, book, rogue. tools/fmt left alone (Matt: leave the self-hosted formatter alone); std lints stay off for now.",
+      "body": "Matt, 28 Nov: 'ffs get going' (fix all the warnings). Split: SW-5070 = aoc; second ticket = sf, book, rogue. tools/fmt left alone (Matt: leave the self-hosted formatter alone); std lints stay off for now.\n\nLane: all 68 warnings gone (27 match-lambda + 23 to-set + 7 bool-compare by --fix, 11 match-lambda by hand: nested sites the fixer refused with E-PARSE). Lint of the 76 namespaces of edited days: 0 warnings. No allows. Commit 26cb55cfe.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
