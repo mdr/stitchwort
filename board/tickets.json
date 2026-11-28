@@ -23268,15 +23268,19 @@
     {
       "id": 5033,
       "title": "2021 day 11 peak heap tripled (363 kB to 1.1 MB, bench run-machine-aoc-2021-11) since SW-5005: flashesIn does afterSteps.take steps |> .sumBy .zeros, holding 100 caverns at once; read it with Stream.fold instead, keep the theorems, bench back under threshold",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "aoc-older",
-      "body": "Overmind's bench at 6e77918e9: peak heap +198.3%, allocations +0.8%, instructions +0.2%. Don't re-record the baseline unless the fold version can't get it back.\n\nStarted 12:33 on Sonnet.",
+      "body": "Overmind's bench at 6e77918e9: peak heap +198.3%, allocations +0.8%, instructions +0.2%. Don't re-record the baseline unless the fold version can't get it back.\n\nStarted 12:33 on Sonnet.\n\nDone (Sonnet): peak heap 1.1 MB -> 385 kB (baseline 363 kB, +6%), allocations and instructions unchanged; theorems unchanged. Model result: sonnet, worked, 1 min (est. 20).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "0e4a62989",
+        "af5d8e777",
+        "39f746f42"
+      ]
     },
     {
       "id": 5034,
