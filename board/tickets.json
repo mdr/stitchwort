@@ -23460,12 +23460,12 @@
     {
       "id": 5045,
       "title": "D3782: teach stitchwort search and search --at Prop-record fields (a Part field step via is_record_of_proofs, facts.rs:1882; print '(its withinBound field)'); also lift MAX_PART_DEPTH=3 so long ∧ chains' later facts are found (see docs/proposals/many-conclusions.md §1)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "",
+      "body": "Lane (Sonnet): search finds a Prop record's fields as parts (Step::Field, 'its X field', JSON field); MAX_PART_DEPTH 3 to 8. Commit 2eb9c8f5a. Tests: 2 new (driver library, cli server) plus existing search ones pass; wasm check ok.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
