@@ -1,5 +1,5 @@
 {
-  "next": 5072,
+  "next": 5075,
   "tickets": [
     {
       "id": 47,
@@ -23856,6 +23856,45 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5072,
+      "title": "Self-hosted formatter: bring clause lambdas (match |, match some |, matches |) into a slice, so lint fixes produce files tools/fmt accepts (scope: Matt's, D3688)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "parser-proofs",
+      "body": "Found by SW-5066: tools/fmt parses clause lambdas but its slices refuse them ('outside slice 6a'), so every L0 lint fix yields a file tools/fmt refuses. Moving a construct into a slice is Matt's call (D3688, D3704).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5073,
+      "title": "stitchwort fmt: a --stdin mode",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Found by SW-5066.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5074,
+      "title": "Docs: tools/fmt/NOTES.md lists which constructs the slices refuse; docs/testing.md says whether lanes may use target/fmt-twin/fmt via --exe; a docs line naming check's load path (Session::load_project*) and the LSP's (LiveProject)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "Working friction from SW-5065 and SW-5066.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
