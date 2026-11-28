@@ -290,6 +290,47 @@ fn a_statement_written_with_an_arrow_gets_a_quick_fix_that_writes_forall() {
     });
 }
 
+#[test]
+fn fix_all_applies_every_same_term_lint_fix_and_no_other() {
+    big_stack(|| {
+        let text = "namespace Demo\n\n\
+                    theorem a: (n: Nat) -> n + 0 = n := n => byComputing\n\n\
+                    theorem b: (n: Nat) -> n + 0 = n := n => byComputing\n\n\
+                    theorem addZero: ∀ (n: Nat) => n + 0 = n\n  | Zero => byComputing\n  | Succ k => byComputing\n";
+        let mut s = Session::open(text);
+        let all = s.diagnostics.clone();
+        let codes: Vec<&str> = all.iter().filter_map(|d| d["code"].as_str()).collect();
+        assert!(codes.contains(&"L-THEOREM-BINDERS"), "{codes:?}");
+        let actions = s.request(
+            "textDocument/codeAction",
+            json!({"textDocument": {"uri": URI},
+                   "range": {"start": {"line": 0, "character": 0}, "end": {"line": 9, "character": 0}},
+                   "context": {"diagnostics": all, "only": ["source.fixAll"]}}),
+        );
+        let actions = actions.as_array().unwrap();
+        assert_eq!(actions.len(), 1, "{actions:?}");
+        assert_eq!(actions[0]["kind"], "source.fixAll.stitchwort");
+        let edits = actions[0]["edit"]["documentChanges"][0]["edits"]
+            .as_array()
+            .unwrap();
+        let texts: Vec<&str> = edits
+            .iter()
+            .map(|e| e["newText"].as_str().unwrap())
+            .collect();
+        // Both arrows are rewritten; the theorem-binders fix keeps its
+        // statement but not its proof, so it is left to `lint --fix`.
+        assert_eq!(texts, ["∀ ", "=>", "∀ ", "=>"]);
+        // A client asking only for quick fixes is not offered it.
+        let quick = s.request(
+            "textDocument/codeAction",
+            json!({"textDocument": {"uri": URI},
+                   "range": {"start": {"line": 0, "character": 0}, "end": {"line": 9, "character": 0}},
+                   "context": {"diagnostics": [], "only": ["quickfix"]}}),
+        );
+        assert!(quick.is_null(), "{quick}");
+    });
+}
+
 /// The signature help at `line` and `character`.
 fn help_after(s: &mut Session, line: usize, character: usize) -> Value {
     s.request(

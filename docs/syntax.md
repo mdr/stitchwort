@@ -827,6 +827,8 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
   An unknown lint or level is `E-PROJECT-CONFIG`, with the nearest name. Levels are applied when the diagnostics are reported, not when the code is checked, so changing them needs no re-check.
 - **`@[allow "match-some"]`** before a `def`, an `export` or a `theorem` silences that lint on the declaration; several are `@[allow "a", allow "b"]`. An unknown name is `E-ATTRIBUTE`. A test takes no attributes.
 - **In the editor**, each fixable lint offers its fix (a preferred `quickfix` for a warning, a `refactor.rewrite` for a hint) and "Allow `name` on `f`", which adds the `@[allow]` line. A same-term or same-statement fix is the edit itself; a convertible or proved-equal fix is a command, `stitchwort.lintFix`, which runs the trial first and applies the edit only if it finds nothing, else says what it found.
+- **Fix all on save.** The server offers one `source.fixAll.stitchwort` action per file: every same-term fix in it, in one edit (a convertible, proved-equal or proof-changing fix is left to its own action or `stitchwort lint --fix`). In VS Code, `"editor.codeActionsOnSave": { "source.fixAll.stitchwort": "explicit" }` applies it on save; in the playground, text a lint calls unnecessary is faded and hints are underlined, not counted as errors or warnings.
+
 
 Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`; `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
 

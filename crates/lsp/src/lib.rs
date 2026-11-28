@@ -597,7 +597,7 @@ pub fn capabilities() -> serde_json::Value {
         "workspaceSymbolProvider": true,
         "documentFormattingProvider": true,
         "documentRangeFormattingProvider": true,
-        "codeActionProvider": { "codeActionKinds": ["quickfix", "refactor.rewrite"] },
+        "codeActionProvider": { "codeActionKinds": ["quickfix", "refactor.rewrite", FIX_ALL_KIND] },
         "renameProvider": { "prepareProvider": true },
         "executeCommandProvider": { "commands": [rename::RENAME_ANYWAY, lint_fix::LINT_FIX, SEARCH_PROOF, SELECT_RANGE] }
     })
@@ -1832,7 +1832,31 @@ impl Main {
             })
         });
         let searching = Settings::on(&self.settings.proof_search);
-        let fixes = self.import_fixes(&uri, &p.context.diagnostics);
+        let mut fixes = self.import_fixes(&uri, &p.context.diagnostics);
+        let fix_all = self.fix_all(&uri, &p.context.diagnostics);
+        let only = p.context.only.as_ref();
+        // `only` names kinds by prefix: "source" and "source.fixAll" ask for
+        // this action too, and a client asking for nothing else (a save
+        // with `editor.codeActionsOnSave`) gets just it.
+        let asks_fix_all = only.is_none_or(|kinds| {
+            kinds.iter().any(|k| {
+                let k = k.as_str();
+                k == FIX_ALL_KIND || FIX_ALL_KIND.starts_with(&format!("{k}."))
+            })
+        });
+        if only.is_some() && asks_fix_all {
+            let answer = fix_all.map_or(serde_json::Value::Null, |a| serde_json::json!([a]));
+            let _ = self
+                .connection
+                .sender
+                .send(Response::new_ok(id, answer).into());
+            return;
+        }
+        if let Some(fix_all) = fix_all.filter(|_| asks_fix_all) {
+            let mut all = fixes.as_array().cloned().unwrap_or_default();
+            all.push(fix_all);
+            fixes = serde_json::Value::Array(all);
+        }
         let (Some(goal), Some(_)) = (
             goal.filter(|_| searching),
             self.search_target(&uri).filter(|_| searching),
@@ -2037,6 +2061,72 @@ impl Main {
     fn fail_request(&self, id: lsp_server::RequestId, code: ErrorCode, message: String) {
         let response = Response::new_err(id, code as i32, message);
         let _ = self.connection.sender.send(response.into());
+    }
+
+    /// The `source.fixAll.stitchwort` action: every same-term lint fix for
+    /// `diagnostics` in one edit (docs/proposals/lint.md §2.2). Only fixes
+    /// that keep every hash: a convertible or proved-equal fix goes through
+    /// its trial command (§3.2), a proof-changing one is not a pure respelling,
+    /// so neither is applied here. A fix whose edits overlap one already taken
+    /// is left for the next run. `null` when no fix is left.
+    fn fix_all(
+        &self,
+        uri: &Url,
+        diagnostics: &[lsp_types::Diagnostic],
+    ) -> Option<serde_json::Value> {
+        let texts = self.texts.borrow();
+        let text = texts.get(uri)?;
+        let version = lock(&self.searches.versions).get(uri).copied();
+        let key = |p: Position| (p.line, p.character);
+        let mut taken: Vec<lsp_types::TextEdit> = Vec::new();
+        for d in diagnostics {
+            let Some(lsp_types::NumberOrString::String(code)) = &d.code else {
+                continue;
+            };
+            let same_term = stitchwort_elab::lint::by_code(code)
+                .is_some_and(|l| l.class == stitchwort_elab::lint::FixClass::SameTerm);
+            if !same_term {
+                continue;
+            }
+            let data = d.data.as_ref();
+            let replacement = data
+                .and_then(|data| data.get("replacement"))
+                .and_then(|r| r.as_str());
+            let at = [
+                d.range.start.line,
+                d.range.start.character,
+                d.range.end.line,
+                d.range.end.character,
+            ];
+            let fix = fixes::fixes_for(text, code, at, &[], None, replacement)
+                .into_iter()
+                .find(|f| f.kind == FixKind::Lint);
+            let Some(fix) = fix else { continue };
+            let edits: Vec<lsp_types::TextEdit> = fix
+                .edits
+                .iter()
+                .map(|e| lsp_types::TextEdit::new(range(e.range), e.new_text.clone()))
+                .collect();
+            let clash = edits.iter().any(|e| {
+                taken.iter().any(|t| {
+                    key(e.range.start) < key(t.range.end) && key(t.range.start) < key(e.range.end)
+                }) || taken.iter().any(|t| t.range == e.range)
+            });
+            if !clash {
+                taken.extend(edits);
+            }
+        }
+        if taken.is_empty() {
+            return None;
+        }
+        taken.sort_by_key(|e| key(e.range.start));
+        let versioned = version.filter(|_| self.document_changes);
+        Some(serde_json::json!({
+            "title": "Fix all stitchwort lints",
+            "kind": FIX_ALL_KIND,
+            "diagnostics": diagnostics,
+            "edit": workspace_edit(uri, versioned, &taken),
+        }))
     }
 
     /// The quick fixes for the unknown names among `diagnostics`: each adds
@@ -5706,6 +5796,9 @@ fn members_key(target: &SearchTarget, dot: usize, wanted: usize) -> String {
     });
     format!("{:?}\n{others:?}\n{text}", target.path)
 }
+
+/// The kind of the action that applies every same-term lint fix in a file.
+const FIX_ALL_KIND: &str = "source.fixAll.stitchwort";
 
 /// The edit that applies `edits` to the document, named by `versioned`
 /// when the client checks versions.
