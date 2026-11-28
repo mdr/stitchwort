@@ -70,8 +70,9 @@ test "applied" := applied 4 == "$4"
 test "nat" := showNat 4 == "4"
 
 -- `s.label`, with `s` written as a `Shape`, means `Shape.label` only, so
--- `Shape.describe` isn't grouped with `Tile.label`; `t.shape.describe` has no
--- written receiver type and could mean any `….describe` (§5).
+-- `Shape.describe` isn't grouped with `Tile.label`; nor is `t.shape.describe`
+-- grouped with any other `….describe`, since `Tile`'s field `shape` is
+-- written as a `Shape` (§5).
 type Shape = { name: Text }
 type Tile = { shape: Shape }
 
