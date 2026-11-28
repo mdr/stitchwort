@@ -1,5 +1,5 @@
 {
-  "next": 5079,
+  "next": 5080,
   "tickets": [
     {
       "id": 47,
@@ -23860,12 +23860,12 @@
     {
       "id": 5070,
       "title": "Lint L5: sweep lint --fix over aoc, std, tools/fmt, rogue, reviewed; @[allow] where deliberate (after SW-5068, SW-5069)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Matt, 28 Nov: 'ffs get going' (fix all the warnings). Split: SW-5070 = aoc; second ticket = sf, book, rogue. tools/fmt left alone (Matt: leave the self-hosted formatter alone); std lints stay off for now.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
@@ -23981,6 +23981,19 @@
         "ff91319a9",
         "56dc02484"
       ]
+    },
+    {
+      "id": 5079,
+      "title": "Lint sweep L5b: fix lint warnings and W- warnings in sf, book and games/rogue (part of SW-5070)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 28 Nov: fix all the warnings. Split from SW-5070 (aoc).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
     }
   ]
 }
