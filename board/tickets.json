@@ -23182,12 +23182,12 @@
     {
       "id": 5027,
       "title": "2020 day 15: starting.numbers.toList.maximum.getOrElse 0 on a NonEmptyList field becomes starting.numbers.maximum (Day15.sw:72, Proofs/Turns.sw:16)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "aoc-2020",
-      "body": "From SW-5022.",
+      "body": "From SW-5022.\n\nStarted 12:38.\n\nRun in SW-5035's lane (small), orchestrator's call.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
@@ -23294,12 +23294,12 @@
     {
       "id": 5035,
       "title": "Parse.pick takes a NonEmptyList (rest of D3779): restate runsPick (rewrite via prependListToList), declinesPick, readsPick, readsPickBy, noteWords; proofs in 2020 days 04, 08, 11, 12, 14, 17, 18, 20 and 2021 day 10",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Left over from SW-5030; Matt approved D3779 including pick.",
+      "body": "Left over from SW-5030; Matt approved D3779 including pick.\n\nStarted 12:38.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
