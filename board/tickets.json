@@ -23802,15 +23802,19 @@
     {
       "id": 5067,
       "title": "Lint L2: the twelve style W- warnings become L- lints (D3787); W-MATCH-TOTAL gains its fix (after SW-5065)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).\n\nBuilt (Sonnet lane): twelve style W- codes renamed to L- lints and registered (hint: proof-chain), std level table lint::STD_LEVELS (receiver-first error), @[allow] applied per declaration, theorem-binders --fix, W-MATCH-TOTAL fix. Commit 5454c53bd. Deferred: fixes for import-twice, decreasing-unused, facts-unused, walk-unused, rewrite-unused; matches W-MATCH-TOTAL fix.",
+      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).\n\nBuilt (Sonnet lane): twelve style W- codes renamed to L- lints and registered (hint: proof-chain), std level table lint::STD_LEVELS (receiver-first error), @[allow] applied per declaration, theorem-binders --fix, W-MATCH-TOTAL fix. Commit 5454c53bd. Deferred: fixes for import-twice, decreasing-unused, facts-unused, walk-unused, rewrite-unused; matches W-MATCH-TOTAL fix.\n\nDone (Sonnet): verifier 249/253 (fails: two lint-list snapshots, fixed after L3/L4; check-cache digest needs FORMAT bump, fixed at batch end; warning_pins was already failing on main, SW-5078). check --no-cache: 0 errors everywhere. theorem-binders applies inside statements under --fix since it keeps the statement hash (orchestrator's call). Model result: sonnet, worked, ~20 min (est. 40).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "5454c53bd",
+        "b8685a818",
+        "7f1ea6ed5"
+      ]
     },
     {
       "id": 5068,
@@ -23854,15 +23858,19 @@
     {
       "id": 5071,
       "title": "Lint L6: playground unnecessary-tag styling and hint check; VS Code source.fixAll.stitchwort (after SW-5066)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Started 28 Nov on D3789 (L6 when a slot frees).",
+      "body": "Started 28 Nov on D3789 (L6 when a slot frees).\n\nDone (Sonnet): source.fixAll.stitchwort (same-term fixes only); playground fades tag-1 diagnostics and counts hints as neither error nor warning. Not seen in a browser. Model result: sonnet, worked, 5 min (est. 30).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "09163843a",
+        "28c291d8c",
+        "38993aece"
+      ]
     },
     {
       "id": 5072,
