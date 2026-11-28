@@ -1,5 +1,5 @@
 {
-  "next": 5064,
+  "next": 5065,
   "tickets": [
     {
       "id": 47,
@@ -23746,6 +23746,19 @@
         "e231f7f05",
         "e60938513"
       ]
+    },
+    {
+      "id": 5064,
+      "title": "D3785: design note for stitchwort lint: levels (warning, hint), fix safety, per-project config, VS Code and playground hints with quick fixes, lint --fix, the first ten lints (match some and the clause lambdas first), which W- warnings move under lint",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 28 Nov: wants stitchwort lint to spot coding weaknesses, autofix when enabled, hints with offers to fix in VS Code and the playground; first one 'match some'; some lints warnings, some informational. D3785 yes.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
     }
   ]
 }
