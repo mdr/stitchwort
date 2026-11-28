@@ -16,7 +16,7 @@
 
 namespace Aoc.Year2020.Day12
 import Aoc.Common (Coords, Heading, YUp)
-import Std (Fail, IO, List, Nat, Parse)
+import Std (Fail, IO, List, Nat, NonEmptyList, Parse)
 
 def main(): {IO, Fail} () :=
   let route := parseRoute IO.readAll()
@@ -45,7 +45,7 @@ type Instruction = { action: Action, value: Nat }
 
 type Route = { instructions: List Instruction }
 
-def actions: List Action := [Move North, Move South, Move East, Move West, Turn Left, Turn Right, Forward]
+def actions: NonEmptyList Action := [Move North, Move South, Move East, Move West, Turn Left, Turn Right, Forward]
 
 def action(): {Parse Char} Action := Parse.pick (actions.map (action => (action.letter, action)))
 

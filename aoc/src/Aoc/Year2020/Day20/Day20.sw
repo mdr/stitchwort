@@ -18,7 +18,7 @@
 --| checks neither.
 
 namespace Aoc.Year2020.Day20
-import Std (Bool, Fail, IO, List, Nat, Option, Parse, Set, Text)
+import Std (Bool, Fail, IO, List, Nat, NonEmptyList, Option, Parse, Set, Text)
 
 def main(): {IO, Fail} () :=
   let jigsaw := parseJigsaw IO.readAll()
@@ -32,7 +32,7 @@ def Pixel.symbol: Pixel → Text
   | Rough => "#"
   | Calm => "."
 
-def pixel(): {Parse Char} Pixel := Parse.pick ([Rough, Calm].map (pixel => (pixel.symbol, pixel)))
+def pixel(): {Parse Char} Pixel := Parse.pick (([Rough, Calm]: NonEmptyList Pixel).map (pixel => (pixel.symbol, pixel)))
 
 --| Rows of pixels, top to bottom, each left to right.
 type Image = { rows: List (List Pixel) }

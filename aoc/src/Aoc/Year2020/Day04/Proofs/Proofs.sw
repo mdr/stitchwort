@@ -21,10 +21,10 @@ theorem writtenHas ∀ (passport: Passport) (key: Key):
 theorem missingHas ∀ (passport: Passport):
     missing passport = (keys.filter (key => not (passport.has key))).map Key.code :=
   Eq.trans
-    (List.filterOfMap keys (key => not ((pairs passport).any (((written, _)) => written == key))) Key.code)
+    (List.filterOfMap keys.toList (key => not ((pairs passport).any (((written, _)) => written == key))) Key.code)
     (Eq.cong
       (chosen => List.map chosen Key.code)
-      (List.filterCongMem keys _ _ (key m => Eq.cong not (writtenHas passport key))))
+      (List.filterCongMem keys.toList _ _ (key m => Eq.cong not (writtenHas passport key))))
 
 --| "All eight fields, or all but cid" is having the seven others.
 theorem allButCid ∀ (has: Key → Bool):

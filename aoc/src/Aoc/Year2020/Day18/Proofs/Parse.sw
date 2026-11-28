@@ -6,14 +6,14 @@
 namespace Aoc.Year2020.Day18.Proofs
 import Aoc.Year2020.Day18 (..)
 import Aoc.Year2020.Day18 (Spec)
-import Std (Char, Eq, List, Nat, Parse)
+import Std (Char, Eq, List, Nat, NonEmptyList, Parse)
 
 --| Each level holds operators of one strength, from `strength` up by one
 --| a level.
-def Ranked (strengthOf: Operator → Nat): (strength: Nat) → (levels: List (List Operator)) → Prop
+def Ranked (strengthOf: Operator → Nat): (strength: Nat) → (levels: List (NonEmptyList Operator)) → Prop
   | strength, [] => Unit
   | strength, [operators, ..tighter] =>
-    List.All (operator => strengthOf operator = strength) operators ∧ Ranked strengthOf (strength + 1) tighter
+    List.All (operator => strengthOf operator = strength) operators.toList ∧ Ranked strengthOf (strength + 1) tighter
 
 --| What a level of the parser reads: an expression written out, following
 --| the strengths, binding at least `strength` strongly.
@@ -31,8 +31,9 @@ theorem bindsWeaken ∀ (strengthOf: Operator → Nat) (strength: Nat) (expressi
 theorem spacedWritten ∀ (operator: Operator): (operator.spaced).toList = [' ', Spec.symbol operator, ' '] :=
   match operator with | Plus | Times => byComputing
 
-theorem readsOperator ∀ (operators: List Operator):
-    Parse.Reads (() => operator operators) (read found => found ∈ operators ∧ read = [' ', Spec.symbol found, ' ']) :=
+theorem readsOperator ∀ (operators: NonEmptyList Operator):
+    Parse.Reads (() => operator operators) (read found =>
+      found ∈ operators.toList ∧ read = [' ', Spec.symbol found, ' ']) :=
   Parse.readsWeaken (Parse.readsPickBy operators Operator.spaced) (read found (Both member same) =>
     Both member (rewrite same then spacedWritten found))
 
@@ -58,15 +59,16 @@ theorem readsOperand ∀ (strengthOf: Operator → Nat) (strength: Nat) (express
         Trivial))
 
 theorem readsChain ∀ (strengthOf: Operator → Nat) (strength: Nat)
-    (operators: List Operator) (term: () → {Parse Char} Expression)
-    (ranked: List.All (operator => strengthOf operator = strength) operators)
+    (operators: NonEmptyList Operator) (term: () → {Parse Char} Expression)
+    (ranked: List.All (operator => strengthOf operator = strength) operators.toList)
     (readsTerm: Parse.Reads term (Level strengthOf (strength + 1))):
     Parse.Reads (() => chain operators term) (Level strengthOf strength) :=
   Parse.readsChainLeft term
     (() => Operator.node (operator operators))
     (Level strengthOf (strength + 1))
     (read combine =>
-      ∃ (found: Operator) => (found ∈ operators ∧ read = [' ', Spec.symbol found, ' ']) ∧ combine = Operator.node found)
+      ∃ (found: Operator) => (found ∈ operators.toList ∧ read = [' ', Spec.symbol found, ' '])
+        ∧ combine = Operator.node found)
     (Level strengthOf strength)
     readsTerm
     (Parse.readsMap (() => operator operators) Operator.node _ (readsOperator operators))
@@ -74,7 +76,7 @@ theorem readsChain ∀ (strengthOf: Operator → Nat) (strength: Nat)
       Both written (Both follows (bindsWeaken strengthOf strength first binds)))
     (leftRead operatorRead rightRead left combine right (Both written (Both follows binds))
         (Witness found (Both (Both member spaced) same)) (Both rightWritten (Both rightFollows rightBinds)) =>
-      let sameStrength: strengthOf found = strength := List.allMem _ found operators ranked member
+      let sameStrength: strengthOf found = strength := List.allMem _ found operators.toList ranked member
       rewrite same, spaced then
         Both
           (Witness leftRead (Witness rightRead (Both byComputing (Both written rightWritten))))
@@ -86,7 +88,7 @@ theorem readsChain ∀ (strengthOf: Operator → Nat) (strength: Nat)
 
 theorem readsLevel ∀ (strengthOf: Operator → Nat) (expression: () → {Parse Char} Expression)
     (readsExpression: Parse.Reads expression (Level strengthOf 0))
-    (levels: List (List Operator)) (strength: Nat)
+    (levels: List (NonEmptyList Operator)) (strength: Nat)
     (ranked: Ranked strengthOf strength levels):
     Parse.Reads (() => level expression levels) (Level strengthOf strength) :=
   match levels with

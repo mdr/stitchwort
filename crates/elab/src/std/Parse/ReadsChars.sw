@@ -257,13 +257,13 @@ theorem Parse.findLater ∀ (first: (Text, a)) (rest: List (Text, a)) (read: Lis
         | Both member same => Both (Inr member) (rewrite split, none then same)
 
 --| `pick` reads one of its words, and gives that word's value.
-theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: List (Text, a)):
+theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: NonEmptyList (Text, a)):
     Parse.ReadsIn inv (() => Parse.pick choices) (read value =>
-      ∃ (word: Text) => (word, value) ∈ choices ∧ read = word.toList) :=
+      ∃ (word: Text) => (word, value) ∈ choices.toList ∧ read = word.toList) :=
   Parse.readsWeaken
-    [weaker := (read value => ∃ (word: Text) => (word, value) ∈ choices ∧ read = word.toList)]
+    [weaker := (read value => ∃ (word: Text) => (word, value) ∈ choices.toList ∧ read = word.toList)]
     (Parse.readsBind
-      (() => choices.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+      (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
       (found =>
         match found with
           | Some (word, value) => value
@@ -271,7 +271,7 @@ theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: List (Text, a)
             Parse.noteWords choices
             Empty.absurd Parse.stop()) _
       (found read value => read = [] ∧ ∃ (word: Text) => found = Some (word, value))
-      (Parse.readsFindWord choices)
+      (Parse.readsFindWord choices.toList)
       (found =>
         match found with
           | Some (word, value) => Parse.readsWeaken (Parse.readsPure value) (read v both =>
@@ -281,7 +281,7 @@ theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: List (Text, a)
       match h with
         | Witness firstRead
             (Witness nextRead (Witness found (Both split (Both picked (Both none (Witness word same)))))) =>
-          match (rewrite same at picked then picked: Parse.Picked choices firstRead (word, value)) with
+          match (rewrite same at picked then picked: Parse.Picked choices.toList firstRead (word, value)) with
             | Both member read => Witness word (Both member (rewrite split, none, List.appendNil firstRead, read)))
 
 --| `lines p`: one value per line, line breaks between.
@@ -387,13 +387,17 @@ theorem Parse.eachLineReads ∀ (input: Text) (p: () → {Parse Char} a) (spec: 
 --| `pick` over values each with its own word, `word x` for `x`: it reads one
 --| of the values' words and gives that value. A table made from a printer
 --| this way makes the parser's guarantee a fact about the printer.
-theorem Parse.readsPickBy ∀ [inv: Parse.Invariant Char] (values: List a) (word: a → Text):
+theorem Parse.readsPickBy ∀ [inv: Parse.Invariant Char] (values: NonEmptyList a) (word: a → Text):
     Parse.ReadsIn inv (() => Parse.pick (values.map (value => (word value, value)))) (read value =>
-      value ∈ values ∧ read = (word value).toList) :=
+      value ∈ values.toList ∧ read = (word value).toList) :=
   Parse.readsWeaken (Parse.readsPick (values.map (value => (word value, value)))) (read value h =>
     match h with
       | Witness found (Both member same) =>
-        match List.memMapElim (value => (word value, value)) (found, value) values member with
+        match List.memMapElim
+          (value => (word value, value))
+          (found, value)
+          values.toList
+          (rewrite NonEmptyList.mapToList values (value => (word value, value)) at member then member) with
           | Witness original (Both isIn made) =>
             let valueSame: original = value := Pair.mkInjectiveSnd made
             let wordSame: word original = found := Pair.mkInjectiveFst made

@@ -23182,7 +23182,7 @@
     {
       "id": 5027,
       "title": "2020 day 15: starting.numbers.toList.maximum.getOrElse 0 on a NonEmptyList field becomes starting.numbers.maximum (Day15.sw:72, Proofs/Turns.sw:16)",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
@@ -23301,7 +23301,7 @@
     {
       "id": 5035,
       "title": "Parse.pick takes a NonEmptyList (rest of D3779): restate runsPick (rewrite via prependListToList), declinesPick, readsPick, readsPickBy, noteWords; proofs in 2020 days 04, 08, 11, 12, 14, 17, 18, 20 and 2021 day 10",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],

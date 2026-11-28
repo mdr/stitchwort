@@ -229,16 +229,30 @@ theorem Parse.runsFindWord ∀ (found: (Text, a)) (later: List (Text, a)) (rest:
 --| rest. It reads `word` and gives its value.
 theorem Parse.runsPick ∀ (before: List (Text, a)) (word: Text) (value: a) (later: List (Text, a)) (rest: List Char)
     (absent: Parse.WordsAbsent (word.toList ++ rest) before):
-    Parse.Runs (() => Parse.pick (before ++ [(word, value), ..later])) word.toList rest value :=
+    Parse.Runs (() => Parse.pick (NonEmptyList.prependList before [(word, value), ..later])) word.toList rest value :=
+  Parse.runsPickOf
+    (NonEmptyList.prependList before [(word, value), ..later])
+    before
+    word
+    value
+    later
+    rest
+    absent
+    (NonEmptyList.prependListToList before [(word, value), ..later])
+
+--| `runsPick` for choices given whole, when they are `before` then `word`'s then `later`.
+theorem Parse.runsPickOf ∀ (choices: NonEmptyList (Text, a)) (before: List (Text, a)) (word: Text) (value: a)
+    (later: List (Text, a)) (rest: List Char)
+    (absent: Parse.WordsAbsent (word.toList ++ rest) before)
+    (split: choices.toList = before ++ [(word, value), ..later]):
+    Parse.Runs (() => Parse.pick choices) word.toList rest value :=
   Parse.runsBind
-    (() =>
-      (before ++ [(word, value), ..later]).find (choice =>
-        Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+    (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
     (found =>
       match found with
         | Some (word2, value2) => value2
         | None =>
-          Parse.noteWords (before ++ [(word, value), ..later])
+          Parse.noteWords choices
           Empty.absurd Parse.stop())
     word.toList
     []
@@ -247,16 +261,13 @@ theorem Parse.runsPick ∀ (before: List (Text, a)) (word: Text) (value: a) (lat
     (Some (word, value))
     value
     (List.appendNil word.toList).flipped
-    (Parse.runsFindWord (word, value) later rest before absent)
+    (rewrite split then Parse.runsFindWord (word, value) later rest before absent)
     (Parse.runsPure value rest)
 
 --| `noteWords` reads nothing.
-theorem Parse.runsNoteWords ∀ (rest: List Char) (words: List (Text, a)):
+theorem Parse.runsNoteWords ∀ (rest: List Char) (words: NonEmptyList (Text, a)):
     Parse.Runs (() => Parse.noteWords words) [] rest () :=
-  match words with
-    | [] => state starts honest => Parse.runsPure () rest state starts honest
-    | [choice, ..more] => state starts honest =>
-      Parse.runsNote (Literals ([choice, ..more].map (choice => choice.fst))) rest state starts honest
+  Parse.runsNote (Literals (words.toList.map (choice => choice.fst))) rest
 
 --| The search `pick` makes, when none of the words comes next, finds none.
 theorem Parse.runsFindNone ∀ (rest: List Char) (choices: List (Text, a))
@@ -275,11 +286,11 @@ theorem Parse.runsFindNone ∀ (rest: List Char) (choices: List (Text, a))
             (Both (Eq.trans (rewrite starts, Parse.stripPrefixBySameChar rest choice.fst.toList, gone) ran) others)
 
 --| `pick` declines where none of its words comes next.
-theorem Parse.declinesPick ∀ (choices: List (Text, a)) (input: List Char)
-    (absent: Parse.WordsAbsent input choices):
+theorem Parse.declinesPick ∀ (choices: NonEmptyList (Text, a)) (input: List Char)
+    (absent: Parse.WordsAbsent input choices.toList):
     Parse.Declines (() => Parse.pick choices) input :=
   Parse.declinesAfter
-    (() => choices.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
+    (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
     (found =>
       match found with
         | Some (word2, value2) => value2
@@ -289,7 +300,7 @@ theorem Parse.declinesPick ∀ (choices: List (Text, a)) (input: List Char)
     []
     input
     None
-    (Parse.runsFindNone input choices absent)
+    (Parse.runsFindNone input choices.toList absent)
     (Parse.declinesAfter
       (() => Parse.noteWords choices)
       (u => Empty.absurd Parse.stop())

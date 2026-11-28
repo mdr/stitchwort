@@ -69,7 +69,7 @@ def Starting.takeTurn (starting: Starting) (game: Game): Game := game.say (start
 
 --| Room for every number spoken in the first `turns` turns: a reply is less
 --| than the turn it's said on, and a starting number at most the largest.
-def Starting.room (starting: Starting) (turns: Nat): Nat := turns + starting.numbers.toList.maximum.getOrElse 0 + 1
+def Starting.room (starting: Starting) (turns: Nat): Nat := turns + starting.numbers.maximum + 1
 
 --| The number spoken on `turn`, counting from 1; 0 for turn 0.
 def Starting.numberSpoken (starting: Starting) (turn: Nat): Nat := match turn with

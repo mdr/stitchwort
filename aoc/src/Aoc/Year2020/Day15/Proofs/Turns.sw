@@ -12,14 +12,9 @@ def Playing (starting: Starting) (room: Nat) (game: Game): Prop :=
   Tracks game (Spec.spoken starting.numbers.toList game.turn) ∧ game.lastSeen.size = room
 
 --| A starting number is at most the largest; past the end, `getOr` gives 0.
-theorem startingAtMost ∀ (starting: Starting) (i: Nat):
-    starting.numbers.toList.getOr i 0 ≤ starting.numbers.toList.maximum.getOrElse 0 :=
+theorem startingAtMost ∀ (starting: Starting) (i: Nat): starting.numbers.toList.getOr i 0 ≤ starting.numbers.maximum :=
   match below: i < starting.numbers.toList.length with
-    | True =>
-      let member := List.getOrMem starting.numbers.toList i 0 below
-      match List.maximumExists starting.numbers.toList _ member with
-        | Witness top most =>
-          rewrite Option.someInjective most then (List.maximumSome starting.numbers.toList top most).right _ member
+    | True => NonEmptyList.maximumLe starting.numbers _ (List.getOrMem starting.numbers.toList i 0 below)
     | False => rewrite List.getOrPast starting.numbers.toList i 0 (arithmetic) then arithmetic
 
 theorem beginPlaying ∀ (starting: Starting) (turns: Nat):
