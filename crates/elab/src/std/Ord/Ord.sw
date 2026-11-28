@@ -163,12 +163,11 @@ theorem Pair.lessIff ∀ [auto ordA: Ord a] [auto ordB: Ord b] (x1 x2: a) (y1 y2
         | Less => Inl (ordA.lessThanOf x1 x2 order)
         | Equal =>
           let second: Ord.compare y1 y2 = Less := less
-          Inr (ordA.equal x1 x2 order, ordB.lessThanOf y1 y2 second)
-        | Greater => Void.impossible (Ordering.greaterNotLess less),
+          Inr (ordA.equal x1 x2 order, ordB.lessThanOf y1 y2 second),
     backward = match
       | Inl first =>
         let order: Ord.compare x1 x2 = Less := ordA.lessThanTo x1 x2 first
-        rewrite order then byComputing
+        rewrite order
       | Inr (same, second) =>
         rewrite <- same then
           let order: Ord.compare y1 y2 = Less := ordB.lessThanTo y1 y2 second
