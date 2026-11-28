@@ -591,7 +591,20 @@ as data); the median lane runs at about a third of its estimate.
 | L3 | new | Sonnet | 60 min | Lints 4, 8, 9, 10 (`to-set`, `option-map`, `bool-compare`, `is-empty`), with fixes |
 | L4 | new | Sonnet | 60 min | Lints 5, 6, 7 (`insert-new`, `conjunction-record`, `named-arguments`) |
 | L5 | new | Sonnet | 45 min | Sweep: `lint --fix` namespace by namespace over `aoc/`, std, `tools/fmt` and the roguelike, reviewed; `@[allow]` where a site is deliberate. Per-namespace checks only; the whole-project checks are the verifier's and Overmind's |
-| L6 | new | Sonnet | 30 min | Playground: the unnecessary tag as a `markClass`, hint styling checked; VS Code: `source.fixAll.stitchwort`; a feature-tour page if Matt wants one |
+| L6 | SW-5071, **done** | Sonnet | 30 min | Playground: the unnecessary tag as a `markClass`, hint styling checked; VS Code: `source.fixAll.stitchwort`; a feature-tour page if Matt wants one |
+
+*As built in L6 (SW-5071):* `source.fixAll.stitchwort` is offered in the
+server's `codeAction` answer, alone when the client's `only` asks for it
+(`source`, `source.fixAll` or the kind itself, as `editor.codeActionsOnSave`
+does), else beside the other actions. It collects the same-term fix of each
+diagnostic the client sends (VS Code sends the file's, for a save), leaving
+out hashes-moving classes (same-statement, convertible, proved-equal: they
+keep their own action or `lint --fix`) and any fix whose edits overlap an
+earlier one. The playground sets `markClass: "cm-lintRange-unnecessary"` on
+tagged diagnostics after the client's own publish handler (`fadeUnnecessary`,
+`web/editor/src/editor-entry.js`), and `serverCheck` in `web/index.html` no
+longer counts a hint (severity 4) as an error. Not seen in a browser; the
+browser tests were not run.
 
 *As built in L2 (SW-5067):* the twelve codes of §6 are registered with the
 levels and classes of the table; the ones with no fix of their own yet
