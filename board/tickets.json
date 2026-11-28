@@ -23255,15 +23255,18 @@
     {
       "id": 5032,
       "title": "worktree:new blocks on a release build that is a full compile whenever crates/core or elab changed since kache last saw them (12:14, 28 Nov: several minutes at load 60-97); make the worktree first and let the lane's first build fill it, or build in the background",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "dev-loop-speed",
-      "body": "Matt, 28 Nov: 'Making the worktree still seems super slow, do we have an issue still?'",
+      "body": "Matt, 28 Nov: 'Making the worktree still seems super slow, do we have an issue still?'\n\nModel result: deepseek, worked, ~4 min (est. 10). worktree:new measured 8.2 s in its test. Briefs must now tell lanes to build first.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "52e36264f",
+        "159a46109"
+      ]
     },
     {
       "id": 5033,
