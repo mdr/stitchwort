@@ -23985,15 +23985,19 @@
     {
       "id": 5079,
       "title": "Lint sweep L5b: fix lint warnings and W- warnings in sf, book and games/rogue (part of SW-5070)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 28 Nov: fix all the warnings. Split from SW-5070 (aoc).",
+      "body": "Matt, 28 Nov: fix all the warnings. Split from SW-5070 (aoc).\n\nDone (Sonnet): sf 2 bool-compare fixed, negb' allowed (lesson on if); book: then byComputing dropped; rockBeatsOnlyScissors's two impossible arms (W-UNREACHABLE, correct) turned into a quoted block in the prose (orchestrator accepted; reversible). web/guide/38 checks clean. Model result: sonnet, worked, 3 min (est. 15).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "480e39fde",
+        "8a4a29959",
+        "cfe85a2f7"
+      ]
     }
   ]
 }
