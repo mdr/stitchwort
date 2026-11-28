@@ -7203,7 +7203,11 @@ fn may_be_impossible(cx: &Ctx, columns: &[usize]) -> Result<bool> {
             return Ok(true);
         }
         let ty = cx.quote_unfolded(&cx.types[level])?;
-        if (columns.iter()).any(|&c| c < level && ty.mentions(cx.level() - 1 - c)) {
+        // The variable may be bound before the column: an outer split
+        // refines the types of hypotheses bound before the variables it
+        // binds (`h: r.flatMap check = Ok ys` becomes `(Ok values).flatMap
+        // check = Ok ys`, with `values` bound after `h`; SW-5040).
+        if (columns.iter()).any(|&c| c != level && ty.mentions(cx.level() - 1 - c)) {
             return Ok(true);
         }
     }

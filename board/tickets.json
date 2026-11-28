@@ -23383,12 +23383,12 @@
     {
       "id": 5040,
       "title": "An unnamed inner match on a variable the outer match bound doesn't find an impossible case from a hypothesis the outer match refined (E-NONEXHAUSTIVE), while a named one, a let before it, or a parameter hypothesis does",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Matt, 28 Nov (pasted spec with reproducer Rep.unnamed/named/direct, checked on 1e073a845). Seen in his AoC 2018 day 1 Proofs/Parse.sw eachLineGaveChanges.",
+      "body": "Matt, 28 Nov (pasted spec with reproducer Rep.unnamed/named/direct, checked on 1e073a845). Seen in his AoC 2018 day 1 Proofs/Parse.sw eachLineGaveChanges.\n\nLane (Opus), 28 Nov: reproduced (only unnamed fails, E-NONEXHAUSTIVE). Cause: may_be_impossible (crates/elab/src/lib.rs) counted a hypothesis as possibly refuted by a split only if bound after the matched column (c < level); an outer split refines h's type to mention values, bound after h, so the missing [] was reported at compile time instead of going to impossible_case. Fix: c != level. Kernel term unchanged in kind (refute_equation's proof, as the named form). Examples accept/impossible-case-refined-by-outer-match and accept/unreachable-arm-refined-by-outer-match (W-UNREACHABLE). No existing snapshot or hash moved. f519cd711.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []

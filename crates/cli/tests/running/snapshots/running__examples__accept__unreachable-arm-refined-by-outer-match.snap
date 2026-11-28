@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/unreachable-arm-refined-by-outer-match.sw:15:7 ]
+    │
+ 15 │       | [] => (Result.errNotOk h).impossible
+    │       ───────────────────┬──────────────────  
+    │                          ╰──────────────────── here `h` is `Err "empty" = Ok ys`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
