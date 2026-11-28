@@ -1,4 +1,4 @@
--- expect-warning: W-WALK-UNUSED-ITEM
+-- expect-warning: L-WALK-UNUSED
 -- A bracket lemma that fits no call in the walk is unused, and warned about
 -- at the item, rather than silently ignored.
 

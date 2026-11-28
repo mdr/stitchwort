@@ -322,9 +322,7 @@ theorem Set.insertNewNone ∀ [auto ord: Ord k] (set: Set k) (key: k):
 theorem Set.insertNewSome ∀ [auto ord: Ord k] (set: Set k) (key: k) (result: Set k)
     (found: set.insertNew key = Some result):
     result = set.insert key ∧ set.contains key = False :=
-  match c: set.contains key with
-    | True => (Option.noneNotSome result found).impossible
-    | False => Both (Option.someInjective found).flipped byComputing
+  match c: set.contains key with | False => Both (Option.someInjective found).flipped byComputing
 
 --| A key that is not in the set is added by `insertNew`.
 theorem Set.insertNewOfAbsent ∀ [auto ord: Ord k] (set: Set k) (key: k)

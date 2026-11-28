@@ -2,7 +2,7 @@
 source: crates/cli/tests/examples.rs
 expression: output
 ---
-[W-RECEIVER-NOT-FIRST] Warning: `Meter.scale` takes a `Meter` but not as its first parameter, so `m.scale` and `m |> Meter.scale` won't work
+[L-RECEIVER-FIRST] Warning: `Meter.scale` takes a `Meter` but not as its first parameter, so `m.scale` and `m |> Meter.scale` won't work
    ╭─[ reject/dot-receiver-later.sw:8:5 ]
    │
  8 │ def Meter.scale (k: Nat) (m: Meter): Meter := { v = k * m.v }

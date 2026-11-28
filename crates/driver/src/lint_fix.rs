@@ -347,7 +347,9 @@ fn fix_class(
             if refused.contains(&key) {
                 continue;
             }
-            if at.in_statement {
+            // Moving `∀` before the colon rewrites the statement's spelling
+            // and keeps the statement itself (the class's promise).
+            if at.in_statement && c.lint != "theorem-binders" {
                 if skipped.insert((c.path.clone(), at.line, c.lint)) {
                     report.skipped.push(fixed(
                         &c,

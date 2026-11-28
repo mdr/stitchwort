@@ -213,6 +213,8 @@
   .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected] { background: var(--leaf-soft); color: var(--ink); }
   .cm-diagnostic { white-space: pre-wrap; }
   .cm-diagnostic-error { border-left-color: var(--bad); }
+  /* Text a lint says is unnecessary (LSP's DiagnosticTag.Unnecessary; the editor's markClass). */
+  .editor .cm-lintRange.cm-lintRange-unnecessary { opacity: 0.5; }
   /* Each kind of token (the tokenizer's colour()); the guide's code uses them too. */
   .hl-keyword { color: var(--hl-keyword); }
   .hl-name { color: var(--hl-name); }
@@ -2514,7 +2516,8 @@ export def area: Shape -> Nat
     for (const found of paths) {
       const path = found === "stitchwort.yaml" ? undefined : found;
       for (const d of source.diagnosticsOf(found === null ? SINGLE_URI : projectUri(found)) ?? []) {
-        const severity = d.severity === 2 ? "warning" : d.severity === 3 ? "goal" : "error";
+        // 4 is a hint (a lint's suggestion): neither an error nor a warning.
+        const severity = d.severity === 2 ? "warning" : d.severity === 3 ? "goal" : d.severity === 4 ? "hint" : "error";
         const text = d.code ? `[${d.code}] ${d.message}` : d.message;
         const place = { file: path ?? undefined, line: d.range.start.line + 1, column: d.range.start.character + 1,
                         endLine: d.range.end.line, endColumn: d.range.end.character };
@@ -2522,7 +2525,7 @@ export def area: Shape -> Nat
         const located = path === null ? `${text}\n  at line ${place.line}, column ${place.column}\n` : `${text}\n`;
         if (severity === "error") errors.push(path === null ? located : text);
         else if (severity === "warning") warnings.push(located);
-        else goals.push(d.message);
+        else if (severity === "goal") goals.push(d.message);
       }
     }
     return { ok: errors.length === 0, errors: errors.join("\n"), warnings: warnings.length ? warnings : undefined,

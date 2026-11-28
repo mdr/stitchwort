@@ -3,7 +3,7 @@ source: crates/cli/tests/running/examples.rs
 assertion_line: 210
 expression: warnings
 ---
-[W-ARROW-FORALL] Warning: this statement is written as a function type: `∀` is for a statement
+[L-FORALL-ARROW] Warning: this statement is written as a function type: `∀` is for a statement
    ╭─[ accept/arrow-forall-warning.sw:8:29 ]
    │
  8 │ theorem addZero ∀ (m: Nat): (n: Nat) -> n + 0 = n := n => byComputing

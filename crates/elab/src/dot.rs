@@ -1609,7 +1609,7 @@ fn receiver_place(cx: &Ctx, params: &[Param], owner: TyHead) -> Result<Option<(u
     Ok(fits.then_some((depth, 0)))
 }
 
-/// `W-RECEIVER-NOT-FIRST` (D307): the definition `f`, in the namespace of a
+/// `L-RECEIVER-FIRST` (D307): the definition `f`, in the namespace of a
 /// type `T`, takes an explicit `T`, but not as its first explicit
 /// parameter, so neither `x.f` nor `x |> T.f` can pass it one. `None` if
 /// it's not in a type's namespace, takes no `T`, or takes one first.
@@ -1661,7 +1661,7 @@ pub(crate) fn receiver_not_first(cx: &Ctx, f: DefId, span: Span) -> Result<Optio
                 .unwrap_or_default();
             return Ok(Some(
                 Diagnostic::warning(
-                    "W-RECEIVER-NOT-FIRST",
+                    "L-RECEIVER-FIRST",
                     format!(
                         "`{shown}` takes a `{ns}` but not as its first parameter, so \
                          `{var}.{name}` and `{var} |> {shown}` won't work"

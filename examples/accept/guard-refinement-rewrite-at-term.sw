@@ -1,4 +1,4 @@
--- expect-warning: W-REWRITE-GUARD-REFINED
+-- expect-warning: L-REWRITE-UNNEEDED
 -- The same for a `rewrite … at h` with no `then`, whose result is the fact
 -- itself: the quick fix leaves `h`.
 

@@ -151,7 +151,7 @@ test "dot notation" := (origin.shift 3 (-4)).manhattan == 7
 test "the same call, in full" := Point.manhattan (Point.shift origin 3 (-4)) == 7
 ```
 
-`origin.shift 3 (-4)` is `Point.shift origin 3 (-4)`. There are no classes and no methods: dot notation is only a way of writing calls. It works for the library's types too (`xs.map f` is `List.map xs f`), and needs no import: the value's type picks the namespace. Nothing is searched for: if `f`'s first explicit parameter isn't a `Point`, `origin.f` is `E-DOT-NO-RECEIVER`, so a function meant to be called with a dot takes its main value first. A function in `Point`'s namespace that takes a `Point` but not first gets the warning `W-RECEIVER-NOT-FIRST`.
+`origin.shift 3 (-4)` is `Point.shift origin 3 (-4)`. There are no classes and no methods: dot notation is only a way of writing calls. It works for the library's types too (`xs.map f` is `List.map xs f`), and needs no import: the value's type picks the namespace. Nothing is searched for: if `f`'s first explicit parameter isn't a `Point`, `origin.f` is `E-DOT-NO-RECEIVER`, so a function meant to be called with a dot takes its main value first. A function in `Point`'s namespace that takes a `Point` but not first gets the warning `L-RECEIVER-FIRST`.
 
 A constructor is a value, but `Key.valid` is the name of a function, and `BirthYear.valid` isn't. The compiler reads `BirthYear.valid` as the name `valid` in a namespace `BirthYear`, and says what to write instead:
 

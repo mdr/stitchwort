@@ -417,7 +417,6 @@ theorem Args.syntaxContainsLong ∀ (info: Args.Info)
         | Single required =>
           Text.containsAppendLeft "--${long}" " ${metavar}" "--${long}" (Text.containsSelf "--${long}")
         | Many => Text.containsAppendLeft "--${long}" " ${metavar}" "--${long}" (Text.containsSelf "--${long}")
-        | Positionals atLeast => (Bool.falseNotTrue option).impossible
 
 --| Some line of a help entry contains what its left text contains: the entry's
 --| first line starts with that text, padded to the column.

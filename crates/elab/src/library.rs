@@ -1602,7 +1602,8 @@ impl Elaborator {
         // keeps the convention it asks of programs (D306).
         let ok = !diagnostics.iter().any(|d| {
             matches!(d.severity, Severity::Error | Severity::Goal)
-                || d.code == "W-RECEIVER-NOT-FIRST"
+                || crate::lint::by_code(d.code)
+                    .is_some_and(|l| l.std_level() == crate::lint::Level::Error)
                 || d.code == "W-REDUNDANT"
                 || d.code == crate::no_effect::CODE
                 || d.code == crate::doc_links::CODE

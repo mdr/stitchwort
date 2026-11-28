@@ -1,5 +1,5 @@
--- expect-warning: W-PROOF-CHAIN
--- An equality chained by nesting `trans` two deep warns (W-PROOF-CHAIN,
+-- expect-warning: L-PROOF-CHAIN
+-- An equality chained by nesting `trans` two deep warns (L-PROOF-CHAIN,
 -- D3656), however it is laid out: the intermediate terms are nowhere in the
 -- source. `examples/accept/proof-chain-calc.sw` is the same proof as a `calc`.
 -- Each form is reported once, at the outermost call: the function form, the

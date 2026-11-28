@@ -1185,9 +1185,9 @@ fn no_rules_diagnostic(rule: &RewriteRule, set: bool, severity: Severity) -> Dia
 }
 
 /// The code of the warning for a listed rule that never applied.
-pub(crate) const UNUSED_RULE: &str = "W-REWRITE-REPEATEDLY-UNUSED";
+pub(crate) const UNUSED_RULE: &str = "L-REWRITE-UNUSED";
 
-/// `W-REWRITE-REPEATEDLY-UNUSED` for each written rule (or set) none of
+/// `L-REWRITE-UNUSED` for each written rule (or set) none of
 /// whose rules applied. A call checked more than once (in each case of
 /// `cases then`) warns about a rule only if it applied in none of them.
 fn note_unused(

@@ -101,7 +101,7 @@ fn the_same_thing_twice_is_not_ambiguous() {
 fn importing_twice_is_a_warning() {
     assert_eq!(
         codes("import List (length, length)\n\ndef n : Nat := length [1]\n"),
-        ["W-IMPORT-TWICE"]
+        ["L-IMPORT-TWICE"]
     );
 }
 
@@ -336,7 +336,7 @@ fn two_wildcards_are_ambiguous_only_where_used() {
 fn importing_everything_twice_is_a_warning() {
     assert_eq!(
         codes("import List (..)\nimport List (..)\n\ndef x(): Nat := 1\n"),
-        ["W-IMPORT-TWICE"]
+        ["L-IMPORT-TWICE"]
     );
 }
 

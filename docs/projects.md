@@ -434,7 +434,7 @@ the working directory. `--cache-dir` overrides both.
 `E-STD-NAMESPACE` is unchanged: it covers `namespace Std` and its children.
 Older codes also now cover projects: `E-DUPLICATE` names both files,
 `E-IMPORT-CLASH` checks an import against every file of the namespace, and
-`E-IMPORT-UNKNOWN`, `E-AMBIGUOUS` and `E-EXPORT` work as before. `W-IMPORT-TWICE`
+`E-IMPORT-UNKNOWN`, `E-AMBIGUOUS` and `E-EXPORT` work as before. `L-IMPORT-TWICE`
 also covers `(..)` written twice for the same namespace.
 
 ## Not yet

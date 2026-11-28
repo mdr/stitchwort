@@ -1322,7 +1322,7 @@ fn the_library_has_no_unreachable_arms() {
 }
 
 /// A statement is written `∀ (x: T) => P`, never `(x: T) -> P`
-/// (`W-ARROW-FORALL`, D3462), and the library is kept free of the warning:
+/// (`L-FORALL-ARROW`, D3462), and the library is kept free of the warning:
 /// programs never see its warnings, so nothing else would notice.
 #[test]
 fn the_library_writes_its_statements_with_forall() {
@@ -1334,7 +1334,7 @@ fn the_library_writes_its_statements_with_forall() {
             .library_warnings()
             .iter()
             .chain(&session.warnings);
-        for d in warnings.filter(|d| d.code == "W-ARROW-FORALL") {
+        for d in warnings.filter(|d| d.code == "L-FORALL-ARROW") {
             let span = d.primary_span().expect("a warning about a binder");
             let file = &session.sources.get(span.file);
             let line = file.text[..span.start as usize].matches('\n').count() + 1;

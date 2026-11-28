@@ -1,7 +1,7 @@
 # `stitchwort lint`: weaknesses spotted, fixes offered
 
 **Status:** accepted (D3785, D3786, D3787, Matt, 28 Nov 2026); stage L0
-built (SW-5065, 28 Nov 2026), L1 built (SW-5066, 28 Nov 2026), the rest to come. Written on 28 November 2026
+built (SW-5065, 28 Nov 2026), L1 built (SW-5066, 28 Nov 2026), L2 built (SW-5067, 28 Nov 2026), the rest to come. Written on 28 November 2026
 from `main` at `ba4e4bec9`. Claims
 about Stitchwort are read from the code at that commit; claims about LSP,
 VS Code and CodeMirror cite the source read while writing (§9).
@@ -587,11 +587,37 @@ as data); the median lane runs at about a third of its estimate.
 |---|---|---|---|---|
 | L0 | SW-5065, **done** | Opus | 90 min | The framework: a lint registry (name, code, default level, class, where it looks), `Severity::Hint` in `crates/syntax`, `lint:` in `stitchwort.yaml` (levels, exclude), `@[allow]` and `L-ALLOW-UNUSED`, levels applied at report time with the cache unchanged, `check`'s summary line, `stitchwort lint` (report only, exit status), the LSP's severity 4 and kinds; the three clause-lambda lints with their fixes; a cost measurement on one AoC day and one std namespace; guide and `docs/syntax.md` |
 | L1 | SW-5066, **done** | Opus | 75 min | `lint --fix`, `--fix=NAME`, `--dry-run`, `--json`: the trial per class, `Promise::Convertible` (the scratch convertibility theorem), rounds of refusal as in `sweep`, formatting of the touched declarations; the editor's trial command for the last two classes; a test per class that a fix keeps the promised hashes, and one that a fixed file formats the same with both formatters |
-| L2 | new | Sonnet | 40 min | The style `W-` codes of §6 become `L-` lints (renamed codes, tests and docs updated, std's hard-wired list as its level table); `W-MATCH-TOTAL`'s fix |
+| L2 | SW-5067, **done** | Sonnet | 40 min | The style `W-` codes of §6 become `L-` lints (renamed codes, tests and docs updated, std's hard-wired list as its level table); `W-MATCH-TOTAL`'s fix |
 | L3 | SW-5068, **done** | Sonnet | 60 min | Lints 4, 8, 9, 10 (`to-set`, `option-map`, `bool-compare`, `is-empty`), with fixes. *As built:* the checker records the definition each dot call found and which `if` conditions are `Bool`s (`LintFacts`), the lints read them; `Bool.beqTrue`, `Bool.beqFalse`, `Bool.ifTrueElseFalse`, `Bool.ifFalseElseTrue` and `List.lengthEqZeroIsEmpty` are the new std theorems the proved-equal fixes name. `Promise::Convertible` can't compare a body with a `case`, so it refuses it (`option-map`'s fix always; `to-set`'s inside a `match`): to be fixed by registering the old body as a scratch definition. `xs.length != 0` and `0 < xs.length` are not yet found (a proposition, not a `Bool`, outside an `if`) |
 | L4 | new | Sonnet | 60 min | Lints 5, 6, 7 (`insert-new`, `conjunction-record`, `named-arguments`) |
 | L5 | new | Sonnet | 45 min | Sweep: `lint --fix` namespace by namespace over `aoc/`, std, `tools/fmt` and the roguelike, reviewed; `@[allow]` where a site is deliberate. Per-namespace checks only; the whole-project checks are the verifier's and Overmind's |
-| L6 | new | Sonnet | 30 min | Playground: the unnecessary tag as a `markClass`, hint styling checked; VS Code: `source.fixAll.stitchwort`; a feature-tour page if Matt wants one |
+| L6 | SW-5071, **done** | Sonnet | 30 min | Playground: the unnecessary tag as a `markClass`, hint styling checked; VS Code: `source.fixAll.stitchwort`; a feature-tour page if Matt wants one |
+
+*As built in L6 (SW-5071):* `source.fixAll.stitchwort` is offered in the
+server's `codeAction` answer, alone when the client's `only` asks for it
+(`source`, `source.fixAll` or the kind itself, as `editor.codeActionsOnSave`
+does), else beside the other actions. It collects the same-term fix of each
+diagnostic the client sends (VS Code sends the file's, for a save), leaving
+out hashes-moving classes (same-statement, convertible, proved-equal: they
+keep their own action or `lint --fix`) and any fix whose edits overlap an
+earlier one. The playground sets `markClass: "cm-lintRange-unnecessary"` on
+tagged diagnostics after the client's own publish handler (`fadeUnnecessary`,
+`web/editor/src/editor-entry.js`), and `serverCheck` in `web/index.html` no
+longer counts a hint (severity 4) as an error. Not seen in a browser; the
+browser tests were not run.
+
+*As built in L2 (SW-5067):* the twelve codes of §6 are registered with the
+levels and classes of the table; the ones with no fix of their own yet
+(`proof-chain`, `receiver-first`, `import-twice`, `decreasing-unused`,
+`facts-unused`, `walk-unused`, `rewrite-unused`) are registered with class
+"none". `@[allow]` is applied per declaration over everything its checking
+reports (`Elaborator::apply_allows`), and for `theorem-binders` by the driver
+where it finds the warning. Std's level table is `lint::STD_LEVELS`
+(`receiver-first` is an error); lints are not otherwise switched on in std
+until L5, so std's findings are the renamed codes only, as before.
+`theorem-binders` is the one fix `--fix` applies inside a statement (it
+keeps the statement). `W-MATCH-TOTAL`'s fix, an editor and `--index` fix of
+class "check", covers `filterMap (match some | …)` only.
 
 L0 and L1 are core checker and driver work, hence Opus; the lints after
 them are patterns over a framework, hence Sonnet. L3 and L4 can run

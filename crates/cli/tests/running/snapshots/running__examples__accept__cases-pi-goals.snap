@@ -3,7 +3,7 @@ source: crates/cli/tests/running/examples.rs
 assertion_line: 210
 expression: warnings
 ---
-[W-THEOREM-FORALL] Warning: the statement of `byHyp` starts with `∀`
+[L-THEOREM-BINDERS] Warning: the statement of `byHyp` starts with `∀`
     ╭─[ accept/cases-pi-goals.sw:11:81 ]
     │
  11 │ theorem byHyp ∀ (f: Bool → Bool → Bool) (same: ∀ (a b: Bool) => f a b = f b a): ∀ (a b: Bool) => f a b = f b a := cases
@@ -12,7 +12,7 @@ expression: warnings
     │ 
     │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
 ────╯
-[W-THEOREM-FORALL] Warning: the statement of `byTerm` starts with `∀`
+[L-THEOREM-BINDERS] Warning: the statement of `byTerm` starts with `∀`
     ╭─[ accept/cases-pi-goals.sw:17:17 ]
     │
  17 │ theorem byTerm: ∀ (a b: Bool) => (a ∨ b) = (b ∨ a) := cases then Bool.orComm
@@ -21,7 +21,7 @@ expression: warnings
     │ 
     │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
 ────╯
-[W-THEOREM-FORALL] Warning: the statement of `implicitAfter` starts with `∀`
+[L-THEOREM-BINDERS] Warning: the statement of `implicitAfter` starts with `∀`
     ╭─[ accept/cases-pi-goals.sw:20:24 ]
     │
  20 │ theorem implicitAfter: ∀ [b: Bool] => not (not b) = b := cases
@@ -30,7 +30,7 @@ expression: warnings
     │ 
     │ Note: `theorem f (n: Nat): P n` says the same as `theorem f: ∀ (n: Nat) => P n` and has the same hash; a proof by arms becomes `:= match n with`. The quick fix "Move ∀ variables before the colon" does it, and `stitchwort sweep theorem-binders` does it for a folder
 ────╯
-[W-THEOREM-FORALL] Warning: the statement of `rowEndsLambda` starts with `∀`
+[L-THEOREM-BINDERS] Warning: the statement of `rowEndsLambda` starts with `∀`
     ╭─[ accept/cases-pi-goals.sw:37:24 ]
     │
  37 │ theorem rowEndsLambda: ∀ (plot out side sideOut: Bool) => Bool.toNat ((plot ∧ ¬out) ∧ ¬(side ∧ ¬sideOut))
