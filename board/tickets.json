@@ -1,5 +1,5 @@
 {
-  "next": 5045,
+  "next": 5050,
   "tickets": [
     {
       "id": 47,
@@ -23443,12 +23443,81 @@
     {
       "id": 5044,
       "title": "D3782: house rule for theorems with many conclusions: ∧ up to three, Prop record beyond when callers use parts separately; confirm how stitchwort search and auto.rs fact-splitting treat a record conclusion/hypothesis vs ∧, count std's long conjunctions, draft the proving-guide rule and the follow-up tickets (teach search/auto record fields; convert Stream.findRepeatSome to Stream.FoundRepeat first)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt, 28 Nov: 'D3782 - yes, proceed' (rec: ∧ up to three, Prop record beyond when callers use parts separately, search and auto taught record fields first). Paper lane first.",
+      "body": "Matt, 28 Nov: 'D3782 - yes, proceed' (rec: ∧ up to three, Prop record beyond when callers use parts separately, search and auto taught record fields first). Paper lane first.\n\nNote docs/proposals/many-conclusions.md. Follow-ups filed. Orchestrator's calls: ∃ conclusions left out of the rule; search depth limit decided in the search ticket. Model result: opus, worked, 10 min (est. 25).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": [
+        "705c0c654",
+        "3b7b3d580",
+        "567a593f9"
+      ]
+    },
+    {
+      "id": 5045,
+      "title": "D3782: teach stitchwort search and search --at Prop-record fields (a Part field step via is_record_of_proofs, facts.rs:1882; print '(its withinBound field)'); also lift MAX_PART_DEPTH=3 so long ∧ chains' later facts are found (see docs/proposals/many-conclusions.md §1)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5046,
+      "title": "D3782: teach auto (take_apart), arithmetic's fact reader (omega.rs) and walk leaf facts (walk/leaf.rs conjunct_facts, also its 4-deep limit) Prop-record fields through one shared helper in facts.rs (docs/proposals/many-conclusions.md §2)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5047,
+      "title": "D3782: Stream.FoundRepeat record for findRepeatSome and Cells.findRepeatSome; SeenOk as a record (after SW-5045, SW-5046)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5048,
+      "title": "D3782: heldTouches, closeWaiting and std's 4+ part Prop definitions to records; add the rule to proving-guide 'Writing statements' (after SW-5047)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5049,
+      "title": "byFacts [lemma] doesn't take apart a listed lemma's ∧ or record, while arithmetic [lemma] splits an ∧ (found in SW-5044's probe)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
