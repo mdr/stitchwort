@@ -1196,10 +1196,13 @@ tasks:
     cmds:
       - task: build
       - ./editors/vscode/install.sh
-      - |
-        if [ "${RELOAD:-}" = 1 ]; then
-          task vscode:reload
-        fi
+      # The install has succeeded by now, so a reload that can't happen (no
+      # matching window) is a warning here, not a failure.
+      - cmd: |
+          if [ "${RELOAD:-}" = 1 ]; then
+            task vscode:reload || echo 'warning: installed, but no window was reloaded (see above)' >&2
+          fi
+        silent: true
 
   vscode:reload:
     desc: 'Reload one VS Code window by title match (WINDOW=<text in the window title>; macOS only; needs Accessibility permission for this terminal and must run as the user who owns the VS Code window, not the agent user)'
@@ -1210,8 +1213,9 @@ tasks:
       terminal (System Settings > Privacy & Security > Accessibility) and
       must run as the user who owns the VS Code window: as the agent user,
       System Events acts in the wrong session. After the reload it only reads
-      `ps` to see whether a fresh `stitchwort lsp` started within 15 s; it
-      never signals or kills anything.
+      `ps` to see whether a `stitchwort lsp` that wasn't running before
+      started within 15 s; it never signals or kills anything.
+    silent: true
     cmds:
       - |
         set -eu
@@ -1228,6 +1232,9 @@ tasks:
           echo 'VS Code (process "Code") is not running; nothing to reload'
           exit 0
         fi
+        # Servers running before the reload, so the check below waits for a
+        # new one rather than taking a young server from an earlier reload.
+        before=" $(ps -axo pid=,command= | awk '/stitchwort[ ]lsp/ { printf "%s ", $1 }')"
         # The title is passed as argv, never spliced into the script text, so
         # quotes and AppleScript syntax in WINDOW cannot break or inject.
         result=$(osascript - "$window" <<'APPLESCRIPT'
@@ -1280,25 +1287,17 @@ tasks:
         echo "reloaded the VS Code window whose title contains '$window'; waiting for a fresh language server"
         i=0
         while :; do
-          fresh=$(ps -axo pid=,etime=,command= | awk '
-            $0 ~ /stitchwort[ ]lsp/ {
-              pid=$1; et=$2; d=0
-              if (index(et, "-") > 0) { split(et, a, "-"); d=a[1]; et=a[2] }
-              n=split(et, t, ":")
-              if (n == 3) s=d*86400 + t[1]*3600 + t[2]*60 + t[3]
-              else if (n == 2) s=d*86400 + t[1]*60 + t[2]
-              else s=d*86400 + t[1]
-              if (s < 20) { print pid, et; exit }
-            }')
+          fresh=$(ps -axo pid=,etime=,command= | awk -v before="$before" '
+            $0 ~ /stitchwort[ ]lsp/ && index(before, " " $1 " ") == 0 { print $1, $2; exit }')
           if [ -n "$fresh" ]; then
-            echo "fresh language server: pid ${fresh%% *}, age ${fresh#* }"
+            echo "new language server: pid ${fresh%% *}, age ${fresh#* }"
             exit 0
           fi
           i=$((i + 1))
           if [ "$i" -ge 15 ]; then break; fi
           sleep 1
         done
-        echo 'warning: no fresh stitchwort language server appeared within 15 s (the window was reloaded)' >&2
+        echo 'warning: no new stitchwort language server appeared within 15 s (the window was reloaded)' >&2
 
   # Lane checkouts (CLAUDE.md, D2193, D2200), set up by LANE_SETUP above.
   # Neither task builds (SW-5032): the lane's first build fills the release
