@@ -1,5 +1,6 @@
 ---
 source: crates/cli/tests/server/search.rs
+assertion_line: 733
 expression: "serde_json::to_string_pretty(&report).unwrap()"
 ---
 {
@@ -14,7 +15,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "internalErrors": 0,
     "matched": "(varies)",
     "maxCandidates": 50,
-    "outOfBudget": 6,
+    "outOfBudget": 8,
     "tried": "(varies)",
     "truncated": false
   },
@@ -108,6 +109,6 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
   },
   "version": 1,
   "warnings": [
-    "6 comparisons ran out of steps (with Std.Float.Theory.overflowHalf, Std.Float.Theory.largestBelow, Std.Float.Theory.infinityAbove and 1 more): those may match and weren't listed"
+    "8 comparisons ran out of steps (with Std.Float.Theory.overflowHalf, Std.Float.Theory.largestBelow, Std.Float.Theory.infinityAbove and 2 more): those may match and weren't listed"
   ]
 }
