@@ -1,5 +1,5 @@
 {
-  "next": 5039,
+  "next": 5040,
   "tickets": [
     {
       "id": 47,
@@ -23354,6 +23354,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-4989.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5039,
+      "title": "Design note: respell match h: e with so : isn't overloaded (h's type is e = pattern, not e); weigh match e as h with, match h = e with, and others (Lean, Rocq, Agda, Idris), with costs to formatters, guide, syntax.md and the editor's quick fixes",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 28 Nov (pasted spec, 'WDYT?'). Paper lane; the spelling is Matt's (user-visible syntax). About 2,390 uses (D2303: migration cost doesn't count).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
