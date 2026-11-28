@@ -1,5 +1,5 @@
 {
-  "next": 5061,
+  "next": 5062,
   "tickets": [
     {
       "id": 47,
@@ -23687,12 +23687,28 @@
     {
       "id": 5060,
       "title": "AoC 2018 day 1 into aoc/: parse, part 1, part 2 (Stream cycle search) and modular part 2, spec, proofs (31 theorems), tests, input, NOTES-2018.md, community comparison; built by Matt's AoC 2018 session, pushed as lane/SW-N for review",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "aoc-older",
-      "body": "Requested by Matt's AoC 2018 session (peer, 28 Nov), saying Matt asked for it. Orchestrator reviews and merges; confirm with Matt before merge.",
+      "body": "Requested by Matt's AoC 2018 session (peer, 28 Nov), saying Matt asked for it. Orchestrator reviews and merges; confirm with Matt before merge.\n\nDone (Matt's AoC 2018 session): top statements checked by orchestrator (part2Correct, modularCorrect, part1Correct, parser sound/complete; FirstRepeat is the first repeat). Verifier: whole aoc check --no-cache 295 namespaces 0 E/W; day tests 43/43; audit 31/31; hash_stability 14/14.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": [
+        "e079121d3",
+        "e5a3b12cd"
+      ]
+    },
+    {
+      "id": 5061,
+      "title": "Generalise AoC 2018 day 1's repeatFromFirstPass into std: in a stream with s.at (n + L) = s.at n + d, any repeat has one whose earlier moment is in the first pass (SW-5060 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
