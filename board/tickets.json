@@ -1,5 +1,5 @@
 {
-  "next": 5044,
+  "next": 5045,
   "tickets": [
     {
       "id": 47,
@@ -23436,6 +23436,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5044,
+      "title": "D3782: house rule for theorems with many conclusions: ∧ up to three, Prop record beyond when callers use parts separately; confirm how stitchwort search and auto.rs fact-splitting treat a record conclusion/hypothesis vs ∧, count std's long conjunctions, draft the proving-guide rule and the follow-up tickets (teach search/auto record fields; convert Stream.findRepeatSome to Stream.FoundRepeat first)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Matt, 28 Nov: 'D3782 - yes, proceed' (rec: ∧ up to three, Prop record beyond when callers use parts separately, search and auto taught record fields first). Paper lane first.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
