@@ -224,6 +224,46 @@ theorem Set.aboveNone ∀ [auto ord: Ord k] (s: Set k) (key: k)
     Set.contains s other = False :=
   match above: Map.above s.items key with | None => Map.aboveNone s.items key above other more
 
+--| `above` finds a member at most any member above `key`: the nearest member up.
+theorem Set.aboveLeOfContains ∀ [auto ord: Ord k] (s: Set k) (key other: k)
+    (more: key < other)
+    (there: Set.contains s other = True):
+    ∃ (found: k) => Set.above s key = Some found ∧ found ≤ other :=
+  match above: Set.above s key with
+    | None => Void.impossible (Bool.falseNotTrue (Eq.trans (Set.aboveNone s key above other more).flipped there))
+    | Some found =>
+      let (Both _ (Both _ between)) := Set.aboveSome s key found above
+      Witness found (
+        above,
+        match order: Ord.compare found other with
+          | Greater =>
+            let flipped: Ord.compare other found = Less := rewrite order at ord.flip found other
+            Void.impossible
+              (Bool.falseNotTrue (Eq.trans (between other more (ord.lessThanOf other found flipped)).flipped there))
+          | Equal => rewrite ord.equal found other order then Ord.leRefl other
+          | Less => Ord.lessLe found other (ord.lessThanOf found other order)
+      )
+
+--| `below` finds a member at least any member below `key`: the nearest member down.
+theorem Set.belowGeOfContains ∀ [auto ord: Ord k] (s: Set k) (key other: k)
+    (less: other < key)
+    (there: Set.contains s other = True):
+    ∃ (found: k) => Set.below s key = Some found ∧ other ≤ found :=
+  match below: Set.below s key with
+    | None => Void.impossible (Bool.falseNotTrue (Eq.trans (Set.belowNone s key below other less).flipped there))
+    | Some found =>
+      let (Both _ (Both _ between)) := Set.belowSome s key found below
+      Witness found (
+        below,
+        match order: Ord.compare other found with
+          | Greater =>
+            let flipped: Ord.compare found other = Less := rewrite order at ord.flip other found
+            Void.impossible
+              (Bool.falseNotTrue (Eq.trans (between other (ord.lessThanOf found other flipped) less).flipped there))
+          | Equal => rewrite ord.equal other found order then Ord.leRefl found
+          | Less => Ord.lessLe other found (ord.lessThanOf other found order)
+      )
+
 theorem Set.containsRemove ∀ [auto ord: Ord k] (s: Set k) (key: k): Set.contains (Set.remove s key) key = False :=
   rewrite Map.getRemove s.items key
 
@@ -1040,3 +1080,6 @@ theorem Map.containsInToList ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map
       let (Witness s (Both member there)) := found
       rewrite Map.containsInEq m key item, (Map.memToList m key s).forward member then there
   }
+
+test "Set.aboveLeOfContains, Set.belowGeOfContains" :=
+  (Set.fromList [2, 5, 9]).above 3 == Some 5 ∧ (Set.fromList [2, 5, 9]).below 8 == Some 5
