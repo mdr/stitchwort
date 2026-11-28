@@ -23733,15 +23733,19 @@
     {
       "id": 5063,
       "title": "VS Code: run a whole project as one stitchwort test, not one job per day three at a time (75 processes × 0.21 s ≈ 6.3 s cached vs 1.1-1.4 s for one CLI run); keep separate jobs only for picked files or days",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "Matt, 28 Nov: 'yes, proceed'. Measured: whole aoc cached 1.1-1.4 s CLI; one day 0.21 s; groupNamespaces depth 3 makes ~75 jobs, PARALLEL_RUNS=3.\n\nWhole-project run is one CLI job; testIndex map replaces covered.find; groupNamespaces/inGroup removed. Cached aoc: 1.10-1.13 s x3. test:vscode 41 pass.",
+      "body": "Matt, 28 Nov: 'yes, proceed'. Measured: whole aoc cached 1.1-1.4 s CLI; one day 0.21 s; groupNamespaces depth 3 makes ~75 jobs, PARALLEL_RUNS=3.\n\nWhole-project run is one CLI job; testIndex map replaces covered.find; groupNamespaces/inGroup removed. Cached aoc: 1.10-1.13 s x3. test:vscode 41 pass.\n\nDone (Sonnet): whole project = one job; testIndex map. CLI whole-aoc cached 1.13/1.11/1.10 s. test:vscode 41/41 after merge. Not seen in VS Code yet. Model result: sonnet, worked, 1 min (est. 20).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "922b8ceac",
+        "e231f7f05",
+        "e60938513"
+      ]
     }
   ]
 }
