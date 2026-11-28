@@ -23750,15 +23750,19 @@
     {
       "id": 5064,
       "title": "D3785: design note for stitchwort lint: levels (warning, hint), fix safety, per-project config, VS Code and playground hints with quick fixes, lint --fix, the first ten lints (match some and the clause lambdas first), which W- warnings move under lint",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 28 Nov: wants stitchwort lint to spot coding weaknesses, autofix when enabled, hints with offers to fix in VS Code and the playground; first one 'match some'; some lints warnings, some informational. D3785 yes.\n\nProgress (Opus): docs/proposals/lint.md written (ae72ff5d9). Recommends lints as a layer on the checker, warning (Problems, check) and hint (LSP severity 4, editor only) levels, fixes in four safety classes checked by the rename trial, L- codes with lint: config and @[allow]; ten first lints; stages L0-L6. Open: D3786 (where lints show), D3787 (L- names, style W- become lints).",
+      "body": "Matt, 28 Nov: wants stitchwort lint to spot coding weaknesses, autofix when enabled, hints with offers to fix in VS Code and the playground; first one 'match some'; some lints warnings, some informational. D3785 yes.\n\nProgress (Opus): docs/proposals/lint.md written (ae72ff5d9). Recommends lints as a layer on the checker, warning (Problems, check) and hint (LSP severity 4, editor only) levels, fixes in four safety classes checked by the rename trial, L- codes with lint: config and @[allow]; ten first lints; stages L0-L6. Open: D3786 (where lints show), D3787 (L- names, style W- become lints).\n\nNote docs/proposals/lint.md; D3786, D3787 to Matt; stages L0-L6. Model result: opus, worked, 9 min (est. 30).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "ae72ff5d9",
+        "635f4c630",
+        "22139378a"
+      ]
     }
   ]
 }
