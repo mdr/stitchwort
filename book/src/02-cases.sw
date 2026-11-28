@@ -187,7 +187,7 @@ theorem beatsMeansWinSteps ∀ (mine theirs: Move) (h: beats mine theirs): play 
        else Draw)
   _ = (if True then Win
        else if beats theirs mine then Lose
-       else Draw) := rewrite h then byComputing
+       else Draw) := rewrite h
   _ = Win
 
 -- `_` stands for the value on the line above, so each line is one equation:
@@ -228,13 +228,14 @@ theorem beatsMeansWin ∀ (mine theirs: Move) (h: beats mine theirs): play mine 
 --            computes to Win = Win
 --
 -- Sometimes a hypothesis rules a case out. Rock beats only scissors:
-
-theorem rockBeatsOnlyScissors ∀ (theirs: Move) (h: beats Rock theirs): theirs = Scissors := match theirs with
-  | Rock => (Bool.falseNotTrue h).impossible
-  | Paper => (Bool.falseNotTrue h).impossible
-  | Scissors => byComputing
-
--- Replace the proof of the `Rock` arm with `?` and look at the panel:
+--
+--     theorem rockBeatsOnlyScissors ∀ (theirs: Move) (h: beats Rock theirs): theirs = Scissors := match theirs with
+--       | Rock => (Bool.falseNotTrue h).impossible
+--       | Paper => (Bool.falseNotTrue h).impossible
+--       | Scissors => byComputing
+--
+-- Write that out yourself and put `?` for the proof of the `Rock` arm, and
+-- look at the panel:
 --
 --     h: False = True
 --     ⊢ Rock = Scissors
@@ -266,7 +267,7 @@ theorem rockBeatsOnlyScissorsAbsurd ∀ (theirs: Move) (h: beats Rock theirs): t
 -- could have a value, it says so instead (`E-NOT-EMPTY`).
 --
 -- Before the shorter forms, look at the long one again: the checker tells
--- you the `Rock` and `Paper` arms can go. Each is underlined with
+-- you the `Rock` and `Paper` arms can go (try it). Each is underlined with
 -- `W-UNREACHABLE` ("this case can't happen: here `h` is `False = True`"),
 -- and the editor fades it. Hover the faded arm to read why. The proof is
 -- still checked, but no hypothesis could ever reach that arm.

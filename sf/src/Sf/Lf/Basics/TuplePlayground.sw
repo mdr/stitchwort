@@ -37,6 +37,6 @@ def allZero (nb: Nybble): Bool := match nb with
 -- `test` states the result and `stitchwort test` checks it; `stitchwort
 -- eval` or the REPL prints a value instead.
 
-test "allZero (Bits B1 B0 B1 B0)" := allZero (Bits B1 B0 B1 B0) == False
+test "allZero (Bits B1 B0 B1 B0)" := !(allZero (Bits B1 B0 B1 B0))
 
-test "allZero (Bits B0 B0 B0 B0)" := allZero (Bits B0 B0 B0 B0) == True
+test "allZero (Bits B0 B0 B0 B0)" := allZero (Bits B0 B0 B0 B0)

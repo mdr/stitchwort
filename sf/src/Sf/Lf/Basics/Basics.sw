@@ -189,6 +189,8 @@ theorem testOrb5: (False || False || True) = True := byComputing
 --
 -- These examples are also a chance to introduce conditional expressions:
 
+-- Written as an `if` on purpose: that is the point of this example.
+@[allow "bool-compare"]
 def negb' (b: Bool): Bool := if b then False else True
 
 def andb' (b1 b2: Bool): Bool := if b1 then b2 else False
