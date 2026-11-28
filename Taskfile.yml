@@ -1200,7 +1200,13 @@ tasks:
       # matching window) is a warning here, not a failure.
       - cmd: |
           if [ "${RELOAD:-}" = 1 ]; then
-            task vscode:reload || echo 'warning: installed, but no window was reloaded (see above)' >&2
+            # Task's own "Failed to run task" line would read as an error here.
+            if ! out=$(task vscode:reload 2>&1); then
+              printf '%s\n' "$out" | grep -v '^task: Failed to run task' >&2
+              echo 'warning: installed, but no window was reloaded (see above)' >&2
+            else
+              printf '%s\n' "$out"
+            fi
           fi
         silent: true
 
