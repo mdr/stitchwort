@@ -1,5 +1,5 @@
 {
-  "next": 5063,
+  "next": 5064,
   "tickets": [
     {
       "id": 47,
@@ -23729,6 +23729,19 @@
         "2418fba9b",
         "62b13f34c"
       ]
+    },
+    {
+      "id": 5063,
+      "title": "VS Code: run a whole project as one stitchwort test, not one job per day three at a time (75 processes × 0.21 s ≈ 6.3 s cached vs 1.1-1.4 s for one CLI run); keep separate jobs only for picked files or days",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "Matt, 28 Nov: 'yes, proceed'. Measured: whole aoc cached 1.1-1.4 s CLI; one day 0.21 s; groupNamespaces depth 3 makes ~75 jobs, PARALLEL_RUNS=3.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
     }
   ]
 }
