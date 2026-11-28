@@ -117,7 +117,8 @@ def Cavern.allZero (cavern: Cavern): Bool := cavern.cells.all (((_, level)) => l
 def Cavern.afterSteps (cavern: Cavern): Stream Cavern := Stream.iterate Cavern.step cavern.step
 
 --| The flashes in the first `steps` steps: those at 0 after each.
-def Cavern.flashesIn (cavern: Cavern) (steps: Nat): Nat := cavern.afterSteps.take steps |> .sumBy .zeros
+def Cavern.flashesIn (cavern: Cavern) (steps: Nat): Nat :=
+  cavern.afterSteps.fold steps 0 (total next => total + next.zeros)
 
 def Cavern.solvePart1 (cavern: Cavern): Nat := cavern.flashesIn 100
 
