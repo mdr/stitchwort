@@ -23651,15 +23651,19 @@
     {
       "id": 5058,
       "title": "Std from AoC 2018 day 1 part 2 (modular): Int add-multiple mod/div lemmas; lexicographic < (and ≤) on pairs for any Ord a, Ord b; Set.above/below nearest-member lemmas; rename Int.absLeCountExample to a real lemma name (it is used, Int/Lemmas.sw:337)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Requested by Matt's AoC 2018 session (peer message, 28 Nov). New lanes paused by Matt; waiting for his go.\n\nLane (Sonnet): added Int.addMulDivMod/addMulMod/addMulDiv, Pair.lessIff/leIff, Set.aboveLeOfContains/belowGeOfContains; renamed Int.absLeCountExample to Int.mulAbsLeOfBounds. Prelude snapshot updated, pinned_hashes pass. Commit 340b0d94d.",
+      "body": "Requested by Matt's AoC 2018 session (peer message, 28 Nov). New lanes paused by Matt; waiting for his go.\n\nLane (Sonnet): added Int.addMulDivMod/addMulMod/addMulDiv, Pair.lessIff/leIff, Set.aboveLeOfContains/belowGeOfContains; renamed Int.absLeCountExample to Int.mulAbsLeOfBounds. Prelude snapshot updated, pinned_hashes pass. Commit 340b0d94d.\n\nDone (Sonnet): statements checked by orchestrator. Verifier: hashes+pins 19/19; std Int 17, Ord 1, Set/Spec 3 passed. Model result: sonnet, worked, 4 min (est. 25).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "340b0d94d",
+        "d424c5702",
+        "a18029616"
+      ]
     }
   ]
 }
