@@ -506,6 +506,10 @@ pub struct Result1 {
     /// …)` and the like.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conjunct: Option<String>,
+    /// The name of the record field it is, when the last step of
+    /// `conjunct` is a field of a record of proofs (D3782).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
     /// `theorem`, `definition` or `constructor`.
     pub kind: &'static str,
     #[serde(rename = "type")]
@@ -1075,7 +1079,8 @@ impl Session {
             size: hit.size,
             abilities_taken: hit.abilities,
             name: path,
-            conjunct: item.part().map(|p| p.name()),
+            conjunct: item.part().map(|p| p.name(g)),
+            field: item.part().and_then(|p| p.field_name(g)),
         }
     }
 }
