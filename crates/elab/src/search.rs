@@ -25,8 +25,9 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use stitchwort_core::ProofMark;
 
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Elim, Head, Value, eval, force};
-use stitchwort_core::{DataId, DefId, Ev, Icit, Limits, Term};
+use stitchwort_core::{DataId, DefId, Ev, Icit, Limits, Sort, Term};
 use stitchwort_syntax::ast::Expr;
 use stitchwort_syntax::stack::StackLimit;
 use stitchwort_syntax::{DEFAULT_STACK, Diagnostic, Span};
@@ -390,38 +391,90 @@ pub enum Item {
     Part(DefId, Part),
 }
 
-/// Which conjunct (SW-993): the sides taken, outermost first.
+/// Which conjunct or field (SW-993, SW-5045): the steps taken, outermost
+/// first.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Part {
-    /// Bit `i` set: the `i`-th side taken is the right one.
-    bits: u8,
+    /// Each step as [`Step`] packs it; the first `len` are used.
+    steps: [u32; MAX_PART_DEPTH as usize],
     len: u8,
 }
 
-/// How deep conjunctions are taken apart: `A ∧ (B ∧ (C ∧ D))` gives every
-/// conjunct.
-const MAX_PART_DEPTH: u8 = 3;
+/// One step into a theorem's conclusion.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Step {
+    /// The left side of an `∧`.
+    Left,
+    /// The right side of an `∧`.
+    Right,
+    /// Field `i` of a record of proofs (D3782).
+    Field(DataId, usize),
+}
 
-impl Part {
-    fn then(self, right: bool) -> Part {
-        Part {
-            bits: self.bits | (u8::from(right) << self.len),
-            len: self.len + 1,
+impl Step {
+    fn pack(self) -> u32 {
+        match self {
+            Step::Left => 0,
+            Step::Right => 1,
+            Step::Field(d, i) => {
+                debug_assert!(i < 256 && d.0 < (1 << 23));
+                2 + ((d.0 as u32) << 8 | i as u32)
+            }
         }
     }
 
-    /// The sides, outermost first: `true` for the right one.
-    pub fn sides(self) -> impl Iterator<Item = bool> {
-        (0..self.len).map(move |i| self.bits & (1 << i) != 0)
+    fn unpack(n: u32) -> Step {
+        match n {
+            0 => Step::Left,
+            1 => Step::Right,
+            n => Step::Field(DataId(((n - 2) >> 8) as usize), ((n - 2) & 255) as usize),
+        }
+    }
+}
+
+/// How many steps deep conjunctions and records are taken apart:
+/// `A ∧ (B ∧ (C ∧ D))` gives every conjunct, and a long chain's later facts
+/// are found each on its own (SW-5045).
+const MAX_PART_DEPTH: u8 = 8;
+
+impl Part {
+    const NONE: Part = Part {
+        steps: [0; MAX_PART_DEPTH as usize],
+        len: 0,
+    };
+
+    fn then(self, step: Step) -> Part {
+        let mut next = self;
+        next.steps[self.len as usize] = step.pack();
+        next.len += 1;
+        next
     }
 
-    /// `left`, `right.left`, …: the fields taken, outermost first.
-    pub fn name(self) -> String {
-        let sides: Vec<&str> = self
-            .sides()
-            .map(|r| if r { "right" } else { "left" })
+    /// The steps, outermost first.
+    pub fn steps(self) -> impl Iterator<Item = Step> {
+        (0..self.len as usize).map(move |i| Step::unpack(self.steps[i]))
+    }
+
+    /// The name of the record field the last step takes, if it is one.
+    pub fn field_name(self, g: &Ev) -> Option<String> {
+        match self.steps().last() {
+            Some(Step::Field(d, i)) => Some(g.data(d).ctors()[0].fields[i].0.to_string()),
+            _ => None,
+        }
+    }
+
+    /// `left`, `right.left`, `right.withinBound`, …: the steps taken,
+    /// outermost first.
+    pub fn name(self, g: &Ev) -> String {
+        let steps: Vec<String> = self
+            .steps()
+            .map(|s| match s {
+                Step::Left => "left".to_string(),
+                Step::Right => "right".to_string(),
+                Step::Field(d, i) => g.data(d).ctors()[0].fields[i].0.to_string(),
+            })
             .collect();
-        sides.join(".")
+        steps.join(".")
     }
 }
 
@@ -450,7 +503,7 @@ pub fn conjuncts(g: &Ev, ty: &Term, and: DataId) -> Vec<(Part, Term)> {
         h
     };
     match head {
-        Term::Data(d, _) if *d == and => {}
+        Term::Data(d, _) if *d == and || is_record_of_proofs(g, *d) => {}
         Term::Def(_) => {}
         _ => return Vec::new(),
     }
@@ -461,7 +514,7 @@ pub fn conjuncts(g: &Ev, ty: &Term, and: DataId) -> Vec<(Part, Term)> {
         let _op = g.machine.budget.attempt(ATTEMPT);
         let env: Vec<Value> = (0..level).map(Value::var).collect();
         let concl = eval(g, &env, t)?;
-        split_conjunction(g, concl, level, and, Part { bits: 0, len: 0 }, &mut out)
+        split_conjunction(g, concl, level, and, Part::NONE, &mut out)
     })();
     g.machine.glue.set(was);
     if found.is_err() {
@@ -500,15 +553,52 @@ fn split_conjunction(
     let Value::Data(d, args) = v else {
         return Ok(());
     };
-    if d != and || args.len() != 2 {
-        return Ok(());
-    }
-    for (right, side) in [(false, &args[0]), (true, &args[1])] {
-        let here = part.then(right);
-        out.push((here, crate::check::quote_folded(g, level, side)?));
-        split_conjunction(g, side.clone(), level, and, here, out)?;
+    if d == and && args.len() == 2 {
+        for (step, side) in [(Step::Left, &args[0]), (Step::Right, &args[1])] {
+            let here = part.then(step);
+            out.push((here, crate::check::quote_folded(g, level, side)?));
+            split_conjunction(g, side.clone(), level, and, here, out)?;
+        }
+    } else if is_record_of_proofs(g, d) {
+        let data = g.data(d);
+        let np = data.params().len();
+        if args.len() != np {
+            return Ok(());
+        }
+        for (i, (_, field_ty)) in data.ctors()[0].fields.iter().enumerate() {
+            // A field's type is under the earlier fields, which it doesn't
+            // mention.
+            let env: Vec<Value> = (args.iter().cloned())
+                .chain(std::iter::repeat_n(Value::Refl, i))
+                .collect();
+            let field = eval(g, &env, field_ty)?;
+            let here = part.then(Step::Field(d, i));
+            out.push((here, crate::check::quote_folded(g, level, &field)?));
+            split_conjunction(g, field, level, and, here, out)?;
+        }
     }
     Ok(())
+}
+
+/// Whether data type `d` is a record of proofs: one constructor, no
+/// indices, every field a proof whose type no other field's mentions
+/// (`facts::is_record_of_proofs`, over an `Ev`).
+fn is_record_of_proofs(g: &Ev, d: DataId) -> bool {
+    let reg = g.env.registry();
+    if reg.is_data(Builtin::And, d)
+        || reg.is_data(Builtin::Exists, d)
+        || reg.data(Builtin::Unit) == Some(d)
+    {
+        return false;
+    }
+    let data = g.data(d);
+    let [ctor] = data.ctors() else {
+        return false;
+    };
+    data.indices().is_empty()
+        && !ctor.fields.is_empty()
+        && ctor.field_sorts.iter().all(|s| *s == Sort::Prop)
+        && (0..ctor.fields.len()).all(|i| !crate::cases::mentions_fields(&ctor.fields[i].1, i))
 }
 
 /// What kind of declaration an [`Item`] is (D2089).
@@ -575,7 +665,12 @@ impl Item {
     /// declarations: its path, and for a conjunct which one it is.
     pub(crate) fn stable_key(self, g: &Ev) -> String {
         match self {
-            Item::Part(id, part) => format!("{}#{}.{}", g.def(id).path(), part.len, part.bits),
+            Item::Part(id, part) => format!(
+                "{}#{}.{:?}",
+                g.def(id).path(),
+                part.len,
+                &part.steps[..part.len as usize]
+            ),
             _ => self.path(g),
         }
     }
@@ -790,7 +885,7 @@ impl Hit {
             self.size,
             self.open,
             match self.item.part() {
-                Some(part) => format!("{} {}", self.item.path(g), part.name()),
+                Some(part) => format!("{} {}", self.item.path(g), part.name(g)),
                 None => self.item.path(g),
             },
         )

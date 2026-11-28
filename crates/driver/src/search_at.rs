@@ -300,6 +300,10 @@ pub struct Suggestion {
     /// `right.left`); the proof takes it with `And.left` and the like.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub conjunct: Option<String>,
+    /// The name of the record field it is, when the last step of
+    /// `conjunct` is a field of a record of proofs (D3782).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
     /// The declaration applied, when known.
     #[serde(skip)]
     pub item: Option<stitchwort_elab::search::Item>,
@@ -434,6 +438,16 @@ fn atom(text: &str) -> String {
     }
 }
 
+/// A projection applied to proof text: a function (`And.left`) takes it
+/// as an argument, a record field (`.withinBound`) follows it.
+fn project(field: &str, proof: &str) -> String {
+    if field.starts_with('.') {
+        format!("({proof}){field}")
+    } else {
+        format!("{field} ({proof})")
+    }
+}
+
 /// A plan as proof text: each `Open` argument in turn takes the next of
 /// `fills` (`?` once they run out); with `infer`, solved arguments are `_`.
 fn render(plan: &Plan, fills: &[String], infer: bool) -> String {
@@ -446,7 +460,7 @@ fn render(plan: &Plan, fills: &[String], infer: bool) -> String {
             && i == *own
         {
             for field in fields {
-                out = format!("{field} ({out})");
+                out = project(field, &out);
             }
         }
         out.push(' ');
@@ -462,7 +476,7 @@ fn render(plan: &Plan, fills: &[String], infer: bool) -> String {
         && plan.args.len() <= *own
     {
         for field in fields {
-            out = format!("{field} ({out})");
+            out = project(field, &out);
         }
     }
     match &plan.sym {
@@ -1004,6 +1018,7 @@ impl Session {
                     witnesses: false,
                     recursive: false,
                     conjunct: None,
+                    field: None,
                     item: None,
                 };
                 results.push((s, 0));
@@ -1136,6 +1151,7 @@ impl Session {
                                 witnesses: false,
                                 recursive: true,
                                 conjunct: None,
+                                field: None,
                                 item: None,
                             };
                             results.push((s, usize::MAX - 1));
@@ -1201,6 +1217,7 @@ impl Session {
                     witnesses: false,
                     recursive: r.recursive,
                     conjunct: None,
+                    field: None,
                     item: None,
                 };
                 results.push((suggestion, usize::MAX));
@@ -1405,6 +1422,7 @@ fn simplest_report(
             witnesses: false,
             recursive: false,
             conjunct: None,
+            field: None,
             item: None,
         });
     } else {
@@ -1523,6 +1541,7 @@ fn after_rewrite(
             witnesses: false,
             recursive: false,
             conjunct: None,
+            field: None,
             item: None,
         });
     }
@@ -1684,6 +1703,7 @@ fn try_plan_with(
         witnesses: !witness.is_empty(),
         recursive: false,
         conjunct: None,
+        field: None,
         item: None,
     };
     let mut suggestion = match first {
@@ -1821,7 +1841,10 @@ fn try_plan_with(
     };
     suggestion.name = plan.item_path.clone();
     suggestion.item = Some(plan.item);
-    suggestion.conjunct = plan.item.part().map(|p| p.name());
+    (suggestion.conjunct, suggestion.field) = match &plan.part_name {
+        Some((name, field)) => (Some(name.clone()), field.clone()),
+        None => (None, None),
+    };
     Some(suggestion)
 }
 
@@ -2304,7 +2327,12 @@ pub fn render_text(report: &AtReport) -> String {
         for (i, s) in closing.iter().enumerate() {
             out.push_str(&format!("{:>2}. {}  [{}]\n", i + 1, s.proof, s.class));
             if let Some(part) = &s.conjunct {
-                out.push_str(&format!("    the {part} conjunct of:\n"));
+                let kind = if s.field.is_some() {
+                    "field"
+                } else {
+                    "conjunct"
+                };
+                out.push_str(&format!("    the {part} {kind} of:\n"));
             }
             out.push_str(&format!("    {}\n", place(s)));
             if s.recursive {

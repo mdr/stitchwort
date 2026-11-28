@@ -165,7 +165,12 @@ fn entry(p: &Paint, r: &Result1, layout: &Layout) -> String {
         p.code(&r.ty)
     );
     if let Some(part) = &r.conjunct {
-        left.push_str(&p.role(Role::Comment, "", &format!(" (its {part} conjunct)")));
+        let kind = if r.field.is_some() {
+            "field"
+        } else {
+            "conjunct"
+        };
+        left.push_str(&p.role(Role::Comment, "", &format!(" (its {part} {kind})")));
     }
     let file = match &layout.strip {
         Some(prefix) => r.file.strip_prefix(prefix.as_str()).unwrap_or(&r.file),

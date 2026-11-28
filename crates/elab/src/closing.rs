@@ -32,7 +32,7 @@ use crate::GoalSnapshot;
 use crate::check::{Ctx, infer, quote_folded};
 use crate::search::{
     ATTEMPT, Candidate, Found, HeadKey, Hit, Item, Mode, Opts, Pattern, Place, Relation, Restore,
-    Ty, constants, data_types, head_key, size, type_of_target,
+    Step, Ty, constants, data_types, head_key, size, type_of_target,
 };
 
 type Res<T> = std::result::Result<T, stitchwort_core::ResourceError>;
@@ -105,6 +105,9 @@ pub struct Plan {
     /// innermost first, as the file writes them (`And.left`), and how many
     /// of `args` are the theorem's; the rest are the conjunct's own.
     pub part: Option<(Vec<String>, usize)>,
+    /// A conjunct's or field's name (`right.left`, `withinBound`), and the
+    /// field's name when it is one (D3782).
+    pub part_name: Option<(String, Option<String>)>,
 }
 
 /// A rewrite planned: `rewrite [<-] PLAN then ?` at the call `subterm`.
@@ -596,11 +599,16 @@ impl Elaborator {
                 own += usize::from(*icit == Icit::Explicit);
                 t = cod.strip_loc();
             }
-            let fields: Vec<String> = (part.sides())
-                .map(|right| {
-                    let field = if right { "right" } else { "left" };
-                    (self.write_name(&format!("Std.And.{field}")))
-                        .unwrap_or_else(|| format!("And.{field}"))
+            let ev = self.ev();
+            let fields: Vec<String> = (part.steps())
+                .map(|step| match step {
+                    Step::Left | Step::Right => {
+                        let field = if step == Step::Right { "right" } else { "left" };
+                        (self.write_name(&format!("Std.And.{field}")))
+                            .unwrap_or_else(|| format!("And.{field}"))
+                    }
+                    // Written as a projection: `(found s n r e).withinBound`.
+                    Step::Field(d, i) => format!(".{}", ev.data(d).ctors()[0].fields[i].0),
                 })
                 .collect();
             (fields, own)
@@ -613,6 +621,9 @@ impl Elaborator {
             general: false,
             sym: None,
             specific: false,
+            part_name: item
+                .part()
+                .map(|p| (p.name(&self.ev()), p.field_name(&self.ev()))),
             part,
         })
     }

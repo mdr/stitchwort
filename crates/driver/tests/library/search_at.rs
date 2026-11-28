@@ -621,6 +621,64 @@ theorem useTotal (ys: List Nat): List.length ys ≤ total ys + List.length ys :=
     pastes_at(text, 11, want);
 }
 
+/// A field of a record of proofs concluded by a theorem closes a goal as a
+/// projection, `(boundedSelf ys).within` (SW-5045, D3782).
+#[test]
+fn a_field_of_a_theorem_concluding_a_record_closes() {
+    let text = "\
+import Std (Nat, List)
+
+def total: List Nat → Nat
+  | Nil => 0
+  | Cons x rest => x + total rest
+
+type Bounded (xs: List Nat) (n: Nat): Prop = {
+  fits: total xs ≤ n,
+  within: List.length xs ≤ n,
+  positive: 0 < n + 1
+}
+
+theorem boundedSelf (xs: List Nat): Bounded xs (total xs + List.length xs) := {
+  fits = arithmetic,
+  within = arithmetic,
+  positive = arithmetic
+}
+
+theorem useWithin (ys: List Nat): List.length ys ≤ total ys + List.length ys := ?
+";
+    let report = &at_each(text, &[19])[0];
+    let want = "(boundedSelf ys).within";
+    let found = (report.results.iter()).find(|s| s.proof == want);
+    assert!(
+        found.is_some_and(
+            |s| s.field.as_deref() == Some("within") && s.conjunct.as_deref() == Some("within")
+        ),
+        "`{want}` not suggested as the within field: {report:#?}"
+    );
+    pastes_at(text, 19, want);
+}
+
+/// The sixth fact of an `∧` chain is found on its own, not only inside the
+/// last three-part tail (SW-5045).
+#[test]
+fn a_late_conjunct_of_a_long_chain_closes() {
+    let text = "\
+import Std (Nat)
+
+theorem six (n: Nat) (h: n < 3): n < 4 ∧ n < 5 ∧ n < 6 ∧ n < 7 ∧ n < 8 ∧ n < 9 := Both arithmetic (Both arithmetic (Both arithmetic (Both arithmetic (Both arithmetic arithmetic))))
+
+theorem useNine (m: Nat) (h: m < 3): m < 9 := ?
+";
+    let report = &at_each(text, &[5])[0];
+    let want = "And.right (And.right (And.right (And.right (And.right (six m h)))))";
+    let found = (report.results.iter()).find(|s| s.proof == want);
+    assert!(
+        found.is_some_and(|s| s.conjunct.as_deref() == Some("right.right.right.right.right")),
+        "`{want}` not suggested: {report:#?}"
+    );
+    pastes_at(text, 5, want);
+}
+
 /// SW-1017: a check that would run for minutes is stopped from inside at the
 /// deadline `search --at` gives it (a share of its time): here `byComputing` on a
 /// naive `fib 36`, which takes tens of seconds. It fails as having run out

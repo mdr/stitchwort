@@ -216,6 +216,40 @@ fn an_open_theorem_is_listed_marked_and_ranked_after_finished_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A theorem concluding a record of proofs is found by one field, as by one
+/// conjunct of an `∧`, and a late fact of a long chain on its own
+/// (SW-5045, D3782).
+#[test]
+fn a_record_field_and_a_deep_conjunct_are_found_by_their_own_statement() {
+    let dir = project("fields");
+    let file = dir.join("src/shapes.sw");
+    let mut text = std::fs::read_to_string(&file).unwrap();
+    text.push_str(
+        "\ntype Bounds (n: Nat): Prop = {\n  small: n < 100,\n  big: 5 ≤ n,\n  other: n ≠ 7\n}\n\n\
+         theorem bounds (n: Nat) (a: n < 100) (b: 5 ≤ n) (c: n ≠ 7): Bounds n := { small = a, big = b, other = c }\n\n\
+         theorem chain (n: Nat) (h: n < 3): n < 11 ∧ n < 12 ∧ n < 13 ∧ n < 14 ∧ n < 15 ∧ n < 16 :=\n  \
+         Both arithmetic (Both arithmetic (Both arithmetic (Both arithmetic (Both arithmetic arithmetic))))\n",
+    );
+    std::fs::write(&file, text).unwrap();
+
+    let (code, report) = json(&dir, &["--theorems", "--in", "Shapes", "_ < 100"]);
+    assert_eq!(code, 0, "{report}");
+    let field = (report["results"].as_array().unwrap().iter())
+        .find(|r| r["name"] == "Shapes.bounds" && r["field"] == "small")
+        .unwrap_or_else(|| panic!("no field result: {report}"));
+    assert_eq!(field["conjunct"], "small");
+    let (_, out, _) = search(&dir, &["--theorems", "--in", "Shapes", "_ < 100"]);
+    assert!(out.contains("(its small field)"), "{out}");
+
+    let (code, report) = json(&dir, &["--theorems", "--in", "Shapes", "_ < 16"]);
+    assert_eq!(code, 0, "{report}");
+    let late = (report["results"].as_array().unwrap().iter())
+        .find(|r| r["name"] == "Shapes.chain" && r["conjunct"] == "right.right.right.right.right")
+        .unwrap_or_else(|| panic!("no sixth fact: {report}"));
+    assert!(late.get("field").is_none(), "{late}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_theorem_with_an_error_is_not_offered() {
     let dir = project("error");
