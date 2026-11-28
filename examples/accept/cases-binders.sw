@@ -1,4 +1,4 @@
--- expect-warning: W-THEOREM-FORALL
+-- expect-warning: L-THEOREM-BINDERS
 -- The after-colon form is kept on purpose to test binder introduction.
 -- `cases` introduces a goal's leading binders (docs/proposals/decide.md
 -- §6.1.1) when nothing proves the `Π` goal as it stands: a statement's

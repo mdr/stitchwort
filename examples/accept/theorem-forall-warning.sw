@@ -1,5 +1,5 @@
--- expect-warning: W-THEOREM-FORALL
--- A theorem whose statement starts with `∀` warns (W-THEOREM-FORALL, D3470):
+-- expect-warning: L-THEOREM-BINDERS
+-- A theorem whose statement starts with `∀` warns (L-THEOREM-BINDERS, D3470):
 -- its variables belong before the colon, `theorem addZero (n: Nat): n + 0 = n`,
 -- the same statement with the same hash. The editor's quick fix "Move ∀
 -- variables before the colon" makes the edit; `stitchwort sweep

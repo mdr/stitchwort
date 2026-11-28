@@ -1,4 +1,4 @@
-//! `W-REWRITE-THEN-COMPUTING` and `W-REWRITE-THEN-REWRITE` (SW-3648): two
+//! `L-REWRITE-THEN-COMPUTING` and `L-REWRITE-JOIN` (SW-3648): two
 //! spellings of a goal `rewrite` that have a shorter one with the same
 //! meaning (docs/syntax.md, `rewrite`).
 //!
@@ -17,10 +17,10 @@ use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::proof_chain::sub_expressions;
 
-pub(crate) const COMPUTING: &str = "W-REWRITE-THEN-COMPUTING";
-pub(crate) const REWRITE: &str = "W-REWRITE-THEN-REWRITE";
+pub(crate) const COMPUTING: &str = "L-REWRITE-THEN-COMPUTING";
+pub(crate) const REWRITE: &str = "L-REWRITE-JOIN";
 /// A rewrite a guard's refinement made pointless (`rewrite.rs`, D3701).
-pub(crate) const GUARD_REFINED: &str = "W-REWRITE-GUARD-REFINED";
+pub(crate) const GUARD_REFINED: &str = "L-REWRITE-UNNEEDED";
 
 /// The `then` span and body of `e` if it is a rewrite of the goal that has
 /// both.

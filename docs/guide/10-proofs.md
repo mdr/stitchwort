@@ -53,7 +53,7 @@ Two proofs of the same statement are interchangeable: the checker treats them as
 
 ## Induction is recursion
 
-`n * 1 = n` is true, but `byComputing` can't prove it for an unknown `n`: `*` recurses on its first argument, and `n` isn't a known number. (`n + 0 = n` and `n + 1 = Succ n` do hold by computing: `+` is special, and computes on its second argument too when the first is unknown.) The proof goes by cases on `n`, like a function with arms. A theorem's variables go before the colon, like a function's parameters, and a proof by cases is a `match` on them (the house style for theorems, D3470; a `def` keeps its arms; a theorem that still starts with `∀` after the colon gets the warning `W-THEOREM-FORALL`, and the editor offers "Move ∀ variables before the colon"). The header of a theorem with explicit parameters reads `theorem timesOne ∀ (n: Nat): …`: the `∀` is only a reading aid ("for all `n`"), the same theorem without it, and `stitchwort fmt` writes it for you (D3472):
+`n * 1 = n` is true, but `byComputing` can't prove it for an unknown `n`: `*` recurses on its first argument, and `n` isn't a known number. (`n + 0 = n` and `n + 1 = Succ n` do hold by computing: `+` is special, and computes on its second argument too when the first is unknown.) The proof goes by cases on `n`, like a function with arms. A theorem's variables go before the colon, like a function's parameters, and a proof by cases is a `match` on them (the house style for theorems, D3470; a `def` keeps its arms; a theorem that still starts with `∀` after the colon gets the warning `L-THEOREM-BINDERS`, and the editor offers "Move ∀ variables before the colon"). The header of a theorem with explicit parameters reads `theorem timesOne ∀ (n: Nat): …`: the `∀` is only a reading aid ("for all `n`"), the same theorem without it, and `stitchwort fmt` writes it for you (D3472):
 
 <!-- snippet: proofs.sw#induction -->
 ```stitchwort
@@ -197,9 +197,9 @@ theorem chain ∀ (a b c: Nat) (ab: a = b) (bc: b ≤ c) (small: c < 10): a < 10
 
 A step with no proof is proved by computing.
 
-Write a chain of equalities as a `calc`, not as `Eq.trans` nested inside `Eq.trans`: the `calc` names every term the proof passes through, and `check` warns (`W-PROOF-CHAIN`) on a nested `trans`, however it is laid out. In the same way, a `rewrite` that runs more than about three rules, or whose result a later step uses, goes through a `let` that states the fact it reaches:
+Write a chain of equalities as a `calc`, not as `Eq.trans` nested inside `Eq.trans`: the `calc` names every term the proof passes through, and `check` warns (`L-PROOF-CHAIN`) on a nested `trans`, however it is laid out. In the same way, a `rewrite` that runs more than about three rules, or whose result a later step uses, goes through a `let` that states the fact it reaches:
 
-A `rewrite` closes the goal by computing by itself, so `rewrite h then byComputing` is written `rewrite h` (`W-REWRITE-THEN-COMPUTING`), and `rewrite a then rewrite b` is `rewrite a, b` (`W-REWRITE-THEN-REWRITE`); the editor offers both fixes.
+A `rewrite` closes the goal by computing by itself, so `rewrite h then byComputing` is written `rewrite h` (`L-REWRITE-THEN-COMPUTING`), and `rewrite a then rewrite b` is `rewrite a, b` (`L-REWRITE-JOIN`); the editor offers both fixes.
 
 <!-- snippet: proofs.sw#stated -->
 ```stitchwort
@@ -1088,7 +1088,7 @@ theorem swapSum ∀ (comm: ∀ (a b: Nat) => a + b = b + a): 2 + 5 = 5 + 2 := co
 
 `forall (n: Nat) => P` (`∀ (n: Nat) => P`) says `P` holds for every `n`. It's another way to write the function type `(n: Nat) -> P`, so a proof of it is a function from each `n` to a proof of `P`, and using one is a call: `all 1` is a proof of `p 1`. Several parameters go together, as in `∀ (a b: Nat) => …`, and like `exists` the statement runs to the end, so `∀ (n: Nat) => n > 0 -> P n` says `P n` for every positive `n`.
 
-Write `∀` for a hypothesis that is about every value, as `all` and `comm` are. A theorem's own variables go before the colon, either in brackets (`theorem zeroPlus (n: Nat): 0 + n = n`) or after `∀` (`theorem zeroPlusAll ∀ (n: Nat): 0 + n = n`); the two state the same thing. A `∀` after the colon gets the warning `W-THEOREM-FORALL`, and the editor's quick fix moves its variables before the colon. Goals and messages show a function type whose result is plainly a statement with `∀`, however it was written ([the syntax reference](../syntax.md#logic-notation-in--and-exists) says when).
+Write `∀` for a hypothesis that is about every value, as `all` and `comm` are. A theorem's own variables go before the colon, either in brackets (`theorem zeroPlus (n: Nat): 0 + n = n`) or after `∀` (`theorem zeroPlusAll ∀ (n: Nat): 0 + n = n`); the two state the same thing. A `∀` after the colon gets the warning `L-THEOREM-BINDERS`, and the editor's quick fix moves its variables before the colon. Goals and messages show a function type whose result is plainly a statement with `∀`, however it was written ([the syntax reference](../syntax.md#logic-notation-in--and-exists) says when).
 
 ### Building and opening `∃` and `∧`: tuples
 

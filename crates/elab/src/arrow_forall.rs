@@ -1,4 +1,4 @@
-//! `W-ARROW-FORALL` (docs/proposals/forall-style-enforcement.md, D3462): a
+//! `L-FORALL-ARROW` (docs/proposals/forall-style-enforcement.md, D3462): a
 //! statement written `(x: T) -> P` where `∀ (x: T) => P` is meant.
 //!
 //! It is one when the function type is a proposition over a type that is
@@ -19,7 +19,7 @@ use stitchwort_syntax::{Diagnostic, FileId, Span};
 use crate::Ctx;
 use crate::module::{Ref, free_names_of};
 
-pub const CODE: &str = "W-ARROW-FORALL";
+pub const CODE: &str = "L-FORALL-ARROW";
 
 /// Records a candidate for the function type over `names` (explicit, so
 /// `hidden` false) whose domain ends at `dom_end`, with sorts `s1` for the

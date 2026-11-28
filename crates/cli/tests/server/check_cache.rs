@@ -1173,7 +1173,7 @@ fn doc_links_through_imports_are_the_same_cold_and_warm() {
 /// A namespace entry that can't be read is a miss when the plain `check`
 /// plans what to load: the namespace is checked again, not left out, and
 /// so is what uses it; what is printed is what loading everything prints.
-/// The cache holds the elaborator's candidates for `W-ARROW-FORALL`, which
+/// The cache holds the elaborator's candidates for `L-FORALL-ARROW`, which
 /// only the file's text can confirm; a namespace reported from its entry
 /// without loading it must still be filtered by that text (SW-3637), as one
 /// that is loaded is.

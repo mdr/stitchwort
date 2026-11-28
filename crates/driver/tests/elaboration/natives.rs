@@ -230,7 +230,7 @@ fn as_prelude(source: &str) -> Vec<&'static str> {
     let mut elab = Elaborator::new();
     elab.set_loading_prelude(true);
     let mut diagnostics = elab.elaborate_module(&module);
-    // The elaborator only proposes `W-ARROW-FORALL`; the text decides.
+    // The elaborator only proposes `L-FORALL-ARROW`; the text decides.
     stitchwort_elab::keep_written_arrows(&mut diagnostics, |_| Some(source));
     diagnostics.into_iter().map(|d| d.code).collect()
 }

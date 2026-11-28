@@ -76,7 +76,7 @@ const PART: &str = "%part";
 const UNWRITTEN: &str = "\u{0}";
 
 /// A listed term no part used.
-pub(crate) const UNUSED_ITEM: &str = "W-FACTS-UNUSED";
+pub(crate) const UNUSED_ITEM: &str = "L-FACTS-UNUSED";
 
 /// `byFacts` where nothing says what it proves.
 pub(crate) fn no_goal(_cx: &Ctx, expr: &Expr) -> Diagnostic {

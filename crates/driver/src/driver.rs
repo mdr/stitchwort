@@ -1078,7 +1078,7 @@ impl Session {
         let (chains, rest): (Vec<_>, Vec<_>) = diagnostics.into_iter().partition(|d| {
             matches!(
                 d.code,
-                "W-PROOF-CHAIN" | "W-REWRITE-THEN-COMPUTING" | "W-REWRITE-THEN-REWRITE"
+                "L-PROOF-CHAIN" | "L-REWRITE-THEN-COMPUTING" | "L-REWRITE-JOIN"
             )
         });
         // Its entry, if it checked with no other diagnostic: then the
@@ -1276,7 +1276,7 @@ impl Session {
             Ok(file)
         } else {
             // A file that doesn't parse has no statement style yet: the
-            // recovered module can suggest `W-ARROW-FORALL` at a header
+            // recovered module can suggest `L-FORALL-ARROW` at a header
             // parameter, which isn't written as an arrow. Keep the written
             // arrows only, as for a file that parses.
             stitchwort_elab::keep_written_arrows(&mut diagnostics, |id| {
@@ -1366,8 +1366,8 @@ impl Session {
     }
 
     /// The warnings about how statements are written, which need the
-    /// files' text: drops the elaborator's `W-ARROW-FORALL` candidates that
-    /// weren't written with `->`, and adds `W-THEOREM-FORALL` for each file
+    /// files' text: drops the elaborator's `L-FORALL-ARROW` candidates that
+    /// weren't written with `->`, and adds `L-THEOREM-BINDERS` for each file
     /// of `files`.
     pub(crate) fn statement_style(
         &self,

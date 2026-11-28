@@ -153,7 +153,7 @@ writes it on every theorem with explicit parameters, and it stays off a header
 with only implicit ones (D3472). Premises the proof names are parameters too
 (`(h: x < y)`), not a `→` after the colon (D3471). This is the house style
 for theorems; a `def` keeps its arms and its `→`. `stitchwort sweep
-theorem-binders` converts old-style theorems; `check` warns (`W-THEOREM-FORALL`) on a theorem whose statement still starts with `∀` after the colon, and the editor's quick fix "Move ∀ variables before the colon" converts it. Likewise `W-ARROW-FORALL` on a statement written `(x: T) → P` for `∀ (x: T) => P` (D3462), with the quick fix "Write ∀ instead of ->".
+theorem-binders` converts old-style theorems; `check` warns (`L-THEOREM-BINDERS`) on a theorem whose statement still starts with `∀` after the colon, and the editor's quick fix "Move ∀ variables before the colon" converts it. Likewise `L-FORALL-ARROW` on a statement written `(x: T) → P` for `∀ (x: T) => P` (D3462), with the quick fix "Write ∀ instead of ->".
 
 Write "for all" as `∀` in a quantified hypothesis and where a quantifier is
 part of the statement itself, after the colon: `(all: ∀ (x: a) => x ∈ xs →
@@ -409,7 +409,7 @@ theorem, its hypotheses and the lemmas about the helper, as above.
    repairing the proof, can see it. Two parts:
    - A chain of two or more equalities is a `calc`, one line per step, not
      `Eq.trans a (Eq.trans b c)` or `(a.trans b).trans c`. `check` warns
-     (`W-PROOF-CHAIN`) on `trans` nested two deep, however it is laid out, and the fix is
+     (`L-PROOF-CHAIN`) on `trans` nested two deep, however it is laid out, and the fix is
      the `calc`: the intermediate terms are the ones the nest left out. A
      single `Eq.trans a b` is fine.
    - A `rewrite` run of more than about three rules, or one whose result a
@@ -771,7 +771,7 @@ what SW-4472's `cases` and `rewrite repeatedly` close today (SW-4473's pilot in
   ```
 
   `tupleParsed`, `listParsed`, `itemsParsed` and `argsParsed` went the same
-  way. It warns (`W-REWRITE-REPEATEDLY-UNUSED`) about a hypothesis it never
+  way. It warns (`L-REWRITE-UNUSED`) about a hypothesis it never
   applied, so a list that is too long says so; a part that isn't a rewrite
   (`18 <= level`, an arithmetic fact) stays a hand term in a tuple beside it.
 - **`cases` for a split whose arms say the same thing.** When the hand proof
@@ -933,7 +933,7 @@ apply a local `∀` fact; `byFacts` does all three (SW-4483's probes,
 `examples/accept/facts-probes.sw`).
 
 **Lemmas are named, never found.** The brackets take terms (`byFacts [lessTrans,
-List.memAppendLeft xs]`), and a term no part used is `W-FACTS-UNUSED`. A
+List.memAppendLeft xs]`), and a term no part used is `L-FACTS-UNUSED`. A
 lemma's unknowns are fixed by its conclusion or by a fact one of its premises
 is (each fact that fits tried in turn, nearest first); one left unknown fails
 it. When a lemma's middle point is in no fact
@@ -1088,7 +1088,7 @@ scratch file on 19 Nov 2026).
   line under the context, in the arm's names (`c == '('`, a `Bool` fact that is `True` printed bare, then `(c == '(') = False` below; a named
   guard, `| c if g: c == '(' => …`, shows as `g`, in the arms below as the
   fact), as it lists a catch-all's (`examples/goals/guard-facts.sw`). A `rewrite g` or `rewrite f.eqK … g` there
-  finds nothing to rewrite: drop it (`W-REWRITE-GUARD-REFINED`, for a
+  finds nothing to rewrite: drop it (`L-REWRITE-UNNEEDED`, for a
   rewrite of the goal or `rewrite … at h`; the proof must check without
   it, else the error stands and the guard splits as before). Where the goal
   can't be generalised, or an arm fails refined but checks unrefined, the

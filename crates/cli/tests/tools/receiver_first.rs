@@ -1,4 +1,4 @@
-//! `W-RECEIVER-NOT-FIRST` (docs/proposals/dot-receiver.md §6, D307): a
+//! `L-RECEIVER-FIRST` (docs/proposals/dot-receiver.md §6, D307): a
 //! definition in `T`'s namespace that takes a `T`, but not as its first
 //! explicit parameter, can't be called with `.` or `|>`. `@[noReceiver]`
 //! opts a helper out (D309).
@@ -15,7 +15,7 @@ fn warnings(text: &str) -> Vec<Diagnostic> {
         panic!("{errors:#?}");
     }
     (session.warnings.iter())
-        .filter(|w| w.code == "W-RECEIVER-NOT-FIRST")
+        .filter(|w| w.code == "L-RECEIVER-FIRST")
         .cloned()
         .collect()
 }

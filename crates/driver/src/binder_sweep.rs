@@ -214,9 +214,9 @@ pub fn sweep_module(
 
 /// The code of the warning for a theorem whose statement starts with `∀`
 /// (docs/proposals/theorem-binders.md §6, D3470).
-pub const WARNING: &str = "W-THEOREM-FORALL";
+pub const WARNING: &str = "L-THEOREM-BINDERS";
 
-/// `W-THEOREM-FORALL` for each theorem of the file `file` (its `text`)
+/// `L-THEOREM-BINDERS` for each theorem of the file `file` (its `text`)
 /// whose statement starts with `∀` and that [`sweep`] would convert: the
 /// ones it skips are left as they are by design (a `∀` after a premise) or
 /// have no safe rewrite, and a warning with no fix would only be noise. The
@@ -228,7 +228,18 @@ pub fn warnings(file: FileId, text: &str, module: &Module) -> Vec<Diagnostic> {
     if !text.contains('∀') && !text.contains("forall") {
         return Vec::new();
     }
-    warnings_from(file, sweep_module(text, module, &BTreeSet::new()))
+    let mut found = warnings_from(file, sweep_module(text, module, &BTreeSet::new()));
+    // `@[allow "theorem-binders"]` on the theorem.
+    found.retain(|d| {
+        let at = d.primary_span().map_or(0, |s| s.start);
+        !module.decls.iter().any(|decl| {
+            matches!(decl, Decl::Signature { attrs, span, .. }
+                if span.start <= at && at <= span.end
+                    && attrs.iter().any(|a| a.name.text == "allow"
+                        && a.arg.as_ref().is_some_and(|(n, _)| n == "theorem-binders")))
+        })
+    });
+    found
 }
 
 /// [`warnings`] for a file that wasn't parsed before: it is parsed here.

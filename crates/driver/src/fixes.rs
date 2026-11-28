@@ -18,10 +18,11 @@ use crate::binder_sweep;
 use crate::nav::Range;
 
 pub const THEOREM_FORALL: &str = binder_sweep::WARNING;
-pub const ARROW_FORALL: &str = "W-ARROW-FORALL";
-pub const REWRITE_THEN_COMPUTING: &str = "W-REWRITE-THEN-COMPUTING";
-pub const REWRITE_THEN_REWRITE: &str = "W-REWRITE-THEN-REWRITE";
-pub const REWRITE_GUARD_REFINED: &str = "W-REWRITE-GUARD-REFINED";
+pub const ARROW_FORALL: &str = "L-FORALL-ARROW";
+pub const REWRITE_THEN_COMPUTING: &str = "L-REWRITE-THEN-COMPUTING";
+pub const REWRITE_THEN_REWRITE: &str = "L-REWRITE-JOIN";
+pub const REWRITE_GUARD_REFINED: &str = "L-REWRITE-UNNEEDED";
+pub const MATCH_TOTAL: &str = "W-MATCH-TOTAL";
 
 /// How far a fix can be trusted, as Rust's `MachineApplicable` and
 /// `MaybeIncorrect`.
@@ -49,7 +50,6 @@ pub enum FixKind {
     AddImport,
     AddArms,
     Replace,
-    Style,
     /// A lint's fix (`stitchwort_elab::lint`): the language server offers
     /// it by the diagnostic's level.
     Lint,
@@ -112,14 +112,31 @@ pub fn fixes_for(
 ) -> Vec<Fix> {
     if let Some(lint) = stitchwort_elab::lint::by_code(code) {
         let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
-        let rewrite = (lint.fix)
-            .zip(clause_lambda(text, code, from, to))
-            .map(|(title, edit)| Fix {
-                title: title.to_string(),
+        let rewrite = if style_title(code).is_some() {
+            // The style warnings that became lints keep their fixes.
+            let edits = style_edits(text, code, at);
+            (!edits.is_empty()).then(|| Fix {
+                title: lint.fix.unwrap_or_default().to_string(),
                 kind: FixKind::Lint,
-                applicability: Applicability::Certain,
-                edits: vec![edit],
-            });
+                applicability: if code == THEOREM_FORALL {
+                    // Offered without the sweep's trial check that the
+                    // statement's hash held.
+                    Applicability::Check
+                } else {
+                    Applicability::Certain
+                },
+                edits,
+            })
+        } else {
+            (lint.fix)
+                .zip(clause_lambda(text, code, from, to))
+                .map(|(title, edit)| Fix {
+                    title: title.to_string(),
+                    kind: FixKind::Lint,
+                    applicability: Applicability::Certain,
+                    edits: vec![edit],
+                })
+        };
         // A choice to make, not a fix to apply unread: `check` doesn't
         // print it.
         let allow = (code != stitchwort_elab::lint::ALLOW_UNUSED)
@@ -133,22 +150,17 @@ pub fn fixes_for(
             });
         return rewrite.into_iter().chain(allow).collect();
     }
-    if let Some(title) = style_title(code) {
-        let edits = style_edits(text, code, at);
-        let applicability = if code == THEOREM_FORALL {
-            // Offered without the sweep's trial check that the statement's
-            // hash held.
-            Applicability::Check
-        } else {
-            Applicability::Certain
-        };
+    if code == MATCH_TOTAL {
+        let edits = match_total_edits(text, at);
         return if edits.is_empty() {
             Vec::new()
         } else {
             vec![Fix {
-                title: title.to_string(),
-                kind: FixKind::Style,
-                applicability,
+                title: "Write `map` and `match`".to_string(),
+                kind: FixKind::Replace,
+                // `filterMap` becomes `map`: a different term, though the
+                // same function when the arms cover every case.
+                applicability: Applicability::Check,
                 edits,
             }]
         };
@@ -236,9 +248,9 @@ pub fn fixes_of(sources: &SourceMap, diagnostic: &Diagnostic) -> Vec<Fix> {
 // ---- style ----------------------------------------------------------------
 
 /// The title of the quick fix for the style warning `code`, if it has one:
-/// "Move ∀ variables before the colon" for `W-THEOREM-FORALL`
+/// "Move ∀ variables before the colon" for `L-THEOREM-BINDERS`
 /// (docs/proposals/theorem-binders.md §6, D3470) and "Write ∀ instead of
-/// ->" for `W-ARROW-FORALL` (docs/proposals/forall-style-enforcement.md,
+/// ->" for `L-FORALL-ARROW` (docs/proposals/forall-style-enforcement.md,
 /// D3462).
 pub fn style_title(code: &str) -> Option<&'static str> {
     match code {
@@ -301,6 +313,33 @@ pub fn style_edits(text: &str, code: &str, at: Range) -> Vec<Edit> {
         }
         _ => Vec::new(),
     }
+}
+
+/// The edits for `W-MATCH-TOTAL` on the `match some` at `at`, whose arms
+/// cover every case, so the `Some` it wraps them in never drops anything:
+/// `xs.filterMap (match some | p => e)` is `xs.map (match | p => e)`. Only
+/// that form is fixed (the `match some` is `filterMap`'s argument, so the
+/// arms need no `Some`); none for `matches`, or a `match some` elsewhere.
+fn match_total_edits(text: &str, at: Range) -> Vec<Edit> {
+    let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
+    if text.get(from..to) != Some("match some") {
+        return Vec::new();
+    }
+    let before = text[..from].trim_end_matches(|c: char| c.is_whitespace() || c == '(');
+    let Some(call) = before.strip_suffix("filterMap") else {
+        return Vec::new();
+    };
+    let word = call.len();
+    vec![
+        Edit {
+            range: span(text, word, word + "filterMap".len()),
+            new_text: "map".to_string(),
+        },
+        Edit {
+            range: span(text, from, to),
+            new_text: "match".to_string(),
+        },
+    ]
 }
 
 /// The target `h` of a whole `rewrite … at h` label, or none for a goal
@@ -797,6 +836,31 @@ mod tests {
             rewrite_fix(text, REWRITE_THEN_REWRITE, "then", "rewrite"),
             "theorem t := rewrite a, b then c\n"
         );
+    }
+
+    #[test]
+    fn the_match_total_fix_writes_map_and_match_for_a_filter_map() {
+        let text = "def a := xs.filterMap (match some | True => 1 | False => 2)\n";
+        let at = span(
+            text,
+            text.find("match some").unwrap(),
+            text.find("match some").unwrap() + 10,
+        );
+        let fixes = fixes_for(text, MATCH_TOTAL, at, &[], None, None);
+        let mut out = text.to_string();
+        for edit in fixes[0].edits.iter().rev() {
+            let (a, b) = (
+                offset_at(text, edit.range[0], edit.range[1]),
+                offset_at(text, edit.range[2], edit.range[3]),
+            );
+            out.replace_range(a..b, &edit.new_text);
+        }
+        assert_eq!(out, "def a := xs.map (match | True => 1 | False => 2)\n");
+        // Not as the argument of anything else.
+        let text = "def a := (match some | True => 1 | False => 2)\n";
+        let from = text.find("match some").unwrap();
+        let at = span(text, from, from + 10);
+        assert!(fixes_for(text, MATCH_TOTAL, at, &[], None, None).is_empty());
     }
 
     #[test]

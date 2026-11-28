@@ -609,7 +609,7 @@ impl Session {
             self.statement_style(&mut found, &styled);
         } else {
             // No statement style for files that don't parse, but the
-            // recovered modules can still suggest `W-ARROW-FORALL` at a
+            // recovered modules can still suggest `L-FORALL-ARROW` at a
             // header's parameter, which isn't written as an arrow.
             stitchwort_elab::keep_written_arrows(&mut found, |id| {
                 Some(self.sources.get(id).text.as_str())

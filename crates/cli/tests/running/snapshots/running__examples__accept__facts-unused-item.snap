@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
-[W-FACTS-UNUSED] Warning: `byFacts` didn't use this term
+[L-FACTS-UNUSED] Warning: `byFacts` didn't use this term
    ╭─[ accept/facts-unused-item.sw:7:58 ]
    │
  7 │ theorem leftPart ∀ (a b: Prop) (h: a ∧ b): a := byFacts [lessTrans]

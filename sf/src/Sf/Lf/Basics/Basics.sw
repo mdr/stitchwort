@@ -501,7 +501,7 @@ theorem plusON ∀ (n: Nat): plus O n = n := byComputing
 -- The statement can also be written with the quantifier,
 -- `∀ (n: Nat) => plus O n = n`, which is the same theorem. Its proof is
 -- then a function of `n`, `n => byComputing`, which is what `intros`
--- builds. (A theorem stated that way draws a warning, `W-THEOREM-FORALL`,
+-- builds. (A theorem stated that way draws a warning, `L-THEOREM-BINDERS`,
 -- because the parameter form says the same thing more plainly, so the
 -- examples here use the parameter form.)
 

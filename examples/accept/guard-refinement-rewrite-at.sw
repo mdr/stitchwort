@@ -1,4 +1,4 @@
--- expect-warning: W-REWRITE-GUARD-REFINED
+-- expect-warning: L-REWRITE-UNNEEDED
 -- A `rewrite … at h` that a guard's refinement made pointless warns like a
 -- goal rewrite does (D3701): `h` is already `1 = 2` in the refined arm, so
 -- the rule finds nothing there. The rule is skipped, the proof checks

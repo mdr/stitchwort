@@ -138,7 +138,7 @@ fn imports_typed_in_accumulate() {
     // Importing twice is the usual warning; unknown names and namespaces
     // are the usual errors.
     let again = session.add_imports("<input>", "import Std (List)");
-    assert_eq!(again[0].code, "W-IMPORT-TWICE");
+    assert_eq!(again[0].code, "L-IMPORT-TWICE");
     let unknown = session.add_imports("<input>", "import Std (Nope)");
     assert_eq!(unknown[0].code, "E-IMPORT-UNKNOWN");
     let namespace = session.add_imports("<input>", "import Nope (x)");
