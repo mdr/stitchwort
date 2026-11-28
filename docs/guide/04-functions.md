@@ -293,7 +293,7 @@ A case may carry a condition, `| Valid value if value > 5 => value`: it applies 
 
 ### Lints
 
-The compiler notices a lambda that could be written this way, and says so. These suggestions are *lints*: each has a name (`match-some`), a code (`L-MATCH-SOME`) and a fix that writes the shorter form for you, as the same program (nothing it computes changes). `stitchwort check` shows the ones at level *warning*; `stitchwort lint` shows every lint, *hints* too, and fails if a warning-level one fires, so a clean run can be asked for. In the editor, a lint's fix is a quick fix on the lambda.
+The compiler notices a lambda that could be written this way, and says so. These suggestions are *lints*: each has a name (`match-some`), a code (`L-MATCH-SOME`) and a fix that writes the shorter form for you, as the same program (nothing it computes changes). `stitchwort check` shows the ones at level *warning*; `stitchwort lint` shows every lint, *hints* too, and fails if a warning-level one fires, so a clean run can be asked for. In the editor, a lint's fix is a quick fix on the lambda. `stitchwort lint --fix` makes every such fix in the project at once, checking first that each keeps the program the same; `--dry-run` shows the changes without making them, and `--fix=match-some` makes only that lint's.
 
 <!-- snippet: lint.sw -->
 ```stitchwort

@@ -83,19 +83,50 @@ pub enum Promise {
     /// which edits a refactoring calls safe. Matched and renamed as for
     /// `SameMeaning`.
     ProofsOnly { renames: BTreeMap<String, String> },
+    /// New terms, definitionally equal to the old: for a lint's fix that
+    /// writes `xs.toSet` for `Set.fromList xs` (docs/proposals/lint.md
+    /// §3.2). A declaration may have another content hash if its type is
+    /// the same term (up to proofs, its old ids read by name in the
+    /// re-checked environment) and, for a definition, its old and new
+    /// bodies are convertible: what `theorem _: old = new := byComputing`
+    /// would check, asked of the kernel's conversion directly, since the
+    /// old body has no name once the project is re-checked. A theorem's
+    /// body is a proof, so for it only the type counts. Declarations that
+    /// mention an edited one move with it and are judged the same way.
+    /// Matched and renamed as for `SameMeaning`.
+    Convertible { renames: BTreeMap<String, String> },
+    /// No promise about hashes, only about diagnostics: for a lint's fix
+    /// that is right by a theorem rather than by conversion (`xs.isEmpty`
+    /// for `xs.length == 0`). Every hash may move; the trial still reports
+    /// every new diagnostic, so a proof the edit breaks is caught.
+    NoNewDiagnostics,
 }
 
 impl Promise {
     fn renames(&self) -> &BTreeMap<String, String> {
+        static NONE: BTreeMap<String, String> = BTreeMap::new();
         match self {
             Promise::SameMeaning { renames }
             | Promise::SameStatement { renames }
-            | Promise::ProofsOnly { renames } => renames,
+            | Promise::ProofsOnly { renames }
+            | Promise::Convertible { renames } => renames,
+            Promise::NoNewDiagnostics => &NONE,
         }
+    }
+
+    /// Whether the trial keeps the old terms, to compare them with the new.
+    fn keeps_terms(&self) -> bool {
+        matches!(
+            self,
+            Promise::ProofsOnly { .. } | Promise::Convertible { .. }
+        )
     }
 
     /// Whether `now` is what the promise allows for `was`.
     pub(crate) fn keeps(&self, was: &Decl, now: &Decl) -> bool {
+        if matches!(self, Promise::NoNewDiagnostics) {
+            return true;
+        }
         if was.ran_out || now.ran_out {
             return false;
         }
@@ -349,6 +380,15 @@ pub(crate) struct Statement {
     pub(crate) ty: Option<ContentHash>,
 }
 
+/// A lint a file of the project has, at the level the project gives it.
+#[derive(Clone, Debug)]
+pub struct LintFinding {
+    pub path: String,
+    pub range: Range,
+    pub lint: &'static stitchwort_elab::lint::Lint,
+    pub level: stitchwort_elab::lint::Level,
+}
+
 /// A diagnostic as plain data: (path, range), and the rest.
 struct Placed<'a> {
     path: String,
@@ -380,6 +420,61 @@ impl LiveProject {
             }
         }
         out
+    }
+
+    /// The lints the project's files have now, at the levels its
+    /// `stitchwort.yaml` gives them: those `off`, and those in a file
+    /// `lint: exclude:` lists, left out.
+    pub fn lint_findings(&self) -> Vec<LintFinding> {
+        let config = self.config.as_deref().and_then(|text| {
+            crate::project::parse_config(
+                stitchwort_syntax::SourceMap::new().add("stitchwort.yaml", text),
+                "stitchwort.yaml",
+                text,
+            )
+            .ok()
+        });
+        let lints = config.map(|c| c.lint).unwrap_or_default();
+        let mut out = Vec::new();
+        for placed in self.placed_diagnostics() {
+            let d = placed.diagnostic;
+            let Some(lint) = stitchwort_elab::lint::by_code(d.code) else {
+                continue;
+            };
+            let level = lints.levels.get(lint.code).copied().unwrap_or(lint.level);
+            if level == stitchwort_elab::lint::Level::Off
+                || lints.excluded(&placed.path)
+                || !self.texts.contains_key(&placed.path)
+            {
+                continue;
+            }
+            out.push(LintFinding {
+                path: placed.path,
+                range: placed.range,
+                lint,
+                level,
+            });
+        }
+        out
+    }
+
+    /// Whether `lint: exclude:` in the project's `stitchwort.yaml` lists
+    /// the file at `path`.
+    pub fn lint_excluded(&self, path: &str) -> bool {
+        self.config.as_deref().is_some_and(|text| {
+            crate::project::parse_config(
+                stitchwort_syntax::SourceMap::new().add("stitchwort.yaml", text),
+                "stitchwort.yaml",
+                text,
+            )
+            .is_ok_and(|c| c.lint.excluded(path))
+        })
+    }
+
+    /// The namespace the file at `path` declares, if it parsed with one.
+    pub fn namespace_of(&self, path: &str) -> Option<&str> {
+        let parsed = self.parsed.get(path)?;
+        Some(parsed.module.namespace.as_ref()?.path.text.as_str())
     }
 
     /// Where the environment is: (data types, definitions).
@@ -414,9 +509,10 @@ impl LiveProject {
                 .flat_map(|s| dependents(analysis, &s.name))
                 .collect()
         };
-        // Under the proofs-only promise, keep the old terms too: the rewind
-        // below forgets them, and a refusal says where they first differ.
-        let terms = matches!(promise, Promise::ProofsOnly { .. });
+        // Under the proofs-only and convertible promises, keep the old terms
+        // too: the rewind below forgets them, a refusal says where they
+        // first differ, and conversion compares them with the new.
+        let terms = promise.keeps_terms();
         let hashes_before = self.hashes(
             |_, name| affected.contains(name),
             promise.compares_statements(),
@@ -755,6 +851,13 @@ impl LiveProject {
         let mut others: Vec<String> = Vec::new();
         // Every accepted declaration, generated ones included.
         let mut accepted_ids: BTreeMap<Id, String> = BTreeMap::new();
+        let keeps = |was: &Decl, now: &Decl, id: Id| {
+            promise.keeps(was, now)
+                || (matches!(promise, Promise::Convertible { .. })
+                    && !was.ran_out
+                    && !now.ran_out
+                    && convertible_definition(g, &new_ids, was, id))
+        };
         for step in &self.steps {
             let (Some(was), Some(is)) = (before.get(&step.name), now.get(&step.name)) else {
                 continue;
@@ -789,7 +892,7 @@ impl LiveProject {
                 && expected.iter().zip(&is.decls).all(|(e, i)| e.0 == i.name);
             if same_names {
                 for ((exp, decl), id) in expected.iter().zip(&is.decls).zip(&ids) {
-                    if !promise.keeps(exp.1, decl) {
+                    if !keeps(exp.1, decl, *id) {
                         changed.push((
                             step.name.clone(),
                             decl.name.clone(),
@@ -813,7 +916,7 @@ impl LiveProject {
             let is_names: BTreeSet<&str> = is.decls.iter().map(|d| d.name.as_str()).collect();
             for (decl, id) in is.decls.iter().zip(&ids) {
                 match was_by_name.get(decl.name.as_str()) {
-                    Some(was) if promise.keeps(was, decl) => {
+                    Some(was) if keeps(was, decl, *id) => {
                         if was.hash != decl.hash {
                             accepted.push(decl.name.clone());
                             if !is_theorem(decl) {
@@ -1011,6 +1114,24 @@ fn definition_difference(
         .then(|| def.body().map(|body| body.as_ref()))
         .flatten();
     term_diff::declaration(g, old, old_body, def.ty(), new_body, ids)
+}
+
+/// Under [`Promise::Convertible`]: whether definition `id` is the one
+/// `was` was, up to conversion. A data type never is.
+fn convertible_definition(g: &Ev, ids: &term_diff::NewIds, was: &Decl, id: Id) -> bool {
+    let (Id::Def(i), Some(old)) = (id, was.terms.as_ref()) else {
+        return false;
+    };
+    let def = &g.env.defs()[i];
+    let proof_result = proof_positions(g, DefId(i)).is_some_and(|positions| positions.result);
+    term_diff::convertible(
+        g,
+        old,
+        def.ty(),
+        def.body().map(|body| body.as_ref()),
+        proof_result,
+        ids,
+    )
 }
 
 struct Declarations {

@@ -436,3 +436,50 @@ fn rename_of_an_or_pattern_name_renames_every_binding_and_use() {
         }
     });
 }
+
+/// `stitchwort.lintFix`, the command a convertible or proved-equal lint's
+/// code action runs (docs/proposals/lint.md §3.2): the trial passes, so
+/// the answer is the edit, for a client that doesn't take
+/// `workspace/applyEdit`; an edit that would change what `cap` means is
+/// not applied, and the project is as it was.
+#[test]
+fn a_lint_fix_command_applies_the_edit_only_if_its_trial_passes() {
+    big_stack(|| {
+        let mut c = Client::start(json!({}));
+        let fix = |c: &mut Client, new_text: &str| {
+            let start = at(SHOP, "n + limit", 0);
+            let end = json!({"line": start["line"], "character": start["character"].as_u64().unwrap() + 9});
+            let range = [
+                start["line"].clone(),
+                start["character"].clone(),
+                end["line"].clone(),
+                end["character"].clone(),
+            ];
+            c.call(
+                "workspace/executeCommand",
+                json!({"command": "stitchwort.lintFix", "arguments": [{
+                    "uri": SHOP_URI,
+                    "code": "L-MATCH-LAMBDA",
+                    "edits": [{"range": range, "newText": new_text}],
+                }]}),
+            )
+        };
+        let reply = fix(&mut c, "limit + n");
+        let message = reply["error"]["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{reply}"));
+        assert!(
+            message.starts_with(
+                "not applied: the fix of `match-lambda` would change what `cap` means"
+            ),
+            "{message}"
+        );
+        let reply = fix(&mut c, "n + (limit)");
+        let edit = &reply["result"]["changes"][SHOP_URI];
+        assert!(edit.is_array(), "{reply}");
+        assert_eq!(
+            applied(SHOP, edit),
+            SHOP.replace("n + limit", "n + (limit)")
+        );
+    });
+}

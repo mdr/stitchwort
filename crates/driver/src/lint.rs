@@ -53,7 +53,7 @@ impl LintConfig {
 
     /// Whether the file named `name` (as the source map names it) is one
     /// `exclude` lists.
-    fn excluded(&self, name: &str) -> bool {
+    pub fn excluded(&self, name: &str) -> bool {
         self.exclude.iter().any(|path| {
             let path = path.trim_start_matches("./");
             name == path || name.ends_with(&format!("/{path}"))

@@ -73,8 +73,48 @@ impl Level {
 pub enum FixClass {
     /// Another spelling of the same core term: every hash is kept.
     SameTerm,
+    /// Changes only proofs: every statement, and every definition's hash
+    /// without proofs, is kept.
+    SameStatement,
+    /// A new term definitionally equal to the old: each edited
+    /// definition's type is kept and its old and new bodies are
+    /// convertible, so the hashes of the edited declarations, and of those
+    /// mentioning them, may move.
+    Convertible,
+    /// The same function by a theorem, not by conversion: only no new
+    /// diagnostics is promised, so `stitchwort lint --fix` applies it only
+    /// when the lint is named (`--fix=NAME`).
+    ProvedEqual,
     /// The lint has no fix.
     None,
+}
+
+impl FixClass {
+    /// The class's name in `stitchwort lint`'s report.
+    pub fn name(self) -> &'static str {
+        match self {
+            FixClass::SameTerm => "same term",
+            FixClass::SameStatement => "same statement",
+            FixClass::Convertible => "convertible",
+            FixClass::ProvedEqual => "proved equal",
+            FixClass::None => "none",
+        }
+    }
+
+    /// Whether `stitchwort lint --fix`, with no lint named, applies the
+    /// class's fixes (docs/proposals/lint.md §3.2).
+    pub fn fixed_unasked(self) -> bool {
+        matches!(
+            self,
+            FixClass::SameTerm | FixClass::SameStatement | FixClass::Convertible
+        )
+    }
+
+    /// Whether the editor applies the class's fixes as the edit they are,
+    /// without a trial: the class is one each lint's tests vouch for.
+    pub fn needs_no_trial(self) -> bool {
+        matches!(self, FixClass::SameTerm | FixClass::SameStatement)
+    }
 }
 
 /// One lint.

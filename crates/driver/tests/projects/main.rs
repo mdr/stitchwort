@@ -10,6 +10,7 @@ mod doc_links;
 mod examples_wide;
 mod include;
 mod interface_pass;
+mod lint_fix;
 mod multi_file;
 mod namespaces;
 mod navigation;

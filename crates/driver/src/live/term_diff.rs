@@ -182,6 +182,46 @@ pub(crate) fn declaration(
     }
 }
 
+/// Whether a declaration is the old one up to conversion
+/// (`Promise::Convertible`): its type the same term outside proof
+/// positions, and, unless its result is a proof, its old and new bodies
+/// convertible in the re-checked environment, the check `theorem _: old =
+/// new := byComputing` makes. The old terms' ids are read by name, so an
+/// old name with no declaration now, or a conversion that runs out of
+/// steps, is "not convertible".
+pub(crate) fn convertible(
+    g: &Ev,
+    old: &DeclTerms,
+    new_ty: &Term,
+    new_body: Option<&Term>,
+    new_proof_result: bool,
+    ids: &NewIds,
+) -> bool {
+    let Ok(old_ty) = translate(g, &old.ty, &old.names, ids, &mut Vec::new()) else {
+        return false;
+    };
+    if compare(g, &old_ty, new_ty).is_some() {
+        return false;
+    }
+    if old.proof_result && new_proof_result {
+        return true;
+    }
+    match (old.body.as_deref(), new_body) {
+        (None, None) => true,
+        (Some(old_body), Some(new_body)) => {
+            let Ok(old_body) = translate(g, old_body, &old.names, ids, &mut Vec::new()) else {
+                return false;
+            };
+            let values = stitchwort_core::value::eval(g, &[], &old_body)
+                .and_then(|a| stitchwort_core::value::eval(g, &[], new_body).map(|b| (a, b)));
+            values
+                .and_then(|(a, b)| stitchwort_core::value::conv(g, 0, &a, &b))
+                .unwrap_or(false)
+        }
+        _ => false,
+    }
+}
+
 /// A difference where an old name has no declaration now.
 fn missing_difference(prefix: &str, name: String, path: Vec<String>) -> Difference {
     let at = if path.is_empty() {

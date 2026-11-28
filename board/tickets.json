@@ -23785,12 +23785,12 @@
     {
       "id": 5066,
       "title": "Lint L1: lint --fix, --fix=NAME, --dry-run, --json; trial per fix class, Promise::Convertible; formatters agree on fixed files (after SW-5065)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Progress (lane, Opus, 28 Nov 20:13-20:42): built lint --fix / --fix=NAME / --dry-run / --json (crates/cli/src/lint_cmd.rs), the engine stitchwort_driver::lint_fix (classes tried in turn, rounds of refusal, statements and excluded files skipped, only touched declarations formatted), Promise::Convertible (kernel conversion of old and new bodies, types compared outside proofs) and Promise::NoNewDiagnostics, and the editor command stitchwort.lintFix. Tests: driver projects lint_fix:: (8), cli tools lint_fix:: (3), lsp it rename::a_lint_fix_command_applies_the_edit_only_if_its_trial_passes, two fmt goldens. Classes L0's lints don't cover are tested with fixes the test finds itself. Finding: tools/fmt refuses clause lambdas (outside slice 6a), so for the L0 lints the two formatters agree by refusal.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []

@@ -64,6 +64,7 @@ use wasm::FileUrl as _;
 mod arms;
 pub mod complete;
 mod lens;
+mod lint_fix;
 mod rename;
 mod source;
 mod type_search;
@@ -160,6 +161,10 @@ pub struct Options {
     /// (`window/showMessageRequest`): a refused rename offers "Rename
     /// anyway" that way. Set by `initialize`.
     pub offer_rename_anyway: bool,
+    /// The client applies edits the server asks it to
+    /// (`workspace/applyEdit`): a lint's fix with a trial is applied that
+    /// way once the trial passes. Set by `initialize`.
+    pub apply_edit: bool,
     /// The members found after the last `.` completed, with the text they
     /// were found from ([`members_at`]), so that the request after the
     /// first letter typed, which asks again, doesn't check the file again.
@@ -546,6 +551,7 @@ impl Options {
             work_done_progress: false,
             refresh_hints: false,
             offer_rename_anyway: false,
+            apply_edit: false,
             members: Arc::default(),
             faults: Arc::default(),
             fills: Arc::default(),
@@ -593,7 +599,7 @@ pub fn capabilities() -> serde_json::Value {
         "documentRangeFormattingProvider": true,
         "codeActionProvider": { "codeActionKinds": ["quickfix", "refactor.rewrite"] },
         "renameProvider": { "prepareProvider": true },
-        "executeCommandProvider": { "commands": [rename::RENAME_ANYWAY, SEARCH_PROOF, SELECT_RANGE] }
+        "executeCommandProvider": { "commands": [rename::RENAME_ANYWAY, lint_fix::LINT_FIX, SEARCH_PROOF, SELECT_RANGE] }
     })
 }
 
@@ -629,6 +635,7 @@ fn initialize(params: &serde_json::Value, options: &mut Options) -> (serde_json:
         Ordering::Relaxed,
     );
     options.offer_rename_anyway = params.pointer("/capabilities/window/showMessage").is_some();
+    options.apply_edit = supports("/capabilities/workspace/applyEdit");
     let document_changes = params
         .pointer("/capabilities/workspace/workspaceEdit/documentChanges")
         .and_then(serde_json::Value::as_bool)
@@ -1745,6 +1752,8 @@ impl Main {
             let command = request.params.get("command").and_then(|c| c.as_str());
             if command == Some(rename::RENAME_ANYWAY) {
                 self.rename_request(request);
+            } else if command == Some(lint_fix::LINT_FIX) {
+                self.lint_fix_request(request);
             } else if command == Some(SEARCH_PROOF) {
                 self.search_proof(request);
             } else if command == Some(SELECT_RANGE) {
@@ -2083,14 +2092,39 @@ impl Main {
                 // (docs/proposals/lint.md §2.2); a warning's keeps the term,
                 // so it is the preferred fix.
                 let hint = d.severity == Some(DiagnosticSeverity::HINT);
+                let class = (fix.kind == FixKind::Lint)
+                    .then(|| stitchwort_elab::lint::by_code(code).map(|l| l.class))
+                    .flatten();
+                // A proved-equal fix is a rewrite to check, not a fix.
+                let rewrite = hint || class == Some(stitchwort_elab::lint::FixClass::ProvedEqual);
                 let mut action = serde_json::json!({
                     "title": fix.title,
-                    "kind": if fix.kind == FixKind::Lint && hint { "refactor.rewrite" } else { "quickfix" },
+                    "kind": if fix.kind == FixKind::Lint && rewrite { "refactor.rewrite" } else { "quickfix" },
                     "diagnostics": [d],
                     "edit": with_edits(&edits),
                 });
-                if fix.kind == FixKind::Lint {
-                    action["isPreferred"] = (!hint).into();
+                if let Some(class) = class {
+                    action["isPreferred"] = (!hint && class.fixed_unasked()).into();
+                    // A convertible or proved-equal fix is applied only once
+                    // the trial passes (docs/proposals/lint.md §3.2).
+                    if !class.needs_no_trial() {
+                        if class == stitchwort_elab::lint::FixClass::ProvedEqual {
+                            action["title"] = format!("{} (check the result)", fix.title).into();
+                        }
+                        let edits: Vec<serde_json::Value> = (fix.edits.iter())
+                            .map(|e| serde_json::json!({ "range": e.range, "newText": e.new_text }))
+                            .collect();
+                        let object = action.as_object_mut().expect("an object");
+                        object.remove("edit");
+                        object.insert(
+                            "command".to_string(),
+                            serde_json::json!({
+                                "title": fix.title,
+                                "command": lint_fix::LINT_FIX,
+                                "arguments": [{ "uri": uri.as_str(), "code": code, "edits": edits }],
+                            }),
+                        );
+                    }
                 } else if !matches!(fix.kind, FixKind::Style | FixKind::Allow) {
                     action["isPreferred"] = (actions.is_empty()).into();
                 }
@@ -5120,6 +5154,7 @@ impl Inline {
                     self.checker.options.refresh_tokens = self.options.refresh_tokens;
                     self.checker.options.refresh_hints = self.options.refresh_hints;
                     self.checker.options.offer_rename_anyway = self.options.offer_rename_anyway;
+                    self.checker.options.apply_edit = self.options.apply_edit;
                     let response = Response::new_ok(request.id, reply);
                     let _ = self.main.connection.sender.send(response.into());
                 }

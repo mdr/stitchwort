@@ -19,6 +19,7 @@ use stitchwort_syntax::{Diagnostic, Severity, SourceMap, parse_namespace_line};
 mod breaks_cmd;
 mod build;
 mod doc_cmd;
+mod lint_cmd;
 mod oracle_cmd;
 mod oracle_sites;
 mod rename_cmd;
@@ -563,6 +564,22 @@ enum Command {
         /// Check with N workers side by side, as `check --jobs`
         #[arg(short = 'j', long, value_name = "N", value_parser = parse_jobs)]
         jobs: Option<usize>,
+        /// Apply the fixes, each tried first with the promise its class
+        /// makes: alone, those of warning-level lints that keep meaning
+        /// (same term, same statement, convertible); `--fix=NAME`, every
+        /// fix of that lint, proved-equal ones too. Fixes in a theorem's
+        /// statement and in excluded files are left alone. Exit status: 0
+        /// done, 1 a problem no fix accounts for (nothing written), 2
+        /// refused
+        #[arg(long, value_name = "NAME", num_args = 0..=1, require_equals = true,
+              default_missing_value = "")]
+        fix: Option<String>,
+        /// With --fix: print the diff, and write nothing
+        #[arg(long, requires = "fix")]
+        dry_run: bool,
+        /// With --fix: print the result as JSON (version 1)
+        #[arg(long, requires = "fix")]
+        json: bool,
     },
     /// Print an embedded standard library file (`List/Toolkit.sw`;
     /// `core/Int.sw` is a file of the core), as the index's `std` markers name them
@@ -1417,7 +1434,24 @@ fn run(cli: Cli) -> ExitCode {
             targets,
             project,
             cache,
+            fix: Some(only),
+            dry_run,
+            json,
+            ..
+        } => lint_cmd::fix(&lint_cmd::Args {
+            targets: &targets,
+            only: (!only.is_empty()).then_some(only.as_str()),
+            dry_run,
+            json,
+            project: project.as_deref(),
+            cache: &cache,
+        }),
+        Command::Lint {
+            targets,
+            project,
+            cache,
             jobs,
+            ..
         } => {
             LINT_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
             check(
