@@ -749,6 +749,7 @@ export type Drawing = { readonly type: string; readonly shapes: Shape[] };
 | `reading` (no argument) | a theorem `test ↔ P` (or `test = False ↔ P`) | facts about `test` are taken apart, built and read as `P` (see [Readings](#readings-reading-and-read)) |
 | `walk` (no argument) | a theorem `R … (() => f x…) post` in a walk family | the lemma every walk uses for a call of `f` in that family, one per function and family; for a two-run family, one per pair of functions, and a run it leaves open (a variable: "any parser") counts as every function, so `(fail, any)` and `(fail, bump)` overlap and the second is `E-WALK-LEMMA` (see [`byWalking`](#bywalking)) |
 | `walk.bind`, `walk.done`, `walk.weaken` (no argument) | a theorem about `() => j (p())`, `() => x`, or a weaker post | declares a walk family: its lemma for a bind, a value, and weakening a post (see [`byWalking`](#bywalking)) |
+| `allow "LINT"` | a definition, an exported definition or a theorem | the lint of that name doesn't report on it; `allow` may be written once per lint (see [Lints](#lints)) |
 | `tailrec` (no argument) | a definition, an exported definition or a local definition | every recursive call of it is a tail call, so it runs as a loop on every backend (see below) |
 | `js.unboxed` (no argument) | a record without parameters with exactly one field that has a property | its field's own JS form (`string` for a `Text`), instead of an object; in TypeScript, `type T = string` (see Microtypes) |
 
@@ -778,6 +779,37 @@ export type Drawing = { readonly type: string; readonly shapes: Shape[] };
 - **Nothing changes inside Stitchwort.** Patterns, field access, `show`, `==` and proofs use the Stitchwort names, and attributes aren't part of content hashes, so changing one reruns no test.
 
 Examples: `examples/extract/attributes.sw`, `examples/extract/app-types.sw`, `examples/extract/string-enums.sw`, `examples/extract/microtypes.sw`. See DESIGN.md §12.
+
+## Lints
+
+A lint is a style suggestion the checker makes about a declaration once it checks, with a fix (docs/proposals/lint.md). Each has a kebab-case name, used in configuration and `@[allow]`, and a code `L-NAME` (D3787). A lint reads names as the checker resolved them, so a program's own `Some` or `False` is never taken for `Option.Some` or `Bool.False`. For now lints look at programs only, not the standard library (which gets its own levels in a later stage).
+
+| Name | Code | Default | Fires on | Fix |
+|---|---|---|---|---|
+| `match-some` | `L-MATCH-SOME` | warning | a lambda that only matches on its parameters (`x => match x with`, or `x y => match x, y with`, each parameter used only as its scrutinee), whose results are each `Some e` and whose last alternative is `_ => None` | `match some \| p => e`, the `Some`s and the last alternative dropped |
+| `matches` | `L-MATCHES` | warning | such a lambda whose last alternative is `_ => False` | `matches \| p => c`, the last alternative and each unguarded `=> True` dropped |
+| `match-lambda` | `L-MATCH-LAMBDA` | warning | any other such lambda | `match \| p => e` |
+| `allow-unused` | `L-ALLOW-UNUSED` | hint | an `@[allow "name"]` where that lint doesn't fire | none |
+
+A lambda with a written parameter type (`(x: T) => …`) is left alone: the clause lambda has nowhere to write the type. Each fix writes the same term (every hash is kept; see [Clause lambdas](#clause-lambdas-match--match-some--and-matches-)), keeping the alternatives' text and layout.
+
+- **Levels.** *warning*: shown by `check` (a `try:` line gives the fix) and in the editor's Problems; *hint*: shown in the editor (LSP severity Hint, with the fix as a `refactor.rewrite` action), the playground and by `stitchwort lint`, while `check` prints only how many there are; *error*: fails `check`; *off*: not reported. `check`'s exit status is otherwise unchanged by lints (D3786).
+- **`stitchwort lint [TARGETS]`** checks as `check` does (files or namespaces, sharing the check cache) and shows every lint at its level, ending `lints: 0 errors, 2 warnings, 1 hint`. It exits 1 when a lint at level warning or error fires.
+- **Configuration**, in `stitchwort.yaml`:
+
+  ```yaml
+  lint:
+    levels:
+      match-lambda: hint   # error | warning | hint | off
+    exclude:
+      - src/Generated.sw   # files no lint reports on, relative to the project folder
+  ```
+
+  An unknown lint or level is `E-PROJECT-CONFIG`, with the nearest name. Levels are applied when the diagnostics are reported, not when the code is checked, so changing them needs no re-check.
+- **`@[allow "match-some"]`** before a `def`, an `export` or a `theorem` silences that lint on the declaration; several are `@[allow "a", allow "b"]`. An unknown name is `E-ATTRIBUTE`. A test takes no attributes.
+- **In the editor**, each fixable lint offers its fix (a preferred `quickfix` for a warning, a `refactor.rewrite` for a hint) and "Allow `name` on `f`", which adds the `@[allow]` line.
+
+Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`; `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
 
 ## Microtypes
 

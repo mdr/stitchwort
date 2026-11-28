@@ -122,6 +122,7 @@ fn diagnostics_json(project: &str, session: &Session, diagnostics: &[&Diagnostic
                 Severity::Error => "error",
                 Severity::Warning => "warning",
                 Severity::Goal => "goal",
+                Severity::Hint => "hint",
             };
             let place = d.primary_span().map(|span| {
                 let file = session.sources.get(span.file);

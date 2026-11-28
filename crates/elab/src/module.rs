@@ -2788,7 +2788,14 @@ impl Elaborator {
         let result = match item.decl {
             decl @ Decl::Data { .. } => self.data(decl),
             decl @ Decl::Ability { .. } => self.ability(decl),
-            Decl::Test { name, expr, span } => self.test(name, expr, *span),
+            Decl::Test { name, expr, span } => {
+                let result = self.test(name, expr, *span);
+                if result.is_ok() {
+                    let lints = self.lints(&[], &[expr]);
+                    diagnostics.extend(lints.into_iter().map(|d| (item.position, d)));
+                }
+                result
+            }
             decl @ Decl::Rules { .. } => self.rule_set(decl),
             decl @ Decl::Signature { .. } => {
                 let found = self.group(&[(index, decl, item.equations)], false);

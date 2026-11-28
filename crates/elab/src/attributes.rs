@@ -136,6 +136,13 @@ pub(crate) const REGISTRY: &[Spec] = &[
               post isn't the goal's",
     },
     Spec {
+        name: crate::lint::ALLOW,
+        targets: &[Target::Definition, Target::Export, Target::Theorem],
+        argument: "LINT",
+        doc: "the lint of that name (`match-some`) doesn't report on the declaration; one \
+              `allow` per lint, as many as needed (docs/syntax.md, \"Lints\")",
+    },
+    Spec {
         name: "js.tag",
         targets: &[Target::DataType],
         argument: "KEY",
@@ -319,7 +326,17 @@ fn check<'a>(attrs: &'a [Attribute], place: Place) -> Result<Checked<'a>> {
                 spec.name, spec.argument, spec.doc
             )));
         };
-        if let Some((_, first, _)) = out.attrs.iter().find(|(s, ..)| s.name == spec.name) {
+        if spec.name == crate::lint::ALLOW {
+            if crate::lint::by_name(arg).is_none() {
+                let mut d =
+                    Diagnostic::error("E-ATTRIBUTE", format!("there's no lint called `{arg}`"))
+                        .with_label(a.span, "not a lint");
+                if let Some(near) = crate::lint::nearest(arg) {
+                    d = d.with_note(format!("did you mean `{near}`?"));
+                }
+                return Err(d.with_note(format!("the lints are {}", crate::lint::names())));
+            }
+        } else if let Some((_, first, _)) = out.attrs.iter().find(|(s, ..)| s.name == spec.name) {
             return Err(Diagnostic::error(
                 "E-ATTRIBUTE",
                 format!("`{}` is written twice here", spec.name),

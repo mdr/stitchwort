@@ -321,6 +321,7 @@ pub fn index_json(
             Severity::Error => "error",
             Severity::Warning => "warning",
             Severity::Goal => "goal",
+            Severity::Hint => "hint",
         };
         let _ = write!(
             diags,

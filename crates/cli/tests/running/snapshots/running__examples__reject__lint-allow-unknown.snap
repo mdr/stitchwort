@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ATTRIBUTE] Error: there's no lint called `match-sone`
+   ╭─[ reject/lint-allow-unknown.sw:6:3 ]
+   │
+ 6 │ @[allow "match-sone"]
+   │   ─────────┬────────  
+   │            ╰────────── not a lint
+   │ 
+   │ Note 1: did you mean `match-some`?
+   │ 
+   │ Note 2: the lints are `match-some`, `match-lambda`, `matches`, `allow-unused`
+───╯

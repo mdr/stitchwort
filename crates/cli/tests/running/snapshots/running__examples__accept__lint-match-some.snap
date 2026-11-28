@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-SOME] Warning: this lambda only matches on its parameter: write `match some |`
+    ╭─[ accept/lint-match-some.sw:11:63 ]
+    │
+ 11 │ ╭─▶ def illegals (scans: List Scan): List Nat := scans.filterMap (scan =>
+    ┆ ┆   
+ 14 │ ├─▶     | _ => None)
+    │ │                      
+    │ ╰────────────────────── write `match some | p => e`, without the `Some`s and the last `_ => None`
+    │     
+    │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+────╯
+try: write `match some |`
+[L-MATCH-SOME] Warning: this lambda only matches on its parameter: write `match some |`
+    ╭─[ accept/lint-match-some.sw:16:67 ]
+    │
+ 16 │ ╭─▶ def firstMissing (scans: List Scan): Option Nat := scans.findMap (scan =>
+    ┆ ┆   
+ 19 │ ├─▶     | _ => None)
+    │ │                      
+    │ ╰────────────────────── write `match some | p => e`, without the `Some`s and the last `_ => None`
+    │     
+    │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+────╯
+try: write `match some |`
+[L-MATCH-SOME] Warning: this lambda only matches on its parameter: write `match some |`
+    ╭─[ accept/lint-match-some.sw:21:59 ]
+    │
+ 21 │ ╭─▶ def keepOdd (m: Map Nat Nat): Map Nat Nat := m.filterMap (k v =>
+    ┆ ┆   
+ 25 │ ├─▶     | _, _ => None)
+    │ │                         
+    │ ╰───────────────────────── write `match some | p => e`, without the `Some`s and the last `_ => None`
+    │     
+    │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+────╯
+try: write `match some |`

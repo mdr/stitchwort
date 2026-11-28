@@ -3527,6 +3527,100 @@ fn every_quick_fix_of_the_server_is_in_check_index() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The code actions for the lint diagnostic `d` in `uri`: (title, kind,
+/// isPreferred, the first edit's new text).
+fn lint_actions(client: &mut Client, uri: &str, d: &Value) -> Vec<(String, String, bool, String)> {
+    let actions = client.request(
+        "textDocument/codeAction",
+        json!({"textDocument": {"uri": uri}, "range": d["range"],
+               "context": {"diagnostics": [d]}}),
+    );
+    (actions.as_array().into_iter().flatten())
+        .map(|a| {
+            let edits = a["edit"]["changes"][uri]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            (
+                a["title"].as_str().unwrap_or_default().to_string(),
+                a["kind"].as_str().unwrap_or_default().to_string(),
+                a["isPreferred"].as_bool().unwrap_or(false),
+                edits.first().map_or(String::new(), |e| {
+                    e["newText"].as_str().unwrap_or_default().to_string()
+                }),
+            )
+        })
+        .collect()
+}
+
+/// A lint at level warning is sent with severity 2 and its fix as the
+/// preferred quick fix, with "Allow …" beside it; one at level hint with
+/// severity 4 (not 3, which open goals use), and its fix as a
+/// `refactor.rewrite` (docs/proposals/lint.md §2.2).
+#[test]
+fn lints_are_warnings_or_hints_with_their_fixes() {
+    let dir = temp_dir("lints");
+    let write = |path: &str, text: &str| {
+        let file = dir.join(path);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    };
+    write(
+        "stitchwort.yaml",
+        "sources: [src]\nlint:\n  levels:\n    match-lambda: hint\n",
+    );
+    let text = "namespace Demo\n\n\
+                type Op = | Add | Multiply\n\n\
+                def evens (xs: List Nat): List Nat :=\n  \
+                xs.filterMap (x => match x with | 0 => Some 0 | _ => None)\n\n\
+                def costs (ops: List Op): List Nat :=\n  \
+                ops.map (op => match op with | Add => 1 | Multiply => 2)\n";
+    write("src/demo.sw", text);
+    let file = dir.join("src/demo.sw");
+    let uri = uri(&file);
+    let mut client = Client::start();
+    client.open(&uri, text);
+    let published = client.diagnostics(&uri, 1);
+    let found: Vec<(&str, i64)> = (published.iter())
+        .map(|d| (d["code"].as_str().unwrap(), d["severity"].as_i64().unwrap()))
+        .collect();
+    assert_eq!(
+        found,
+        [("L-MATCH-SOME", 2), ("L-MATCH-LAMBDA", 4)],
+        "{published:?}"
+    );
+    let some = lint_actions(&mut client, &uri, &published[0]);
+    assert_eq!(
+        some,
+        [
+            (
+                "Write `match some |`".to_string(),
+                "quickfix".to_string(),
+                true,
+                "match some | 0 => 0".to_string()
+            ),
+            (
+                "Allow `match-some` on `evens`".to_string(),
+                "quickfix".to_string(),
+                false,
+                "@[allow \"match-some\"]\n".to_string()
+            ),
+        ]
+    );
+    let lambda = lint_actions(&mut client, &uri, &published[1]);
+    assert_eq!(
+        lambda[0],
+        (
+            "Write `match |`".to_string(),
+            "refactor.rewrite".to_string(),
+            false,
+            "match | Add => 1 | Multiply => 2".to_string()
+        )
+    );
+    client.shutdown();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Closing the editor while the checker is loading a cold library (a
 /// project cache with none of its entries) returns at once, and leaves
 /// no temporary file in the cache.

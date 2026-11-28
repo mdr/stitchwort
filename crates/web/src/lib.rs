@@ -808,7 +808,7 @@ fn load_keeping(source: &str) -> (Session, Result<(), String>) {
             let (goals, diagnostics) = split_goals(diagnostics);
             let (warnings, errors): (Vec<_>, Vec<_>) = diagnostics
                 .into_iter()
-                .partition(|d| d.severity == Severity::Warning);
+                .partition(|d| matches!(d.severity, Severity::Warning | Severity::Hint));
             Err(format!(
                 r#"{{"ok":false,"errors":{}{}{}}}"#,
                 json_string(&rendered(&session, &errors)),

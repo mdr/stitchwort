@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-PROJECT-CONFIG] Error: `config-unknown-key/stitchwort.yaml`: unknown key `source`
@@ -9,5 +9,5 @@ expression: output
    │ ┬  
    │ ╰── here
    │ 
-   │ Note: the known keys are `sources`, `audit` and `check`
+   │ Note: the known keys are `sources`, `audit`, `check` and `lint`
 ───╯

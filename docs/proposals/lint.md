@@ -1,7 +1,8 @@
 # `stitchwort lint`: weaknesses spotted, fixes offered
 
-**Status:** proposed (SW-5064, from D3785). Written on 28 November 2026 from
-`main` at `ba4e4bec9`; nothing was built. Open: D3786, D3787 (§8). Claims
+**Status:** accepted (D3785, D3786, D3787, Matt, 28 Nov 2026); stage L0
+built (SW-5065, 28 Nov 2026), the rest to come. Written on 28 November 2026
+from `main` at `ba4e4bec9`. Claims
 about Stitchwort are read from the code at that commit; claims about LSP,
 VS Code and CodeMirror cite the source read while writing (§9).
 
@@ -560,7 +561,7 @@ as data); the median lane runs at about a third of its estimate.
 
 | Stage | Ticket | Model | Estimate | What |
 |---|---|---|---|---|
-| L0 | new | Opus | 90 min | The framework: a lint registry (name, code, default level, class, where it looks), `Severity::Hint` in `crates/syntax`, `lint:` in `stitchwort.yaml` (levels, exclude), `@[allow]` and `L-ALLOW-UNUSED`, levels applied at report time with the cache unchanged, `check`'s summary line, `stitchwort lint` (report only, exit status), the LSP's severity 4 and kinds; the three clause-lambda lints with their fixes; a cost measurement on one AoC day and one std namespace; guide and `docs/syntax.md` |
+| L0 | SW-5065, **done** | Opus | 90 min | The framework: a lint registry (name, code, default level, class, where it looks), `Severity::Hint` in `crates/syntax`, `lint:` in `stitchwort.yaml` (levels, exclude), `@[allow]` and `L-ALLOW-UNUSED`, levels applied at report time with the cache unchanged, `check`'s summary line, `stitchwort lint` (report only, exit status), the LSP's severity 4 and kinds; the three clause-lambda lints with their fixes; a cost measurement on one AoC day and one std namespace; guide and `docs/syntax.md` |
 | L1 | new | Opus | 75 min | `lint --fix`, `--fix=NAME`, `--dry-run`, `--json`: the trial per class, `Promise::Convertible` (the scratch convertibility theorem), rounds of refusal as in `sweep`, formatting of the touched declarations; the editor's trial command for the last two classes; a test per class that a fix keeps the promised hashes, and one that a fixed file formats the same with both formatters |
 | L2 | new | Sonnet | 40 min | The style `W-` codes of §6 become `L-` lints (renamed codes, tests and docs updated, std's hard-wired list as its level table); `W-MATCH-TOTAL`'s fix |
 | L3 | new | Sonnet | 60 min | Lints 4, 8, 9, 10 (`to-set`, `option-map`, `bool-compare`, `is-empty`), with fixes |

@@ -1007,6 +1007,17 @@ impl LiveProject {
         } else {
             (self.fatal.clone(), self.texts.keys().cloned().collect())
         };
+        // The project's lint levels, applied as `check` applies them.
+        let mut diagnostics = diagnostics;
+        if let Some(text) = &self.config
+            && let Ok(config) = crate::project::parse_config(
+                SourceMap::new().add("stitchwort.yaml", text.as_str()),
+                "stitchwort.yaml",
+                text,
+            )
+        {
+            config.lint.apply(&self.session.sources, &mut diagnostics);
+        }
         let root = format!("{}/", self.project);
         let library = !self.library_answered;
         let index = index_data_of(&self.session, &root, &diagnostics, library);

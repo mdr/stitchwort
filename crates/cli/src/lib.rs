@@ -14,4 +14,4 @@ pub mod search_log;
 pub mod search_render;
 pub mod theme;
 
-pub use stitchwort_driver::{counterexample, driver, nav, project, render, run};
+pub use stitchwort_driver::{counterexample, driver, lint, nav, project, render, run};

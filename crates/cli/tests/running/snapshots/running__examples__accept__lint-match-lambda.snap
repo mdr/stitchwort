@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/lint-match-lambda.sw:9:74 ]
+    │
+  9 │ ╭─▶ def fits (last target: Nat) (operators: List Op): Bool := operators.any (op =>
+    ┆ ┆   
+ 12 │ ├─▶     | Multiply => last * 2 <= target)
+    │ │                                           
+    │ ╰─────────────────────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/lint-match-lambda.sw:14:60 ]
+    │
+ 14 │ ╭─▶ def costs (operators: List Op): List Nat := operators.map (op =>
+    ┆ ┆   
+ 17 │ ├─▶     | Multiply => 2)
+    │ │                          
+    │ ╰────────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/lint-match-lambda.sw:19:47 ]
+    │
+ 19 │ ╭─▶ def sizes (xs: List Nat): List Nat := xs.map (x =>
+    ┆ ┆   
+ 22 │ ├─▶     | _ => 2)
+    │ │                   
+    │ ╰─────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`

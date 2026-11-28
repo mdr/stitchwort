@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/lint-own-constructors.sw:12:50 ]
+    │
+ 12 │ ╭─▶ def values (xs: List Nat): List Maybe := xs.map (x =>
+    ┆ ┆   
+ 15 │ ├─▶     | _ => None)
+    │ │                      
+    │ ╰────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ accept/lint-own-constructors.sw:17:54 ]
+    │
+ 17 │ ╭─▶ def verdicts (xs: List Nat): List Verdict := xs.map (x =>
+    ┆ ┆   
+ 20 │ ├─▶     | _ => False)
+    │ │                       
+    │ ╰─────────────────────── write `match | p => e`, without the parameter and `match … with`
+    │     
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`

@@ -291,6 +291,77 @@ A plain `match` still has to cover every case; the `some` and `matches` are what
 
 A case may carry a condition, `| Valid value if value > 5 => value`: it applies only when the condition holds, and when it doesn't, the cases below it are tried. [Chapter 3](03-data.md#conditions-on-cases) explains conditions on cases in every kind of `match`; they work the same in these three forms. In `match some` and `matches` a value no case accepts is dropped or false, as one no pattern matches is. In `matches`, a case with a condition and no `=>` is true when the condition holds. In a plain `match`, a case with a condition covers nothing, so there must still be a case without one for the same values.
 
+### Lints
+
+The compiler notices a lambda that could be written this way, and says so. These suggestions are *lints*: each has a name (`match-some`), a code (`L-MATCH-SOME`) and a fix that writes the shorter form for you, as the same program (nothing it computes changes). `stitchwort check` shows the ones at level *warning*; `stitchwort lint` shows every lint, *hints* too, and fails if a warning-level one fires, so a clean run can be asked for. In the editor, a lint's fix is a quick fix on the lambda.
+
+<!-- snippet: lint.sw -->
+```stitchwort
+type Reading = | Valid (value: Nat) | Garbled (text: Text) | Missing
+
+def valid (readings: List Reading): List Nat := readings.filterMap (reading =>
+  match reading with
+    | Valid value => Some value
+    | _ => None)
+
+@[allow "matches"]
+def score (readings: List Reading): List Nat := readings.map (reading =>
+  match reading with
+    | Valid value => value
+    | _ => 0)
+```
+
+<!-- output: lint lint.sw -->
+```text
+[L-MATCH-SOME] Warning: this lambda only matches on its parameter: write `match some |`
+   ╭─[ lint.sw:3:69 ]
+   │
+ 3 │ ╭─▶ def valid (readings: List Reading): List Nat := readings.filterMap (reading =>
+   ┆ ┆
+ 6 │ ├─▶     | _ => None)
+   │ │
+   │ ╰────────────────────── write `match some | p => e`, without the `Some`s and the last `_ => None`
+   │
+   │     Note: `match some | p => e` is the lambda `x => match x with | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+───╯
+try: write `match some |`
+[L-MATCH-LAMBDA] Warning: this lambda only matches on its parameter: write `match |`
+    ╭─[ lint.sw:9:63 ]
+    │
+  9 │ ╭─▶ def score (readings: List Reading): List Nat := readings.map (reading =>
+    ┆ ┆
+ 12 │ ├─▶     | _ => 0)
+    │ │
+    │ ╰─────────────────── write `match | p => e`, without the parameter and `match … with`
+    │
+    │     Note: `match | p => e` is the lambda `x => match x with | p => e`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match |`" does it
+────╯
+try: write `match |`
+[L-ALLOW-UNUSED] Hint: `matches` doesn't fire here, so this allows nothing
+   ╭─[ lint.sw:8:3 ]
+   │
+ 8 │ @[allow "matches"]
+   │   ───────┬───────
+   │          ╰───────── `matches` finds nothing in this declaration
+   │
+   │ Note: remove the attribute
+───╯
+checked lint.sw
+lints: 0 errors, 2 warnings, 1 hint
+```
+
+`@[allow "match-lambda"]` above a definition or theorem silences that lint there, for code that reads better the long way; one that silences nothing is itself a hint (`allow-unused`), as on `score`, so stale ones get cleaned up. A project changes a lint's level in `stitchwort.yaml`:
+
+```yaml
+lint:
+  levels:
+    match-lambda: hint    # error | warning | hint | off
+  exclude:
+    - src/Generated.sw    # files no lint reports on
+```
+
+The lints are listed in the reference (`docs/syntax.md`, "Lints").
+
 ## Functions as values
 
 Functions can be stored in lists and records, passed and returned like any other value:

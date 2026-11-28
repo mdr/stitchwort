@@ -56,6 +56,7 @@ mod library;
 #[cfg(test)]
 mod library_tests;
 mod lift;
+pub mod lint;
 mod literal_facts;
 mod local;
 mod logic;
@@ -3672,6 +3673,25 @@ impl Elaborator {
         recursive: bool,
     ) -> Vec<(usize, Diagnostic)> {
         let mut found = self.group_checked(members, recursive);
+        // Lints only for a declaration that checked: the errors come first.
+        let failed = found
+            .iter()
+            .any(|(_, d)| d.severity == stitchwort_syntax::Severity::Error);
+        for (index, decl, equations) in members.iter().filter(|_| !failed) {
+            let Decl::Signature { attrs, .. } = decl else {
+                continue;
+            };
+            let bodies: Vec<&Expr> = (equations.iter())
+                .flat_map(|eq| match eq {
+                    Decl::Equation { guard, rhs, .. } => {
+                        guard.iter().map(|g| &g.cond).chain(rhs).collect()
+                    }
+                    _ => Vec::new(),
+                })
+                .collect();
+            self.unit.module.item = Some(*index);
+            found.extend(self.lints(attrs, &bodies).into_iter().map(|d| (*index, d)));
+        }
         for (index, _, equations) in members {
             found.extend(
                 crate::proof_chain::warnings(equations)

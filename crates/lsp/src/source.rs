@@ -231,6 +231,7 @@ impl MemoryProject {
             sources: self.sources.clone(),
             allowed_axioms: None,
             open_goals: Default::default(),
+            lint: Default::default(),
         }
     }
 
@@ -285,6 +286,7 @@ impl Source for Memory {
                     sources: Vec::new(),
                     allowed_axioms: None,
                     open_goals: Default::default(),
+                    lint: Default::default(),
                 },
                 config_text: String::new(),
                 files: Arc::default(),

@@ -50,6 +50,11 @@ pub enum FixKind {
     AddArms,
     Replace,
     Style,
+    /// A lint's fix (`stitchwort_elab::lint`): the language server offers
+    /// it by the diagnostic's level.
+    Lint,
+    /// An `@[allow]` for a lint, on the declaration it fired in.
+    Allow,
 }
 
 /// Replace `range` with `new_text`.
@@ -105,6 +110,29 @@ pub fn fixes_for(
     import: Option<(&str, &str)>,
     replacement: Option<&str>,
 ) -> Vec<Fix> {
+    if let Some(lint) = stitchwort_elab::lint::by_code(code) {
+        let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
+        let rewrite = (lint.fix)
+            .zip(clause_lambda(text, code, from, to))
+            .map(|(title, edit)| Fix {
+                title: title.to_string(),
+                kind: FixKind::Lint,
+                applicability: Applicability::Certain,
+                edits: vec![edit],
+            });
+        // A choice to make, not a fix to apply unread: `check` doesn't
+        // print it.
+        let allow = (code != stitchwort_elab::lint::ALLOW_UNUSED)
+            .then(|| allow_lint(text, lint.name, at[0]))
+            .flatten()
+            .map(|(title, edit)| Fix {
+                title,
+                kind: FixKind::Allow,
+                applicability: Applicability::Check,
+                edits: vec![edit],
+            });
+        return rewrite.into_iter().chain(allow).collect();
+    }
     if let Some(title) = style_title(code) {
         let edits = style_edits(text, code, at);
         let applicability = if code == THEOREM_FORALL {
@@ -286,6 +314,119 @@ fn at_target(label: &str) -> Option<&str> {
 }
 
 /// The range between two byte offsets.
+/// The clause lambda for the lambda at `from..to` that a clause-lambda lint
+/// (`code`) reported: `x => match x with | p => Some e | _ => None` as
+/// `match some | p => e`, and likewise `matches |` and `match |`. The
+/// alternatives keep their text and layout. `None` if the text there isn't
+/// such a lambda (it has changed since).
+fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_elab::lint::{MATCH_LAMBDA, MATCH_SOME, MATCHES};
+    use stitchwort_syntax::ast::{Expr, MatchKind};
+    let written = text.get(from..to)?;
+    // Parsed where it is: the alternatives' layout is read by column.
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
+    let padded = format!("{pad}{written}");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", padded.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &padded).ok()?;
+    let Expr::Lam(_, body, _) = &expr else {
+        return None;
+    };
+    let Expr::Match {
+        alts,
+        kind: MatchKind::Match,
+        ..
+    } = &**body
+    else {
+        return None;
+    };
+    let at = |s: stitchwort_syntax::Span| padded.get(s.start as usize..s.end as usize);
+    let kept = match code {
+        MATCH_LAMBDA => &alts[..],
+        MATCH_SOME | MATCHES if alts.len() >= 2 => &alts[..alts.len() - 1],
+        _ => return None,
+    };
+    let first = kept.first()?;
+    let start = first.span.start as usize;
+    let mut out = String::from(match code {
+        MATCH_SOME => "match some",
+        MATCHES => "matches",
+        _ => "match",
+    });
+    // A space or a line break, as after `with`.
+    out.push_str(padded.get(padded[..start].trim_end().len()..start)?);
+    for (i, alt) in kept.iter().enumerate() {
+        let body = alt.body.as_ref()?;
+        let head = padded.get(alt.span.start as usize..body.span().start as usize)?;
+        if !head.starts_with('|') {
+            return None;
+        }
+        match (code, body) {
+            (MATCH_SOME, Expr::App(_, value)) => {
+                out.push_str(head);
+                out.push_str(at(value.span())?);
+            }
+            (MATCH_SOME, _) => return None,
+            (MATCHES, Expr::Var(n)) if n.text == "True" && alt.guard.is_none() => {
+                out.push_str(head.trim_end().strip_suffix("=>")?.trim_end());
+            }
+            _ => {
+                out.push_str(head);
+                out.push_str(at(body.span())?);
+            }
+        }
+        if let Some(next) = kept.get(i + 1) {
+            out.push_str(padded.get(alt.span.end as usize..next.span.start as usize)?);
+        }
+    }
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: out,
+    })
+}
+
+/// The fix "Allow `lint` on `name`" for a lint reported on line `line`
+/// (from 0): an `@[allow "lint"]` line above the top-level declaration the
+/// line is in, and its title. `None` in a test, which takes no attributes,
+/// or where no declaration starts above the line.
+pub fn allow_lint(text: &str, lint: &str, line: u32) -> Option<(String, Edit)> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut at = (line as usize).min(lines.len().checked_sub(1)?);
+    // A declaration starts in the first column; its other lines are
+    // indented.
+    let starts =
+        |l: &str| !l.is_empty() && !l.starts_with(char::is_whitespace) && !l.starts_with("--");
+    while !starts(lines[at]) {
+        at = at.checked_sub(1)?;
+    }
+    let first = lines[at];
+    let words: Vec<&str> = first.split_whitespace().collect();
+    let keyword = words.iter().position(|w| matches!(*w, "def" | "theorem"))?;
+    if words[..keyword]
+        .iter()
+        .any(|w| !matches!(*w, "export" | "opaque") && !w.starts_with("@["))
+    {
+        return None;
+    }
+    let name: String = words
+        .get(keyword + 1)?
+        .chars()
+        .take_while(|c| !matches!(c, '(' | ':' | '['))
+        .collect();
+    // Above the attributes it already has.
+    while at > 0 && lines[at - 1].starts_with("@[") {
+        at -= 1;
+    }
+    Some((
+        format!("Allow `{lint}` on `{name}`"),
+        Edit {
+            range: [at as u32, 0, at as u32, 0],
+            new_text: format!("@[allow \"{lint}\"]\n"),
+        },
+    ))
+}
+
 fn span(text: &str, from: usize, to: usize) -> Range {
     let (l1, c1) = position_at(text, from);
     let (l2, c2) = position_at(text, to);
