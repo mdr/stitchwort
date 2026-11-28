@@ -333,7 +333,7 @@ fn a_core_with_a_kept_warning_gives_it_from_its_entry() {
     );
     let (fresh, _) = start(&other, None, false, false, None);
     assert!(
-        fresh.warnings.contains("W-PROOF-CHAIN"),
+        fresh.warnings.contains("L-PROOF-CHAIN"),
         "the core keeps a chain warning: {}",
         fresh.warnings
     );
@@ -343,7 +343,7 @@ fn a_core_with_a_kept_warning_gives_it_from_its_entry() {
     let (warm, stats) = start(&other, Some(&dir), false, false, None);
     assert_eq!((stats.core_hits, stats.core_misses), (1, 0));
     assert_same(&fresh, &warm);
-    assert!(warm.warnings.contains("W-PROOF-CHAIN"), "replayed with it");
+    assert!(warm.warnings.contains("L-PROOF-CHAIN"), "replayed with it");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -399,7 +399,7 @@ fn a_core_entry_with_a_wrong_list_length_run_body_is_refused() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A core with a badly-styled theorem (`W-THEOREM-FORALL`): its warning is
+/// A core with a badly-styled theorem (`L-THEOREM-BINDERS`): its warning is
 /// in the library's warning report, a core that gives one is never
 /// cached (so the sweep that finds it always runs on a miss), and a core
 /// that is clean replays from its entry with no sweep warning to give.
@@ -430,15 +430,15 @@ fn the_cores_statement_style_warnings_are_reported_and_are_not_cached() {
         };
     let (_, report, _) = codes(&styled, None);
     assert_eq!(
-        report.iter().filter(|c| **c == "W-THEOREM-FORALL").count(),
+        report.iter().filter(|c| **c == "L-THEOREM-BINDERS").count(),
         1,
         "{report:?}"
     );
     for _ in 0..2 {
         let (kept, report, stats) = codes(&styled, Some(&dir));
-        assert_eq!(kept, ["W-THEOREM-FORALL"]);
+        assert_eq!(kept, ["L-THEOREM-BINDERS"]);
         assert_eq!(
-            report.iter().filter(|c| **c == "W-THEOREM-FORALL").count(),
+            report.iter().filter(|c| **c == "L-THEOREM-BINDERS").count(),
             1,
             "{report:?}"
         );

@@ -1,9 +1,9 @@
--- expect-warning: W-REWRITE-THEN-COMPUTING
--- expect-warning: W-REWRITE-THEN-REWRITE
+-- expect-warning: L-REWRITE-THEN-COMPUTING
+-- expect-warning: L-REWRITE-JOIN
 -- A goal `rewrite` that ends `then byComputing` warns
--- (W-REWRITE-THEN-COMPUTING): without `then`, `rewrite p` closes the goal by
+-- (L-REWRITE-THEN-COMPUTING): without `then`, `rewrite p` closes the goal by
 -- computing already. `rewrite a then rewrite b` warns too
--- (W-REWRITE-THEN-REWRITE): it is `rewrite a, b`. Both have a quick fix. A
+-- (L-REWRITE-JOIN): it is `rewrite a, b`. Both have a quick fix. A
 -- `rewrite … at h`, a `then` with some other proof, and a bracketed second
 -- `rewrite` don't warn; nor does a `rewrite` that ends at a comma, where the
 -- `then byComputing` keeps the comma from starting another rule.

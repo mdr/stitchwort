@@ -63,7 +63,7 @@ pub(crate) struct Attempt {
     /// The rules of `rewrite repeatedly` calls (by the rule's span) that
     /// have applied in the declaration being checked: a call checked again
     /// (once per case of `cases then`) warns that a rule never applied
-    /// (`W-REWRITE-REPEATEDLY-UNUSED`) only if it applied in none.
+    /// (`L-REWRITE-UNUSED`) only if it applied in none.
     pub(crate) fired_rules: RefCell<Vec<Span>>,
     /// Errors from the other bad branches of a case whose first bad branch's
     /// error is the one returned. Where only a shared reference to the

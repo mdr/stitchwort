@@ -2791,7 +2791,7 @@ impl Elaborator {
             Decl::Test { name, expr, span } => {
                 let result = self.test(name, expr, *span);
                 if result.is_ok() {
-                    let lints = self.lints(&[], &[expr]);
+                    let lints = self.lints(&[expr]);
                     diagnostics.extend(lints.into_iter().map(|d| (item.position, d)));
                 }
                 result

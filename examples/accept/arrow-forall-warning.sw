@@ -1,5 +1,5 @@
--- expect-warning: W-ARROW-FORALL
--- A statement written `(x: T) -> P` warns (W-ARROW-FORALL, D3462): `∀ (x: T)
+-- expect-warning: L-FORALL-ARROW
+-- A statement written `(x: T) -> P` warns (L-FORALL-ARROW, D3462): `∀ (x: T)
 -- => P` is how a statement about every `x` is written, and `->` is for a
 -- function type. The editor's quick fix "Write ∀ instead of ->" makes the
 -- edit. An arrow whose variable nothing uses, `(n: Nat) -> True`, an

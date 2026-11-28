@@ -104,7 +104,7 @@ pub(crate) const PATH_CAP: usize = 64;
 const STEP_CAP: usize = 1000;
 
 /// A bracket lemma that fits no call or leaf in the walk.
-pub(crate) const UNUSED_ITEM: &str = "W-WALK-UNUSED-ITEM";
+pub(crate) const UNUSED_ITEM: &str = "L-WALK-UNUSED";
 
 /// What the walks checked so far have recorded: one [`CallInfo`] per check
 /// of a written walk, and the places it went on from.

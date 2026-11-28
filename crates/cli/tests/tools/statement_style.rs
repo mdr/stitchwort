@@ -1,5 +1,5 @@
-//! `W-THEOREM-FORALL` (docs/proposals/theorem-binders.md §6, D3470) and
-//! `W-ARROW-FORALL` (docs/proposals/forall-style-enforcement.md, D3462): how
+//! `L-THEOREM-BINDERS` (docs/proposals/theorem-binders.md §6, D3470) and
+//! `L-FORALL-ARROW` (docs/proposals/forall-style-enforcement.md, D3462): how
 //! a statement is written.
 
 use stitchwort_cli::driver::Session;
@@ -18,7 +18,7 @@ fn a_theorem_that_starts_with_forall_warns() {
     let codes = warned(
         "theorem addZero: ∀ (n: Nat) => n + 0 = n\n  | Zero => byComputing\n  | Succ k => byComputing\n",
     );
-    assert_eq!(codes, ["W-THEOREM-FORALL"]);
+    assert_eq!(codes, ["L-THEOREM-BINDERS"]);
 }
 
 #[test]
@@ -34,7 +34,7 @@ fn a_forall_after_a_premise_or_a_header_forall_does_not() {
 #[test]
 fn a_named_arrow_over_a_proposition_warns() {
     let codes = warned("theorem addZero: (n: Nat) -> n + 0 = n := n => byComputing\n");
-    assert_eq!(codes, ["W-ARROW-FORALL"]);
+    assert_eq!(codes, ["L-FORALL-ARROW"]);
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn a_file_that_does_not_parse_has_no_arrow_forall_warning() {
         .load("test.sw", "theorem bad (n: Nat): n = n := (byComputing\n")
         .expect_err("the file doesn't parse");
     assert!(
-        diagnostics.iter().all(|d| d.code != "W-ARROW-FORALL"),
+        diagnostics.iter().all(|d| d.code != "L-FORALL-ARROW"),
         "{diagnostics:#?}"
     );
 }

@@ -3,7 +3,7 @@ source: crates/cli/tests/running/examples.rs
 assertion_line: 700
 expression: output
 ---
-[W-ARROW-FORALL] Warning: this statement is written as a function type: `∀` is for a statement
+[L-FORALL-ARROW] Warning: this statement is written as a function type: `∀` is for a statement
    ╭─[ reject/cases-binders-open.sw:9:31 ]
    │
  9 │ theorem badAfter: (a: Bool) → (b: Bool) → (a ∧ b) = a := cases
@@ -13,7 +13,7 @@ expression: output
    │ Note: a statement quantified over a variable is `∀ (x: T) => P`; `(x: T) -> V` is for a function type whose result is a type, and `A -> B` for an implication whose hypothesis is unnamed. The quick fix "Write ∀ instead of ->" does it
 ───╯
 try: write ∀ instead of ->
-[W-ARROW-FORALL] Warning: this statement is written as a function type: `∀` is for a statement
+[L-FORALL-ARROW] Warning: this statement is written as a function type: `∀` is for a statement
    ╭─[ reject/cases-binders-open.sw:9:19 ]
    │
  9 │ theorem badAfter: (a: Bool) → (b: Bool) → (a ∧ b) = a := cases
@@ -45,7 +45,7 @@ try: write ∀ instead of ->
    │           left:  False
    │           right: True
 ───╯
-[W-ARROW-FORALL] Warning: this statement is written as a function type: `∀` is for a statement
+[L-FORALL-ARROW] Warning: this statement is written as a function type: `∀` is for a statement
     ╭─[ reject/cases-binders-open.sw:11:21 ]
     │
  11 │ theorem badUnnamed: (n: Nat) → (n = 3) → n = 4 := cases

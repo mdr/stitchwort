@@ -2125,7 +2125,7 @@ impl Main {
                             }),
                         );
                     }
-                } else if !matches!(fix.kind, FixKind::Style | FixKind::Allow) {
+                } else if !matches!(fix.kind, FixKind::Allow) {
                     action["isPreferred"] = (actions.is_empty()).into();
                 }
                 if fix.kind == FixKind::AddArms {
@@ -5329,7 +5329,9 @@ fn diagnostic(
         message,
         related_information: (!related.is_empty()).then_some(related),
         // An arm that can't be chosen is shown faded, as unused code is.
-        tags: (d.code == "W-UNREACHABLE").then(|| vec![lsp_types::DiagnosticTag::UNNECESSARY]),
+        tags: (d.code == "W-UNREACHABLE"
+            || stitchwort_elab::lint::by_code(d.code).is_some_and(|l| l.unnecessary()))
+        .then(|| vec![lsp_types::DiagnosticTag::UNNECESSARY]),
         data: match (&d.import, &d.missing, d.replacement.as_deref()) {
             (Some(i), _, _) => {
                 Some(serde_json::json!({ "import": { "path": i.path, "item": i.item } }))

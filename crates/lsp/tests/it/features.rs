@@ -241,7 +241,7 @@ fn a_theorem_that_starts_with_forall_gets_a_quick_fix_that_moves_its_variables()
         let d = s
             .diagnostics
             .iter()
-            .find(|d| d["code"] == "W-THEOREM-FORALL")
+            .find(|d| d["code"] == "L-THEOREM-BINDERS")
             .unwrap_or_else(|| panic!("{:?}", s.diagnostics))
             .clone();
         let actions = s.request(
@@ -269,7 +269,7 @@ fn a_statement_written_with_an_arrow_gets_a_quick_fix_that_writes_forall() {
         let d = s
             .diagnostics
             .iter()
-            .find(|d| d["code"] == "W-ARROW-FORALL")
+            .find(|d| d["code"] == "L-FORALL-ARROW")
             .unwrap_or_else(|| panic!("{:?}", s.diagnostics))
             .clone();
         let actions = s.request(

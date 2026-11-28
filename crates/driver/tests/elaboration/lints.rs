@@ -129,6 +129,19 @@ fn an_allow_that_allows_nothing_is_a_hint() {
     assert_eq!(found, [("L-ALLOW-UNUSED", Severity::Hint)]);
 }
 
+#[test]
+fn a_style_warning_that_became_a_lint_has_its_level_and_its_allow() {
+    let text = "import Std (Eq)\n\
+        theorem a ∀ (p q r s: Nat) (pq: p = q) (qr: q = r) (rs: r = s): p = s := Eq.trans pq (Eq.trans qr rs)\n\
+        @[allow \"proof-chain\"]\n\
+        theorem b ∀ (p q r s: Nat) (pq: p = q) (qr: q = r) (rs: r = s): p = s := Eq.trans pq (Eq.trans qr rs)\n";
+    let session = checked("chain.sw", text);
+    let found: Vec<(&str, Severity)> = (lints(&session).iter())
+        .map(|d| (d.code, d.severity))
+        .collect();
+    assert_eq!(found, [("L-PROOF-CHAIN", Severity::Hint)]);
+}
+
 fn project(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../examples/projects/{name}"))
 }
