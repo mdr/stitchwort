@@ -23473,12 +23473,12 @@
     {
       "id": 5046,
       "title": "D3782: teach auto (take_apart), arithmetic's fact reader (omega.rs) and walk leaf facts (walk/leaf.rs conjunct_facts, also its 4-deep limit) Prop-record fields through one shared helper in facts.rs (docs/proposals/many-conclusions.md §2)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "",
+      "body": "Progress (Opus lane, 28 Nov): facts::record_field_proofs / record_field_types (accessor applications R.f [params] h; records of proofs never have eta) used by auto's take_apart, omega's Reader::read (scope and listed facts) and walk's conjunct_facts (now 8 deep, ≤16 parts a hypothesis, no function-typed parts). examples/accept/record-of-proofs-facts.sw: 8 theorems failing before (E-AUTO-STUCK x2, E-ARITHMETIC x4, E-CASES, E-WALK), all check after. Hashes: Float.Theory.roundsToExact, roundsToMono and their %match helpers move (arithmetic reads their RoundsTo record now). Commit c1f16ab47.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
