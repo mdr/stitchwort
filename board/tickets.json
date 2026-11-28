@@ -1,5 +1,5 @@
 {
-  "next": 5057,
+  "next": 5058,
   "tickets": [
     {
       "id": 47,
@@ -23621,12 +23621,29 @@
     {
       "id": 5056,
       "title": "Std additions from AoC 2018 day 1: Stream.takeSuccLast, cycleTakeWithin, cycle whole-pass fold (+ sum corollaries), List.scanLeftLast, Int.absNonneg, Int mul-cancel in <, Int x < (x / d + 1) * d, Int.absMul + Int.absLe; D3783 Set.insertNew: Option (Set k)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Matt, 28 Nov (pasted spec). D3783 yes ('start work on these without starting other general lane work'): Set.insertNew returns Option (Set k), None when the key was there. Restated per orchestrator: 6 on Int with 0 < m; 7 for any Int, 0 < d; 8 as absMul + absLe.\n\nProgress: std lemmas added (Stream.takeSuccLast/takeAdd/cycleTakeWithin/cycleTakeLength/cycleTakeLap/cycleFoldLap/cycleFoldPass/cycleSumPass/cycleSumPasses, List.scanLeftLast, Int.absNonneg/absNatAbs/absMul/absLe/ltOfMulLtMul/ltDivSuccMul, Set.insertNew + insertNewNone/Some/OfAbsent), guide + syntax.md lines; prelude hash snapshot moved. Checked: each touched std file, std tests, pinned_hashes, guide test.",
+      "body": "Matt, 28 Nov (pasted spec). D3783 yes ('start work on these without starting other general lane work'): Set.insertNew returns Option (Set k), None when the key was there. Restated per orchestrator: 6 on Int with 0 < m; 7 for any Int, 0 < d; 8 as absMul + absLe.\n\nProgress: std lemmas added (Stream.takeSuccLast/takeAdd/cycleTakeWithin/cycleTakeLength/cycleTakeLap/cycleFoldLap/cycleFoldPass/cycleSumPass/cycleSumPasses, List.scanLeftLast, Int.absNonneg/absNatAbs/absMul/absLe/ltOfMulLtMul/ltDivSuccMul, Set.insertNew + insertNewNone/Some/OfAbsent), guide + syntax.md lines; prelude hash snapshot moved. Checked: each touched std file, std tests, pinned_hashes, guide test.\n\nDone (Sonnet): statements checked by orchestrator. Verifier: hashes+pins+guide 20/20; std Set 25, Stream 30, Int 15 passed. Model result: sonnet, worked, 8 min (est. 35).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": [
+        "ba5397a0a",
+        "ed1b2ce1f",
+        "dbad78278"
+      ]
+    },
+    {
+      "id": 5057,
+      "title": "Option.noneEqSome (or similar): close a None = Some x goal/hypothesis directly; proofs flip Option.noneNotSome today (SW-5056 finding)",
+      "status": "backlog",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
