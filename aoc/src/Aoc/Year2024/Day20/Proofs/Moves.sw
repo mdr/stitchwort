@@ -30,11 +30,9 @@ theorem stepBack ∀ (position: Position) (direction: Direction) (next: Position
     | { row, column }, Right => rewrite <- Option.someInjective stepped
     | { row, column }, Up =>
       match row with
-        | Zero => (Option.noneNotSome next stepped).impossible
         | Succ above => rewrite <- Option.someInjective stepped
     | { row, column }, Left =>
       match column with
-        | Zero => (Option.noneNotSome next stepped).impossible
         | Succ before => rewrite <- Option.someInjective stepped
 
 --| A move is a step onto track.
