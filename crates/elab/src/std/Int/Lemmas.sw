@@ -297,6 +297,55 @@ theorem Int.modNatPeriodic ∀ (size laps: Nat) (start: Int) (seconds: Nat) (vel
         = start + velocity * seconds.toInt + size.toInt * (laps.toInt * velocity)) then
     Int.modNatAddMulInt (start + velocity * seconds.toInt) size (laps.toInt * velocity)
 
+-- Absolute values and floor division
+
+--| `|x|` is never negative.
+theorem Int.absNonneg ∀ (x: Int): 0 ≤ x.abs := match x with | OfNat _ | NegSucc _ => arithmetic
+
+--| `|x|` is the size of `x`, as an `Int`.
+theorem Int.absNatAbs ∀ (x: Int): x.abs = x.natAbs.toInt := match x with | OfNat _ | NegSucc _ => byComputing
+
+--| The absolute value of a product is the product of the absolute values.
+theorem Int.absMul ∀ (a b: Int): (a * b).abs = a.abs * b.abs := calc (a * b).abs
+  _ = (a * b).natAbs.toInt := Int.absNatAbs (a * b)
+  _ = (a.natAbs * b.natAbs).toInt := rewrite Int.natAbsMul a b
+  _ = a.natAbs.toInt * b.natAbs.toInt := Int.toIntMul a.natAbs b.natAbs
+  _ = a.abs * b.abs := rewrite Int.absNatAbs a, Int.absNatAbs b
+
+--| `x` lies between `-s` and `s` exactly when `|x|` is at most `s`.
+theorem Int.absLe ∀ (x s: Int): (0 - s ≤ x ∧ x ≤ s) ↔ x.abs ≤ s := match x with
+  | OfNat _ | NegSucc _ => { forward = both => arithmetic, backward = within => (arithmetic, arithmetic) }
+
+--| A positive factor on both sides of a `<` can be cancelled.
+theorem Int.ltOfMulLtMul ∀ (a b m: Int) (positive: 0 < m) (fewer: a * m < b * m): a < b :=
+  if lt: a < b then lt
+  else
+    let diff: 0 ≤ (a - b) * m := Int.mulNonneg (a - b) m arithmetic arithmetic
+    let expand: (a - b) * m = a * m - b * m := algebra
+    arithmetic [diff, expand]
+
+--| A positive divisor's quotient plus one is more than enough steps to pass the dividend: `x` is less than
+--| `(x / d + 1) * d`. From `d * (x / d) + x % d = x` and the remainder being less than `d`.
+theorem Int.ltDivSuccMul ∀ (x d: Int) (positive: 0 < d): x < (x / d + 1) * d :=
+  let split: d * (x / d) + x % d = x := Int.divAddMod x d
+  let small: x % d < d.natAbs.toInt := Int.modLtAbs x d
+  let expand: (x / d + 1) * d = d * (x / d) + d := algebra
+  arithmetic [split, small, expand]
+
+--| From `-s ≤ q * k ≤ s` to `q * |k| ≤ s`, for a count `q`: the two sides together say `|q * k| ≤ s` ([`Int.absLe`]),
+--| and `|q * k|` is `q * |k|` ([`Int.absMul`]).
+theorem Int.absLeCountExample ∀ (k s: Int) (q: Nat)
+    (above: 0 - s ≤ q.toInt * k)
+    (below: q.toInt * k ≤ s):
+    q.toInt * k.abs ≤ s :=
+  let same: (q.toInt * k).abs = q.toInt * k.abs := rewrite Int.absMul q.toInt k
+  rewrite same.flipped then (Int.absLe (q.toInt * k) s).forward (above, below)
+
+test "Int.absNonneg, Int.absMul" := (-3: Int).abs == 3 ∧ (-3 * 4: Int).abs == (-3: Int).abs * (4: Int).abs
+test "Int.absLe" := (0 - 5 ≤ (-4: Int) ∧ (-4: Int) ≤ 5) == ((-4: Int).abs ≤ 5)
+test "Int.ltOfMulLtMul" := (-2: Int) * 3 < 1 * 3 ∧ (-2: Int) < 1
+test "Int.ltDivSuccMul" := (-7: Int) < (-7 / 3 + 1) * 3 ∧ (8: Int) < (8 / 3 + 1) * 3
+
 test "Int.toNatCheckedSome, Int.toNatCheckedNone" := (5: Int).toNatChecked == Some 5 ∧ (-5: Int).toNatChecked == None
 test "Int.natAbsSign" := (-7: Int).natAbs.toInt == (-7: Int).sign * -7 ∧ (4: Int).natAbs.toInt == (4: Int).sign * 4
 test "Int.mulNonnegSucc" := 0 ≤ (-4: Int) * (-4 + 1) ∧ 0 ≤ (3: Int) * (3 + 1)

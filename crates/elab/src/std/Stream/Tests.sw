@@ -36,6 +36,21 @@ test "Stream head and tail loop: firstWhere" :=
 -- 20,000 tails: quadratic, this would take minutes; linear, well under a second.
 test "Stream head and tail loop: sum" := Stream.Tests.sumFirst (Stream.iterate (+ 1) 0) 20000 0 == 199990000
 
+test "Stream.takeSuccLast, takeAdd" :=
+  (Stream.iterate (* 2) 1).take 5 == (Stream.iterate (* 2) 1).take 4 ++ [(Stream.iterate (* 2) 1).at 4]
+    ∧ (Stream.iterate (+ 1) 0).take 5 == (Stream.iterate (+ 1) 0).take 2 ++ ((Stream.iterate (+ 1) 0).drop 2).take 3
+
+test "Stream.cycleTakeWithin, cycleTakeLength" :=
+  (Stream.cycle [1, 2, 3]).take 2 == [1, 2] ∧ (Stream.cycle [1, 2, 3]).take 3 == [1, 2, 3]
+
+test "Stream.cycleFoldLap, cycleFoldPass" :=
+  (Stream.cycle [1, 2, 3]).fold 5 0 (+) == (Stream.cycle [1, 2, 3]).fold 2 6 (+)
+    ∧ (Stream.cycle [1, 2, 3]).fold (2 + 3) 0 (+) == (Stream.cycle [1, 2, 3]).fold 2 6 (+)
+
+test "Stream.cycleSumPass, cycleSumPasses" :=
+  List.sum ((Stream.cycle ([4, -1, 2]: NonEmptyList Int)).take 7) == 2 * 5 + 4
+    ∧ List.sum ((Stream.cycle ([4, -1, 2]: NonEmptyList Int)).take 5) == 5 + 3
+
 test "Stream.zipWith" :=
   (Stream.iterate (+ 1) 0).zipWith (Stream.iterate (* 2) 1) (+)
     |> (z => z.take 4 == [1, 3, 6, 11] ∧ z.tail.tail.head == 6)
