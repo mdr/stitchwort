@@ -23255,7 +23255,7 @@
     {
       "id": 5032,
       "title": "worktree:new blocks on a release build that is a full compile whenever crates/core or elab changed since kache last saw them (12:14, 28 Nov: several minutes at load 60-97); make the worktree first and let the lane's first build fill it, or build in the background",
-      "status": "backlog",
+      "status": "doing",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
