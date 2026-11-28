@@ -103,14 +103,19 @@ test('without an answer from the server the text is read', async () => {
   assert.ok(Date.now() - started < 2000);
 });
 
-test('namespaces are grouped to cover the project without overlap', () => {
-  const found = run.groupNamespaces([
-    'Aoc.Year2020.Day01', 'Aoc.Year2020.Day01.Proofs', 'Aoc.Year2020.Day02.Proofs.Deep',
-    'Aoc.Common', 'Aoc.Common.Tests', 'Aoc.Common.Proofs', 'Solo',
+test('a test is found by file and name, or by name alone without a file', () => {
+  const a = {};
+  const b = {};
+  const c = {};
+  const find = run.testIndex([
+    { item: a, file: '/p/A.sw', name: 't' },
+    { item: b, file: '/p/B.sw', name: 't' },
+    { item: c, file: '/p/B.sw', name: 'u' },
   ]);
-  assert.deepStrictEqual(found, ['Aoc.Common', 'Aoc.Year2020.Day01', 'Aoc.Year2020.Day02', 'Solo']);
-  assert.ok(run.inGroup('Aoc.Common.Tests', 'Aoc.Common'));
-  assert.ok(!run.inGroup('Aoc.Commonly', 'Aoc.Common'));
+  assert.strictEqual(find('/p/B.sw', 't'), b);
+  assert.strictEqual(find('/p/B.sw', 'u'), c);
+  assert.strictEqual(find('/p/A.sw', 'u'), undefined);
+  assert.strictEqual(find(undefined, 't'), a);
 });
 
 test('the pool runs a few at a time, reports each as it finishes, and stops starting on cancel', async () => {

@@ -23733,12 +23733,12 @@
     {
       "id": 5063,
       "title": "VS Code: run a whole project as one stitchwort test, not one job per day three at a time (75 processes × 0.21 s ≈ 6.3 s cached vs 1.1-1.4 s for one CLI run); keep separate jobs only for picked files or days",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "Matt, 28 Nov: 'yes, proceed'. Measured: whole aoc cached 1.1-1.4 s CLI; one day 0.21 s; groupNamespaces depth 3 makes ~75 jobs, PARALLEL_RUNS=3.",
+      "body": "Matt, 28 Nov: 'yes, proceed'. Measured: whole aoc cached 1.1-1.4 s CLI; one day 0.21 s; groupNamespaces depth 3 makes ~75 jobs, PARALLEL_RUNS=3.\n\nWhole-project run is one CLI job; testIndex map replaces covered.find; groupNamespaces/inGroup removed. Cached aoc: 1.10-1.13 s x3. test:vscode 41 pass.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
