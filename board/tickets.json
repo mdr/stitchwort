@@ -1,5 +1,5 @@
 {
-  "next": 5053,
+  "next": 5056,
   "tickets": [
     {
       "id": 47,
@@ -23569,6 +23569,45 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5053,
+      "title": "stitchwort fmt wraps a long type … Prop = { header mid-type ((owed: Option / Nat)), where a def header breaks between parameters; SoundParts in Doc/Joins.sw shows it; keep both formatters in sync (SW-5048 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5054,
+      "title": "A proof whose goal is a Prop record can't match on a parameter to unfold it (W-MATCH-NOT-FOUND); heldTouches' proof had to repeat the match per field (SW-5048 finding)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5055,
+      "title": "D3782: Doc.Proofs.AgreesParts to records: four arms of 6-10 parts, tuple-matched at ~26 sites in Doc/Places.sw (SW-5048 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
       "body": "",
       "created": "2026-11-28",
       "updated": "2026-11-28",
