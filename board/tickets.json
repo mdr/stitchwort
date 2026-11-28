@@ -1,5 +1,5 @@
 {
-  "next": 5040,
+  "next": 5041,
   "tickets": [
     {
       "id": 47,
@@ -23367,6 +23367,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt, 28 Nov (pasted spec, 'WDYT?'). Paper lane; the spelling is Matt's (user-visible syntax). About 2,390 uses (D2303: migration cost doesn't count).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5040,
+      "title": "An unnamed inner match on a variable the outer match bound doesn't find an impossible case from a hypothesis the outer match refined (E-NONEXHAUSTIVE), while a named one, a let before it, or a parameter hypothesis does",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "Matt, 28 Nov (pasted spec with reproducer Rep.unnamed/named/direct, checked on 1e073a845). Seen in his AoC 2018 day 1 Proofs/Parse.sw eachLineGaveChanges.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
