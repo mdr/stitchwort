@@ -1245,6 +1245,8 @@ tasks:
           tell application "System Events"
             tell process "Code"
               perform action "AXRaise" of (first window whose name contains needle)
+              -- Keystrokes go to whatever is in front: never type unless it's VS Code.
+              if not frontmost then return "NOT_FRONT"
             end tell
             keystroke "p" using {command down, shift down}
             delay 0.5
@@ -1263,6 +1265,10 @@ tasks:
             ;;
           NO_WINDOW)
             echo "no VS Code window title contains '$window'; nothing reloaded" >&2
+            exit 1
+            ;;
+          NOT_FRONT)
+            echo "VS Code didn't come to the front; nothing typed, nothing reloaded" >&2
             exit 1
             ;;
           RELOADED) ;;
