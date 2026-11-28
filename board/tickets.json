@@ -23945,7 +23945,7 @@
     {
       "id": 5078,
       "title": "std warning pins fail on main: W-UNREACHABLE in Args/Args.sw, Ord/Ord.sw, Set/Spec.sw and a rewrite-then-computing in Ord/Ord.sw (pinned 0); find the commit that introduced each and fix the code or the warning",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
