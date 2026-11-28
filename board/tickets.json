@@ -23668,15 +23668,19 @@
     {
       "id": 5059,
       "title": "D3784: task vscode:reload WINDOW=… (reload one named VS Code window by osascript keystrokes; refuse without WINDOW or with no match; verify by ps, never signal) and vscode:install RELOAD=1",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "Requested by Matt's AoC 2018 session; D3784 yes (Matt, 28 Nov). Run only by sessions running as Matt; the AoC session tests it.",
+      "body": "Requested by Matt's AoC 2018 session; D3784 yes (Matt, 28 Nov). Run only by sessions running as Matt; the AoC session tests it.\n\nDone (DeepSeek): refusal tested; orchestrator added a frontmost guard (6cf48b81d). Real reload untested: run by Matt's AoC session as Matt. Model result: deepseek, worked, ~5 min (est. 10).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "1d25e6859",
+        "6cf48b81d",
+        "20c24c239"
+      ]
     }
   ]
 }
