@@ -1,5 +1,5 @@
 {
-  "next": 5065,
+  "next": 5072,
   "tickets": [
     {
       "id": 47,
@@ -23755,7 +23755,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 28 Nov: wants stitchwort lint to spot coding weaknesses, autofix when enabled, hints with offers to fix in VS Code and the playground; first one 'match some'; some lints warnings, some informational. D3785 yes.\n\nProgress (Opus): docs/proposals/lint.md written (ae72ff5d9). Recommends lints as a layer on the checker, warning (Problems, check) and hint (LSP severity 4, editor only) levels, fixes in four safety classes checked by the rename trial, L- codes with lint: config and @[allow]; ten first lints; stages L0-L6. Open: D3786 (where lints show), D3787 (L- names, style W- become lints).\n\nNote docs/proposals/lint.md; D3786, D3787 to Matt; stages L0-L6. Model result: opus, worked, 9 min (est. 30).\n\nD3786 yes (Matt, 28 Nov): lints run in the checker; warnings in check and Problems, hints only in editor, playground and lint; check's exit status unchanged.",
+      "body": "Matt, 28 Nov: wants stitchwort lint to spot coding weaknesses, autofix when enabled, hints with offers to fix in VS Code and the playground; first one 'match some'; some lints warnings, some informational. D3785 yes.\n\nProgress (Opus): docs/proposals/lint.md written (ae72ff5d9). Recommends lints as a layer on the checker, warning (Problems, check) and hint (LSP severity 4, editor only) levels, fixes in four safety classes checked by the rename trial, L- codes with lint: config and @[allow]; ten first lints; stages L0-L6. Open: D3786 (where lints show), D3787 (L- names, style W- become lints).\n\nNote docs/proposals/lint.md; D3786, D3787 to Matt; stages L0-L6. Model result: opus, worked, 9 min (est. 30).\n\nD3786 yes (Matt, 28 Nov): lints run in the checker; warnings in check and Problems, hints only in editor, playground and lint; check's exit status unchanged.\n\nD3787 yes (Matt, 28 Nov): L- codes with kebab-case names; the twelve style W- warnings become L- lints; meaning warnings stay W-. 'proceed': L0 started.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": [
@@ -23763,6 +23763,97 @@
         "635f4c630",
         "22139378a"
       ]
+    },
+    {
+      "id": 5065,
+      "title": "Lint L0 (docs/proposals/lint.md §7): lint framework (registry, Severity::Hint, lint: in stitchwort.yaml, @[allow], levels at report time, check summary, stitchwort lint report-only, LSP severity 4) plus match-some, match-lambda, matches with editor quick fixes",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3785, D3786, D3787 yes (Matt, 28 Nov).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5066,
+      "title": "Lint L1: lint --fix, --fix=NAME, --dry-run, --json; trial per fix class, Promise::Convertible; formatters agree on fixed files (after SW-5065)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5067,
+      "title": "Lint L2: the twelve style W- warnings become L- lints (D3787); W-MATCH-TOTAL gains its fix (after SW-5065)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5068,
+      "title": "Lint L3: to-set, option-map, bool-compare, is-empty with fixes (after SW-5066)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5069,
+      "title": "Lint L4: insert-new, conjunction-record, named-arguments (after SW-5066)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5070,
+      "title": "Lint L5: sweep lint --fix over aoc, std, tools/fmt, rogue, reviewed; @[allow] where deliberate (after SW-5068, SW-5069)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5071,
+      "title": "Lint L6: playground unnecessary-tag styling and hint check; VS Code source.fixAll.stitchwort (after SW-5066)",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
     }
   ]
 }
