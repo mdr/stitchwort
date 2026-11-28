@@ -1,5 +1,5 @@
 {
-  "next": 5059,
+  "next": 5060,
   "tickets": [
     {
       "id": 47,
@@ -23664,6 +23664,19 @@
         "d424c5702",
         "a18029616"
       ]
+    },
+    {
+      "id": 5059,
+      "title": "D3784: task vscode:reload WINDOW=… (reload one named VS Code window by osascript keystrokes; refuse without WINDOW or with no match; verify by ps, never signal) and vscode:install RELOAD=1",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "Requested by Matt's AoC 2018 session; D3784 yes (Matt, 28 Nov). Run only by sessions running as Matt; the AoC session tests it.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
     }
   ]
 }
