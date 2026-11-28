@@ -782,12 +782,12 @@ impl Elaborator {
         if !self.lints_on() {
             return Vec::new();
         }
-        let found = self.lints_found(bodies);
+        let found = self.lints_found(site, bodies);
         self.goals.borrow_mut().lint_facts = LintFacts::default();
         found
     }
 
-    fn lints_found(&self, bodies: &[&Expr]) -> Vec<Diagnostic> {
+    fn lints_found(&self, site: &Site, bodies: &[&Expr]) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let mut stack: Vec<&Expr> = bodies.to_vec();
         let mut children = Vec::new();

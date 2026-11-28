@@ -11,7 +11,6 @@ expression: warnings
    │ 
    │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
 ───╯
-try: write `.isEmpty`
 [L-IS-EMPTY] Warning: `xs.length == 0` walks the whole list: write `xs.isEmpty`
    ╭─[ accept/lint-is-empty.sw:9:41 ]
    │
@@ -21,7 +20,6 @@ try: write `.isEmpty`
    │ 
    │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
 ───╯
-try: write `.isEmpty`
 [L-IS-EMPTY] Warning: `xs.length == 0` walks the whole list: write `xs.isEmpty`
     ╭─[ accept/lint-is-empty.sw:11:38 ]
     │
@@ -31,4 +29,3 @@ try: write `.isEmpty`
     │ 
     │ Note: proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first constructor only; the quick fix "Write `.isEmpty`" does it, and the result is worth checking
 ────╯
-try: write `.isEmpty`
