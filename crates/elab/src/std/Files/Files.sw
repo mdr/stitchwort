@@ -35,7 +35,7 @@ type Path = { parts: List Text, absolute: Bool }
 --| absolute = False }` is `a/b`. `..` is kept. A path from [`Path.parse`] is
 --| already normal.
 def Path.normal (path: Path): Path := {
-  parts = path.parts.concatMap (part => part.split '/') |> .filter (part => part != "" && part != "."),
+  parts = path.parts.concatMap (part => (part.split '/').toList) |> .filter (part => part != "" && part != "."),
   absolute = path.absolute
 }
 
@@ -108,11 +108,11 @@ def Path.extension (path: Path): Option Text := match path.name with
   | None => None
   | Some name =>
     match name.split '.' with
-      | [] | [_] | ["", _] => None
+      | [_] | ["", _] => None
       | pieces =>
         match pieces.last with
-          | Some "" => None
-          | last => last
+          | "" => None
+          | last => Some last
 
 -- What the operations give
 

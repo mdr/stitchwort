@@ -841,7 +841,7 @@ def run: (c: Case) → List Text
     let pieces := cuts.flatMap (cut text)
     let shown := pieces.map (p =>
       Text.concat [Nat.toText p.length, ":", p, ":", read p positions, ":", bool (text.contains p), ":",
-        Text.joinWith (p.split ',') ";", ":", p.trim, ":", order p text, ":", Nat.toText (Text.concat [p, text, p]).length])
+        Text.joinWith (p.splitList ',') ";", ":", p.trim, ":", order p text, ":", Nat.toText (Text.concat [p, text, p]).length])
     [Nat.toText text.length, read text positions, ..shown]
 
 def samples: List Case := [{}]

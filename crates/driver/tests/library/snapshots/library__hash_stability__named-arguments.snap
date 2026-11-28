@@ -110,7 +110,7 @@ Main.corner aae46c80c2ee02b9471dad0e4b738e2b7e49922207862d47a2f65ac709fc7080
 Main.test "dot notation by name" c899910f0e46a73fe80bc7d67574b43d3072df695b9b350c051ff9299d098815
 Main.test "dot notation with a parameter left out" c899910f0e46a73fe80bc7d67574b43d3072df695b9b350c051ff9299d098815
 Main.test "a named section" c2e5301178a8d3f3d2aab8dbfd41c18ce625deaca58d8dc874004602395d2151
-Main.test "a section of the library" 664b6c9e241e869864b8830a6322a5216e543b013aa0ad3f754b779beb54003e
+Main.test "a section of the library" 674f785a9734d2dabf10d4d7c2fce862a480b6c5af860d59b44f4a8d73931570
 Main.clampValue a474fd130013e04226be9bc4a4f1a9d4af3cf7dabf66b6732c4d87e27fb47e88
 Main.test "a pipe fills the first parameter" 16dab07c6dce2ad5441746f0b428b319340b6615beb74d3f1c597e7b3a561a43
 Main.test "a pipe after a named argument" 7374e38a297c84b860d0f939a9266f918bb87eb1ccdc359d43f147e212b46bec

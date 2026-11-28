@@ -3,7 +3,7 @@
 -- first explicit parameter must be a `T`. A record's field is the case where
 -- `T.f` is its projection.
 
-import Std (Pair, Text)
+import Std (NonEmptyList, Pair, Text)
 
 type Bag (a: Type): Type = | Empty | Put (x: a) (rest: Bag a)
 
@@ -30,9 +30,9 @@ def names (people: Bag Person): Bag Text := people.map (p => p.name)
 
 def lengths (ts: Bag Text): Bag Nat := ts.map (t => t.length)
 
-def splitLine (line: Text): List Text := line.split ','
+def splitLine (line: Text): NonEmptyList Text := line.split ','
 
-def splitter (t: Text): Char → List Text := t.split
+def splitter (t: Text): Char → NonEmptyList Text := t.split
 
 def showPrice (p: Price): Text := p.show
 

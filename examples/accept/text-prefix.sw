@@ -38,14 +38,14 @@ test "endsWith" := "L68" |> Text.endsWith "68"
 test "endsWith no" := ¬("L68" |> Text.endsWith "7")
 test "contains" := "hello world" |> Text.contains "o w"
 test "contains no" := ¬("hello" |> Text.contains "xyz")
-test "splitOn" := eqTexts ("a, b, c" |> Text.splitOn ", ") ["a", "b", "c"]
-test "splitOn adjacent" := eqTexts ("a--b" |> Text.splitOn "-") ["a", "", "b"]
-test "splitOn ends" := eqTexts ("-a-" |> Text.splitOn "-") ["", "a", ""]
-test "splitOn no match" := eqTexts ("abc" |> Text.splitOn ",") ["abc"]
-test "splitOn empty text" := eqTexts ("" |> Text.splitOn ",") [""]
-test "splitOn empty separator" := eqTexts ("abc" |> Text.splitOn "") ["abc"]
-test "splitOn overlap" := eqTexts ("aaa" |> Text.splitOn "aa") ["", "a"]
-test "splitOn partial prefix" := eqTexts ("a-b-c" |> Text.splitOn "-b") ["a", "-c"]
+test "splitOn" := eqTexts ("a, b, c" |> Text.splitOn ", " |> .toList) ["a", "b", "c"]
+test "splitOn adjacent" := eqTexts ("a--b" |> Text.splitOn "-" |> .toList) ["a", "", "b"]
+test "splitOn ends" := eqTexts ("-a-" |> Text.splitOn "-" |> .toList) ["", "a", ""]
+test "splitOn no match" := eqTexts ("abc" |> Text.splitOn "," |> .toList) ["abc"]
+test "splitOn empty text" := eqTexts ("" |> Text.splitOn "," |> .toList) [""]
+test "splitOn empty separator" := eqTexts ("abc" |> Text.splitOn "" |> .toList) ["abc"]
+test "splitOn overlap" := eqTexts ("aaa" |> Text.splitOn "aa" |> .toList) ["", "a"]
+test "splitOn partial prefix" := eqTexts ("a-b-c" |> Text.splitOn "-b" |> .toList) ["a", "-c"]
 test "turn left" := turn "L68" == Some (Int.neg 68)
 test "turn right" := turn "R5" == Some 5
 test "turn bad" := turn "X5" == None

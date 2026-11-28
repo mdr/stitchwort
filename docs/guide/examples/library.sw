@@ -53,7 +53,7 @@ test "traverse stops at the first Err" := Result.traverse ["1", "x", "y"] parseA
 -- end result
 
 -- begin text
-test "split and join" := Text.join ("a,b,c".split ',') '-' == "a-b-c"
+test "split and join" := ("a,b,c".split ',').join '-' == "a-b-c"
 test "words and lines" := "two  words".words == ["two", "words"] ∧ "a\nb\n".lines == ["a", "b"]
 test "numbers" := "42".toNat == Some 42 ∧ "-7".toInt == Some (-7)
 test "toNat does not trim" := " 42 ".toNat == None ∧ " 42 ".trim.toNat == Some 42

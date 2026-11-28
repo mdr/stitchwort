@@ -8,7 +8,7 @@ Main.test "a record of the library orders by its fields in turn" e6ca12189106901
 Main.test "its text lists the fields" 4b12c12dd079a9a040d4cb837d8b087468301b55575bf4d31cd179268f2b0993
 Main.test "keys compare and keep their declaration order" db965976463c5f21d48f50116647a719aacb6d7231a9ec8e2dece69a6b12b646
 Main.test "the kinds of a path" c1c7539dfe2a63ce88fbe4da3fd0ceda25824dec03427ffa3fcb79c130524564
-Main.test "file errors compare by constructor, then by what they carry" 71fb52548af8c1adc0522d1ceb478865dac431bdf89b5342f42bf37862c62095
+Main.test "file errors compare by constructor, then by what they carry" 49f72fd6339ff1ff51a32f373b84e9a3925cbd2d02e7ace71c8dcd54013f7d63
 Main.test "entries and file information compare" 6f92554aefd11c4350f66de1147325fca3132cbf9abaaaa8f54ce4e0f789bd41
-Main.test "paths order by parts, then relative before absolute" 013defec071f5280d52a55c4122455b17dc606a054695976b76768523d847752
-Main.test "disks compare" 06fbea016c3b5b1ef1dbc693aeaf56e6c27e0e5b7e77d2346f16d957ce4baad3
+Main.test "paths order by parts, then relative before absolute" a0c1454ae29ee4a4a71a5b47a89297a79342518e56f5eb6b685068a4c9161d0c
+Main.test "disks compare" 5ee2b393433cb87cf09da0b9d4316d0bc16b66c09bda4e5fa99c831a579506f1

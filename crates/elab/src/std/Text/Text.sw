@@ -124,9 +124,6 @@ theorem Text.joinSplitTexts ∀ (s: Char) (p: Pair (List Char) (List (List Char)
     Text.join (Text.splitTexts p) s = MkText (Text.joinPair s p) :=
   match p with | MkPair f fs => Eq.cong (l => MkText (Text.joinChars s f l)) (Text.charListsOfTexts fs)
 
-theorem Text.joinSplit ∀ (t: Text) (s: Char): Text.join (Text.split t s) s = t := match t with
-  | MkText cs => Eq.trans (Text.joinSplitTexts s (Text.splitChars s cs)) (Eq.cong MkText (Text.joinSplitChars s cs))
-
 --| Fields joined with no separator are their characters one after another.
 theorem Text.joinTextCharsEmpty ∀ (field: List Char) (fields: List (List Char)):
     Text.joinTextChars [] field fields = List.append field (List.concat fields) :=
@@ -451,35 +448,6 @@ def Text.containsChars (needle: List Char): (chars: List Char) → Bool
 
 --| Whether `needle` occurs in the text. The empty text occurs in every text.
 def Text.contains (text needle: Text): Bool := Text.containsChars needle.toList text.toList
-
---| The loop of `Text.splitOn`, reading the characters. `cur` is the current
---| piece's characters, newest first, `acc` the finished pieces, newest first,
---| and `skip` how many more characters of a separator just found are still to
---| be passed over. `n` is the separator's length less one.
-@[tailrec]
-def Text.splitOnLoop (sep: List Char) (n: Nat) (cur: List Char) (acc: List Text):
-    (chars: List Char) → (skip: Nat) → List Text
-  | [], skip => List.reverseOnto [MkText (List.reverseOnto cur []), ..acc] []
-  | [char, ..chars], Succ skip => Text.splitOnLoop sep n cur acc chars skip
-  | [char, ..chars], Zero =>
-    let hit := Text.startsWithChars sep [char, ..chars]
-    Text.splitOnLoop sep n
-      (if hit then [] else [char, ..cur])
-      (if hit then [MkText (List.reverseOnto cur []), ..acc] else acc)
-      chars
-      (if hit then n else Zero)
-
---| The characters split at each occurrence of the separator, as `Text.splitOn` does it.
-def Text.splitOnChars: (sep: List Char) → (chars: List Char) → List Text
-  | [], chars => [MkText chars]
-  | [first, ..rest], chars => Text.splitOnLoop [first, ..rest] (List.length rest) [] [] chars Zero
-
---| The pieces between occurrences of the whole separator: `"a--b".splitOn "-"` gives ["a", "", "b"].
---| It scans left to right without overlaps, so
---| `Text.splitOn "aaa" "aa"` gives ["", "a"]. Always at least one piece, and
---| `Text.splitOn text s` of a text without `s` is `[text]`. An empty separator
---| doesn't split: the result is `[text]`, as in Lean's `String.splitOn`.
-def Text.splitOn (text sep: Text): List Text := Text.splitOnChars sep.toList text.toList
 
 --| The loop of `Text.splitOnce`, reading the characters. `before` is what was
 --| passed over, newest first.
@@ -871,9 +839,6 @@ test "stripSuffix" := Text.stripSuffix "L68" "68" == Some "L" ∧ Text.stripSuff
 test "startsWith and endsWith" :=
   Text.startsWith "abc" "ab" ∧ Text.endsWith "abc" "bc" ∧ ¬(Text.startsWith "abc" "abcd")
 test "contains" := Text.contains "abcd" "bc" ∧ ¬(Text.contains "abcd" "ca") ∧ Text.contains "" ""
-test "splitOn" := Text.splitOn "a, b" ", " == ["a", "b"] ∧ Text.splitOn "" "x" == [""]
-test "splitOn empty separator" := Text.splitOn "abc" "" == ["abc"]
-test "splitOn overlapping" := Text.splitOn "aaa" "aa" == ["", "a"]
 
 --| The text `count` times over: `"ab".repeat 3` is `"ababab"`, and `text.repeat 0` is the empty text.
 def Text.repeat (text: Text) (count: Nat): Text := List.replicate count text.toList |> .concat |> Text.fromList

@@ -100,8 +100,8 @@ def texts: List Text := ["", " ", "abc", "  padded  ", "a,b,,c", "héllo wörld"
 
 def each (t: Text): Text :=
   let a := "[" ++ t ++ "|${Text.length t}|${Text.isEmpty t}|${Text.trim t}|${Text.take t 2}|${Text.drop t 2}|${Text.take t 100}|${Text.drop t 100}|"
-  let b := "${List.length (Text.split t ',')}|${List.length (Text.lines t)}|${Text.contains t "b"}|${Text.contains t ""}|"
-  let c := "${Text.toNat t}|${List.length (Text.toList t)}|${Text.fromList (List.reverse (Text.toList t))}|${Text.join (Text.split t ',') ';'}]"
+  let b := "${List.length (Text.splitList t ',')}|${List.length (Text.lines t)}|${Text.contains t "b"}|${Text.contains t ""}|"
+  let c := "${Text.toNat t}|${List.length (Text.toList t)}|${Text.fromList (List.reverse (Text.toList t))}|${Text.join (Text.splitList t ',') ';'}]"
   a ++ b ++ c
 
 def pairwise (a: Text): List Text → List Text

@@ -6,7 +6,7 @@
 -- so it needs the receiver's type from where it's used: a known function type,
 -- a pipe's left side, or an annotation.
 
-import Std (List)
+import Std (List, NonEmptyList)
 
 type Person = { name: Text, age: Nat }
 
@@ -51,7 +51,7 @@ test "multi-line" := multi == 1
 
 -- `Text.split` takes the text, then the separator: `.split ','` is
 -- `t => Text.split t ','`.
-def fields (line: Text): List Text := line |> .split ','
+def fields (line: Text): NonEmptyList Text := line |> .split ','
 
 test "split" := fields "a,b,c" == ["a", "b", "c"]
 test "split each line" := ["a,b", "c"].map (.split ',') == [["a", "b"], ["c"]]

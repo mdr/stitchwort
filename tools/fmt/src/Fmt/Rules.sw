@@ -1052,8 +1052,7 @@ def Tok.relation: Tok → Bool
   | _ => False
 
 --| Whether a name's last part starts with a capital: `Even`, `List.Sorted`.
-def capitalised (name: Text): Bool :=
-  name.splitOn "." |> .reverse |> .headOr "" |> .toList |> .headOr ' ' |> .isAsciiUppercase
+def capitalised (name: Text): Bool := name.splitOn "." |> .last |> .toList |> .headOr ' ' |> .isAsciiUppercase
 
 --| What follows a `:=` or an arm's `=>` (`body_after`, S12, S17): the doc
 --| for a header that broke (the value below at 2), and the choice for one

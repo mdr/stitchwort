@@ -41,12 +41,12 @@ pub const ALL: &[Benchmark] = &[
     },
     Benchmark {
         name: "text-split-join",
-        about: "`Text.split` then `Text.join` on a text of 10,000 characters",
+        about: "`Text.splitList` then `Text.join` on a text of 10,000 characters",
         prepare: || {
             let program = format!("{TEXT}\ndef big : Text := \"{}\"\n", "abcd,".repeat(2000));
             eval(
                 program,
-                "Text.length (Text.join (Text.split big ',') ',')",
+                "Text.length (Text.join (Text.splitList big ',') ',')",
                 "10000",
             )
         },

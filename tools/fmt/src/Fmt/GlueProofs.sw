@@ -184,8 +184,10 @@ theorem splitOne ∀ (chars: List Char)
 theorem endOneLine ∀ (token: Token)
     (oneLine: token.text.toList.all (char => char != '\n') = True):
     endColumn token = token.column + token.text.utf8Length :=
-  let split: token.text.split '\n' = [token.text] :=
+  let pieces: Text.splitList token.text '\n' = [token.text] :=
     rewrite splitOne token.text.toList oneLine then Eq.cong (whole => [whole]) (Text.fromToList token.text)
+  let split: token.text.split '\n' = [token.text] :=
+    (token.text.split '\n').toListInjective [token.text] (Eq.trans (Text.splitToList token.text '\n') pieces)
   rewrite split
 
 theorem codeGlue ∀ (kind: Tok) (text: Text) (column: Nat) (fresh: Bool)
