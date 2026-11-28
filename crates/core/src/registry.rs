@@ -470,7 +470,7 @@ builtins! {
     TextTake = "Text.take": Def,
     TextDrop = "Text.drop": Def,
     TextContains = "Text.contains": Def,
-    TextSplit = "Text.split": Def,
+    TextSplit = "Text.splitList": Def,
     TextJoin = "Text.join": Def,
     NatToText = "Nat.toText": Def,
     TextToNat = "Text.toNat": Def,

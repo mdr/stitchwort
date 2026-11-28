@@ -184,8 +184,8 @@ fn one_text(session: &mut Session, t: &str) {
         format!("Text.isEmpty {t}"),
         format!("Text.uncons {t}"),
         format!("Text.trim {t}"),
-        format!("Text.split {t} ','"),
-        format!("Text.join (Text.split {t} ',') ','"),
+        format!("Text.splitList {t} ','"),
+        format!("Text.join (Text.splitList {t} ',') ','"),
         format!("Text.toNat {t}"),
         format!("Text.fromList (Text.toList {t})"),
         // A decision by its test: its proofs, read back whole, pass the
@@ -401,7 +401,7 @@ fn medium_texts() {
         for (f, compact, copied) in [
             ("Text.length", vec![&t_compact], vec![&t_copy]),
             (
-                "Text.split",
+                "Text.splitList",
                 vec![&comma, &t_compact],
                 vec![&comma, &t_copy],
             ),
@@ -449,8 +449,8 @@ fn medium_texts() {
             answer(&session, &t_compact, &t_compact),
             answer(&session, &t_compact, &other)
         );
-        let split = call(&session, "Text.split", &[&t_compact, &comma]);
-        let split_copy = call(&session, "Text.split", &[&t_copy, &comma]);
+        let split = call(&session, "Text.splitList", &[&t_compact, &comma]);
+        let split_copy = call(&session, "Text.splitList", &[&t_copy, &comma]);
         let joined = call(&session, "Text.join", &[&split, &comma]);
         let joined_copy = call(&session, "Text.join", &[&split_copy, &comma]);
         assert_eq!(normal(&session, &joined), normal(&session, &joined_copy));
@@ -509,7 +509,7 @@ fn laws_hold_on_long_texts() {
         &mut session,
         &format!(
             "import Std (Text)\n\n\
-             def splitJoin (t : Text) : Bool := Text.join (Text.split t ',') ',' == t\n\n\
+             def splitJoin (t : Text) : Bool := Text.join (Text.splitList t ',') ',' == t\n\n\
              def lengthsAdd (a : Text) (b : Text) : Bool := Text.length (a ++ b) == Text.length a + Text.length b\n\n\
              def differ (a : Text) (b : Text) : Bool := not (a == b)\n\n\
              test \"split then join\" := splitJoin {t}\n\

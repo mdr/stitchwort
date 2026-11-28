@@ -23246,12 +23246,12 @@
     {
       "id": 5031,
       "title": "Text.split and Text.splitOn return NonEmptyList Text, with a lemma that the result is non-empty in the pieces' sense; after SW-5026's NonEmptyList methods (D3779)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "D3779, Matt 28 Nov: 'D3779 yes'. docs/reviews/SW-5022-nonempty-results.md rec 2; waits for SW-5026.\n\nStarted 12:33 on Sonnet.",
+      "body": "D3779, Matt 28 Nov: 'D3779 yes'. docs/reviews/SW-5022-nonempty-results.md rec 2; waits for SW-5026.\n\nStarted 12:33 on Sonnet.\n\nLane notes (Sonnet): Text.split/splitOn now NonEmptyList Text in new Text/Split.sw; native renamed Text.splitList (same hash); Path.extension, Fmt capitalised, extract firstField and the day 3 Split.sw script lose their fallbacks. Hash snapshots re-recorded; hash_stability, guide, text/text-prefix/dot-notation/method-sections/abort/fail/named-arguments examples, extraction/compact_text/rt natives tests pass.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []

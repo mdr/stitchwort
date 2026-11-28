@@ -135,7 +135,7 @@ fn Std.List.map[empty](v0, v1) {4 slots} =
   %HoleTake(v2)
 native Std.Text.length = %TextLength/1
 native Std.Text.toInt = %TextToInt/1
-native Std.Text.split = %TextSplit/2
+native Std.Text.splitList = %TextSplit/2
 native Std.Text.join = %TextJoin/2
 fn Main.signed(v0) {1 slots} = Main.signed.%match1(%TextToInt(v0))
 fn Main.signed.%match1(v0) {2 slots} =

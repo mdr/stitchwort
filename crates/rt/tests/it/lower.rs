@@ -399,7 +399,7 @@ def signed (t: Text): Int :=
     | None => 0
 
 def main(): {IO} () :=
-  let parts := Text.split "12,-5,x" ','
+  let parts := Text.splitList "12,-5,x" ','
   IO.print (Text.join (parts.map (t => Int.toText (signed t))) ' ')
   IO.print (if Text.length "abc" == 3 && "a" < "b" then "yes" else "no")
 "#));

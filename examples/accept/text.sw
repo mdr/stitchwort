@@ -93,17 +93,17 @@ def eqTexts: List Text → List Text → Bool
   | [x, ..xs], [y, ..ys] => if x == y then eqTexts xs ys else False
   | _, _ => False
 
-test "split" := eqTexts ("a,b".split ',') ["a", "b"]
-test "split keeps empty fields" := eqTexts ("a,,b".split ',') ["a", "", "b"]
-test "split empty" := eqTexts ("".split ',') [""]
-test "split separator only" := eqTexts (",".split ',') ["", ""]
-test "split at the ends" := eqTexts (",a,".split ',') ["", "a", ""]
-test "split without separator" := eqTexts ("abc".split ',') ["abc"]
+test "split" := eqTexts ("a,b".split ',').toList ["a", "b"]
+test "split keeps empty fields" := eqTexts ("a,,b".split ',').toList ["a", "", "b"]
+test "split empty" := eqTexts ("".split ',').toList [""]
+test "split separator only" := eqTexts (",".split ',').toList ["", ""]
+test "split at the ends" := eqTexts (",a,".split ',').toList ["", "a", ""]
+test "split without separator" := eqTexts ("abc".split ',').toList ["abc"]
 test "join" := Text.join ["a", "", "b"] '-' == "a--b"
 test "join nothing" := Text.join [] '-' == ""
 
 -- Proved for every text, in the prelude.
-theorem joinSplit: Text.join ("a,,b".split ',') ',' = "a,,b" := Text.joinSplit "a,,b" ','
+theorem joinSplit: Text.join ("a,,b".split ',').toList ',' = "a,,b" := Text.joinSplit "a,,b" ','
 
 theorem roundTrip ∀ (t: Text): Text.fromList (Text.toList t) = t := Text.fromToList t
 

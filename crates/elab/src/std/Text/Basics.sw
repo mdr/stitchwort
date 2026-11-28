@@ -182,11 +182,12 @@ def Text.charListsOf: (texts: List Text) → List (List Char)
 def Text.splitTexts: (state: Pair (List Char) (List (List Char))) → List Text
   | MkPair field fields => [MkText field, ..Text.textsOf fields]
 
---| The fields between separators, keeping empty ones: splitting "a,,b" on
---| ',' gives ["a", "", "b"], and splitting "" gives [""].
-def Text.split (text: Text) (separator: Char): List Text := Text.splitChars separator text.toList |> Text.splitTexts
+--| The fields between separators, keeping empty ones, as a plain list (never empty:
+--| [`Text.splitListNotNil`]). It is the native behind [`Text.split`], which gives the same
+--| fields as a `NonEmptyList`.
+def Text.splitList (text: Text) (separator: Char): List Text := Text.splitChars separator text.toList |> Text.splitTexts
 
---| The texts with `separator` between them: `Text.join (Text.split text separator) separator = text` ([`Text.joinSplit`]).
+--| The texts with `separator` between them: `Text.join (Text.split text separator).toList separator = text` ([`Text.joinSplit`]).
 def Text.join: (texts: List Text) → (separator: Char) → Text
   | [], separator => MkText []
   | [text, ..texts], separator => MkText (Text.joinChars separator (Text.toList text) (Text.charListsOf texts))

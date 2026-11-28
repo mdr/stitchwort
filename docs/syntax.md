@@ -458,7 +458,7 @@ Names are grouped into namespaces (docs/proposals/namespaces.md). The library is
 import Std (List)
 import Text (split, join)
 
-def words (line: Text): List Text := split line ' '
+def words (line: Text): List Text := (split line ' ').toList
 
 def count (xs: List Nat): Nat := List.length xs     -- needs `import Std (List)`
 
@@ -1086,7 +1086,7 @@ Characters are Unicode scalar values, as for `Text.length`. The text comes last.
 - `Text.count t p`, `Text.any t p`, `Text.all t p`: how many characters satisfy `p`, whether some do, and whether all do; each is the `List` version on `Text.toList`, and a lemma says so.
 - `Text.startsWith t p`, `Text.endsWith t s`, `Text.contains t p`: `Bool`s. The empty text starts, ends and occurs in every text.
 - `Text.stripPrefix t p`, `Text.stripSuffix t s`: `Some` of `t` without `p` (or `s`), or `None`.
-- `Text.splitOn t sep`: splits at each whole occurrence of `sep`, left to right without overlaps: `"a, b".splitOn ", "` is `["a", "b"]`, `"aaa"` on `"aa"` is `["", "a"]`. There is always at least one piece. An empty `sep` doesn't split: the result is `[t]` (as Lean's `String.splitOn`). `Text.split` splits on one `Char`. `Text.splitOnce t sep` splits only at the first occurrence: `"line 3, column 9: x".splitOnce ", column "` is `Some ("line 3", "9: x")`, and `None` if `sep` doesn't occur or is empty.
+- `Text.splitOn t sep: NonEmptyList Text`: splits at each whole occurrence of `sep`, left to right without overlaps: `"a, b".splitOn ", "` is `["a", "b"]`, `"aaa"` on `"aa"` is `["", "a"]`. There is always at least one piece, which is why the result is a `NonEmptyList`: `.head` and `.last` are values, and `.toList` goes back to a `List` ([`Text.splitToList`]). An empty `sep` doesn't split: the result is `[t]` (as Lean's `String.splitOn`). `Text.split t c` splits on one `Char`, and gives a `NonEmptyList` too (`"".split ','` is `[""]`); `Text.splitList t c` is the same pieces as a plain `List`, and `Text.join (t.split c).toList c = t` (`Text.joinSplit`). `Text.splitOnce t sep` splits only at the first occurrence: `"line 3, column 9: x".splitOnce ", column "` is `Some ("line 3", "9: x")`, and `None` if `sep` doesn't occur or is empty.
 - These take the text being examined first and the pattern second, so `line.stripPrefix "L"`, `line |> Text.stripPrefix "L"` and `Text.stripPrefix line "L"` all say the same: `Some` of `line` without a leading `"L"`. Read `t.startsWith p` as "`t` starts with `p`"; `p.startsWith t` is the other way round and type-checks, since both are `Text`, so mind which one is the subject.
 
 Proved: `Text.stripPrefix (p ++ t) p = Some t`, `Text.startsWith (p ++ t) p = True`, `Text.take t n ++ Text.drop t n = t`, `t.slice from mid ++ t.slice mid to = t.slice from to` for `from ≤ mid ≤ to` (`Text.sliceAppend`), `(t.slice from to).length = to - from` for `to ≤ t.length` (`Text.lengthSlice`), and `(Text.concat ts).toList = List.concat (ts.map Text.toList)`.

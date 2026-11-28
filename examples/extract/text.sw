@@ -127,7 +127,7 @@ export def order (a b: Text): Ordering := Text.compare a b
 
 export def join (a b: Text): Text := a ++ b
 
-export def split (c: Char) (t: Text): List Text := Text.split t c
+export def split (c: Char) (t: Text): List Text := (Text.split t c).toList
 
 export def joinOn (c: Char) (ts: List Text): Text := Text.join ts c
 
@@ -200,11 +200,7 @@ export def texts (ls: List (List Char)): List Text := mapList MkText ls
 
 export def prefixAll (ts: List Text): List Text := mapList (Text.append "pre") ts
 
-def firstOfList: List Text → Text
-  | Nil => "none"
-  | Cons f fs => f
-
-export def firstField (c: Char) (t: Text): Text := firstOfList (Text.split t c)
+export def firstField (c: Char) (t: Text): Text := (Text.split t c).head
 
 def leadingChar: Text → Option Char
   | MkText Nil => None

@@ -770,7 +770,7 @@ fn text(s: &Shapes, op: PrimOp, t: TextNative, args: &[&Value]) -> Value {
             };
             boolean(s, found)
         }
-        // `Text.split text separator`: the pieces between separators, each a
+        // `Text.splitList text separator`: the pieces between separators, each a
         // piece of the text's buffer.
         TextSplit => {
             let sep = char_of(args[1]);

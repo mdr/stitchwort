@@ -579,8 +579,8 @@ def corner: Point := { x = 1, y = 5 }
 def sectionPositional (points: List Point): List Point := points.map (.shift 2 1)
 def sectionNamed (points: List Point): List Point := points.map (.shift (dy := 1) (dx := 2))
 
-def splitPositional (lines: List Text): List (List Text) := lines.map (.split ',')
-def splitNamed (lines: List Text): List (List Text) := lines.map (.split (separator := ','))
+def splitPositional (lines: List Text): List (List Text) := lines.map (.splitList ',')
+def splitNamed (lines: List Text): List (List Text) := lines.map (.splitList (separator := ','))
 
 def dotPositional: Point := corner.scale 2 1
 def dotNamed: Point := corner.scale (plus := 1) (by := 2)
