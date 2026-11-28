@@ -1,5 +1,5 @@
 {
-  "next": 5060,
+  "next": 5061,
   "tickets": [
     {
       "id": 47,
@@ -23683,6 +23683,19 @@
         "3beccc9ff",
         "d875ef67f"
       ]
+    },
+    {
+      "id": 5060,
+      "title": "AoC 2018 day 1 into aoc/: parse, part 1, part 2 (Stream cycle search) and modular part 2, spec, proofs (31 theorems), tests, input, NOTES-2018.md, community comparison; built by Matt's AoC 2018 session, pushed as lane/SW-N for review",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "Requested by Matt's AoC 2018 session (peer, 28 Nov), saying Matt asked for it. Orchestrator reviews and merges; confirm with Matt before merge.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
     }
   ]
 }
