@@ -676,6 +676,7 @@ impl Elaborator {
 
     /// `.field` found the definition `id` by the type of what's before it.
     pub(crate) fn note_dot(&self, field: &ast::Name, id: DefId) {
+        self.note_lint_dot(field.span, id);
         if self.present.nav.is_none() {
             return;
         }

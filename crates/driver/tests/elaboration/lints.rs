@@ -105,6 +105,92 @@ fn clause_lambda_fixes_keep_every_hash() {
     }
 }
 
+/// `text` with each lint's one fix applied.
+fn with_fixes(name: &str, text: &str, session: &Session) -> String {
+    let mut edits = Vec::new();
+    for d in lints(session) {
+        let fixes: Vec<_> = (fixes_of(&session.sources, d).into_iter())
+            .filter(|f| f.kind == FixKind::Lint)
+            .collect();
+        assert_eq!(fixes.len(), 1, "{name}: one fix for {d:?}");
+        for e in &fixes[0].edits {
+            let from = offset_at(text, e.range[0], e.range[1]);
+            let to = offset_at(text, e.range[2], e.range[3]);
+            edits.push((from, to, e.new_text.clone()));
+        }
+    }
+    edits.sort_by_key(|e| std::cmp::Reverse(e.0));
+    let mut fixed = text.to_string();
+    for (from, to, new_text) in edits {
+        fixed.replace_range(from..to, &new_text);
+    }
+    fixed
+}
+
+#[test]
+fn the_value_lints_fix_to_what_they_say_and_check_again() {
+    for (name, written) in [
+        (
+            "lint-to-set.sw",
+            [
+                "Set Nat := numbers.toSet",
+                "Map Nat Nat := (numbers.map (n => (n, n * n))).toMap",
+                "numbers.map (n => n + 1) |> .toSet",
+            ]
+            .as_slice(),
+        ),
+        (
+            "lint-option-map.sw",
+            [
+                "Option Nat := found.map (n => (n + 1))",
+                "Option Nat := found.flatMap (n => if n % 2 == 0 then Some (n / 2) else None)",
+            ]
+            .as_slice(),
+        ),
+        (
+            "lint-bool-compare.sw",
+            [
+                "Bool := done\n",
+                "Bool := !done\n",
+                "Bool := !(a && b)\n",
+                "Bool := n == 3\n",
+                "Bool := !(n == 3)\n",
+            ]
+            .as_slice(),
+        ),
+        (
+            "lint-is-empty.sw",
+            [
+                "Bool := xs.isEmpty",
+                "Bool := List.isEmpty xs",
+                "Bool := (xs ++ xs).isEmpty",
+            ]
+            .as_slice(),
+        ),
+    ] {
+        let (path, text) = example(name);
+        let before = checked(&path, &text);
+        assert!(!lints(&before).is_empty(), "{name} fires nothing");
+        let fixed = with_fixes(name, &text, &before);
+        let after = checked(&path, &fixed);
+        assert!(
+            lints(&after).is_empty(),
+            "{name}, fixed, still has lints:\n{fixed}\n{:#?}",
+            lints(&after)
+        );
+        for piece in written {
+            assert!(fixed.contains(piece), "{name}: no `{piece}` in\n{fixed}");
+        }
+    }
+}
+
+#[test]
+fn the_value_lints_stay_quiet_where_the_names_are_not_theirs() {
+    let (path, text) = example("lint-values-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
 #[test]
 fn a_users_own_some_and_false_are_not_options_and_bools() {
     let (path, text) = example("lint-own-constructors.sw");

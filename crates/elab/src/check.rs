@@ -8608,6 +8608,7 @@ fn check_if_in(
         None => {
             let unit_data = builtin_data(cx, Builtin::Unit)?;
             let condition = crate::logic::condition(cx, cond, "if")?;
+            let condition_span = cond.span();
             // On a decided proposition the branches may use its proof, as
             // in `if h:`; where they don't, the term is the plain `if` on
             // the decision's test all the same, by computation
@@ -8617,11 +8618,13 @@ fn check_if_in(
                 // its negation), so a recursive call under the `if` can use
                 // it (docs/proposals/decreasing-with-hypothesis.md, stage 1).
                 crate::logic::Condition::Bool(cond) if crate::logic::in_decreasing(cx) => {
+                    cx.e.note_lint_bool_condition(condition_span);
                     let prop = crate::logic::true_prop(cx, cond.clone())?;
                     let dec_true = builtin_def(cx, Builtin::DecTrue)?;
                     (prop, Term::app(Term::Def(dec_true), cond))
                 }
                 crate::logic::Condition::Bool(cond) => {
+                    cx.e.note_lint_bool_condition(condition_span);
                     let unit = Value::Data(unit_data, Vec::new().into());
                     let then = branch(cx, "_", unit.clone(), then)?;
                     let otherwise = branch(cx, "_", unit, otherwise)?;

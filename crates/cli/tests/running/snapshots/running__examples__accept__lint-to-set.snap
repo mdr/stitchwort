@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-TO-SET] Warning: write `xs.toSet` for `Set.fromList xs`
+   ╭─[ accept/lint-to-set.sw:8:46 ]
+   │
+ 8 │ def distinct (numbers: List Nat): Set Nat := Set.fromList numbers
+   │                                              ──────────┬─────────  
+   │                                                        ╰─────────── write `xs.toSet`
+   │ 
+   │ Note: `List.toSet` is defined as `Set.fromList xs`, so the two are the same Set; the quick fix "Write `.toSet` or `.toMap`" does it
+───╯
+try: write `.toSet` or `.toMap`
+[L-TO-SET] Warning: write `xs.toMap` for `Map.fromList xs`
+    ╭─[ accept/lint-to-set.sw:10:49 ]
+    │
+ 10 │ def squares (numbers: List Nat): Map Nat Nat := Map.fromList (numbers.map (n => (n, n * n)))
+    │                                                 ─────────────────────┬────────────────────  
+    │                                                                      ╰────────────────────── write `xs.toMap`
+    │ 
+    │ Note: `List.toMap` is defined as `Map.fromList xs`, so the two are the same Map; the quick fix "Write `.toSet` or `.toMap`" does it
+────╯
+try: write `.toSet` or `.toMap`
+[L-TO-SET] Warning: write `xs.toSet` for `Set.fromList xs`
+    ╭─[ accept/lint-to-set.sw:12:71 ]
+    │
+ 12 │ def piped (numbers: List Nat): Set Nat := numbers.map (n => n + 1) |> Set.fromList
+    │                                                                       ──────┬─────  
+    │                                                                             ╰─────── write `xs.toSet`
+    │ 
+    │ Note: `List.toSet` is defined as `Set.fromList xs`, so the two are the same Set; the quick fix "Write `.toSet` or `.toMap`" does it
+────╯
+try: write `.toSet` or `.toMap`

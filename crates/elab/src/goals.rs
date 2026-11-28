@@ -230,6 +230,9 @@ pub(crate) struct Goals {
     /// The expressions the `match`es being checked match on
     /// ([`crate::arm_display::note_scrutinees`]).
     pub(crate) scrutinees: Vec<crate::arm_display::Scrutinee>,
+    /// What the checker found out that the lints read back
+    /// (`crate::lint`).
+    pub(crate) lint_facts: crate::lint::LintFacts,
 }
 
 /// The context at a position, asked for before checking: the smallest

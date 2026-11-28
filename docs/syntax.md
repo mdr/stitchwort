@@ -801,6 +801,10 @@ A lint is a style suggestion the checker makes about a declaration once it check
 | `facts-unused` | `L-FACTS-UNUSED` | warning, faded | an item of `facts` no step uses | none |
 | `walk-unused` | `L-WALK-UNUSED` | warning, faded | an item of a `walk` no step uses | none |
 | `rewrite-unused` | `L-REWRITE-UNUSED` | warning, faded | a rule of `rewrite repeatedly` that applies nowhere | none |
+| `to-set` | `L-TO-SET` | warning | `Set.fromList xs` or `Map.fromList xs` (the library's, also after a `\|>`) where `xs` isn't a list literal | `xs.toSet`, `xs.toMap`, or the method section `.toSet` after a `\|>`; *convertible* (`List.toSet` is defined as `Set.fromList`) |
+| `option-map` | `L-OPTION-MAP` | hint | a `match` on an `Option` with `None => None` and `Some x => e` (no guards, the pattern a plain variable) | `o.map (x => e')` when `e` is `Some e'`, else `o.flatMap (x => e)`; *convertible* (`Option.map` is defined by those alternatives) |
+| `bool-compare` | `L-BOOL-COMPARE` | warning | `b == True`, `b == False`, `if c then True else False` and `if c then False else True`, where `True` and `False` are `Bool`'s and `c` is a `Bool` (an `if` on a proposition is left alone) | `b`, `!b`, `c`, `!c`; *proved equal* by `Bool.beqTrue`, `Bool.beqFalse`, `Bool.ifTrueElseFalse`, `Bool.ifFalseElseTrue` |
+| `is-empty` | `L-IS-EMPTY` | warning | `xs.length == 0` or `0 == List.length xs`, with `length` the library's `List.length` | `xs.isEmpty`; *proved equal* by `List.lengthEqZeroIsEmpty` |
 | `allow-unused` | `L-ALLOW-UNUSED` | hint | an `@[allow "name"]` where that lint doesn't fire | none |
 | `insert-new` | `L-INSERT-NEW` | hint | `if s.contains k then a else …` where the `else` arm inserts the same key (`s.insert k`, or `Set.insert s k`) into the library's `Set` and uses `s` only there; `s` is a name, a parameter of type `Set _` for the dotted form | `match s.insertNew k with \| None => a \| Some s => …`, each insert replaced by `s`; proved equal (`Set.insertNewNone`, `Set.insertNewSome`) |
 | `conjunction-record` | `L-CONJUNCTION-RECORD` | hint | a theorem whose conclusion joins four or more facts with `∧`, and, in a theorem's proof, a take-apart three or more steps deep (`found.right.right.left`) | none: the record and its field names are the author's (docs/proving-guide.md, "Writing statements") |
@@ -816,7 +820,7 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
   - *convertible*: a new term definitionally equal to the old; each edited declaration's type is kept and its old and new bodies are convertible (what `theorem _: old = new := byComputing` would check), and nothing new is reported. Hashes move through the edited declarations and what mentions them. `--fix` applies it, outside statements.
   - *proved equal*: right by a std theorem, not by conversion; only "nothing new is reported" is checked, so a proof the edit breaks refuses it. Only `--fix=NAME` applies it.
 
-  The clause-lambda lints, the rewrite lints and `named-arguments` are same term, `theorem-binders` and `rewrite-unneeded` same statement, `insert-new` proved equal; the other classes arrive with later lints (`to-set`, `bool-compare`, …).
+  The clause-lambda lints, the rewrite lints and `named-arguments` are same term, `theorem-binders` and `rewrite-unneeded` same statement; `to-set` and `option-map` are convertible, `bool-compare`, `is-empty` and `insert-new` proved equal. A convertible fix is refused, for now, where the declaration's body (old or new) has a `case` on a variable, which the trial can't compare (every `match` and every clause is one): `option-map`'s fix is therefore always refused until the trial compares them (docs/proposals/lint.md §3.2).
 - **Configuration**, in `stitchwort.yaml`:
 
   ```yaml
@@ -833,7 +837,7 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
 - **Fix all on save.** The server offers one `source.fixAll.stitchwort` action per file: every same-term fix in it, in one edit (a convertible, proved-equal or proof-changing fix is left to its own action or `stitchwort lint --fix`). In VS Code, `"editor.codeActionsOnSave": { "source.fixAll.stitchwort": "explicit" }` applies it on save; in the playground, text a lint calls unnecessary is faded and hints are underlined, not counted as errors or warnings.
 
 
-Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`, `lint-insert-new.sw`, `lint-conjunction-record.sw`, `lint-named-arguments.sw` (and their `-not-firing` files); `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
+Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`, `lint-to-set.sw`, `lint-option-map.sw`, `lint-bool-compare.sw`, `lint-is-empty.sw`, `lint-values-not-firing.sw`, `lint-insert-new.sw`, `lint-conjunction-record.sw`, `lint-named-arguments.sw` (and the last three's `-not-firing` files); `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
 
 ## Microtypes
 

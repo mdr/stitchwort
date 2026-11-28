@@ -123,6 +123,17 @@ theorem Bool.orSwapTrue ∀ (x y: Bool) (or: (x || y) = True): (y || x) = True :
 --| A `||` that is `True` with a `False` left side has a `True` right side.
 theorem Bool.orOfLeftFalse ∀ (a b: Bool) (h: (a || b) = True) (off: a = False): b = True := cases
 
+--| Comparing a `Bool` with `True` or `False` is the `Bool` or its negation, and an `if` that
+--| returns the two `Bool`s is the condition or its negation: what the `bool-compare` lint
+--| (`stitchwort lint`) rewrites to.
+theorem Bool.beqTrue ∀ (b: Bool): (b == True) = b := match b with | True | False => byComputing
+
+theorem Bool.beqFalse ∀ (b: Bool): (b == False) = !b := match b with | True | False => byComputing
+
+theorem Bool.ifTrueElseFalse ∀ (b: Bool): (if b then True else False) = b := match b with | True | False => byComputing
+
+theorem Bool.ifFalseElseTrue ∀ (b: Bool): (if b then False else True) = !b := match b with | True | False => byComputing
+
 --| A `||` that is `True` with a `False` right side has a `True` left side.
 theorem Bool.orOfRightFalse ∀ (x s: Bool) (h: (x || s) = True) (off: s = False): x = True := cases
 

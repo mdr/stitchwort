@@ -16,7 +16,7 @@
 //! fixes are.
 
 use stitchwort_core::registry::Builtin;
-use stitchwort_syntax::ast::{Expr, MatchKind, Pattern};
+use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Pattern};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
 use crate::module::{Ref, free_names_of};
@@ -157,6 +157,10 @@ pub const DECREASING_UNUSED: &str = "L-DECREASING-UNUSED";
 pub const FACTS_UNUSED: &str = "L-FACTS-UNUSED";
 pub const WALK_UNUSED: &str = "L-WALK-UNUSED";
 pub const REWRITE_UNUSED: &str = "L-REWRITE-UNUSED";
+pub const TO_SET: &str = "L-TO-SET";
+pub const OPTION_MAP: &str = "L-OPTION-MAP";
+pub const BOOL_COMPARE: &str = "L-BOOL-COMPARE";
+pub const IS_EMPTY: &str = "L-IS-EMPTY";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -297,6 +301,45 @@ pub const LINTS: &[Lint] = &[
         looks: "proofs",
         fix: None,
         doc: "a rule of `rewrite repeatedly` that applies nowhere",
+    },
+    Lint {
+        name: "to-set",
+        code: TO_SET,
+        level: Level::Warning,
+        class: FixClass::Convertible,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.toSet` or `.toMap`"),
+        doc: "`Set.fromList xs` and `Map.fromList xs`, on a list that isn't a literal, are \
+              `xs.toSet` and `xs.toMap`, which unfold to them",
+    },
+    Lint {
+        name: "option-map",
+        code: OPTION_MAP,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.map` or `.flatMap`"),
+        doc: "a `match` on an `Option` with `None => None` and `Some x => e` is \
+              `.map (x => e')` when `e` is `Some e'`, else `.flatMap (x => e)`",
+    },
+    Lint {
+        name: "bool-compare",
+        code: BOOL_COMPARE,
+        level: Level::Warning,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Drop the comparison with a `Bool` literal"),
+        doc: "`b == True` is `b`, `b == False` is `!b`, and `if c then True else False` is `c` \
+              (`if c then False else True` is `!c`), on a `Bool`",
+    },
+    Lint {
+        name: "is-empty",
+        code: IS_EMPTY,
+        level: Level::Warning,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `.isEmpty`"),
+        doc: "`xs.length == 0`, on a list, is `xs.isEmpty`, which doesn't walk the list",
     },
     Lint {
         name: "allow-unused",
@@ -466,6 +509,17 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
     Some(MATCH_LAMBDA)
 }
 
+/// What the checker found out while elaborating a declaration that a lint
+/// reads back (recorded in `goals::Goals`, emptied by [`Elaborator::lints`]).
+#[derive(Clone, Default)]
+pub(crate) struct LintFacts {
+    /// The definition a dot call's field name, written at the span, found
+    /// by the type of what is before it.
+    dots: stitchwort_core::collections::HashMap<Span, stitchwort_core::DefId>,
+    /// The `if` conditions that are `Bool`s, not propositions.
+    bool_conditions: stitchwort_core::collections::HashSet<Span>,
+}
+
 impl Elaborator {
     /// Whether `name`, written here, is the built-in constructor `b`.
     fn names_builtin_ctor(&self, name: &str, b: Builtin) -> bool {
@@ -477,6 +531,231 @@ impl Elaborator {
             Resolved::Found { global: Global::Ctor(d, i), rest, .. }
                 if rest.is_empty() && (d, i) == want
         )
+    }
+
+    fn recording_facts(&self) -> bool {
+        !self.unit.loading_prelude && self.library_stack_is_empty()
+    }
+
+    /// The field written at `field` found the definition `id`.
+    pub(crate) fn note_lint_dot(&self, field: Span, id: stitchwort_core::DefId) {
+        if self.recording_facts() {
+            self.goals.borrow_mut().lint_facts.dots.insert(field, id);
+        }
+    }
+
+    /// The `if` condition written at `cond` is a `Bool`.
+    pub(crate) fn note_lint_bool_condition(&self, cond: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.bool_conditions).insert(cond);
+        }
+    }
+
+    /// Whether `expr` names the built-in constructor `b`.
+    fn is_ctor_expr(&self, expr: &Expr, b: Builtin) -> bool {
+        matches!(expr, Expr::Var(n) if self.names_builtin_ctor(&n.text, b))
+    }
+
+    /// Whether `name`, written here, is the library's definition `key`
+    /// (`Set.fromList`), not a program's own of the same name.
+    fn names_library_def(&self, name: &str, key: &str) -> bool {
+        let Some((_, Global::Def(want), _)) =
+            self.scope.entry(&format!("{}.{key}", crate::scope::STD))
+        else {
+            return false;
+        };
+        matches!(
+            self.resolve(name),
+            Resolved::Found { global: Global::Def(d), rest, .. } if rest.is_empty() && d == want
+        )
+    }
+
+    /// Whether the field written at `field` found the library's definition
+    /// `key` by the type of its receiver.
+    fn field_is_library_def(&self, field: Span, key: &str) -> bool {
+        let Some((_, Global::Def(want), _)) =
+            self.scope.entry(&format!("{}.{key}", crate::scope::STD))
+        else {
+            return false;
+        };
+        self.goals.borrow().lint_facts.dots.get(&field) == Some(&want)
+    }
+
+    /// `xs.length` or `List.length xs`, with `.length` the library's.
+    fn is_list_length(&self, expr: &Expr) -> bool {
+        match expr {
+            Expr::Field(_, f, _) => {
+                f.text == "length" && self.field_is_library_def(f.span, "List.length")
+            }
+            Expr::Var(n) => match n.text.rsplit_once('.') {
+                Some((_, "length")) if self.names_library_def(&n.text, "List.length") => true,
+                Some((_, "length")) => {
+                    let at = Span {
+                        start: n.span.end - "length".len() as u32,
+                        ..n.span
+                    };
+                    self.field_is_library_def(at, "List.length")
+                }
+                _ => false,
+            },
+            Expr::App(f, _) => {
+                matches!(&**f, Expr::Var(n) if n.text.ends_with("length") && self.names_library_def(&n.text, "List.length"))
+            }
+            _ => false,
+        }
+    }
+
+    /// The lints that fire on `expr` itself, not on what it holds.
+    fn expression_lints(&self, expr: &Expr) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        match expr {
+            Expr::App(f, arg) => {
+                if let Expr::Var(n) = &**f
+                    && !matches!(**arg, Expr::List(..) | Expr::NamedArg(..))
+                    && let Some(what) = self.list_conversion(&n.text)
+                {
+                    found.push(to_set_diagnostic(what, expr.span()));
+                }
+            }
+            Expr::Pipe(lhs, rhs) => {
+                if let Expr::Var(n) = &**rhs
+                    && !matches!(**lhs, Expr::List(..))
+                    && let Some(what) = self.list_conversion(&n.text)
+                {
+                    found.push(to_set_diagnostic(what, n.span));
+                }
+            }
+            Expr::Match { .. } => {
+                if let Some(flat) = self.option_map_kind(expr) {
+                    found.push(option_map_diagnostic(flat, expr.span()));
+                }
+            }
+            Expr::Binary(BinOp::EqEq, l, r) => {
+                for (operand, literal) in [(l, r), (r, l)] {
+                    let truth = if self.is_ctor_expr(literal, Builtin::True) {
+                        Some(true)
+                    } else if self.is_ctor_expr(literal, Builtin::False) {
+                        Some(false)
+                    } else {
+                        None
+                    };
+                    if let Some(truth) = truth
+                        && !self.is_ctor_expr(operand, Builtin::True)
+                        && !self.is_ctor_expr(operand, Builtin::False)
+                    {
+                        found.push(bool_compare_diagnostic(truth, false, expr.span()));
+                        break;
+                    }
+                }
+                for (length, zero) in [(l, r), (r, l)] {
+                    if matches!(&**zero, Expr::Num(n, _) if n.bits() == 0)
+                        && self.is_list_length(length)
+                    {
+                        found.push(is_empty_diagnostic(expr.span()));
+                        break;
+                    }
+                }
+            }
+            Expr::If {
+                binder: None,
+                cond,
+                then,
+                otherwise,
+                span,
+            } => {
+                let literal = |e: &Expr| {
+                    if self.is_ctor_expr(e, Builtin::True) {
+                        Some(true)
+                    } else if self.is_ctor_expr(e, Builtin::False) {
+                        Some(false)
+                    } else {
+                        None
+                    }
+                };
+                if let (Some(a), Some(b)) = (literal(then), literal(otherwise))
+                    && a != b
+                    && self
+                        .goals
+                        .borrow()
+                        .lint_facts
+                        .bool_conditions
+                        .contains(&cond.span())
+                {
+                    found.push(bool_compare_diagnostic(a, true, *span));
+                }
+            }
+            _ => {}
+        }
+        found
+    }
+
+    /// `"toSet"` or `"toMap"` if `name`, written here, is the library's
+    /// `Set.fromList` or `Map.fromList`.
+    fn list_conversion(&self, name: &str) -> Option<&'static str> {
+        if !name.ends_with("fromList") {
+            return None;
+        }
+        if self.names_library_def(name, "Set.fromList") {
+            Some("toSet")
+        } else if self.names_library_def(name, "Map.fromList") {
+            Some("toMap")
+        } else {
+            None
+        }
+    }
+
+    /// For a `match` on an `Option` that is `.map` or `.flatMap`: whether it
+    /// is the latter.
+    fn option_map_kind(&self, expr: &Expr) -> Option<bool> {
+        let Expr::Match {
+            scrutinees,
+            alts,
+            kind: MatchKind::Match,
+            ..
+        } = expr
+        else {
+            return None;
+        };
+        let [scrutinee] = &scrutinees[..] else {
+            return None;
+        };
+        let [first, second] = &alts[..] else {
+            return None;
+        };
+        if scrutinee.name.is_some() {
+            return None;
+        }
+        fn head(
+            a: &stitchwort_syntax::ast::Alt,
+        ) -> Option<(String, usize, &stitchwort_syntax::ast::Alt)> {
+            match &a.patterns[..] {
+                [Pattern::Ctor(n, args, _)] if a.guard.is_none() => {
+                    Some((n.text.clone(), args.len(), a))
+                }
+                [Pattern::Var(n)] if a.guard.is_none() => Some((n.text.clone(), 0, a)),
+                _ => None,
+            }
+        }
+        let (none, some) = match (head(first)?, head(second)?) {
+            (none, some) if self.names_builtin_ctor(&none.0, Builtin::None) => (none, some),
+            (some, none) if self.names_builtin_ctor(&none.0, Builtin::None) => (none, some),
+            _ => return None,
+        };
+        if none.1 != 0
+            || some.1 != 1
+            || !self.names_builtin_ctor(&some.0, Builtin::Some)
+            || !matches!(some.2.patterns.as_slice(), [Pattern::Ctor(_, args, _)]
+                if matches!(&args[..], [Pattern::Var(x)] if x.text != "_" && !x.text.starts_with('%')))
+            || !none
+                .2
+                .body
+                .as_ref()
+                .is_some_and(|b| self.is_ctor_expr(b, Builtin::None))
+        {
+            return None;
+        }
+        let body = some.2.body.as_ref()?;
+        Some(!matches!(body, Expr::App(f, _) if self.is_ctor_expr(f, Builtin::Some)))
     }
 
     /// Whether lints are reported: programs only. The core's warnings reach
@@ -503,6 +782,12 @@ impl Elaborator {
         if !self.lints_on() {
             return Vec::new();
         }
+        let found = self.lints_found(site, bodies);
+        self.goals.borrow_mut().lint_facts = LintFacts::default();
+        found
+    }
+
+    fn lints_found(&self, site: &Site, bodies: &[&Expr]) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let mut stack: Vec<&Expr> = bodies.to_vec();
         let mut children = Vec::new();
@@ -514,6 +799,7 @@ impl Elaborator {
             if let Some(code) = clause_lambda_kind(self, expr) {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
             }
+            found.extend(self.expression_lints(expr));
             if let Some(d) = self.insert_new(expr, &set_params) {
                 found.push(d);
             }
@@ -1044,4 +1330,74 @@ fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {
         _ => Diagnostic::warning(code, message),
     };
     d.with_label(span, label).with_note(note)
+}
+
+fn to_set_diagnostic(what: &str, span: Span) -> Diagnostic {
+    let (from, ty) = if what == "toSet" {
+        ("Set.fromList xs", "Set")
+    } else {
+        ("Map.fromList xs", "Map")
+    };
+    Diagnostic::warning(TO_SET, format!("write `xs.{what}` for `{from}`"))
+        .with_label(span, format!("write `xs.{what}`"))
+        .with_note(format!(
+            "`List.{what}` is defined as `{from}`, so the two are the same {ty}; the quick fix \
+             \"Write `.toSet` or `.toMap`\" does it"
+        ))
+}
+
+fn option_map_diagnostic(flat: bool, span: Span) -> Diagnostic {
+    let (name, shape) = if flat {
+        ("flatMap", "`Some x => e`, with `e` an `Option`")
+    } else {
+        ("map", "`Some x => Some e`")
+    };
+    Diagnostic::hint(
+        OPTION_MAP,
+        format!("this `match` on an `Option` is `.{name}`"),
+    )
+    .with_label(
+        span,
+        format!("write `.{name} (x => e)` for `None => None` and {shape}"),
+    )
+    .with_note(format!(
+        "`Option.{name}` is defined by exactly these two alternatives, so the result is the same \
+         term up to unfolding; the quick fix \"Write `.map` or `.flatMap`\" does it"
+    ))
+}
+
+fn bool_compare_diagnostic(truth: bool, conditional: bool, span: Span) -> Diagnostic {
+    let (label, theorem) = match (truth, conditional) {
+        (true, false) => ("write the `Bool` itself", "Bool.beqTrue"),
+        (false, false) => ("write `!` and the `Bool`", "Bool.beqFalse"),
+        (true, true) => ("write the condition itself", "Bool.ifTrueElseFalse"),
+        (false, true) => ("write `!` and the condition", "Bool.ifFalseElseTrue"),
+    };
+    Diagnostic::warning(
+        BOOL_COMPARE,
+        if conditional {
+            "an `if` that gives the two `Bool` literals is its condition or the negation"
+        } else {
+            "a `Bool` compared with a `Bool` literal is the `Bool` or its negation"
+        }
+        .to_string(),
+    )
+    .with_label(span, label)
+    .with_note(format!(
+        "proved equal by `{theorem}` (std); the quick fix \"Drop the comparison with a `Bool` \
+         literal\" does it, and the result is worth checking"
+    ))
+}
+
+fn is_empty_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::warning(
+        IS_EMPTY,
+        "`xs.length == 0` walks the whole list: write `xs.isEmpty`".to_string(),
+    )
+    .with_label(span, "write `xs.isEmpty`")
+    .with_note(
+        "proved equal by `List.lengthEqZeroIsEmpty`; `List.isEmpty` looks at the first \
+         constructor only; the quick fix \"Write `.isEmpty`\" does it, and the result is worth \
+         checking",
+    )
 }

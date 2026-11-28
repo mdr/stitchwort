@@ -370,6 +370,102 @@ fn a_fix_in_a_theorem_statement_is_skipped() {
     })
 }
 
+const VALUES: &str = "\
+namespace Values
+
+import Std (List, Nat, Bool, Set, Option)
+
+def distinct (numbers: List Nat): Set Nat := Set.fromList numbers
+
+def isDone (done: Bool): Bool := done == True
+
+def noneLeft (items: List Nat): Bool := items.length == 0
+
+def bump (found: Option Nat): Option Nat :=
+  match found with
+    | None => None
+    | Some n => Some (n + 1)
+
+def other: Nat := 7
+";
+
+/// What `lint --fix=NAME` (or, with none, `--fix`) does to `VALUES`: the
+/// fixes it applies, the declarations whose hashes moved, and the text.
+fn fix_values(selection: Selection) -> (Vec<String>, Vec<String>, Vec<String>, String) {
+    let mut live = project(&[("src/values.sw", VALUES)], CONFIG);
+    let before = hashes(&live);
+    let report = lint_fix::fix(&mut live, selection, &|_| true).expect("fixed");
+    assert!(report.clean(), "{report:?}");
+    let applied = (report.applied.iter())
+        .map(|f| format!("{} {}", f.lint, f.declaration.as_deref().unwrap_or("")))
+        .collect();
+    let refused = (report.refused.iter())
+        .map(|f| {
+            format!(
+                "{} {}: {}",
+                f.lint,
+                f.declaration.as_deref().unwrap_or(""),
+                f.reason
+            )
+        })
+        .collect();
+    let text = live.text("src/values.sw").expect("the file").to_string();
+    (applied, refused, moved(&before, &hashes(&live)), text)
+}
+
+#[test]
+fn to_set_is_a_convertible_fix_that_moves_only_its_declaration() {
+    run(|| {
+        // The one lint of these four that `--fix` applies unasked.
+        let (applied, refused, moved, text) = fix_values(Selection::Unasked);
+        assert_eq!(applied, ["to-set distinct"]);
+        assert!(refused.is_empty(), "{refused:?}");
+        assert_eq!(moved, ["Values.distinct"]);
+        assert!(
+            text.contains("def distinct (numbers: List Nat): Set Nat := numbers.toSet"),
+            "{text}"
+        );
+        assert!(text.contains("done == True"), "{text}");
+    })
+}
+
+#[test]
+fn bool_compare_and_is_empty_are_proved_equal_fixes_applied_when_named() {
+    run(|| {
+        let (applied, refused, moved, text) = fix_values(Selection::Named("bool-compare"));
+        assert_eq!(applied, ["bool-compare isDone"]);
+        assert!(refused.is_empty(), "{refused:?}");
+        assert_eq!(moved, ["Values.isDone"]);
+        assert!(
+            text.contains("def isDone (done: Bool): Bool := done\n"),
+            "{text}"
+        );
+        let (applied, refused, moved, text) = fix_values(Selection::Named("is-empty"));
+        assert_eq!(applied, ["is-empty noneLeft"]);
+        assert!(refused.is_empty(), "{refused:?}");
+        assert_eq!(moved, ["Values.noneLeft"]);
+        assert!(text.contains("items.isEmpty"), "{text}");
+    })
+}
+
+#[test]
+fn option_map_is_refused_while_the_trial_cannot_compare_a_case_tree() {
+    run(|| {
+        // The fix is `found.map (n => n + 1)`, convertible with the `match`
+        // by unfolding `Option.map`; the trial can't decide a body that has
+        // a `case` on a variable (`term_diff::convertible`), so it refuses
+        // rather than apply it unchecked.
+        let (applied, refused, moved, text) = fix_values(Selection::Named("option-map"));
+        assert!(applied.is_empty(), "{applied:?}");
+        assert_eq!(
+            refused,
+            ["option-map bump: its new term isn't convertible with the old"]
+        );
+        assert!(moved.is_empty(), "{moved:?}");
+        assert_eq!(text, VALUES);
+    })
+}
+
 const CALLS: &str = "\
 namespace Calls
 

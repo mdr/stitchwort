@@ -23819,15 +23819,17 @@
     {
       "id": 5068,
       "title": "Lint L3: to-set, option-map, bool-compare, is-empty with fixes (after SW-5066)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).",
+      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).\n\nDone on lane/SW-5068 (Sonnet, 28 Nov): four lints with fixes, examples, trial/LSP tests, docs. Finding: Promise::Convertible refuses any body with a case tree (option-map's fix always; to-set's inside a match); before this lane it panicked in the kernel. Std theorems added: Bool.beqTrue, Bool.beqFalse, Bool.ifTrueElseFalse, Bool.ifFalseElseTrue, List.lengthEqZeroIsEmpty. Model result: Sonnet, needed fixes (Convertible trial limit found, not solved), about 55 min (est. 60).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "6b3adfd98"
+      ]
     },
     {
       "id": 5069,
