@@ -5,4 +5,4 @@ expression: "lines(session, d, f)"
 Main.total 1c562131585ea533987bd6e8360eeac47c9a58f30e86a113aac19fe43e7b3915
 Main.test "wildcard names" 5b68b43084588d022289b91777c211606076577efaf2d168f6c8b639b08aaffa
 Main.test "the same name from two namespaces, in full" 73376f51dc982200f58f5c0e1d8187a97aed535851ce99c7fbf5d06ebcecbe22
-Main.test "split" 60f07a139e085dcff2056f5f7cefabcb838a5e1d55e030a64780233a678fe7f2
+Main.test "split" 1aca19d868fc73407d483dcb3848c7e1c868e82aebe6b9a0b47516cc2f87d596
