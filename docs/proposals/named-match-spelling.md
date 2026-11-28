@@ -253,7 +253,7 @@ is cryptic.
 
 ## D question
 
-**D3780: respell the named match as `match h: e = _ with`? [rec: yes]**
+**D3781: respell the named match as `match h: e = _ with`? [rec: yes]**
 
 - **The problem.** `match h: e with` looks like a type annotation, "`h` has
   type `e`", but `h` is the equation `e = pattern`, and its type differs

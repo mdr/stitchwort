@@ -23366,15 +23366,19 @@
     {
       "id": 5039,
       "title": "Design note: respell match h: e with so : isn't overloaded (h's type is e = pattern, not e); weigh match e as h with, match h = e with, and others (Lean, Rocq, Agda, Idris), with costs to formatters, guide, syntax.md and the editor's quick fixes",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 28 Nov (pasted spec, 'WDYT?'). Paper lane; the spelling is Matt's (user-visible syntax). About 2,390 uses (D2303: migration cost doesn't count).",
+      "body": "Matt, 28 Nov (pasted spec, 'WDYT?'). Paper lane; the spelling is Matt's (user-visible syntax). About 2,390 uses (D2303: migration cost doesn't count).\n\nNote: docs/proposals/named-match-spelling.md. Rec match h: e = _ with; runner-up match e proof h with. D3781 to Matt. Model result: opus, worked, 8 min (est. 30).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "b60ae8d9f",
+        "1923024c3",
+        "de6104eac"
+      ]
     },
     {
       "id": 5040,
