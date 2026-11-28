@@ -784,77 +784,94 @@ theorem Stream.seenInsert ∀ [auto ord: Ord a] (g: Nat → a) (i: Nat) (x: a) (
         (rewrite Map.getInsert x i seen at got then (rewrite <- Option.someInjective got then Both arithmetic here))))
   else (rewrite Map.getInsertOther x i y h seen at got then (let r := inv y j got; Both arithmetic r.right))
 
---| What the seen-map of `findRepeat` holds before position `i`: each value in it is at the position it maps to, which
---| is its first; every value at a position below `i` is in it; and no two positions below `i` hold the same value.
-def Stream.SeenOk [auto ord: Ord a] (g: Nat → a) (i: Nat) (seen: Map a Nat): Prop :=
-  (∀ (y: a) (j: Nat) => Map.get seen y = Some j → j < i ∧ g j = y)
-    ∧ (∀ (y: a) (j: Nat) => Map.get seen y = Some j → ∀ (k: Nat) => k < j → g k ≠ y)
-    ∧ (∀ (k: Nat) => k < i → ∃ (m: Nat) => Map.get seen (g k) = Some m)
-    ∧ (∀ (x y: Nat) => x < y → y < i → g x ≠ g y)
+--| What the seen-map of `findRepeat` holds before position `i`.
+--| * `positions`: each value in the map is at the position it maps to, which is below `i`.
+--| * `firstSeen`: no position below that one holds the value, so it is the value's first.
+--| * `covers`: every value at a position below `i` is in the map.
+--| * `distinct`: no two positions below `i` hold the same value.
+type Stream.SeenOk (a: Type) [auto ord: Ord a] (g: Nat → a) (i: Nat) (seen: Map a Nat): Prop = {
+  positions: ∀ (y: a) (j: Nat) => Map.get seen y = Some j → j < i ∧ g j = y,
+  firstSeen: ∀ (y: a) (j: Nat) => Map.get seen y = Some j → ∀ (k: Nat) => k < j → g k ≠ y,
+  covers: ∀ (k: Nat) => k < i → ∃ (m: Nat) => Map.get seen (g k) = Some m,
+  distinct: ∀ (x y: Nat) => x < y → y < i → g x ≠ g y
+}
 
 --| The empty map is `SeenOk` before position 0.
-theorem Stream.seenOkEmpty ∀ [auto ord: Ord a] (g: Nat → a): Stream.SeenOk g 0 Map.empty :=
-  Both
-    (y j got => (Option.noneNotSome j ((Map.getEmpty y).flipped.trans got)).impossible)
-    (Both
-      (y j got => (Option.noneNotSome j ((Map.getEmpty y).flipped.trans got)).impossible)
-      (Both (k h => (Nat.lessIrrefl 0 arithmetic).impossible) (x y h1 h2 => (Nat.lessIrrefl 0 arithmetic).impossible)))
+theorem Stream.seenOkEmpty ∀ [auto ord: Ord a] (g: Nat → a): Stream.SeenOk a g 0 Map.empty := {
+  positions = (y j got => (Option.noneNotSome j ((Map.getEmpty y).flipped.trans got)).impossible),
+  firstSeen = (y j got => (Option.noneNotSome j ((Map.getEmpty y).flipped.trans got)).impossible),
+  covers = (k h => (Nat.lessIrrefl 0 arithmetic).impossible),
+  distinct = (x y h1 h2 => (Nat.lessIrrefl 0 arithmetic).impossible)
+}
 
 --| Adding the value at position `i`, which the map lacks, keeps `SeenOk`, now before `i + 1`.
 theorem Stream.seenOkInsert ∀ [auto ord: Ord a] (g: Nat → a) (i: Nat) (seen: Map a Nat)
-    (ok: Stream.SeenOk g i seen)
+    (ok: Stream.SeenOk a g i seen)
     (miss: Map.get seen (g i) = None):
-    Stream.SeenOk g (i + 1) (Map.insert seen (g i) i) :=
-  Both
-    (Stream.seenInsert g i (g i) seen byComputing ok.left)
-    (Both
-      (y j got k hk =>
-        if h: y = g i then
-          (rewrite h at got then
-            (rewrite Map.getInsert (g i) i seen at got then
-              (rewrite <- Option.someInjective got at hk then
-                (h2 =>
-                  (let c := ok.right.right.left k hk;
-                   Exists.elim c (m cm =>
-                     Option.noneNotSome m
-                       (miss.flipped.trans (rewrite h at h2 then (rewrite h2 at cm then cm))))).impossible))))
-        else (rewrite Map.getInsertOther (g i) i y h seen at got then ok.right.left y j got k hk))
-      (Both
-        (k hk =>
-          if h: g k = g i then (rewrite h then Witness i (Map.getInsert (g i) i seen))
-          else
-            Exists.elim (ok.right.right.left k (if hh: k = i then (h (rewrite hh)).impossible else arithmetic)) (m cm =>
-              Witness m ((Map.getInsertOther (g i) i (g k) h seen).trans cm)))
-        (x y hxy hy h2 =>
-          if h: y = i then
-            (let hx: x < i := arithmetic;
-             Exists.elim (ok.right.right.left x hx) (m cm =>
-               Option.noneNotSome m (miss.flipped.trans (rewrite h at h2 then (rewrite h2 at cm then cm)))))
-          else ok.right.right.right x y hxy arithmetic h2)))
+    Stream.SeenOk a g (i + 1) (Map.insert seen (g i) i) :=
+  {
+    positions = Stream.seenInsert g i (g i) seen byComputing ok.positions,
+    firstSeen = (y j got k hk =>
+      if h: y = g i then
+        (rewrite h at got then
+          (rewrite Map.getInsert (g i) i seen at got then
+            (rewrite <- Option.someInjective got at hk then
+              (h2 =>
+                (let c := ok.covers k hk;
+                 Exists.elim c (m cm =>
+                   Option.noneNotSome m
+                     (miss.flipped.trans (rewrite h at h2 then (rewrite h2 at cm then cm))))).impossible))))
+      else (rewrite Map.getInsertOther (g i) i y h seen at got then ok.firstSeen y j got k hk)),
+    covers = (k hk =>
+      if h: g k = g i then (rewrite h then Witness i (Map.getInsert (g i) i seen))
+      else
+        Exists.elim (ok.covers k (if hh: k = i then (h (rewrite hh)).impossible else arithmetic)) (m cm =>
+          Witness m ((Map.getInsertOther (g i) i (g k) h seen).trans cm))),
+    distinct = (x y hxy hy h2 =>
+      if h: y = i then
+        (let hx: x < i := arithmetic;
+         Exists.elim (ok.covers x hx) (m cm =>
+           Option.noneNotSome m (miss.flipped.trans (rewrite h at h2 then (rewrite h2 at cm then cm)))))
+      else ok.distinct x y hxy arithmetic h2)
+  }
 
---| A repeat found among the `n` cells of `g` from position `i` is a first position before the second, which is within the
---| `n` cells, holding the same value; no two positions before the second hold the same value, and no position before the
---| first holds it; and the repeat's value is the one at the second position. `seen` is `SeenOk`. By induction on `n`: a hit in the map is `SeenOk`'s facts at the head; a miss
---| adds the head and goes on.
+--| What a repeat found among the cells of `g` before position `bound` says, as `Stream.FoundRepeat` says it of a stream.
+--| * `firstBefore`: the first position is before the second.
+--| * `withinBound`: the second position is below `bound`.
+--| * `same`: the two positions hold the same value.
+--| * `noEarlierRepeat`: no two positions before the second hold the same value, so it is the first repeat.
+--| * `notBeforeFirst`: no position before the first holds that value.
+--| * `valueAtAgain`: the repeat's value is the one at the second position.
+type Stream.Cells.FoundRepeat (a: Type) (g: Nat → a) (bound: Nat) (r: Stream.Repeat a): Prop = {
+  firstBefore: r.first < r.again,
+  withinBound: r.again < bound,
+  same: g r.first = g r.again,
+  noEarlierRepeat: ∀ (x y: Nat) => x < y → y < r.again → g x ≠ g y,
+  notBeforeFirst: ∀ (k: Nat) => k < r.first → g k ≠ g r.again,
+  valueAtAgain: r.value = g r.again
+}
+
+--| A repeat found among the `n` cells of `g` from position `i` satisfies `Stream.Cells.FoundRepeat a g (i + n) r`.
+--| `seen` is `SeenOk`. By induction on `n`: a hit in the map is `SeenOk`'s facts at the head; a miss adds the head and
+--| goes on.
 theorem Stream.Cells.findRepeatSome ∀ [auto ord: Ord a] (g: Nat → a) (n i: Nat) (seen: Map a Nat)
-    (ok: Stream.SeenOk g i seen) (r: Stream.Repeat a):
-    Stream.Cells.findRepeat (Stream.Cells.fromAt g i n) i seen = Some r
-      → r.first < r.again
-        ∧ r.again < i + n
-        ∧ g r.first = g r.again
-        ∧ (∀ (x y: Nat) => x < y → y < r.again → g x ≠ g y)
-        ∧ (∀ (k: Nat) => k < r.first → g k ≠ g r.again)
-        ∧ r.value = g r.again :=
+    (ok: Stream.SeenOk a g i seen) (r: Stream.Repeat a):
+    Stream.Cells.findRepeat (Stream.Cells.fromAt g i n) i seen = Some r → Stream.Cells.FoundRepeat a g (i + n) r :=
   match n with
     | Zero => found => (Option.noneNotSome r found).impossible
     | Succ k =>
       match e: Map.get seen (g i) with
         | Some j => found =>
-          (let h := ok.left (g i) j e;
+          (let h := ok.positions (g i) j e;
            rewrite <- Option.someInjective found then
-             Both h.left
-               (Both arithmetic
-                 (Both h.right (Both ok.right.right.right (Both (ok.right.left (g i) j e) byComputing)))))
+             {
+               firstBefore = h.left,
+               withinBound = arithmetic,
+               same = h.right,
+               noEarlierRepeat = ok.distinct,
+               notBeforeFirst = ok.firstSeen (g i) j e,
+               valueAtAgain = byComputing
+             })
         | None => found =>
           (let h := Stream.Cells.findRepeatSome g k
              (i + 1)
@@ -862,15 +879,15 @@ theorem Stream.Cells.findRepeatSome ∀ [auto ord: Ord a] (g: Nat → a) (n i: N
              (Stream.seenOkInsert g i seen ok e)
              r
              found;
-           Both h.left (Both arithmetic h.right.right))
+           { h | withinBound = arithmetic })
 
 --| When no repeat is found among the `n` cells of `g` from position `i`, no two positions below `i + n` hold the same
 --| value. `seen` is `SeenOk`.
 theorem Stream.Cells.findRepeatNone ∀ [auto ord: Ord a] (g: Nat → a) (n i: Nat) (seen: Map a Nat)
-    (ok: Stream.SeenOk g i seen):
+    (ok: Stream.SeenOk a g i seen):
     Stream.Cells.findRepeat (Stream.Cells.fromAt g i n) i seen = None → ∀ (x y: Nat) => x < y → y < i + n → g x ≠ g y :=
   match n with
-    | Zero => found => (x y h1 h2 => ok.right.right.right x y h1 arithmetic)
+    | Zero => found => (x y h1 h2 => ok.distinct x y h1 arithmetic)
     | Succ k =>
       match e: Map.get seen (g i) with
         | Some j => found => (Option.noneNotSome { value = g i, first = j, again = i } found.flipped).impossible
@@ -893,23 +910,40 @@ theorem Stream.Cells.findRepeatNone ∀ [auto ord: Ord a] (g: Nat → a) (n i: N
 def Stream.findRepeat [auto ord: Ord a] (s: Stream a) (n: Nat): Option (Stream.Repeat a) :=
   Stream.Cells.findRepeat (s.base.walk n) 0 Map.empty
 
---| A repeat found in the first `n` values: the first position is before the second, which is within the `n`, and the
---| two positions hold the same value, which is the repeat's value. It is the first repeat: no two positions before the
---| second hold the same value, and no position before the first holds that value.
+--| A repeat found in the first `n` values, as a record of its facts.
+--| * `firstBefore`: the first position is before the second.
+--| * `withinBound`: the second position is within the `n`.
+--| * `same`: the two positions hold the same value.
+--| * `noEarlierRepeat`: no two positions before the second hold the same value, so it is the first repeat.
+--| * `notBeforeFirst`: no position before the first holds that value.
+--| * `valueAtAgain`: the repeat's value is the one at the second position.
+type Stream.FoundRepeat (a: Type) (s: Stream a) (n: Nat) (r: Stream.Repeat a): Prop = {
+  firstBefore: r.first < r.again,
+  withinBound: r.again < n,
+  same: s.at r.first = s.at r.again,
+  noEarlierRepeat: ∀ (x y: Nat) => x < y → y < r.again → s.at x ≠ s.at y,
+  notBeforeFirst: ∀ (k: Nat) => k < r.first → s.at k ≠ s.at r.again,
+  valueAtAgain: r.value = s.at r.again
+}
+
+--| A repeat found in the first `n` values is a `Stream.FoundRepeat`: the first position is before the second, which is
+--| within the `n`, and the two positions hold the same value, which is the repeat's value. It is the first repeat: no
+--| two positions before the second hold the same value, and no position before the first holds that value.
 theorem Stream.findRepeatSome ∀ [auto ord: Ord a] (s: Stream a) (n: Nat) (r: Stream.Repeat a):
-    s.findRepeat n = Some r
-      → r.first < r.again
-        ∧ r.again < n
-        ∧ s.at r.first = s.at r.again
-        ∧ (∀ (x y: Nat) => x < y → y < r.again → s.at x ≠ s.at y)
-        ∧ (∀ (k: Nat) => k < r.first → s.at k ≠ s.at r.again)
-        ∧ r.value = s.at r.again :=
+    s.findRepeat n = Some r → Stream.FoundRepeat a s n r :=
   found =>
     (let h := Stream.Cells.findRepeatSome s.at n 0 Map.empty
        (Stream.seenOkEmpty s.at)
        r
        ((Eq.cong (c => Stream.Cells.findRepeat c 0 Map.empty) (s.base.agrees n)).flipped.trans found);
-     Both h.left (Both (arithmetic: r.again < n) h.right.right))
+     {
+       firstBefore = h.firstBefore,
+       withinBound = (arithmetic: r.again < n),
+       same = h.same,
+       noEarlierRepeat = h.noEarlierRepeat,
+       notBeforeFirst = h.notBeforeFirst,
+       valueAtAgain = h.valueAtAgain
+     })
 
 --| When no repeat is found in the first `n` values, no two of those positions hold the same value.
 theorem Stream.findRepeatNone ∀ [auto ord: Ord a] (s: Stream a) (n: Nat):
