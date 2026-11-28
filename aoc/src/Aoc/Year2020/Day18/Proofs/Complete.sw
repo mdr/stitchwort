@@ -14,7 +14,7 @@
 namespace Aoc.Year2020.Day18.Proofs
 import Aoc.Year2020.Day18 (..)
 import Aoc.Year2020.Day18 (Spec)
-import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, Nat, Option, Parse, Result, Text, Void)
+import Std (Bool, Char, DecEq, Eq, Exists, Fail, List, Nat, NonEmptyList, Option, Parse, Result, Text, Void)
 
 def size: Expression → Nat
   | Number value => 1
@@ -22,10 +22,10 @@ def size: Expression → Nat
   | Parenthesised inner => 1 + size inner
 
 --| The levels hold every operator, a strength a level, from `strength` up.
-def Exact (strengthOf: Operator → Nat): (strength: Nat) → (levels: List (List Operator)) → Prop
+def Exact (strengthOf: Operator → Nat): (strength: Nat) → (levels: List (NonEmptyList Operator)) → Prop
   | strength, [] => ∀ (operator: Operator) => strengthOf operator < strength
   | strength, [operators, ..tighter] =>
-    (∀ (operator: Operator) => (operator ∈ operators ↔ strengthOf operator = strength))
+    (∀ (operator: Operator) => (operator ∈ operators.toList ↔ strengthOf operator = strength))
       ∧ Exact strengthOf (strength + 1) tighter
 
 --| What comes after an expression at `strength` doesn't continue it: no
@@ -89,7 +89,7 @@ def SelfRuns (strengthOf: Operator → Nat) (self: () → {Parse Char} Expressio
 
 --| The parser for a level reads `expression`, written as `read`, up to `rest`.
 def Complete (strengthOf: Operator → Nat) (self: () → {Parse Char} Expression) (limit: Nat)
-    (levels: List (List Operator)) (strength: Nat) (expression: Expression):
+    (levels: List (NonEmptyList Operator)) (strength: Nat) (expression: Expression):
     Prop :=
   ∀ (read rest: List Char) => read.length ≤ limit
     → Spec.Written expression read
@@ -245,50 +245,59 @@ theorem wordsAbsentBefore ∀ (operator: Operator) (rest: List Char) (before: Li
     | [other, ..more], Both different later =>
       Both (absentOther other operator different rest) (wordsAbsentBefore operator rest more later)
 
---| `target`, one of `operators`, none of `before` being it: the parser for `before ++ operators`
---| reads its word and gives it.
-theorem runsOperatorFrom ∀ (target: Operator) (rest: List Char) (before: List Operator)
+--| `target`, one of `operators`, none of `before` being it, where the level's operators `all` are `before`
+--| then `operators`: the parser for `all` reads its word and gives it.
+theorem runsOperatorFrom ∀ (target: Operator) (rest: List Char) (all: NonEmptyList Operator) (before: List Operator)
     (notBefore: NotOperator target before) (operators: List Operator)
+    (split: all.toList = before ++ operators)
     (member: target ∈ operators):
-    Parse.Runs (() => operator (before ++ operators)) target.spaced.toList rest target :=
+    Parse.Runs (() => operator all) target.spaced.toList rest target :=
   match operators with
     | [first, ..more] =>
       match same: first == target with
         | True =>
           let equal: first = target := same.read
-          rewrite <- equal, List.mapAppend before [first, ..more] (other => (other.spaced, other)) then
-            Parse.runsPick
-              (before.map (other => (other.spaced, other)))
-              first.spaced
-              first
-              (more.map (other => (other.spaced, other)))
-              rest
-              (wordsAbsentBefore first rest before (rewrite equal then notBefore))
+          Parse.runsPickOf
+            (all.map (other => (other.spaced, other)))
+            (before.map (other => (other.spaced, other)))
+            target.spaced
+            target
+            (more.map (other => (other.spaced, other)))
+            rest
+            (wordsAbsentBefore target rest before notBefore)
+            (rewrite NonEmptyList.mapToList all (other => (other.spaced, other)), split, <- equal then
+              List.mapAppend before [first, ..more] (other => (other.spaced, other)))
         | False =>
           let later: target ∈ more := match member with
             | Inl itIsFirst => cases
             | Inr found => found
-          rewrite <- List.appendAssoc before [first] more then
-            runsOperatorFrom target rest
-              (before ++ [first])
-              (notOperatorSnoc target first same before notBefore)
-              more
-              later
+          runsOperatorFrom target rest all
+            (before ++ [first])
+            (notOperatorSnoc target first same before notBefore)
+            more
+            (rewrite split then (List.appendAssoc before [first] more).flipped)
+            later
 
-theorem runsOperator ∀ (target: Operator) (rest: List Char) (operators: List Operator)
-    (member: target ∈ operators):
+theorem runsOperator ∀ (target: Operator) (rest: List Char) (operators: NonEmptyList Operator)
+    (member: target ∈ operators.toList):
     Parse.Runs (() => operator operators) [' ', Spec.symbol target, ' '] rest target :=
-  let word := runsOperatorFrom target rest [] Trivial operators member
+  let word := runsOperatorFrom target rest operators [] Trivial operators.toList byComputing member
   rewrite spacedWritten target at word then word
 
 --| No word of `operators` comes next, when no operator of the level does.
-theorem wordsAbsentAll ∀ (rest: List Char) (operators: List Operator)
+theorem wordsAbsentList ∀ (rest: List Char) (operators: List Operator)
     (none: ∀ (other: Operator) => other ∈ operators → Text.stripPrefixChars other.spaced.toList rest = None):
     Parse.WordsAbsent rest (operators.map (other => (other.spaced, other))) :=
   match operators, none with
     | [], none => byComputing
     | [first, ..more], absent =>
-      Both (absent first (Inl byComputing)) (wordsAbsentAll rest more (other member => absent other (Inr member)))
+      Both (absent first (Inl byComputing)) (wordsAbsentList rest more (other member => absent other (Inr member)))
+
+--| No word of the level `operators` comes next, when no operator of the level does.
+theorem wordsAbsentAll ∀ (rest: List Char) (operators: NonEmptyList Operator)
+    (none: ∀ (other: Operator) => other ∈ operators.toList → Text.stripPrefixChars other.spaced.toList rest = None):
+    Parse.WordsAbsent rest (operators.map (other => (other.spaced, other))).toList :=
+  wordsAbsentList rest operators.toList none
 
 --| After an expression whose operators are `strength`, a `Stop` doesn't start one of them.
 theorem stopAbsent ∀ (strengthOf: Operator → Nat) (strength: Nat) (rest: List Char)
@@ -493,9 +502,9 @@ theorem afterSteps ∀ (strengthOf: Operator → Nat) (strength bound: Nat) (res
         stopStep strengthOf operator (rightRead ++ (Parse.joinReads steps ++ rest))
 
 --| The parser's chain steps run, for the steps of a chain, then decline.
-theorem runsSteps ∀ (strengthOf: Operator → Nat) (strength: Nat) (operators: List Operator)
+theorem runsSteps ∀ (strengthOf: Operator → Nat) (strength: Nat) (operators: NonEmptyList Operator)
     (term: () → {Parse Char} Expression) (limit bound: Nat)
-    (exactHere: ∀ (other: Operator) => (other ∈ operators ↔ strengthOf other = strength))
+    (exactHere: ∀ (other: Operator) => (other ∈ operators.toList ↔ strengthOf other = strength))
     (termRuns: ∀ (right: Expression) => size right < bound
       → ∀ (rightRead rest: List Char) => rightRead.length ≤ limit
         → Spec.Written right rightRead
@@ -568,9 +577,10 @@ theorem runsSteps ∀ (strengthOf: Operator → Nat) (strength: Nat) (operators:
 --| levels, and at the last level by the operand.
 theorem levelInner ∀ (strengthOf: Operator → Nat) (self: () → {Parse Char} Expression) (limit: Nat)
     (selfRuns: SelfRuns strengthOf self limit) (bound: Nat)
-    (smaller: ∀ (levels: List (List Operator)) (strength: Nat) (expression: Expression) => size expression ≤ bound
+    (smaller: ∀ (levels: List (NonEmptyList Operator)) (strength: Nat) (expression: Expression) => size expression
+      ≤ bound
       → Complete strengthOf self limit levels strength expression)
-    (levels: List (List Operator)) (strength: Nat) (expression: Expression)
+    (levels: List (NonEmptyList Operator)) (strength: Nat) (expression: Expression)
     (small: size expression ≤ bound + 1):
     Complete strengthOf self limit levels strength expression :=
   match levels, expression with
@@ -645,7 +655,7 @@ theorem levelInner ∀ (strengthOf: Operator → Nat) (self: () → {Parse Char}
 
 theorem levelComplete ∀ (strengthOf: Operator → Nat) (self: () → {Parse Char} Expression) (limit: Nat)
     (selfRuns: SelfRuns strengthOf self limit)
-    (bound: Nat) (levels: List (List Operator)) (strength: Nat) (expression: Expression)
+    (bound: Nat) (levels: List (NonEmptyList Operator)) (strength: Nat) (expression: Expression)
     (small: size expression ≤ bound):
     Complete strengthOf self limit levels strength expression :=
   match bound with
@@ -659,7 +669,7 @@ theorem levelComplete ∀ (strengthOf: Operator → Nat) (self: () → {Parse Ch
         small
 
 --| The program's parser reads any expression its levels allow, written out.
-theorem runsExpression ∀ (all: List (List Operator)) (strengthOf: Operator → Nat)
+theorem runsExpression ∀ (all: List (NonEmptyList Operator)) (strengthOf: Operator → Nat)
     (exactAll: Exact strengthOf 0 all)
     (read rest: List Char) (expression: Expression)
     (written: Spec.Written expression read)
@@ -695,7 +705,7 @@ theorem runsExpression ∀ (all: List (List Operator)) (strengthOf: Operator →
 
 --| Under rules whose strengths the levels `all` list exactly, a line
 --| means at most one expression: the parser gives one value for it.
-theorem writtenUnique ∀ (all: List (List Operator)) (strengthOf: Operator → Nat)
+theorem writtenUnique ∀ (all: List (NonEmptyList Operator)) (strengthOf: Operator → Nat)
     (exactAll: Exact strengthOf 0 all)
     (read: List Char) (one other: Expression)
     (means: Spec.Means strengthOf read one)
@@ -733,7 +743,7 @@ theorem parseComplete ∀ (input: Text) (precedence: Precedence) (strengthOf: Op
           means)
 
 --| Lines that each mean one expression mean one list of them.
-theorem linesUnique ∀ (all: List (List Operator)) (strengthOf: Operator → Nat)
+theorem linesUnique ∀ (all: List (NonEmptyList Operator)) (strengthOf: Operator → Nat)
     (exactAll: Exact strengthOf 0 all)
     (lines: List (List Char)) (ones others: List Expression)
     (none: List.All2 (Spec.Means strengthOf) lines ones)

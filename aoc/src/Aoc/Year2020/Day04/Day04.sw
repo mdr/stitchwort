@@ -39,7 +39,7 @@ def Key.code: Key → Text
   | PassportId => "pid"
   | CountryId => "cid"
 
-def keys: List Key := [BirthYear, IssueYear, ExpirationYear, Height, HairColor, EyeColor, PassportId, CountryId]
+def keys: NonEmptyList Key := [BirthYear, IssueYear, ExpirationYear, Height, HairColor, EyeColor, PassportId, CountryId]
 
 type Field = { key: Key, value: Text }
 

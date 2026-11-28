@@ -20,7 +20,7 @@
 --| checks neither.
 
 namespace Aoc.Year2020.Day14
-import Std (Fail, IO, List, Map, Nat, Parse)
+import Std (Fail, IO, List, Map, Nat, NonEmptyList, Parse)
 
 def main(): {IO, Fail} () :=
   let program := parseProgram IO.readAll()
@@ -77,7 +77,7 @@ type Instruction = | SetMask (mask: Mask) | Write (address: Nat) (value: Nat)
 
 type Program = { instructions: List Instruction }
 
-def maskBits: List MaskBit := [Off, On, X]
+def maskBits: NonEmptyList MaskBit := [Off, On, X]
 
 def maskBit(): {Parse Char} MaskBit := Parse.pick (maskBits.map (bit => (bit.symbol, bit)))
 

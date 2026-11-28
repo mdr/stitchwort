@@ -20,7 +20,7 @@
 
 namespace Aoc.Year2020.Day11
 import Aoc.Common (Grid, Offset, Position, parseGrid)
-import Std (Fail, IO, Int, List, Map, Option, Parse)
+import Std (Fail, IO, Int, List, Map, NonEmptyList, Option, Parse)
 
 def main(): {IO, Fail} () :=
   let layout := parseLayout IO.readAll()
@@ -37,7 +37,8 @@ def Seat.symbol: Seat → Text
   | Empty => "L"
   | Occupied => "#"
 
-def seat(): {Parse Char} Seat := Parse.pick ([Floor, Empty, Occupied].map (seat => (seat.symbol, seat)))
+def seat(): {Parse Char} Seat :=
+  Parse.pick (([Floor, Empty, Occupied]: NonEmptyList Seat).map (seat => (seat.symbol, seat)))
 
 type Layout = { grid: Grid Seat }
 

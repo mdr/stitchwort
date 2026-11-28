@@ -16,7 +16,7 @@
 --| in `Aoc.Year2020.Day08.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2020.Day08
-import Std (Char, Fail, IO, Int, List, Map, Option, Parse, Set, Text)
+import Std (Char, Fail, IO, Int, List, Map, NonEmptyList, Option, Parse, Set, Text)
 
 def main(): {IO, Fail} () :=
   let program := parseProgram IO.readAll()
@@ -51,7 +51,8 @@ type Outcome =
   --| It jumped to some other position outside the code.
   | JumpsAway (accumulator: Int)
 
-def operation(): {Parse Char} Operation := Parse.pick ([Acc, Jmp, Nop].map (operation => (operation.word, operation)))
+def operation(): {Parse Char} Operation :=
+  Parse.pick (([Acc, Jmp, Nop]: NonEmptyList Operation).map (operation => (operation.word, operation)))
 
 def instruction(): {Parse Char} Instruction :=
   let operation := operation()

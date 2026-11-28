@@ -19,7 +19,7 @@
 
 namespace Aoc.Year2020.Day17
 import Aoc.Common (Grid, Position, lifeStep, parseGrid)
-import Std (Bool, Eq, Fail, IO, Int, List, Nat, Ord, Parse, Set)
+import Std (Bool, Eq, Fail, IO, Int, List, Nat, NonEmptyList, Ord, Parse, Set)
 
 def main(): {IO, Fail} () :=
   let slice := parseSlice IO.readAll()
@@ -33,7 +33,8 @@ def CubeState.symbol: CubeState → Text
   | Active => "#"
   | Inactive => "."
 
-def cubeState(): {Parse Char} CubeState := Parse.pick ([Active, Inactive].map (state => (state.symbol, state)))
+def cubeState(): {Parse Char} CubeState :=
+  Parse.pick (([Active, Inactive]: NonEmptyList CubeState).map (state => (state.symbol, state)))
 
 --| The input: the cubes of one flat slice, a row a line.
 type Slice = { grid: Grid CubeState }

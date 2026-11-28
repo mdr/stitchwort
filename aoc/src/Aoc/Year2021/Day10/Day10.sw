@@ -19,7 +19,7 @@
 --| `Aoc.Year2021.Day10.Tests` (Tests/). `run` checks neither.
 
 namespace Aoc.Year2021.Day10
-import Std (Fail, IO, List, Nat, Parse, Text)
+import Std (Fail, IO, List, Nat, NonEmptyList, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let lines := parseLines IO.readAll()
@@ -42,7 +42,7 @@ def Token.char: Token → Char
   | Closer Angle => '>'
 
 --| Every token.
-def allTokens: List Token :=
+def allTokens: NonEmptyList Token :=
   [Opener Round, Opener Square, Opener Curly, Opener Angle, Closer Round, Closer Square, Closer Curly, Closer Angle]
 
 --| One token per character, one line per line; any other character fails.

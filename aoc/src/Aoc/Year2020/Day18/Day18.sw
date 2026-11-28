@@ -16,7 +16,7 @@
 --| `Aoc.Year2020.Day18.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2020.Day18
-import Std (Fail, IO, List, Nat, Parse, Text)
+import Std (Fail, IO, List, Nat, NonEmptyList, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let input := IO.readAll()
@@ -47,7 +47,7 @@ def Expression.value: Expression → Nat
 
 --| The operators a level each, loosest first. Operators on one level are
 --| evaluated left to right.
-type Precedence = { levels: List (List Operator) }
+type Precedence = { levels: List (NonEmptyList Operator) }
 
 --| Part 1: "addition and multiplication have the same precedence".
 def samePrecedence: Precedence := { levels = [[Plus, Times]] }
@@ -73,7 +73,7 @@ def operand (expression: () → {Parse Char} Expression): {Parse Char} Expressio
     Parenthesised inner
 ]
 
-def operator (operators: List Operator): {Parse Char} Operator :=
+def operator (operators: NonEmptyList Operator): {Parse Char} Operator :=
   Parse.pick (operators.map (operator => (operator.spaced, operator)))
 
 --| The expression node an operator builds from its two sides.
@@ -81,12 +81,12 @@ def Operator.node (operator: Operator): Expression → Expression → Expression
   Operation operator left right
 
 --| `term`s joined by `operators`, grouped from the left.
-def chain (operators: List Operator) (term: () → {Parse Char} Expression): {Parse Char} Expression :=
+def chain (operators: NonEmptyList Operator) (term: () → {Parse Char} Expression): {Parse Char} Expression :=
   Parse.chainLeft term (() => Operator.node (operator operators))
 
 --| An expression whose loosest operators are the first of `levels`;
 --| `expression` reads a whole one, for inside parentheses.
-def level (expression: () → {Parse Char} Expression): List (List Operator) → {Parse Char} Expression
+def level (expression: () → {Parse Char} Expression): List (NonEmptyList Operator) → {Parse Char} Expression
   | [] => operand expression
   | [operators, ..tighter] => chain operators (() => level expression tighter)
 

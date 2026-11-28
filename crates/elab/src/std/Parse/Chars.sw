@@ -115,17 +115,16 @@ def Parse.blankLine(): {Parse Char} () := Parse.labelWhole "a blank line" (() =>
 --| The value paired with the first word that comes next, as aoc-parse's
 --| `{ "L" => …, "R" => … }`; else "expected 'L' or 'R'". Words are tried in
 --| order, so put a word before any that start it.
-def Parse.pick (choices: List (Text, a)): {Parse Char} a :=
-  match choices.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }) with
+def Parse.pick (choices: NonEmptyList (Text, a)): {Parse Char} a :=
+  match choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }) with
     | Some (word, value) => value
     | None =>
       Parse.noteWords choices
       Empty.absurd Parse.stop()
 
 --| Notes each word of `pick`'s choices as expected here, in one operation.
-def Parse.noteWords: (words: List (Text, a)) → {Parse Char} ()
-  | [] => ()
-  | words => Parse.note (Literals (words.map (choice => choice.fst)))
+def Parse.noteWords (words: NonEmptyList (Text, a)): {Parse Char} () :=
+  Parse.note (Literals (words.toList.map (choice => choice.fst)))
 
 --| One `parser` per line, at least one (a `NonEmptyList`). The line break after
 --| the last is left for what comes next.
