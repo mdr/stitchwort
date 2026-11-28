@@ -1,0 +1,34 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-NAMED-ARGUMENTS] Hint: this call passes 3 literals by position
+    ╭─[ accept/lint-named-arguments.sw:12:42 ]
+    │
+ 12 │ def readWindow (items: List Nat): Nat := window items 1 3 False
+    │                                          ───────────┬─┬─┬───┬──  
+    │                                                     ╰──────────── name the literal arguments
+    │                                                       │ │   │    
+    │                                                       ╰────────── `atLeast` (argument 2)
+    │                                                         │   │    
+    │                                                         ╰──────── `atMost` (argument 3)
+    │                                                             │    
+    │                                                             ╰──── `loop` (argument 4)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments
+[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
+    ╭─[ accept/lint-named-arguments.sw:14:23 ]
+    │
+ 14 │ def readShift: Int := shifted (-2) 5
+    │                       ───────┬──┬──┬  
+    │                              ╰──────── name the literal arguments
+    │                                 │  │  
+    │                                 ╰───── `offset` (argument 1)
+    │                                    │  
+    │                                    ╰── `scale` (argument 2)
+    │ 
+    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
+────╯
+try: name the literal arguments

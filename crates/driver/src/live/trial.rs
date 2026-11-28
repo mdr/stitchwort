@@ -387,6 +387,9 @@ pub struct LintFinding {
     pub range: Range,
     pub lint: &'static stitchwort_elab::lint::Lint,
     pub level: stitchwort_elab::lint::Level,
+    /// What the fix needs besides the text
+    /// (`stitchwort_elab::lint::fix_data`).
+    pub data: Option<String>,
 }
 
 /// A diagnostic as plain data: (path, range), and the rest.
@@ -453,6 +456,7 @@ impl LiveProject {
                 range: placed.range,
                 lint,
                 level,
+                data: stitchwort_elab::lint::fix_data(d),
             });
         }
         out

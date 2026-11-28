@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-INSERT-NEW] Hint: this looks the key up in the set, then inserts it: `insertNew` does both
+    ╭─[ accept/lint-insert-new.sw:12:5 ]
+    │
+ 12 │     if Set.contains seen x then distinctLoop seen found xs else distinctLoop (Set.insert seen x) [x, ..found] xs
+    │     ──────────────────────────────────────────────────────┬─────────────────────────────────────────────────────  
+    │                                                           ╰─────────────────────────────────────────────────────── `match s.insertNew k with | None => … | Some s => …` looks it up once
+    │ 
+    │ Note: `Set.insertNew s k` is `None` exactly when `s` contains `k` (`Set.insertNewNone`), else `Some (s.insert k)` (`Set.insertNewSome`); proofs about this `if` may need the `match`, so the fix is offered to check
+────╯
+[L-INSERT-NEW] Hint: this looks the key up in the set, then inserts it: `insertNew` does both
+    ╭─[ accept/lint-insert-new.sw:17:5 ]
+    │
+ 17 │     if seen.contains x then distinctDotted seen found xs else distinctDotted (seen.insert x) [x, ..found] xs
+    │     ────────────────────────────────────────────────────┬───────────────────────────────────────────────────  
+    │                                                         ╰───────────────────────────────────────────────────── `match s.insertNew k with | None => … | Some s => …` looks it up once
+    │ 
+    │ Note: `Set.insertNew s k` is `None` exactly when `s` contains `k` (`Set.insertNewNone`), else `Some (s.insert k)` (`Set.insertNewSome`); proofs about this `if` may need the `match`, so the fix is offered to check
+────╯

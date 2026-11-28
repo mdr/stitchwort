@@ -1,7 +1,7 @@
 # `stitchwort lint`: weaknesses spotted, fixes offered
 
 **Status:** accepted (D3785, D3786, D3787, Matt, 28 Nov 2026); stage L0
-built (SW-5065, 28 Nov 2026), L1 built (SW-5066, 28 Nov 2026), L2 built (SW-5067, 28 Nov 2026), the rest to come. Written on 28 November 2026
+built (SW-5065, 28 Nov 2026), L1 built (SW-5066, 28 Nov 2026), L2 built (SW-5067, 28 Nov 2026), L4 built (SW-5069, 28 Nov 2026), the rest to come. Written on 28 November 2026
 from `main` at `ba4e4bec9`. Claims
 about Stitchwort are read from the code at that commit; claims about LSP,
 VS Code and CodeMirror cite the source read while writing (§9).
@@ -589,7 +589,7 @@ as data); the median lane runs at about a third of its estimate.
 | L1 | SW-5066, **done** | Opus | 75 min | `lint --fix`, `--fix=NAME`, `--dry-run`, `--json`: the trial per class, `Promise::Convertible` (the scratch convertibility theorem), rounds of refusal as in `sweep`, formatting of the touched declarations; the editor's trial command for the last two classes; a test per class that a fix keeps the promised hashes, and one that a fixed file formats the same with both formatters |
 | L2 | SW-5067, **done** | Sonnet | 40 min | The style `W-` codes of §6 become `L-` lints (renamed codes, tests and docs updated, std's hard-wired list as its level table); `W-MATCH-TOTAL`'s fix |
 | L3 | SW-5068, **done** | Sonnet | 60 min | Lints 4, 8, 9, 10 (`to-set`, `option-map`, `bool-compare`, `is-empty`), with fixes. *As built:* the checker records the definition each dot call found and which `if` conditions are `Bool`s (`LintFacts`), the lints read them; `Bool.beqTrue`, `Bool.beqFalse`, `Bool.ifTrueElseFalse`, `Bool.ifFalseElseTrue` and `List.lengthEqZeroIsEmpty` are the new std theorems the proved-equal fixes name. `Promise::Convertible` can't compare a body with a `case`, so it refuses it (`option-map`'s fix always; `to-set`'s inside a `match`): to be fixed by registering the old body as a scratch definition. `xs.length != 0` and `0 < xs.length` are not yet found (a proposition, not a `Bool`, outside an `if`) |
-| L4 | new | Sonnet | 60 min | Lints 5, 6, 7 (`insert-new`, `conjunction-record`, `named-arguments`) |
+| L4 | SW-5069, **done** | Sonnet | 60 min | Lints 5, 6, 7 (`insert-new`, `conjunction-record`, `named-arguments`) |
 | L5 | new | Sonnet | 45 min | Sweep: `lint --fix` namespace by namespace over `aoc/`, std, `tools/fmt` and the roguelike, reviewed; `@[allow]` where a site is deliberate. Per-namespace checks only; the whole-project checks are the verifier's and Overmind's |
 | L6 | SW-5071, **done** | Sonnet | 30 min | Playground: the unnecessary tag as a `markClass`, hint styling checked; VS Code: `source.fixAll.stitchwort`; a feature-tour page if Matt wants one |
 

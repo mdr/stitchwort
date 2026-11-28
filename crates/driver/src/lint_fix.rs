@@ -158,9 +158,16 @@ pub fn lint_candidates(live: &LiveProject, files: &dyn Fn(&str) -> bool) -> Vec<
         let Some(text) = live.text(&finding.path) else {
             continue;
         };
-        let fix = fixes::fixes_for(text, finding.lint.code, finding.range, &[], None, None)
-            .into_iter()
-            .find(|f| f.kind == FixKind::Lint);
+        let fix = fixes::fixes_for(
+            text,
+            finding.lint.code,
+            finding.range,
+            &[],
+            None,
+            finding.data.as_deref(),
+        )
+        .into_iter()
+        .find(|f| f.kind == FixKind::Lint);
         if let Some(fix) = fix {
             out.push(Candidate {
                 lint: finding.lint.name,

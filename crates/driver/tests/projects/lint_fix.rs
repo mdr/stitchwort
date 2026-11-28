@@ -465,3 +465,76 @@ fn option_map_is_refused_while_the_trial_cannot_compare_a_case_tree() {
         assert_eq!(text, VALUES);
     })
 }
+
+const CALLS: &str = "\
+namespace Calls
+
+import Std (List, Nat, Bool, Set)
+
+def window (items: List Nat) (atLeast: Nat) (atMost: Nat) (loop: Bool): Nat :=
+  if loop then items.length + atLeast else atMost
+
+def read (items: List Nat): Nat := window items 1 3 False
+
+def distinct (seen: Set Nat) (found: List Nat): List Nat -> List Nat
+  | [] => found.reverse
+  | [x, ..xs] =>
+    if seen.contains x then distinct seen found xs
+    else distinct (seen.insert x) [x, ..found] xs
+";
+
+#[test]
+fn naming_arguments_keeps_every_hash() {
+    run(|| {
+        let mut live = project(&[("src/calls.sw", CALLS)], CONFIG);
+        let before = hashes(&live);
+        let report = lint_fix::fix(&mut live, Selection::Named("named-arguments"), &|_| true)
+            .expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [("named-arguments", Some("read"))]);
+        let text = &report.after["src/calls.sw"];
+        assert!(
+            text.contains("window items (atLeast := 1) (atMost := 3) (loop := False)"),
+            "{text}"
+        );
+        assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+    })
+}
+
+#[test]
+fn insert_new_passes_its_trial_and_is_only_applied_when_named() {
+    run(|| {
+        let mut live = project(&[("src/calls.sw", CALLS)], CONFIG);
+        // A hint's fix, proved equal: not applied by a plain `--fix`.
+        let report = lint_fix::fix(&mut live, Selection::Unasked, &|_| true).expect("fixed");
+        assert!(report.applied.is_empty(), "{report:?}");
+        let before = hashes(&live);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("insert-new"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(applied(&report), [("insert-new", Some("distinct"))]);
+        let text = &report.after["src/calls.sw"];
+        assert!(text.contains("match seen.insertNew x with"), "{text}");
+        assert!(
+            text.contains("| Some seen => distinct seen [x, ..found] xs"),
+            "{text}"
+        );
+        // The `match` makes helper declarations of its own, so the sets of
+        // names differ: of those in both, only the edited one moved.
+        let after = hashes(&live);
+        let moved: Vec<&String> = (before.iter())
+            .filter(|(name, d)| after.get(*name).is_some_and(|a| a.hash != d.hash))
+            .map(|(name, _)| name)
+            .collect();
+        assert!(
+            moved.iter().all(|n| n.starts_with("Calls.distinct")) && !moved.is_empty(),
+            "{moved:?}"
+        );
+        assert!(
+            !moved
+                .iter()
+                .any(|n| n.contains("read") || n.contains("window"))
+        );
+    })
+}

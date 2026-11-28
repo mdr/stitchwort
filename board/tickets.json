@@ -23834,12 +23834,12 @@
     {
       "id": 5069,
       "title": "Lint L4: insert-new, conjunction-record, named-arguments (after SW-5066)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).",
+      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).\n\nProgress: L4 built on lane/SW-5069: three hint lints (insert-new proved equal, conjunction-record no fix, named-arguments same term), examples, tests, docs. Model result: Sonnet, worked.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []

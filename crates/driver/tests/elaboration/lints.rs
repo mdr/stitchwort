@@ -69,6 +69,7 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-match-lambda.sw",
         "lint-matches.sw",
         "lint-own-constructors.sw",
+        "lint-named-arguments.sw",
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -213,6 +214,39 @@ fn an_allow_that_allows_nothing_is_a_hint() {
         .map(|d| (d.code, d.severity))
         .collect();
     assert_eq!(found, [("L-ALLOW-UNUSED", Severity::Hint)]);
+}
+
+#[test]
+fn the_hint_lints_fire_where_they_should() {
+    for (name, codes) in [
+        ("lint-insert-new.sw", vec!["L-INSERT-NEW"; 2]),
+        (
+            "lint-conjunction-record.sw",
+            vec!["L-CONJUNCTION-RECORD"; 2],
+        ),
+        ("lint-named-arguments.sw", vec!["L-NAMED-ARGUMENTS"; 2]),
+    ] {
+        let (path, text) = example(name);
+        let session = checked(&path, &text);
+        let found: Vec<(&str, Severity)> = (lints(&session).iter())
+            .map(|d| (d.code, d.severity))
+            .collect();
+        let want: Vec<(&str, Severity)> = codes.into_iter().map(|c| (c, Severity::Hint)).collect();
+        assert_eq!(found, want, "{name}");
+    }
+}
+
+#[test]
+fn the_hint_lints_leave_a_users_own_names_and_other_shapes_alone() {
+    for name in [
+        "lint-insert-new-not-firing.sw",
+        "lint-insert-new-other-uses.sw",
+        "lint-named-arguments-not-firing.sw",
+    ] {
+        let (path, text) = example(name);
+        let session = checked(&path, &text);
+        assert!(lints(&session).is_empty(), "{name}: {:#?}", lints(&session));
+    }
 }
 
 #[test]
