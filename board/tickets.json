@@ -1,5 +1,5 @@
 {
-  "next": 5080,
+  "next": 5081,
   "tickets": [
     {
       "id": 47,
@@ -23998,6 +23998,19 @@
         "8a4a29959",
         "cfe85a2f7"
       ]
+    },
+    {
+      "id": 5080,
+      "title": "Lint match-lambda fix emits unparsable text for a lambda that is a record field's value or nested inside another fixed lambda (E-PARSE 'expected ), found |'); wrap or apply inner first",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
     }
   ]
 }
