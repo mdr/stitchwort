@@ -19,6 +19,11 @@ nix develop -c task vscode:install
 ```
 
 This builds the `stitchwort` program and installs the VS Code extension.
+To reload one open window without reinstalling, run
+`WINDOW=<part of the window title> nix develop -c task vscode:reload`
+(macOS; needs Accessibility permission for the terminal), or install and
+reload in one step with `RELOAD=1 WINDOW=<part of the window title>
+nix develop -c task vscode:install`.
 Put `target/release` on your PATH (or set the VS Code setting
 `stitchwort.path` to `target/release/stitchwort`), then open this `book`
 folder in VS Code (File > Open Folder...) and start with
