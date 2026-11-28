@@ -1161,6 +1161,7 @@ impl Elaborator {
             Ref::Name(n) => (n, Vec::new()),
             Ref::Dot(n, field, receiver) => {
                 if let Some(namespace) = receiver
+                    .as_ref()
                     .and_then(|r| r.written())
                     .and_then(|head| self.data_namespace(head))
                 {

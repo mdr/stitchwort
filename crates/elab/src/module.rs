@@ -2135,7 +2135,8 @@ impl Elaborator {
 
     /// The name at the head of the type of a dot call's receiver, where the
     /// declarations written say what it is. A variable a constructor
-    /// pattern binds has the type its field is written with, when the
+    /// pattern binds has the type its field is written with (less the
+    /// parameters its explicit arguments pass), when the
     /// constructor is one of a data type of this module, in the same file as
     /// the declaration `index` (so a name means the same in both), and the
     /// type's head is a name no parameter or field of the constructor can
@@ -2147,9 +2148,15 @@ impl Elaborator {
         index: usize,
         items: &[Item<'i>],
     ) -> Option<&'i ast::Name> {
-        let (ctor, slot) = match receiver {
+        let (ctor, slot, applied) = match receiver {
             Receiver::Type(head) => return Some(head),
-            Receiver::Field(ctor, slot) => (ctor, slot),
+            Receiver::Field(ctor, slot, applied) => (ctor, slot, applied),
+            Receiver::Dot(inner, field, applied) => {
+                return self.dot_result_head(*inner, field, applied, index, items);
+            }
+            Receiver::Call(name, applied) => {
+                return self.call_result_head(name, applied, index, items);
+            }
         };
         let crate::scope::Resolved::Found {
             global: Global::Unchecked(j),
@@ -2184,32 +2191,109 @@ impl Elaborator {
             Self::member_key(&data_key, &c.name.text) == key
                 || key == data_key && c.name.text == name.text
         })?;
-        // Braces after a constructor declared with brackets are a record
-        // pattern, not its fields.
-        if matches!(slot, CtorSlot::Named(_)) && !decl.braced {
+        field_head(params, indices, decl, slot, applied, true)
+    }
+
+    /// The name at the head of the type of `inner.field` applied to
+    /// `applied` explicit arguments, where the declarations say what it is:
+    /// `inner`'s type is a data type of this module, `field` can only mean
+    /// its method or field `T.field` (no other declaration of the module
+    /// has a key ending in `T.field`), declared in the same file as the
+    /// declaration `index`, and its written type gives the result's head
+    /// once the receiver and the arguments are passed, as a name none of
+    /// the parameters passed stands for. A method with parameter defaults
+    /// is left out, since a default fills a parameter no argument is
+    /// written for.
+    fn dot_result_head<'i>(
+        &self,
+        inner: Receiver<'i>,
+        field: &str,
+        applied: usize,
+        index: usize,
+        items: &[Item<'i>],
+    ) -> Option<&'i ast::Name> {
+        let namespace = self.dot_namespace(self.receiver_head(inner, index, items)?)?;
+        let short = namespace.rsplit('.').next().unwrap_or(&namespace);
+        let method = format!("{short}.{field}");
+        let key = format!("{namespace}.{field}");
+        let modules = &self.unit.module.items;
+        // The data type, which a field of its one constructor belongs to.
+        let Some((Global::Unchecked(data), _)) = self.scope.get(&namespace) else {
+            return None;
+        };
+        let Decl::Data {
+            params,
+            indices,
+            ctors,
+            interface: false,
+            ..
+        } = items[data].decl
+        else {
+            return None;
+        };
+        let field_decl = match ctors.as_slice() {
+            [ctor] => ctor
+                .fields
+                .iter()
+                .any(|b| b.name.text == field)
+                .then_some(ctor),
+            _ => None,
+        };
+        let mut candidates = self
+            .unit
+            .module
+            .names
+            .iter()
+            .filter(|k| **k == method || k.ends_with(&format!(".{method}")));
+        match (candidates.next(), candidates.next(), field_decl) {
+            // A field, and no method of that name.
+            (None, _, Some(ctor)) if modules[data].file == modules[index].file => field_head(
+                params,
+                indices,
+                ctor,
+                CtorSlot::Named(field),
+                applied,
+                false,
+            ),
+            // The type's own method, and nothing else of that name.
+            (Some(only), None, None) if *only == key => {
+                let Some((Global::Unchecked(j), _)) = self.scope.get(&key) else {
+                    return None;
+                };
+                if modules[j].file != modules[index].file {
+                    return None;
+                }
+                signature_result_head(items[j].decl, 1 + applied)
+            }
+            _ => None,
+        }
+    }
+
+    /// The name at the head of the type of `name` applied to `applied`
+    /// explicit arguments, where `name` is a definition of this module
+    /// declared in the same file as the declaration `index`, without
+    /// parameter defaults, whose written type gives that head as a name
+    /// none of the parameters passed stands for.
+    fn call_result_head<'i>(
+        &self,
+        name: &ast::Name,
+        applied: usize,
+        index: usize,
+        items: &[Item<'i>],
+    ) -> Option<&'i ast::Name> {
+        let crate::scope::Resolved::Found {
+            global: Global::Unchecked(j),
+            rest,
+            ..
+        } = self.resolve(&name.text)
+        else {
+            return None;
+        };
+        let modules = &self.unit.module.items;
+        if !rest.is_empty() || modules[j].file != modules[index].file {
             return None;
         }
-        // The explicit fields, one per name.
-        let explicit: Vec<(&ast::Name, &Expr)> = decl
-            .fields
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| !decl.implicit.get(*i).copied().unwrap_or(false))
-            .map(|(_, b)| (&b.name, &b.ty))
-            .collect();
-        let (_, ty) = match slot {
-            CtorSlot::Position(k) => *explicit.get(k)?,
-            CtorSlot::Named(field) => *explicit.iter().find(|(n, _)| n.text == field)?,
-        };
-        let head = type_head(ty)?;
-        let variable = head_variable(&head.text);
-        let bound_in_decl = params
-            .iter()
-            .chain(decl.fields.iter())
-            .map(|b| &b.name)
-            .chain(indices.iter().filter_map(|(n, _)| n.as_ref()))
-            .any(|n| n.text == variable);
-        (!bound_in_decl).then_some(head)
+        signature_result_head(items[j].decl, applied)
     }
 
     /// The key of the data type `head` names, if it is one (of this module
@@ -3903,13 +3987,22 @@ pub(crate) enum Ref<'a> {
 
 /// What the pre-pass knows of a dot call's receiver before anything is
 /// elaborated.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(crate) enum Receiver<'a> {
     /// The name at the head of its written type.
     Type(&'a ast::Name),
-    /// A variable a pattern binds as a constructor's argument; its type is
-    /// the field's, if that is written ([`Elaborator::receiver_head`]).
-    Field(&'a ast::Name, CtorSlot<'a>),
+    /// A variable a pattern binds as a constructor's argument, applied to
+    /// this many explicit arguments; its type is the field's, if that is
+    /// written ([`Elaborator::receiver_head`]).
+    Field(&'a ast::Name, CtorSlot<'a>, usize),
+    /// A dot call `r.field` itself, applied to this many explicit arguments:
+    /// its type is the result type of the method or field it means
+    /// ([`Elaborator::dot_result_head`]).
+    Dot(Box<Receiver<'a>>, &'a str, usize),
+    /// A name that isn't local, applied to this many explicit arguments:
+    /// for a definition of this module, its type is its written result
+    /// type ([`Elaborator::call_result_head`]).
+    Call(&'a ast::Name, usize),
 }
 
 /// Which argument of a constructor pattern.
@@ -3923,10 +4016,10 @@ pub(crate) enum CtorSlot<'a> {
 
 impl<'a> Receiver<'a> {
     /// The written type's head, when that is all there is to know.
-    pub(crate) fn written(self) -> Option<&'a ast::Name> {
+    pub(crate) fn written(&self) -> Option<&'a ast::Name> {
         match self {
             Receiver::Type(head) => Some(head),
-            Receiver::Field(..) => None,
+            Receiver::Field(..) | Receiver::Dot(..) | Receiver::Call(..) => None,
         }
     }
 }
@@ -4075,17 +4168,183 @@ fn unproved_recursive_call(name: &ast::Name, refs: &[Ref<'_>]) -> bool {
     calls > proofs
 }
 
+/// The name at the head of the type of the field `slot` of the constructor
+/// `ctor` (of a data type with `params` and `indices`), applied to
+/// `applied` explicit arguments, if no parameter or field can stand for it:
+/// for a variable a pattern binds, or (`pattern` false) for a projection.
+fn field_head<'i>(
+    params: &'i [ast::Binder],
+    indices: &'i [(Option<ast::Name>, Expr)],
+    decl: &'i ast::CtorDecl,
+    slot: CtorSlot<'_>,
+    applied: usize,
+    pattern: bool,
+) -> Option<&'i ast::Name> {
+    // Braces after a constructor declared with brackets are a record
+    // pattern, not its fields.
+    if pattern && matches!(slot, CtorSlot::Named(_)) && !decl.braced {
+        return None;
+    }
+    // The explicit fields, one per name.
+    let explicit: Vec<(&ast::Name, &Expr)> = decl
+        .fields
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| !decl.implicit.get(*i).copied().unwrap_or(false))
+        .map(|(_, b)| (&b.name, &b.ty))
+        .collect();
+    let (_, ty) = match slot {
+        CtorSlot::Position(k) => *explicit.get(k)?,
+        CtorSlot::Named(field) => *explicit.iter().find(|(n, _)| n.text == field)?,
+    };
+    let (result, passed) = applied_type(ty, applied)?;
+    let head = type_head(result)?;
+    let variable = head_variable(&head.text);
+    let bound_in_decl = passed.contains(&variable)
+        || params
+            .iter()
+            .chain(decl.fields.iter())
+            .map(|b| &b.name)
+            .chain(indices.iter().filter_map(|(n, _)| n.as_ref()))
+            .any(|n| n.text == variable);
+    (!bound_in_decl).then_some(head)
+}
+
+/// The name at the head of the type of the definition `decl` applied to
+/// `applied` explicit arguments, if its written type gives it as a name
+/// none of the parameters passed stands for. Not for one with parameter
+/// defaults, since a default fills a parameter no argument is written for,
+/// nor for a synonym, which is a type.
+fn signature_result_head(decl: &Decl, applied: usize) -> Option<&ast::Name> {
+    let Decl::Signature {
+        ty,
+        synonym: false,
+        defaults,
+        ..
+    } = decl
+    else {
+        return None;
+    };
+    if !defaults.is_empty() {
+        return None;
+    }
+    let (result, passed) = applied_type(ty, applied)?;
+    type_head(result).filter(|head| !passed.contains(&head_variable(&head.text)))
+}
+
+/// What the walk in [`names_and_proofs`] knows of a bound variable's type.
+#[derive(Clone, Copy)]
+enum Binding<'a> {
+    /// Its type as written.
+    Typed(&'a Expr),
+    /// It is a constructor pattern's argument (so its type is the field's).
+    Field(&'a ast::Name, CtorSlot<'a>),
+}
+
+/// Each variable's bindings in scope, innermost last: `None` for one whose
+/// type isn't written.
+type Bound<'a> = HashMap<&'a str, Vec<Option<Binding<'a>>>>;
+
 /// The name at the head of the written type `ty`, unless it is a local
 /// variable.
-fn written_head<'a>(
-    bound: &HashMap<&str, Vec<Option<Receiver<'a>>>>,
-    ty: &'a Expr,
-) -> Option<&'a ast::Name> {
+fn written_head<'a>(bound: &Bound<'a>, ty: &'a Expr) -> Option<&'a ast::Name> {
     type_head(ty).filter(|head| {
         !bound
             .get(head_variable(&head.text))
             .is_some_and(|bindings| !bindings.is_empty())
     })
+}
+
+/// The type a function of written type `ty` gives once applied to
+/// `explicit` explicit arguments, with the names of the parameters passed
+/// (implicit ones included, which the application fills in), which the
+/// result may mention. `None` where that isn't evident from what's written:
+/// fewer written parameters than arguments.
+fn applied_type(ty: &Expr, explicit: usize) -> Option<(&Expr, Vec<&str>)> {
+    let (mut ty, mut left, mut passed) = (ty, explicit, Vec::new());
+    while left > 0 {
+        ty = match ty {
+            Expr::Pi {
+                name,
+                implicit,
+                cod,
+                ..
+            } => {
+                passed.push(name.text.as_str());
+                if !implicit {
+                    left -= 1;
+                }
+                cod
+            }
+            Expr::Arrow(_, cod) => {
+                left -= 1;
+                cod
+            }
+            _ => return None,
+        };
+    }
+    Some((ty, passed))
+}
+
+/// What is known of the type of `x` applied to `explicit` explicit
+/// arguments, `x` a variable bound in `bound`.
+fn variable_receiver<'a>(bound: &Bound<'a>, x: &str, explicit: usize) -> Option<Receiver<'a>> {
+    match bound.get(x)?.last().copied()?? {
+        Binding::Typed(ty) => {
+            let (result, passed) = applied_type(ty, explicit)?;
+            written_head(bound, result)
+                .filter(|head| !passed.contains(&head_variable(&head.text)))
+                .map(Receiver::Type)
+        }
+        Binding::Field(ctor, slot) => Some(Receiver::Field(ctor, slot, explicit)),
+    }
+}
+
+/// What is known, before anything is elaborated, of the type of the dot
+/// call receiver `e`: a local variable with a written type, or one a
+/// constructor pattern binds, applied to some explicit arguments
+/// (`(rest ()).map f`), or `(e: T)`. Anything else is `None`.
+fn expr_receiver<'a>(bound: &Bound<'a>, e: &'a Expr) -> Option<Receiver<'a>> {
+    let (mut head, mut explicit) = (e, 0);
+    loop {
+        head = match head {
+            Expr::Bracketed(inner, _) => inner,
+            // A named argument may be an implicit one, which takes no
+            // explicit parameter.
+            Expr::App(_, arg) if matches!(**arg, Expr::NamedArg(..)) => return None,
+            Expr::App(f, _) => {
+                explicit += 1;
+                f
+            }
+            _ => break,
+        };
+    }
+    match head {
+        Expr::Var(n) => match n.text.split_once('.') {
+            // `p.a.b`, with `p` local: dot calls.
+            Some((first, fields)) if bound.get(first).is_some_and(|b| !b.is_empty()) => {
+                let mut fields: Vec<&str> = fields.split('.').collect();
+                let last = fields.pop()?;
+                let mut receiver = variable_receiver(bound, first, 0)?;
+                for field in fields {
+                    receiver = Receiver::Dot(Box::new(receiver), field, 0);
+                }
+                Some(Receiver::Dot(Box::new(receiver), last, explicit))
+            }
+            _ if bound.get(n.text.as_str()).is_some_and(|b| !b.is_empty()) => {
+                variable_receiver(bound, &n.text, explicit)
+            }
+            // A name that isn't local, as `(make n).value`.
+            _ => Some(Receiver::Call(n, explicit)),
+        },
+        Expr::Field(inner, field, _) => Some(Receiver::Dot(
+            Box::new(expr_receiver(bound, inner)?),
+            &field.text,
+            explicit,
+        )),
+        Expr::Ann(_, ty, _) if explicit == 0 => written_head(bound, ty).map(Receiver::Type),
+        _ => None,
+    }
 }
 
 /// The free names in `work`, in order: names used that aren't bound by a
@@ -4107,9 +4366,9 @@ pub(crate) fn free_names_of(e: &Expr) -> Vec<Ref<'_>> {
 fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
     let mut stack: Vec<Work> = work;
     stack.reverse();
-    // Each variable's bindings in scope, innermost last, with the name at the
-    // head of its type where that's written and isn't itself a variable.
-    let mut bound: HashMap<&str, Vec<Option<Receiver<'_>>>> = HashMap::default();
+    // Each variable's bindings in scope, innermost last, with what is
+    // written of its type.
+    let mut bound: Bound<'_> = HashMap::default();
     let mut out = Vec::new();
     // Pushes steps to run in the order given.
     fn then<'a>(stack: &mut Vec<Work<'a>>, steps: Vec<Work<'a>>) {
@@ -4122,19 +4381,14 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 continue;
             }
             Work::BindTyped(x, ty) => {
-                let head = type_head(ty).filter(|head| {
-                    !bound
-                        .get(head_variable(&head.text))
-                        .is_some_and(|bindings| !bindings.is_empty())
-                });
-                bound.entry(x).or_default().push(head.map(Receiver::Type));
+                bound.entry(x).or_default().push(Some(Binding::Typed(ty)));
                 continue;
             }
             Work::BindField(x, ctor, slot) => {
                 bound
                     .entry(x)
                     .or_default()
-                    .push(Some(Receiver::Field(ctor, slot)));
+                    .push(Some(Binding::Field(ctor, slot)));
                 continue;
             }
             Work::Unbind(x) => {
@@ -4150,17 +4404,19 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 }
                 // `p.name`, with `p` local: dot notation. Only the first
                 // field's receiver has a written type.
-                match n
-                    .text
-                    .split_once('.')
-                    .and_then(|(first, rest)| Some((binding(first)?, rest)))
-                {
+                match n.text.split_once('.').and_then(|(first, rest)| {
+                    Some((
+                        binding(first)?.map(|_| variable_receiver(&bound, first, 0)),
+                        rest,
+                    ))
+                }) {
                     Some((head, rest)) => {
-                        out.extend(
-                            rest.split('.')
-                                .enumerate()
-                                .map(|(k, f)| Ref::Dot(n, f.to_string(), head.filter(|_| k == 0))),
-                        );
+                        // Each field's receiver is the dot call before it.
+                        let mut receiver = head.flatten();
+                        for f in rest.split('.') {
+                            out.push(Ref::Dot(n, f.to_string(), receiver.clone()));
+                            receiver = receiver.map(|r| Receiver::Dot(Box::new(r), f, 0));
+                        }
                     }
                     None => out.push(Ref::Name(n)),
                 }
@@ -4330,19 +4586,7 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 );
             }
             Expr::Field(e, field, _) => {
-                // A local variable's written type, when `e` is just that.
-                let receiver = match &**e {
-                    Expr::Var(n) => bound
-                        .get(n.text.as_str())
-                        .and_then(|bindings| bindings.last().copied().flatten()),
-                    // `(e: T).f`
-                    Expr::Ann(_, ty, _) => written_head(&bound, ty).map(Receiver::Type),
-                    Expr::Bracketed(inner, _) => match &**inner {
-                        Expr::Ann(_, ty, _) => written_head(&bound, ty).map(Receiver::Type),
-                        _ => None,
-                    },
-                    _ => None,
-                };
+                let receiver = expr_receiver(&bound, e);
                 out.push(Ref::Dot(field, field.text.clone(), receiver));
                 // `f.eq2`, read as a field of `f`: the equations of `f`, which
                 // the library and the core make on demand (`equations.rs`).

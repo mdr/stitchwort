@@ -1950,8 +1950,16 @@ shares `Expr::Field`).
   is that the pre-emptive `E-MUTUAL-SIGNATURE`/header checks skip
   speculative edges, leaving a real use to the elaborator, which reports it
   when it meets the unfinished sibling. **Mitigation 2 (narrowing edges by a
-  syntactic type head) isn't built** (left over): the spurious-cycle example
-  of §5 is accepted, checked as one group.
+  syntactic type head)** is built for the receivers whose type the
+  declarations make plain (SW-4989; `Elaborator::receiver_head` in
+  `module.rs`): a variable with a written type, or bound by a constructor
+  pattern of a data type of the module, `(e: T)`, a definition of the
+  module, and a method or field of a data type of the module whose
+  receiver is one of these; each possibly applied to explicit arguments,
+  peeled off the written function type. The edge then goes only to `T.f`
+  (or a key ending in `T.f`). Anything less plain (an implicit argument
+  given by name, a parameter default, a synonym, a type variable at the
+  head, a declaration in another file) keeps the speculative edges.
 - **The library** has no `List.map`, so `xs.map` needs one; the tests use
   their own `Bag` type. Adding list functions to the prelude is left over.
 - **Tests:** `examples/accept/dot-notation.sw` (non-first receiver, partial
