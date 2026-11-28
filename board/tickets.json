@@ -23716,12 +23716,12 @@
     {
       "id": 5062,
       "title": "VS Code test output: a heading per file with its tests under it, a count per file, and a closing summary (N tests: passed, failed, cached); a file item's description shows its test count",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "Matt, 28 Nov: 'having the output with a bit more information would be quite nice'.",
+      "body": "Matt, 28 Nov: 'having the output with a bit more information would be quite nice'.\n\nDone: per-file grouped output, per-run combined total line with elapsed time, file item descriptions (N tests, then passed/total). Pure functions in runner.js; tests in runner.test.js.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
