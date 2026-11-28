@@ -23802,12 +23802,12 @@
     {
       "id": 5067,
       "title": "Lint L2: the twelve style W- warnings become L- lints (D3787); W-MATCH-TOTAL gains its fix (after SW-5065)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
@@ -23815,12 +23815,12 @@
     {
       "id": 5068,
       "title": "Lint L3: to-set, option-map, bool-compare, is-empty with fixes (after SW-5066)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
@@ -23828,12 +23828,12 @@
     {
       "id": 5069,
       "title": "Lint L4: insert-new, conjunction-record, named-arguments (after SW-5066)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Started 28 Nov 20:5x on Matt's 'Start them right now' (D3789, in parallel with the other lint stages).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
