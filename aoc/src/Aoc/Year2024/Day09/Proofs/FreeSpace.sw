@@ -15,23 +15,20 @@ theorem hasAdd ∀ (free: FreeSpace) (span other: Span):
   match empty: span.length == 0 with
     | True => {
       forward = held => Inr held,
-      backward = either =>
-        match either with
-          | Inl pair => Void.impossible (arithmetic [pair.left])
-          | Inr held => held
+      backward = match
+        | Inl pair => Void.impossible (arithmetic [pair.left])
+        | Inr held => held
     }
     | False => {
       forward = held =>
         match (Map.containsInInsertInIff free span.length span.start other.length other.start).forward held with
           | Inl pair => Inl (Both (arithmetic) (Span.ext other span pair.right pair.left))
           | Inr old => Inr old,
-      backward = either =>
-        match either with
-          | Inl pair =>
-            (Map.containsInInsertInIff free span.length span.start other.length other.start).backward
-              (Inl (Both (rewrite pair.right) (rewrite pair.right)))
-          | Inr old =>
-            (Map.containsInInsertInIff free span.length span.start other.length other.start).backward (Inr old)
+      backward = match
+        | Inl pair =>
+          (Map.containsInInsertInIff free span.length span.start other.length other.start).backward
+            (Inl (Both (rewrite pair.right) (rewrite pair.right)))
+        | Inr old => (Map.containsInInsertInIff free span.length span.start other.length other.start).backward (Inr old)
     }
 
 theorem hasRemove ∀ (free: FreeSpace) (span other: Span):
@@ -53,10 +50,9 @@ theorem hasFoldAdd ∀ (span: Span) (spans: List Span) (free: FreeSpace):
   match spans with
     | [] => {
       forward = held => Inr held,
-      backward = either =>
-        match either with
-          | Inl pair => pair.right.impossible
-          | Inr held => held
+      backward = match
+        | Inl pair => pair.right.impossible
+        | Inr held => held
     }
     | [x, ..rest] => {
       forward = held =>

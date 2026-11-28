@@ -85,7 +85,7 @@ def placesOf (changes: NonEmptyList Int): List (Int, Int) :=
   (Moment.firstPass changes).map (moment => placeOf (Pass.ofChanges changes).net moment.frequency)
 
 --| The places of the first pass's moments, the set `Meeting.firsts` searches.
-def firstPlaces (changes: NonEmptyList Int): Set (Int, Int) := Set.fromList (placesOf changes)
+def firstPlaces (changes: NonEmptyList Int): Set (Int, Int) := (placesOf changes).toSet
 
 --| Every first-pass moment's place is among the first pass's places.
 theorem firstPlacesHave ∀ (changes: NonEmptyList Int) (moment: Moment)

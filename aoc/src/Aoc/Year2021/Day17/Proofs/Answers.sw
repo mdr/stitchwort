@@ -48,18 +48,17 @@ theorem hittingCorrect ∀ (target: Target)
     (below: target.top < 0) (velocity: Velocity):
     Hits target velocity ↔ velocity ∈ hitting target :=
   {
-    forward = hits =>
-      match hits with
-        | Witness n within =>
-          let inside: inTarget target (flight n velocity) = True :=
-            rewrite flightIsAfter n velocity then inTargetOf target _ within
-          let late := hitLate target below velocity n inside
-          let stepsOf := Int.toIntToNat (-2 * target.bottom) (arithmetic)
-          List.memFilterIntro
-            (candidates target)
-            (v => hitsWithin target (steps target) (launch v))
-            (hitsCandidate target right below velocity n inside)
-            (hitsWithinComplete target (steps target) n (launch velocity) (arithmetic) inside),
+    forward = match
+      | Witness n within =>
+        let inside: inTarget target (flight n velocity) = True :=
+          rewrite flightIsAfter n velocity then inTargetOf target _ within
+        let late := hitLate target below velocity n inside
+        let stepsOf := Int.toIntToNat (-2 * target.bottom) (arithmetic)
+        List.memFilterIntro
+          (candidates target)
+          (v => hitsWithin target (steps target) (launch v))
+          (hitsCandidate target right below velocity n inside)
+          (hitsWithinComplete target (steps target) n (launch velocity) (arithmetic) inside),
     backward = member =>
       let both := List.memFilter (candidates target) (v => hitsWithin target (steps target) (launch v)) member
       match hitsWithinSound target (steps target) (launch velocity) both.right with

@@ -391,19 +391,17 @@ theorem rowCorners ∀ (inside: Nat → Nat → Bool) (last row: Nat)
     totalCong size
       (column => Bool.toNat (startUp inside row column))
       (column => Bool.toNat (fenceUp inside row column ∧ ¬(previous False (fenceUp inside row) column)))
-      (column =>
-        match column with
-          | Zero => byComputing
-          | Succ before => byComputing)
+      (match
+        | Zero => byComputing
+        | Succ before => byComputing)
   let downEnds := startsEqualEnds size (fenceDown inside row) (rewrite edge)
   let downStarts :=
     totalCong size
       (column => Bool.toNat (startDown inside row column))
       (column => Bool.toNat (fenceDown inside row column ∧ ¬(previous False (fenceDown inside row) column)))
-      (column =>
-        match column with
-          | Zero => byComputing
-          | Succ before => byComputing)
+      (match
+        | Zero => byComputing
+        | Succ before => byComputing)
   let upRightLast: concaveUpRight inside row last = 0 :=
     rewrite edge, concaveNoHorizontal (inside row last) (above inside row last) (above (rightOf inside) row last)
   let upLeftFirst: concaveUpLeft inside row 0 = 0 :=
@@ -488,19 +486,17 @@ theorem columnCorners ∀ (inside: Nat → Nat → Bool) (last column: Nat)
     totalCong size
       (row => Bool.toNat (startLeft inside row column))
       (row => Bool.toNat (fenceLeft inside row column ∧ ¬(previous False (r => fenceLeft inside r column) row)))
-      (row =>
-        match row with
-          | Zero => byComputing
-          | Succ before => byComputing)
+      (match
+        | Zero => byComputing
+        | Succ before => byComputing)
   let rightEnds := startsEqualEnds size (row => fenceRight inside row column) (rewrite edge)
   let rightStarts :=
     totalCong size
       (row => Bool.toNat (startRight inside row column))
       (row => Bool.toNat (fenceRight inside row column ∧ ¬(previous False (r => fenceRight inside r column) row)))
-      (row =>
-        match row with
-          | Zero => byComputing
-          | Succ before => byComputing)
+      (match
+        | Zero => byComputing
+        | Succ before => byComputing)
   let downLeftLast: concaveDownLeft inside last column = 0 :=
     rewrite edge, concaveNoVertical (inside last column) (leftOf inside last column) (below (leftOf inside) last column)
   let upLeftFirst: concaveUpLeft inside 0 column = 0 :=

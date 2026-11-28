@@ -113,12 +113,12 @@ def rowB (rows: Vec (Vec Cell w) h) (r: Nat): Vec Cell w :=
   Vec.getOr (VCons (Vec.replicate w Floor) rows) r (Vec.replicate w Floor)
 
 theorem rowBIs ∀ (rows: Vec (Vec Cell w) h) (r: Nat): RowIs (rowsCells rows) r (rowB rows r) := match r with
-  | Zero => j =>
-    match j with
+  | Zero =>
+    match
       | Zero => byComputing
       | Succ j => Vec.getOrReplicate Floor w j
-  | Succ r => j =>
-    match j with
+  | Succ r =>
+    match
       | Zero | Succ _ => byComputing
 
 --| Past the last row or column, everything is floor.

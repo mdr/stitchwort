@@ -43,23 +43,21 @@ theorem gapSound: ∀ (ids: List Nat) => List.Sorted Nat.leq ids
         let two := apart
         let made := Option.someInjective found
         Both
-          (member =>
-            match member with
-              | Inl _ | Inr (Inl _) => arithmetic
-              | Inr (Inr later) => arithmetic [atLeastFirst high rest sortedRest seat (Inr later)])
+          (match
+            | Inl _ | Inr (Inl _) => arithmetic
+            | Inr (Inr later) => arithmetic [atLeastFirst high rest sortedRest seat (Inr later)])
           (Both (Inr (Inl (arithmetic))) (Inl (arithmetic)))
       | False =>
         match gapSound [high, ..rest] sortedRest seat found with
           | Both missing (Both above below) =>
             let atLeast := atLeastFirst high rest sortedRest (seat - 1) below
             Both
-              (member =>
-                match member with
-                  | Inl same =>
-                    match seat with
-                      | Zero => missing below
-                      | Succ before => arithmetic
-                  | Inr later => missing later)
+              (match
+                | Inl same =>
+                  match seat with
+                    | Zero => missing below
+                    | Succ before => arithmetic
+                | Inr later => missing later)
               (Both (Inr above) (Inr below))
 
 theorem gapComplete: ∀ (ids: List Nat) => List.Sorted Nat.leq ids

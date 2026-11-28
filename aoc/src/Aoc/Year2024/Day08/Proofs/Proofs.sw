@@ -97,7 +97,7 @@ theorem locationsCorrect ∀ (city: City)
   let isSpec := (point: Position) => twoAntennas city (holds point)
   Set.ext (city.locations found) (antinodeLocations city isSpec) (key =>
     rewrite Set.containsFromList key (found.filter city.contains),
-        Set.containsFilter (Set.fromList (positions city.height city.width)) key isSpec,
+        Set.containsFilter ((positions city.height city.width).toSet) key isSpec,
         Set.containsFromList key (positions city.height city.width) then
       Bool.eqOf _ _
         (has =>
