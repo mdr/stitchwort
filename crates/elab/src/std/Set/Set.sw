@@ -23,6 +23,12 @@ def Set.singleton [auto ord: Ord k] (key: k): Set k := Set.insert Set.empty key
 --| Whether `key` is in the set, O(log n).
 def Set.contains [auto ord: Ord k] (set: Set k) (key: k): Bool := Map.contains set.items key
 
+--| `Some` of the set with `key` added, or `None` when `key` was already there, so a search can see in one step whether a
+--| position is new: `match seen.insertNew pos with | None => … | Some seen => …`. O(log n): a `contains` and an `insert`
+--| ([`Set.insertNewNone`], [`Set.insertNewSome`], [`Set.insertNewOfAbsent`]).
+def Set.insertNew [auto ord: Ord k] (set: Set k) (key: k): Option (Set k) :=
+  if set.contains key then None else Some (set.insert key)
+
 --| Without `key` (the same set if it isn't there): [`Set.containsRemove`], [`Set.containsRemoveOther`].
 def Set.remove [auto ord: Ord k] (set: Set k) (key: k): Set k := { items = Map.remove set.items key }
 
@@ -207,6 +213,10 @@ test "set: toList is in order, without repeats" := Set.toList Set.example == [1,
 test "set: size" := Set.size Set.example == 3 ∧ Set.isEmpty (Set.empty: Set Nat)
 test "set: contains" := Set.contains Set.example 2 ∧ ¬(Set.contains Set.example 4)
 test "set: insert" := Set.toList (Set.insert Set.example 0) == [0, 1, 2, 3] ∧ Set.size (Set.insert Set.example 1) == 3
+test "set: insertNew" :=
+  Set.insertNew Set.example 4 == Some (Set.insert Set.example 4)
+    ∧ Set.insertNew Set.example 2 == None
+    ∧ (Set.insertNew (Set.empty: Set Nat) 7 |> .map Set.toList) == Some [7]
 test "set: remove" := Set.toList (Set.remove Set.example 2) == [1, 3] ∧ Set.size (Set.remove Set.example 7) == 3
 test "set: foldLeft" := Set.foldLeft Set.example 0 (acc x => acc * 10 + x) == 123
 test "set: union, intersect, difference" :=

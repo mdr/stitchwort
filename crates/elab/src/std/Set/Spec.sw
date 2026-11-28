@@ -268,6 +268,30 @@ theorem Set.containsInsertOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     Set.contains (Set.insert s key) other = Set.contains s other :=
   rewrite Map.getInsertOther key () other ne s.items
 
+--| `insertNew` gives `None` exactly when the key was in the set.
+theorem Set.insertNewNone ∀ [auto ord: Ord k] (set: Set k) (key: k):
+    set.insertNew key = None ↔ set.contains key = True :=
+  match c: set.contains key with
+    | True => { forward = none => byComputing, backward = present => byComputing }
+    | False => {
+      forward = none => (Option.noneNotSome (set.insert key) none.flipped).impossible,
+      backward = present => (Bool.falseNotTrue present).impossible
+    }
+
+--| When `insertNew` gives a set, the key was not there and the set is the insert.
+theorem Set.insertNewSome ∀ [auto ord: Ord k] (set: Set k) (key: k) (result: Set k)
+    (found: set.insertNew key = Some result):
+    result = set.insert key ∧ set.contains key = False :=
+  match c: set.contains key with
+    | True => (Option.noneNotSome result found).impossible
+    | False => Both (Option.someInjective found).flipped byComputing
+
+--| A key that is not in the set is added by `insertNew`.
+theorem Set.insertNewOfAbsent ∀ [auto ord: Ord k] (set: Set k) (key: k)
+    (absent: set.contains key = False):
+    set.insertNew key = Some (set.insert key) :=
+  rewrite absent
+
 -- What a set has, it still has after an insert, and a union has what
 -- either side has.
 

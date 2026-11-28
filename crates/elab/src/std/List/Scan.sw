@@ -46,6 +46,14 @@ theorem List.lengthScanLeft ∀ (xs: List a) (start: b) (f: b → a → b):
     | [] => byComputing
     | [x, ..xs] => Eq.cong Succ (List.lengthScanLeft xs (f start x) f)
 
+--| The last running accumulation is the whole fold.
+theorem List.scanLeftLast ∀ (xs: List a) (z: b) (f: b → a → b): (xs.scanLeft z f).last = xs.foldLeft z f :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] => List.scanLeftLast rest (f z x) f
+
+theorem List.scanLeftLastExample: (List.scanLeft [1, 2, 3] 0 (acc x => acc + x)).last = 6 := byComputing
+
 theorem List.scanLeftNil: (List.scanLeft [] 5 (acc x => acc + x)).toList = [5] := byComputing
 
 theorem List.scanLeftSums: (List.scanLeft [1, 2, 3] 0 (acc x => acc + x)).toList = [0, 1, 3, 6] := byComputing

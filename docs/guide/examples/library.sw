@@ -85,6 +85,17 @@ test "duplicates go" := seen.size == 3 ∧ seen.toList == [1, 2, 3]
 test "membership" := seen.contains 2 ∧ ¬(seen.contains 5)
 test "set algebra" := Set.union seen [9].toSet == [1, 2, 3, 9].toSet
 test "union a list of sets" := sets.unionAll == [1, 2, 3].toSet
+
+def firstRepeatFrom (items: List Nat) (set: Set Nat): Option Nat := match items with
+  | [] => None
+  | [x, ..rest] =>
+    match set.insertNew x with
+      | None => Some x
+      | Some bigger => firstRepeatFrom rest bigger
+
+def firstRepeat (items: List Nat): Option Nat := firstRepeatFrom items Set.empty
+
+test "insertNew: first repeat" := firstRepeat [3, 1, 4, 1, 5] == Some 1 ∧ firstRepeat [3, 1, 4] == None
 -- end set
 
 -- begin nonempty

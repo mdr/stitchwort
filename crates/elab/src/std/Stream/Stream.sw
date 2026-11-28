@@ -279,6 +279,36 @@ theorem Stream.dropAt ∀ (s: Stream a) (n k: Nat): (s.drop n).at k = s.at (n + 
 theorem Stream.dropHead ∀ (s: Stream a) (n: Nat): (s.drop n).head = s.at n :=
   (Stream.headIs (s.drop n)).trans (Stream.dropAt s n 0)
 
+--| The first `n + 1` values are the first `n`, then the value at position `n`: the snoc form of [`Stream.takeSucc`],
+--| which has the head first. By induction on `n`, through the tail.
+theorem Stream.takeSuccLast ∀ (s: Stream a) (n: Nat): s.take (Succ n) = s.take n ++ [s.at n] := match n with
+  | Zero =>
+    calc s.take 1
+      _ = [s.head, ..s.tail.take 0] := Stream.takeSucc s 0
+      _ = [s.head] := rewrite Stream.takeZero s.tail
+      _ = s.take 0 ++ [s.at 0] := rewrite Stream.takeZero s, Stream.headIs s
+  | Succ k =>
+    calc s.take (Succ (Succ k))
+      _ = [s.head, ..s.tail.take (Succ k)] := Stream.takeSucc s (Succ k)
+      _ = [s.head, ..s.tail.take k ++ [s.tail.at k]] := rewrite Stream.takeSuccLast s.tail k
+      _ = [s.head, ..s.tail.take k] ++ [s.at (Succ k)] := rewrite Stream.tailAt s k
+      _ = s.take (Succ k) ++ [s.at (Succ k)] := rewrite Stream.takeSucc s k
+
+--| The first `m + n` values are the first `m`, then the first `n` after dropping `m`. By induction on `m`.
+theorem Stream.takeAdd ∀ (s: Stream a) (m n: Nat): s.take (m + n) = s.take m ++ (s.drop m).take n := match m with
+  | Zero =>
+    calc s.take (0 + n)
+      _ = s.take n := byComputing
+      _ = [] ++ s.take n := byComputing
+      _ = s.take 0 ++ (s.drop 0).take n := rewrite Stream.takeZero s
+  | Succ k =>
+    calc s.take (Succ k + n)
+      _ = s.take (Succ (k + n)) := byComputing
+      _ = [s.head, ..s.tail.take (k + n)] := Stream.takeSucc s (k + n)
+      _ = [s.head, ..s.tail.take k ++ (s.tail.drop k).take n] := rewrite Stream.takeAdd s.tail k n
+      _ = [s.head, ..s.tail.take k] ++ (s.drop (Succ k)).take n := byComputing
+      _ = s.take (Succ k) ++ (s.drop (Succ k)).take n := rewrite Stream.takeSucc s k
+
 --| One step of `Stream.cycle`: the next value of the list's elements still to come, or, with none left, the list's
 --| first element and then its other elements to come.
 @[noReceiver]
@@ -372,6 +402,33 @@ theorem Stream.cycleAt ∀ (xs: NonEmptyList a) (n: Nat): xs.get (n % xs.length)
       Eq.cong (x => Some x) (Stream.cycleAtLaps xs (n / xs.length) (n % xs.length)).flipped
     _ = Some ((Stream.cycle xs).at n) := Eq.cong (m => Some ((Stream.cycle xs).at m)) (Nat.divModEq n xs.length).flipped
 
+--| Up to one lap, the first values of a cycle are the list's first elements. By induction on `r`, a value at a time.
+theorem Stream.cycleTakeWithin ∀ (xs: NonEmptyList a) (r: Nat)
+    (within: r ≤ xs.length):
+    (Stream.cycle xs).take r = xs.toList.take r :=
+  match r with
+    | Zero => rewrite Stream.takeZero (Stream.cycle xs)
+    | Succ k =>
+      let atK := List.getOrOfGet xs.toList k xs.head ((Stream.cycle xs).at k) (Stream.cycleAtLt xs k arithmetic)
+      calc (Stream.cycle xs).take (Succ k)
+        _ = (Stream.cycle xs).take k ++ [(Stream.cycle xs).at k] := Stream.takeSuccLast (Stream.cycle xs) k
+        _ = xs.toList.take k ++ [(Stream.cycle xs).at k] := rewrite Stream.cycleTakeWithin xs k arithmetic
+        _ = xs.toList.take k ++ [xs.toList.getOr k xs.head] := rewrite atK
+        _ = xs.toList.take (Succ k) := (List.takeSucc xs.head xs.toList k arithmetic).flipped
+
+--| One lap of a cycle is the whole list.
+theorem Stream.cycleTakeLength ∀ (xs: NonEmptyList a): (Stream.cycle xs).take xs.length = xs.toList :=
+  (Stream.cycleTakeWithin xs xs.length arithmetic).trans (List.takeAll xs.toList xs.length arithmetic)
+
+--| The first `xs.length + n` values of a cycle are the list, then the first `n` values again: dropping a lap leaves
+--| the cycle ([`Stream.cycleDrop`]).
+theorem Stream.cycleTakeLap ∀ (xs: NonEmptyList a) (n: Nat):
+    (Stream.cycle xs).take (xs.length + n) = xs.toList ++ (Stream.cycle xs).take n :=
+  calc (Stream.cycle xs).take (xs.length + n)
+    _ = (Stream.cycle xs).take xs.length ++ ((Stream.cycle xs).drop xs.length).take n :=
+      Stream.takeAdd (Stream.cycle xs) xs.length n
+    _ = xs.toList ++ (Stream.cycle xs).take n := rewrite Stream.cycleTakeLength xs, Stream.cycleDrop xs
+
 --| The left fold of the cells' values.
 @[tailrec]
 def Stream.Cells.foldLeft (c: Stream.Cells a) (init: b) (f: b → a → b): b := match c with
@@ -429,6 +486,48 @@ theorem Stream.foldSucc ∀ (s: Stream a) (n: Nat) (init: b) (f: b → a → b):
     _ = [s.head, ..s.tail.take n].foldLeft init f := Eq.cong (xs => xs.foldLeft init f) (Stream.takeSucc s n)
     _ = (s.tail.take n).foldLeft (f init s.head) f := byComputing
     _ = s.tail.fold n (f init s.head) f := (Stream.foldTake s.tail n (f init s.head) f).flipped
+
+--| A whole lap of a cycle at the start of a fold is the list folded into the initial value: the fold of
+--| `xs.length + n` values is the fold of `n` values from the list's fold. The lap is put first, not last, because a
+--| left fold reaches the later values with the earlier ones already folded in.
+theorem Stream.cycleFoldLap ∀ (xs: NonEmptyList a) (n: Nat) (init: b) (f: b → a → b):
+    (Stream.cycle xs).fold (xs.length + n) init f = (Stream.cycle xs).fold n (xs.toList.foldLeft init f) f :=
+  calc (Stream.cycle xs).fold (xs.length + n) init f
+    _ = ((Stream.cycle xs).take (xs.length + n)).foldLeft init f :=
+      Stream.foldTake (Stream.cycle xs) (xs.length + n) init f
+    _ = (xs.toList ++ (Stream.cycle xs).take n).foldLeft init f := rewrite Stream.cycleTakeLap xs n
+    _ = ((Stream.cycle xs).take n).foldLeft (xs.toList.foldLeft init f) f := List.foldLeftAppend xs.toList init _ f
+    _ = (Stream.cycle xs).fold n (xs.toList.foldLeft init f) f := (Stream.foldTake (Stream.cycle xs) n _ f).flipped
+
+--| The same with the lap counted after the values, as `n + xs.length`.
+theorem Stream.cycleFoldPass ∀ (xs: NonEmptyList a) (n: Nat) (init: b) (f: b → a → b):
+    (Stream.cycle xs).fold (n + xs.length) init f = (Stream.cycle xs).fold n (xs.toList.foldLeft init f) f :=
+  rewrite Nat.addComm n xs.length then Stream.cycleFoldLap xs n init f
+
+--| `n + xs.length` values of a cycle of `Int`s add up to the first `n` and one pass of the list.
+theorem Stream.cycleSumPass ∀ (xs: NonEmptyList Int) (n: Nat):
+    List.sum ((Stream.cycle xs).take (n + xs.length)) = List.sum ((Stream.cycle xs).take n) + xs.sum :=
+  calc List.sum ((Stream.cycle xs).take (n + xs.length))
+    _ = List.sum ((Stream.cycle xs).take (xs.length + n)) := rewrite Nat.addComm n xs.length
+    _ = List.sum (xs.toList ++ (Stream.cycle xs).take n) := rewrite Stream.cycleTakeLap xs n
+    _ = xs.sum + List.sum ((Stream.cycle xs).take n) := List.sumAppend _ _
+    _ = List.sum ((Stream.cycle xs).take n) + xs.sum := arithmetic
+
+--| `q` whole passes and `r` more values of a cycle of `Int`s add up to `q` times the list's sum and the first `r`.
+--| By induction on `q`, a pass at a time ([`Stream.cycleSumPass`]).
+theorem Stream.cycleSumPasses ∀ (xs: NonEmptyList Int) (q r: Nat):
+    List.sum ((Stream.cycle xs).take (q * xs.length + r)) = q.toInt * xs.sum + List.sum ((Stream.cycle xs).take r) :=
+  match q with
+    | Zero => arithmetic
+    | Succ p =>
+      let shape: Succ p * xs.length + r = (p * xs.length + r) + xs.length := arithmetic
+      let scaled: (Succ p).toInt * xs.sum = p.toInt * xs.sum + xs.sum := algebra
+      arithmetic [
+        Eq.cong (n => List.sum ((Stream.cycle xs).take n)) shape,
+        Stream.cycleSumPass xs (p * xs.length + r),
+        Stream.cycleSumPasses xs p r,
+        scaled
+      ]
 
 --| The first of the first `n` values to satisfy `p`, or `None`: `(Stream.iterate (+ 1) 0).find 100 (n => n * n > 50)`
 --| is `Some 8`. It reads the walk's cells once and stops at the first match.
