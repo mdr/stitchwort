@@ -1898,6 +1898,75 @@ pub(crate) fn is_record_of_proofs(cx: &Ctx, d: DataId) -> bool {
         && (0..ctor.fields.len()).all(|i| !crate::cases::mentions_fields(&ctor.fields[i].1, i))
 }
 
+/// The fields of `proof: ty` when `ty` is a record of proofs
+/// ([`is_record_of_proofs`]), each by name with its proof and type, so a
+/// tactic can use them as it uses a conjunction's sides; `None` for any
+/// other `ty`. `proof` is a term in `cx`.
+///
+/// A field's proof is its accessor applied to `proof` (`R.f [params]
+/// proof`): only the field of a proof the caller already has, which the
+/// kernel checks with the rest of the term. A field whose accessor isn't in
+/// scope (an interface's, `R.%f`) is left out.
+pub(crate) fn record_field_proofs(
+    cx: &Ctx,
+    proof: &Term,
+    ty: &Value,
+) -> Result<Option<Vec<(Name, Term, Value)>>> {
+    let g = cx.g();
+    let Value::Data(d, args) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    let Some(fields) = record_field_types(cx, ty)? else {
+        return Ok(None);
+    };
+    let key = cx.e.data_key(d);
+    // The accessor `R.f: ∀ [params] => (r: R params) → …` takes the
+    // parameters implicitly (`shared.rs`, `accessors`); a record of proofs
+    // has no indices.
+    let mut head = Vec::new();
+    for arg in &args[..g.data(d).params().len()] {
+        head.push(cx.quote_or_written(arg)?);
+    }
+    let mut out = Vec::with_capacity(fields.len());
+    for (name, part_ty) in fields {
+        let key = crate::Elaborator::member_key(&key, name.as_ref());
+        let Some((Global::Def(accessor), _)) = cx.e.scope.get(&key) else {
+            continue;
+        };
+        let applied = head.iter().fold(Term::Def(accessor), |f, p| {
+            Term::app_icit(f, p.clone(), Icit::Implicit)
+        });
+        out.push((name, Term::app(applied, proof.clone()), part_ty));
+    }
+    Ok(Some(out))
+}
+
+/// The fields of the record of proofs `ty` ([`is_record_of_proofs`]) by
+/// name, with their types, in order; `None` for any other `ty`.
+pub(crate) fn record_field_types(cx: &Ctx, ty: &Value) -> Result<Option<Vec<(Name, Value)>>> {
+    let g = cx.g();
+    let Value::Data(d, args) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    if !is_record_of_proofs(cx, d) {
+        return Ok(None);
+    }
+    let data = g.data(d);
+    let np = data.params().len();
+    let mut out = Vec::new();
+    for (i, (name, field_ty)) in data.ctors()[0].fields.iter().enumerate() {
+        // A field's type is under the earlier fields, which it doesn't
+        // mention (`is_record_of_proofs`).
+        let env: Vec<Value> = args[..np]
+            .iter()
+            .cloned()
+            .chain(std::iter::repeat_n(Value::Refl, i))
+            .collect();
+        out.push((name.clone(), eval(&g, &env, field_ty)?));
+    }
+    Ok(Some(out))
+}
+
 /// Whether a value of type `ty` is a fact: a proof, or a function giving
 /// one.
 ///

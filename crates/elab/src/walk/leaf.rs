@@ -361,9 +361,17 @@ pub(super) fn by_arithmetic(cx: &mut Ctx, expected: &Value) -> Result<Option<(Te
     Ok(Some((term, text)))
 }
 
-/// The parts of the conjunctions in scope, as `h.left`, `h.right.left`
-/// and so on: `arithmetic` reads hypotheses that are comparisons, not
-/// comparisons inside a conjunction.
+/// How deep [`conjunct_facts`] takes a hypothesis apart.
+const MAX_DEPTH: usize = 8;
+
+/// The most parts [`conjunct_facts`] gives for one hypothesis: as many as
+/// a conjunction of conjunctions four deep has.
+const MAX_PARTS: usize = 16;
+
+/// The parts of the conjunctions and records of proofs in scope, as
+/// `h.left`, `h.right.below` and so on, each taken apart again in turn:
+/// `arithmetic` reads hypotheses that are comparisons, not comparisons
+/// inside a conjunction.
 pub(super) fn conjunct_facts(cx: &Ctx) -> Result<Vec<(Expr, String)>> {
     let g = cx.g();
     let and = g.env.registry().data(Builtin::And);
@@ -382,22 +390,47 @@ pub(super) fn conjunct_facts(cx: &Ctx) -> Result<Vec<(Expr, String)>> {
             cx.types[level].clone(),
             0,
         )];
+        // Each part found costs `by_arithmetic` a run when it drops unused
+        // facts, so a hypothesis gives at most `MAX_PARTS`.
+        let mut found = 0;
         while let Some((e, text, ty, depth)) = todo.pop() {
-            match force(&g, ty)? {
-                Value::Data(d, params) if Some(d) == and && params.len() == 2 && depth < 4 => {
-                    for (field, ty) in ["left", "right"].into_iter().zip(params.iter()) {
+            let ty = force(&g, ty)?;
+            let parts: Option<Vec<(stitchwort_core::Name, Value)>> = if depth >= MAX_DEPTH {
+                None
+            } else {
+                match &ty {
+                    Value::Data(d, params) if Some(*d) == and && params.len() == 2 => Some(
+                        ["left", "right"]
+                            .into_iter()
+                            .map(stitchwort_core::Name::from)
+                            .zip(params.iter().cloned())
+                            .collect(),
+                    ),
+                    _ => crate::facts::record_field_types(cx, &ty)?,
+                }
+            };
+            match parts {
+                Some(parts)
+                    if !parts.is_empty() && found + todo.len() + parts.len() <= MAX_PARTS =>
+                {
+                    for (field, ty) in parts {
                         let part = Expr::Field(
                             Box::new(e.clone()),
                             ast::Name {
-                                text: field.into(),
+                                text: field.as_ref().into(),
                                 span,
                             },
                             ast::NodeId::fresh(),
                         );
-                        todo.push((part, format!("{text}.{field}"), ty.clone(), depth + 1));
+                        todo.push((part, format!("{text}.{field}"), ty, depth + 1));
                     }
                 }
-                _ if depth > 0 => out.push((e, text)),
+                // `arithmetic` doesn't apply a listed function (a record's
+                // `p → q` field), so it isn't offered.
+                _ if depth > 0 && !matches!(ty, Value::Pi(..)) => {
+                    out.push((e, text));
+                    found += 1;
+                }
                 _ => {}
             }
         }

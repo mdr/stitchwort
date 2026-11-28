@@ -1690,6 +1690,13 @@ impl Reader<'_> {
                 let (right, ty) = lemma(cx, lib.and_snd, &args)?;
                 self.read(cx, right, &ty, origin, depth + 1)?;
             }
+            Value::Data(d, _) if crate::facts::is_record_of_proofs(cx, *d) => {
+                for (_, part, ty) in
+                    crate::facts::record_field_proofs(cx, &proof, &value)?.unwrap_or_default()
+                {
+                    self.read(cx, part, &ty, origin, depth + 1)?;
+                }
+            }
             Value::Data(d, params) if *d == lib.or && params.len() == 2 => {
                 self.disjunctions.push(Disjunction {
                     proof: proof.clone(),

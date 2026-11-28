@@ -580,7 +580,8 @@ fn from_hypothesis_parts(
 
 /// What the hypotheses at `levels` give besides themselves, as proofs with
 /// their types (docs/proposals/bool-as-proposition.md §9): each side of a
-/// conjunction, `And.left h: p` and `And.right h: q`, and what a test fact
+/// conjunction, `And.left h: p` and `And.right h: q`, each field of a
+/// record of proofs, and what a test fact
 /// reads as (`reading::hypothesis_reads`: `(a && b) = True` as `a ∧ b`,
 /// `xs.all p = True` as `∀ x ∈ xs, p x`, `(a == b) = False` as `a ≠ b`),
 /// each taken apart again in turn. The parts found without a reading come
@@ -623,7 +624,8 @@ struct Taking {
 }
 
 /// Adds to `taking.parts` those of `proof: ty`: if `ty` is a conjunction
-/// `p ∧ q`, `And.left proof: p` and `And.right proof: q`; if it is a test
+/// `p ∧ q`, `And.left proof: p` and `And.right proof: q`; if it is a record
+/// of proofs, its fields ([`crate::facts::record_field_proofs`]); if it is a test
 /// fact with a reading, `proof` read as it; each followed by its own.
 /// `read` says whether a reading was used on the way to `proof`.
 fn take_apart(
@@ -641,9 +643,23 @@ fn take_apart(
         }
         _ => None,
     };
+    let fields = if conjunction.is_none() {
+        crate::facts::record_field_proofs(cx, &proof, ty)?
+    } else {
+        None
+    };
     if depth > MAX_PART_DEPTH {
         // Only a part with something left to take apart is a cut.
-        taking.cut = conjunction.is_some() || crate::reading::test_fact(cx, ty)?.is_some();
+        taking.cut = conjunction.is_some()
+            || fields.as_ref().is_some_and(|f| !f.is_empty())
+            || crate::reading::test_fact(cx, ty)?.is_some();
+        return Ok(());
+    }
+    if let Some(fields) = fields {
+        for (_, part, part_ty) in fields {
+            taking.parts.push((part.clone(), part_ty.clone(), read));
+            take_apart(cx, part, &part_ty, depth + 1, read, taking)?;
+        }
         return Ok(());
     }
     if let Some(args) = conjunction {
