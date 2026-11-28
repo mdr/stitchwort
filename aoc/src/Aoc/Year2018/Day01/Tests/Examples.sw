@@ -33,8 +33,8 @@ test "part 2, never repeats" := solvePart2 [1] == None
 test "parse the worked example" := tryParseChanges example == Ok [1, -2, 3, 1]
 test "parse without a final line break" := tryParseChanges "-1\n-2\n-3" == Ok [-1, -2, -3]
 test "parse a larger change" := tryParseChanges "+15\n-14" == Ok [15, -14]
-test "a line that isn't a change fails" := (tryParseChanges "+1\nabc\n+3").isOk == False
-test "no changes fails" := (tryParseChanges "").isOk == False
+test "a line that isn't a change fails" := !((tryParseChanges "+1\nabc\n+3").isOk)
+test "no changes fails" := !((tryParseChanges "").isOk)
 
 -- One pass through the changes: its net change, and its lowest and highest
 -- frequencies, counting the starting 0.

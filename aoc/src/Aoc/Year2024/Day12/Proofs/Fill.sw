@@ -83,10 +83,9 @@ theorem takeKeeps ∀ (garden: Garden) (plant: Char) (start position: Position) 
           rewrite Set.containsInsertOther visited position other apart then
             {
               forward = contains => Inr ((visitedMembers other).forward contains),
-              backward = member =>
-                match member with
-                  | Inl here => (apart here.flipped).impossible
-                  | Inr later => (visitedMembers other).backward later
+              backward = match
+                | Inl here => (apart here.flipped).impossible
+                | Inr later => (visitedMembers other).backward later
             })
     (Both
       (Both (member => Bool.falseNotTrue (Eq.trans fresh.flipped ((visitedMembers position).backward member))) distinct)

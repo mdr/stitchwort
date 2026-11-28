@@ -236,16 +236,16 @@ theorem trapSetsSame ∀ (lab: Lab)
     (Set.fromList (route lab (Some lab.startGuard) steps)).filter (keeps lab (Sightlines.of lab.obstructions))
       = trapPositions lab trapped :=
   Set.ext
-    ((Set.fromList (route lab (Some lab.startGuard) steps)).filter (keeps lab (Sightlines.of lab.obstructions)))
+    (((route lab (Some lab.startGuard) steps).toSet).filter (keeps lab (Sightlines.of lab.obstructions)))
     (trapPositions lab trapped)
     (position =>
       calc Set.contains
-        ((Set.fromList (route lab (Some lab.startGuard) steps)).filter (keeps lab (Sightlines.of lab.obstructions)))
+        (((route lab (Some lab.startGuard) steps).toSet).filter (keeps lab (Sightlines.of lab.obstructions)))
         position
-        _ = (Set.contains (Set.fromList (route lab (Some lab.startGuard) steps)) position
+        _ = (Set.contains ((route lab (Some lab.startGuard) steps).toSet) position
             && keeps lab (Sightlines.of lab.obstructions) position) :=
           Set.containsFilter
-            (Set.fromList (route lab (Some lab.startGuard) steps))
+            ((route lab (Some lab.startGuard) steps).toSet)
             position
             (keeps lab (Sightlines.of lab.obstructions))
         _ = (onRoute lab (Some lab.startGuard) steps position && keeps lab (Sightlines.of lab.obstructions) position) :=
@@ -254,10 +254,10 @@ theorem trapSetsSame ∀ (lab: Lab)
             (Set.containsFromList position (route lab (Some lab.startGuard) steps))
         _ = (onMap lab position && trapsAt lab trapped position) :=
           keepsTrapsAt lab inside steps gone trapped decides simulates position
-        _ = (Set.contains (Set.fromList (positions lab)) position && trapsAt lab trapped position) :=
+        _ = (Set.contains ((positions lab).toSet) position && trapsAt lab trapped position) :=
           Eq.cong (has => has && trapsAt lab trapped position) (positionsHas lab position).flipped
         _ = Set.contains (trapPositions lab trapped) position :=
-          Eq.flipped (Set.containsFilter (Set.fromList (positions lab)) position (trapsAt lab trapped)))
+          Eq.flipped (Set.containsFilter ((positions lab).toSet) position (trapsAt lab trapped)))
 
 --| Part 2: for a guard who starts on the map and leaves, in a lab whose
 --| obstructions are on the map, the program counts the spec's trap
@@ -270,7 +270,7 @@ theorem part2Correct ∀ (lab: Lab)
     (decides: Decides lab trapped):
     solvePart2 lab = Some (trapPositions lab trapped).size :=
   let simulates := programSimulates lab obstructionsInside
-  let counted: Option.map (Some (Set.fromList (route lab (Some lab.startGuard) steps))) (visited =>
+  let counted: Option.map (Some ((route lab (Some lab.startGuard) steps).toSet)) (visited =>
     (visited.filter (keeps lab (Sightlines.of lab.obstructions))).size)
     = Some (trapPositions lab trapped).size :=
     Eq.cong (set => Some (Set.size set)) (trapSetsSame lab inside steps gone trapped decides simulates)

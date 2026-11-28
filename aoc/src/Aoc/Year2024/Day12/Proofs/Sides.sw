@@ -268,12 +268,11 @@ theorem sumOverGrid ∀ (region: Region)
   let filtered :=
     Eq.trans
       (List.sumByFilter (square last) term isIn)
-      (List.sumByCong (square last) (plot => if isIn plot then term plot else Add.zero) term (plot =>
-        match plot with
-          | { row, column } =>
-            match found: insideOf region row column with
-              | True => byComputing
-              | False => (zero row column found).flipped))
+      (List.sumByCong (square last) (plot => if isIn plot then term plot else Add.zero) term (match
+        | { row, column } =>
+          match found: insideOf region row column with
+            | True => byComputing
+            | False => (zero row column found).flipped))
   let bySquare := calc (square last).sumBy term
     _ = (List.range 0 (Succ last)).sumBy (row =>
         (List.range 0 (Succ last) |> .map (column => ({ row, column }: Position))).sumBy term) :=
@@ -327,7 +326,7 @@ theorem sidesCorrect ∀ (garden: Garden) (start: Position) (plant: Char)
       (List.sumByCong region.plots
         (plot => directions.count (isFirstSection region plot))
         (plot => starts inside plot.row plot.column)
-        (plot => match plot with | { row, column } => specSidesCell region row column))
+        (match | { row, column } => specSidesCell region row column))
       (sumOverGrid region distinct last within (row column => starts inside row column) (row column outside =>
         rewrite outside))
   calc region.sides garden

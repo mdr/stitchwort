@@ -761,10 +761,9 @@ theorem linesUnique ∀ (all: List (NonEmptyList Operator)) (strengthOf: Operato
 
 theorem samePrecedenceExact: Exact Spec.part1Strength 0 samePrecedence.levels :=
   Both
-    (operator =>
-      match operator with
-        | Plus => { forward = member => byComputing, backward = same => Inl byComputing }
-        | Times => { forward = member => byComputing, backward = same => Inr (Inl byComputing) })
+    (match
+      | Plus => { forward = member => byComputing, backward = same => Inl byComputing }
+      | Times => { forward = member => byComputing, backward = same => Inr (Inl byComputing) })
     (operator => arithmetic)
 
 theorem differentOperators ∀ (one other: Operator) (different: (one == other) = False) (same: one = other): Void :=
@@ -772,28 +771,23 @@ theorem differentOperators ∀ (one other: Operator) (different: (one == other) 
 
 theorem additionFirstExact: Exact Spec.part2Strength 0 additionFirst.levels :=
   Both
-    (operator =>
-      match operator with
-        | Plus => {
-          forward = member =>
-            match member with
-              | Inl same => Void.impossible (differentOperators Times Plus byComputing same)
-              | Inr none => none.impossible,
-          backward = same => Void.impossible (arithmetic [same])
-        }
-        | Times => { forward = member => byComputing, backward = same => Inl byComputing })
+    (match
+      | Plus => {
+        forward = match
+          | Inl same => Void.impossible (differentOperators Times Plus byComputing same)
+          | Inr none => none.impossible,
+        backward = same => Void.impossible (arithmetic [same])
+      }
+      | Times => { forward = member => byComputing, backward = same => Inl byComputing })
     (Both
-      (operator =>
-        match operator with
-          | Plus => { forward = member => byComputing, backward = same => Inl byComputing }
-          | Times => {
-            forward = member =>
-              match member with
-                | Inl same => Void.impossible (differentOperators Plus Times byComputing same)
-                | Inr none => none.impossible,
-            backward = same => Void.impossible (arithmetic [same])
-          })
-      (operator =>
-        match operator with
-          | Plus => arithmetic
-          | Times => arithmetic))
+      (match
+        | Plus => { forward = member => byComputing, backward = same => Inl byComputing }
+        | Times => {
+          forward = match
+            | Inl same => Void.impossible (differentOperators Plus Times byComputing same)
+            | Inr none => none.impossible,
+          backward = same => Void.impossible (arithmetic [same])
+        })
+      (match
+        | Plus => arithmetic
+        | Times => arithmetic))

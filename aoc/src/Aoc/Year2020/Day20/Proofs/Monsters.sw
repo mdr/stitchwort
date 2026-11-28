@@ -21,23 +21,22 @@ theorem roughAtIff ∀ (image: Image) (at: List Nat):
                   let pixelFound := (List.memWithIndex pixels column Rough).forward inPixels
                   Witness row
                     (Witness column (Both (Option.someInjective kept).flipped (rewrite rowFound, pixelFound))),
-    backward = found =>
-      match found with
-        | Witness row (Witness column (Both same rough)) =>
-          match rowFound: image.rows.get row with
-            | Some pixels =>
-              let pixelFound: pixels.get column = Some Rough := rough
-              (List.memFlatMap _ at image.rows.withIndex).backward
-                (Witness
-                  (row, pixels)
-                  (Both
-                    ((List.memWithIndex image.rows row pixels).backward rowFound)
-                    (List.memFilterMapIntro _
-                      (column, Rough)
-                      at
-                      pixels.withIndex
-                      ((List.memWithIndex pixels column Rough).backward pixelFound)
-                      (rewrite same))))
+    backward = match
+      | Witness row (Witness column (Both same rough)) =>
+        match rowFound: image.rows.get row with
+          | Some pixels =>
+            let pixelFound: pixels.get column = Some Rough := rough
+            (List.memFlatMap _ at image.rows.withIndex).backward
+              (Witness
+                (row, pixels)
+                (Both
+                  ((List.memWithIndex image.rows row pixels).backward rowFound)
+                  (List.memFilterMapIntro _
+                    (column, Rough)
+                    at
+                    pixels.withIndex
+                    ((List.memWithIndex pixels column Rough).backward pixelFound)
+                    (rewrite same))))
   }
 
 theorem monsterIff ∀ (image monster: Image) (row column: Nat):
@@ -97,17 +96,16 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
                           (Both
                             (arithmetic)
                             ((monsterIff image monster row column).forward (rewrite <- same at kept then kept)))))),
-    backward = found =>
-      match found with
-        | Witness row (Witness column (Both same (Both rowFits (Both columnFits monsterAt)))) =>
-          let inStarts: [row, column] ∈ starts :=
-            (List.memFlatMap _ [row, column] (List.range 0 rows)).backward
-              (Witness row
-                (Both
-                  (List.memRangeOf row 0 rows (arithmetic))
-                  (List.memMap _ column (List.memRangeOf column 0 columns (arithmetic)) (column => [row, column]))))
-          rewrite same then
-            List.memFilterIntro starts isMonster inStarts ((monsterIff image monster row column).backward monsterAt)
+    backward = match
+      | Witness row (Witness column (Both same (Both rowFits (Both columnFits monsterAt)))) =>
+        let inStarts: [row, column] ∈ starts :=
+          (List.memFlatMap _ [row, column] (List.range 0 rows)).backward
+            (Witness row
+              (Both
+                (List.memRangeOf row 0 rows (arithmetic))
+                (List.memMap _ column (List.memRangeOf column 0 columns (arithmetic)) (column => [row, column]))))
+        rewrite same then
+          List.memFilterIntro starts isMonster inStarts ((monsterIff image monster row column).backward monsterAt)
   }
 
 --| The pixels the program counts as part of a sea monster are exactly the
@@ -132,20 +130,19 @@ theorem monsterPixelsIff ∀ (image monster: Image) (at: List Nat):
                             (Witness c
                               (Both rowFits
                                 (Both columnFits (Both monsterAt (Both rough (rewrite <- shifted, same, drawnAt)))))))),
-    backward = covered =>
-      match covered with
-        | Witness row
-            (Witness column
-              (Witness r (Witness c (Both rowFits (Both columnFits (Both monsterAt (Both rough same))))))) =>
-          let isStart :=
-            (monsterStartsIff image monster [row, column]).backward
-              (Witness row (Witness column (Both byComputing (Both rowFits (Both columnFits monsterAt)))))
-          let onMonster := (roughAtIff monster [r, c]).backward (Witness r (Witness c (Both byComputing rough)))
-          inPixels.backward
-            ((List.memFlatMap place at (image.monsterStarts monster)).backward
-              (Witness
-                [row, column]
-                (Both isStart (rewrite same then List.memMap monster.roughAt [r, c] onMonster (shift [row, column])))))
+    backward = match
+      | Witness row
+          (Witness column
+            (Witness r (Witness c (Both rowFits (Both columnFits (Both monsterAt (Both rough same))))))) =>
+        let isStart :=
+          (monsterStartsIff image monster [row, column]).backward
+            (Witness row (Witness column (Both byComputing (Both rowFits (Both columnFits monsterAt)))))
+        let onMonster := (roughAtIff monster [r, c]).backward (Witness r (Witness c (Both byComputing rough)))
+        inPixels.backward
+          ((List.memFlatMap place at (image.monsterStarts monster)).backward
+            (Witness
+              [row, column]
+              (Both isStart (rewrite same then List.memMap monster.roughAt [r, c] onMonster (shift [row, column])))))
   }
 
 --| Counted over any listing of the image's `#`s, the spec's roughness with

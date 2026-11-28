@@ -262,7 +262,7 @@ theorem antennasAreAntinodes ∀ (city: City)
     sameFrequency first other && inLine first.position first.position other.position)
     = True :=
     Witness second (Both secondIn (Both same (inLineSelf first.position second.position)))
-  rewrite Set.containsFilter (Set.fromList (positions city.height city.width)) first.position (isHarmonicAntinode city),
+  rewrite Set.containsFilter ((positions city.height city.width).toSet) first.position (isHarmonicAntinode city),
       Set.containsFromList first.position (positions city.height city.width) then
     Both (positionsOnMap city first.position (onMap first firstIn)) (Witness first (Both firstIn inner))
 
@@ -272,8 +272,8 @@ theorem part2IncludesPart1 ∀ (city: City):
     (antinodeLocations city (isAntinode city)).isSubset (antinodeLocations city (isHarmonicAntinode city)) = True :=
   Set.isSubsetIntro (key has =>
     let both :=
-      rewrite Set.containsFilter (Set.fromList (positions city.height city.width)) key (isAntinode city) at has then has
-    rewrite Set.containsFilter (Set.fromList (positions city.height city.width)) key (isHarmonicAntinode city) then
+      rewrite Set.containsFilter ((positions city.height city.width).toSet) key (isAntinode city) at has then has
+    rewrite Set.containsFilter ((positions city.height city.width).toSet) key (isHarmonicAntinode city) then
       let Both onTheMap anyTwice := both
       let Witness first (Both firstIn (Witness second (Both secondIn (Both sameness (Both inLined _))))) := anyTwice
       Both onTheMap (Witness first (Both firstIn (Witness second (Both secondIn (Both sameness inLined))))))

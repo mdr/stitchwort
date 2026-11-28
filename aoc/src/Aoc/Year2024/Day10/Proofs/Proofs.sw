@@ -54,10 +54,9 @@ theorem memTrailEnds ∀ (map: TopographicMap) (steps: Nat) (from end: Position)
     | Zero =>
       match nine: map.heightAt from == Some 9 with
         | True => {
-          forward = member =>
-            match member with
-              | Inl same => rewrite <- same, DecEq.refl (Some from)
-              | Inr none => none.impossible,
+          forward = match
+            | Inl same => rewrite <- same, DecEq.refl (Some from)
+            | Inr none => none.impossible,
           backward = has =>
             match equal: Some from == Some end with
               | True => Inl (Option.someInjective (DecEq.sound equal))

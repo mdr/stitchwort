@@ -19,11 +19,10 @@ theorem frontOrOwn ∀ (box: Cell) (direction: Direction) (cell: Cell)
   if atBox: cell = box then Inr (Inl atBox.flipped)
   else if atRight: cell = box.step Right then Inr (Inr (Inl atRight.flipped))
   else
-    let notOwn: ¬(cell ∈ cellsOf box) := own =>
-      match own with
-        | Inl same => atBox same.flipped
-        | Inr (Inl same) => atRight same.flipped
-        | Inr (Inr none) => none
+    let notOwn: ¬(cell ∈ cellsOf box) := match
+      | Inl same => atBox same.flipped
+      | Inr (Inl same) => atRight same.flipped
+      | Inr (Inr none) => none
     Inl
       (List.memFilterIntro
         (cellsOf (box.step direction))

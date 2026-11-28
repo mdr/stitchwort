@@ -27,10 +27,9 @@ theorem containsInsertAll ∀ (seen: Set Position) (plots: List Position) (posit
         match before: seen.contains position with
           | True => Inl byComputing
           | False => Inr ((List.memContains plots position).forward either),
-      backward = either =>
-        match either with
-          | Inl before => rewrite before
-          | Inr isIn => rewrite (List.memContains plots position).backward isIn then Bool.orTrue _
+      backward = match
+        | Inl before => rewrite before
+        | Inr isIn => rewrite (List.memContains plots position).backward isIn then Bool.orTrue _
     }
 
 --| A set of positions that has every plot joined to one it has.

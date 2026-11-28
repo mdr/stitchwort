@@ -78,7 +78,7 @@ def solvePart2Modular (changes: NonEmptyList Int): Option Int :=
 def Meeting.firsts (changes: NonEmptyList Int): List Meeting :=
   let net := (Pass.ofChanges changes).net
   let moments := Moment.firstPass changes
-  let places := moments.map (moment => placeOf net moment.frequency) |> Set.fromList
+  let places := moments.map (moment => placeOf net moment.frequency) |> .toSet
   moments.filterMap (start => start.meeting net changes.length places)
 
 --| A moment of the first pass: `position` changes in (fewer than all of

@@ -9,14 +9,12 @@ import Std (Bool, DecEq, Eq, Iff, List, Nat, Void)
 theorem edgesPixels ∀ (image: Image): image.edges.map (.pixels) = Spec.edges image := byComputing
 
 theorem fitsIff ∀ (edge other: Edge): edge.fits other = True ↔ Spec.Fit edge.pixels other.pixels := {
-  forward = fits =>
-    match fits with
-      | Inl same => Inl same.read
-      | Inr reversed => Inr reversed.read,
-  backward = fit =>
-    match fit with
-      | Inl same => Inl (rewrite same then DecEq.refl other.pixels)
-      | Inr reversed => Inr (rewrite reversed then DecEq.refl other.pixels.reverse)
+  forward = match
+    | Inl same => Inl same.read
+    | Inr reversed => Inr reversed.read,
+  backward = match
+    | Inl same => Inl (rewrite same then DecEq.refl other.pixels)
+    | Inr reversed => Inr (rewrite reversed then DecEq.refl other.pixels.reverse)
 }
 
 theorem matchesIff ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge):
@@ -30,16 +28,15 @@ theorem matchesIff ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge):
           (Both different.read.read
             (Witness otherEdge.pixels
               (Both (List.memMap _ otherEdge onEdge (.pixels)) ((fitsIff edge otherEdge).forward fits))))),
-    backward = matched =>
-      match matched with
-        | Witness other (Both member (Both different (Witness pixels (Both onEdge fit)))) =>
-          let differentTrue: ((other.id != tile.id): Bool) = True := different
-          match List.memMapElim (.pixels) pixels other.image.edges onEdge with
-            | Witness otherEdge (Both onOther same) =>
-              Witness other
-                (Both member
-                  (Both differentTrue
-                    (Witness otherEdge (Both onOther ((fitsIff edge otherEdge).backward (rewrite same then fit))))))
+    backward = match
+      | Witness other (Both member (Both different (Witness pixels (Both onEdge fit)))) =>
+        let differentTrue: ((other.id != tile.id): Bool) = True := different
+        match List.memMapElim (.pixels) pixels other.image.edges onEdge with
+          | Witness otherEdge (Both onOther same) =>
+            Witness other
+              (Both member
+                (Both differentTrue
+                  (Witness otherEdge (Both onOther ((fitsIff edge otherEdge).backward (rewrite same then fit))))))
   }
 
 theorem cornerIff ∀ (jigsaw: Jigsaw) (tile: Tile): (jigsaw.matchedEdges tile == 2) = True ↔ Spec.Corner jigsaw tile :=
@@ -65,10 +62,9 @@ theorem keptFilter ∀ [p: a → Prop] (decide: a → Bool)
         | True =>
           let holds := (decides item).forward decided
           {
-            forward = found =>
-              match found with
-                | Inl (Both yes (Witness others (Both more same))) => rewrite same, (later others).forward more
-                | Inr (Both no more) => (no holds).impossible,
+            forward = match
+              | Inl (Both yes (Witness others (Both more same))) => rewrite same, (later others).forward more
+              | Inr (Both no more) => (no holds).impossible,
             backward = same =>
               Inl
                 (Both holds
@@ -77,18 +73,16 @@ theorem keptFilter ∀ [p: a → Prop] (decide: a → Bool)
         | False =>
           let fails: ¬p item := holds => Bool.falseNotTrue (Eq.trans decided.flipped ((decides item).backward holds))
           {
-            forward = found =>
-              match found with
-                | Inl (Both yes more) => (fails yes).impossible
-                | Inr (Both no more) => (later kept).forward more,
+            forward = match
+              | Inl (Both yes more) => (fails yes).impossible
+              | Inr (Both no more) => (later kept).forward more,
             backward = same => Inr (Both fails ((later kept).backward same))
           }
 
 theorem part1Exactly ∀ (jigsaw: Jigsaw) (answer: Nat): Spec.Part1 jigsaw answer ↔ answer = jigsaw.cornerProduct :=
   let kept := keptFilter (tile => jigsaw.matchedEdges tile == 2) (cornerIff jigsaw) jigsaw.tiles
   {
-    forward = part1 =>
-      match part1 with
-        | Witness corners (Both found product) => rewrite (kept corners).forward found at product then product,
+    forward = match
+      | Witness corners (Both found product) => rewrite (kept corners).forward found at product then product,
     backward = same => Witness jigsaw.corners (Both ((kept jigsaw.corners).backward byComputing) same)
   }

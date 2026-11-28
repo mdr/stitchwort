@@ -90,13 +90,12 @@ type Keypad (k: Type) = { place: k → Position, gap: Position }
 --| | < | v | > |
 --| +---+---+---+
 def Keypad.directional: Keypad DirectionKey := {
-  place = key =>
-    match key with
-      | Arrow Up => { row = 0, column = 1 }
-      | Activate => { row = 0, column = 2 }
-      | Arrow Left => { row = 1, column = 0 }
-      | Arrow Down => { row = 1, column = 1 }
-      | Arrow Right => { row = 1, column = 2 },
+  place = match
+    | Arrow Up => { row = 0, column = 1 }
+    | Activate => { row = 0, column = 2 }
+    | Arrow Left => { row = 1, column = 0 }
+    | Arrow Down => { row = 1, column = 1 }
+    | Arrow Right => { row = 1, column = 2 },
   gap = { row = 0, column = 0 }
 }
 
@@ -110,19 +109,18 @@ def Keypad.directional: Keypad DirectionKey := {
 --|     | 0 | A |
 --|     +---+---+
 def Keypad.numeric: Keypad NumericKey := {
-  place = key =>
-    match key with
-      | Digit7 => { row = 0, column = 0 }
-      | Digit8 => { row = 0, column = 1 }
-      | Digit9 => { row = 0, column = 2 }
-      | Digit4 => { row = 1, column = 0 }
-      | Digit5 => { row = 1, column = 1 }
-      | Digit6 => { row = 1, column = 2 }
-      | Digit1 => { row = 2, column = 0 }
-      | Digit2 => { row = 2, column = 1 }
-      | Digit3 => { row = 2, column = 2 }
-      | Digit0 => { row = 3, column = 1 }
-      | Enter => { row = 3, column = 2 },
+  place = match
+    | Digit7 => { row = 0, column = 0 }
+    | Digit8 => { row = 0, column = 1 }
+    | Digit9 => { row = 0, column = 2 }
+    | Digit4 => { row = 1, column = 0 }
+    | Digit5 => { row = 1, column = 1 }
+    | Digit6 => { row = 1, column = 2 }
+    | Digit1 => { row = 2, column = 0 }
+    | Digit2 => { row = 2, column = 1 }
+    | Digit3 => { row = 2, column = 2 }
+    | Digit0 => { row = 3, column = 1 }
+    | Enter => { row = 3, column = 2 },
   gap = { row = 3, column = 0 }
 }
 

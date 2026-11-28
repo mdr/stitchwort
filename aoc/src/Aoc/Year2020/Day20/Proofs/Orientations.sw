@@ -361,16 +361,14 @@ theorem matchedOriented ∀ (jigsaw: Jigsaw) (rectangles: ∀ (tile: Tile) => ti
         ∧ other.id ≠ tile.id
         ∧ ∃ (turned: Image) => turned ∈ other.image.orientations ∧ edge ∈ Spec.edges turned :=
   {
-    forward = matched =>
-      match matched with
-        | Witness other (Both member (Both different (Witness original (Both onOther fit)))) =>
-          Witness other (Both member (Both different (orientedFit other.image (rectangles other member) onOther fit))),
-    backward = oriented =>
-      match oriented with
-        | Witness other (Both member (Both different (Witness turned (Both isTurned onTurned)))) =>
-          Witness other
-            (Both member
-              (Both different (withinOrientations other.image (rectangles other member) turned isTurned edge onTurned)))
+    forward = match
+      | Witness other (Both member (Both different (Witness original (Both onOther fit)))) =>
+        Witness other (Both member (Both different (orientedFit other.image (rectangles other member) onOther fit))),
+    backward = match
+      | Witness other (Both member (Both different (Witness turned (Both isTurned onTurned)))) =>
+        Witness other
+          (Both member
+            (Both different (withinOrientations other.image (rectangles other member) turned isTurned edge onTurned)))
   }
 
 theorem allLengthOfAll ∀ (n: Nat) (rows: List (List Pixel))

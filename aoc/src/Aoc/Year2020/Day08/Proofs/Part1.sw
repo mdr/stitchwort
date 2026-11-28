@@ -25,7 +25,7 @@ theorem runRuns ∀ (program: Program) (code: Code)
     ∃ (positions: List Int) => ∃ (last: State) => Spec.Runs program Spec.start positions last
       ∧ List.Distinct positions
       ∧ Ended program positions last code.run :=
-  runFromRuns program code holds (Set.fromList (0 ..< code.length)) start [] (unvisitedAll code.length) ()
+  runFromRuns program code holds ((0 ..< code.length).toSet) start [] (unvisitedAll code.length) ()
 
 theorem part1Rules ∀ (program: Program) (answer: Int)
     (solved: Fail.toResult (() => solvePart1 program) = Ok answer):

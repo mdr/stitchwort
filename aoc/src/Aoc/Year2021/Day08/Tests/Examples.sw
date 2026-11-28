@@ -74,7 +74,7 @@ test "a letter past g" :=
   parsed "acedgfb cdfbe gcdfa fbcad dab cefabd cdfgeb eafb cagedb ah | cdfeb fcadb cdfeb cdbaf"
     == Err "line 1, column 58: expected ' ', got 'h'"
 test "nine patterns" :=
-  Result.isOk (parsed "acedgfb cdfbe gcdfa fbcad dab cefabd cdfgeb eafb cagedb | cdfeb fcadb cdfeb cdbaf") == False
+  !(Result.isOk (parsed "acedgfb cdfbe gcdfa fbcad dab cefabd cdfgeb eafb cagedb | cdfeb fcadb cdfeb cdbaf"))
 test "two patterns the same" :=
   parsed "acedgfb cdfbe gcdfa fbcad dab cefabd cdfgeb eafb cagedb cagedb | cdfeb fcadb cdfeb cdbaf"
     == Err "line 1: no wiring found that shows the ten digits"

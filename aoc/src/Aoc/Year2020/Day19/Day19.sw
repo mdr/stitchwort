@@ -120,11 +120,10 @@ def Rules.leftAfterAll (rules: Rules) (fuel: Nat) (sequence: List Nat) (message:
 def Rules.productiveWith (rules: Rules) (rank: Nat → Nat): Bool := rules.numbered.all (entry =>
   match entry.snd with
     | Letter letter => True
-    | Alternatives sequences => sequences.all (sequence =>
-      match sequence with
-        | [] => False
-        | [only] => rank only < rank entry.fst
-        | [first, second, ..more] => True))
+    | Alternatives sequences => sequences.all (match
+      | [] => False
+      | [only] => rank only < rank entry.fst
+      | [first, second, ..more] => True))
 
 --| The longest chain of one-rule alternatives from rule `number`, up to
 --| `fuel` long.
