@@ -1,5 +1,5 @@
 {
-  "next": 5042,
+  "next": 5044,
   "tickets": [
     {
       "id": 47,
@@ -23400,8 +23400,38 @@
     {
       "id": 5041,
       "title": "Fix aoc after the NonEmptyList merges: 2021 day 10 Tests uses allTokens.find (allTokens is a NonEmptyList now), a 2020 day 19 ParseComplete.sw proof breaks at line 173 (Parse.runsPure vs runsBind's expected RunsFromOn); delete 2024 day 20 Moves.sw's two arms that SW-5040 made W-UNREACHABLE",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Done (Sonnet): whole aoc check --no-cache clean, 291 namespaces, 0 errors/warnings. Model result: sonnet, worked, 3 min (est. 15).",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": [
+        "d3cee8c8f",
+        "ae0700c35",
+        "34fa9fd60"
+      ]
+    },
+    {
+      "id": 5042,
+      "title": "Parse.runsOneOfFirst can't infer its remaining alternatives since Parse.oneOf takes a NonEmptyList: 2020 day 19 ParseComplete.sw runsRuleBody now copies the parser's second alternative by hand; restore inference (unifier through the NEL record, or restate the lemma) and drop the copy",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5043,
+      "title": "Add NonEmptyList.find (and check any/all exist) with a ToList lemma, then use it in 2021 day 10 Tests (allTokens.toList.find)",
+      "status": "backlog",
+      "agent": "DeepSeek",
       "where": "",
       "labels": [],
       "epic": "std-library",
