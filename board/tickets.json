@@ -23785,7 +23785,7 @@
     {
       "id": 5066,
       "title": "Lint L1: lint --fix, --fix=NAME, --dry-run, --json; trial per fix class, Promise::Convertible; formatters agree on fixed files (after SW-5065)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [],
