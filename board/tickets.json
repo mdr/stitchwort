@@ -1,5 +1,5 @@
 {
-  "next": 5050,
+  "next": 5052,
   "tickets": [
     {
       "id": 47,
@@ -23478,15 +23478,19 @@
     {
       "id": 5046,
       "title": "D3782: teach auto (take_apart), arithmetic's fact reader (omega.rs) and walk leaf facts (walk/leaf.rs conjunct_facts, also its 4-deep limit) Prop-record fields through one shared helper in facts.rs (docs/proposals/many-conclusions.md §2)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "Progress (Opus lane, 28 Nov): facts::record_field_proofs / record_field_types (accessor applications R.f [params] h; records of proofs never have eta) used by auto's take_apart, omega's Reader::read (scope and listed facts) and walk's conjunct_facts (now 8 deep, ≤16 parts a hypothesis, no function-typed parts). examples/accept/record-of-proofs-facts.sw: 8 theorems failing before (E-AUTO-STUCK x2, E-ARITHMETIC x4, E-CASES, E-WALK), all check after. Hashes: Float.Theory.roundsToExact, roundsToMono and their %match helpers move (arithmetic reads their RoundsTo record now). Commit c1f16ab47.",
+      "body": "Progress (Opus lane, 28 Nov): facts::record_field_proofs / record_field_types (accessor applications R.f [params] h; records of proofs never have eta) used by auto's take_apart, omega's Reader::read (scope and listed facts) and walk's conjunct_facts (now 8 deep, ≤16 parts a hypothesis, no function-typed parts). examples/accept/record-of-proofs-facts.sw: 8 theorems failing before (E-AUTO-STUCK x2, E-ARITHMETIC x4, E-CASES, E-WALK), all check after. Hashes: Float.Theory.roundsToExact, roundsToMono and their %match helpers move (arithmetic reads their RoundsTo record now). Commit c1f16ab47.\n\nDone (Opus): record_field_types/record_field_proofs in facts.rs (accessor applications, kernel-checked); take_apart, omega read, walk conjunct_facts (8 deep, ≤16 parts). Prelude hashes moved for roundsToExact/roundsToMono only. Verifier: 18/18; tools/fmt, aoc, rogue, sf, book check --no-cache 0 errors. Model result: opus, worked, 22 min (est. 45).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "c1f16ab47",
+        "c09ef81a6",
+        "894edffa5"
+      ]
     },
     {
       "id": 5047,
@@ -23519,6 +23523,32 @@
       "title": "byFacts [lemma] doesn't take apart a listed lemma's ∧ or record, while arithmetic [lemma] splits an ∧ (found in SW-5044's probe)",
       "status": "backlog",
       "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5050,
+      "title": "Delete the 80 match arms SW-5040 showed can't happen (W-UNREACHABLE): 78 in tools/fmt, 2 in book; tools/fmt is proved: only delete arms the checker says are unreachable, never change a statement",
+      "status": "backlog",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5051,
+      "title": "walk leaf conjunct_facts may be redundant now that arithmetic's reader splits ∧ and records itself: measure, then drop or keep (SW-5046 finding)",
+      "status": "backlog",
+      "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
