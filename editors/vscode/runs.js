@@ -251,9 +251,8 @@ function registerTestingPanel(context, cliPath, serverTests) {
   );
 
   // What a request covers, as CLI runs: one test, or one file, or a project.
-  // A project (or any item above the files) is split into one run per group
-  // of namespaces (`groupNamespaces`), so the panel fills in as each finishes
-  // instead of after the slowest. Returns `{ item, project, target?, only?,
+  // A project (or any item above the files) is one run of the whole project.
+  // Returns `{ item, project, target?, only?,
   // file?, covered, error? }` per run.
   function plan(request) {
     const roots = request.include && request.include.length ? [...request.include] : [...projects.values()];
@@ -278,15 +277,13 @@ function registerTestingPanel(context, cliPath, serverTests) {
         const error = run.testTarget(info.get(f).file, data.project, '').error;
         jobs.push({ item: f, project: data.project, error, covered: leaves(f).filter((i) => info.get(i).name !== undefined) });
       }
-      for (const group of run.groupNamespaces(withNs.map((f) => info.get(f).namespace))) {
-        const inside = withNs.filter((f) => run.inGroup(info.get(f).namespace, group));
-        jobs.push({
-          item,
-          project: data.project,
-          target: group,
-          covered: inside.flatMap((f) => leaves(f).filter((i) => info.get(i).name !== undefined)),
-        });
-      }
+      // The whole project is one run: a process per day cost more in startup
+      // than the tests, and the CLI spreads uncached work over workers itself.
+      if (withNs.length) jobs.push({
+        item,
+        project: data.project,
+        covered: withNs.flatMap((f) => leaves(f).filter((i) => info.get(i).name !== undefined)),
+      });
     }
     return jobs;
   }
@@ -316,9 +313,10 @@ function registerTestingPanel(context, cliPath, serverTests) {
     }
     const reported = new Set();
     const entries = [];
+    const find = run.testIndex(covered.map((i) => ({ item: i, file: info.get(i).file, name: info.get(i).name })));
     for (const t of job.fresh ? run.freshResults(result.tests) : result.tests) {
       const abs = t.file ? run.reportedPath(job.project, job.project, t.file) : job.file;
-      const item = covered.find((i) => info.get(i).name === t.name && (!abs || info.get(i).file === abs));
+      const item = find(abs, t.name);
       entries.push({ file: abs ? path.relative(job.project, abs) : '(unknown file)', test: t });
       if (!item) continue;
       reported.add(item.id);

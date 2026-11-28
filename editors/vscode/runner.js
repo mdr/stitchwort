@@ -214,18 +214,19 @@ function debounce(fn, ms) {
   return call;
 }
 
-// The CLI targets that together cover `namespaces` (those of the files that
-// have tests), one per group: each namespace cut to its first `depth`
-// components (`Aoc.Year2020.Day11.Proofs` -> `Aoc.Year2020.Day11`), and a
-// group inside another dropped, since a namespace target runs its whole
-// subtree and the runs must not overlap. Sorted.
-function groupNamespaces(namespaces, depth = 3) {
-  const cut = [...new Set(namespaces.map((n) => n.split('.').slice(0, depth).join('.')))].sort();
-  return cut.filter((g) => !cut.some((o) => o !== g && g.startsWith(`${o}.`)));
+// Finds the item for a reported test by file and name, in one lookup each.
+// `entries` are `{ item, file, name }`; the first of equal keys wins, and
+// a test reported without a file matches by name alone.
+function testIndex(entries) {
+  const byKey = new Map();
+  const byName = new Map();
+  for (const e of entries) {
+    const key = `${e.file}\0${e.name}`;
+    if (!byKey.has(key)) byKey.set(key, e.item);
+    if (!byName.has(e.name)) byName.set(e.name, e.item);
+  }
+  return (file, name) => (file ? byKey.get(`${file}\0${name}`) : byName.get(name));
 }
-
-// Whether `namespace` is `group` or inside it.
-const inGroup = (namespace, group) => namespace === group || namespace.startsWith(`${group}.`);
 
 // Runs `work(job)` for each of `jobs`, at most `limit` at a time, and calls
 // `onDone(job, result)` as each finishes, so a caller reports progressively.
@@ -313,8 +314,7 @@ module.exports = {
   freshResults,
   debounce,
   discover,
-  groupNamespaces,
-  inGroup,
+  testIndex,
   runPool,
   PARALLEL_RUNS,
   projectOf,
