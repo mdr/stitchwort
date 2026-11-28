@@ -1,5 +1,5 @@
 {
-  "next": 5052,
+  "next": 5053,
   "tickets": [
     {
       "id": 47,
@@ -23495,15 +23495,19 @@
     {
       "id": 5047,
       "title": "D3782: Stream.FoundRepeat record for findRepeatSome and Cells.findRepeatSome; SeenOk as a record (after SW-5045, SW-5046)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Progress: Stream.FoundRepeat, Stream.Cells.FoundRepeat and SeenOk records in Stream/Stream.sw; Stream file checks, 26 Stream tests pass, prelude snapshot moved.",
+      "body": "Progress: Stream.FoundRepeat, Stream.Cells.FoundRepeat and SeenOk records in Stream/Stream.sw; Stream file checks, 26 Stream tests pass, prelude snapshot moved.\n\nDone (Sonnet): FoundRepeat a s n r, Cells.FoundRepeat, SeenOk records; six facts unchanged, checked by orchestrator (D2436). Verifier: hashes+pins 19/19, std Stream 26/26. Model result: sonnet, worked, 7 min (est. 30).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "d4d05698b",
+        "066a7cc90",
+        "e02854b9a"
+      ]
     },
     {
       "id": 5048,
@@ -23552,6 +23556,19 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
+      "body": "",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5052,
+      "title": "Let a type declaration's header take implicit/automatic parameters, so a Prop record reads Stream.FoundRepeat s n r rather than FoundRepeat a s n r (SW-5047 finding, D3782)",
+      "status": "backlog",
+      "agent": "Opus",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
       "body": "",
       "created": "2026-11-28",
       "updated": "2026-11-28",
