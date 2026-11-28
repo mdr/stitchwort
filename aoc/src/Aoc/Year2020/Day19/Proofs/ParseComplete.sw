@@ -143,7 +143,12 @@ theorem runsRuleBody ∀ (read: List Char) (rule2: Rule)
   match rule2, written with
     | Letter found, Both same lower =>
       let letterRuns: Parse.Runs ruleBody ['"', found, '"'] after (Letter found) :=
-        Parse.runsOneOfFirst _ _
+        Parse.runsOneOfFirst _
+          [
+            () =>
+              let sequences := Parse.sepBy1 sequence (() => Parse.text " | ")
+              Alternatives sequences.toList
+          ]
           ['"', found, '"']
           after
           (Letter found)

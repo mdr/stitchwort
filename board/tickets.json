@@ -23400,7 +23400,7 @@
     {
       "id": 5041,
       "title": "Fix aoc after the NonEmptyList merges: 2021 day 10 Tests uses allTokens.find (allTokens is a NonEmptyList now), a 2020 day 19 ParseComplete.sw proof breaks at line 173 (Parse.runsPure vs runsBind's expected RunsFromOn); delete 2024 day 20 Moves.sw's two arms that SW-5040 made W-UNREACHABLE",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
