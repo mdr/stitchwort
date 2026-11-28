@@ -597,11 +597,22 @@ def Stream.Cells.findIndex (c: Stream.Cells a) (i: Nat) (p: a → Bool): Option 
   | Done => None
   | Cell x rest => if p x then Some i else Stream.Cells.findIndex (rest ()) (i + 1) p
 
---| A position found in the cells of `g` from `i` is at least `i`, within the `n` cells, holds a value satisfying `p`,
---| and no position between `i` and it does.
+--| What a position `k` found among the `n` cells of `g` from `i` says.
+--| * `fromStart`: it is at least `i`.
+--| * `withinCells`: it is within the `n` cells.
+--| * `holds`: its value satisfies `p`.
+--| * `firstHolding`: no position between `i` and it has a value satisfying `p`.
+type Stream.Cells.FoundIndex (a: Type) (g: Nat → a) (p: a → Bool) (n i k: Nat): Prop = {
+  fromStart: i ≤ k,
+  withinCells: k < i + n,
+  holds: p (g k),
+  firstHolding: ∀ (j: Nat) => i ≤ j → j < k → p (g j) = False
+}
+
+--| A position found in the cells of `g` from `i` is a `Stream.Cells.FoundIndex`: at least `i`, within the `n` cells,
+--| holds a value satisfying `p`, and no position between `i` and it does.
 theorem Stream.Cells.findIndexSome ∀ (g: Nat → a) (p: a → Bool) (n i k: Nat):
-    Stream.Cells.findIndex (Stream.Cells.fromAt g i n) i p = Some k
-      → i ≤ k ∧ k < i + n ∧ p (g k) ∧ ∀ (j: Nat) => i ≤ j → j < k → p (g j) = False :=
+    Stream.Cells.findIndex (Stream.Cells.fromAt g i n) i p = Some k → Stream.Cells.FoundIndex a g p n i k :=
   match n with
     | Zero => found => (Option.noneNotSome k found).impossible
     | Succ m =>
@@ -609,14 +620,20 @@ theorem Stream.Cells.findIndexSome ∀ (g: Nat → a) (p: a → Bool) (n i k: Na
         | True => found =>
           (let ik: i = k := Option.someInjective found;
            rewrite <- ik then
-             Both arithmetic
-               (Both arithmetic (Both e (j h1 h2 => Void.impossible (Nat.lessIrrefl i (arithmetic: i < i))))))
+             {
+               fromStart = arithmetic,
+               withinCells = arithmetic,
+               holds = e,
+               firstHolding = (j h1 h2 => Void.impossible (Nat.lessIrrefl i (arithmetic: i < i)))
+             })
         | False => found =>
           (let r := Stream.Cells.findIndexSome g p m (Succ i) k found;
-           Both arithmetic
-             (Both arithmetic
-               (Both r.right.right.left (j h1 h2 =>
-                 if h: j = i then (rewrite h then e) else r.right.right.right j arithmetic h2))))
+           {
+             fromStart = arithmetic,
+             withinCells = arithmetic,
+             holds = r.holds,
+             firstHolding = (j h1 h2 => if h: j = i then (rewrite h then e) else r.firstHolding j arithmetic h2)
+           })
 
 --| No position among the `n` cells of `g` from `i` has a value satisfying `p` when none is found.
 theorem Stream.Cells.findIndexNone ∀ (g: Nat → a) (p: a → Bool) (n i: Nat):
@@ -642,7 +659,7 @@ theorem Stream.findIndexSome ∀ (s: Stream a) (n k: Nat) (p: a → Bool):
   found =>
     (let r := Stream.Cells.findIndexSome s.at p n 0 k
        ((Eq.cong (c => Stream.Cells.findIndex c 0 p) (s.base.agrees n)).flipped.trans found);
-     Both (arithmetic: k < n) (Both r.right.right.left (j h => r.right.right.right j arithmetic h)))
+     Both (arithmetic: k < n) (Both r.holds (j h => r.firstHolding j arithmetic h)))
 
 --| When none is found, no position below the limit holds a value satisfying `p`.
 theorem Stream.findIndexNone ∀ (s: Stream a) (n: Nat) (p: a → Bool):

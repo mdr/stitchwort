@@ -586,28 +586,59 @@ theorem Doc.Proofs.newlineSeams ∀ (next: Seam → List Touch → Prop) (printe
     seamBegun (printer.newline indent) (newlineClear printer indent) byComputing
   ((newlineSeamSound printer indent), (rewrite seam, newlineTouches printer indent sound then after))
 
+--| What writing the spaces held after a waiting comment leaves, as a closer sees it.
+--| * `noneHeld`: no spaces are held after the write.
+--| * `endsInWord`: the output ends in a word unless spaces were held, which end it in layout.
+--| * `sameTouches`: the words listed as touching are the same.
+--| * `sameSuffixes`: the waiting comments are the same.
+--| * `notAtLineStart`: the printer is still not at a line start.
+--| * `sameOwed`: the indentation owed is the same.
+type Doc.Proofs.HeldTouches (printer: Printer): Prop = {
+  noneHeld: printer.writeHeld.heldSpaces = 0,
+  endsInWord: endsInWord printer.writeHeld.out = (printer.heldSpaces == 0 && endsInWord printer.out),
+  sameTouches: touchesOf printer.writeHeld.out = touchesOf printer.out,
+  sameSuffixes: printer.writeHeld.suffixes = printer.suffixes,
+  notAtLineStart: printer.writeHeld.atLineStart = False,
+  sameOwed: printer.writeHeld.owed = printer.owed
+}
+
 --| Spaces held after a waiting comment, written, and the held count, as
 --| a closer sees them.
 theorem Doc.Proofs.heldTouches ∀ (printer: Printer)
     (mid: printer.atLineStart = False):
-    printer.writeHeld.heldSpaces = 0
-      ∧ endsInWord printer.writeHeld.out = (printer.heldSpaces == 0 && endsInWord printer.out)
-      ∧ touchesOf printer.writeHeld.out = touchesOf printer.out
-      ∧ printer.writeHeld.suffixes = printer.suffixes
-      ∧ printer.writeHeld.atLineStart = False
-      ∧ printer.writeHeld.owed = printer.owed :=
-  match start: printer.atLineStart, mid with
-    | False, _ =>
-      match held: printer.heldSpaces with
-        | Zero => (byComputing, byComputing, byComputing, byComputing, byComputing, byComputing)
-        | Succ less => (
-          byComputing,
-          (rewrite spacesIsLayout (" ".repeat (Succ less)) (indentSpaces (Succ less))),
-          (touchesSpaces (" ".repeat (Succ less)) printer.out (indentSpaces (Succ less))),
-          byComputing,
-          byComputing,
-          byComputing
-        )
+    Doc.Proofs.HeldTouches printer :=
+  {
+    noneHeld = (match start: printer.atLineStart, mid with
+      | False, _ =>
+        (match held: printer.heldSpaces with
+          | Zero => byComputing
+          | Succ less => byComputing)),
+    endsInWord = (match start: printer.atLineStart, mid with
+      | False, _ =>
+        (match held: printer.heldSpaces with
+          | Zero => byComputing
+          | Succ less => (rewrite spacesIsLayout (" ".repeat (Succ less)) (indentSpaces (Succ less))))),
+    sameTouches = (match start: printer.atLineStart, mid with
+      | False, _ =>
+        (match held: printer.heldSpaces with
+          | Zero => byComputing
+          | Succ less => (touchesSpaces (" ".repeat (Succ less)) printer.out (indentSpaces (Succ less))))),
+    sameSuffixes = (match start: printer.atLineStart, mid with
+      | False, _ =>
+        (match held: printer.heldSpaces with
+          | Zero => byComputing
+          | Succ less => byComputing)),
+    notAtLineStart = (match start: printer.atLineStart, mid with
+      | False, _ =>
+        (match held: printer.heldSpaces with
+          | Zero => byComputing
+          | Succ less => byComputing)),
+    sameOwed = (match start: printer.atLineStart, mid with
+      | False, _ =>
+        (match held: printer.heldSpaces with
+          | Zero => byComputing
+          | Succ less => byComputing))
+  }
 
 --| A closer put on the line of a waiting comment, before it.
 theorem Doc.Proofs.putWaitingSeams ∀ (next: Seam → List Touch → Prop) (printer: Printer) (text: Text)
@@ -727,15 +758,14 @@ theorem Doc.Proofs.closeWaitingSeams ∀ (next: Seam → List Touch → Prop) (p
               let owedNone: printer.owed = None := match owedOk with
                 | Inl none => none
                 | Inr never => (Bool.falseNotTrue (Eq.trans mid.flipped never)).impossible
-              match heldTouches printer mid with
-                | (held, ends, words, suffixes, start, owed) =>
-                  putWaitingSeams next printer.writeHeld text text.length only
-                    (Eq.trans owed owedNone)
-                    start
-                    (Eq.trans suffixes same)
-                    word
-                    held
-                    (rewrite ends, words then touches)
+              let held := heldTouches printer mid
+              putWaitingSeams next printer.writeHeld text text.length only
+                (Eq.trans held.sameOwed owedNone)
+                held.notAtLineStart
+                (Eq.trans held.sameSuffixes same)
+                word
+                held.noneHeld
+                (rewrite held.endsInWord, held.sameTouches then touches)
         | [first, second, ..more], never, _, _ =>
           match never with
             | ()

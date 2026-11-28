@@ -66,18 +66,27 @@ def Doc.Proofs.WriteJoins (follows: Text → Text → Prop) (edge: Edge) (text: 
       | Waiting touching =>
         if text.all (char => char == ' ') then next (Waiting touching) else next (Plain (textTouch text))
 
+--| What a closer must meet where a comment waits: it joins its line before the comment.
+--| * `notSpaces`: the closer isn't all spaces.
+--| * `notEmpty`: the closer isn't empty.
+--| * `putOk`: the closer may follow what the line ends with (`line`).
+--| * `commentFollows`: the comment's space may follow the closer.
+--| * `afterWaiting`: the edge after the closer, still waiting, meets `next`.
+type Doc.Proofs.CloseWaits (follows: Text → Text → Prop) (line: Option Text) (text: Text) (next: Edge → Prop): Prop = {
+  notSpaces: text.all (char => char == ' ') = False,
+  notEmpty: text.isEmpty = False,
+  putOk: PutOk follows line text,
+  commentFollows: follows text " ",
+  afterWaiting: next (Waiting (textTouch text))
+}
+
 --| A closer: a chunk where no comment waits. Where one waits, the closer
 --| joins its line before it: so it isn't spaces, it may follow what the
 --| line ends with, and the comment's space may follow it.
 def Doc.Proofs.CloseJoins (follows: Text → Text → Prop) (edge: Edge) (text: Text) (next: Edge → Prop): Prop :=
   match edge with
     | Plain touching => WriteJoins follows (Plain touching) text next
-    | Waiting touching =>
-      text.all (char => char == ' ') = False
-        ∧ text.isEmpty = False
-        ∧ PutOk follows touching text
-        ∧ follows text " "
-        ∧ next (Waiting (textTouch text))
+    | Waiting touching => CloseWaits follows touching text next
 
 --| A `Line` or a fill's separator: a space or a line break. After a
 --| waiting comment the space is held, written only before a closer, so
@@ -194,7 +203,7 @@ theorem Doc.Proofs.closeWeaker ∀ (follows: Text → Text → Prop) (edge: Edge
     CloseJoins follows edge text weak :=
   match edge, joins with
     | Plain touching, joins => writeWeaker follows (Plain touching) text strong weak implies joins
-    | Waiting touching, (word, filled, ok, tail, after) => (word, filled, ok, tail, (implies _ after))
+    | Waiting touching, joins => { joins | afterWaiting = (implies _ joins.afterWaiting) }
 
 --| `SepJoins` holds with a weaker requirement on the edge after it, if it holds
 --| with a stronger one.
@@ -447,15 +456,18 @@ def Doc.Proofs.WaitsParts (follows: Text → Text → Prop) (suffixes out: List 
   | [only] => only.isEmpty = False ∧ HeadReady follows (trimSpaces out)
   | _ => False
 
---| `Sound`, from the printer's parts: the output's pairs, the owed indentation,
---| the line start and the waiting comments.
-def Doc.Proofs.SoundParts (follows: Text → Text → Prop) (out: List Text) (owed: Option Nat)
-    (atLineStart: Bool) (suffixes: List Text):
-    Prop :=
-  Pairs follows out
-    ∧ (owed = None ∨ atLineStart = True)
-    ∧ (atLineStart = False ∨ Fresh out)
-    ∧ WaitsParts follows suffixes out
+--| `Sound`, from the printer's parts.
+--| * `pairs`: the output's pairs are joined as allowed.
+--| * `owedOk`: indentation is owed only at a line start.
+--| * `freshOk`: a line marked as only started has nothing on it.
+--| * `waits`: the waiting comments can be flushed.
+type Doc.Proofs.SoundParts (follows: Text → Text → Prop) (out: List Text) (owed: Option
+    Nat) (atStart: Bool) (waiting: List Text): Prop = {
+  pairs: Pairs follows out,
+  owedOk: owed = None ∨ atStart = True,
+  freshOk: atStart = False ∨ Fresh out,
+  waits: WaitsParts follows waiting out
+}
 
 --| The output so far is joined as allowed, indentation is owed only at a
 --| line start, a line marked as only started has nothing on it, and the
@@ -628,19 +640,19 @@ theorem Doc.Proofs.putSound ∀ (follows: Text → Text → Prop) (printer: Prin
     (accepts: Accepts follows printer.out text):
     Sound follows (printer.put text width) :=
   match sound, payIndentWritten printer with
-    | (pairs, owedOk, freshOk, _), (_, suffixes) =>
+    | { pairs, owedOk, freshOk, .. }, (_, suffixes) =>
       let parts: SoundParts follows
         [text, ..printer.payIndent.out]
         printer.payIndent.owed
         False
         printer.payIndent.suffixes :=
         rewrite payOwed printer, suffixes, clear then
-          (
-            (payPairs follows printer text pairs owedOk freshOk filled accepts),
-            (Inl byComputing),
-            (Inl byComputing),
-            byComputing
-          )
+          {
+            pairs = (payPairs follows printer text pairs owedOk freshOk filled accepts),
+            owedOk = (Inl byComputing),
+            freshOk = (Inl byComputing),
+            waits = byComputing
+          }
       parts
 
 --| After writing text with no comment waiting, the edge is the text's touch.
@@ -674,7 +686,7 @@ theorem Doc.Proofs.flushedPairs ∀ (follows: Text → Text → Prop) (printer: 
     (sound: Sound follows printer):
     Pairs follows ({ printer | out = trimSpaces printer.out }).flushSuffixes.out :=
   match sound with
-    | (pairs, owedOk, freshOk, waits) =>
+    | { pairs, owedOk, freshOk, waits } =>
       match suffixes: printer.suffixes, waits with
         | [], _ => trimPairs follows printer.out pairs
         | [only], Both filled ready =>
@@ -696,7 +708,7 @@ theorem Doc.Proofs.finalPairs ∀ (follows: Text → Text → Prop) (printer: Pr
     (sound: Sound follows printer):
     Pairs follows printer.flushSuffixes.out :=
   match sound with
-    | (pairs, owedOk, freshOk, waits) =>
+    | { pairs, owedOk, freshOk, waits } =>
       match suffixes: printer.suffixes, waits with
         | [], _ => pairs
         | [only], Both filled ready =>
@@ -724,12 +736,12 @@ theorem Doc.Proofs.newlineSound ∀ (follows: Text → Text → Prop) (printer: 
         True
         ({ printer | out = trimSpaces printer.out }).flushSuffixes.suffixes :=
         rewrite none then
-          (
-            ((byComputing, (breakAccepts follows _), (flushedPairs follows printer sound))),
-            (Inr byComputing),
-            (Inr byComputing),
-            byComputing
-          )
+          {
+            pairs = (byComputing, (breakAccepts follows _), (flushedPairs follows printer sound)),
+            owedOk = (Inr byComputing),
+            freshOk = (Inr byComputing),
+            waits = byComputing
+          }
       parts
 
 --| A line break leaves no comment waiting.
@@ -802,11 +814,7 @@ theorem Doc.Proofs.closeWaiting ∀ (follows: Text → Text → Prop) (suffixes 
     (text: Text) (next: Edge → Prop)
     (waits: suffixes.isEmpty = False)
     (joins: CloseJoins follows (edgeOf suffixes out) text next):
-    text.all (char => char == ' ') = False
-      ∧ text.isEmpty = False
-      ∧ PutOk follows (outTouch out) text
-      ∧ follows text " "
-      ∧ next (Waiting (textTouch text)) :=
+    CloseWaits follows (outTouch out) text next :=
   match suffixes, waits, joins with | [first, ..more], _, joins => joins
 
 --| A closer put on a line where a comment waits: the comment still
@@ -819,7 +827,7 @@ theorem Doc.Proofs.putWaiting ∀ (follows: Text → Text → Prop) (printer: Pr
     (ok: PutOk follows (outTouch printer.out) text) (tail: follows text " "):
     Sound follows (printer.put text width) ∧ (printer.put text width).edge = Waiting (textTouch text) :=
   match sound, payIndentWritten printer with
-    | (pairs, owedOk, freshOk, held), (_, same) =>
+    | { pairs, owedOk, freshOk, waits = held }, (_, same) =>
       match suffixes: printer.suffixes, held, waits with
         | [], _, never =>
           match never with
@@ -834,13 +842,13 @@ theorem Doc.Proofs.putWaiting ∀ (follows: Text → Text → Prop) (printer: Pr
             False
             printer.payIndent.suffixes :=
             rewrite payOwed printer, same then
-              (
-                (payPairs follows printer text pairs owedOk freshOk filled (touchAccepts follows printer.out text ok)),
-                (Inl byComputing),
-                (Inl byComputing),
-                commentFilled,
-                (rewrite trimKeep text printer.payIndent.out word then Inr tail)
-              )
+              {
+                pairs = (payPairs follows printer text pairs owedOk freshOk filled
+                  (touchAccepts follows printer.out text ok)),
+                owedOk = (Inl byComputing),
+                freshOk = (Inl byComputing),
+                waits = (commentFilled, (rewrite trimKeep text printer.payIndent.out word then Inr tail))
+              }
           let edge: edgeOf printer.payIndent.suffixes [text, ..printer.payIndent.out] = Waiting (textTouch text) :=
             rewrite same
           (parts, edge)
@@ -872,7 +880,7 @@ theorem Doc.Proofs.heldSound ∀ (follows: Text → Text → Prop) (printer: Pri
         | Zero => sound
         | Succ less =>
           match sound with
-            | (pairs, owedOk, _, waitsParts) =>
+            | { pairs, owedOk, waits = waitsParts, .. } =>
               let gap := " ".repeat (Succ less)
               let spaces := indentSpaces (Succ less)
               match suffixes: printer.suffixes, waitsParts, waits with
@@ -888,17 +896,16 @@ theorem Doc.Proofs.heldSound ∀ (follows: Text → Text → Prop) (printer: Pri
                     | Inr never =>
                       match never with
                         | ()
-                  let parts: SoundParts follows [gap, ..printer.out] printer.owed False [only] := (
-                    (
+                  let parts: SoundParts follows [gap, ..printer.out] printer.owed False [only] := {
+                    pairs = (
                       byComputing,
                       (gapAccepts follows printer.out gap spaces (readyAccepts follows printer.out ready)),
                       pairs
                     ),
-                    (Inl owedNone),
-                    (Inl byComputing),
-                    filled,
-                    (rewrite spaces then ready)
-                  )
+                    owedOk = (Inl owedNone),
+                    freshOk = (Inl byComputing),
+                    waits = (filled, (rewrite spaces then ready))
+                  }
                   parts
 
 --| What a closer may follow on the line, it may follow once the spaces
@@ -924,19 +931,18 @@ theorem Doc.Proofs.closeHolds ∀ (follows: Text → Text → Prop) (next: Edge 
         writeHolds follows next printer 0 text text.length sound
           (closePlain follows printer.suffixes printer.out text next clear joins)
     | Inr waits =>
-      match closeWaiting follows printer.suffixes printer.out text next waits joins with
-        | (word, filled, ok, tail, after) =>
-          let heldWaits: printer.writeHeld.suffixes.isEmpty = False :=
-            rewrite (writeHeldWritten printer).right then waits
-          match putWaiting follows printer.writeHeld text text.length
-            (heldSound follows printer sound waits)
-            heldWaits
-            word
-            filled
-            (heldPutOk follows printer text ok)
-            tail with
-            | (soundAfter, edge) =>
-              rewrite closePut printer text filled waits then (soundAfter, (rewrite edge then after))
+      let waiting := closeWaiting follows printer.suffixes printer.out text next waits joins
+      let heldWaits: printer.writeHeld.suffixes.isEmpty = False := rewrite (writeHeldWritten printer).right then waits
+      match putWaiting follows printer.writeHeld text text.length
+        (heldSound follows printer sound waits)
+        heldWaits
+        waiting.notSpaces
+        waiting.notEmpty
+        (heldPutOk follows printer text waiting.putOk)
+        waiting.commentFollows with
+        | (soundAfter, edge) =>
+          rewrite closePut printer text waiting.notEmpty waits then
+            (soundAfter, (rewrite edge then waiting.afterWaiting))
 
 --| A separator joins where it breaks, with nothing touched after the break.
 theorem Doc.Proofs.sepBreak ∀ (follows: Text → Text → Prop) (next: Edge → Prop) (edge: Edge)
@@ -982,7 +988,7 @@ theorem Doc.Proofs.startStay ∀ (follows: Text → Text → Prop) (next: Edge �
     (joins: StartJoins printer.edge next):
     next printer.edge :=
   match sound with
-    | (_, _, freshOk, _) =>
+    | { freshOk, .. } =>
       let touch := freshTouch printer.out (freshWhen printer.atLineStart printer.out start freshOk)
       match waiting: printer.suffixes.isEmpty, joins with
         | True, after => rewrite touch then after
@@ -1035,7 +1041,7 @@ theorem Doc.Proofs.hereHolds ∀ (follows: Text → Text → Prop) (next: Edge �
     (sound: Sound follows printer)
     (start: printer.atLineStart = True) (after: next printer.edge):
     Holds follows next { printer | owed = Some indent, lineIndent = indent } :=
-  match sound with | (pairs, _, freshOk, waits) => (((pairs, (Inr start), freshOk, waits)), after)
+  match sound with | { pairs, freshOk, waits, .. } => (({ pairs, owedOk = (Inr start), freshOk, waits }), after)
 
 --| A closer's line leaves a sound printer sound, on a fresh line: after
 --| a line break, or at a line start with no comment waiting, which only
@@ -1055,9 +1061,9 @@ theorem Doc.Proofs.closerLineHolds ∀ (follows: Text → Text → Prop) (next: 
       match waiting: printer.suffixes.isEmpty with
         | True =>
           match sound with
-            | (pairs, _, freshOk, waits) =>
+            | { pairs, freshOk, waits, .. } =>
               let touch := freshTouch printer.out (freshWhen printer.atLineStart printer.out start freshOk)
-              (((pairs, (Inr start), freshOk, waits)), (rewrite touch then after))
+              (({ pairs, owedOk = (Inr start), freshOk, waits }), (rewrite touch then after))
         | False => broken
     | False => broken
 
@@ -1082,17 +1088,17 @@ theorem Doc.Proofs.blankedHolds ∀ (follows: Text → Text → Prop) (next: Edg
     (start: printer.atLineStart = True) (after: next printer.edge):
     Holds follows next { printer | out = ["\n", ..printer.out], newlinesAtEnd = printer.newlinesAtEnd + 1 } :=
   match sound with
-    | (pairs, owedOk, freshOk, waits) =>
+    | { pairs, owedOk, freshOk, waits } =>
       let edge: next (edgeOf printer.suffixes ["\n", ..printer.out]) :=
         rewrite breakEdge printer.suffixes printer.out (freshWhen printer.atLineStart printer.out start freshOk) then
           after
       (
-        ((
-          ((byComputing, (breakAccepts follows printer.out), pairs)),
+        ({
+          pairs = (byComputing, (breakAccepts follows printer.out), pairs),
           owedOk,
-          (Inr byComputing),
-          (breakWaits follows printer.suffixes printer.out waits)
-        )),
+          freshOk = (Inr byComputing),
+          waits = (breakWaits follows printer.suffixes printer.out waits)
+        }),
         edge
       )
 
@@ -1111,20 +1117,19 @@ theorem Doc.Proofs.suffixHolds ∀ (follows: Text → Text → Prop) (next: Edge
     (joins: SuffixJoins follows printer.edge next):
     Holds follows next { printer | suffixes = printer.suffixes ++ [comment] } :=
   match sound with
-    | (pairs, owedOk, freshOk, _) =>
+    | { pairs, owedOk, freshOk, .. } =>
       match waiting: printer.suffixes.isEmpty, joins with
         | False, never => (Bool.falseNotTrue never).impossible
         | True, Both ok after =>
           let none := emptyNil printer.suffixes waiting
           let parts: SoundParts follows printer.out printer.owed printer.atLineStart (printer.suffixes ++ [comment]) :=
             rewrite none then
-              (
+              {
                 pairs,
                 owedOk,
                 freshOk,
-                filled,
-                (trimmedReady follows printer.out pairs (touchReady follows printer.out ok))
-              )
+                waits = (filled, (trimmedReady follows printer.out pairs (touchReady follows printer.out ok)))
+              }
           let edge: next (edgeOf (printer.suffixes ++ [comment]) printer.out) := rewrite none then after
           (parts, edge)
 
@@ -1317,7 +1322,7 @@ theorem Doc.Proofs.readingJoins ∀ (follows: Text → Text → Prop) (printer: 
 
 --| The printer before anything is printed is sound.
 theorem Doc.Proofs.startSound ∀ (follows: Text → Text → Prop) (width: Nat): Sound follows (Printer.start width) :=
-  (byComputing, (Inl byComputing), (Inr byComputing), byComputing)
+  { pairs = byComputing, owedOk = (Inl byComputing), freshOk = (Inr byComputing), waits = byComputing }
 
 --| `printedPieces` are the pieces `print` joins, so that what is said of
 --| `print`'s text can be said of the same pieces as `printLays`: what
