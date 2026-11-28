@@ -23868,7 +23868,7 @@
       "where": "",
       "labels": [],
       "epic": "parser-proofs",
-      "body": "Found by SW-5066: tools/fmt parses clause lambdas but its slices refuse them ('outside slice 6a'), so every L0 lint fix yields a file tools/fmt refuses. Moving a construct into a slice is Matt's call (D3688, D3704).",
+      "body": "Found by SW-5066: tools/fmt parses clause lambdas but its slices refuse them ('outside slice 6a'), so every L0 lint fix yields a file tools/fmt refuses. Moving a construct into a slice is Matt's call (D3688, D3704).\n\nD3788 no for now (Matt, 28 Nov): 'leave the self-hosted formatter alone for now.' Parked in backlog.",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
