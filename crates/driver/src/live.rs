@@ -424,7 +424,10 @@ fn answers_from_with<'t>(
             notes: d.notes.clone(),
             goal: d.goal.clone(),
             import: d.import.clone(),
-            replacement: d.replacement.clone(),
+            replacement: d.replacement.clone().or_else(|| {
+                let messages = d.labels.iter().map(|(_, _, m)| m.as_str());
+                stitchwort_elab::lint::fix_data_of(d.code, messages)
+            }),
             missing: d.missing.clone(),
         });
     }

@@ -790,6 +790,9 @@ A lint is a style suggestion the checker makes about a declaration once it check
 | `matches` | `L-MATCHES` | warning | such a lambda whose last alternative is `_ => False` | `matches \| p => c`, the last alternative and each unguarded `=> True` dropped |
 | `match-lambda` | `L-MATCH-LAMBDA` | warning | any other such lambda | `match \| p => e` |
 | `allow-unused` | `L-ALLOW-UNUSED` | hint | an `@[allow "name"]` where that lint doesn't fire | none |
+| `insert-new` | `L-INSERT-NEW` | hint | `if s.contains k then a else …` where the `else` arm inserts the same key (`s.insert k`, or `Set.insert s k`) into the library's `Set` and uses `s` only there; `s` is a name, a parameter of type `Set _` for the dotted form | `match s.insertNew k with \| None => a \| Some s => …`, each insert replaced by `s`; proved equal (`Set.insertNewNone`, `Set.insertNewSome`) |
+| `conjunction-record` | `L-CONJUNCTION-RECORD` | hint | a theorem whose conclusion joins four or more facts with `∧`, and, in a theorem's proof, a take-apart three or more steps deep (`found.right.right.left`) | none: the record and its field names are the author's (docs/proving-guide.md, "Writing statements") |
+| `named-arguments` | `L-NAMED-ARGUMENTS` | hint | a call of a definition passing two or more `Nat`, `Int` or `Bool` literals by position, in a program (not a theorem's proof) | each such argument written `(name := e)` with the callee's parameter name; same term |
 
 A lambda with a written parameter type (`(x: T) => …`) is left alone: the clause lambda has nowhere to write the type. Each fix writes the same term (every hash is kept; see [Clause lambdas](#clause-lambdas-match--match-some--and-matches-)), keeping the alternatives' text and layout.
 
@@ -801,7 +804,7 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
   - *convertible*: a new term definitionally equal to the old; each edited declaration's type is kept and its old and new bodies are convertible (what `theorem _: old = new := byComputing` would check), and nothing new is reported. Hashes move through the edited declarations and what mentions them. `--fix` applies it, outside statements.
   - *proved equal*: right by a std theorem, not by conversion; only "nothing new is reported" is checked, so a proof the edit breaks refuses it. Only `--fix=NAME` applies it.
 
-  The lints so far are all same term; the other classes arrive with later lints (`to-set`, `insert-new`, `bool-compare`, …).
+  The same-term lints are the clause lambdas and `named-arguments`; `insert-new` is proved equal, and the other classes arrive with later lints (`to-set`, `bool-compare`, …).
 - **Configuration**, in `stitchwort.yaml`:
 
   ```yaml
@@ -816,7 +819,7 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
 - **`@[allow "match-some"]`** before a `def`, an `export` or a `theorem` silences that lint on the declaration; several are `@[allow "a", allow "b"]`. An unknown name is `E-ATTRIBUTE`. A test takes no attributes.
 - **In the editor**, each fixable lint offers its fix (a preferred `quickfix` for a warning, a `refactor.rewrite` for a hint) and "Allow `name` on `f`", which adds the `@[allow]` line. A same-term or same-statement fix is the edit itself; a convertible or proved-equal fix is a command, `stitchwort.lintFix`, which runs the trial first and applies the edit only if it finds nothing, else says what it found.
 
-Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`; `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
+Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`, `lint-insert-new.sw`, `lint-conjunction-record.sw`, `lint-named-arguments.sw` (and their `-not-firing` files); `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
 
 ## Microtypes
 

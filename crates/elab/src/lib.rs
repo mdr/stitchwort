@@ -3690,7 +3690,18 @@ impl Elaborator {
                 })
                 .collect();
             self.unit.module.item = Some(*index);
-            found.extend(self.lints(attrs, &bodies).into_iter().map(|d| (*index, d)));
+            let site = lint::Site {
+                theorem: matches!(decl, Decl::Signature { theorem: true, .. }),
+                signature: match decl {
+                    Decl::Signature { ty, .. } => Some(ty),
+                    _ => None,
+                },
+            };
+            found.extend(
+                self.lints_at(attrs, &site, &bodies)
+                    .into_iter()
+                    .map(|d| (*index, d)),
+            );
         }
         for (index, _, equations) in members {
             found.extend(
