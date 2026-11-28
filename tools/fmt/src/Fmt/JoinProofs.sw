@@ -479,20 +479,20 @@ theorem closingPasses ∀ (kinds: Text → Tok) (before: Bool) (text: Text)
             (rewrite solidGap text solid then follows),
             (rewrite solidTouch text solid then after (Plain (Some text)) byComputing)
           )
-      | Waiting None, waits => (
-        spaces,
-        filled,
-        byComputing,
-        followsSpace kinds text token,
-        (rewrite solidTouch text solid then after (Waiting (Some text)) (byComputing, waits))
-      )
-      | Waiting (Some word), (waits, wordToken) => (
-        spaces,
-        filled,
-        (rewrite solidGap text solid then followsCloser kinds word text wordToken closes),
-        followsSpace kinds text token,
-        (rewrite solidTouch text solid then after (Waiting (Some text)) (byComputing, waits))
-      )
+      | Waiting None, waits => {
+        notSpaces = spaces,
+        notEmpty = filled,
+        putOk = byComputing,
+        commentFollows = followsSpace kinds text token,
+        afterWaiting = (rewrite solidTouch text solid then after (Waiting (Some text)) (byComputing, waits))
+      }
+      | Waiting (Some word), (waits, wordToken) => {
+        notSpaces = spaces,
+        notEmpty = filled,
+        putOk = (rewrite solidGap text solid then followsCloser kinds word text wordToken closes),
+        commentFollows = followsSpace kinds text token,
+        afterWaiting = (rewrite solidTouch text solid then after (Waiting (Some text)) (byComputing, waits))
+      }
 
 --| A token's text as the rules write it (`piece`): a closer joins a waiting comment's line, other text starts a
 --| new one.
@@ -1104,20 +1104,20 @@ theorem commaPasses ∀ (kinds: Text → Tok) (trails: Bool): Passes kinds (Clos
       | Plain None, _ => (byComputing, after (Plain (Some ",")) byComputing)
       | Plain (Some word), token =>
         (followsCloser kinds word "," token (Inr (Inr (Inr byComputing))), after (Plain (Some ",")) byComputing)
-      | Waiting None, waits => (
-        byComputing,
-        byComputing,
-        byComputing,
-        followsSpace kinds "," byComputing,
-        after (Waiting (Some ",")) (waits, byComputing)
-      )
-      | Waiting (Some word), (waits, token) => (
-        byComputing,
-        byComputing,
-        followsCloser kinds word "," token (Inr (Inr (Inr byComputing))),
-        followsSpace kinds "," byComputing,
-        after (Waiting (Some ",")) (waits, byComputing)
-      )
+      | Waiting None, waits => {
+        notSpaces = byComputing,
+        notEmpty = byComputing,
+        putOk = byComputing,
+        commentFollows = followsSpace kinds "," byComputing,
+        afterWaiting = after (Waiting (Some ",")) (waits, byComputing)
+      }
+      | Waiting (Some word), (waits, token) => {
+        notSpaces = byComputing,
+        notEmpty = byComputing,
+        putOk = followsCloser kinds word "," token (Inr (Inr (Inr byComputing))),
+        commentFollows = followsSpace kinds "," byComputing,
+        afterWaiting = after (Waiting (Some ",")) (waits, byComputing)
+      }
 
 --| The words so far end with a comment if the last lot does.
 theorem seenAppend ∀ (seen words: List Word)
