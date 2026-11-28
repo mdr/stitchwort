@@ -18,10 +18,16 @@ theorem afterStepsAt ∀ (cavern: Cavern) (k: Nat): cavern.afterSteps.at k = (Na
 theorem flashesInSucc ∀ (cavern: Cavern) (steps: Nat):
     cavern.flashesIn (Succ steps) = cavern.step.zeros + cavern.step.flashesIn steps :=
   calc cavern.flashesIn (Succ steps)
+    _ = (cavern.afterSteps.take (Succ steps)).sumBy Cavern.zeros :=
+      Stream.foldTake cavern.afterSteps (Succ steps) 0 (total next => total + next.zeros)
     _ = [cavern.step, ..cavern.step.afterSteps.take steps].sumBy Cavern.zeros :=
       Eq.cong (xs => xs.sumBy Cavern.zeros) (Stream.iterateTakeSucc Cavern.step cavern.step steps)
-    _ = cavern.step.zeros + cavern.step.flashesIn steps :=
+    _ = cavern.step.zeros + (cavern.step.afterSteps.take steps).sumBy Cavern.zeros :=
       List.sumByCons (cavern.step.afterSteps.take steps) cavern.step Cavern.zeros
+    _ = cavern.step.zeros + cavern.step.flashesIn steps :=
+      Eq.cong
+        (total => cavern.step.zeros + total)
+        (Stream.foldTake cavern.step.afterSteps steps 0 (total next => total + next.zeros)).flipped
 
 --| The program's steps are a run...
 theorem programRun ∀ (steps: Nat) (cavern: Cavern):
