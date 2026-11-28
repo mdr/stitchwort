@@ -1,5 +1,5 @@
 {
-  "next": 5078,
+  "next": 5079,
   "tickets": [
     {
       "id": 47,
@@ -23938,6 +23938,19 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "Working friction from SW-5068, SW-5069, SW-5067.",
+      "created": "2026-11-28",
+      "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5078,
+      "title": "std warning pins fail on main: W-UNREACHABLE in Args/Args.sw, Ord/Ord.sw, Set/Spec.sw and a rewrite-then-computing in Ord/Ord.sw (pinned 0); find the commit that introduced each and fix the code or the warning",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "Found by the SW-5067 verifier, 28 Nov: warning_pins::the_library_warnings_stay_within_their_pins fails, also on main before SW-5067 (lane checked Ord with main's binary). Suspects: SW-5040 (may_be_impossible checks hypotheses bound before the column), SW-5056/SW-5058 (std Stream/Set/Ord additions).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
       "commits": []
