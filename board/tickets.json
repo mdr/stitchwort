@@ -23854,7 +23854,7 @@
     {
       "id": 5071,
       "title": "Lint L6: playground unnecessary-tag styling and hint check; VS Code source.fixAll.stitchwort (after SW-5066)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
