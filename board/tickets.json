@@ -23460,15 +23460,20 @@
     {
       "id": 5045,
       "title": "D3782: teach stitchwort search and search --at Prop-record fields (a Part field step via is_record_of_proofs, facts.rs:1882; print '(its withinBound field)'); also lift MAX_PART_DEPTH=3 so long ∧ chains' later facts are found (see docs/proposals/many-conclusions.md §1)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Lane (Sonnet): search finds a Prop record's fields as parts (Step::Field, 'its X field', JSON field); MAX_PART_DEPTH 3 to 8. Commit 2eb9c8f5a. Tests: 2 new (driver library, cli server) plus existing search ones pass; wasm check ok.",
+      "body": "Lane (Sonnet): search finds a Prop record's fields as parts (Step::Field, 'its X field', JSON field); MAX_PART_DEPTH 3 to 8. Commit 2eb9c8f5a. Tests: 2 new (driver library, cli server) plus existing search ones pass; wasm check ok.\n\nDone (Sonnet): record-field parts, MAX_PART_DEPTH 8; std search 0.68 → 0.72 s. Verifier 51/53, the two what_closes_a_goal snapshots moved in counts only (80→86 matched, 6→8 out of budget), accepted by orchestrator (0943a0ceb). Open: rank a record's accessor below the theorem's field part. Model result: sonnet, worked, 16 min (est. 40).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "2eb9c8f5a",
+        "839bd801e",
+        "1098fc95b",
+        "0943a0ceb"
+      ]
     },
     {
       "id": 5046,
