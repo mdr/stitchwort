@@ -109,6 +109,41 @@ function is wanted (`hs.map (Witness x)`). An `∃` tuple needs its goal
 known, so give a `let` the type if nothing else does. Records stay records:
 a proposition with named parts is opened with `{ seen, .. }`.
 
+**How many facts a statement concludes** (D3782). Up to three facts that
+belong together go in one statement, joined with `∧`: `k < n ∧ p (s.at k) ∧
+∀ (j: Nat) => j < k → p (s.at j) = False`. A fact that stands on its own,
+that a caller would want without the others, is a theorem of its own. Past
+three facts that callers take separately, conclude a proposition record
+instead, with a name for each fact (`Stream.FoundRepeat` in
+`crates/elab/src/std/Stream/Stream.sw`):
+
+```stitchwort
+type Stream.FoundRepeat (a: Type) (s: Stream a) (n: Nat) (r: Stream.Repeat a): Prop = {
+  firstBefore: r.first < r.again,
+  withinBound: r.again < n,
+  …
+}
+
+theorem Stream.findRepeatSome ∀ [auto ord: Ord a] (s: Stream a) (n: Nat) (r: Stream.Repeat a):
+    s.findRepeat n = Some r → Stream.FoundRepeat a s n r := …
+```
+
+A `type` header takes the element type explicitly (`(a: Type)`), and callers
+write `Stream.FoundRepeat a s n r`. Callers write `(Stream.findRepeatSome s n
+r found).withinBound`, or `let { withinBound, same, .. } := …`, never
+`h.right.right.left`; build one with a record literal (`{ firstBefore,
+withinBound, … }` once the facts have those names, or `{ h | withinBound =
+… }` from another), or with `byFacts`. A field that is a lambda needs
+brackets in a record literal: `noEarlierRepeat = (x y h1 h2 => …)`. `auto`,
+`arithmetic`, `byFacts`, `cases` and `search` see each field as they see each
+side of an `∧`. The same holds for a definition of a proposition: past three
+parts that proofs open separately, make it a record (`Stream.SeenOk`,
+`Doc.Proofs.SoundParts`). Each field is a proof whose statement doesn't
+mention the other fields; name the fields after what they say
+(`withinBound`), not their position, and give the record a doc comment and
+each field a line where its name isn't enough. A conclusion `∃ (x: T) => …`
+stays an `∃`, opened by a tuple that names its parts.
+
 A theorem puts every variable before the colon, as a parameter
 (`theorem plusZero ∀ (n: Nat): n + 0 = n`), and a proof by cases is a `match`
 on them: `theorem timesOne ∀ (n: Nat): n * 1 = n := match n with | Zero => …
