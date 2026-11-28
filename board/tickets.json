@@ -23953,15 +23953,19 @@
     {
       "id": 5078,
       "title": "std warning pins fail on main: W-UNREACHABLE in Args/Args.sw, Ord/Ord.sw, Set/Spec.sw and a rewrite-then-computing in Ord/Ord.sw (pinned 0); find the commit that introduced each and fix the code or the warning",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "Found by the SW-5067 verifier, 28 Nov: warning_pins::the_library_warnings_stay_within_their_pins fails, also on main before SW-5067 (lane checked Ord with main's binary). Suspects: SW-5040 (may_be_impossible checks hypotheses bound before the column), SW-5056/SW-5058 (std Stream/Set/Ord additions).",
+      "body": "Found by the SW-5067 verifier, 28 Nov: warning_pins::the_library_warnings_stay_within_their_pins fails, also on main before SW-5067 (lane checked Ord with main's binary). Suspects: SW-5040 (may_be_impossible checks hypotheses bound before the column), SW-5056/SW-5058 (std Stream/Set/Ord additions).\n\nDone (Sonnet): all four warnings right; three dead arms removed (Args.syntaxContainsLong, Pair.lessIff, Set.insertNewSome) and a then byComputing dropped. Likely exposed by SW-5040 (not bisected). Only insertNewSome's hash moved. Verifier: pins, prelude hash, std_library 43/43. Model result: sonnet, worked, 5 min (est. 25).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
-      "commits": []
+      "commits": [
+        "ba3c76ad2",
+        "ff91319a9",
+        "56dc02484"
+      ]
     }
   ]
 }
