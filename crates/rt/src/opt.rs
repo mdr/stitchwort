@@ -17,7 +17,9 @@
 //! - **Known constructors**: a `match` on a value whose constructor is known
 //!   (built by a `let` in scope, matched by an enclosing arm, a constant
 //!   whose value is a constructor such as an instance dictionary, or a
-//!   literal) takes its arm, with no test.
+//!   literal) takes its arm, with no test. A constant built by a function
+//!   (`Ord.byKey key inj`) is one too: the dictionaries and functions its
+//!   inlined body binds become globals of their own ([`Cx::lift`]).
 //! - **Case of case**: a `match` (or `if`) on the result of a branching
 //!   expression is pushed into the branches, when it's small, so that each
 //!   branch's constructor meets it: `holds (decTrue b)` is `b`. Where
@@ -278,7 +280,13 @@ impl Cx {
                 GlobalKind::Function { params, body }
             }
             GlobalKind::Constant { body } => {
-                let body = self.body(body, 0, Some(i));
+                let mut body = self.body(body, 0, Some(i));
+                if let Expr::Let(..) = &body.expr
+                    && liftable(&body.expr, &mut Vec::new())
+                    && let Some(expr) = self.lift(i, &body.expr, &mut HashMap::default())
+                {
+                    body = self.body(Body { frame: 0, expr }, 0, Some(i));
+                }
                 if let Expr::Ctor(..) = &body.expr
                     && closed(&body.expr)
                 {
@@ -290,6 +298,93 @@ impl Cx {
         };
         self.globals[i].kind = kind;
         self.busy = None;
+    }
+
+    /// The value of constant `i`'s body `e`, a nest of `let`s of closed
+    /// values around a closed value, as one closed value (SW-5164). An
+    /// instance built by a function, as `Ord.byKey (point => (point.x,
+    /// point.y))` is, inlines to `let`s binding the dictionaries and
+    /// functions it's built from, and its methods' closures capture them;
+    /// a constant read through `let`s isn't a known constructor, so
+    /// `compare` is a closure call that builds two pairs. Here each `let`'s
+    /// dictionary becomes a constant of its own and each closure that
+    /// captures nothing a function, both globals, which a closure's
+    /// constant captures are substituted with ([`Simp::closure`]); other
+    /// values (partial applications) are substituted where they're read,
+    /// which only repeats work done once, when the constant is made. `None`
+    /// if `e` isn't of that shape.
+    fn lift(&mut self, i: usize, e: &Expr, map: &mut HashMap<Slot, Expr>) -> Option<Expr> {
+        let all = |s: &mut Self, a: &[Expr], map: &mut HashMap<Slot, Expr>| {
+            a.iter()
+                .map(|x| s.lift(i, x, map))
+                .collect::<Option<Vec<_>>>()
+        };
+        Some(match e {
+            Expr::Local(s) => map.get(s)?.clone(),
+            Expr::Global(_) | Expr::Erased | Expr::Lit(_) | Expr::DoneK => e.clone(),
+            Expr::Ctor(t, c, a) => Expr::Ctor(*t, *c, all(self, a, map)?),
+            Expr::PartialApp(g, a) => Expr::PartialApp(*g, all(self, a, map)?),
+            Expr::Closure(l, a) => Expr::Closure(*l, all(self, a, map)?),
+            Expr::Let(s, v, b) => {
+                let v = self.lift(i, v, map)?;
+                let v = match v {
+                    Expr::Ctor(_, _, ref fields) if !fields.is_empty() => {
+                        let id = self.add_global(
+                            i,
+                            GlobalKind::Constant {
+                                body: Body {
+                                    frame: 0,
+                                    expr: v.clone(),
+                                },
+                            },
+                        );
+                        self.consts[id] = Some(Rc::new(v));
+                        Expr::Global(GlobalId(u32::try_from(id).expect("fits")))
+                    }
+                    Expr::Closure(l, ref caps)
+                        if caps.is_empty() && !self.lambdas[l.0 as usize].dispatch =>
+                    {
+                        let lambda = &self.lambdas[l.0 as usize];
+                        let id = self.add_global(
+                            i,
+                            GlobalKind::Function {
+                                params: lambda.params,
+                                body: lambda.body.clone(),
+                            },
+                        );
+                        // Simplified now, so that it may be inlined into
+                        // bodies simplified before the drain reaches it.
+                        let busy = self.busy;
+                        self.global(id);
+                        self.busy = busy;
+                        Expr::Global(GlobalId(u32::try_from(id).expect("fits")))
+                    }
+                    v => v,
+                };
+                map.insert(*s, v);
+                self.lift(i, b, map)?
+            }
+            _ => return None,
+        })
+    }
+
+    /// A new global with `kind`, made from constant `i`, named after it.
+    fn add_global(&mut self, i: usize, kind: GlobalKind) -> usize {
+        let id = self.globals.len();
+        let original = &self.globals[i];
+        let params = kind.params();
+        self.globals.push(Global {
+            name: format!("{}.%{}", original.name, id).into(),
+            def: original.def,
+            kind,
+            reuse: crate::ir::Reuse::None,
+        });
+        self.inline.push(None);
+        self.context.push(None);
+        self.consts.push(None);
+        self.natives.push(None);
+        self.params.push(params);
+        id
     }
 
     /// Whether `e` refers to global `g` directly or from the body of a
@@ -603,6 +698,28 @@ fn closed(e: &Expr) -> bool {
     match e {
         Expr::Global(_) | Expr::Erased | Expr::Lit(_) | Expr::DoneK => true,
         Expr::PartialApp(_, a) | Expr::Closure(_, a) | Expr::Ctor(_, _, a) => a.iter().all(closed),
+        _ => false,
+    }
+}
+
+/// Whether [`Cx::lift`] takes `e` apart: closed but for the variables
+/// `bound` by its own `let`s.
+fn liftable(e: &Expr, bound: &mut Vec<Slot>) -> bool {
+    match e {
+        Expr::Local(s) => bound.contains(s),
+        Expr::Global(_) | Expr::Erased | Expr::Lit(_) | Expr::DoneK => true,
+        Expr::Ctor(_, _, a) | Expr::PartialApp(_, a) | Expr::Closure(_, a) => {
+            a.iter().all(|x| liftable(x, bound))
+        }
+        Expr::Let(s, v, b) => {
+            if !liftable(v, bound) {
+                return false;
+            }
+            bound.push(*s);
+            let ok = liftable(b, bound);
+            bound.pop();
+            ok
+        }
         _ => false,
     }
 }
