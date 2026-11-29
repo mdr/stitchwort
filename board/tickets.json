@@ -28592,9 +28592,9 @@
     {
       "id": 5113,
       "title": "Add task load:wait (block until the 5-minute load is under 15, printing it each minute) and use it in the lane brief template: three lanes today built at load 17-28 rather than wait",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5113",
       "labels": [
         "kind:improvement",
         "impact:medium"
