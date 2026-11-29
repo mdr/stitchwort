@@ -28150,9 +28150,9 @@
     {
       "id": 5089,
       "title": "Comprehensions 4, lint: comprehension lint with same-term fix, then sweep aoc/ and games/rogue",
-      "status": "review",
-      "agent": "Sonnet",
-      "where": ".claude/worktrees/SW-5089",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5089",
       "labels": [],
       "epic": "syntax-language",
       "body": "Stage 4 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet for the lint (40 min), DeepSeek for the sweep (30 min). Hash snapshots unchanged (same term).\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nLane (Sonnet): lint comprehension done, commit 2fbdd19cc. Fires only where a same-term rewrite exists; --fix=comprehension (hint, not fixed unasked). Day 6 dry run: 1 site, same-term trial passed. Sweep (DeepSeek) still to do.\n\nLint part: Model result: Sonnet, needed fixes (example snapshot recorded before the example was formatted; re-recorded in review), 25 min (est. 40 min). Merged 29 Nov 2026. Verifier: hash_stability 14/14, lints 11/11, guide 1/1; accepted examples failed on the stale snapshot, fixed. The AoC/rogue sweep (DeepSeek) is still to do, so the ticket stays in doing.",
@@ -28200,15 +28200,15 @@
     {
       "id": 5092,
       "title": "Comprehensions 7 (optional): a spread as the result, [for row in rows => ..row.cells]",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5092",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Stage 7 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), §4.7. Sonnet, 30 min.",
+      "body": "Stage 7 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), §4.7. Sonnet, 30 min.\n\nStarted 29 Nov 2026: Matt, keep filling slots, comprehension work first.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -28319,7 +28319,7 @@
     {
       "id": 5099,
       "title": "Repro pass: try to reproduce each of the 181 state:needs-repro tickets; confirm with a case or close as fixed",
-      "status": "backlog",
+      "status": "doing",
       "agent": "",
       "where": "",
       "labels": [
@@ -28385,15 +28385,15 @@
     {
       "id": 5103,
       "title": "Std: membership, distinctness and sum lemmas for a flatMap over a guarded filterMap (the shape of a two-generator comprehension with a guard)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5103",
       "labels": [
         "kind:proof",
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "SW-5090 finding, 29 Nov 2026: 2025 Day 2's proof hand-writes membership (listedIffFits, memBlockLength), distinctness and sum for xs.flatMap (a => ys.filterMap (b => if c then Some e else None)); memFlatMapMap needs a map inside. One combined lemma family would shorten it further and serve future comprehensions with a guard on the last generator. The lane judged this more useful than the general membership reading (SW-5091).",
+      "body": "SW-5090 finding, 29 Nov 2026: 2025 Day 2's proof hand-writes membership (listedIffFits, memBlockLength), distinctness and sum for xs.flatMap (a => ys.filterMap (b => if c then Some e else None)); memFlatMapMap needs a map inside. One combined lemma family would shorten it further and serve future comprehensions with a guard on the last generator. The lane judged this more useful than the general membership reading (SW-5091).\n\nStarted 29 Nov 2026: Matt, keep filling slots, comprehension work first.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
