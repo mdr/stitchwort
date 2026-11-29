@@ -28930,9 +28930,9 @@
     {
       "id": 5130,
       "title": "stitchwort run (native by default since SW-2546) recompiles native code on every call: tools/fmt pays 20-45 s per run where --machine takes 0.9 s; add a native code cache or keep run on the machine until there is one",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5130",
       "labels": [
         "kind:perf",
         "state:confirmed",
