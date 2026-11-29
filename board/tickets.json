@@ -28207,7 +28207,7 @@
     {
       "id": 5092,
       "title": "Comprehensions 7 (optional): a spread as the result, [for row in rows => ..row.cells]",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5092",
       "labels": [
@@ -28215,10 +28215,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Stage 7 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), §4.7. Sonnet, 30 min.\n\nStarted 29 Nov 2026: Matt, keep filling slots, comprehension work first.\n\n29 Nov 2026 (lane, Opus, ~20 min): done in caeb031d3. `=> ..e` makes the last generator a flatMap; guards give `if c then e else []`, `some` gives `match | p if c => e | _ => []` (as an earlier generator's). `=> ..e, x` is E-PARSE with a note. Hover and lint follow (lint: 2+ flatMaps, not a one-element list). Rust fmt golden. tools/fmt untouched; refuses the new example (s6a: E-PARSE at `=>`). New hash snapshots only; existing ones unchanged.\n",
+      "body": "Stage 7 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), §4.7. Sonnet, 30 min.\n\nStarted 29 Nov 2026: Matt, keep filling slots, comprehension work first.\n\n29 Nov 2026 (lane, Opus, ~20 min): done in caeb031d3. `=> ..e` makes the last generator a flatMap; guards give `if c then e else []`, `some` gives `match | p if c => e | _ => []` (as an earlier generator's). `=> ..e, x` is E-PARSE with a note. Hover and lint follow (lint: 2+ flatMaps, not a one-element list). Rust fmt golden. tools/fmt untouched; refuses the new example (s6a: E-PARSE at `=>`). New hash snapshots only; existing ones unchanged.\n\nMerged 29 Nov 2026 (Opus, ~20 min, est. 30). Verifier: example kinds 7/7, hash_stability 14/14, lints 12/12, hover projects 2/2, fmt golden, syntax, both guides pass. tools/fmt still refuses comprehensions (left alone per Matt). Lint spread sweep: SW-5105.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "6a5c8c403a671ee514377a101afc43fadb59224e",
+        "caeb031d3f99819f867b0ba045e2024b59fd9011"
+      ]
     },
     {
       "id": 5093,
