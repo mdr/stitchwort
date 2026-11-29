@@ -1,5 +1,5 @@
 {
-  "next": 5106,
+  "next": 5107,
   "tickets": [
     {
       "id": 47,
@@ -28438,6 +28438,22 @@
       ],
       "epic": "syntax-language",
       "body": "After SW-5092 (29 Nov 2026) the lint also offers [for a in xs, b in ys => ..body] for a nest of two or more flatMaps whose last body is an arbitrary list. Same-term fixes only (lint --fix=comprehension refuses a hash move). DeepSeek sweep as in SW-5089; check each changed namespace (namespace targets, not files; a day's Proofs/Spec/Tests are separate namespaces).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5106,
+      "title": "Add dev/lsp-probe.py: a small stdio LSP client (open, edit, hover, collect diagnostics) for reproducing editor bugs without a GUI",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5099 retry lane (29 Nov 2026) wrote one from scratch (seed copy: scratchpad lsp-probe-seed.py; check it in from there or rewrite) and used it to settle 4 editor tickets. Traps: bufsize=0 for unbuffered stdout; cold std needs ~10 s before first diagnostics. Add a line in docs/workflow.md's repro section.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
