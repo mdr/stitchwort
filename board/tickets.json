@@ -28397,7 +28397,7 @@
     {
       "id": 5100,
       "title": "LSP rename on a lambda or comprehension-bound name returned null in an SW-5087 probe; check with a correct request",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5100",
       "labels": [
@@ -28407,15 +28407,17 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "SW-5087 finding, 29 Nov 2026: textDocument/rename on a generator binder and on a plain lambda parameter (xs.map (x => …)) both returned null. The lane suspects its request, not the server. Reproduce with a known-good rename request first (crates/lsp/tests has rename tests).",
+      "body": "SW-5087 finding, 29 Nov 2026: textDocument/rename on a generator binder and on a plain lambda parameter (xs.map (x => …)) both returned null. The lane suspects its request, not the server. Reproduce with a known-good rename request first (crates/lsp/tests has rename tests).\n\nLane 29 Nov: not a bug. A rename from a generator binder (x in [for x in xs, ...]) and from a lambda parameter returns edits for the binder and its uses only; test rename_of_a_comprehension_binder_or_a_lambda_parameter_edits_it_and_its_uses. The SW-5087 probe's request was at fault.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "3bbead979"
+      ]
     },
     {
       "id": 5101,
       "title": "Editor: colour a comprehension generator's some from the parser (semantic token) instead of the TextMate regex",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5100",
       "labels": [
@@ -28423,10 +28425,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "SW-5087: the grammar colours some after for or a comma and before in on the same line, so f(a, some x in s) is coloured too. A semantic token from the parser would be exact.",
+      "body": "SW-5087: the grammar colours some after for or a comma and before in on the same line, so f(a, some x in s) is coloured too. A semantic token from the parser would be exact.\n\nLane 29 Nov: the parser did not yet emit keyword tokens for comprehensions. Added a 'keyword' legend type; semantic_marks now marks for, a generator's some and in (token-based, comprehension_hover::keyword_spans, so a some outside a [for ...] is untouched); dropped the some-generator alternative from the TextMate regex. Tests: keywords_of_a_comprehension_only (driver), semantic_tokens_mark_a_comprehensions_keywords_and_only_those (lsp), grammar.test.js updated.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "3bbead979"
+      ]
     },
     {
       "id": 5102,
