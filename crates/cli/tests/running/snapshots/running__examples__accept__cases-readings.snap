@@ -2,6 +2,16 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
+[L-MEMBERSHIP-LIST] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/cases-readings.sw:11:63 ]
+    │
+ 11 │ theorem inRight ∀ (x: Nat) (xs: List Nat) (b: Bool) (h: (b && xs.contains x) = True): x ∈ xs := cases
+    │                                                               ──────┬──────  
+    │                                                                     ╰──────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; the quick fix "Write ∈" does it
+────╯
+try: write ∈
 [L-THEOREM-BINDERS] Warning: the statement of `noneBig` starts with `∀`
     ╭─[ accept/cases-readings.sw:17:5 ]
     │

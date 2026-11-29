@@ -24,38 +24,74 @@ expression: warnings
     │ 
     │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
 ────╯
-[L-SHADOW] Hint: `o` hides the `o` bound by the enclosing parameter (see the second label); give it its own name
+[L-SHADOW] Hint: `p` hides the `p` bound by the enclosing parameter (see the second label); give it its own name
     ╭─[ accept/lint-shadow.sw:14:10 ]
     │
- 13 │ def arm (o: Option Nat): Nat := match o with
+ 13 │ def arm (o p: Option Nat): Nat := match o with
+    │            ┬  
+    │            ╰── the `p` it hides
+ 14 │   | Some p => p
     │          ┬  
-    │          ╰── the `o` it hides
- 14 │   | Some o => o
+    │          ╰── this match arm binds `p` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `rest` hides the `rest` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:18:10 ]
+    │
+ 17 │ def armRest (o: Option Nat) (rest: Nat): Nat := match o with
+    │                              ──┬─  
+    │                                ╰─── the `rest` it hides
+ 18 │   | Some rest => rest
+    │          ──┬─  
+    │            ╰─── this match arm binds `rest` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `b` hides the `b` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:22:10 ]
+    │
+ 21 │ def twoScrutinees (a b: Option Nat): Nat := match a, b with
+    │                      ┬  
+    │                      ╰── the `b` it hides
+ 22 │   | Some b, Some a => a + b
     │          ┬  
-    │          ╰── this match arm binds `o` again
+    │          ╰── this match arm binds `b` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `a` hides the `a` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow.sw:22:18 ]
+    │
+ 21 │ def twoScrutinees (a b: Option Nat): Nat := match a, b with
+    │                    ┬  
+    │                    ╰── the `a` it hides
+ 22 │   | Some b, Some a => a + b
+    │                  ┬  
+    │                  ╰── this match arm binds `a` again
     │ 
     │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
 ────╯
 [L-SHADOW] Hint: `n` hides the `n` bound by the enclosing parameter (see the second label); give it its own name
-    ╭─[ accept/lint-shadow.sw:18:7 ]
+    ╭─[ accept/lint-shadow.sw:26:7 ]
     │
- 17 │ def rebound (n: Nat): Nat :=
+ 25 │ def rebound (n: Nat): Nat :=
     │              ┬  
     │              ╰── the `n` it hides
- 18 │   let n := n + 1
+ 26 │   let n := n + 1
     │       ┬  
     │       ╰── this `let` binds `n` again
     │ 
     │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
 ────╯
 [L-SHADOW] Hint: `x` hides the `x` bound by the enclosing match arm (see the second label); give it its own name
-    ╭─[ accept/lint-shadow.sw:26:10 ]
+    ╭─[ accept/lint-shadow.sw:34:10 ]
     │
- 23 │   | [x, ..rest] =>
+ 31 │   | [x, ..rest] =>
     │      ┬  
     │      ╰── the `x` it hides
     │ 
- 26 │       | [x, .._] => x
+ 34 │       | [x, .._] => x
     │          ┬  
     │          ╰── this match arm binds `x` again
     │ 

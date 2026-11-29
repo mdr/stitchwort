@@ -10,6 +10,17 @@ expression: output
    │                     ╰── rest: Text
    │                         ⊢ "--" ++ rest = "--" ++ rest
 ───╯
+[L-SHADOW] Hint: `rest` hides the `rest` bound by the enclosing match arm (see the second label); give it its own name
+    ╭─[ goals/text-patterns-prefix.sw:12:26 ]
+    │
+ 12 │   | "ab" ++ rest => (let rest := 1; ?)
+    │             ──┬─         ──┬─  
+    │               ╰──────────────── the `rest` it hides
+    │                            │   
+    │                            ╰─── this `let` binds `rest` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
 [GOAL] Goal: in `shadowed`
     ╭─[ goals/text-patterns-prefix.sw:12:37 ]
     │

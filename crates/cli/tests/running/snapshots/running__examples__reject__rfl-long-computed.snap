@@ -2,6 +2,16 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+    ╭─[ reject/rfl-long-computed.sw:11:12 ]
+    │
+ 11 │   let m := List.range 0 n |> .sumBy (i => Nat.pow 10 (k * i))
+    │            ───────┬──────  
+    │                   ╰──────── write `a ..< b`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/rfl-long-computed.sw:18:75 ]
     │
