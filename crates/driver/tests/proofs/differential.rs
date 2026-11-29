@@ -18,7 +18,7 @@ use stitchwort_core::reference;
 use stitchwort_core::term::Term;
 use stitchwort_core::value::{self, Elim, Head, Spine, Value, machine_runs};
 use stitchwort_core::{DefId, Icit};
-use stitchwort_driver::driver::{Session, par_map, tier, tier_sample, with_stack};
+use stitchwort_driver::driver::{Session, par_map, tier, tier_sample_by, with_stack};
 use stitchwort_syntax::{SourceMap, Span};
 
 // The deepest example is io.sw's 5,000 prints through `IO.simulate`, which the
@@ -420,7 +420,7 @@ fn the_evaluators_agree_on_the_prelude_and_every_example() {
                 .into_iter()
                 .filter(|(name, _)| name.contains(&only))
                 .collect(),
-            Err(_) => tier_sample(all, 4),
+            Err(_) => tier_sample_by(all, 4, |(name, _)| name.as_str()),
         };
         if let Some(n) = std::env::var("STITCHWORT_DIFFERENTIAL_SKIP")
             .ok()

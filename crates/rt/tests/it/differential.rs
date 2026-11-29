@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use stitchwort_core::DefId;
-use stitchwort_driver::driver::{Cache, Outcome, Session, par_map, tier_sample, with_stack};
+use stitchwort_driver::driver::{Cache, Outcome, Session, par_map, tier_sample_by, with_stack};
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_driver::run::Main;
 use stitchwort_elab::TestDecl;
@@ -1108,12 +1108,16 @@ pub fn aoc_agrees() {
         return;
     }
     let parts = aoc_parts();
-    // A corpus sweep: every other day below the all tier.
-    let answers: Vec<_> = tier_sample(AOC_ANSWERS.iter().collect(), 2);
+    // A corpus sweep: about every other day below the all tier, chosen by
+    // name.
+    let named: Vec<(String, _)> = AOC_ANSWERS
+        .iter()
+        .map(|answer| (format!("Aoc.Year{}.Day{}", answer.0, answer.1), answer))
+        .collect();
+    let answers = tier_sample_by(named, 2, |(name, _)| name.as_str());
     if std::env::var_os("AOC_PARTS").is_none() {
-        for (year, day, _, _) in &answers {
-            let part = format!("Aoc.Year{year}.Day{day}");
-            assert!(parts.contains(&part), "{part}: not a part of the project");
+        for (name, _) in &answers {
+            assert!(parts.contains(name), "{name}: not a part of the project");
         }
     }
     let ran = par_map(STACK, &parts, |part| {
@@ -1127,10 +1131,8 @@ pub fn aoc_agrees() {
                 in_part(t, part) && !t.name.starts_with("real input")
             });
         }
-        let answered = answers
-            .iter()
-            .filter(|(year, day, _, _)| *part == format!("Aoc.Year{year}.Day{day}"));
-        for (year, day, part1, part2) in answered {
+        let answered = answers.iter().filter(|(name, _)| name == part);
+        for (_, (year, day, part1, part2)) in answered {
             let name = format!("{part}.main");
             let main = session
                 .main_named(&name, "aoc")

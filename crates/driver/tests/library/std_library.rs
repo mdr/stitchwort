@@ -10,7 +10,7 @@ use stitchwort_core::hash::{data_hash, def_hash};
 use stitchwort_core::registry::{Builtin, Home, Kind};
 use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::driver::{
-    Cache, Outcome, Session, all_tier, par_map_with, tier_sample, with_session, with_stack,
+    Cache, Outcome, Session, all_tier, par_map_with, tier_sample_by, with_session, with_stack,
 };
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_driver::render::render;
@@ -1044,11 +1044,11 @@ fn name(source: &Source) -> &str {
 /// declaration the program made and every library declaration that
 /// was loaded (§4.0).
 ///
-/// A corpus sweep: every eighth source in the broad tier (a fixed sample),
-/// all of them in the all tier ([`tier_sample`]); the AoC project only in
-/// the all tier.
+/// A corpus sweep: about every eighth source in the broad tier (a fixed
+/// sample chosen by name), all of them in the all tier
+/// ([`tier_sample_by`]); the AoC project only in the all tier.
 fn assert_lazy_is_eager(sources: Vec<Source>) {
-    let sources = tier_sample(sources, 8);
+    let sources = tier_sample_by(sources, 8, name);
     // Each worker keeps one eager session (loading the whole library takes a
     // second or two) and rewinds it before each source: the rewind tests
     // check that this is exactly a fresh eager session.
@@ -1129,7 +1129,7 @@ fn the_core_alone_runs_every_example_that_uses_no_library_name() {
     sources.extend(example_files("extract"));
     // Outside the all tier, a fixed sample: what is checked is the core's
     // independence of the library, which a sample of the examples shows.
-    let sources = tier_sample(sources, 4);
+    let sources = tier_sample_by(sources, 4, name);
     // Whether each source used no library name (and so the core alone ran it).
     // Each worker keeps one session of each kind and rewinds them before each
     // source (a rewound session gives what a fresh one does: `rewind.rs`);
@@ -1165,7 +1165,7 @@ fn the_core_alone_runs_every_example_that_uses_no_library_name() {
     let ran = ran_alone.iter().filter(|r| **r).count();
     let used_the_library = ran_alone.len() - ran;
     eprintln!("core alone ran {ran}; {used_the_library} use a library name");
-    // The sample shrinks with the tier (`tier_sample`): about 125 sources
+    // The sample shrinks with the tier (`tier_sample_by`): about 125 sources
     // in all, a quarter in broad, a sixteenth in quick and lanes.
     use stitchwort_driver::driver::{Tier, tier};
     let enough = match tier() {

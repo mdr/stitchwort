@@ -25,7 +25,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use stitchwort_core::value::set_shortcuts_disabled;
-use stitchwort_driver::driver::{Session, daily_tier_sample, par_map, with_stack};
+use stitchwort_driver::driver::{Session, daily_tier_sample_by, par_map, with_stack};
 
 const STACK: usize = 64 * 1024 * 1024;
 
@@ -117,10 +117,12 @@ fn every_rejected_example_gets_the_same_verdict_without_the_shortcut() {
         let examples = match named {
             Some(chosen) => chosen,
             None => {
-                // A corpus sweep: a sample below the all tier, starting at
-                // the seed's place, and the count of rejections expected in
-                // proportion.
-                daily_tier_sample(examples, BROAD_STRIDE, "CONV_SHORTCUT_SEED")
+                // A corpus sweep: a sample below the all tier, chosen by
+                // name from the seed, and the count of rejections expected
+                // in proportion.
+                daily_tier_sample_by(examples, BROAD_STRIDE, "CONV_SHORTCUT_SEED", |(name, _)| {
+                    name.as_str()
+                })
             }
         };
         let verdicts = par_map(STACK, &examples, |(name, text)| {

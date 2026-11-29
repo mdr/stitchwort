@@ -67,7 +67,7 @@ use stitchwort_core::DefId;
 use stitchwort_core::budget::{Budget as CoreBudget, Limits};
 use stitchwort_driver::audit::{Check, Options, Severity, Status, TheoremAudit};
 use stitchwort_driver::counterexample::Verdict;
-use stitchwort_driver::driver::{Session, Tier, test_threads, tier, tier_sample};
+use stitchwort_driver::driver::{Session, Tier, test_threads, tier, tier_sample_by};
 use stitchwort_driver::project::{DiskFiles, Target, project_sources};
 use stitchwort_elab::counterexample::Budget;
 use stitchwort_syntax::SourceMap;
@@ -2245,7 +2245,7 @@ fn void_attempts_are_rejected() {
     let mut attempts = if env_text("SOUND_VOID").is_some() {
         void_attempts()
     } else {
-        tier_sample(void_attempts(), 2)
+        tier_sample_by(void_attempts(), 2, |attempt| attempt.text.as_str())
     };
     let generated = attempts.len();
     // The soundness examples, mutated.

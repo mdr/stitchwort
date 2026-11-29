@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use stitchwort_driver::driver::{Session, tier_sample, with_stack};
+use stitchwort_driver::driver::{Session, tier_sample_by, with_stack};
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_rt::code::{self, Instr};
 use stitchwort_rt::ir::{Expr, GlobalId, GlobalKind, Program, Reuse};
@@ -300,7 +300,7 @@ fn copies_stay_within_their_caps_on_aoc() {
         }
         days.sort();
         assert!(days.len() > 40, "{days:?}");
-        let mut days = tier_sample(days, 4);
+        let mut days = tier_sample_by(days, 4, |day| day.as_str());
         if !days.iter().any(|d| d == "Aoc.Year2021.Day15") {
             days.push("Aoc.Year2021.Day15".to_string());
         }
