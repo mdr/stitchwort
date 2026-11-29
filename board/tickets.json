@@ -28397,9 +28397,9 @@
     {
       "id": 5100,
       "title": "LSP rename on a lambda or comprehension-bound name returned null in an SW-5087 probe; check with a correct request",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5100",
       "labels": [
         "kind:bug",
         "state:needs-repro",
@@ -28415,9 +28415,9 @@
     {
       "id": 5101,
       "title": "Editor: colour a comprehension generator's some from the parser (semantic token) instead of the TextMate regex",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5100",
       "labels": [
         "kind:improvement",
         "impact:low"
