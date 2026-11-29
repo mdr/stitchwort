@@ -239,20 +239,9 @@
               meta.mainProgram = "stitchwort";
             }
           );
-          # The CLI with native code (Cranelift, docs/proposals/native-
-          # compilation.md): `nix build .#stitchwort-native-bin`. The
-          # default binary leaves it out.
-          stitchwort-native-bin = craneLib.buildPackage (
-            commonArgs
-            // {
-              inherit cargoArtifacts;
-              pname = "stitchwort-native";
-              cargoExtraArgs = "--locked -p stitchwort-cli -p stitchwort-standalone --features stitchwort-cli/native";
-              doCheck = false;
-              postInstall = installRuntime;
-              meta.mainProgram = "stitchwort";
-            }
-          );
+          # The default binary has native code (Cranelift); this name is kept
+          # for scripts that build it.
+          stitchwort-native-bin = stitchwort-bin;
           clippy = craneLib.cargoClippy (
             commonArgs
             // {

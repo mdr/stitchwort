@@ -34,7 +34,8 @@ serde_json.workspace = true
 # `program.o` for `stitchwort build` (docs/proposals/standalone-executables.md).
 object = { workspace = true, features = ["write"] }
 # Native code through Cranelift (docs/proposals/native-compilation.md):
-# only with the `native` feature, which is off by default.
+# the `native` feature, on by default; `--no-default-features` leaves it out
+# for targets Cranelift lacks (SUPPORTED_TARGETS in crates/native/src/n1.rs).
 stitchwort-native = { workspace = true, optional = true }
 # Only in dev and test builds (the `dev` feature below).
 stitchwort-dev-features = { workspace = true, optional = true }
@@ -45,11 +46,12 @@ nix.workspace = true
 rustix.workspace = true
 
 [features]
+default = ["native"]
 # What every dev and test build of the CLI has (docs/testing.md, "Features"):
 # the native code, and the one feature set of the other crates. The tests turn
 # it on through the dev-dependency below; `task build` passes it.
 dev = ["native", "dep:stitchwort-dev-features"]
-# `stitchwort dev native-spike` (stage N0), and later `run --native`.
+# Native code: `run --native`, `stitchwort dev native-spike`.
 native = ["dep:stitchwort-native"]
 # `run --alloc-trace FILE`: the bring-up allocation trace of the fast
 # runtime (`stitchwort_rt::alloc_trace`). Off in release builds.
