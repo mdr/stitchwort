@@ -719,7 +719,7 @@ cost is a word, and "for some" reading oddly when it is the first
 generator. Alternatives: skip silently; or no skipping at all (write the
 `filterMap`).
 
-**D3796: In goals, hovers and errors, show a comprehension as written
+**D3796 (Matt, 29 Nov 2026: no for now, show the calls; may revisit): In goals, hovers and errors, show a comprehension as written
 (not as its `flatMap` calls)?** [rec: yes, for two or more generators]
 *Problem:* a sugar that shows its expansion in goals reads badly, but the
 lemmas are named after the calls. *Change:* the printer shows such
