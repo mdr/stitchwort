@@ -1,5 +1,5 @@
 {
-  "next": 5132,
+  "next": 5133,
   "tickets": [
     {
       "id": 47,
@@ -28951,6 +28951,23 @@
       ],
       "epic": "syntax-language",
       "body": "Matt asked, 29 Nov 2026. Method sections: docs/syntax.md 'Method sections'. Fix like L-MATCH-LAMBDA's.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5132,
+      "title": "Hover types print fully qualified names (Map Aoc.Year2018.Day02.Template (NonEmptyList Aoc.Year2018.Day02.BoxId) [ord := (Ord instance of Aoc.Year2018.Day02.Template)]); print each name as the shortest that means it in the file's scope, as goals do (pretty.rs short_name with a NameScope)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5132",
+      "labels": [
+        "kind:improvement",
+        "state:confirmed",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 29 Nov 2026, screenshot of a hover over boxIds.dedup |> groupByMulti .templates in aoc/src/Aoc/Year2018/Day02. Expected: Map Template (NonEmptyList BoxId) [ord := (Ord instance of Template)].",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
