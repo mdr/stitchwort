@@ -29400,9 +29400,9 @@
     {
       "id": 5155,
       "title": "Quick tier samples every 4th example by position, so adding one example moves others in or out and a latent failure looks new (SW-5139: dot-call-receiver-applied was never checked until SW-4896 added a file); sample by a hash of the file name, and report the last commit a failing file was actually sampled",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5155",
       "labels": [
         "kind:improvement",
         "impact:medium"
