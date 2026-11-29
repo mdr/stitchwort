@@ -29631,7 +29631,7 @@
     {
       "id": 5167,
       "title": "tools::test_failures::native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_own_cache fails at line 305: it expects plain test --no-cache to report '1 ran out of resources', but plain test is native since SW-2546, so 'too deep' passes; update the test's expectation",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5167",
       "labels": [
@@ -29640,10 +29640,14 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "SW-5142 finding, 29 Nov 2026; fails on main's binary too.",
+      "body": "SW-5142 finding, 29 Nov 2026; fails on main's binary too.\n\nModel result: DeepSeek, worked, ~10 min (est. 10); a second stale comparison (partial_tests_run_natively) fixed in the same session. Merged 29 Nov 2026. Verifier: tools test_failures 12/12.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "bc9e9f757eb5892c8252a0a91b73a4003025fb81",
+        "7e89937a96dbdb899ac9850d95320d1cab5eb899",
+        "d5df2e687acf3a5e8b3cc7bd7837d821019da121"
+      ]
     },
     {
       "id": 5168,
