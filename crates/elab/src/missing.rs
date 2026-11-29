@@ -42,6 +42,10 @@ pub(crate) struct Arm {
     /// in the row (what a split looked at there is what the arms list, not
     /// what is missing).
     pub gap_level: Option<usize>,
+    /// For the characters of a number case that are the elements of a
+    /// list: how many elements come before them, so that the message
+    /// speaks of the list.
+    pub char_in_list: Option<usize>,
     /// Where every arm still matching here has a part of a text pattern
     /// (docs/proposals/text-patterns.md §4.4): those text patterns' spans. A
     /// case missing among them is a text no arm lists, which
@@ -79,6 +83,7 @@ impl Arm {
             // In a row of several patterns (or inside a constructor) the
             // gap is only in the case that row stands for.
             let row = unmarked(&self.pattern);
+            let message = &self.in_list_terms(message);
             if row == "_" || row.is_empty() {
                 message.clone()
             } else {
@@ -96,6 +101,23 @@ impl Arm {
             }
             Some(message) => number_diagnostic(span, message.clone()),
             None => diagnostic(span, vec![(self.order.clone(), self.pattern.clone())]),
+        }
+    }
+
+    /// `message`, which lists the characters no arm matches, said of a
+    /// list whose element they are.
+    fn in_list_terms(&self, message: &str) -> String {
+        const WHAT: &str = "no arm matches characters other than";
+        let (Some(before), Some((head, listed))) = (self.char_in_list, message.split_once(WHAT))
+        else {
+            return message.to_string();
+        };
+        match before {
+            0 => format!("{head}no arm matches lists starting with a character other than{listed}"),
+            n => format!(
+                "{head}no arm matches lists whose character number {} is other than{listed}",
+                n + 1
+            ),
         }
     }
 
@@ -399,6 +421,7 @@ impl Elaborator {
             Tree::Leaf { .. } | Tree::Absurd { .. } => {}
             Tree::Guard { otherwise, .. } => self.annotate_in(otherwise, root, shapes, path),
             Tree::Missing { arm, .. } => {
+                arm.char_in_list = self.char_list_position(arm.gap_level, shapes);
                 let hidden = self.hide_gap(arm.gap_level, shapes);
                 arm.pattern = (root.iter())
                     .map(|&level| self.show_column(level, shapes, false))
@@ -482,6 +505,42 @@ impl Elaborator {
         }
     }
 
+    /// If the number column at `level` is the code of a character that is an
+    /// element of a list, how many elements come before it.
+    fn char_list_position(
+        &self,
+        level: Option<usize>,
+        shapes: &HashMap<usize, Shape>,
+    ) -> Option<usize> {
+        let reg = self.ev().env.registry();
+        let level = level?;
+        let cons = |wanted: &dyn Fn(usize) -> bool| {
+            shapes.iter().find_map(|(l, shape)| match shape {
+                Shape::Ctor { d, c, base }
+                    if reg.ctor(Builtin::Cons) == Some((*d, *c)) && wanted(*base) =>
+                {
+                    Some((*l, *base))
+                }
+                _ => None,
+            })
+        };
+        let wrapper = shapes.iter().find_map(|(l, shape)| match shape {
+            Shape::Ctor { d, c, base }
+                if *base == level && reg.ctor(Builtin::MkChar) == Some((*d, *c)) =>
+            {
+                Some(*l)
+            }
+            _ => None,
+        })?;
+        let (mut at, _) = cons(&|base| base == wrapper)?;
+        let mut before = 0;
+        while let Some((above, _)) = cons(&|base| base + 1 == at) {
+            before += 1;
+            at = above;
+        }
+        Some(before)
+    }
+
     /// Takes out of `shapes` what the column at `level` has been split into,
     /// so that it shows as `_`: its own shape, and a `Char` around it (its
     /// code is the column a character's numbers are in). Returns them.
@@ -541,6 +600,17 @@ impl Elaborator {
         let here = Some((d, c));
         if reg.ctor(Builtin::Nil) == here {
             return "[]".to_string();
+        }
+        // A `Char` is a character pattern or `_`, never its `MkChar` cell.
+        if reg.ctor(Builtin::MkChar) == here && !fields.is_empty() {
+            return match shapes.get(&fields[0]) {
+                Some(Shape::Num(n)) => (u32::try_from(n).ok().and_then(char::from_u32))
+                    .map_or_else(
+                        || "_".to_string(),
+                        |ch| format!("'{}'", crate::escape_char(ch)),
+                    ),
+                _ => "_".to_string(),
+            };
         }
         // A text is shown as a literal when every character is known, and
         // as `_` when not: a case a text pattern's characters leave out is

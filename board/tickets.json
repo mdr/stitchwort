@@ -14992,7 +14992,7 @@
     {
       "id": 3240,
       "title": "[Sonnet] Missing-case messages on character lists speak of one character ('characters other than d'), and with a second column print [MkChar _ _, .._], Zero where [_, .._], Zero is meant (SW-3231 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3240",
       "labels": [
