@@ -1,5 +1,5 @@
 {
-  "next": 5096,
+  "next": 5098,
   "tickets": [
     {
       "id": 47,
@@ -104,11 +104,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "std-library",
-      "body": "The problem: the roguelike proofs (PROOFS.md) cannot induct over the turns of a terminal run because `Terminal.simulate` hides its accumulated frames.\n\nThe change: expose the frame accumulator (a loop function with the accumulator as an argument and a lemma relating it to `simulate`), as the roguelike proof needs.\n\nWhat it should do: a theorem about the whole run can be proved by induction over the turn list.\n\nD1376 (26 Oct): left on backlog by Matt\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: std/Terminal/Terminal.sw:200 Terminal.simulate has no exposed accumulator lemma; no commit touches it for this since D1376.\n",
+      "body": "The problem: the roguelike proofs (PROOFS.md) cannot induct over the turns of a terminal run because `Terminal.simulate` hides its accumulated frames.\n\nThe change: expose the frame accumulator (a loop function with the accumulator as an argument and a lemma relating it to `simulate`), as the roguelike proof needs.\n\nWhat it should do: a theorem about the whole run can be proved by induction over the turn list.\n\nD1376 (26 Oct): left on backlog by Matt\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: std/Terminal/Terminal.sw:200 Terminal.simulate has no exposed accumulator lemma; no commit touches it for this since D1376.\n\nTriage (D3799, 2026-11-29): still hidden; needed for rogue turn induction Size S. Evidence: Terminal/Terminal.sw:200 simulate: accumulator `frames` is a lambda-local inside `run`, no named loop function or lemma",
       "created": "2026-10-25",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -117,11 +120,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n",
+      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n\nTriage (D3799, 2026-11-29): Part done: it is a proved theorem now; left is avoiding Quot.sound (via Quot.funext, Laws.sw:3), which needs a design Size M. Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem now, but via Quot.funext so Quot.sound is its one axiom (Laws.sw:3)",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -566,12 +572,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "decision"
+        "decision",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "Day 20 stated counts as 'a list holding each such thing once' with List.Distinct (finding 7); day 23 used Set.size. Mathlib has Finset.card.\n\nAudit note (22 Nov): 22 Nov: still true. No Set.card-style notion in std; days still state counts with List.Distinct or Set.size. A design question.\n",
+      "body": "Day 20 stated counts as 'a list holding each such thing once' with List.Distinct (finding 7); day 23 used Set.size. Mathlib has Finset.card.\n\nAudit note (22 Nov): 22 Nov: still true. No Set.card-style notion in std; days still state counts with List.Distinct or Set.size. A design question.\n\nTriage (D3799, 2026-11-29): design question: add a Set.card notion or document the distinct-list idiom Size M. Evidence: no Set.card in std (grep); days use List.Distinct or Set.size",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1476,12 +1485,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "SW-1208 findings.\n\nAudit note (22 Nov): 22 Nov: still true. No Nat.choose in std. Note List.combinations exists now (List/Toolkit.sw:1108) so the length lemma is the remaining half.\n\nBacklog grooming 27 Nov 2026: List.combinations exists (Toolkit.sw:1108); remaining: Nat.choose and its length lemma, and consInjective head half. No `choose` in std.\n",
+      "body": "SW-1208 findings.\n\nAudit note (22 Nov): 22 Nov: still true. No Nat.choose in std. Note List.combinations exists now (List/Toolkit.sw:1108) so the length lemma is the remaining half.\n\nBacklog grooming 27 Nov 2026: List.combinations exists (Toolkit.sw:1108); remaining: Nat.choose and its length lemma, and consInjective head half. No `choose` in std.\n\nTriage (D3799, 2026-11-29): Part done: left is Nat.choose and the length-of-combinations lemma Size M. Evidence: List/Toolkit.sw:1108 combinations exists; List.consInjectiveHead used Parse/Reads.sw:575; no Nat.choose in std",
       "created": "2026-11-04",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1841,12 +1852,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1260: stripPrefix/stripSuffix now have ↔ characterisations (stripPrefixSome, stripSuffixSome); splitOn, startsWith and endsWith have none yet. Natural follow-up when an AoC day needs them.\n\nAudit note (22 Nov): 22 Nov: still true. No Text.splitOn/startsWith/endsWith characterisation lemmas found (Text/Basics.sw); no later ticket covers them.\n",
+      "body": "From SW-1260: stripPrefix/stripSuffix now have ↔ characterisations (stripPrefixSome, stripSuffixSome); splitOn, startsWith and endsWith have none yet. Natural follow-up when an AoC day needs them.\n\nAudit note (22 Nov): 22 Nov: still true. No Text.splitOn/startsWith/endsWith characterisation lemmas found (Text/Basics.sw); no later ticket covers them.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Text/Basics.sw: no splitOn/startsWith/endsWith characterisation lemmas",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1990,12 +2003,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1348: the tour page had to define its own at. Name to pick (get exists and returns Option): e.g. List.at. Then use it in examples/accept/decisions.sw, examples/soundness/absurd-without-proof.sw, examples/extract/numbers.sw, web/guide/28-chained-comparisons.sw.\n\nAudit note (22 Nov): 22 Nov: partly done. List.getLt (List/Index.sw:65, 13548e4e1, SW-1637) is the proof-indexed get; web/guide/28-chained-comparisons.sw:19 still defines its own `at` and could use it. Reword to 'use List.getLt in the tour page and examples'.\n\nBacklog grooming 27 Nov 2026: As the audit says: List.getLt (List/Index.sw:65) is the proof-indexed get. Reword: \"use List.getLt in web/guide/28-chained-comparisons.sw and the three examples that define their own at.\"\n",
+      "body": "From SW-1348: the tour page had to define its own at. Name to pick (get exists and returns Option): e.g. List.at. Then use it in examples/accept/decisions.sw, examples/soundness/absurd-without-proof.sw, examples/extract/numbers.sw, web/guide/28-chained-comparisons.sw.\n\nAudit note (22 Nov): 22 Nov: partly done. List.getLt (List/Index.sw:65, 13548e4e1, SW-1637) is the proof-indexed get; web/guide/28-chained-comparisons.sw:19 still defines its own `at` and could use it. Reword to 'use List.getLt in the tour page and examples'.\n\nBacklog grooming 27 Nov 2026: As the audit says: List.getLt (List/Index.sw:65) is the proof-indexed get. Reword: \"use List.getLt in web/guide/28-chained-comparisons.sw and the three examples that define their own at.\"\n\nTriage (D3799, 2026-11-29): Part done: left is replacing the hand-written copies in the examples and tour page with getLt (not rechecked) Size S. Evidence: List/Index.sw:65 List.getLt exists with [auto ok: index < length]",
       "created": "2026-11-05",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2039,12 +2054,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; NonEmptyList lemmas not changed by a cited commit.\n",
+      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; NonEmptyList lemmas not changed by a cited commit.\n\nTriage (D3799, 2026-11-29): still true (not re-run) Size S. Evidence: not changed; NonEmptyList lemmas untouched since filing",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2303,12 +2320,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1401, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): 22 Nov: still true. Char.isLineFeedCode is still `matches | 10` (Text/Text.sw:157).\n",
+      "body": "From SW-1401, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): 22 Nov: still true. Char.isLineFeedCode is still `matches | 10` (Text/Text.sw:157).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Text/Text.sw:154 isLineFeedCode is still `matches | 10`",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2349,12 +2368,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8. Small improvement.\n\nAudit note (22 Nov): 22 Nov: still true. Int.ofNatInjective (core/Int.sw:70) still takes (m n: Nat) explicitly; callers pass them (Int/Lemmas.sw:168).\n",
+      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8. Small improvement.\n\nAudit note (22 Nov): 22 Nov: still true. Int.ofNatInjective (core/Int.sw:70) still takes (m n: Nat) explicitly; callers pass them (Int/Lemmas.sw:168).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: core/Int.sw:70 Int.ofNatInjective still takes (m n: Nat) explicitly; Int/Basics.sw:13 passes them",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2411,12 +2432,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From 2020 day 10 (SW-1461), 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): 22 Nov: partly done. List.combinations exists (List/Toolkit.sw:1108); no List.subsequences def (only a doc mention in List/SortLemmas.sw:4). Reword to subsequences only.\n\nBacklog grooming 27 Nov 2026: List.combinations exists (List/Toolkit.sw:1108); only List.subsequences (def + membership lemma + count step lemma) is missing. Drop combinations from the title.\n",
+      "body": "From 2020 day 10 (SW-1461), 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): 22 Nov: partly done. List.combinations exists (List/Toolkit.sw:1108); no List.subsequences def (only a doc mention in List/SortLemmas.sw:4). Reword to subsequences only.\n\nBacklog grooming 27 Nov 2026: List.combinations exists (List/Toolkit.sw:1108); only List.subsequences (def + membership lemma + count step lemma) is missing. Drop combinations from the title.\n\nTriage (D3799, 2026-11-29): Part done: left is List.subsequences with membership and counting lemmas Size M. Evidence: List.combinations exists; no `def List.subsequences` in std (only a doc mention, List/SortLemmas.sw:4)",
       "created": "2026-11-05",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2426,12 +2449,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From 2020 day 10 (SW-1461), 5 Nov 2026. Small improvement.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): 22 Nov: partly done. SW-4218 (1601e8f1c) added takeWhile lemmas (takeWhileConsOf, takeWhileHeadFails etc., List/Zip.sw); no chainMono. Overlaps SW-2170. Check whether the step lemmas are now covered.\n\nBacklog grooming 27 Nov 2026: takeWhile step lemmas landed (SW-4218, 1601e8f1c); only List.chainMono is missing. Reword to chainMono only and note SW-2170 absorbs it.\n",
+      "body": "From 2020 day 10 (SW-1461), 5 Nov 2026. Small improvement.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): 22 Nov: partly done. SW-4218 (1601e8f1c) added takeWhile lemmas (takeWhileConsOf, takeWhileHeadFails etc., List/Zip.sw); no chainMono. Overlaps SW-2170. Check whether the step lemmas are now covered.\n\nBacklog grooming 27 Nov 2026: takeWhile step lemmas landed (SW-4218, 1601e8f1c); only List.chainMono is missing. Reword to chainMono only and note SW-2170 absorbs it.\n\nTriage (D3799, 2026-11-29): Part done: left is List.chainMono (overlaps SW-2170) Size S. Evidence: takeWhile step lemmas landed (SW-4218, List/Zip.sw); no chainMono in std",
       "created": "2026-11-05",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2488,12 +2513,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: still true. No Result.isErr and no Grid.zipWith in std (Result/Result.sw has isOk at :27).\n",
+      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: still true. No Result.isErr and no Grid.zipWith in std (Result/Result.sw has isOk at :27).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: no Result.isErr or Grid.zipWith in std (Result/Result.sw:27 has isOk only)",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2580,12 +2607,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov: still true. No Nat.lcm, Coprime or solveCongruences in std.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov: still true. No Nat.lcm, Coprime or solveCongruences in std.\n\nTriage (D3799, 2026-11-29): still true Size L. Evidence: no Nat.lcm/Coprime/solveCongruences in std",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2869,12 +2898,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "Filed overnight 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no beqMk found in crates (generator not written).\n\nBacklog grooming 27 Nov 2026 (unsure): No `beqMk` in std or crates; generator not written. Valid but low value; leave.\n",
+      "body": "Filed overnight 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no beqMk found in crates (generator not written).\n\nBacklog grooming 27 Nov 2026 (unsure): No `beqMk` in std or crates; generator not written. Valid but low value; leave.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: no beqMk generator in crates or std",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2963,12 +2994,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAlso covers SW-1591 (duplicate, closed; SW-1598).\n\n7 Nov (docs/reviews/SW-2159-aoc-lemmas-to-std.md): take 2020 day 19's numberWithCount as the proof.\n\nAudit note (22 Nov): 22 Nov: partly done. List.NumberWith exists (List/SortLemmas.sw:1555) and List.lookup (Toolkit.sw:512); the link to List.count and lookup membership lemmas were not checked.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAlso covers SW-1591 (duplicate, closed; SW-1598).\n\n7 Nov (docs/reviews/SW-2159-aoc-lemmas-to-std.md): take 2020 day 19's numberWithCount as the proof.\n\nAudit note (22 Nov): 22 Nov: partly done. List.NumberWith exists (List/SortLemmas.sw:1555) and List.lookup (Toolkit.sw:512); the link to List.count and lookup membership lemmas were not checked.\n\nTriage (D3799, 2026-11-29): Part done: left is the NumberWith-to-count link and the lookup bridge lemmas Size M. Evidence: List.NumberWith (List/SortLemmas.sw:1555) and List.lookup exist",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3055,12 +3088,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): 22 Nov: still true. No transpose first/last row lemmas found (List/Grid.sw has transpose); overlaps SW-2170 (last/reverse).\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): 22 Nov: still true. No transpose first/last row lemmas found (List/Grid.sw has transpose); overlaps SW-2170 (last/reverse).\n\nTriage (D3799, 2026-11-29): still true (last/reverse half overlaps SW-2170) Size S. Evidence: no transpose first/last-row lemmas in List/Grid.sw",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6289,12 +6324,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md (S2, S9). 45 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; no commit cites it. Bridge lemmas for List.maximum/minimum to Ord.max/min were not found.\n",
+      "body": "From docs/reviews/code-review-std.md (S2, S9). 45 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; no commit cites it. Bridge lemmas for List.maximum/minimum to Ord.max/min were not found.\n\nTriage (D3799, 2026-11-29): doc fixes plus bridge lemmas, still open Size S. Evidence: no bridge lemmas from List.maximum/minimum to Ord.max/min found",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6304,12 +6341,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md (S1). D2821 [rec: yes]. 75 min.\n\nAudit note (22 Nov): 22 Nov: still true. Array.map (Array/Array.sw:106) and Map.map (Map/Map.sw:131) take pure callbacks; only List.map has {e} (List/Toolkit.sw:31).\n",
+      "body": "From docs/reviews/code-review-std.md (S1). D2821 [rec: yes]. 75 min.\n\nAudit note (22 Nov): 22 Nov: still true. Array.map (Array/Array.sw:106) and Map.map (Map/Map.sw:131) take pure callbacks; only List.map has {e} (List/Toolkit.sw:31).\n\nTriage (D3799, 2026-11-29): still true Size L. Evidence: Array.map (Array/Array.sw:106) and Map.map (Map/Map.sw:131) take pure callbacks; only List has {e}",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6319,12 +6358,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md (S4). 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. List/SortLemmas.sw still holds 44 sum/count theorems; List/Count.sw exists but they were not moved.\n",
+      "body": "From docs/reviews/code-review-std.md (S4). 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. List/SortLemmas.sw still holds 44 sum/count theorems; List/Count.sw exists but they were not moved.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: List/SortLemmas.sw still holds sum/count theorems",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6334,12 +6375,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md. 60 min.\n\nAudit note (22 Nov): 22 Nov: a stub for missing family members; no commit cites it. Needs a fresh survey before a lane.\n",
+      "body": "From docs/reviews/code-review-std.md. 60 min.\n\nAudit note (22 Nov): 22 Nov: a stub for missing family members; no commit cites it. Needs a fresh survey before a lane.\n\nTriage (D3799, 2026-11-29): needs a fresh survey of missing family members before a lane Size M. Evidence: stub; no commit cites it",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6349,12 +6392,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n",
+      "body": "From docs/reviews/code-review-std.md. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Set.fromList is a foldLeft of inserts (Set/Set.sw:60).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Set/Set.sw:66 Set.fromList is still foldLeft of inserts",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6691,12 +6736,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/private-helpers.md. Ticket 1. D2890-D2892. 75 min.\n\nAudit note (22 Nov): 22 Nov: only the design note (private-helpers.md, 0f898a63f) is merged; no @[internal] attribute in the code yet. | 22 Nov: only docs/proposals/private-helpers.md (0f898a63f, SW-2008) is merged; no @[internal] attribute in crates/. Still the first implementation ticket.\n",
+      "body": "From docs/proposals/private-helpers.md. Ticket 1. D2890-D2892. 75 min.\n\nAudit note (22 Nov): 22 Nov: only the design note (private-helpers.md, 0f898a63f) is merged; no @[internal] attribute in the code yet. | 22 Nov: only docs/proposals/private-helpers.md (0f898a63f, SW-2008) is merged; no @[internal] attribute in crates/. Still the first implementation ticket.\n\nTriage (D3799, 2026-11-29): still the first implementation ticket Size M. Evidence: no @[internal] attribute in crates (only docs/proposals/private-helpers.md)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6706,12 +6753,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:cleanup",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/private-helpers.md. Ticket 2, after SW-2037. snap:hashes, hash_stability, bound_to_the_prelude. 60 min.\n\nAudit note (22 Nov): 22 Nov: still true, waits on SW-2037; no @[internal] marks in std.\n",
+      "body": "From docs/proposals/private-helpers.md. Ticket 2, after SW-2037. snap:hashes, hash_stability, bound_to_the_prelude. 60 min.\n\nAudit note (22 Nov): 22 Nov: still true, waits on SW-2037; no @[internal] marks in std.\n\nTriage (D3799, 2026-11-29): blocked on SW-2037 Size L. Evidence: no @[internal] marks in std; waits on SW-2037",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6721,12 +6771,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/private-helpers.md. Ticket 3, after SW-2038. 45-90 min.\n\nAudit note (22 Nov): 22 Nov: still true, waits on SW-2038.\n",
+      "body": "From docs/proposals/private-helpers.md. Ticket 3, after SW-2038. 45-90 min.\n\nAudit note (22 Nov): 22 Nov: still true, waits on SW-2038.\n\nTriage (D3799, 2026-11-29): blocked on SW-2038 Size L. Evidence: waits on SW-2038",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7692,12 +7745,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/enough-fuel.md. Stage 1, §-brief in the note. Absorbs SW-1476's enough-fuel half. snap:hashes, hash_stability. Guide and syntax.md per the language-feature rule. 60 min.\n\nAudit note (22 Nov): 22 Nov: still true. No Nat/Loop.sw, LoopStep or iterateCongOn in std. SW-2150 and SW-2149 (AoC onto the kit) wait on it.\n",
+      "body": "From docs/proposals/enough-fuel.md. Stage 1, §-brief in the note. Absorbs SW-1476's enough-fuel half. snap:hashes, hash_stability. Guide and syntax.md per the language-feature rule. 60 min.\n\nAudit note (22 Nov): 22 Nov: still true. No Nat/Loop.sw, LoopStep or iterateCongOn in std. SW-2150 and SW-2149 (AoC onto the kit) wait on it.\n\nTriage (D3799, 2026-11-29): still true; SW-2148/2149/2150/2175 wait on it Size M. Evidence: no Nat/Loop.sw, LoopStep, iterateCongOn in std",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7707,12 +7762,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:feature",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/enough-fuel.md. Stage 2, after SW-2147. 45 min.\n\n7 Nov (docs/proposals/std-naming.md): take arguments as (fuel) (step) (x).\n\nAudit note (22 Nov): 22 Nov: still true, waits on SW-2147; absorbs SW-1476.\n",
+      "body": "From docs/proposals/enough-fuel.md. Stage 2, after SW-2147. 45 min.\n\n7 Nov (docs/proposals/std-naming.md): take arguments as (fuel) (step) (x).\n\nAudit note (22 Nov): 22 Nov: still true, waits on SW-2147; absorbs SW-1476.\n\nTriage (D3799, 2026-11-29): blocked on SW-2147 Size M. Evidence: no Nat.iterateUntilStableWithin in std",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7887,12 +7945,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane L2; its brief paragraph is in the report. After SW-2169 (same file). Absorbs SW-1588's list part, SW-1468, part of SW-2003. 60 min.\n\nAudit note (22 Nov): 22 Nov: partly covered by SW-4218 (takeWhile and all-append lemmas moved to std, 1601e8f1c); overlaps SW-1468 and SW-1588. Re-survey which of the listed lemmas still live in AoC.\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane L2; its brief paragraph is in the report. After SW-2169 (same file). Absorbs SW-1588's list part, SW-1468, part of SW-2003. 60 min.\n\nAudit note (22 Nov): 22 Nov: partly covered by SW-4218 (takeWhile and all-append lemmas moved to std, 1601e8f1c); overlaps SW-1468 and SW-1588. Re-survey which of the listed lemmas still live in AoC.\n\nTriage (D3799, 2026-11-29): Part done: left is re-survey what remains; overlaps SW-1468 and SW-1588 Size M. Evidence: SW-4218 moved takeWhile and all-append lemmas; others not located",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7902,12 +7962,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane N2; its brief paragraph is in the report. 60 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; Nat/Digits.sw exists (digits lemmas); no commit cites SW-2172.\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane N2; its brief paragraph is in the report. 60 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; Nat/Digits.sw exists (digits lemmas); no commit cites SW-2172.\n\nTriage (D3799, 2026-11-29): needs a survey of which digits/bits lemmas remain in AoC Size M. Evidence: Nat/Digits.sw exists; no commit cites SW-2172",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7917,12 +7979,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane P; its brief paragraph is in the report. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.runsValueEq is not in std; runsAsValue is still in 8 AoC 2020 days.\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane P; its brief paragraph is in the report. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.runsValueEq is not in std; runsAsValue is still in 8 AoC 2020 days.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Parse.runsValueEq not in std (grep); runsAsValue still in AoC 2020 days",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7932,12 +7996,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane O; its brief paragraph is in the report. Absorbs or follows SW-2142; part of SW-2003. 60 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it.\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane O; its brief paragraph is in the report. Absorbs or follows SW-2142; part of SW-2003. 60 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it.\n\nTriage (D3799, 2026-11-29): still open Size M. Evidence: no commit cites it",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7947,12 +8013,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane F; its brief paragraph is in the report. After SW-2147 (loop kit) and SW-2170. Closes SW-1486. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. foldLeftRelate, iterateMod and iterateCycles are not in std. Absorbs SW-1486.\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane F; its brief paragraph is in the report. After SW-2147 (loop kit) and SW-2170. Closes SW-1486. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true. foldLeftRelate, iterateMod and iterateCycles are not in std. Absorbs SW-1486.\n\nTriage (D3799, 2026-11-29): blocked on SW-2147 (loop kit) Size M. Evidence: foldLeftRelate/iterateMod/iterateCycles absent from std",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7992,12 +8061,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md. D3130: only lemmas move now (orchestrator's call).\n\nAudit note (22 Nov): 22 Nov: still true. PrefixSums is still in Aoc.Common (and only AoC uses it); wait for a non-AoC user as filed.\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md. D3130: only lemmas move now (orchestrator's call).\n\nAudit note (22 Nov): 22 Nov: still true. PrefixSums is still in Aoc.Common (and only AoC uses it); wait for a non-AoC user as filed.\n\nTriage (D3799, 2026-11-29): waits for a non-AoC user, as filed Size S. Evidence: PrefixSums still in Aoc.Common, only AoC uses it",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8037,12 +8108,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/research/std-lemma-libraries.md, T3, after SW-2179. D3160 yes (orchestrator's call; within Matt's rich-std aim). 45 min.\n\n7 Nov: include docs/reviews/SW-2195-lemma-names.md's five §1.4 clarifications (zeroAdd/takeAppendDrop read left to right; compound names that are already a function's; one word for 'keeps a membership'; Eq before False/True; one Elim form).\n\nAudit note (22 Nov): 22 Nov: not rechecked; check docs/ for a std naming guide before starting.\n\nBacklog grooming 27 Nov 2026: Check docs/ for an existing naming guide first (docs/proposals/std-naming.md, docs/reviews/SW-2195-lemma-names.md exist); the ticket is a guide plus checklist. Fine to keep; add that std-naming.md is the input. Low priority wording.\n",
+      "body": "From docs/research/std-lemma-libraries.md, T3, after SW-2179. D3160 yes (orchestrator's call; within Matt's rich-std aim). 45 min.\n\n7 Nov: include docs/reviews/SW-2195-lemma-names.md's five §1.4 clarifications (zeroAdd/takeAppendDrop read left to right; compound names that are already a function's; one word for 'keeps a membership'; Eq before False/True; one Elim form).\n\nAudit note (22 Nov): 22 Nov: not rechecked; check docs/ for a std naming guide before starting.\n\nBacklog grooming 27 Nov 2026: Check docs/ for an existing naming guide first (docs/proposals/std-naming.md, docs/reviews/SW-2195-lemma-names.md exist); the ticket is a guide plus checklist. Fine to keep; add that std-naming.md is the input. Low priority wording.\n\nTriage (D3799, 2026-11-29): still open Size M. Evidence: no std naming guide doc found; docs/proposals/std-naming.md is the proposal",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8082,12 +8155,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/std-naming.md, lane N1; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. Before SW-2174. 45 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: still true. Result.getOrElse (core/Result.sw:11) and Option.getOrElse (core/ListOptionPair.sw:79) still have the old name; Option.getOr (Option/Option.sw:78) exists as a different function: check the clash before the rename.\n\nBacklog grooming 27 Nov 2026: Option.getOr exists (Option/Option.sw:78, a9df13a01 \"std: add Option.getOr with lemmas\") but Option.getOrElse (core/ListOptionPair.sw:79) and Result.getOrElse (core/Result.sw:11) remain, with 113 uses in aoc/src. Reword: \"N1's getOrElse -> getOr rename is half done: Option.getOr added; finish by renaming the core definitions and users, and Result.\"\n",
+      "body": "From docs/proposals/std-naming.md, lane N1; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. Before SW-2174. 45 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: still true. Result.getOrElse (core/Result.sw:11) and Option.getOrElse (core/ListOptionPair.sw:79) still have the old name; Option.getOr (Option/Option.sw:78) exists as a different function: check the clash before the rename.\n\nBacklog grooming 27 Nov 2026: Option.getOr exists (Option/Option.sw:78, a9df13a01 \"std: add Option.getOr with lemmas\") but Option.getOrElse (core/ListOptionPair.sw:79) and Result.getOrElse (core/Result.sw:11) remain, with 113 uses in aoc/src. Reword: \"N1's getOrElse -> getOr rename is half done: Option.getOr added; finish by renaming the core definitions and users, and Result.\"\n\nTriage (D3799, 2026-11-29): rename sweep not done Size M. Evidence: Option.getOrElse still used (Abort.sw:59, Result.sw:50)",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8097,12 +8172,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/std-naming.md, lane N2; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. 45 min.\n\nD3151 — Matt, 7 Nov 2026: \"Yeah, happy to go with maximum, minimum.\"\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\nD3152 — Matt, 7 Nov 2026: Map.min/max return the entry with the smallest/largest key, so Map.minimum would mislead; \"maybe something like map.entry with smallest key ... Or max entry by key ... Given that this probably isn't going to be used all that often, maybe it's better to be explicit and clear.\" Names (orchestrator's pick within that): Map.minEntryByKey, Map.maxEntryByKey, Map.popMinEntryByKey (and its lemmas). Set.min/max -> Set.minimum/maximum as D3151.\n\n7 Nov (docs/reviews/SW-2195-lemma-names.md): also the two Vec.ofList…ToList lemmas.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; Set.intersect is still the name (Set/Set.sw:80) and no Set.isDisjoint exists.\n",
+      "body": "From docs/proposals/std-naming.md, lane N2; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. 45 min.\n\nD3151 — Matt, 7 Nov 2026: \"Yeah, happy to go with maximum, minimum.\"\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\nD3152 — Matt, 7 Nov 2026: Map.min/max return the entry with the smallest/largest key, so Map.minimum would mislead; \"maybe something like map.entry with smallest key ... Or max entry by key ... Given that this probably isn't going to be used all that often, maybe it's better to be explicit and clear.\" Names (orchestrator's pick within that): Map.minEntryByKey, Map.maxEntryByKey, Map.popMinEntryByKey (and its lemmas). Set.min/max -> Set.minimum/maximum as D3151.\n\n7 Nov (docs/reviews/SW-2195-lemma-names.md): also the two Vec.ofList…ToList lemmas.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; Set.intersect is still the name (Set/Set.sw:80) and no Set.isDisjoint exists.\n\nTriage (D3799, 2026-11-29): rename sweep not done Size M. Evidence: Set.min (Set/Set.sw:100) and Set.intersect still named old; no Set.intersection/isDisjoint",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8112,12 +8189,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/std-naming.md, lane N3; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. 50 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\nAudit note (22 Nov): 22 Nov: still true. List.elem still exists (List/Toolkit.sw:305); Char.isSpaceOrTab and Nat.inRange do not exist yet.\n\nBacklog grooming 27 Nov 2026: Char.isAsciiDigit is in use (Parse/Chars.sw:30), so that part is done; List.elem still exists (List/Toolkit.sw:305). Remaining: Char.isSpaceOrTab, Nat.inRange, delete List.elem (check its users first). Unsure what else of N3 is done.\n",
+      "body": "From docs/proposals/std-naming.md, lane N3; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. 50 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\nAudit note (22 Nov): 22 Nov: still true. List.elem still exists (List/Toolkit.sw:305); Char.isSpaceOrTab and Nat.inRange do not exist yet.\n\nBacklog grooming 27 Nov 2026: Char.isAsciiDigit is in use (Parse/Chars.sw:30), so that part is done; List.elem still exists (List/Toolkit.sw:305). Remaining: Char.isSpaceOrTab, Nat.inRange, delete List.elem (check its users first). Unsure what else of N3 is done.\n\nTriage (D3799, 2026-11-29): Part done: left is Char.isSpaceOrTab, Nat.inRange and deleting List.elem Size M. Evidence: Char.isAsciiDigit exists (Text/Basics.sw:100) but List.elem still defined (List/Toolkit.sw:298); isSpaceOrTab/Nat.inRange not found",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8127,12 +8206,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/std-naming.md, lane N5; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. 45 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: still true. List.memMap is still the name (List/Membership.sw:35); no memMapIntro.\n",
+      "body": "From docs/proposals/std-naming.md, lane N5; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. 45 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: still true. List.memMap is still the name (List/Membership.sw:35); no memMapIntro.\n\nTriage (D3799, 2026-11-29): rename sweep not done Size M. Evidence: no commit; names unchanged",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8142,12 +8223,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/std-naming.md, lane S1; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. Run extract's bound_to_the_prelude tests. 60 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\nAudit note (22 Nov): 22 Nov: still true. Text.fold and Text.joinWith/List.joinWith (Text/Basics.sw:33, :203, :216) are still named so.\n",
+      "body": "From docs/proposals/std-naming.md, lane S1; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. Run extract's bound_to_the_prelude tests. 60 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\nAudit note (22 Nov): 22 Nov: still true. Text.fold and Text.joinWith/List.joinWith (Text/Basics.sw:33, :203, :216) are still named so.\n\nTriage (D3799, 2026-11-29): rename sweep not done Size M. Evidence: Text.fold (Text/Basics.sw:33) and Text.joinWith (Files.sw:55) still old names",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8157,12 +8240,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/proposals/std-naming.md, lane O1; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. Last of the renames; after SW-1392's design. 75 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\n7 Nov (docs/reviews/SW-2195-lemma-names.md): also take the memRangeFrom/memRangeBounds family (omega.rs:492-516) and the four sumRange…None lemmas.\n\nAudit note (22 Nov): 22 Nov: still true. List.rangeFrom (List/Toolkit.sw:266) and Nat.firstFrom (List/Sort.sw:34) not renamed.\n",
+      "body": "From docs/proposals/std-naming.md, lane O1; brief in the note. Sweep crates/**/*.rs too (embedded source). Update the guide and docs/syntax.md where a renamed function appears. Last of the renames; after SW-1392's design. 75 min.\n\n7 Nov: before merging, run docs/proposals/std-lemma-references.md §5's check (grep with and without Std., rename f with its fCong family, the four registry/congruence/pin/prelude tests). If a renamed name is one the compiler uses, wait for SW-2197-SW-2199 or flag it.\n\n7 Nov (docs/reviews/SW-2195-lemma-names.md): also take the memRangeFrom/memRangeBounds family (omega.rs:492-516) and the four sumRange…None lemmas.\n\nAudit note (22 Nov): 22 Nov: still true. List.rangeFrom (List/Toolkit.sw:266) and Nat.firstFrom (List/Sort.sw:34) not renamed.\n\nTriage (D3799, 2026-11-29): ~380-site sweep not done Size L. Evidence: List.rangeFrom still takes count first (Nat/Divides.sw:113 rangeFrom n 1)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8241,12 +8326,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L1; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. First. Renames only, no statement or tactic change, so Sonnet. 45 min.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: still true. Nat.modLess (Nat/Bits.sw:17) and Nat.modLt (core/Division.sw:37) both exist, so the merge is not done.\n",
+      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L1; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. First. Renames only, no statement or tactic change, so Sonnet. 45 min.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: still true. Nat.modLess (Nat/Bits.sw:17) and Nat.modLt (core/Division.sw:37) both exist, so the merge is not done.\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Nat.modLess used in Nat/Bits.sw:17 beside Nat.modLt; List.memOfAll still core/ListOptionPair.sw:129",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8256,12 +8343,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L2; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2202. 45 min.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; Nat.lessTrans still exists (core/Division.sw:61), so the less -> lt renames are not done.\n",
+      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L2; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2202. 45 min.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): include docs/proving-guide.md in the docs to update.\n\nAudit note (22 Nov): 22 Nov: not rechecked in detail; Nat.lessTrans still exists (core/Division.sw:61), so the less -> lt renames are not done.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Nat.lessTrans etc. still exist (core/Division.sw:4)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8271,12 +8360,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L3; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2203. 40 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it.\n",
+      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L3; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2203. 40 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it.\n\nTriage (D3799, 2026-11-29): still open (not rechecked) Size M. Evidence: no commit cites it",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8286,12 +8377,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L4; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2191 and SW-2192. 50 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it. SW-4218 (1601e8f1c) renamed/moved some List lemmas, so recheck the name list.\n",
+      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L4; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2191 and SW-2192. 50 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it. SW-4218 (1601e8f1c) renamed/moved some List lemmas, so recheck the name list.\n\nTriage (D3799, 2026-11-29): recheck the name list first Size M. Evidence: SW-4218 renamed some List lemmas",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8301,12 +8394,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "naming"
+        "naming",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L5; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2188 and SW-2189. 40 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it.\n",
+      "body": "From docs/reviews/SW-2195-lemma-names.md, lane L5; brief in the review. Follow docs/proposals/std-lemma-references.md §5's check. After SW-2188 and SW-2189. 40 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it.\n\nTriage (D3799, 2026-11-29): still open Size M. Evidence: no commit cites it",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8316,12 +8411,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2195-lemma-names.md. Changes statements. 60 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; memMapElim still exists (List/Index.sw:485).\n",
+      "body": "From docs/reviews/SW-2195-lemma-names.md. Changes statements. 60 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; memMapElim still exists (List/Index.sw:485).\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: List/Index.sw:485 memMapElim still ∃ form",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8470,12 +8567,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "impact:medium"
       ],
       "epic": "floats",
-      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L6. 90 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it; Float theory was reworked since (SW-4600, SW-4606) but monotonicity of + and - is a separate theorem.\n",
+      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L6. 90 min.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no commit cites it; Float theory was reworked since (SW-4600, SW-4606) but monotonicity of + and - is a separate theorem.\n\nTriage (D3799, 2026-11-29): + and - monotone, then the journal theorem Size L. Evidence: no add/sub monotone theorem found in Float/Theory.sw (mulMonotone exists at :5465)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8485,12 +8584,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2219-trip-journal.md. 30 min.\n\nAudit note (22 Nov): 22 Nov: still true. No Bool.ifSelf in std; List.All now exists (core/ListOptionPair.sw:103) and SW-3103 covers its decision.\n",
+      "body": "From docs/reviews/SW-2219-trip-journal.md. 30 min.\n\nAudit note (22 Nov): 22 Nov: still true. No Bool.ifSelf in std; List.All now exists (core/ListOptionPair.sw:103) and SW-3103 covers its decision.\n\nTriage (D3799, 2026-11-29): Part done: left is Bool.ifSelf; the List.All decision is SW-3103 Size S. Evidence: no Bool.ifSelf; core/ListOptionPair.sw:103 List.All exists",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9141,12 +9242,14 @@
       "agent": "Opus",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From docs/reviews/SW-2369-dijkstra-disk.md. Est. 15-20% on dijkstra on top of the improvement test. Design first (API, proofs). 90 min.\n\nAudit note (22 Nov): 22 Nov: still true. No Std.Heap in std.\n",
+      "body": "From docs/reviews/SW-2369-dijkstra-disk.md. Est. 15-20% on dijkstra on top of the improvement test. Design first (API, proofs). 90 min.\n\nAudit note (22 Nov): 22 Nov: still true. No Std.Heap in std.\n\nTriage (D3799, 2026-11-29): design first Size L. Evidence: no Std.Heap in std",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9204,12 +9307,14 @@
       "where": "",
       "labels": [
         "perf",
-        "std"
+        "std",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-2397. 30 min.\n\nAudit note (22 Nov): 22 Nov: still true. Fin.all (Fin/Fin.sw:59) still concatMaps over the previous level.\n",
+      "body": "From SW-2397. 30 min.\n\nAudit note (22 Nov): 22 Nov: still true. Fin.all (Fin/Fin.sw:59) still concatMaps over the previous level.\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Fin/Fin.sw:59 Fin.all still builds by concatMap over the previous level",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10719,11 +10824,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: still true: about 67 `Set.contains … = True` statements remain in std and aoc (grep on 22 Nov).\n",
+      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: still true: about 67 `Set.contains … = True` statements remain in std and aoc (grep on 22 Nov).\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: 66 `Set.contains … = True` statements remain in std and aoc (grep)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10732,11 +10840,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Nat.leq appears 417 times in crates/elab/src/std (grep on 22 Nov); the 113 count was from 10 Nov, not re-counted for the pattern named.\n",
+      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Nat.leq appears 417 times in crates/elab/src/std (grep on 22 Nov); the 113 count was from 10 Nov, not re-counted for the pattern named.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Nat.leq still appears across std (417 on 22 Nov)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11128,11 +11239,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: still true. guardHolds is still defined in AoC (aoc/src/Aoc/Year2025/Day02/Proofs/Part2.sw) not std.\n\nBacklog grooming 27 Nov 2026: guardHolds is at aoc/src/Aoc/Year2025/Day02/Proofs/Part2.sw:49 (card has no path, fine); one use at :62. Note its statement is generic over [p: Prop] so moving to std is cheap. Fine as is; listing only to note it has a single user (could close as not worth a std name until a second user).\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: still true. guardHolds is still defined in AoC (aoc/src/Aoc/Year2025/Day02/Proofs/Part2.sw) not std.\n\nBacklog grooming 27 Nov 2026: guardHolds is at aoc/src/Aoc/Year2025/Day02/Proofs/Part2.sw:49 (card has no path, fine); one use at :62. Note its statement is generic over [p: Prop] so moving to std is cheap. Fine as is; listing only to note it has a single user (could close as not worth a std name until a second user).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: guardHolds still in aoc/…Year2025/Day02/Proofs/Part2.sw",
       "created": "2026-11-11",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11914,11 +12028,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: partly done. List.flatMapAppend exists (List/Membership.sw:137) and uncurry exists (core/Helpers.sw:21); no foldRightLength/foldRightMap/unzipZip/curry found.\n\nBacklog grooming 27 Nov 2026: List.flatMapAppend exists (List/Membership.sw:137). Remove it from the title; remaining foldRightLength, foldRightMap, unzipZip/zipUnzip, curry (+uncurryCurry/curryUncurry): grep finds none.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: partly done. List.flatMapAppend exists (List/Membership.sw:137) and uncurry exists (core/Helpers.sw:21); no foldRightLength/foldRightMap/unzipZip/curry found.\n\nBacklog grooming 27 Nov 2026: List.flatMapAppend exists (List/Membership.sw:137). Remove it from the title; remaining foldRightLength, foldRightMap, unzipZip/zipUnzip, curry (+uncurryCurry/curryUncurry): grep finds none.\n\nTriage (D3799, 2026-11-29): Part done: left is foldRightLength, foldRightMap, unzipZip/zipUnzip, curry Size M. Evidence: List.flatMapAppend exists (List/Membership.sw:137); no curry, foldRightLength, foldRightMap, unzipZip",
       "created": "2026-11-11",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11989,11 +12106,15 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n",
+      "body": "\n\nAudit note (22 Nov): User-visible lemma name, Matt's call (as the ticket says); Decidable.toBoolOfNot still exists. | 22 Nov: still true. Decidable.toBoolOfNot still exists (core/Decidable.sw). A rename: user-visible, Matt's call (SW-2831 review).\n\nTriage (D3799, 2026-11-29): user-visible lemma name: the ticket says it is Matt's call Size S. Evidence: core/Decidable.sw:38 toBoolOfNot still exists",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12619,11 +12740,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Part done: left is picking one membership spelling and deprecating the rest Size M. Evidence: List.isDistinctIff exists (List/Distinct.sw:328), noRepeats gone; List.elem (Toolkit.sw:298) still there",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12979,11 +13103,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Part done: left is the Float.negFrom/Nat.equalSound sites with the pins update Size M. Evidence: SW-3102 (5bc04952f) converted Omega/Sound.sw; Nat.equalSound still used in Float/Theory.sw:252",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13280,11 +13407,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Part done: left is making List.all read as List.All and dropping the helpers (unchecked) Size M. Evidence: core/ListOptionPair.sw:103 List.All exists; whether List.all reads as it not checked",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13324,11 +13454,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "state:needs-decision",
+        "impact:medium"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): design note: Set membership proposition Size M. Evidence: Set.contains still Bool-based; Opus design ticket",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13927,11 +14061,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still true (not re-measured) Size M. Evidence: no consolidated handler lemma seen in Parse/",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13956,11 +14093,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: Parse.token (Parse/Chars.sw:80) still not renamed; a user-visible rename, Matt's call.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: Parse.token (Parse/Chars.sw:80) still not renamed; a user-visible rename, Matt's call.\n\nTriage (D3799, 2026-11-29): rename to Parse.padded: user-visible, Matt's call per the 22 Nov note Size S. Evidence: Parse/Chars.sw:79 Parse.token not renamed",
       "created": "2026-11-14",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14157,11 +14298,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size S. Evidence: measurement ticket; no commit",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14228,11 +14372,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "Found in SW-3282. Expected: 1 h (Sonnet).\n\nFound in SW-3282. Stopped (Sonnet, 5 min): std has no private marker ('There is no private', guide 06), so a helper would be a public std name (Parse.charLiteral?), Matt's call. Low value; parked until there's a reason to bring it, or a private marker.",
+      "body": "Found in SW-3282. Expected: 1 h (Sonnet).\n\nFound in SW-3282. Stopped (Sonnet, 5 min): std has no private marker ('There is no private', guide 06), so a helper would be a public std name (Parse.charLiteral?), Matt's call. Low value; parked until there's a reason to bring it, or a private marker.\n\nTriage (D3799, 2026-11-29): wait for a private marker (SW-2037) or Matt's naming Size S. Evidence: no private marker; helper would be public",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14419,11 +14567,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size S. Evidence: no write-then-read law in Files (grep); only a filing commit names it",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14490,11 +14641,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Toy formatter deleted (card note says so). Remaining toy-independent items: List.intersperse (not in std: grep finds none), the type-name/constructor-name clash, a foldLeft tuple accumulator annotation, `stitchwort fmt` moving a record literal with text blocks below `:=`. Re-derive repros from tools/fmt or an example; or split intersperse into its own small std card.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Toy formatter deleted (card note says so). Remaining toy-independent items: List.intersperse (not in std: grep finds none), the type-name/constructor-name clash, a foldLeft tuple accumulator annotation, `stitchwort fmt` moving a record literal with text blocks below `:=`. Re-derive repros from tools/fmt or an example; or split intersperse into its own small std card.\n\nTriage (D3799, 2026-11-29): re-derive each repro from tools/fmt before work Size M. Evidence: toy formatter deleted (SW-4607)",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14637,11 +14791,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size M. Evidence: grep editDistance in std: none; only the filing commit names SW-3380",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14698,11 +14855,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size M. Evidence: no commit cites it",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14753,11 +14913,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size L. Evidence: no commit cites it",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14797,11 +14960,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Source (toy stage D) deleted; keep Disk read-after-write (Map.getInsert) and constructor injectivity as std items, drop toy-specific parts. Re-derive from tools/fmt.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Source (toy stage D) deleted; keep Disk read-after-write (Map.getInsert) and constructor injectivity as std items, drop toy-specific parts. Re-derive from tools/fmt.\n\nTriage (D3799, 2026-11-29): re-derive from tools/fmt; several items Size M. Evidence: toy formatter deleted; getInsert exists (Map)",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14823,11 +14989,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Cites the toy's walkLevels/expand, which are gone (SW-4607). Std Files has no walk. Reword: \"Files.walk designed from scratch (or from the real CLI's need)\".\n",
+      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Cites the toy's walkLevels/expand, which are gone (SW-4607). Std Files has no walk. Reword: \"Files.walk designed from scratch (or from the real CLI's need)\".\n\nTriage (D3799, 2026-11-29): still open Size M. Evidence: grep Files.walk in std: none; only the filing commit names SW-3415",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14875,12 +15044,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From the triage of SW-965 (SW-2015). Most of aoc/src/Aoc/Year2021/Day11/.../Cascade.sw is generic: iterate a step until nothing changes, with the fuel-free statement and the lemmas. Move the generic part into std with its spec, and point day 11 at it. Check what SW-2175 (folds and Nat.iterate) already adds, so the two don't overlap.\n\nBacklog grooming 27 Nov 2026: SW-3423 (least-fixed-point from 2021 day 11's Cascade.sw) overlaps SW-2147/2148/2149 (loop kit, iterateUntilStableWithin) and SW-2175. Keep as the std half of 2149 but add \"after SW-2148; do not duplicate Nat.iterateUntilStableWithin\". Unsure it is a strict duplicate.\n",
+      "body": "From the triage of SW-965 (SW-2015). Most of aoc/src/Aoc/Year2021/Day11/.../Cascade.sw is generic: iterate a step until nothing changes, with the fuel-free statement and the lemmas. Move the generic part into std with its spec, and point day 11 at it. Check what SW-2175 (folds and Nat.iterate) already adds, so the two don't overlap.\n\nBacklog grooming 27 Nov 2026: SW-3423 (least-fixed-point from 2021 day 11's Cascade.sw) overlaps SW-2147/2148/2149 (loop kit, iterateUntilStableWithin) and SW-2175. Keep as the std half of 2149 but add \"after SW-2148; do not duplicate Nat.iterateUntilStableWithin\". Unsure it is a strict duplicate.\n\nTriage (D3799, 2026-11-29): after SW-2147/2175 Size M. Evidence: no least-fixed-point toolkit in std",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14957,12 +15128,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "std-library",
-      "body": "From the triage (SW-2015). Check each against std first (some may exist under another name, as Nat.divMonoLeft does): findIndexedNone, medianLe-style lemmas (at most k below index k of a sorted list; the odd-count median is unique), Graph.distancesReach, Map keys length, permutation reindexing, countAtMostLength, getOrMem, countSplit, traverseMap, mapSndWithIndex, withoutMem. Add what is missing with proofs.",
+      "body": "From the triage (SW-2015). Check each against std first (some may exist under another name, as Nat.divMonoLeft does): findIndexedNone, medianLe-style lemmas (at most k below index k of a sorted list; the odd-count median is unique), Graph.distancesReach, Map keys length, permutation reindexing, countAtMostLength, getOrMem, countSplit, traverseMap, mapSndWithIndex, withoutMem. Add what is missing with proofs.\n\nTriage (D3799, 2026-11-29): Part done: left is the remaining gaps Size M. Evidence: Map.lengthKeys exists (Map/Map.sw:574); distancesReach, median lemmas, findIndexedNone not found",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15085,11 +15258,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.",
+      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nTriage (D3799, 2026-11-29): Part done: left is check which of the two lemmas still missing Size S. Evidence: Text/Slice.sw has slice and sliceAppend; concat lemma and isAsciiDigit vs letter not checked",
       "created": "2026-11-15",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15247,11 +15423,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: \"toyfmt uses them\" is moot: the toy is deleted (SW-4607, D3715). The 17 std facts and List.Sorted listed in docs/proposals/after-the-toy-proof.md section 3.2 are still wanted only if tools/fmt or something else uses them; no Sorted lemma family in std. Reword to \"move them if tools/fmt proofs use them\", or close-obsolete if not. Unsure.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: \"toyfmt uses them\" is moot: the toy is deleted (SW-4607, D3715). The 17 std facts and List.Sorted listed in docs/proposals/after-the-toy-proof.md section 3.2 are still wanted only if tools/fmt or something else uses them; no Sorted lemma family in std. Reword to \"move them if tools/fmt proofs use them\", or close-obsolete if not. Unsure.\n\nTriage (D3799, 2026-11-29): Part done: left is check which of the 17 facts are still unmoved Size M. Evidence: List.Sorted exists (List/Toolkit.sw:135); toyfmt deleted",
       "created": "2026-11-16",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16394,11 +16573,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nThe E-TERMINATION part is fixed by SW-3738 (Dump.sw's two lambdas are gone). Left open: std gets toyfmt's innerOptional beside the readsAt helpers.\n\n\nAudit note (22 Nov): 22 Nov: the E-TERMINATION part was fixed by SW-3738 (commit 833d0658c); only the std innerOptional part is left. Earlier title, kept for its detail: [Sonnet] From Toy++ T2a: E-TERMINATION refuses a bare function argument (parameters.flatMap Parameter.allComments, .map Named.dump) once a same-named method elsewhere is recursive, where a lambda works; and std gets toyfmt's innerOptional (what optional p reads) beside the readsAt helpers\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026 (unsure): Only the std `innerOptional` part is left; no `innerOptional` in std (grep). Could be renamed to the one-line remaining task. Left alone.\n",
+      "body": "\n\nThe E-TERMINATION part is fixed by SW-3738 (Dump.sw's two lambdas are gone). Left open: std gets toyfmt's innerOptional beside the readsAt helpers.\n\n\nAudit note (22 Nov): 22 Nov: the E-TERMINATION part was fixed by SW-3738 (commit 833d0658c); only the std innerOptional part is left. Earlier title, kept for its detail: [Sonnet] From Toy++ T2a: E-TERMINATION refuses a bare function argument (parameters.flatMap Parameter.allComments, .map Named.dump) once a same-named method elsewhere is recursive, where a lambda works; and std gets toyfmt's innerOptional (what optional p reads) beside the readsAt helpers\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026 (unsure): Only the std `innerOptional` part is left; no `innerOptional` in std (grep). Could be renamed to the one-line remaining task. Left alone.\n\nTriage (D3799, 2026-11-29): Part done: left is std innerOptional beside readsAt helpers Size S. Evidence: innerOptional not in std (grep)",
       "created": "2026-11-16",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17073,11 +17255,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "floats",
-      "body": "D3675 (Matt, 17 Nov 2026): 'Yes, I think that makes it simple, right? If we implement our own definitions for these functions rather than the browser's unspecified implementations.' std's exp/log/cos etc. are Stitchwort definitions, same bits everywhere; never Math.*.\n\nMatt, 17 Nov 2026: the JVM is a realistic future export target. Own definitions (D3675) need only exact IEEE operations (+ - * / sqrt, floor/ceil, bit casts), which Java has exactly since JEP 306 (Java 17, strict everywhere), and Java has Math.fma, which makes a correctly rounded exp cheaper there. If cheap, add a JVM column to the measurement.\n\nAudit note (22 Nov): Audit 22 Nov: D3675 was decided on 19 Nov (work log), so it no longer blocks; Float.sqrt landed in SW-3788.\n",
+      "body": "D3675 (Matt, 17 Nov 2026): 'Yes, I think that makes it simple, right? If we implement our own definitions for these functions rather than the browser's unspecified implementations.' std's exp/log/cos etc. are Stitchwort definitions, same bits everywhere; never Math.*.\n\nMatt, 17 Nov 2026: the JVM is a realistic future export target. Own definitions (D3675) need only exact IEEE operations (+ - * / sqrt, floor/ceil, bit casts), which Java has exactly since JEP 306 (Java 17, strict everywhere), and Java has Math.fma, which makes a correctly rounded exp cheaper there. If cheap, add a JVM column to the measurement.\n\nAudit note (22 Nov): Audit 22 Nov: D3675 was decided on 19 Nov (work log), so it no longer blocks; Float.sqrt landed in SW-3788.\n\nTriage (D3799, 2026-11-29): still open (stage 0 measurement) Size L. Evidence: docs/proposals/float-transcendentals.md exists; no exp/log in std yet (not rechecked)",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17086,11 +17271,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still true Size S. Evidence: float.md:976 still says engines differing is [unverified]; float-transcendentals.md §1.2 verifies it",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17099,11 +17287,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Float.min and Float.max (JS Math.min/max semantics) landed in SW-3843, commit d4c603517 (Float.sw:753-757); only the named transitivity lemmas remain (Float.sw has ieeeLeTrans etc. for the IEEE comparisons, none named leTrans).\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Float.min and Float.max (JS Math.min/max semantics) landed in SW-3843, commit d4c603517 (Float.sw:753-757); only the named transitivity lemmas remain (Float.sw has ieeeLeTrans etc. for the IEEE comparisons, none named leTrans).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Float.sw has ieeeLeTrans; no Float.leTrans/leLtTrans",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17184,11 +17375,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
       "epic": "floats",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: 'mul monotone for finite operands' is done: Float.mulMonotone / mulMonotoneLeft in Theory.sw:5433-5465, commit d4c603517 (SW-3843). The toInt/ofInt theorem has no theorem in Theory.sw yet.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: 'mul monotone for finite operands' is done: Float.mulMonotone / mulMonotoneLeft in Theory.sw:5433-5465, commit d4c603517 (SW-3843). The toInt/ofInt theorem has no theorem in Theory.sw yet.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: no toInt/ofInt theorem in Float/Theory.sw",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17197,11 +17391,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size M. Evidence: no commit cites it",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17223,11 +17420,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: Float.ofIntMonotone's hypothesis is still `Int.leq i j = True` (Theory.sw:2692), not i ≤ j.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: Float.ofIntMonotone's hypothesis is still `Int.leq i j = True` (Theory.sw:2692), not i ≤ j.\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Float/Theory.sw:2692 ofIntMonotone still takes Int.leq i j = True; only ofNatExact (:2830) exists",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17265,11 +17465,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3800 closed as a duplicate of this card: Same work as SW-3810 (which says \"and ofNat n, SW-3800\"): an example of what a Float goal prints, kept folded, plus the docs line. Keep SW-3810, close 3800 into it. Either way the doc reference is stale: `docs/syntax.md:2777` is now the `cases` section; the Float text is in the `#### Float` section (about lines 2912-2940, \"Arithmetic\" bullet near 2932).\n\nBacklog grooming 27 Nov 2026: Replace \"widen docs/syntax.md:2777\" with \"widen the Arithmetic bullet of the Float section of docs/syntax.md (about line 2932)\". Absorbs SW-3800 (ofNat n / ofInt i goals unfolding into Float.Model, SW-3796 F4).\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3800 closed as a duplicate of this card: Same work as SW-3810 (which says \"and ofNat n, SW-3800\"): an example of what a Float goal prints, kept folded, plus the docs line. Keep SW-3810, close 3800 into it. Either way the doc reference is stale: `docs/syntax.md:2777` is now the `cases` section; the Float text is in the `#### Float` section (about lines 2912-2940, \"Arithmetic\" bullet near 2932).\n\nBacklog grooming 27 Nov 2026: Replace \"widen docs/syntax.md:2777\" with \"widen the Arithmetic bullet of the Float section of docs/syntax.md (about line 2932)\". Absorbs SW-3800 (ofNat n / ofInt i goals unfolding into Float.Model, SW-3796 F4).\n\nTriage (D3799, 2026-11-29): still open Size S. Evidence: SW-3800 duplicate already folded in",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17278,11 +17481,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: Float.ofNatFinite's hypothesis is still n ≤ 9007199254740992 (Theory.sw:2969).\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: Float.ofNatFinite's hypothesis is still n ≤ 9007199254740992 (Theory.sw:2969).\n\nTriage (D3799, 2026-11-29): still true Size S. Evidence: Float/Theory.sw:2969 ofNatFinite hypothesis still n ≤ 2^53",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17291,11 +17497,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "floats",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): suspected stale rule: a Float may no longer always be a plain number in plain mode; check Size S. Evidence: crates/core/src/reference.rs:219 compact_or_lazy unchanged",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17333,11 +17544,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still true Size S. Evidence: no toHex in std (grep)",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17462,11 +17676,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Part done: left is the remaining inline copies Size S. Evidence: Float/Theory.sw:5244 Float.Theory.addBitsOf exists and is used at 5275-5404, 6583, 6935; but addWhole (:4337) and leDouble (:5049) still write the units sum inline",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17501,11 +17718,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size S. Evidence: docs/repros/sw-2236/g4.sw still present and equality-in-the-round.md:192 still has the G4 row",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17574,11 +17794,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still true Size S. Evidence: Float/Theory.sw:4228 floorDivRange and :4283 absBelowUnits still separate",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17647,11 +17870,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Float.addComm already exists (Theory.sw:2389, stage 2, commit 2550c6df4) and Float.mulMonotone exists (Theory.sw:5465, d4c603517); Theory.sw:6064 has mulCommFinite only.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Float.addComm already exists (Theory.sw:2389, stage 2, commit 2550c6df4) and Float.mulMonotone exists (Theory.sw:5465, d4c603517); Theory.sw:6064 has mulCommFinite only.\n\nTriage (D3799, 2026-11-29): still true Size M. Evidence: Float/Theory.sw:6064 mulCommFinite only; no general mulComm",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17934,11 +18160,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "floats",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still true Size M. Evidence: divNear (Float/Theory.sw:6449) still has its sign hypothesis; no 0.0 / d lemma found",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18093,11 +18322,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "Also (SW-3966): allReverseOnto (List), trimEndTwice and dropSpacesStart (Text), appendConsNotEmpty, emptyOf, optionNone, a concat-over-reverseOnto lemma (leafTextsReverseOnto).\n\nAlso (SW-3967): Parse.readsInPeeked, readsAtBumpThen, Parse.Reads0 with reads0Mark/Then/If; Bool.andFalse-style lemmas.\n\nAlso (SW-3970): concatChars/piecesTextIsConcat to Text; Bool List.all over append/cons/map (allSplitBool etc.); Option.map inversion; Text.startsWith gives its prefix chars.\n\nAlso (SW-3968): Parse.runGives; readsAtAfter0, readsAtBumpAfter and Left variants.\n\nAlso (SW-3969): Parse.readsAtMark; andFalseRight into Std.Bool.\n\nAlso (SW-4000): Parse.givesExpectAny, Parse.givesGap (an error gives anything); a generic bind-then-peek walk lemma.\n\nAlso (SW-3971): snocNotNil (xs ++ [y] ≠ []); PassesSeq/spacedSeq/fillSeq/splitSeq over a generic follows next to Std.Doc's Joins.\n\nAlso (SW-4004): runsLookEnd, runsBindEnd, runsSame, runsLook into Std.Parse (Runs.sw); a bind-associativity lemma under Runs.\n\nAlso (SW-4012): andFalseMiddle; Parse.runsRecursiveWith over RunsFrom with offsets; ChainReads/LinkReads as a std pattern for a relation following a parser.\n\nAlso (SW-4013): andRightFalse, andBoth, notTrueFalse, orTrueRight (Bool).\n\nAlso (SW-4010): a List.takeWhile all-pass lemma (takeWhileAll); Char DecEq helpers (charNe).\n\nAlso (SW-4016): one commentNotLayout in Std.Doc.Proofs (commentLayout duplicates Fmt.SpellProofs.commentNotLayout).\n\nAlso (SW-4019): readsNever for any Parse.Invariant; readsAfter0 generalised; SameOrOut/sameOrOutThen as a kept-or-replaced ReadsIn spec.\n\nAlso (SW-4022): a Bool List.allAppend (allAppendB), allReverseOnto, andSwap.\n\nAlso (SW-4030): joinedWithIs (Doc.joinedWith as concatMap) into Std.Doc; chainedSplit generic list lemma.\n\nAlso (SW-4020): Parse readsAtMark, readsAtLoopFirst, readsAtLeft (generic over Parse).\n\nAlso (SW-4021): List concatAppend (check std first), List.allPrefix/allSuffix for Bool all.\n\nAlso (SW-4023): Parse located-lexeme lemmas atThen/atMarkThen/atManyFrom/atMany/atManyFromOr/EachAt/manyKeeps, Yields/yieldsThen; List.allConcat; List.takeWhileCons; Bool.notFalse, andFalseRight.\n\nAlso (SW-4034): startsWith \"--\" to toList prefix lemma.\n\nAlso (SW-4024): InStep/Lexes family (reading in step with the source: offsets tied to input; bind, mark, many, recursiveWith); readsAtThenMoved/readsAtMark/readsAtNextAny/readsAtSkip/readsAtLocated; takeOwnLength, allOfConcat.\n\nAlso (SW-4039): reverseConsAppend; List.concatAppend (again; SW-4021 too).\n\nAlso (SW-4024): Parse.readsAtThen with the stop offset (readsAtThenMoved/atThen); RoundOk, atManyFromOr.\n\nAlso (SW-4045): Bool List allAppend/allReverse; Std.Doc keys allKeysAppend/Take/Drop, filterKeys, keysConcat; Text withoutNewline/dashed (containsChars/startsWithChars to characters).\n\nAlso (SW-4038): Bool List.allReverse (std has only the Prop form; three local copies now); Laid.lay fold lemmas (allKinded, codeTexts, foldTexts, foldKinded) next to Laid.\n\nAlso (SW-4049): Doc.tell facts tellAllAppend, concatTell, filterTell, tellingAssoc, tellingQuietLeft/Right into Std.Doc.Told.\n\nAlso (SW-4043): appendCancel (a ++ b = c ++ d, equal lengths of a and c give a = c and b = d), consCong; splitTokens/codeLengthTokens into SettleSplitProofs.\n\nAlso (SW-4040): Nat nonZeroAdd/nonZeroAddLeft; Char.utf8 length non-zero (utf8Positive, textBytes); Bool orTrue/orSwap; reverseOntoFilled; a generic fold-with-state-under-append lemma (Scan.run/runAppend).\n\nAlso (SW-4050): Is/IsAll/IsEach and mergeRefines into Std.Doc.Proofs; homedSuffix, codedSnoc, reverseAppend splits.\n\nAlso (SW-4061): trimReturnsSame/startsHead/reverseOntoFilled; homedBackAppend, arrowsJoin, arrowsConcat into SettleSplitProofs.\n\nAlso (SW-4051): refinesReads with Refines/EntryRefines into Std.Doc.Proofs.\n\nAlso (SW-4031): orTrueRight, andRightFalse, andFalseRight.\n\nAlso (SW-4041): exprCalmCommaFree and its list lemmas belong beside calmWithin in PassProofs.\n\nAudit note (22 Nov): 22 Nov: Parse.runsManyFrom and runsFromOptionalOf exist in std (Parse/Runs.sw:1097, :3605); check which of the listed lemmas remain (runsItemsFrom, runsFromThenLocated, allJoin, utf8 lemmas not found).\n",
+      "body": "Also (SW-3966): allReverseOnto (List), trimEndTwice and dropSpacesStart (Text), appendConsNotEmpty, emptyOf, optionNone, a concat-over-reverseOnto lemma (leafTextsReverseOnto).\n\nAlso (SW-3967): Parse.readsInPeeked, readsAtBumpThen, Parse.Reads0 with reads0Mark/Then/If; Bool.andFalse-style lemmas.\n\nAlso (SW-3970): concatChars/piecesTextIsConcat to Text; Bool List.all over append/cons/map (allSplitBool etc.); Option.map inversion; Text.startsWith gives its prefix chars.\n\nAlso (SW-3968): Parse.runGives; readsAtAfter0, readsAtBumpAfter and Left variants.\n\nAlso (SW-3969): Parse.readsAtMark; andFalseRight into Std.Bool.\n\nAlso (SW-4000): Parse.givesExpectAny, Parse.givesGap (an error gives anything); a generic bind-then-peek walk lemma.\n\nAlso (SW-3971): snocNotNil (xs ++ [y] ≠ []); PassesSeq/spacedSeq/fillSeq/splitSeq over a generic follows next to Std.Doc's Joins.\n\nAlso (SW-4004): runsLookEnd, runsBindEnd, runsSame, runsLook into Std.Parse (Runs.sw); a bind-associativity lemma under Runs.\n\nAlso (SW-4012): andFalseMiddle; Parse.runsRecursiveWith over RunsFrom with offsets; ChainReads/LinkReads as a std pattern for a relation following a parser.\n\nAlso (SW-4013): andRightFalse, andBoth, notTrueFalse, orTrueRight (Bool).\n\nAlso (SW-4010): a List.takeWhile all-pass lemma (takeWhileAll); Char DecEq helpers (charNe).\n\nAlso (SW-4016): one commentNotLayout in Std.Doc.Proofs (commentLayout duplicates Fmt.SpellProofs.commentNotLayout).\n\nAlso (SW-4019): readsNever for any Parse.Invariant; readsAfter0 generalised; SameOrOut/sameOrOutThen as a kept-or-replaced ReadsIn spec.\n\nAlso (SW-4022): a Bool List.allAppend (allAppendB), allReverseOnto, andSwap.\n\nAlso (SW-4030): joinedWithIs (Doc.joinedWith as concatMap) into Std.Doc; chainedSplit generic list lemma.\n\nAlso (SW-4020): Parse readsAtMark, readsAtLoopFirst, readsAtLeft (generic over Parse).\n\nAlso (SW-4021): List concatAppend (check std first), List.allPrefix/allSuffix for Bool all.\n\nAlso (SW-4023): Parse located-lexeme lemmas atThen/atMarkThen/atManyFrom/atMany/atManyFromOr/EachAt/manyKeeps, Yields/yieldsThen; List.allConcat; List.takeWhileCons; Bool.notFalse, andFalseRight.\n\nAlso (SW-4034): startsWith \"--\" to toList prefix lemma.\n\nAlso (SW-4024): InStep/Lexes family (reading in step with the source: offsets tied to input; bind, mark, many, recursiveWith); readsAtThenMoved/readsAtMark/readsAtNextAny/readsAtSkip/readsAtLocated; takeOwnLength, allOfConcat.\n\nAlso (SW-4039): reverseConsAppend; List.concatAppend (again; SW-4021 too).\n\nAlso (SW-4024): Parse.readsAtThen with the stop offset (readsAtThenMoved/atThen); RoundOk, atManyFromOr.\n\nAlso (SW-4045): Bool List allAppend/allReverse; Std.Doc keys allKeysAppend/Take/Drop, filterKeys, keysConcat; Text withoutNewline/dashed (containsChars/startsWithChars to characters).\n\nAlso (SW-4038): Bool List.allReverse (std has only the Prop form; three local copies now); Laid.lay fold lemmas (allKinded, codeTexts, foldTexts, foldKinded) next to Laid.\n\nAlso (SW-4049): Doc.tell facts tellAllAppend, concatTell, filterTell, tellingAssoc, tellingQuietLeft/Right into Std.Doc.Told.\n\nAlso (SW-4043): appendCancel (a ++ b = c ++ d, equal lengths of a and c give a = c and b = d), consCong; splitTokens/codeLengthTokens into SettleSplitProofs.\n\nAlso (SW-4040): Nat nonZeroAdd/nonZeroAddLeft; Char.utf8 length non-zero (utf8Positive, textBytes); Bool orTrue/orSwap; reverseOntoFilled; a generic fold-with-state-under-append lemma (Scan.run/runAppend).\n\nAlso (SW-4050): Is/IsAll/IsEach and mergeRefines into Std.Doc.Proofs; homedSuffix, codedSnoc, reverseAppend splits.\n\nAlso (SW-4061): trimReturnsSame/startsHead/reverseOntoFilled; homedBackAppend, arrowsJoin, arrowsConcat into SettleSplitProofs.\n\nAlso (SW-4051): refinesReads with Refines/EntryRefines into Std.Doc.Proofs.\n\nAlso (SW-4031): orTrueRight, andRightFalse, andFalseRight.\n\nAlso (SW-4041): exprCalmCommaFree and its list lemmas belong beside calmWithin in PassProofs.\n\nAudit note (22 Nov): 22 Nov: Parse.runsManyFrom and runsFromOptionalOf exist in std (Parse/Runs.sw:1097, :3605); check which of the listed lemmas remain (runsItemsFrom, runsFromThenLocated, allJoin, utf8 lemmas not found).\n\nTriage (D3799, 2026-11-29): most listed lemmas still missing Size M. Evidence: only List.allImplies of the named lemmas found in std",
       "created": "2026-11-18",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18647,11 +18879,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size S. Evidence: laysKinds not in std",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18660,11 +18895,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: List.appendCancel (Zip.sw:631) and all over ++ (List.allAppendAnd, Zip.sw:671) came with SW-4218 (1601e8f1c). Remaining: filterSwap, appendCancelFront (not found in std).\n\nBacklog grooming 27 Nov 2026: List.appendCancel and all over ++ (List.allAppendAnd) landed (SW-4218, 1601e8f1c). Remaining: filterSwap and appendCancelFront (grep finds neither in std). Reword.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: List.appendCancel (Zip.sw:631) and all over ++ (List.allAppendAnd, Zip.sw:671) came with SW-4218 (1601e8f1c). Remaining: filterSwap, appendCancelFront (not found in std).\n\nBacklog grooming 27 Nov 2026: List.appendCancel and all over ++ (List.allAppendAnd) landed (SW-4218, 1601e8f1c). Remaining: filterSwap and appendCancelFront (grep finds neither in std). Reword.\n\nTriage (D3799, 2026-11-29): Part done: left is filterSwap and appendCancelFront Size S. Evidence: appendCancel and allAppendAnd landed in SW-4218; filterSwap, appendCancelFront absent",
       "created": "2026-11-19",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18686,11 +18924,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-4218 (1601e8f1c) moved List.allAppend* and takeWhile lemmas; tokensSplit/allSplitBool and allFilter still not in std. Overlaps SW-4112, SW-4114, SW-3983.\n\nBacklog grooming 27 Nov 2026: tokensSplit/allSplitBool still absent from std (grep: none); allFilterMap exists but not allFilter. Overlaps SW-4112, SW-3983. Keep as filed; merge 4112/4115/3983's list items into one lane when scheduled.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: SW-4218 (1601e8f1c) moved List.allAppend* and takeWhile lemmas; tokensSplit/allSplitBool and allFilter still not in std. Overlaps SW-4112, SW-4114, SW-3983.\n\nBacklog grooming 27 Nov 2026: tokensSplit/allSplitBool still absent from std (grep: none); allFilterMap exists but not allFilter. Overlaps SW-4112, SW-3983. Keep as filed; merge 4112/4115/3983's list items into one lane when scheduled.\n\nTriage (D3799, 2026-11-29): Part done: left is tokensSplit, allSplitBool and allFilter Size S. Evidence: tokensSplit/allSplitBool absent; allFilterMap exists (List/Filter.sw:720)",
       "created": "2026-11-19",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20218,11 +20459,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size L. Evidence: Opus design-first ticket; no commit",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25354,11 +25598,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "From SW-4989.",
+      "body": "From SW-4989.\n\nTriage (D3799, 2026-11-29): still open Size S. Evidence: filed 28 Nov from SW-4989",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25447,11 +25694,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size M. Evidence: Parse.oneOf still takes a NonEmptyList",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25460,11 +25710,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size S. Evidence: no NonEmptyList.find in std",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25576,11 +25829,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size L. Evidence: W-UNREACHABLE arms: tools/fmt is proved so only checker-flagged arms may go",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25657,11 +25913,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size M. Evidence: D3782 follow-up filed 28 Nov",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25687,11 +25946,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still true Size S. Evidence: only Option.noneNotSome (core/ListOptionPair.sw:72); no noneEqSome",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25752,11 +26014,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "std-library",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): still open Size M. Evidence: filed from SW-5060; nothing in std",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -26293,6 +26558,40 @@
       ],
       "epic": "board-grooming",
       "body": "After SW-5094 and Matt's spot-check. Largest first: elaborator-kernel 183, proof-automation 154, syntax-language 111, performance 108, test-infra 101, std-library 86, parser-proofs 80, ...",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5096,
+      "title": "dev tree --spans exits 1 on reject files with expected parse errors while reporting 0 not parsed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5086 finding: on examples/reject/comprehension-guard-first.sw and -missing-result.sw together with a parsing reject, dev tree --spans exited 1 though it reported 0 spans not parsed. Unclear whether the exit is for the parse errors (intended) or the span check.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5097,
+      "title": "dev/fmt-twin: a relative --sw path fails (No such file); make it absolute or say so in its help; document the one-line refusal check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5086 friction: dev/fmt-twin s6a --sw target/release/stitchwort failed, absolute paths worked. Also add to docs/testing.md: to check tools/fmt refuses a file, dev/fmt-twin s6a --files ABS --sw ABS.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
