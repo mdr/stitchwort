@@ -13,19 +13,19 @@ expression: warnings
 ────╯
 try: write a list comprehension
 [L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
-    ╭─[ accept/lint-comprehension.sw:13:3 ]
+    ╭─[ accept/lint-comprehension.sw:12:48 ]
     │
- 13 │   range.flatMap (x => range.flatMap (y => range.map (z => [x, y, z])))
-    │   ────────────────────────────────┬────────────────────────────────  
-    │                                   ╰────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
+ 12 │ def cube (range: List Nat): List (List Nat) := range.flatMap (x => range.flatMap (y => range.map (z => [x, y, z])))
+    │                                                ────────────────────────────────┬────────────────────────────────  
+    │                                                                                ╰────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
     │ 
     │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
 ────╯
 try: write a list comprehension
 [L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
-    ╭─[ accept/lint-comprehension.sw:16:3 ]
+    ╭─[ accept/lint-comprehension.sw:15:3 ]
     │
- 16 │   numbers.flatMap (a => numbers.filterMap (b => if a < b then Some (a, b) else None))
+ 15 │   numbers.flatMap (a => numbers.filterMap (b => if a < b then Some (a, b) else None))
     │   ────────────────────────────────────────┬────────────────────────────────────────  
     │                                           ╰────────────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
     │ 
@@ -33,9 +33,9 @@ try: write a list comprehension
 ────╯
 try: write a list comprehension
 [L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
-    ╭─[ accept/lint-comprehension.sw:19:3 ]
+    ╭─[ accept/lint-comprehension.sw:18:3 ]
     │
- 19 │   numbers.flatMap (((i, x)) => numbers.filterMap (match some | (j, y) if i != j => (x, y)))
+ 18 │   numbers.flatMap (((i, x)) => numbers.filterMap (match some | (j, y) if i != j => (x, y)))
     │   ───────────────────────────────────────────┬───────────────────────────────────────────  
     │                                              ╰───────────────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
     │ 
