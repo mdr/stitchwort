@@ -17515,7 +17515,7 @@
     {
       "id": 3630,
       "title": "[Sonnet] rewrite repeatedly follow-ups (SW-3615 review L2, L3, notes): Snapshot::restore doesn't truncate lambda_warnings (a rolled-back attempt's warning survives); a rule naming a failed definition gets a follow-on 'needs a proof of an equation' error; the counterexample note should come first (helpful-errors §3.2) in the shared code; the 'first differ' note repeats both sides when they differ at the top. Failing-first tests",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3630",
       "labels": [
@@ -17525,10 +17525,16 @@
         "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): rewrite repeatedly rollback leaves lambda_warnings; follow-on error Size S. Evidence: SW-3615 review L2,L3\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (rewrite repeatedly [bad], bad failed)` Saw: follow-on E-REWRITE-REPEATEDLY-RULE '`rewrite` needs a proof of an equation' Expected: no follow-on error Note: Overmind, at 10e6df74a. lambda_warnings rollback not probed\n\nLane (Sonnet), 2f386f316: follow-on error reproduced and fixed (definition_named: an error stand-in names its own error; example rewrite-repeatedly-failed-rule). Counterexample note now first (module.rs note_counterexample; 87 snapshots reordered, lsp test). First-differ note dropped when it repeats the whole sides (left-open). lambda_warnings not reproduced: Attempt::restore already drops W-REWRITE-UNCONFIRMED (UNDONE_WARNINGS, SW-1630), and repeatedly never calls the unconfirmed path.",
+      "body": "Triage (D3799, 2026-11-29): rewrite repeatedly rollback leaves lambda_warnings; follow-on error Size S. Evidence: SW-3615 review L2,L3\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (rewrite repeatedly [bad], bad failed)` Saw: follow-on E-REWRITE-REPEATEDLY-RULE '`rewrite` needs a proof of an equation' Expected: no follow-on error Note: Overmind, at 10e6df74a. lambda_warnings rollback not probed\n\nLane (Sonnet), 2f386f316: follow-on error reproduced and fixed (definition_named: an error stand-in names its own error; example rewrite-repeatedly-failed-rule). Counterexample note now first (module.rs note_counterexample; 87 snapshots reordered, lsp test). First-differ note dropped when it repeats the whole sides (left-open). lambda_warnings not reproduced: Attempt::restore already drops W-REWRITE-UNCONFIRMED (UNDONE_WARNINGS, SW-1630), and repeatedly never calls the unconfirmed path.\n\nModel result: Sonnet, needed fixes (sed rewrote 35 snapshot headers; missed 2 goal_index snapshots, fixed by the orchestrator), ~20 min (est. 40). Merged 29 Nov 2026. Items 1, 3, 4 fixed; item 2 (lambda_warnings) not reproduced, already handled by UNDONE_WARNINGS. Verifier: example kinds 7/7; goal_index passes after re-recording 2 reordered snapshots. Follow-up SW-5119.",
       "created": "2026-11-16",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "12701924ccae6ec3a50bf3001bcfe723898319d3",
+        "75e9fc9cabd055014a73ac7c6b8754202e60b0e0",
+        "2f386f316d95e3942448758aca69e337cb4e488b",
+        "53b582063b7358d3ae8df746603323208c68542c",
+        "c4529a09cc80ab86b9efcd7fd74a29c449682ab8"
+      ]
     },
     {
       "id": 3631,
