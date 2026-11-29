@@ -26,7 +26,7 @@ fn the_object_exports_its_manifest_and_trampolines_and_its_code_is_relocatable()
             pc_map: false,
         };
         let limits = stitchwort_rt::Limits::from_core(Default::default());
-        let compiled = compile_object(&program, &image, options, &limits).expect("compiles");
+        let compiled = compile_object(&program, &image, options, &limits, None).expect("compiles");
         // Every body `main` reaches, its entry included (stage NO4 of
         // native-only.md), on the stack sized for them (stage NO5).
         assert_eq!(
@@ -116,7 +116,7 @@ fn each_body_is_named_after_its_definition() {
             pc_map: false,
         };
         let limits = stitchwort_rt::Limits::from_core(Default::default());
-        let compiled = compile_object(&program, &image, options, &limits).expect("compiles");
+        let compiled = compile_object(&program, &image, options, &limits, None).expect("compiles");
         let bytes = compiled.object.write().expect("writes");
         let file = object::File::parse(&*bytes).expect("parses");
         let prefix = if cfg!(target_os = "macos") { "_" } else { "" };
@@ -185,7 +185,7 @@ fn the_pc_map_covers_each_body_and_leaves_the_code_alone() {
                 count_bodies: false,
                 pc_map,
             };
-            compile_object(&program, &image, options, &limits).expect("compiles")
+            compile_object(&program, &image, options, &limits, None).expect("compiles")
         };
         let plain = compile(false);
         let mapped = compile(true);

@@ -29173,7 +29173,7 @@
     {
       "id": 5142,
       "title": "Native code cache follow-ups (SW-5130): build and test --native use the cache too; a cheaper key than the IR (1.5 s of IR building per cached tools/fmt run); the cache misses after a structural edit because function and global numbers shift; the fmt build test's plain run can leave --machine (SW-5128)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5142",
       "labels": [
@@ -29181,7 +29181,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "SW-5130 findings, 29 Nov 2026.",
+      "body": "SW-5130 findings, 29 Nov 2026.\n\nLane (Sonnet, 29 Nov 2026): part 1 done: `build --native` (compile_object) and `test --native` (compile_cached) use the code cache file of the cache dir, same key, same open/decode refusal; verbose notes now say \"N functions compiled, M from the cache\". Tests: build::a_second_native_build_compiles_nothing, test_failures::a_second_native_test_run_compiles_nothing. Part 2 measured, not built: on tools/fmt (3 runs, medians, loaded machine): cold 17.5-19.9 s, warm 2.3-2.5 s, after adding an unreachable def 2.2 s (nothing recompiled: unreachable defs are not in the lowered program), after a reachable structural edit (new helper used by Word.blank, Fmt/Blank.sw) 19.3 s, 5607 of 5733 functions recompiled: no gain over cold. IR diff before/after: 3977 of 4103 common functions differ raw; 2585 once callee ids (u0:N) are named; 15 once the immediates are masked too (body, lambda, global, num-table numbers). Options and sizes in the report. Left: part 2 design choice; cheaper key and fmt build test (SW-5128) untouched.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

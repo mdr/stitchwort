@@ -357,3 +357,35 @@ fn partial_tests_run_natively() {
         run(&dir, &["--no-cache"])
     );
 }
+
+/// `test --native` keeps its native code between runs (SW-5142, as `run`
+/// does since SW-5130): with the test results forgotten but the code kept,
+/// a second run compiles no function.
+#[test]
+fn a_second_native_test_run_compiles_nothing() {
+    if !cfg!(feature = "native") {
+        return;
+    }
+    let dir = folder_with("native-code-cache", NATIVE);
+    let notes = |dir: &Path| -> String {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["test", "t.sw", "--native", "--verbose"])
+            .current_dir(dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let first = notes(&dir);
+    assert!(
+        first.contains("native: compiled 5 test(s)") && !first.contains("; 0 functions compiled"),
+        "{first}"
+    );
+    // Only the code stays: the tests run again.
+    let code = std::fs::read(dir.join(".stitchwort/cache/native-code")).expect("code was kept");
+    std::fs::remove_dir_all(dir.join(".stitchwort")).unwrap();
+    std::fs::create_dir_all(dir.join(".stitchwort/cache")).unwrap();
+    std::fs::write(dir.join(".stitchwort/cache/native-code"), code).unwrap();
+    let second = notes(&dir);
+    assert!(second.contains("; 0 functions compiled, "), "{second}");
+}

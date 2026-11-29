@@ -35,6 +35,7 @@ use stitchwort_rt::code::Image;
 use stitchwort_rt::ir::Program;
 use stitchwort_rt::native_aot::{FLAG_RESUMES, Manifest, RUN_NATIVE};
 
+use crate::code_cache::CodeCache;
 use crate::n1::{self, Audit, Emitted, Options};
 
 /// A program's bodies, compiled into an object.
@@ -54,13 +55,24 @@ pub struct ObjectCode {
     /// Under `Options::pc_map`, each body's map from machine code to
     /// bytecode, for a profiler.
     pub pc_map: Option<Vec<n1::BodyMap>>,
+    /// Under a code cache, how many functions were compiled and how many
+    /// came from it.
+    pub functions: n1::Functions,
 }
 
 impl ObjectCode {
     /// What `build --native --verbose` says: what compiled, and the stack.
     pub fn report(&self) -> Vec<String> {
+        let cache = if self.functions == n1::Functions::default() {
+            String::new()
+        } else {
+            format!(
+                "; {} functions compiled, {} from the cache",
+                self.functions.compiled, self.functions.cached
+            )
+        };
         vec![format!(
-            "native: compiled {} of the {} bodies `main` reaches (frames of at most {} bytes, a stack of {} MiB, in {:.1} ms)",
+            "native: compiled {} of the {} bodies `main` reaches (frames of at most {} bytes, a stack of {} MiB, in {:.1} ms{cache})",
             self.bodies,
             self.bodies,
             self.max_frame,
@@ -82,6 +94,7 @@ pub fn compile_object(
     image: &Image,
     options: Options,
     limits: &stitchwort_rt::Limits,
+    mut cache: Option<&mut CodeCache>,
 ) -> Result<ObjectCode, Vec<String>> {
     n1::preflight()?;
     let plan = n1::plan(program, image, &[])?;
@@ -111,7 +124,7 @@ pub fn compile_object(
         dump,
         &mut audit,
         true,
-        None,
+        cache.as_deref_mut(),
     )?;
 
     let limits = limits.for_native(max_frame);
@@ -235,5 +248,9 @@ pub fn compile_object(
         max_frame,
         stack_size,
         pc_map,
+        functions: cache.map_or_else(n1::Functions::default, |cache| n1::Functions {
+            compiled: cache.misses,
+            cached: cache.hits,
+        }),
     })
 }

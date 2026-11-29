@@ -168,6 +168,7 @@ pub fn build_executable(
         }
     };
     let limits = stitchwort_rt::Limits::from_core(session.elab.options.limits);
+    let native_cache = super::native_code_cache(&entry, project, cache);
     discard(session);
     let machine = || {
         (
@@ -177,7 +178,13 @@ pub fn build_executable(
     };
     let (object, pc_map) = match native {
         NativeMode::Required { verbose } => {
-            match native_object(&program, &limits, verbose, profiling) {
+            match native_object(
+                &program,
+                &limits,
+                verbose,
+                profiling,
+                native_cache.as_deref(),
+            ) {
                 Ok(object) => object,
                 Err(why) => {
                     report_refusal(&why);
@@ -186,7 +193,13 @@ pub fn build_executable(
             }
         }
         NativeMode::IfPossible { verbose } => {
-            match native_object(&program, &limits, verbose, profiling) {
+            match native_object(
+                &program,
+                &limits,
+                verbose,
+                profiling,
+                native_cache.as_deref(),
+            ) {
                 Ok(object) => object,
                 Err(why) => {
                     super::warn_machine_fallback(
@@ -336,6 +349,7 @@ fn native_object(
     limits: &stitchwort_rt::Limits,
     verbose: bool,
     profiling: Profiling,
+    cache: Option<&Path>,
 ) -> Result<(Vec<u8>, Option<String>), Vec<String>> {
     let image = stitchwort_rt::code::compile(program);
     let options = stitchwort_native::n1::Options {
@@ -343,7 +357,11 @@ fn native_object(
         count_bodies: profiling.count_bodies,
         pc_map: profiling.pc_map,
     };
-    match stitchwort_native::aot::compile_object(program, &image, options, limits) {
+    let mut cache = super::open_native_cache(cache);
+    let compiled =
+        stitchwort_native::aot::compile_object(program, &image, options, limits, cache.as_mut());
+    super::save_native_cache(cache.as_ref());
+    match compiled {
         Ok(code) => {
             if verbose {
                 for line in code.report() {
@@ -374,6 +392,7 @@ fn native_object(
     _limits: &stitchwort_rt::Limits,
     _verbose: bool,
     _profiling: Profiling,
+    _cache: Option<&Path>,
 ) -> Result<(Vec<u8>, Option<String>), Vec<String>> {
     Err(vec![
         "this `stitchwort` was built without the `native` feature".into(),
