@@ -720,12 +720,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "D1711 (Matt, 29 Oct): backlog, to consider or not. From docs/proposals/total-parsers.md §1 (SW-884); repro in the SW-884 scratch forged.sw (reproduced in the note). Low value unless option (c) proofs (fuel never runs out) are pursued (D1710: not now).\n\nAudit note (22 Nov): 22 Nov: still true. Parse.Mark is still a plain record {rest, offset, left} (Parse/Parse.sw:35) and Parse.reset takes any mark; no change since D1711.\n",
+      "body": "D1711 (Matt, 29 Oct): backlog, to consider or not. From docs/proposals/total-parsers.md §1 (SW-884); repro in the SW-884 scratch forged.sw (reproduced in the note). Low value unless option (c) proofs (fuel never runs out) are pursued (D1710: not now).\n\nAudit note (22 Nov): 22 Nov: still true. Parse.Mark is still a plain record {rest, offset, left} (Parse/Parse.sw:35) and Parse.reset takes any mark; no change since D1711.\n\nTriage (D3799, 2026-11-29): Consider-or-not design call (abstract Mark, or fuel from handler state); low value unless fuel-never-runs-out proofs (D1710) are pursued. Size M. Evidence: Parse/Parse.sw:35 Mark still a plain record; D1711 backlog",
       "created": "2026-10-29",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -809,12 +812,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tooling"
+        "tooling",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Search: (1) 'List.drop _ 0' is refused as 'a hole on its own' because it computes to xs; the message should say so. (2) search --at doesn't try cases as a closer: (a < b) = ¬(b ≤ a) which cases proves got nothing. (3) every --at run warned '3 comparisons ran out of steps'. (4) premise pattern '(?a < ?b) = not (?b ≤ ?a)' fell to the relaxed pass with unrelated results. (5) Option.map o (x => x) = o offered Option.orElseNone: correct but unexpected name (fine).\n\nFrom AoC 2021 day 3 (aoc/NOTES-2021.md, 31 Oct 2026).\n\n\n31 Oct (search lane, in 5cb4b8ff with SW-915 2b): (1) a pattern that computes to a hole says so; (2) cases tried as a closer (alone, obligations, after a rewrite), kernel-checked; (3) the 3 comparisons are always Std.Float.Theory overflowHalf/largestBelow/infinityAbove (magUnits 9218868437227405311 runs out of depth vs any Nat sum): the warning now names them. Not done: (4) relaxed pass for premise patterns.\n\nBacklog review, 4 Nov 2026: items (1)-(3) were done in 5cb4b8ff6 and (5) is fine as is; only (4) is open: premise pattern '(?a < ?b) = not (?b <= ?a)' falls to the relaxed pass with unrelated results.\n\nNote (moved from the where field, board audit 5 Nov 2026): (1)-(3) done in 5cb4b8ff; (4) premise-pattern relaxed pass, (5) naming left\n\nAudit note (22 Nov): Audit 22 Nov: items (1)-(3) merged in 5cb4b8ff6 / a74447932 (SW-915 stage 2b); only item (4), the premise pattern falling to the relaxed pass, is open. Related to SW-4603 (relaxed pass when the filtered pass finds fewer than k).\n",
+      "body": "Search: (1) 'List.drop _ 0' is refused as 'a hole on its own' because it computes to xs; the message should say so. (2) search --at doesn't try cases as a closer: (a < b) = ¬(b ≤ a) which cases proves got nothing. (3) every --at run warned '3 comparisons ran out of steps'. (4) premise pattern '(?a < ?b) = not (?b ≤ ?a)' fell to the relaxed pass with unrelated results. (5) Option.map o (x => x) = o offered Option.orElseNone: correct but unexpected name (fine).\n\nFrom AoC 2021 day 3 (aoc/NOTES-2021.md, 31 Oct 2026).\n\n\n31 Oct (search lane, in 5cb4b8ff with SW-915 2b): (1) a pattern that computes to a hole says so; (2) cases tried as a closer (alone, obligations, after a rewrite), kernel-checked; (3) the 3 comparisons are always Std.Float.Theory overflowHalf/largestBelow/infinityAbove (magUnits 9218868437227405311 runs out of depth vs any Nat sum): the warning now names them. Not done: (4) relaxed pass for premise patterns.\n\nBacklog review, 4 Nov 2026: items (1)-(3) were done in 5cb4b8ff6 and (5) is fine as is; only (4) is open: premise pattern '(?a < ?b) = not (?b <= ?a)' falls to the relaxed pass with unrelated results.\n\nNote (moved from the where field, board audit 5 Nov 2026): (1)-(3) done in 5cb4b8ff; (4) premise-pattern relaxed pass, (5) naming left\n\nAudit note (22 Nov): Audit 22 Nov: items (1)-(3) merged in 5cb4b8ff6 / a74447932 (SW-915 stage 2b); only item (4), the premise pattern falling to the relaxed pass, is open. Related to SW-4603 (relaxed pass when the filtered pass finds fewer than k).\n\nTriage (D3799, 2026-11-29): Part done: left is item 4, a premise pattern '(?a < ?b) = not (?b <= ?a)' falling to the relaxed pass; related to SW-4603. Size M. Evidence: git show 5cb4b8ff6/a74447932: items (1)-(3) done; ticket's own title is item 4",
       "created": "2026-10-31",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": [
         "5cb4b8ff"
       ]
@@ -826,12 +831,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tooling"
+        "tooling",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "From verifying search stage 2b (31 Oct 2026): on aoc 2021 Day02 horizontalAfter Nil case (goal start.horizontal = start.horizontal), --at says rfl/omega/cases/byDecision alone close it, then lists lemmas led by Aoc.Year2024.Day08.Proofs.gcdZero (another AoC day, needing an import of its proofs) and Int.natAbsToInt. When a tactic alone closes the goal, keep the lemma list short; prefer std and the file's own project neighbourhood over unrelated project namespaces; rank lemmas whose statement is only reflexive after computation lower. Also from stage 2b misses: lemmas that fit only after unfolding the goal's own definition (most misses), premises fillable only by theorems, goals that can't be written (E-SEARCH-AT on shadowed names), and slow re-checking of heavy namespaces (Day13 61 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-952; search_at.rs still builds its list the same way (closer list at LADDER, search_at.rs:637); the polish items are untested here. SW-4570/4585 changed ranking only for the benchmark.\n",
+      "body": "From verifying search stage 2b (31 Oct 2026): on aoc 2021 Day02 horizontalAfter Nil case (goal start.horizontal = start.horizontal), --at says rfl/omega/cases/byDecision alone close it, then lists lemmas led by Aoc.Year2024.Day08.Proofs.gcdZero (another AoC day, needing an import of its proofs) and Int.natAbsToInt. When a tactic alone closes the goal, keep the lemma list short; prefer std and the file's own project neighbourhood over unrelated project namespaces; rank lemmas whose statement is only reflexive after computation lower. Also from stage 2b misses: lemmas that fit only after unfolding the goal's own definition (most misses), premises fillable only by theorems, goals that can't be written (E-SEARCH-AT on shadowed names), and slow re-checking of heavy namespaces (Day13 61 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-952; search_at.rs still builds its list the same way (closer list at LADDER, search_at.rs:637); the polish items are untested here. SW-4570/4585 changed ranking only for the benchmark.\n\nTriage (D3799, 2026-11-29): Keep the lemma list short when a closer alone closes the goal; prefer std and neighbouring namespaces; rank reflexive-after-computation lemmas lower. Size M. Evidence: crates/driver/src/search_at.rs:651 LADDER still builds the list as described; no commit cites SW-952",
       "created": "2026-10-31",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -910,12 +917,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-1002 item 3 (design sketch). Options: A ReadsLeaving p spec (spec read left value), Reads defined from it so existing lemmas keep their shape; rest-aware lemmas for end, lineEnd, span/nat/natDigits stopping, findAll; wholeReads/allReads derived from readsEnd + sequencing. B separate Leaves p cond (cheap, composes badly). C next char only. D keep as is. Lane recommends A. D2133 (Matt, 1 Nov 2026): backlog, to consider; nothing is blocked on it.\n\nAudit note (22 Nov): 22 Nov: still true. No ReadsLeaving in std; Parse.Reads unchanged; nothing is blocked on it (D2133).\n",
+      "body": "From SW-1002 item 3 (design sketch). Options: A ReadsLeaving p spec (spec read left value), Reads defined from it so existing lemmas keep their shape; rest-aware lemmas for end, lineEnd, span/nat/natDigits stopping, findAll; wholeReads/allReads derived from readsEnd + sequencing. B separate Leaves p cond (cheap, composes badly). C next char only. D keep as is. Lane recommends A. D2133 (Matt, 1 Nov 2026): backlog, to consider; nothing is blocked on it.\n\nAudit note (22 Nov): 22 Nov: still true. No ReadsLeaving in std; Parse.Reads unchanged; nothing is blocked on it (D2133).\n\nTriage (D3799, 2026-11-29): Design choice A-D for a rest-aware reading spec; recommended A (ReadsLeaving). Matt chose backlog-to-consider. Size L. Evidence: no ReadsLeaving in crates/elab/src/std; D2133: to consider, nothing blocked",
       "created": "2026-11-01",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -926,12 +936,14 @@
       "where": "",
       "labels": [
         "aoc",
-        "proof"
+        "proof",
+        "kind:proof",
+        "impact:medium"
       ],
       "epic": "parser-proofs",
-      "body": "D2156 (Matt, 1 Nov 2026): where reasonable and practical, every AoC day should see whether it can prove a parser guarantee (the parser accepts only what the solver's theorems assume, with partNFromInput theorems). 2021 has 16 proof files with one; 2024 and 2025 have none (from the aoc-corpus-review lane). Known gaps: 2024 day 5 (rules not checked to be a strict total order; reproduced wrong answer, D2157), day 14 (even sizes; reproduced wrong answer, D2158), day 16 (unreachable end), day 13 (zero determinant unproved, D2159), day 17 (LoopShape), day 21 (Optimal 2/25 unproved). Use Parse.Reads (SW-998, SW-1002). Pattern lane first (Opus), then Sonnet.\n\nDeferred by Matt (1 Nov 2026): D2157 (day 5: check the order in the parser [rec] vs topological sort), D2158 (day 14: count tiles as the spec does [rec] vs reject even sizes), D2159 (day 13: prove the zero-determinant branch, Opus [rec]). Days 5 and 14 give wrong answers on inputs outside the puzzle promise (reproduced by the review lane; inputs in the session scratchpad). Start no lane on these until Matt decides.\n\n\nSplit out 2 Nov 2026: D2157 -> SW-1059 (day 5), D2158 -> SW-1060 (day 14), D2159 -> SW-1061 (day 13).\n\n\nAudit note (22 Nov): 22 Nov: still true. AoC 2024/2025 parser guarantee follow-ups (SW-1059, 1060, 1061 etc.) are still open; no commit cites SW-1020.\n",
+      "body": "D2156 (Matt, 1 Nov 2026): where reasonable and practical, every AoC day should see whether it can prove a parser guarantee (the parser accepts only what the solver's theorems assume, with partNFromInput theorems). 2021 has 16 proof files with one; 2024 and 2025 have none (from the aoc-corpus-review lane). Known gaps: 2024 day 5 (rules not checked to be a strict total order; reproduced wrong answer, D2157), day 14 (even sizes; reproduced wrong answer, D2158), day 16 (unreachable end), day 13 (zero determinant unproved, D2159), day 17 (LoopShape), day 21 (Optimal 2/25 unproved). Use Parse.Reads (SW-998, SW-1002). Pattern lane first (Opus), then Sonnet.\n\nDeferred by Matt (1 Nov 2026): D2157 (day 5: check the order in the parser [rec] vs topological sort), D2158 (day 14: count tiles as the spec does [rec] vs reject even sizes), D2159 (day 13: prove the zero-determinant branch, Opus [rec]). Days 5 and 14 give wrong answers on inputs outside the puzzle promise (reproduced by the review lane; inputs in the session scratchpad). Start no lane on these until Matt decides.\n\n\nSplit out 2 Nov 2026: D2157 -> SW-1059 (day 5), D2158 -> SW-1060 (day 14), D2159 -> SW-1061 (day 13).\n\n\nAudit note (22 Nov): 22 Nov: still true. AoC 2024/2025 parser guarantee follow-ups (SW-1059, 1060, 1061 etc.) are still open; no commit cites SW-1020.\n\nTriage (D3799, 2026-11-29): AoC 2024/2025 parser guarantees where practical (D2156); known gaps listed on the ticket, three split out. Size L. Evidence: SW-1059/1060/1061 still open; no commit cites SW-1020",
       "created": "2026-11-01",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -992,12 +1004,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "search"
+        "search",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From SW-1017 (1 Nov 2026). (1) In-file confirmation of closing suggestions is unbounded: each pasted suggestion rechecks the whole namespace (about 72 s for three on Day16 Sound.sw:83; 218 s in a 600 s run). A deadline would drop slow real closers; option: keep it, mark \"not confirmed in the file\". (2) No per-check memory bound: Limits::size bounds quoting only, frames bounds recursion depth; a real cap needs allocation accounting or a term-size cap in the elaborator. (3) PER_CHECK_SHARE is half of --time; on a loaded machine an ordinary rfl (2.7-4.4 s) can approach 5 s at the default 10 s and be reported as gave-up.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: PER_CHECK_SHARE = 0.5 (search_at.rs:363), in-file confirmation closure at search_at.rs:2120 with no deadline.\n",
+      "body": "From SW-1017 (1 Nov 2026). (1) In-file confirmation of closing suggestions is unbounded: each pasted suggestion rechecks the whole namespace (about 72 s for three on Day16 Sound.sw:83; 218 s in a 600 s run). A deadline would drop slow real closers; option: keep it, mark \"not confirmed in the file\". (2) No per-check memory bound: Limits::size bounds quoting only, frames bounds recursion depth; a real cap needs allocation accounting or a term-size cap in the elaborator. (3) PER_CHECK_SHARE is half of --time; on a loaded machine an ordinary rfl (2.7-4.4 s) can approach 5 s at the default 10 s and be reported as gave-up.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: PER_CHECK_SHARE = 0.5 (search_at.rs:363), in-file confirmation closure at search_at.rs:2120 with no deadline.\n\nTriage (D3799, 2026-11-29): Three search --at limits: unbounded in-file confirmation, no per-check memory cap, per-check share on loaded machines. Size M. Evidence: search_at.rs:363 PER_CHECK_SHARE=0.5; confirmation closure ~2120 has no deadline",
       "created": "2026-11-01",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1616,12 +1630,14 @@
       "where": "",
       "labels": [
         "search",
-        "performance"
+        "performance",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-search",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1239; ranking changed in SW-4570/4585 (benchmark-driven) but this specific m + n = n + m case was not re-run.\n",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1239; ranking changed in SW-4570/4585 (benchmark-driven) but this specific m + n = n + m case was not re-run.\n\nTriage (D3799, 2026-11-29): Ranking changed since (SW-4570/4585); the --at case that listed Std.Map.indexByKey first and took 4 s needs a rerun; likely already fine. Size S. Evidence: probe: 'stitchwort search (m: Nat) + n = n + m' ranks Nat.addComm first, 0.9 s warm (--at path not re-run)",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1631,12 +1647,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "search"
+        "search",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1240; per-check budget still PER_CHECK_SHARE of --time (search_at.rs:363), so an overshoot is still possible; not re-run.\n",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1240; per-check budget still PER_CHECK_SHARE of --time (search_at.rs:363), so an overshoot is still possible; not re-run.\n\nTriage (D3799, 2026-11-29): Deadline overshoot (--time 5s ran 10.8 s) needs a repro on current main. Size S. Evidence: search_at.rs:363 per-check budget unchanged; not re-run",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1866,16 +1886,17 @@
     {
       "id": 1267,
       "title": "First stitchwort search in a fresh worktree took over two minutes",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "performance"
+        "performance",
+        "resolution:duplicate"
       ],
       "epic": "proof-search",
-      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 7 (ranked 9). 'List.filter (List.map _ _) _ = _' took >2 min wall clock the first time, 3.4 s user the second, under load average ~70. Time it on an idle machine first; likely a cold index or cache build.\n\nAudit note (22 Nov): Audit 22 Nov: a timing observation under load ~70 (4 Nov); never re-timed on an idle machine; later cache work (kache, cold std SW-2162) may have changed it. Re-time first, likely close.\n",
+      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 7 (ranked 9). 'List.filter (List.map _ _) _ = _' took >2 min wall clock the first time, 3.4 s user the second, under load average ~70. Time it on an idle machine first; likely a cold index or cache build.\n\nAudit note (22 Nov): Audit 22 Nov: a timing observation under load ~70 (4 Nov); never re-timed on an idle machine; later cache work (kache, cold std SW-2162) may have changed it. Re-time first, likely close.\n\nClosed by triage (D3799, 2026-11-29), duplicate (SW-4994): Same cause as SW-4994: the first search after a compiler change fills std's search cache; now 36 s, not 2 min. Evidence: probe: search 'List.filter (List.map _ _) _ = _' with a cold cache 36 s (28 s user, load 20), 0.8 s warm; 2 matches",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2363,12 +2384,14 @@
       "labels": [
         "std",
         "proofs",
-        "aoc"
+        "aoc",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-1401, 5 Nov 2026. Small improvement.\n\nFrom SW-1401's Opus review: the key lemma is Parse.linesSepByLineBreak (a SepBy spec LineBreak with \\r-free items plus a break gives the items' lines); day 4's mixed ' '/break separators may only allow field-level facts. Also: one-line docs for Text.unlinesAppend, endLineNoReturn, linesFromNoFeed; rename or inline Parse.appendBlank; parseWrittenLines' doc says 'line breaks' where it means carriage returns and line feeds. And check 2020 day 6's spec: can splitBy blank give an empty group (whose everyone would count all 26)? (The proof equates spec and program on readable inputs, and sections groups are non-empty, so likely fine — confirm.)\n\nAudit note (22 Nov): 22 Nov: still true. No per-line section lemma in std (Parse.SectionsLines exists); 2020 day 4 statement not changed. No later ticket covers it.\n",
+      "body": "From SW-1401, 5 Nov 2026. Small improvement.\n\nFrom SW-1401's Opus review: the key lemma is Parse.linesSepByLineBreak (a SepBy spec LineBreak with \\r-free items plus a break gives the items' lines); day 4's mixed ' '/break separators may only allow field-level facts. Also: one-line docs for Text.unlinesAppend, endLineNoReturn, linesFromNoFeed; rename or inline Parse.appendBlank; parseWrittenLines' doc says 'line breaks' where it means carriage returns and line feeds. And check 2020 day 6's spec: can splitBy blank give an empty group (whose everyone would count all 26)? (The proof equates spec and program on readable inputs, and sections groups are non-empty, so likely fine — confirm.)\n\nAudit note (22 Nov): 22 Nov: still true. No per-line section lemma in std (Parse.SectionsLines exists); 2020 day 4 statement not changed. No later ticket covers it.\n\nTriage (D3799, 2026-11-29): Std lemma for lines of sections made of plain pieces, then day 4/6 statements. Size M. Evidence: Parse.SectionsLines exists; no per-line lemma; 2020 day 4 unchanged",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2395,12 +2418,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-1401's Opus review, 5 Nov 2026. Small improvement; check what accepts it today (tests) before tightening.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.withFinalLineBreaks (Parse/Chars.sw:272) still accepts a stray \\r run via the `start.left == finalLineBreaks.length` arm and the ['\\r','\\n'] arm.\n",
+      "body": "From SW-1401's Opus review, 5 Nov 2026. Small improvement; check what accepts it today (tests) before tightening.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.withFinalLineBreaks (Parse/Chars.sw:272) still accepts a stray \\r run via the `start.left == finalLineBreaks.length` arm and the ['\\r','\\n'] arm.\n\nTriage (D3799, 2026-11-29): Tighten to \\n and \\r\\n or add a lemma; first check what tests accept today. Size S. Evidence: Parse/Chars.sw:272 withFinalLineBreaks arms accept a stray \\r (code reading, not run)",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2821,12 +2848,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "editor"
+        "editor",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From SW-1503, 6 Nov 2026.\n\nStarted overnight on Sonnet, expected: 45 min.\n\nInvestigated overnight (Sonnet, 15 min, no code change): narrowing to load_for_probe takes day 11's code action from 4.5 s to 1.9 s with the same result, but loses SW-915's intended cross-namespace suggestions (e.g. 2024 day 15 coversSelf from day 23's firstOfTwo); candidates drop (2021 day 18: 81 → 67 matched), no benchmark outcome changed. Options: (1) narrow by default + 'search wider' action; (2) narrow then wide, two stages; (3) keep. D2447 for Matt [rec: 1].\n\nD2447 answered (Matt, 6 Nov 2026): option 1 (narrow by default to the file's dependencies, with a 'search the whole project' action), but keep it on the backlog for now.\n\nAudit note (22 Nov): Audit 22 Nov: still true: at.rs:1085 loads all libraries for code actions; load_for_probe exists (project.rs:544) but isn't used there.\n",
+      "body": "From SW-1503, 6 Nov 2026.\n\nStarted overnight on Sonnet, expected: 45 min.\n\nInvestigated overnight (Sonnet, 15 min, no code change): narrowing to load_for_probe takes day 11's code action from 4.5 s to 1.9 s with the same result, but loses SW-915's intended cross-namespace suggestions (e.g. 2024 day 15 coversSelf from day 23's firstOfTwo); candidates drop (2021 day 18: 81 → 67 matched), no benchmark outcome changed. Options: (1) narrow by default + 'search wider' action; (2) narrow then wide, two stages; (3) keep. D2447 for Matt [rec: 1].\n\nD2447 answered (Matt, 6 Nov 2026): option 1 (narrow by default to the file's dependencies, with a 'search the whole project' action), but keep it on the backlog for now.\n\nAudit note (22 Nov): Audit 22 Nov: still true: at.rs:1085 loads all libraries for code actions; load_for_probe exists (project.rs:544) but isn't used there.\n\nTriage (D3799, 2026-11-29): Narrow code actions to the file's dependencies with a 'search the whole project' action (Matt chose this, kept on backlog). Size M. Evidence: crates/lsp/src/at.rs:1085 loads all libraries; load_for_probe at project.rs:544 unused there; D2447 answered option 1",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3139,12 +3168,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-1583, 6 Nov 2026: day 18's Unique.sw grew 423 → 466 lines without them.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.runsChainLeft exists (Parse/RunsChars.sw:151) with no innermost-first variant; no later ticket covers it.\n",
+      "body": "From SW-1583, 6 Nov 2026: day 18's Unique.sw grew 423 → 466 lines without them.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.runsChainLeft exists (Parse/RunsChars.sw:151) with no innermost-first variant; no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Would remove day 18's chainOf/snoc lemmas. Size S. Evidence: Parse/RunsChars.sw:151 runsChainLeft, no innermost-first variant",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3253,12 +3284,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "editor"
+        "editor",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "proof-search",
-      "body": "D2446 (Matt, 6 Nov 2026): park for now, reconsider later. Today each search loads the file's dependencies afresh (0.6 s since SW-1503). Kept sessions would cost memory per thread (unmeasured) and need invalidating when a dependency changes.\n\nAudit note (22 Nov): Audit 22 Nov: still a parked reconsideration (D2446); no code or commit; unchanged.\n",
+      "body": "D2446 (Matt, 6 Nov 2026): park for now, reconsider later. Today each search loads the file's dependencies afresh (0.6 s since SW-1503). Kept sessions would cost memory per thread (unmeasured) and need invalidating when a dependency changes.\n\nAudit note (22 Nov): Audit 22 Nov: still a parked reconsideration (D2446); no code or commit; unchanged.\n\nTriage (D3799, 2026-11-29): Keep a checking session per search thread; measure memory first; parked by Matt. Size M. Evidence: D2446 parked; 0.6 s per search unchanged",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3520,12 +3554,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:proof",
+        "impact:medium"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-1626, 6 Nov 2026. Optional.\n\nAudit note (22 Nov): 22 Nov: still true as filed; the 2021 days' Parse.sw files were not changed by a later ticket (no commit cites SW-1649).\n",
+      "body": "From SW-1626, 6 Nov 2026. Optional.\n\nAudit note (22 Nov): 22 Nov: still true as filed; the 2021 days' Parse.sw files were not changed by a later ticket (no commit cites SW-1649).\n\nTriage (D3799, 2026-11-29): Parser soundness for 2021 days proving only value properties; days 9, 11, 15 share a grid parser. Size L. Evidence: 2021 Parse.sw files unchanged; no commit cites SW-1649",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3597,12 +3633,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-1647, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: still true. eachLetters/eachPixels still in aoc/src/Aoc/Year2020/Day06/Proofs/Parse.sw and Day20/Proofs/Complete.sw; no std lemma.\n",
+      "body": "From SW-1647, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: still true. eachLetters/eachPixels still in aoc/src/Aoc/Year2020/Day06/Proofs/Parse.sw and Day20/Proofs/Complete.sw; no std lemma.\n\nTriage (D3799, 2026-11-29): Std lemma for symbol-per-part repetitions replaces local copies. Size S. Evidence: eachLetters/eachPixels still in aoc Year2020 Day06/Proofs/Parse.sw and Day20/Proofs/Complete.sw",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4047,12 +4085,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "search"
+        "search",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n",
+      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n\nTriage (D3799, 2026-11-29): Printing can run past the search deadline; needs a repro on current main. Size S. Evidence: no commit cites SW-1715; deadline covers evaluation only per ticket",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6987,12 +7029,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "From docs/proposals/private-helpers.md. Finding from docs/proposals/private-helpers.md. 30 min.\n\nAudit note (22 Nov): 22 Nov: unchanged; depends on the SW-2037 design. Search was reworked since (SW-4570, SW-4579, SW-4585 filter fixes), so recheck the helper_keys difference first.\n",
+      "body": "From docs/proposals/private-helpers.md. Finding from docs/proposals/private-helpers.md. 30 min.\n\nAudit note (22 Nov): 22 Nov: unchanged; depends on the SW-2037 design. Search was reworked since (SW-4570, SW-4579, SW-4585 filter fixes), so recheck the helper_keys difference first.\n\nTriage (D3799, 2026-11-29): Check whether local-definition helpers show in search, then unify the two hidden-name filters; partial helpers now handled separately. Size S. Evidence: crates/driver/src/search.rs:1221 hidden() uses '%' and '<'; SW-4957 added partial_helpers; completion uses helper_keys (crates/elab/src/check.rs:5826)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8327,12 +8373,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "search"
+        "search",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From docs/research/std-lemma-libraries.md, T1. Before SW-2167 deletes them. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true; the search fixes SW-2186 depends on it. Search has had fixes since (SW-4570, SW-4575, SW-4579), so rerun the miss list when scheduled.\n",
+      "body": "From docs/research/std-lemma-libraries.md, T1. Before SW-2167 deletes them. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true; the search fixes SW-2186 depends on it. Search has had fixes since (SW-4570, SW-4575, SW-4579), so rerun the miss list when scheduled.\n\nTriage (D3799, 2026-11-29): Run the ~30 restated AoC lemmas through search and search --at; record each miss. Size S. Evidence: no commit cites SW-2182; search fixed since (SW-4570/4575/4579)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8376,12 +8424,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "search"
+        "search",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "proof-search",
-      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n",
+      "body": "From docs/research/std-lemma-libraries.md, T4, after SW-2183. 90 min.\n\nAudit note (22 Nov): 22 Nov: still true; no search --duplicates option in crates/cli.\n\nTriage (D3799, 2026-11-29): search --duplicates NAMESPACE (solve_direct). Size M. Evidence: no duplicates option in crates/cli/src",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8391,12 +8441,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "search"
+        "search",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "proof-search",
-      "body": "From docs/research/std-lemma-libraries.md, T5, after SW-2182. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: still true as filed; search has had other fixes since (SW-4564, SW-4570, SW-4575, SW-4579, SW-4585).\n",
+      "body": "From docs/research/std-lemma-libraries.md, T5, after SW-2182. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: still true as filed; search has had other fixes since (SW-4564, SW-4570, SW-4575, SW-4579, SW-4585).\n\nTriage (D3799, 2026-11-29): Blocked on SW-2182 (miss list). Fixes: split conjunction goals, read iff premises as two implications, match == per type. Size M. Evidence: no commit cites SW-2186",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10445,11 +10498,16 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-search",
-      "body": "From SW-2551. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: DecEq.falseOfNe exists and is used (std/List/Zip.sw:900, Text.sw:661); the pattern-matching gap itself is in search; no commit mentions SW-2571.\n",
+      "body": "From SW-2551. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: DecEq.falseOfNe exists and is used (std/List/Zip.sw:900, Text.sw:661); the pattern-matching gap itself is in search; no commit mentions SW-2571.\n\nTriage (D3799, 2026-11-29): Explicit binders in a pattern don't match implicit ones in the lemma. Size S. Evidence: probe groom/probes-parser-proofs/2571.txt: search '(x: ?a) -> x != ?y -> (x == ?y) = False' gives No matches (relaxed pass); DecEq.falseOfNe at Decidable/Decidable.sw:33 has implicit [x y]",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10515,11 +10573,16 @@
       "status": "backlog",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-2593",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
+      ],
       "epic": "proof-search",
-      "body": "From SW-2590's report and the orchestrator's review, 9 Nov. Unifier-adjacent, so Opus (D2506). No soundness risk: the kernel rechecks every proof, and the search catches the panic.\n\nLane (Opus, 10 Nov, 01:30-02:15; est. 90 min), branch lane/SW-2593, commit ef4beb139:\n- (1) No level bug: use_pattern's env holds only unknowns (metas), never a bound variable, so the parameter's type is closed and reads back at level 0; no shift needed under the new Pis. Said in type_holes' doc comment.\n- (2) type_holes types holes from every call in the arguments (definitions' and typed holes'), under binders when the type doesn't mention them, constructor fields, data type arguments, typed equation sides, and applied holes' arguments (domain unknowns). Proof variables typed 98.6% (from 88.9%); new test search_bench::proof_use_variables_get_types (>= 98%). Typing runs in its own attempt and its failures are ignored (inside the pattern's attempt it used steps 3 patterns needed).\n- (3) Not done: the panics are in crates/core/src/value.rs (apply_step \"applying ...\", project, J), the evaluator the kernel shares; making them failures needs a core error kind. Stopped there, per the brief.\n- Bench (full tier): before 7111 queries, recall@10 52.1%, MRR 0.435, top-1 38.9%, 13346 out of budget, 0 internal errors, 370 s; after (run before the own-attempt fix, 7108 queries) recall@10 52.1%, MRR 0.435, top-1 38.9%, 13326 out of budget, 0 internal errors, 450 s (lane tests ran beside it for part of it).\n\nOrchestrator, 10 Nov 02:25: held in review until one quiet full-tier search_bench run on the branch (after the final separate-attempt fix) shows no slowdown against main's 370 s; the lane's after-run was 450 s with other tests beside it. Part 3 (evaluator errors instead of panics) is a core change: put to Matt in the morning report, rec not now.\n\nOrchestrator, 10 Nov 05:00, quiet benchmark (full-tier proof_uses_find_their_lemma_among_the_first_ten, branch with main merged, run one after the other): main 257 s, branch 293 s (+14%); recall@10 52.1%, top-1 38.9%, MRR 0.435 identical; out of budget 13316 vs 13322; 0 internal errors both. Not merged: more typed holes give no recall yet and cost 14%. Branch kept (lane/SW-2593, now includes main). Next: profile where the time goes (the lane suspected typing more holes slows unification) and whether typed holes can be used to prune; merge only with a recall gain or no slowdown.\n\nAudit note (22 Nov): Audit 22 Nov: item (1) still true: search.rs:1846 quotes with quote_folded(g, 0, &dom); item (3) catch_unwind at search.rs:1512 still hides panics.\n",
+      "body": "From SW-2590's report and the orchestrator's review, 9 Nov. Unifier-adjacent, so Opus (D2506). No soundness risk: the kernel rechecks every proof, and the search catches the panic.\n\nLane (Opus, 10 Nov, 01:30-02:15; est. 90 min), branch lane/SW-2593, commit ef4beb139:\n- (1) No level bug: use_pattern's env holds only unknowns (metas), never a bound variable, so the parameter's type is closed and reads back at level 0; no shift needed under the new Pis. Said in type_holes' doc comment.\n- (2) type_holes types holes from every call in the arguments (definitions' and typed holes'), under binders when the type doesn't mention them, constructor fields, data type arguments, typed equation sides, and applied holes' arguments (domain unknowns). Proof variables typed 98.6% (from 88.9%); new test search_bench::proof_use_variables_get_types (>= 98%). Typing runs in its own attempt and its failures are ignored (inside the pattern's attempt it used steps 3 patterns needed).\n- (3) Not done: the panics are in crates/core/src/value.rs (apply_step \"applying ...\", project, J), the evaluator the kernel shares; making them failures needs a core error kind. Stopped there, per the brief.\n- Bench (full tier): before 7111 queries, recall@10 52.1%, MRR 0.435, top-1 38.9%, 13346 out of budget, 0 internal errors, 370 s; after (run before the own-attempt fix, 7108 queries) recall@10 52.1%, MRR 0.435, top-1 38.9%, 13326 out of budget, 0 internal errors, 450 s (lane tests ran beside it for part of it).\n\nOrchestrator, 10 Nov 02:25: held in review until one quiet full-tier search_bench run on the branch (after the final separate-attempt fix) shows no slowdown against main's 370 s; the lane's after-run was 450 s with other tests beside it. Part 3 (evaluator errors instead of panics) is a core change: put to Matt in the morning report, rec not now.\n\nOrchestrator, 10 Nov 05:00, quiet benchmark (full-tier proof_uses_find_their_lemma_among_the_first_ten, branch with main merged, run one after the other): main 257 s, branch 293 s (+14%); recall@10 52.1%, top-1 38.9%, MRR 0.435 identical; out of budget 13316 vs 13322; 0 internal errors both. Not merged: more typed holes give no recall yet and cost 14%. Branch kept (lane/SW-2593, now includes main). Next: profile where the time goes (the lane suspected typing more holes slows unification) and whether typed holes can be used to prune; merge only with a recall gain or no slowdown.\n\nAudit note (22 Nov): Audit 22 Nov: item (1) still true: search.rs:1846 quotes with quote_folded(g, 0, &dom); item (3) catch_unwind at search.rs:1512 still hides panics.\n\nTriage (D3799, 2026-11-29): Part done: lane showed (1) is no bug; (2) typed holes on the unmerged branch; left: (3) the unifier/evaluator panic on ill-typed solutions (core change, 'not now'). Size M. Evidence: git branch lane/SW-2593 (ef4beb139, unmerged: +14% time, no recall gain); crates/elab/src/search.rs:1512 catch_unwind",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13734,11 +13797,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Direct proof for h: C1 = C2 with different constructors, beyond Bool's False = True. Size M. Evidence: no commit cites SW-3081",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13747,11 +13813,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-search",
-      "body": "DeepSeek stopped as briefed: the four closer lists differ in contents, order, spelling and type (and fn closers doesn't exist under that name), so sharing one needs a judgement which list is right. Re-scope for Sonnet: compare the four, decide which differences are deliberate.",
+      "body": "DeepSeek stopped as briefed: the four closer lists differ in contents, order, spelling and type (and fn closers doesn't exist under that name), so sharing one needs a judgement which list is right. Re-scope for Sonnet: compare the four, decide which differences are deliberate.\n\nTriage (D3799, 2026-11-29): Share one closer list; DeepSeek stopped: compare four lists and decide differences. Size S. Evidence: closers lists at search_at.rs:651 LADDER, soundness_fuzz.rs:499, search_at_aoc.rs:90 still separate",
       "created": "2026-11-13",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15761,11 +15830,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.",
+      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nTriage (D3799, 2026-11-29): Part done: left is a completeness-style lemma for lastRead, if still wanted (toy parser consumer was deleted, SW-4607). Size S. Evidence: 2700d1cce adds Parse.readsOperators/readsRecursiveWith; Parse/ReadsTokens.sw:84,178 locatedToEnd(From)Reads; Runs.sw:2101 lastReadAfter",
       "created": "2026-11-15",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15835,11 +15907,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: `ShapeProofs` in toyfmt is deleted (SW-4607); restate against the tools/fmt equivalents (givesThen/givesDone patterns) or close.\n",
+      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: `ShapeProofs` in toyfmt is deleted (SW-4607); restate against the tools/fmt equivalents (givesThen/givesDone patterns) or close.\n\nTriage (D3799, 2026-11-29): Part done: left is the every-line-holds predicate over Spaced; its toyfmt user is deleted (SW-4607), so likely to close. Size S. Evidence: Parse/Gives.sw:79-107 givesDone/givesThen/givesOptional (ea8168dba, 16 Nov)",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15848,11 +15923,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nAudit note (22 Nov): 22 Nov: part done by SW-4218 (1601e8f1c): List.allAppendAnd/allAppendTrue (Zip.sw:671) and Bool lemmas are in std. Still open: List.concat of a snoc (no concatSnoc in std), toyfmt PieceProofs.spacesAppend still local.\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Part done (SW-4218: List.allAppendAnd/allAppendTrue in std). Left: List.concat of a snoc (no `concatSnoc` in std); `spacesAppend` was in toyfmt, now deleted, so only the std lemma remains.\n",
+      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nAudit note (22 Nov): 22 Nov: part done by SW-4218 (1601e8f1c): List.allAppendAnd/allAppendTrue (Zip.sw:671) and Bool lemmas are in std. Still open: List.concat of a snoc (no concatSnoc in std), toyfmt PieceProofs.spacesAppend still local.\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Part done (SW-4218: List.allAppendAnd/allAppendTrue in std). Left: List.concat of a snoc (no `concatSnoc` in std); `spacesAppend` was in toyfmt, now deleted, so only the std lemma remains.\n\nTriage (D3799, 2026-11-29): Part done: left is List.concat of a snoc. Size S. Evidence: List.allAppendAnd in Zip.sw:671; no concatSnoc in std",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15945,11 +16023,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nAudit note (22 Nov): 22 Nov: Parse.declinesOperators (Parse/Runs.sw:2402) and declinesRecursiveWith (:2449) exist since SW-3507 (86fa4193e); likely only the optional-after-pure-step lemma is left; check and close or trim.\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Parse.declinesOperators and declinesRecursiveWith already exist (Parse/Runs.sw, SW-3507); only the \"same parser under optional after a pure step\" lemma may be left. Trim the card to that after checking.\n",
+      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nAudit note (22 Nov): 22 Nov: Parse.declinesOperators (Parse/Runs.sw:2402) and declinesRecursiveWith (:2449) exist since SW-3507 (86fa4193e); likely only the optional-after-pure-step lemma is left; check and close or trim.\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Parse.declinesOperators and declinesRecursiveWith already exist (Parse/Runs.sw, SW-3507); only the \"same parser under optional after a pure step\" lemma may be left. Trim the card to that after checking.\n\nTriage (D3799, 2026-11-29): Part done: left is the optional-after-pure-step lemma, if still needed. Size S. Evidence: Parse/Runs.sw:2398 declinesOperators, :2449 declinesRecursiveWith (SW-3507)",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16453,11 +16534,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: runsRecursiveWithFact exists since SW-3507 (Runs.sw:2056); check which of (1)-(4) remain.\n\nBacklog grooming 27 Nov 2026: Items (1)-(4) need checking item by item; (4) names SKETCH.md/NOTES.md for the deleted toy/sketch (SW-4607). Reduce to what still exists in std Parse.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: runsRecursiveWithFact exists since SW-3507 (Runs.sw:2056); check which of (1)-(4) remain.\n\nBacklog grooming 27 Nov 2026: Items (1)-(4) need checking item by item; (4) names SKETCH.md/NOTES.md for the deleted toy/sketch (SW-4607). Reduce to what still exists in std Parse.\n\nTriage (D3799, 2026-11-29): Part done: items (1)-(3) need re-checking against std; (4) names deleted SKETCH.md/NOTES.md (SW-4607) and is moot. Size S. Evidence: Parse/Runs.sw:2056 runsRecursiveWithFact, :2412 DeclinesAll",
       "created": "2026-11-16",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16530,11 +16614,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): One shared induction lemma for std's runFrom...Tree eight-arm proofs. Size M. Evidence: no commit cites SW-3585",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17224,11 +17311,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Name arguments fixed by unification (xs ys) for project lemmas as for library lemmas. Size S. Evidence: no commit cites SW-3706",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17667,11 +17757,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Token-aware disturber using the lexer's spans, as self-hosted-fmt.md §6 plans. Size M. Evidence: dev/fmt-twin disturber; no commit cites SW-3773",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18162,11 +18255,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Full-repo token comparison after SW-3808 merged: 1912 of 1914 identical; the differences are this escaping issue, e.g. tools/toyfmt/src/Toy/Fmt/Tests/Validation.sw line 81: Rust prints \\u{10ffff} escaped, the twin prints the character. Old layout 1696/1696, goldens 124/124.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: The Toy++ twin it names was deleted (SW-4607); the issue (Rust `{:?}` escaping in `dev tokens`/tree dumps vs the tools/fmt twin) remains for tools/fmt's Fmt.Twin. Drop the toyfmt example (`Validation.sw` line 81) and the 1912/1914 count; re-derive on tools/fmt.\n",
+      "body": "Full-repo token comparison after SW-3808 merged: 1912 of 1914 identical; the differences are this escaping issue, e.g. tools/toyfmt/src/Toy/Fmt/Tests/Validation.sw line 81: Rust prints \\u{10ffff} escaped, the twin prints the character. Old layout 1696/1696, goldens 124/124.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: The Toy++ twin it names was deleted (SW-4607); the issue (Rust `{:?}` escaping in `dev tokens`/tree dumps vs the tools/fmt twin) remains for tools/fmt's Fmt.Twin. Drop the toyfmt example (`Validation.sw` line 81) and the 1912/1914 count; re-derive on tools/fmt.\n\nTriage (D3799, 2026-11-29): Either a documented simple escape rule for dev tokens dumps or Unicode tables in std; a design call. Size M. Evidence: no commit cites SW-3816",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18207,11 +18304,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Prove tidyFused and walk the tree once. Size M. Evidence: tools/fmt sketch deleted (SW-4607); tidyFused not in tools/fmt/src",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18220,11 +18321,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Check whether arrowsFrom leaves a trailing comment on a last-leaf ->; add a test either way. Size S. Evidence: crates/fmt tidy.rs; no commit cites SW-3822",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18347,11 +18453,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Profile quietly first, then change only hotspots. Size M. Evidence: tools/fmt; lexer+parser 6.5-7.5 s/MB measured at high load",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18394,11 +18504,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Comment-rich fuzz group for fmt-twin so the tokens stage compares rule 1's limits. Size S. Evidence: no commit cites SW-3842",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18441,11 +18554,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Fixed-token sweep over stage 2a's tree, Item.spelled messages, fmt-twin --list tallies (Fmt.Twin). Size M. Evidence: no commit cites SW-3849",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18586,11 +18703,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: dev/fmt-twin and task fmt:twin (Taskfile.yml:845) exist; check whether --interpreted and a gate script were added (SW-4493 and later lanes used them); overlaps SW-3869, SW-3957, SW-3982, SW-3988.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: dev/fmt-twin and task fmt:twin (Taskfile.yml:845) exist; check whether --interpreted and a gate script were added (SW-4493 and later lanes used them); overlaps SW-3869, SW-3957, SW-3982, SW-3988.\n\nTriage (D3799, 2026-11-29): An --interpreted option, a gate script for the six stages, docs/testing.md notes; overlaps SW-3957, SW-3988. Size S. Evidence: dev/fmt-twin has --exe but no --interpreted (grep); Taskfile.yml:944 fmt:twin",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18599,11 +18719,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:blocked",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Self-hosted refusal message differs from Rust's for semicolon-comment case. Size S. Evidence: no commit cites SW-3868",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18625,11 +18750,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Comments in the tree dump on both sides (Fmt.Twin and Rust dev tree). Size M. Evidence: no commit cites SW-3870",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18670,11 +18799,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Add a meaning stage to dev/fmt-twin (Fmt.Twin has one). Size S. Evidence: dev/fmt-twin; no commit cites SW-3885",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18717,11 +18849,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Comment on NarrowGroup width inside a measure; check Text.length vs chars().count(). Size S. Evidence: crates/fmt engine.rs; no commit cites SW-3906",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18746,11 +18881,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: still true but smaller: tools/fmt/src/Fmt/Walk.sw is now 1,717 lines (was 2,865) after SW-4556 moved the traversal lemmas to std; the pure copy of Traverse.sw remains.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: still true but smaller: tools/fmt/src/Fmt/Walk.sw is now 1,717 lines (was 2,865) after SW-4556 moved the traversal lemmas to std; the pure copy of Traverse.sw remains.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Generic-ability traversal so Fmt.Walk's pure copy can go; also needs the E-NOT-A-FUNCTION fix. Size L. Evidence: tools/fmt/src/Fmt/Walk.sw now 1,717 lines after SW-4556; Traverse copy remains",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18759,11 +18898,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Wrongly moved to doing on 17 Nov (orchestrator briefed SW-3920's work under this number); back to backlog, not started.",
+      "body": "Wrongly moved to doing on 17 Nov (orchestrator briefed SW-3920's work under this number); back to backlog, not started.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). NOTES tidy and interpreted-twin wrapper note. Size S. Evidence: tools/fmt/NOTES.md:704 'What 5 inherits' still present, no 'superseded' marks; board: SW-3918's work was briefed under SW-3920",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18772,11 +18915,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Cache forcesBreak and size on shared Fmt.Doc docs. Size M. Evidence: no commit cites SW-3922",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18817,11 +18964,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). AlignHolds column question; also waits on slice S3 starting. Size M. Evidence: no commit cites SW-3942",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18878,11 +19029,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Also (SW-3959): the interpreted twin wrapper hard-codes a worktree's binary; make it a task taking the worktree, e.g. task fmt:twin-interp.",
+      "body": "Also (SW-3959): the interpreted twin wrapper hard-codes a worktree's binary; make it a task taking the worktree, e.g. task fmt:twin-interp.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Native Fmt.Twin build peaks over 2 GB; slim twin or document interpreted path; folds SW-3938, SW-3943. Size M. Evidence: no commit cites SW-3957",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18891,11 +19046,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:blocked",
+        "impact:medium",
+        "sev:minor"
+      ],
       "epic": "parser-proofs",
-      "body": "SW-3962's rerun: family C in 101 of 1,758 formatted slice 1 outputs; common, so worth doing soon.\n\nAudit note (22 Nov): 22 Nov: f54e1054c (SW-4029, 18 Nov) removed the empty line before a closer after trailing comments in both formatters (test brackets-closer-comments-no-blank.after.sw); this may already fix family C. Check with the probe before doing it.\n\nBacklog grooming 27 Nov 2026: Rust formatter no longer adds the blank line before the closer: `[ 1, 2, -- t7 ] -- t8` formats to `2 -- t7` / `] -- t8`, no empty line. Self-hosted formatter not run; check it with the probe, then close.\n",
+      "body": "SW-3962's rerun: family C in 101 of 1,758 formatted slice 1 outputs; common, so worth doing soon.\n\nAudit note (22 Nov): 22 Nov: f54e1054c (SW-4029, 18 Nov) removed the empty line before a closer after trailing comments in both formatters (test brackets-closer-comments-no-blank.after.sw); this may already fix family C. Check with the probe before doing it.\n\nBacklog grooming 27 Nov 2026: Rust formatter no longer adds the blank line before the closer: `[ 1, 2, -- t7 ] -- t8` formats to `2 -- t7` / `] -- t8`, no empty line. Self-hosted formatter not run; check it with the probe, then close.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Part done: Rust fixed; left is checking the self-hosted formatter with the probe, then close. Size S. Evidence: probe groom/probes-parser-proofs/c1.sw: Rust fmt of '[ 1, 2, -- t7 ] -- t8' gives no blank line before ] (f54e1054c, SW-4029 fixed it); self-hosted side not run",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18904,11 +19064,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). fmt rules quadratic on long operator chains; profile first. Size M. Evidence: no commit cites SW-3975",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18917,11 +19081,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-decision",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nBacklog grooming 27 Nov 2026: Premise changed: the Rust compiler now refuses `def y: Bool := f !!b` (`E-PARSE expected the end of the declaration, but found '!'`), so \"refused where Rust reads it\" no longer holds. Unsure whether `f !!b` should parse; reword as a decision (accept or refuse in both) or close.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: Premise changed: the Rust compiler now refuses `def y: Bool := f !!b` (`E-PARSE expected the end of the declaration, but found '!'`), so \"refused where Rust reads it\" no longer holds. Unsure whether `f !!b` should parse; reword as a decision (accept or refuse in both) or close.\n\nTriage (D3799, 2026-11-29): Premise changed: Rust refuses `f !!b` today. Accept or refuse in both formatters is a decision. Size S. Evidence: probe groom/probes-parser-proofs/c7.sw: stitchwort fmt refuses 'def f (b: Bool): Bool := g !!b' (E-PARSE expected the end of the declaration, found '!')",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18930,11 +19099,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Block as body of forall/exists prints text that doesn't read back (Rust fmt refuses); needs a concrete input; D3677 bug exception applies. Size S. Evidence: no repro run; probe attempts at block bodies of forall failed on invalid syntax",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18943,11 +19117,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Share defDoc's header half in bodyAfter; slim interpreted twin task; usage line for --inputs. Size S. Evidence: no commit cites SW-3982",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18988,11 +19166,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Also (SW-3966): prove lexLaidOut: the lexer's leaves satisfy laidOut False (own-line comments imply the leaf starts its line; the leaf after a trailing comment starts its line); rule N's comment theorems assume it.\n\nAlso (SW-3970): MayFollow Bang is too strict (asks the next char not to be 'i'; the lexer reads !in as NotIn only when a non-word char follows), making printLexes1 unprovable for !isSmall x; and a lexer soundness lemma giving Decl.real (token text isn't layout) from lexesAs.\n\nFrom SW-4023: lexLaidOut is covered for sources in slice 1's alphabet (lexLaidProved's first part); the rest (operatorTok/Spells, MayFollow Bang, Decl.real, outside the alphabet) is still open.",
+      "body": "Also (SW-3966): prove lexLaidOut: the lexer's leaves satisfy laidOut False (own-line comments imply the leaf starts its line; the leaf after a trailing comment starts its line); rule N's comment theorems assume it.\n\nAlso (SW-3970): MayFollow Bang is too strict (asks the next char not to be 'i'; the lexer reads !in as NotIn only when a non-word char follows), making printLexes1 unprovable for !isSmall x; and a lexer soundness lemma giving Decl.real (token text isn't layout) from lexesAs.\n\nFrom SW-4023: lexLaidOut is covered for sources in slice 1's alphabet (lexLaidProved's first part); the rest (operatorTok/Spells, MayFollow Bang, Decl.real, outside the alphabet) is still open.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Part done: left is operatorTok text implies Spells, MayFollow Bang, Decl.real from lexesAs. Size M. Evidence: lexLaidProved covers slice 1 alphabet (SW-4023); operatorTok/MayFollow Bang open",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19017,11 +19199,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Also (SW-3980): tools/fmt/dev/README.md's slim-copy recipe copies Syntax/LexProofs.sw (a proof file); its twin wrapper needs STITCHWORT_STD_DIR when the binary is copied out of the worktree.\n\nAlso (SW-3990): commit its census script (/private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/keep/census-sw3990.py) as tools/fmt/dev/census.py (or a dev/fmt-twin --census option); update the dev README's slim-copy file list (Slice4a, Slice5a; leave out LexProofs.sw).\n\nAlso (SW-3992): a task fmt:slice-gate STAGES that builds the slim copy, copies the binary, sets STITCHWORT_STD_DIR and runs every stage on goldens+sample with a fresh cache; starting points /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/keep/gate-sw3992.sh, reslim-sw3992.sh. Dev README: --stage text takes a file, not stdin; dev/fmt-twin is at the repo root.\n\nAlso (SW-3995): census script --show to print sample locations of refused shapes; dev README: the shell is zsh, loop over files rather than a variable of paths.\n\nAlso (SW-3999): the slim recipe must leave out every *Proofs.sw (LexProofs, SettleProofs, ParseProofs, PassProofs); README: never share or delete a FMT_TWIN_CACHE in use, a repo sample is ~1 min a stage in batch mode; the per-file fallback hits E-RESOURCE on LexProofs.sw.\n\nAlso (SW-4020): stitchwort check --show-type NAME to print a lemma's expanded type.\n\nAlso (SW-4045, SW-4048): board show N --body (plain body without jq).\n\nAlso (SW-4038): board note N TEXT, to append without replacing the body.\n\nBacklog grooming 27 Nov 2026: SW-3869 closed as a duplicate of this card: Of 3988 (dev/fmt-twin cache/rebuild handling; `dev/fmt-twin` only has `--exe`, no hash-keyed reuse). Keep 3988. 3862 (`--interpreted`) and 3982's task half also overlap 3957/3988; fold into 3988 (unsure on 3862 and 3982: partly separate).\n",
+      "body": "Also (SW-3980): tools/fmt/dev/README.md's slim-copy recipe copies Syntax/LexProofs.sw (a proof file); its twin wrapper needs STITCHWORT_STD_DIR when the binary is copied out of the worktree.\n\nAlso (SW-3990): commit its census script (/private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/keep/census-sw3990.py) as tools/fmt/dev/census.py (or a dev/fmt-twin --census option); update the dev README's slim-copy file list (Slice4a, Slice5a; leave out LexProofs.sw).\n\nAlso (SW-3992): a task fmt:slice-gate STAGES that builds the slim copy, copies the binary, sets STITCHWORT_STD_DIR and runs every stage on goldens+sample with a fresh cache; starting points /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/keep/gate-sw3992.sh, reslim-sw3992.sh. Dev README: --stage text takes a file, not stdin; dev/fmt-twin is at the repo root.\n\nAlso (SW-3995): census script --show to print sample locations of refused shapes; dev README: the shell is zsh, loop over files rather than a variable of paths.\n\nAlso (SW-3999): the slim recipe must leave out every *Proofs.sw (LexProofs, SettleProofs, ParseProofs, PassProofs); README: never share or delete a FMT_TWIN_CACHE in use, a repo sample is ~1 min a stage in batch mode; the per-file fallback hits E-RESOURCE on LexProofs.sw.\n\nAlso (SW-4020): stitchwort check --show-type NAME to print a lemma's expanded type.\n\nAlso (SW-4045, SW-4048): board show N --body (plain body without jq).\n\nAlso (SW-4038): board note N TEXT, to append without replacing the body.\n\nBacklog grooming 27 Nov 2026: SW-3869 closed as a duplicate of this card: Of 3988 (dev/fmt-twin cache/rebuild handling; `dev/fmt-twin` only has `--exe`, no hash-keyed reuse). Keep 3988. 3862 (`--interpreted`) and 3982's task half also overlap 3957/3988; fold into 3988 (unsure on 3862 and 3982: partly separate).\n\nTriage (D3799, 2026-11-29): Dev tooling: key the cache on the binary; unknown stage error in Fmt.Twin; slice-gate task; census script; absorbs SW-3869. Size M. Evidence: dev/fmt-twin cache key is the Rust sources hash (183 tool_hash) not the binary; no commit cites SW-3988",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19030,11 +19215,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: slices 3 to 6a were built after this was filed (SW-3961, SW-3995, SW-3999, SW-4493) with SW-3962-style searches in several; check whether a generator for S2/S3 trees was written (tools/fmt/dev/probe.py) before scheduling.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: slices 3 to 6a were built after this was filed (SW-3961, SW-3995, SW-3999, SW-4493) with SW-3962-style searches in several; check whether a generator for S2/S3 trees was written (tools/fmt/dev/probe.py) before scheduling.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Check whether S2/S3 tree generator already exists before scheduling. Size M. Evidence: tools/fmt/dev/probe.py; slices 3-6a built since with similar searches",
       "created": "2026-11-18",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19043,11 +19232,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Share defArmsDoc and defDoc header; after slice 1 rules proofs 18a/18b. Size S. Evidence: no commit cites SW-3991",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19056,11 +19249,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: not fixed: the parser still builds NameParam without a gap (Syntax/Parser.sw:1045). A tree change; slice 1's proofs are done (D3687), so the cost of changing the tree is now the proofs.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: not fixed: the parser still builds NameParam without a gap (Syntax/Parser.sw:1045). A tree change; slice 1's proofs are done (D3687), so the cost of changing the tree is now the proofs.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Record the gap in the tree (or allow () only without a preceding name: that option refuses more, Matt's, D3688); unit blocks 133 of 5,888 sampled declarations. Size M. Evidence: tools/fmt/src/Syntax/Parser.sw:1045 NameParam without gap",
       "created": "2026-11-18",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19082,11 +19279,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: may be fixed by f54e1054c (SW-4029); recheck with the probe before doing it.\n\nBacklog grooming 27 Nov 2026: Could not reproduce with a valid input in the time; audit already says SW-4029 (f54e1054c) may fix it. Recheck both formatters with the probe, then close or reword.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: may be fixed by f54e1054c (SW-4029); recheck with the probe before doing it.\n\nBacklog grooming 27 Nov 2026: Could not reproduce with a valid input in the time; audit already says SW-4029 (f54e1054c) may fix it. Recheck both formatters with the probe, then close or reword.\n\nTriage (D3799, 2026-11-29): Closer after own-line comments with a trailing comment differs between formatters; unclear which side is wrong; recheck with probe. Size S. Evidence: no repro; may be fixed by f54e1054c (SW-4029); probe groom/probes-parser-proofs/c1.sw second case gives '[a' joined first item",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19108,11 +19310,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: settledAnyLayout does not exist in tools/fmt/src and the K1 relayout helpers were deleted (176b98182); slice 1 is proved without it (slice1Formats). Check whether it is still needed (idempotence over any layout) or obsolete.\n\nBacklog grooming 27 Nov 2026: `settledAnyLayout` is not in tools/fmt/src as a definition (one comment at Syntax/SettleProofs.sw:1798 mentions it) and slice 1 is proved without it. Decide whether it is still needed (idempotence over any layout); close-obsolete if not. The `arrowsBare` rename half duplicates 4033.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: settledAnyLayout does not exist in tools/fmt/src and the K1 relayout helpers were deleted (176b98182); slice 1 is proved without it (slice1Formats). Check whether it is still needed (idempotence over any layout) or obsolete.\n\nBacklog grooming 27 Nov 2026: `settledAnyLayout` is not in tools/fmt/src as a definition (one comment at Syntax/SettleProofs.sw:1798 mentions it) and slice 1 is proved without it. Decide whether it is still needed (idempotence over any layout); close-obsolete if not. The `arrowsBare` rename half duplicates 4033.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Decide whether still needed; arrowsBare rename duplicates SW-4033. Size M. Evidence: settledAnyLayout absent from tools/fmt/src; only a comment at Syntax/SettleProofs.sw:1798; slice 1 proved without it (176b98182)",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19121,11 +19327,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Rewrite with comment after operator puts the rule and rfl oddly; needs the exact input from SW-3999. Size S. Evidence: probe groom/probes-parser-proofs/c8.sw: 'rewrite <- -- c' lines kept as written, no repro",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19134,11 +19345,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: stale counts, as SW-3994; slice 6a is now in (SW-4493). Fold with SW-3994 or rerun the census first.\n\nBacklog grooming 27 Nov 2026: SW-3994 closed as a duplicate of this card: Of 4002 (both: rerun the fmt census and sort refused declarations by cause; counts stale after slices 4b-6a). Keep 4002, and say \"rerun the census first\".\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: stale counts, as SW-3994; slice 6a is now in (SW-4493). Fold with SW-3994 or rerun the census first.\n\nBacklog grooming 27 Nov 2026: SW-3994 closed as a duplicate of this card: Of 4002 (both: rerun the fmt census and sort refused declarations by cause; counts stale after slices 4b-6a). Keep 4002, and say \"rerun the census first\".\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Rerun the census first (slice 6a is in), sort refused declarations by cause. Size S. Evidence: no commit cites SW-4002; SW-3994 closed as its duplicate",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19147,11 +19362,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Also (SW-4006): the S1 sketch's §3.4 table rows (lines ~527, ~540) say bareSettles 'searched': change to 'proved (SW-4006)'.\n\nAlso (SW-4016): dev/README: Fmt.Twin needs a hand-made slim copy (add a task); --stage hangs checks the input, so format first.\n\nAlso (SW-4029): fmt:twin runs from the repo root (briefs said tools/fmt); check one tools/fmt namespace by name, not by file path; a documented way to compare a check against main without touching the main checkout.",
+      "body": "Also (SW-4006): the S1 sketch's §3.4 table rows (lines ~527, ~540) say bareSettles 'searched': change to 'proved (SW-4006)'.\n\nAlso (SW-4016): dev/README: Fmt.Twin needs a hand-made slim copy (add a task); --stage hangs checks the input, so format first.\n\nAlso (SW-4029): fmt:twin runs from the repo root (briefs said tools/fmt); check one tools/fmt namespace by name, not by file path; a documented way to compare a check against main without touching the main checkout.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Small fixes to fmt probe.py, dev README and a sketch table. Size S. Evidence: no commit cites SW-4007",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19173,11 +19392,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: codeWords and rawComment now have one definition each (ParseCarries.sw:17, ParseSettledStatements.sw:93); the twin may be gone; the two arrowsBare (SettleProofs.sw:437, Predicates.sw:58) still clash.\n\nBacklog grooming 27 Nov 2026: `codeWords`/`rawComment` now have one definition each; only the `arrowsBare` clash is left (tools/fmt/src/Syntax/SettleProofs.sw:437 vs Fmt/Predicates.sw:58). Reword to that.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: codeWords and rawComment now have one definition each (ParseCarries.sw:17, ParseSettledStatements.sw:93); the twin may be gone; the two arrowsBare (SettleProofs.sw:437, Predicates.sw:58) still clash.\n\nBacklog grooming 27 Nov 2026: `codeWords`/`rawComment` now have one definition each; only the `arrowsBare` clash is left (tools/fmt/src/Syntax/SettleProofs.sw:437 vs Fmt/Predicates.sw:58). Reword to that.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Part done: left is the two arrowsBare names. Size S. Evidence: ParseCarries.sw:17 codeWords, ParseSettledStatements.sw:93 rawComment single; arrowsBare at SettleProofs.sw:437 and Fmt/Predicates.sw:58",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19186,11 +19409,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). StatementOk carries the statementOther fact so StatementOut copies can go. Size S. Evidence: no commit cites SW-4036",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19217,11 +19444,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "parser-proofs",
-      "body": "Orchestrator's call (SW-4078 rec 5): cut to its file-form half; the any-comments reason is gone (trivia walk proved, Spelt carries each item's comments). Held until SW-4003.",
+      "body": "Orchestrator's call (SW-4078 rec 5): cut to its file-form half; the any-comments reason is gone (trivia walk proved, Spelt carries each item's comments). Held until SW-4003.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Read-back for file form of any comments. Size M. Evidence: docs/reviews/SW-4025-output-statements.md; held until SW-4003",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19249,11 +19480,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). lexemesRounds parameter; merge readsAtThenMoved with atThen. Size S. Evidence: no commit cites SW-4055",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19280,11 +19515,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): One-line doc fix. Size S. Evidence: crates/syntax/src/lexer.rs:263 doc 'without a trailing \\r'; :641 strips every trailing \\r/space",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19293,11 +19531,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). One generic walk over Expr.el with a reading parameter. Size M. Evidence: no commit cites SW-4064",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19324,11 +19566,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Drop ItemsHang's separate before argument; prove cells' path fact. Size S. Evidence: no commit cites SW-4072",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19337,11 +19583,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "From SW-4074: 15 theorems take frame; GroupCarries ignores its frame; also add parseShapedSource and parseLexicalSource (from the source, as SW-4017's two). frameRest lives in ParseWalkOthers, which imports all four users, so something must move. After SW-4069 (ParseWalk).",
+      "body": "From SW-4074: 15 theorems take frame; GroupCarries ignores its frame; also add parseShapedSource and parseLexicalSource (from the source, as SW-4017's two). frameRest lives in ParseWalkOthers, which imports all four users, so something must move. After SW-4069 (ParseWalk).\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Drop the FrameRest hypothesis from consumers. Size M. Evidence: frameRest in ParseWalkOthers; after SW-4069",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19350,11 +19600,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). ReadBackLine takes signArg1/numeral1 from shaped1. Size S. Evidence: no commit cites SW-4080",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19363,11 +19617,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "parser-proofs",
-      "body": "SW-4096: reword as extending (B)'s edgeFacts with startFor expr.noted, so nothing is done twice; run after SW-4099.\n\nSW-4099 landed EdgeFacts: adding startFor expr.noted is one change to its definition.",
+      "body": "SW-4096: reword as extending (B)'s edgeFacts with startFor expr.noted, so nothing is done twice; run after SW-4099.\n\nSW-4099 landed EdgeFacts: adding startFor expr.noted is one change to its definition.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Add startFor expr.noted to EdgeFacts; one change to its definition. Size M. Evidence: 6e237e3cb left comments above later tokens for SW-4082; SW-4099's EdgeFacts landed",
       "created": "2026-11-18",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19389,11 +19647,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Write Syntax splitFrom as a plain if. Size S. Evidence: no commit cites SW-4092",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19402,11 +19664,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Generic documents-in-sequence layer over pre/post triples. Size L. Evidence: no commit cites SW-4094",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19465,11 +19731,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Part done: left is merging codedLex with codedOf and deriving notedNodeHangs/leadElHangs. Size S. Evidence: soundCalm/lexicalCalm gone in 176b98182",
       "created": "2026-11-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19511,11 +19781,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Drop unreachable signQuiet False case; share ParseCarries copies. Size S. Evidence: no commit cites SW-4105",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19556,11 +19830,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: List.allJoin not in std yet; Word.commented still in Fmt/SpellProofs.sw and Fmt/Slice4c.sw. Overlaps SW-3983 (allJoin).\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: List.allJoin not in std yet; Word.commented still in Fmt/SpellProofs.sw and Fmt/Slice4c.sw. Overlaps SW-3983 (allJoin).\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Rename the clash; the std List.allJoin half is outside tools/fmt and could go first. Size S. Evidence: List.allJoin not in std; Word.commented in Fmt/SpellProofs.sw and Slice4c.sw",
       "created": "2026-11-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19585,11 +19863,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Proving guide: eval in a small context file; mention --full-goals; re-derive the file names. Size S. Evidence: docs/proving-guide.md has no mention of --full-goals; LaysRules.sw/OneLineLays.sw don't exist now; flag exists crates/cli/src/main.rs:112",
       "created": "2026-11-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19648,11 +19929,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:needs-decision",
+        "impact:medium"
+      ],
       "epic": "parser-proofs",
-      "body": "Est. 25 min. docs/reviews/SW-4133-two-run-checkpoint.md follow-up 1. Widens what a theorem covers; statement to Matt when scheduled.",
+      "body": "Est. 25 min. docs/reviews/SW-4133-two-run-checkpoint.md follow-up 1. Widens what a theorem covers; statement to Matt when scheduled.\n\nTriage (D3799, 2026-11-29): Decision (Matt): agree the wider statement (parseKeepsTokens for every file) before the lane starts; also tools/fmt frozen (29 Nov 2026). Size M. Evidence: docs/reviews/SW-4133-two-run-checkpoint.md follow-up 1",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19661,11 +19946,15 @@
       "status": "backlog",
       "agent": "Claude",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Est. 30 min.\n\nLane note (Sonnet, 19 Nov): not done; stopped after reading, no code changed. A direct proof needs a new invariant: the walk lemmas of Syntax/SettleBareProofs.sw (walkDrop, walkZero, stepNormal, stepPair, home1Drop, buildDrop, barish*) relate rule 1 on leaves with commas to rule 1 on leaves without, and read a stop at a closer from the token's own lineStart, with `barish` requiring the mark (comma.lineStart implies closer.lineStart) already applied. Doing it on settledOnce means restating them with startsWalk True reading the bare comma behind the closer, about 600 lines of statements and proofs. Replacing withMarkedR by markFwd [] (withBareR ..) alone deletes ~200 lines but buildDrop/relBare need a withMarkedR-shaped induction anyway, so it moves the duplication rather than removing it. Suggest Opus/Fable to decide the invariant (barish without the mark clause plus startsWalk-aware stopsAt) first.\n\nOrchestrator: Sonnet stopped at 3 min (needs a new invariant: barish without the mark clause, a startsWalk-aware stopsAt; ~600 lines in SettleBareProofs). Rerun on Opus, or fold into SW-4205's consolidation plan. Model result: Sonnet, failed (needs a new invariant), 3 min (est. 40).\n",
+      "body": "Est. 30 min.\n\nLane note (Sonnet, 19 Nov): not done; stopped after reading, no code changed. A direct proof needs a new invariant: the walk lemmas of Syntax/SettleBareProofs.sw (walkDrop, walkZero, stepNormal, stepPair, home1Drop, buildDrop, barish*) relate rule 1 on leaves with commas to rule 1 on leaves without, and read a stop at a closer from the token's own lineStart, with `barish` requiring the mark (comma.lineStart implies closer.lineStart) already applied. Doing it on settledOnce means restating them with startsWalk True reading the bare comma behind the closer, about 600 lines of statements and proofs. Replacing withMarkedR by markFwd [] (withBareR ..) alone deletes ~200 lines but buildDrop/relBare need a withMarkedR-shaped induction anyway, so it moves the duplication rather than removing it. Suggest Opus/Fable to decide the invariant (barish without the mark clause plus startsWalk-aware stopsAt) first.\n\nOrchestrator: Sonnet stopped at 3 min (needs a new invariant: barish without the mark clause, a startsWalk-aware stopsAt; ~600 lines in SettleBareProofs). Rerun on Opus, or fold into SW-4205's consolidation plan. Model result: Sonnet, failed (needs a new invariant), 3 min (est. 40).\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). markedSettles directly on settledOnce; Opus/Fable to decide the invariant first. Size L. Evidence: Sonnet stopped 19 Nov: needs new invariant; no later commit",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19705,11 +19994,15 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "From SW-4195 item 6: the last count was 380 of about 515 (SW-4119, 19 Nov 07:41, before SW-4125, SW-4128, SW-4137, SW-4176 accepted more). The harness score in the slice 1 checkpoint needs a fresh one. A sweep of the repo, so a verifier or Overmind job, not a lane's own test run.",
+      "body": "From SW-4195 item 6: the last count was 380 of about 515 (SW-4119, 19 Nov 07:41, before SW-4125, SW-4128, SW-4137, SW-4176 accepted more). The harness score in the slice 1 checkpoint needs a fresh one. A sweep of the repo, so a verifier or Overmind job, not a lane's own test run.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Corpus census through the slice 1 driver; a whole-repo run for a verifier or Overmind. Size S. Evidence: no commit cites SW-4201",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19752,11 +20045,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:blocked",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "parser-proofs",
-      "body": "Est. 25 min.\n\nAudit note (22 Nov): 22 Nov: still true. Syntax/Parser.sw:1048-1063 still builds a parameter name for `fun` before deciding BindsLambda; no later commit cites SW-4212.\n",
+      "body": "Est. 25 min.\n\nAudit note (22 Nov): 22 Nov: still true. Syntax/Parser.sw:1048-1063 still builds a parameter name for `fun` before deciding BindsLambda; no later commit cites SW-4212.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Record fun as BindsLambda as the Rust parser does; not run. Size S. Evidence: tools/fmt/src/Syntax/Parser.sw:1048-1063 builds NameParam for fun; no commit cites SW-4212",
       "created": "2026-11-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19813,11 +20111,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "From SW-4224.",
+      "body": "From SW-4224.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). When or-patterns enter the grammar, follow S22's breaking exactly. Size S. Evidence: conditional note from SW-4224",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19826,11 +20128,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "From SW-4227.",
+      "body": "From SW-4227.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Prove appDocsIsOneFirst from appDocsIs or merge. Size S. Evidence: no commit cites SW-4267",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19905,11 +20211,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\nFrom the consolidation survey, docs/reviews/SW-4281-consolidation-survey.md, target -. D3698 overnight.\n\nOrchestrator 20 Nov 03:25: DeepSeek run dropped. The dependency closure of givesExpressionAt/outsideOf is the whole file (all 40 declarations), so a pure move only renames it. A real gain needs restructuring: e.g. outsideOf taking the let/cases/statement facts as parameters, or splitting by what ParseWalkOthers/ParseCarriesDecl actually use. Back to backlog; Sonnet with a design sketch.\n",
+      "body": "\nFrom the consolidation survey, docs/reviews/SW-4281-consolidation-survey.md, target -. D3698 overnight.\n\nOrchestrator 20 Nov 03:25: DeepSeek run dropped. The dependency closure of givesExpressionAt/outsideOf is the whole file (all 40 declarations), so a pure move only renames it. A real gain needs restructuring: e.g. outsideOf taking the let/cases/statement facts as parameters, or splitting by what ParseWalkOthers/ParseCarriesDecl actually use. Back to backlog; Sonnet with a design sketch.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Needs a design sketch to restructure outsideOf's dependencies. Size M. Evidence: DeepSeek move dropped 20 Nov: closure is the whole file",
       "created": "2026-11-19",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20006,11 +20316,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "From SW-4302.",
+      "body": "From SW-4302.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Try stepsTwo/stepsCons pre/middle/post implicit. Size S. Evidence: no commit cites SW-4311",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20085,11 +20399,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Rust fmt breaks a long 'theorem ... match induct' header mid-argument; needs the original input. Size S. Evidence: probe attempt groom/probes-parser-proofs/c6.sw failed on parse; no repro",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20098,11 +20417,15 @@
       "status": "backlog",
       "agent": "Claude",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nProgress (Sonnet lane, 20 Nov): pair kept, no code change. Cause (strong evidence, not a trace): with the pair dropped, followsThen's j/k are solved structurally from the False goal. That goal is the bare unfolded suffixes (mark().left + 1) ..., whose FIRST effect is the inner left() mark of suffixCalled, so ?j (mark()) := the continuation after that inner mark (y => unitCall y.rest ...), not the outer here.left+1 mark. j here then reads here.rest where the found side has state.at.rest. Closed needle mark() is refused by solve_abstracting (needle needs a variable the meta can't mention), so the abstracting fallback cannot correct it. True branch passes because the goal is Section (...), not Call-headed. Tried: pair dropped; only k dropped (twin side fails identically: hereTwin vs other.at); match moved inside/outside followsThen; branch order swapped: False fails every time. A model of the shape (examples-style, 2 marks) did not reproduce, so the exact trigger is some more detail of the real suffixes chain. Candidate elaborator rule, Opus review needed: for ?j (?p ()) with closed call needle, prefer abstracting occurrences of the needle in the goal over the first-order split when the goal's head call is the needle but occurs also as an argument.\n\n\nOrchestrator, 20 Nov: parked behind the walk. Cause found (the first-effect split picks the inner left() mark in the False branch; the abstracting fallback refuses a closed needle like mark()); fix would be a closed-needle rule in the unifier. The walk (W1, SW-4239) reads each step off the body itself, so it should make this pair unnecessary; decide after W1 with SW-4355 and SW-4363.\nModel result: Sonnet, worked (diagnosed; correctly stopped before a unifier change), 15 min (est. 35)\n\nW3 (SW-4240, 20 Nov): a walk cannot replace the pair either: the body computes to raw %mark operations, and the two runs' suffixes fuels differ (alike marks, not equal). Stays parked; see the alike-marks walk ticket.\n",
+      "body": "\n\nProgress (Sonnet lane, 20 Nov): pair kept, no code change. Cause (strong evidence, not a trace): with the pair dropped, followsThen's j/k are solved structurally from the False goal. That goal is the bare unfolded suffixes (mark().left + 1) ..., whose FIRST effect is the inner left() mark of suffixCalled, so ?j (mark()) := the continuation after that inner mark (y => unitCall y.rest ...), not the outer here.left+1 mark. j here then reads here.rest where the found side has state.at.rest. Closed needle mark() is refused by solve_abstracting (needle needs a variable the meta can't mention), so the abstracting fallback cannot correct it. True branch passes because the goal is Section (...), not Call-headed. Tried: pair dropped; only k dropped (twin side fails identically: hereTwin vs other.at); match moved inside/outside followsThen; branch order swapped: False fails every time. A model of the shape (examples-style, 2 marks) did not reproduce, so the exact trigger is some more detail of the real suffixes chain. Candidate elaborator rule, Opus review needed: for ?j (?p ()) with closed call needle, prefer abstracting occurrences of the needle in the goal over the first-order split when the goal's head call is the needle but occurs also as an argument.\n\n\nOrchestrator, 20 Nov: parked behind the walk. Cause found (the first-effect split picks the inner left() mark in the False branch; the abstracting fallback refuses a closed needle like mark()); fix would be a closed-needle rule in the unifier. The walk (W1, SW-4239) reads each step off the body itself, so it should make this pair unnecessary; decide after W1 with SW-4355 and SW-4363.\nModel result: Sonnet, worked (diagnosed; correctly stopped before a unifier change), 15 min (est. 35)\n\nW3 (SW-4240, 20 Nov): a walk cannot replace the pair either: the body computes to raw %mark operations, and the two runs' suffixes fuels differ (alike marks, not equal). Stays parked; see the alike-marks walk ticket.\n\nTriage (D3799, 2026-11-29): Blocked on SW-4397 (alike-marks walk step) or a unifier closed-needle rule; also tools/fmt frozen (Matt, 29 Nov 2026) for the FollowsForms edit. Size M. Evidence: SW-4368 diagnosed 20 Nov (first-effect split, closed-needle refusal)",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20207,11 +20530,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Walk follow-ups: followsTupleClose thunk, arithmetic after twin rewrite, @[walk] uniqueness (elaborator). Size M. Evidence: no commit cites SW-4396",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20220,11 +20547,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk step for runs related by alike marks (Parse.mark fuel); would remove followsAtomAfter's pair. Size M. Evidence: no commit cites SW-4397",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20393,11 +20723,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: the glued-spacing half (byWalking[x], [x]then) was done in SW-4459 (2c21a8cd3), Rust now spaces them; only the facts-before-arrow bracket question remains.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: the glued-spacing half (byWalking[x], [x]then) was done in SW-4459 (2c21a8cd3), Rust now spaces them; only the facts-before-arrow bracket question remains.\n\nTriage (D3799, 2026-11-29): Part done: left is whether Rust dropping brackets before -> while self-hosted keeps them is outside every slice; record it. Size S. Evidence: 2c21a8cd3 (SW-4459) spaced glued tokens; facts-before-arrow brackets half unchecked",
       "created": "2026-11-20",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20486,11 +20821,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Rename non-slice-1-specific names ending in 1. Size L. Evidence: about 194 names end in 1 in tools/fmt; starts after SW-4421",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20708,11 +21047,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Batch mode stops at text-blocks.before.sw and falls back to per-file; not run here. Size S. Evidence: dev/fmt-twin batch mode; no commit cites SW-4502",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20802,11 +21146,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: givesExpressionBinderGroup exists (ParseWalkOthers.sw:263) and is used once; check the three named call sites.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: givesExpressionBinderGroup exists (ParseWalkOthers.sw:263) and is used once; check the three named call sites.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Use it in givesAbilityParamStep, givesDataIndexAt, givesDataParamBracket. Size S. Evidence: ParseWalkOthers.sw:263 givesExpressionBinderGroup used once",
       "created": "2026-11-21",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20915,11 +21263,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Shorten the 26 ReadBackHung* record theorems. Size L. Evidence: no commit cites SW-4528",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -21027,11 +21379,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): search_bench: report and pin the 753 proof uses with no pattern. Size S. Evidence: no commit cites SW-4584",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -21058,11 +21413,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-search",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): When the filtered pass finds fewer than k hits, add relaxed-pass hits; measure with search_bench (10-17 min a run). Size M. Evidence: no commit cites SW-4603",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25242,11 +25600,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "proof-search",
-      "body": "[Opus, design] From SW-4955 finding 7 (27 Nov). Not scheduled: would need a D question with the risk and measured saving.",
+      "body": "[Opus, design] From SW-4955 finding 7 (27 Nov). Not scheduled: would need a D question with the risk and measured saving.\n\nTriage (D3799, 2026-11-29): Admit cached equations as stated without decoding proofs: a trust step, Matt's call. Size M. Evidence: no commit cites SW-4970",
       "created": "2026-11-27",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25272,11 +25634,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-search",
-      "body": "[Sonnet] From SW-4957 (28 Nov).\n\nDropped, not merged (orchestrator's call, 28 Nov): first version set marks for every %-named declaration; its rows made the cache hash thousands of %match helpers the digest leaves out: tools/fmt check --no-cache 42 -> 99 s (measured, alternating). The fix narrowed the marker to partial helpers (which SW-4957's name+span rule already hides correctly) for a FORMAT bump, a new table and +5% (42.4/42.5 vs 45.7/44.6 s, unexplained). Not worth it. A real marker needs a flag on the declaration itself that the cache's hashed references don't include. Branch lane/SW-4972 deleted (9dc4d3f6f, 9f8f6f04e). Model result: sonnet, failed (regression; reduced fix not worth merging), 47 min (est. 40).",
+      "body": "[Sonnet] From SW-4957 (28 Nov).\n\nDropped, not merged (orchestrator's call, 28 Nov): first version set marks for every %-named declaration; its rows made the cache hash thousands of %match helpers the digest leaves out: tools/fmt check --no-cache 42 -> 99 s (measured, alternating). The fix narrowed the marker to partial helpers (which SW-4957's name+span rule already hides correctly) for a FORMAT bump, a new table and +5% (42.4/42.5 vs 45.7/44.6 s, unexplained). Not worth it. A real marker needs a flag on the declaration itself that the cache's hashed references don't include. Branch lane/SW-4972 deleted (9dc4d3f6f, 9f8f6f04e). Model result: sonnet, failed (regression; reduced fix not worth merging), 47 min (est. 40).\n\nTriage (D3799, 2026-11-29): A real marker needs a flag on the declaration that the cache's hashed references don't include. Size M. Evidence: SW-4972 dropped 28 Nov: lane failed, tools/fmt check 42 -> 99 s",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25652,11 +26017,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "proof-search",
-      "body": "Measured 28 Nov with scratchpad lsp-search-time/time_search.py (stitchwort/search over stdio, aoc/src/Aoc/Year2020/Day08/Day08.sw, main at about 3d909a131, load 5-8). First search: 33.35 s with the existing aoc cache, 31.54 s with an empty one; 1.48 s and 1.76 s in later fresh sessions; every later search in a session 0.30-0.42 s. Likely cause, inferred and not verified: today's crates/core changes altered the kernel fingerprint, so no entries carried over (elab cache Store::kernel). Check what the editor shows during the wait. Measure before building.",
+      "body": "Measured 28 Nov with scratchpad lsp-search-time/time_search.py (stitchwort/search over stdio, aoc/src/Aoc/Year2020/Day08/Day08.sw, main at about 3d909a131, load 5-8). First search: 33.35 s with the existing aoc cache, 31.54 s with an empty one; 1.48 s and 1.76 s in later fresh sessions; every later search in a session 0.30-0.42 s. Likely cause, inferred and not verified: today's crates/core changes altered the kernel fingerprint, so no entries carried over (elab cache Store::kernel). Check what the editor shows during the wait. Measure before building.\n\nTriage (D3799, 2026-11-29): Fill std's search cache in the background at server start or show progress. Size M. Evidence: probe: cold first search 36 s (same cause as SW-1267); ticket measured 33 s via lsp",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -26967,11 +27335,15 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "parser-proofs",
-      "body": "Found by SW-5066: tools/fmt parses clause lambdas but its slices refuse them ('outside slice 6a'), so every L0 lint fix yields a file tools/fmt refuses. Moving a construct into a slice is Matt's call (D3688, D3704).\n\nD3788 no for now (Matt, 28 Nov): 'leave the self-hosted formatter alone for now.' Parked in backlog.",
+      "body": "Found by SW-5066: tools/fmt parses clause lambdas but its slices refuse them ('outside slice 6a'), so every L0 lint fix yields a file tools/fmt refuses. Moving a construct into a slice is Matt's call (D3688, D3704).\n\nD3788 no for now (Matt, 28 Nov): 'leave the self-hosted formatter alone for now.' Parked in backlog.\n\nTriage (D3799, 2026-11-29): Blocked: tools/fmt frozen (Matt, 29 Nov 2026). Clause lambdas into a slice; scope is Matt's (D3688, D3704). Size L. Evidence: D3788 (Matt, 28 Nov): leave the formatter alone for now",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
