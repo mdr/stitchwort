@@ -208,6 +208,9 @@ pub struct Errors {
     /// Declarations with an error of their own, in the order checked.
     pub has: Vec<ErrorPlace>,
     pub waiting: Vec<WaitingForError>,
+    /// How many more declarations with an error of their own a `check` left
+    /// out after a syntax error (`W-AFTER-SYNTAX-ERROR`); not in `has`.
+    pub hidden: usize,
 }
 
 impl Errors {
@@ -246,7 +249,9 @@ impl Session {
         };
         let mut errors = Errors::default();
         for f in self.elab.failed_decls() {
-            if f.own {
+            if f.hidden {
+                errors.hidden += 1;
+            } else if f.own {
                 errors.has.push(place(f.full_name(), f.error_at));
             } else {
                 errors.waiting.push(WaitingForError {

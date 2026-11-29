@@ -322,6 +322,9 @@ pub struct FailedDecl {
     pub error_at: Option<Span>,
     /// The error is in this declaration, not in what it uses.
     pub own: bool,
+    /// A `check` left out its error because its namespace uses one with a
+    /// syntax error (SW-3501), so the summary doesn't count it.
+    pub hidden: bool,
 }
 
 impl FailedDecl {
@@ -1437,6 +1440,19 @@ impl Elaborator {
     /// because of one, in the order the namespaces were checked.
     pub fn failed_decls(&self) -> &[FailedDecl] {
         &self.session.failed_decls
+    }
+
+    /// Marks the declarations of `namespace` with an error of their own as
+    /// hidden: a `check` leaves their diagnostics out after a syntax error
+    /// (SW-3501). What waits for them still waits, so it stays counted.
+    pub fn hide_failed_decls(&mut self, namespace: &str) {
+        let failed = &mut self.session.failed_decls;
+        for f in failed
+            .iter_mut()
+            .filter(|f| f.namespace == namespace && f.own)
+        {
+            f.hidden = true;
+        }
     }
 
     /// Forgets [`Self::broken_tests`] and [`Self::failed_decls`]: a host

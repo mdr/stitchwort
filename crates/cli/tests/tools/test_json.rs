@@ -1250,3 +1250,28 @@ fn a_typo_under_a_failed_wildcard_import_waits_at_the_import() {
     assert!(stderr.contains("b.sw:3:8"), "{stderr}");
     assert!(!stderr.contains("needs `fooo`"), "{stderr}");
 }
+
+/// SW-3501: `check` leaves out the diagnostics of `B`, which uses `A`
+/// after its syntax error (`W-AFTER-SYNTAX-ERROR`), so the summary counts
+/// only the error it shows, and says how many more are hidden.
+#[test]
+fn check_summary_counts_only_the_errors_it_shows_after_a_syntax_error() {
+    let a = "namespace A\n\ndef double (n: Nat): Nat := n + n\n\ndef broken (n: Nat): Nat := n + True\n\ndef [beats] (n: Nat): Nat := n\n";
+    let b = "namespace B\n\nimport A (double)\n\ndef x (n: Nat): Nat := double n + True\n\ndef y (n: Nat): Nat := n + True\n\ndef z (n: Nat): Nat := x n\n";
+    let dir = source_project("summary-hidden", a, b);
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .arg("check")
+        .arg("--no-cache")
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let _ = std::fs::remove_dir_all(&dir);
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("W-AFTER-SYNTAX-ERROR"), "{stderr}");
+    assert!(
+        stderr.contains("1 error: in `A.broken` (2 more hidden after a syntax error)\n"),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("can't be checked"), "{stderr}");
+}

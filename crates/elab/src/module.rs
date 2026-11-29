@@ -1245,6 +1245,7 @@ impl Elaborator {
                     root: source.0.clone(),
                     error_at: source.1,
                     own: true,
+                    hidden: false,
                 });
                 sources.insert(key, source);
             }
@@ -1465,6 +1466,7 @@ impl Elaborator {
                 // A member of a group with no error of its own isn't one:
                 // it waits for the member that has.
                 own: own && (component.len() == 1 || own_here.is_some() || own_first.is_none()),
+                hidden: false,
             };
             let log = &mut self.session.failed_decls;
             log.retain(|f| (&f.namespace, &f.name) != (&failed.namespace, &failed.name));
