@@ -1,5 +1,5 @@
 {
-  "next": 5115,
+  "next": 5117,
   "tickets": [
     {
       "id": 47,
@@ -28624,6 +28624,39 @@
       ],
       "epic": "test-infra",
       "body": "SW-3048 finding (29 Nov 2026). crates/elab/src/queue.rs mod tests.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5115,
+      "title": "Two goal_index snapshots are stale on main (arm-as-written-text, forall-printed): re-recording adds 'Allow forall-arrow on …' code actions; find which change added them and re-record",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "state:confirmed",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-2802 finding (29 Nov 2026): server__goal_index__goal_index__arm-as-written-text.snap and __forall-printed.snap differ from what the tests write now. Check whether the goal_index tests fail on main or skip these.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5116,
+      "title": "Example snapshots disagree on their source: header (crates/cli/tests/examples.rs vs crates/cli/tests/running/examples.rs), so re-recording one example rewrites hundreds of headers; re-record them all once with the current path",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-2802 finding (29 Nov 2026). INSTA_UPDATE=always writes running/examples.rs. A one-time header sweep (DeepSeek, mechanical) ends the churn.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
