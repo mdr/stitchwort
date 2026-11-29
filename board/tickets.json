@@ -1,5 +1,5 @@
 {
-  "next": 5117,
+  "next": 5118,
   "tickets": [
     {
       "id": 47,
@@ -28493,7 +28493,7 @@
     {
       "id": 5107,
       "title": "Lifting: a match written directly in a declaration's body is invisible to proofs later in the same body (goal shows _); admit body-level matches that refer to nothing pending, as preadmit does for local defs (design note first)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5107",
       "labels": [
@@ -28501,12 +28501,14 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-4990 (29 Nov 2026, Opus diagnosis): lift::draft (crates/elab/src/lift.rs) replaces a body-level match with a placeholder until Elaborator::lift runs after the whole body; preadmit (crates/elab/src/local.rs) admits only local defs and their matches on a retry. Option A: let preadmit also admit body-level matches with no pending references, looked up by span on the retry. Caveats: helper numbering owner.%matchN per batch must carry over (as signature_matches does); hashes may move for declarations that today only succeed on a retry. Estimated 1-2 h Opus after a note in docs/proposals/. Repros: scratchpad SW-4990/S1-S3.sw (S1 inline in SW-4990's body). SW-4990 shipped the error note and the readable display (option B).\n\nDesign note docs/proposals/body-match-lifting.md merged 29 Nov 2026 (Opus, ~6 min). D3802 (option A: admit closed body-level matches early, as local defs are) decided as the orchestrator call: only more programs check, no term changes; hash risk 0 (at most 1) in std/aoc/rogue/tools per the note. Implementation continues on this ticket.\n\nImplementation started 29 Nov 15:34 (Opus, est. 60 min). Option A built: preadmit admits closed body-level matches (Draft.in_body), kept by span in decl.preadmitted.matches; lift::draft_with looks them up on the retry (guard: same captured variables, helper type conv goal); keys() ranks a batch's matches among the other batch's spans so numbers stay source order. The repro and three variants check; hashes: none moved, four new example snapshots.\n\nDone 16:06 (32 min of 60 est.), commit e16fcb804. Tests: snap:hashes (all of hash_stability::, 15 pass, only 4 new example snapshots); reject+soundness sweeps at STITCHWORT_TIER=all (pass, no snapshot changed); accept+goal sweeps (lane sample, pass); new hash_stability::matches_admitted_early_keep_source_order + the existing numbering test; elab lift:: tests; clippy clean.",
+      "body": "From SW-4990 (29 Nov 2026, Opus diagnosis): lift::draft (crates/elab/src/lift.rs) replaces a body-level match with a placeholder until Elaborator::lift runs after the whole body; preadmit (crates/elab/src/local.rs) admits only local defs and their matches on a retry. Option A: let preadmit also admit body-level matches with no pending references, looked up by span on the retry. Caveats: helper numbering owner.%matchN per batch must carry over (as signature_matches does); hashes may move for declarations that today only succeed on a retry. Estimated 1-2 h Opus after a note in docs/proposals/. Repros: scratchpad SW-4990/S1-S3.sw (S1 inline in SW-4990's body). SW-4990 shipped the error note and the readable display (option B).\n\nDesign note docs/proposals/body-match-lifting.md merged 29 Nov 2026 (Opus, ~6 min). D3802 (option A: admit closed body-level matches early, as local defs are) decided as the orchestrator call: only more programs check, no term changes; hash risk 0 (at most 1) in std/aoc/rogue/tools per the note. Implementation continues on this ticket.\n\nImplementation started 29 Nov 15:34 (Opus, est. 60 min). Option A built: preadmit admits closed body-level matches (Draft.in_body), kept by span in decl.preadmitted.matches; lift::draft_with looks them up on the retry (guard: same captured variables, helper type conv goal); keys() ranks a batch's matches among the other batch's spans so numbers stay source order. The repro and three variants check; hashes: none moved, four new example snapshots.\n\nDone 16:06 (32 min of 60 est.), commit e16fcb804. Tests: snap:hashes (all of hash_stability::, 15 pass, only 4 new example snapshots); reject+soundness sweeps at STITCHWORT_TIER=all (pass, no snapshot changed); accept+goal sweeps (lane sample, pass); new hash_stability::matches_admitted_early_keep_source_order + the existing numbering test; elab lift:: tests; clippy clean.\n\nImplementation merged 29 Nov 2026 (Opus, ~32 min, est. 60). Body-level closed matches admitted early on a failed attempt; 4 new accept examples, 2 reject; no existing hash moved. Verifier: example kinds 7/7, hash_stability 15/15, lift+queue 39/39, 2025 days 2-3 check. Findings: E-REFL note in explain_computed_match still suggests a local def for an owner-calling match (SW-5117); a failing body with a closed match costs one more attempt.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
         "e37fb5d9b9279874db656e3aaf69f1e86971fb3b",
-        "c2672f63791c8b1caca6f09a5d6ef95e2f99fb59"
+        "c2672f63791c8b1caca6f09a5d6ef95e2f99fb59",
+        "2c954e7db493379c4fe8f0c6e72b94a058ccf8ff",
+        "e16fcb804746b033351e03e6f40161052d90fd32"
       ]
     },
     {
@@ -28657,6 +28659,24 @@
       ],
       "epic": "test-infra",
       "body": "SW-2802 finding (29 Nov 2026). INSTA_UPDATE=always writes running/examples.rs. A one-time header sweep (DeepSeek, mechanical) ends the churn.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5117,
+      "title": "explain_computed_match's E-REFL note suggests making a match a local def even when the match calls its owner, where a local def wouldn't compute either; give it the 'it calls f, so it's defined together with f' wording",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-5107 finding (29 Nov 2026). Repro: examples/reject/body-match-calls-owner.sw (snapshot shows the note).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
