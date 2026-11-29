@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NOT-A-TYPE] Error: expected a type
+    ╭─[ reject/conjunct-missing-argument-in-long-chain.sw:14:50 ]
+    │
+ 14 │     a.contains x ∧ b.contains x ∧ c.contains x ∧ d.contains ∧ h.contains x :=
+    │                                                  ─────┬────  
+    │                                                       ╰────── this has type `Nat → Bool`, so it isn't a type
+────╯

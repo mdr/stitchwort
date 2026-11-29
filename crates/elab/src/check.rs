@@ -3360,16 +3360,28 @@ fn infer_pi(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
 /// of data: what a lambda body would be. A `Bool` isn't, nor is a
 /// proposition or a comparison mistake such as `(a ≠ b) = !d`.
 fn codomain_is_value(cx: &mut Ctx, expr: &Expr) -> bool {
-    let mark = cx.mark();
-    let result = infer(cx, expr);
-    cx.reset(mark);
-    let Ok((_, ty)) = result else {
+    let mut written = expr;
+    while let Expr::Bracketed(inner, _) = written {
+        written = inner;
+    }
+    // A function type's type is a sort, never data. And its error came from
+    // its own codomain, where this was already asked: inferring it again
+    // would check it again, and ask again inside, at every binder of
+    // `∀ (a: A) (b: B) …: body`, so twice as long for each binder (SW-4931).
+    if matches!(written, Expr::Pi { .. } | Expr::Arrow(..)) {
         return false;
+    }
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let is_value = match infer(cx, expr) {
+        Ok((_, ty)) => matches!(
+            force(&cx.g(), ty),
+            Ok(Value::Data(d, _)) if !cx.g().env.registry().is_data(Builtin::Bool, d)
+        ),
+        Err(_) => false,
     };
-    matches!(
-        force(&cx.g(), ty),
-        Ok(Value::Data(d, _)) if !cx.g().env.registry().is_data(Builtin::Bool, d)
-    )
+    // Only a question: the instance obligations and solutions it made go.
+    snapshot.restore(cx);
+    is_value
 }
 
 /// [`infer_value`] of `A -> B`.
