@@ -1,5 +1,5 @@
 {
-  "next": 5133,
+  "next": 5134,
   "tickets": [
     {
       "id": 47,
@@ -28974,6 +28974,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 29 Nov 2026, screenshot of a hover over boxIds.dedup |> groupByMulti .templates in aoc/src/Aoc/Year2018/Day02. Expected: Map Template (NonEmptyList BoxId) [ord := (Ord instance of Template)].",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5133,
+      "title": "Std Map: findKey and findValue (with find/get/any lemmas), memValues and memCountsValues (proved in AoC 2018 day 2), optional findMap",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5133",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Requested by the AoC 2018 session for Matt's day 2 work, 29 Nov 2026.\n1. Map.findKey (m: Map k v) (p: k -> v -> Bool): Option k and Map.findValue: Option v, in Map/Map.sw next to Map.find. Lemmas: findKey = (find p).map .fst (findValue: .snd); findKey p = Some key -> exists value, get key = Some value and p key value = True (findValue likewise); findKey p = None <-> not any p (likewise). Optional: Map.findMap (f: k -> v -> Option b), mirroring List.findMap.\n2. Map.memValues: value in m.values <-> exists key, m.get key = Some value. Map.memCountsValues (n != 0 needed): n in (counts xs).values <-> exists x, xs.count (== x) = n, next to getOrCounts/countsPositive. Proofs in Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/Lemmas.sw (copy at the lane's scratch).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
