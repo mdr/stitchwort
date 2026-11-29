@@ -17,7 +17,7 @@
 //! `named_forms_have_the_positional_hash` checks pairs written both ways in
 //! one file: method sections, dot notation, pipes and constructors.
 //!
-//! Every file in the broad and all tiers, a quarter of them (`tier_sample`)
+//! Every file in the broad and all tiers, a quarter of them (`tier_sample_by`)
 //! in the quick tier.
 //!
 //! `NAMED_ARGUMENTS=<text>` limits the differential test to the files whose
@@ -29,7 +29,7 @@ use std::path::Path;
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
 use stitchwort_core::{DataId, DefId, Icit, Term};
 use stitchwort_driver::driver::{
-    Session, Tier, par_map_with_at_most, tier, tier_sample, with_session, with_stack,
+    Session, Tier, par_map_with_at_most, tier, tier_sample_by, with_session, with_stack,
 };
 use stitchwort_driver::rewind::Mark;
 use stitchwort_syntax::ast::{Clause, Decl, Expr, Pattern};
@@ -489,7 +489,7 @@ fn named_calls_keep_every_hash() {
         .filter(|p| p.file_name().unwrap().to_string_lossy().contains(&filter))
         .collect();
     files.sort();
-    let files = tier_sample(files, 1);
+    let files = tier_sample_by(files, 1, |path| path.file_name().unwrap().to_str().unwrap());
     let results = par_map_with_at_most(
         STACK,
         workers(),

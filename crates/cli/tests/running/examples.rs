@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use crate::common;
 
 use stitchwort_cli::driver::{
-    Cache, Outcome, Session, Tier, daily_tier_sample, daily_tier_sample_at, par_map_labelled,
+    Cache, Outcome, Session, Tier, daily_tier_sample_by, daily_tier_sample_by_at, par_map_labelled,
     par_map_sessions, tier,
 };
 use stitchwort_cli::project::{DiskFiles, Target};
@@ -139,65 +139,60 @@ fn filtering() -> bool {
 }
 
 /// A sweep's share of the examples or projects of one folder: all of them
-/// when `EXAMPLES` picks some by name, otherwise this tier's sample
-/// (`daily_tier_sample`): every one in the broad and all tiers, every fourth
-/// in the quick and lane tiers, from a place that moves on daily
-/// (`EXAMPLES_SEED` pins it, and the seed is printed).
-fn share<T>(items: Vec<T>) -> Vec<T> {
+/// when `EXAMPLES` picks some by name, otherwise this tier's sample chosen
+/// by name (`daily_tier_sample_by`): every one in the broad and all tiers,
+/// about every fourth in the quick and lane tiers, from a seed that moves
+/// on daily (`EXAMPLES_SEED` pins it, and the seed is printed).
+fn share<T>(items: Vec<T>, key: impl Fn(&T) -> &str) -> Vec<T> {
     if filtering() {
         items
     } else {
         match tier() {
             Tier::Broad | Tier::All => items,
-            Tier::Quick | Tier::Lane => daily_tier_sample(items, 1, "EXAMPLES_SEED"),
+            Tier::Quick | Tier::Lane => daily_tier_sample_by(items, 1, "EXAMPLES_SEED", key),
         }
     }
 }
 
-/// Four consecutive days' quick samples take every example exactly once
+/// Four consecutive days' quick samples choose every example at least once
 /// (stride 4, which is `broad_stride` 1 in the quick tier): no example is
-/// always left out, whether or not the count divides by four. A list
-/// shorter than the stride yields one example a day (never an empty sample),
-/// and as many consecutive days as it has examples take every one once.
+/// always left out, whether or not the count divides by four. Every day's
+/// sample is non-empty, even for a list shorter than the stride (the
+/// fallback picks one), and the empty list gives an empty sample.
 #[test]
-fn four_consecutive_days_cover_every_example_once() {
-    for len in [4, 5, 12, 13, 17] {
-        let indices: Vec<usize> = (0..len).collect();
+fn four_consecutive_days_choose_every_example_at_least_once() {
+    for len in [1, 2, 3, 4, 5, 12, 13, 17] {
+        let examples: Vec<(usize, String)> = (0..len)
+            .map(|index| (index, format!("example-{index}")))
+            .collect();
         let mut seen = vec![0; len];
-        for day in 0..4 {
-            for index in daily_tier_sample_at(indices.clone(), 1, day, Tier::Quick) {
-                seen[index] += 1;
-            }
-        }
-        assert!(
-            seen.iter().all(|count| *count == 1),
-            "{len} examples over four days: {seen:?}"
-        );
-    }
-    for len in 1..4usize {
-        let indices: Vec<usize> = (0..len).collect();
         for day in 0..4u64 {
-            let sample = daily_tier_sample_at(indices.clone(), 1, day, Tier::Quick);
+            let sample =
+                daily_tier_sample_by_at(examples.clone(), 1, day, Tier::Quick, |(_, name)| {
+                    name.as_str()
+                });
             assert!(
                 !sample.is_empty(),
                 "{len} examples on day {day}: the sample is empty"
             );
-        }
-        for start in 0..4u64 {
-            let mut seen = vec![0; len];
-            for day in start..start + len as u64 {
-                for index in daily_tier_sample_at(indices.clone(), 1, day, Tier::Quick) {
-                    seen[index] += 1;
-                }
+            for (index, _) in sample {
+                seen[index] += 1;
             }
-            assert!(
-                seen.iter().all(|count| *count == 1),
-                "{len} examples over {len} days from {start}: {seen:?}"
-            );
         }
+        assert!(
+            seen.iter().all(|count| *count >= 1),
+            "{len} examples over four days: {seen:?}"
+        );
     }
     assert!(
-        daily_tier_sample_at(Vec::<usize>::new(), 1, 0, Tier::Quick).is_empty(),
+        daily_tier_sample_by_at(
+            Vec::<(usize, String)>::new(),
+            1,
+            0,
+            Tier::Quick,
+            |(_, name)| name.as_str(),
+        )
+        .is_empty(),
         "no examples: the sample is empty"
     );
 }
@@ -220,7 +215,7 @@ fn examples(dir: &str) -> Vec<Example> {
         .collect();
     paths.sort();
 
-    share(paths)
+    share(paths, |path| path.file_name().unwrap().to_str().unwrap())
         .into_iter()
         .map(|path| Example {
             name: format!("{dir}/{}", path.file_name().unwrap().to_string_lossy()),
@@ -653,7 +648,7 @@ fn projects(dir: &str) -> Vec<(String, PathBuf)> {
         })
         .collect();
     found.sort();
-    share(found)
+    share(found, |(name, _)| name.as_str())
 }
 
 fn load_project(name: &str, path: &Path, session: &mut Session) -> Result<(), Vec<Diagnostic>> {

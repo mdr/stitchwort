@@ -26,7 +26,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use stitchwort_core::hash::{data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::audit;
-use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample, with_stack};
+use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample_by, with_stack};
 use stitchwort_driver::live::{LiveProject, Place, Progress};
 use stitchwort_driver::nav::index_json;
 use stitchwort_driver::project::{DiskFiles, Target};
@@ -304,8 +304,9 @@ fn example_projects(dir: &str) -> Vec<Source> {
 }
 
 /// Every example: files and projects, accepted and rejected. Outside the
-/// all tier, a fixed sample ([`tier_sample`]: in the broad tier every
-/// eighth file and every fourth project), and every one with open goals
+/// all tier, a fixed sample chosen by name ([`tier_sample_by`]: in the
+/// broad tier about every eighth file and every fourth project), and every
+/// one with open goals
 /// (`goals/`, few; their tables are new) and every one about counterexample
 /// searches ([`searches`]).
 pub(crate) fn examples() -> Vec<Source> {
@@ -319,8 +320,8 @@ pub(crate) fn examples() -> Vec<Source> {
     goals.extend(example_projects("goals"));
     assert!(!files.is_empty() && !projects.is_empty() && !goals.is_empty());
     let (searching, files): (Vec<_>, Vec<_>) = files.into_iter().partition(searches);
-    let mut sources = tier_sample(files, 8);
-    sources.extend(tier_sample(projects, 4));
+    let mut sources = tier_sample_by(files, 8, Source::name);
+    sources.extend(tier_sample_by(projects, 4, Source::name));
     sources.extend(searching);
     sources.extend(goals);
     sources
@@ -773,14 +774,17 @@ fn a_check_cancelled_at_each_use_of_the_cache_rewinds() {
         );
         (outcome(&s, &result), uses)
     });
-    // Every use in the all tier; in the others a fixed sample, every third
-    // (neighbouring uses are a library file's lookup and its write, or
-    // the next file's).
-    let points: Vec<(usize, usize)> = (fresh.iter().enumerate())
-        .flat_map(|(i, (_, uses))| (1..=*uses).map(move |at| (i, at)))
+    // Every use in the all tier; in the others a sample chosen by source
+    // name and use, about every third (neighbouring uses are a library
+    // file's lookup and its write, or the next file's).
+    let points: Vec<(usize, usize, String)> = (fresh.iter().enumerate())
+        .flat_map(|(i, (_, uses))| {
+            let name = sources[i].name().to_string();
+            (1..=*uses).map(move |at| (i, at, format!("{name}:{at}")))
+        })
         .collect();
-    let points = tier_sample(points, 3);
-    let cancelled = par_map(STACK, &points, |&(i, at)| {
+    let points = tier_sample_by(points, 3, |(_, _, name)| name.as_str());
+    let cancelled = par_map(STACK, &points, |&(i, at, _)| {
         let source = &sources[i];
         let mut s = session(source);
         let store = CancellingStore::new(s.cancel_flag(), at);

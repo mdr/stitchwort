@@ -37,7 +37,7 @@ use std::path::{Path, PathBuf};
 
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
-use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample};
+use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample_by};
 use stitchwort_driver::project::{DiskFiles, Entry, Files, Target};
 use stitchwort_fmt::format;
 
@@ -370,7 +370,7 @@ fn formatting_changes_no_declaration_hash() {
         let (aoc, others): (Vec<String>, Vec<String>) =
             projects.into_iter().partition(|p| p == "aoc");
         let mut projects = if only.is_empty() {
-            tier_sample(others, PROJECT_STRIDE)
+            tier_sample_by(others, PROJECT_STRIDE, |p| p.as_str())
         } else {
             others
         };
@@ -378,7 +378,7 @@ fn formatting_changes_no_declaration_hash() {
             projects.extend(aoc);
         }
         let loaded = if only.is_empty() {
-            tier_sample(standalone, FILE_STRIDE)
+            tier_sample_by(standalone, FILE_STRIDE, |p| *p)
         } else {
             standalone
         };

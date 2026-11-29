@@ -21,7 +21,7 @@ use stitchwort_driver::check_cache::{
     BundleRecorder, BundleStore, CheckCache, EntrySink, LayeredStore, LibraryBundle, MemoryStore,
     StoreLog,
 };
-use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample, with_stack};
+use stitchwort_driver::driver::{Session, all_tier, par_map, tier_sample_by, with_stack};
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_driver::render::render;
 use stitchwort_elab::JournalStats;
@@ -276,7 +276,8 @@ fn example_projects(dir: &str) -> Vec<Source> {
 }
 
 /// Every example: files and projects, accepted and rejected. Outside the
-/// all tier, a fixed sample ([`tier_sample`]: every eighth in broad).
+/// all tier, a fixed sample chosen by name ([`tier_sample_by`]: about every
+/// eighth in broad).
 pub(crate) fn examples() -> Vec<Source> {
     let mut sources = Vec::new();
     for dir in ["accept", "extract", "reject", "soundness"] {
@@ -285,7 +286,7 @@ pub(crate) fn examples() -> Vec<Source> {
     sources.extend(example_projects("accept"));
     sources.extend(example_projects("reject"));
     assert!(!sources.is_empty());
-    tier_sample(sources, 8)
+    tier_sample_by(sources, 8, Source::name)
 }
 
 /// Gluing changes the terms elaboration checks (SW-1156: `Std.Nat.divModEq`'s

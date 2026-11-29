@@ -365,17 +365,36 @@ pub fn all_tier(test: &str) -> bool {
     on
 }
 
-/// A corpus sweep's share of `items` in this tier, a fixed sample (every
-/// n-th item, from the first, in the order given): every item in the all
-/// tier, every `broad_stride`-th in `broad`, and every
-/// `4 * broad_stride`-th in `quick` and `lane`. A stride of 1 means the
-/// whole corpus in `broad`.
+/// A corpus sweep's share of `items` in this tier, chosen by each item's
+/// name: every item in the all tier, about one in `broad_stride` in `broad`,
+/// and about one in `4 * broad_stride` in `quick` and `lane`. A stride of 1
+/// means the whole corpus in `broad`.
+///
+/// An item is chosen when `(stable_hash(key(item)) + seed) % stride == 0`
+/// (the seed is 0 here, so the sample is fixed), so adding, removing or
+/// renaming another item never changes whether this one is chosen. Over
+/// `stride` consecutive seeds every item is chosen exactly once by its hash.
+/// A non-empty list always gives a non-empty sample: if no item is chosen,
+/// the one whose `(stable_hash(key(item)) + seed) % stride` is smallest
+/// (ties by key) is taken instead.
 #[doc(hidden)]
-pub fn tier_sample<T>(items: Vec<T>, broad_stride: usize) -> Vec<T> {
-    tier_sample_at(items, broad_stride, tier())
+pub fn tier_sample_by<T>(items: Vec<T>, broad_stride: usize, key: impl Fn(&T) -> &str) -> Vec<T> {
+    tier_sample_by_at(items, broad_stride, 0, tier(), key)
 }
 
-/// [`tier_sample`]'s stride in `tier`.
+/// FNV-1a, 64-bit, written out so that a sample is the same across runs,
+/// platforms and Rust versions (`std`'s `DefaultHasher` promises none of
+/// that).
+fn stable_hash(key: &str) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in key.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+/// [`tier_sample_by`]'s stride in `tier`.
 fn tier_stride(broad_stride: usize, tier: Tier) -> usize {
     match tier {
         Tier::All => 1,
@@ -384,26 +403,73 @@ fn tier_stride(broad_stride: usize, tier: Tier) -> usize {
     }
 }
 
-/// [`tier_sample`] with `tier` given, rather than read from the environment.
-fn tier_sample_at<T>(items: Vec<T>, broad_stride: usize, tier: Tier) -> Vec<T> {
+/// [`tier_sample_by`] with the seed and tier given, rather than read from
+/// the environment: for its test. Each item is chosen when
+/// `(stable_hash(key(item)) + seed) % stride == 0`; over `stride` consecutive
+/// seeds every item is chosen exactly once. When no item is chosen, the one
+/// with the smallest residue (ties by key) stands in, so a non-empty list's
+/// sample is non-empty.
+fn tier_sample_by_at<T>(
+    items: Vec<T>,
+    broad_stride: usize,
+    seed: u64,
+    tier: Tier,
+    key: impl Fn(&T) -> &str,
+) -> Vec<T> {
+    let stride = tier_stride(broad_stride, tier);
+    let len = items.len();
+    if stride <= 1 {
+        return items;
+    }
+    let stride = stride as u64;
+    let mut take = vec![false; len];
+    let mut chosen = false;
+    // The item with the smallest residue, for the fallback: its index and
+    // its key, kept as the item is still owned.
+    let mut fallback: Option<(u64, usize)> = None;
+    for (index, item) in items.iter().enumerate() {
+        let residue = stable_hash(key(item)).wrapping_add(seed) % stride;
+        if residue == 0 {
+            take[index] = true;
+            chosen = true;
+        }
+        let before = match fallback {
+            None => true,
+            Some((best_residue, best_index)) => {
+                residue < best_residue
+                    || (residue == best_residue && key(item) < key(&items[best_index]))
+            }
+        };
+        if before {
+            fallback = Some((residue, index));
+        }
+    }
+    if !chosen && len > 0 {
+        take[fallback.expect("a non-empty list has a fallback").1] = true;
+    }
     items
         .into_iter()
-        .step_by(tier_stride(broad_stride, tier))
+        .zip(take)
+        .filter_map(|(item, take)| take.then_some(item))
         .collect()
 }
 
-/// [`tier_sample`] of `items` starting at today's offset: the seed is the
+/// [`tier_sample_by`] of `items` starting at today's seed: the seed is the
 /// environment variable `seed_var` if set, otherwise the day (days since
-/// 1970, UTC). The offset moves by one each day, within the stride, so every
-/// item is covered exactly once in `stride` consecutive days' runs, although
-/// each run takes only a share. A list shorter than the stride takes one
-/// item a day instead, its offset moving within the list, so every day's
-/// sample is non-empty (nothing when there are no items) and `len`
-/// consecutive days cover it. Every run on one day takes the same sample,
-/// so the rolling check's runs agree. Prints the seed (set the variable to
-/// repeat a sample). The all tier takes every item.
+/// 1970, UTC). The seed moves by one each day, so every item is covered
+/// exactly once in `stride` consecutive days' runs, although each run takes
+/// only a share. A list shorter than the stride still takes one item a day
+/// ([`tier_sample_by_at`]'s fallback), so every day's sample is non-empty
+/// (nothing when there are no items). Every run on one day takes the same
+/// sample, so the rolling check's runs agree. Prints the seed (set the
+/// variable to repeat a sample). The all tier takes every item.
 #[doc(hidden)]
-pub fn daily_tier_sample<T>(items: Vec<T>, broad_stride: usize, seed_var: &str) -> Vec<T> {
+pub fn daily_tier_sample_by<T>(
+    items: Vec<T>,
+    broad_stride: usize,
+    seed_var: &str,
+    key: impl Fn(&T) -> &str,
+) -> Vec<T> {
     let seed = std::env::var(seed_var)
         .ok()
         .and_then(|s| s.parse::<u64>().ok())
@@ -412,30 +478,41 @@ pub fn daily_tier_sample<T>(items: Vec<T>, broad_stride: usize, seed_var: &str) 
             now.map_or(0, |d| d.as_secs() / 86_400)
         });
     eprintln!("{seed_var}={seed} (set it to take the same sample again)");
-    daily_tier_sample_at(items, broad_stride, seed, tier())
+    daily_tier_sample_by_at(items, broad_stride, seed, tier(), key)
 }
 
-/// [`daily_tier_sample`] with the day and tier given, rather than read from
-/// the environment: for its test. A list shorter than the stride takes the
-/// offset within the list, so its one item a day is never skipped.
+/// [`daily_tier_sample_by`] with the seed and tier given, rather than read
+/// from the environment: for its test. Each item is chosen when
+/// `(stable_hash(key(item)) + seed) % stride == 0`, and a non-empty list's
+/// sample is never empty ([`tier_sample_by_at`]'s fallback).
 #[doc(hidden)]
-pub fn daily_tier_sample_at<T>(
+pub fn daily_tier_sample_by_at<T>(
     items: Vec<T>,
     broad_stride: usize,
     seed: u64,
     tier: Tier,
+    key: impl Fn(&T) -> &str,
 ) -> Vec<T> {
-    let stride = tier_stride(broad_stride, tier);
-    let len = items.len();
-    if len == 0 {
-        return Vec::new();
-    }
-    let offset = if len < stride {
-        (seed % len as u64) as usize
-    } else {
-        (seed % stride as u64) as usize
-    };
-    items.into_iter().skip(offset).step_by(stride).collect()
+    tier_sample_by_at(items, broad_stride, seed, tier, key)
+}
+
+/// A corpus sweep's share of `items` in this tier, a fixed sample (every
+/// n-th item, from the first, in the order given): every item in the all
+/// tier, every `broad_stride`-th in `broad`, and every
+/// `4 * broad_stride`-th in `quick` and `lane`. A stride of 1 means the
+/// whole corpus in `broad`. This takes an item with no stable name; a list
+/// of files or names should use [`tier_sample_by`].
+#[doc(hidden)]
+pub fn tier_sample<T>(items: Vec<T>, broad_stride: usize) -> Vec<T> {
+    tier_sample_at(items, broad_stride, tier())
+}
+
+/// [`tier_sample`] with `tier` given, rather than read from the environment.
+fn tier_sample_at<T>(items: Vec<T>, broad_stride: usize, tier: Tier) -> Vec<T> {
+    items
+        .into_iter()
+        .step_by(tier_stride(broad_stride, tier))
+        .collect()
 }
 
 /// Where an eager session gets the standard library's files.
@@ -2401,6 +2478,71 @@ mod tests {
     #[should_panic(expected = "NEXTEST_PROFILE=ful")]
     fn an_unknown_nextest_profile_panics() {
         tier_from(None, Some("ful"));
+    }
+
+    // The names below hash to the residues the tests need: `example-0` to
+    // `example-3` cover every residue mod 4, and `example-0` to `example-7`
+    // every residue mod 8.
+    const EXAMPLES: [&str; 8] = [
+        "example-0",
+        "example-1",
+        "example-2",
+        "example-3",
+        "example-4",
+        "example-5",
+        "example-6",
+        "example-7",
+    ];
+
+    #[test]
+    fn adding_an_item_does_not_change_another_items_tier_sample() {
+        let before = EXAMPLES[..5].to_vec();
+        let mut after = before.clone();
+        after.insert(0, "added-at-the-start");
+        after.push("added-at-the-end");
+        for seed in 0..8 {
+            let was = tier_sample_by_at(before.clone(), 1, seed, Tier::Quick, |name| *name);
+            let now = tier_sample_by_at(after.clone(), 1, seed, Tier::Quick, |name| *name);
+            for name in &before {
+                assert_eq!(
+                    was.contains(name),
+                    now.contains(name),
+                    "{name} at seed {seed}: before {was:?}, after {now:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_tier_sample_chooses_every_item_once_over_a_stride_of_seeds() {
+        for start in 0..16 {
+            let mut seen = [0usize; EXAMPLES.len()];
+            for seed in start..start + EXAMPLES.len() as u64 {
+                for name in tier_sample_by_at(EXAMPLES.to_vec(), 2, seed, Tier::Quick, |name| *name)
+                {
+                    let index = EXAMPLES.iter().position(|e| e == &name).unwrap();
+                    seen[index] += 1;
+                }
+            }
+            assert_eq!(seen, [1; EXAMPLES.len()], "from seed {start}: {seen:?}");
+        }
+    }
+
+    #[test]
+    fn a_non_empty_list_has_a_non_empty_tier_sample() {
+        for len in 1..=EXAMPLES.len() {
+            let items = EXAMPLES[..len].to_vec();
+            for seed in 0..16 {
+                let sample = tier_sample_by_at(items.clone(), 1, seed, Tier::Quick, |name| *name);
+                assert!(!sample.is_empty(), "{len} items at seed {seed}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_all_tier_takes_every_item_in_its_tier_sample() {
+        let sample = tier_sample_by_at(EXAMPLES.to_vec(), 8, 3, Tier::All, |name| *name);
+        assert_eq!(sample, EXAMPLES);
     }
 
     #[test]

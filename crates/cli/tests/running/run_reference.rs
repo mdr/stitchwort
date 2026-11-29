@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 
-use stitchwort_cli::driver::{daily_tier_sample, par_map};
+use stitchwort_cli::driver::{daily_tier_sample_by, par_map};
 
 /// Stack for the threads that run the examples (they only wait on child
 /// processes).
@@ -85,10 +85,11 @@ fn same_both_ways(path: &Path, input: &[u8], same_errors: bool) -> Output {
     fast
 }
 
-/// The share of the examples with a `main` a run in the broad tier covers: every eighth,
-/// from a place that moves on daily (`RUN_REFERENCE_SEED` sets it). Every
-/// tier below covers less, and the all tier every example (SW-3712: all of
-/// them took about 500 s at two threads).
+/// The share of the examples with a `main` a run in the broad tier covers:
+/// about every eighth, chosen by name, from a seed that moves on daily
+/// (`RUN_REFERENCE_SEED` sets it). Every tier below covers less, and the all
+/// tier every example (SW-3712: all of them took about 500 s at two
+/// threads).
 const BROAD_STRIDE: usize = 8;
 
 /// Whether `EXAMPLES` names examples (comma-separated parts of their file
@@ -133,7 +134,9 @@ fn examples_print_the_same_both_ways() {
             assert!(!chosen.is_empty(), "EXAMPLES={filter} matches no example");
             chosen
         }
-        None => daily_tier_sample(entries, BROAD_STRIDE, "RUN_REFERENCE_SEED"),
+        None => daily_tier_sample_by(entries, BROAD_STRIDE, "RUN_REFERENCE_SEED", |path| {
+            path.file_name().unwrap().to_str().unwrap()
+        }),
     };
     // Each example (three inputs, two runs each) is a few child processes:
     // they run on the thread pool.

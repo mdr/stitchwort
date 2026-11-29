@@ -7,7 +7,7 @@
 //!
 //! Files that fail to load in a fresh session are skipped (computed, not
 //! hard-coded). The broad and all tiers check every file and project; the
-//! quick tier and the lanes check a fixed quarter of them (`tier_sample`),
+//! quick tier and the lanes check a fixed quarter of them (`tier_sample_by`),
 //! and `EXAMPLES` keeps exactly the names matching its comma-separated
 //! substrings. A part that matches no example or project is an error, so a
 //! typo can't pass by sweeping nothing.
@@ -17,7 +17,7 @@ use std::path::Path;
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
 use stitchwort_core::{DataId, DefId};
 use stitchwort_driver::driver::{
-    Session, Tier, par_map, par_map_with_at_most, tier, tier_sample, with_session,
+    Session, Tier, par_map, par_map_with_at_most, tier, tier_sample_by, with_session,
 };
 use stitchwort_driver::project::{DiskFiles, Target};
 use stitchwort_driver::rewind::Mark;
@@ -344,13 +344,14 @@ fn quoted(names: &[&str]) -> String {
 }
 
 /// A sweep's share of the examples or projects in this tier: all of them when
-/// `EXAMPLES` picks some by name, otherwise `tier_sample`'s fixed sample
-/// (every one in the broad and all tiers, every fourth in quick and lane).
-fn share<T>(items: Vec<T>) -> Vec<T> {
+/// `EXAMPLES` picks some by name, otherwise `tier_sample_by`'s fixed sample
+/// chosen by name (every one in the broad and all tiers, about every fourth
+/// in quick and lane).
+fn share<T>(items: Vec<T>, key: impl Fn(&T) -> &str) -> Vec<T> {
     if filtering() {
         items
     } else {
-        tier_sample(items, 1)
+        tier_sample_by(items, 1, key)
     }
 }
 
@@ -404,7 +405,9 @@ fn examples() {
         found.sort();
         files.extend(found.into_iter().map(|p| (dir, p)));
     }
-    let files = share(files);
+    let files = share(files, |(_, path)| {
+        path.strip_prefix(&root).unwrap().to_str().unwrap()
+    });
     let checked = par_map_with_at_most(
         STACK,
         workers(),
@@ -687,7 +690,7 @@ fn projects() {
         .filter(|p| wanted(&p.file_name().unwrap().to_string_lossy()))
         .collect();
     dirs.sort();
-    let dirs = share(dirs);
+    let dirs = share(dirs, |dir| dir.file_name().unwrap().to_str().unwrap());
     if !filtering() {
         assert!(!dirs.is_empty());
     }

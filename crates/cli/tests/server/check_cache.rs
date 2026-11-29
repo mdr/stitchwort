@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-use stitchwort_cli::driver::{all_tier, par_map, tier_sample};
+use stitchwort_cli::driver::{all_tier, par_map, tier_sample_by};
 
 /// A new, empty directory.
 fn temp_dir(name: &str) -> PathBuf {
@@ -113,7 +113,7 @@ fn examples_dir() -> PathBuf {
 }
 
 /// Every example project, accepted and rejected. Outside the slow tier,
-/// every fourth (a fixed sample).
+/// about every fourth, chosen by name (a fixed sample).
 fn example_projects() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
     for kind in ["accept", "reject"] {
@@ -127,7 +127,7 @@ fn example_projects() -> Vec<PathBuf> {
         dirs.extend(found);
     }
     assert!(!dirs.is_empty());
-    tier_sample(dirs, 4)
+    tier_sample_by(dirs, 4, |dir| dir.file_name().unwrap().to_str().unwrap())
 }
 
 #[test]

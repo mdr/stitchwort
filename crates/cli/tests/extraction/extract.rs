@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use stitchwort_core::ProofMark;
 
-use stitchwort_cli::driver::{Session, par_map, par_map_with, tier_sample};
+use stitchwort_cli::driver::{Session, par_map, par_map_with, tier_sample_by};
 use stitchwort_cli::render::render;
 use stitchwort_core::backend::View;
 use stitchwort_core::hash::data_hash;
@@ -380,9 +380,12 @@ fn read_and_load(session: &mut Session, path: &Path) -> (String, String) {
 }
 
 impl Examples {
-    /// A corpus sweep's share of the examples in this tier (`tier_sample`).
+    /// A corpus sweep's share of the examples in this tier
+    /// (`tier_sample_by`), chosen by file name.
     fn sampled(self, broad_stride: usize) -> Examples {
-        Examples(tier_sample(self.0, broad_stride))
+        Examples(tier_sample_by(self.0, broad_stride, |(path, _)| {
+            path.file_name().unwrap().to_str().unwrap()
+        }))
     }
 
     /// The examples' paths, none of them checked.
