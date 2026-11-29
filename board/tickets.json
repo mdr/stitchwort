@@ -29703,7 +29703,7 @@
     {
       "id": 5170,
       "title": "f.induct gives a recursive call in a match's scrutinee or an if's condition its own induction hypothesis, as Lean's functional induction does; changes settle.induct and Aoc.Year2021.Day16.readPackets.induct on purpose; patch from SW-2877 (~25 lines, kernel-accepted); Fable paper lane decides (Matt, 29 Nov 2026)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5170",
       "labels": [
@@ -29711,7 +29711,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.\n\nD3810, Matt, 29 Nov 2026: \"happy to go with Fable's recommendation on this one\": design A from docs/proposals/function-induct-scrutinee.md.",
+      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.\n\nD3810, Matt, 29 Nov 2026: \"happy to go with Fable's recommendation on this one\": design A from docs/proposals/function-induct-scrutinee.md.\n\nLane (29 Nov, Opus, ~30 min, est. 45): design A done in 590500b72. Premise calls get IHs before the right side's, folded; de-dup by same_term on the statement; SW-2877 reason removed. Premise whose calls are under a dependent binder adds no IH (status quo) instead of refusing, so nothing is lost (D3688). Pinned: count/settle/tally/flag/weave in function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses; sizeLength in examples/accept/function-induct-scrutinee-only.sw uses the new ih. readPackets.induct: cases 10-13 gain the Filling IH, 16-19 the Packets count.value IH, as §2.5. Tests: function_induct::/function_equations:: (19), hash_stability function-induct + prelude, examples (function-induct,induct), examples::soundness (all), recursion audit, the_function_in_match_induct, check Day16.Spec/Proofs/Day18: all pass.\n",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
