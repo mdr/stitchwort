@@ -97,9 +97,47 @@ number, so diffs are readable.
   (`tickets.json.lock`), so the CLI and the server never overwrite each other's
   changes. If a crashed process leaves the lock behind, it is ignored after 10
   seconds.
-- Labels are free text. The ones in use: `kernel`, `elab`, `syntax`, `js`,
-  `web`, `playground`, `aoc`, `docs`, `design`, `multi-file`, `tooling`,
-  `stdlib`, `proof`, `bug`.
+- Labels are free text, but four axes have a fixed vocabulary (below). Area
+  labels such as `kernel`, `elab`, `syntax`, `aoc` and `docs` stay free.
+
+## Triage labels (D3799, Matt, 29 Nov 2026)
+
+Every ticket gets a `kind:` and an `impact:` label when it is filed or
+triaged; bugs also get a `sev:`; `state:` only when it applies. They are
+ordinary labels, so `board list --label impact:high` and the page's label
+filter work on them.
+
+| Axis | Value | Means |
+|---|---|---|
+| `kind:` | `bug` | the code does something it shouldn't (wrong output, crash, bad message, unsound) |
+| | `feature` | something a user can do that they can't today |
+| | `improvement` | an existing feature works better: clearer, faster to use, more general |
+| | `cleanup` | code or docs change with no visible effect: refactor, dead code, consolidation |
+| | `proof` | a theorem or proof to write or strengthen |
+| | `docs` | guide, reference, tutorial or design-note text |
+| | `test` | tests, checks, fuzzers, the test harness |
+| | `perf` | speed or memory, results unchanged |
+| `state:` | `needs-decision` | can't start until Matt decides something; the ticket says what |
+| | `needs-repro` | a suspected bug with no concrete reproducing case yet |
+| | `confirmed` | a bug with a reproducing case written on the ticket (input, command, what happens, what should) |
+| | `blocked` | waits on another ticket, named on the ticket |
+| `impact:` | `high` | a user, a proof or the factory would clearly notice: wrong results, a common task made much easier, a stage unblocked |
+| | `medium` | noticeable in some programs or workflows |
+| | `low` | rarely noticed; nice to have |
+| `sev:` (bugs) | `severe` | unsound, wrong result accepted, data lost, crash on valid input |
+| | `major` | a feature fails or misleads for ordinary programs; workaround awkward |
+| | `minor` | an edge case, or a clear workaround |
+| | `cosmetic` | wording, layout, colours; nothing behaves wrongly |
+
+A bug is `state:needs-repro` until someone writes a reproducing case on it;
+then `state:confirmed`. Priority comes from impact and size (and severity
+for bugs), not from ticket order.
+
+Triage closes a ticket by moving it to `done` with a `resolution:` label
+and a note saying why: `resolution:done-elsewhere` (with the commit or
+ticket that did it), `resolution:duplicate` (with the ticket it repeats),
+or `resolution:obsolete` (with the decision or change that made it moot).
+`board archive` then moves it out like any done ticket.
 
 ## Epics
 

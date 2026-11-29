@@ -1,5 +1,5 @@
 {
-  "next": 5093,
+  "next": 5096,
   "tickets": [
     {
       "id": 47,
@@ -24198,6 +24198,54 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Stage 7 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), §4.7. Sonnet, 30 min.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5093,
+      "title": "Board: warn on board add without kind:/impact: labels (D3799 vocabulary); page filters for the triage axes",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5093",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "board-grooming",
+      "body": "D3799, Matt, 29 Nov 2026. Vocabulary in board/README.md, Triage labels. Warn (not refuse) when a new ticket lacks kind: or impact:, and when a label uses a known prefix with an unknown value. Page: filter by each axis. Sonnet, 25 min.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5094,
+      "title": "Grooming pilot: triage the diagnostics epic (86 backlog tickets) with the D3799 labels",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:high"
+      ],
+      "epic": "board-grooming",
+      "body": "D3799, Matt, 29 Nov 2026: yes. Sonnet paper lane, read-only on the code; writes one row per ticket to a file; the orchestrator applies the rows. Matt spot-checks about 10 rows before SW-5095. Expected: 40 min.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5095,
+      "title": "Grooming: triage the other epics (and unepiced tickets) with the D3799 labels, one paper lane per epic",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:high"
+      ],
+      "epic": "board-grooming",
+      "body": "After SW-5094 and Matt's spot-check. Largest first: elaborator-kernel 183, proof-automation 154, syntax-language 111, performance 108, test-infra 101, std-library 86, parser-proofs 80, ...",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
