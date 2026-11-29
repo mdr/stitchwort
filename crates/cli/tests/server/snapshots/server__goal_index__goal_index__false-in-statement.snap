@@ -45,8 +45,8 @@ expression: json
     ],
     "message": "in `noProof`",
     "notes": [
-      "`False` here is the Bool, so this goal is `False = True`, which has no proof unless the hypotheses contradict each other; for a proposition with no proof, write `Void`",
-      "this statement is false; a counterexample:\n  n = 0\n`n = 0` holds\n`False = True` is false:\n  left:  False\n  right: True"
+      "this statement is false; a counterexample:\n  n = 0\n`n = 0` holds\n`False = True` is false:\n  left:  False\n  right: True",
+      "`False` here is the Bool, so this goal is `False = True`, which has no proof unless the hypotheses contradict each other; for a proposition with no proof, write `Void`"
     ],
     "range": [
       4,
