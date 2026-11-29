@@ -141,6 +141,20 @@ theorem List.lengthFlatMap ∀ (f: a → List b) (xs: List a):
       rewrite List.sumByCons rest x (x => List.length (f x)), <- List.lengthFlatMap f rest then
         List.lengthAppend (f x) (List.flatMap rest f)
 
+--| If every list a `flatMap` joins has length `n`, the result has `xs.length * n` elements: a `height` by `width`
+--| grid of positions has `height * width`.
+theorem List.lengthFlatMapConst ∀ (xs: List a) (f: a → List b) (n: Nat)
+    (h: ∀ (x: a) => x ∈ xs → List.length (f x) = n):
+    List.length (List.flatMap xs f) = List.length xs * n :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      calc List.length (List.flatMap [x, ..rest] f)
+        _ = List.length (f x) + List.length (List.flatMap rest f) := List.lengthAppend (f x) (List.flatMap rest f)
+        _ = n + List.length rest * n :=
+          rewrite h x (Inl byComputing), List.lengthFlatMapConst rest f n (y m => h y (Inr m))
+        _ = List.length [x, ..rest] * n := byComputing
+
 theorem List.lengthFlatMapExample: List.length (List.flatMap [1, 2, 3] (n => List.replicate n n)) = 6 := byComputing
 
 --| Counting over a `flatMap` adds up the counts over each list it joins.

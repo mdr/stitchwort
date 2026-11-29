@@ -707,6 +707,77 @@ theorem List.memFilterMap ∀ (f: a → Option b) (y: b) (xs: List a):
     backward = found => Exists.elim found (x both => List.memFilterMapIntro f x y xs both.left both.right)
   }
 
+--| A `filterMap` whose function is "if `p x` then `Some (f x)` else `None`" is a `filter` then a `map`:
+--| the lowering of `[for x in xs, if p x => f x]`.
+theorem List.filterMapIf ∀ (xs: List a) (p: a → Bool) (f: a → b):
+    List.filterMap xs (x => if p x then Some (f x) else None) = List.map (List.filter xs p) f :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Bool.inspect
+        (p x)
+        (b =>
+          List.filterMap [x, ..rest] (x => if p x then Some (f x) else None) = List.map (List.filter [x, ..rest] p) f)
+        (h =>
+          calc List.filterMap [x, ..rest] (x => if p x then Some (f x) else None)
+            _ = [f x, ..List.filterMap rest (x => if p x then Some (f x) else None)] := rewrite h
+            _ = [f x, ..List.map (List.filter rest p) f] := Eq.cong (t => [f x, ..t]) (List.filterMapIf rest p f)
+            _ = List.map [x, ..List.filter rest p] f := byComputing
+            _ = List.map (List.filter [x, ..rest] p) f :=
+              Eq.cong (t => List.map t f) (List.filterKeep rest p x h).flipped)
+        (h =>
+          calc List.filterMap [x, ..rest] (x => if p x then Some (f x) else None)
+            _ = List.filterMap rest (x => if p x then Some (f x) else None) := rewrite h
+            _ = List.map (List.filter rest p) f := List.filterMapIf rest p f
+            _ = List.map (List.filter [x, ..rest] p) f :=
+              Eq.cong (t => List.map t f) (List.filterSkip rest p x h).flipped)
+
+--| What a guarded `filterMap` (a comprehension with an `if`) keeps: `y` is in it just when some element of the
+--| list passes `p` and has `y = f x`.
+theorem List.memFilterMapIf ∀ (xs: List a) (p: a → Bool) (f: a → b) (y: b):
+    (y ∈ List.filterMap xs (x => if p x then Some (f x) else None))
+      ↔ (∃ (x: a) => (x ∈ xs) ∧ (p x = True) ∧ (y = f x)) :=
+  {
+    forward = m =>
+      Exists.elim ((List.memFilterMap (x => if p x then Some (f x) else None) y xs).forward m) (x both =>
+        Bool.inspect
+          (p x)
+          (b => p x = b → ∃ (x: a) => (x ∈ xs) ∧ (p x = True) ∧ (y = f x))
+          (h _ => Witness x (Both both.left (Both h (Eq.flipped (Option.someInjective (rewrite h at both.right))))))
+          (h _ => Void.impossible (Option.noneNotSome y (rewrite h at both.right)))
+          byComputing),
+    backward = found =>
+      Exists.elim found (x both =>
+        (List.memFilterMap (x => if p x then Some (f x) else None) y xs).backward
+          (Witness x (Both both.left (rewrite both.right.left, <- both.right.right))))
+  }
+
+--| A `flatMap` whose function is "if `p x` then `g x` else `[]`" is a `filter` then a `flatMap`: a guard on an
+--| earlier generator of a comprehension.
+theorem List.flatMapIf ∀ (xs: List a) (p: a → Bool) (g: a → List b):
+    List.flatMap xs (x => if p x then g x else []) = List.flatMap (List.filter xs p) g :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      Bool.inspect
+        (p x)
+        (b => List.flatMap [x, ..rest] (x => if p x then g x else []) = List.flatMap (List.filter [x, ..rest] p) g)
+        (h =>
+          calc List.flatMap [x, ..rest] (x => if p x then g x else [])
+            _ = List.append (g x) (List.flatMap rest (x => if p x then g x else [])) := rewrite h
+            _ = List.append (g x) (List.flatMap (List.filter rest p) g) :=
+              Eq.cong (t => List.append (g x) t) (List.flatMapIf rest p g)
+            _ = List.flatMap [x, ..List.filter rest p] g := byComputing
+            _ = List.flatMap (List.filter [x, ..rest] p) g :=
+              Eq.cong (t => List.flatMap t g) (List.filterKeep rest p x h).flipped)
+        (h =>
+          calc List.flatMap [x, ..rest] (x => if p x then g x else [])
+            _ = List.append [] (List.flatMap rest (x => if p x then g x else [])) := rewrite h
+            _ = List.flatMap rest (x => if p x then g x else []) := byComputing
+            _ = List.flatMap (List.filter rest p) g := List.flatMapIf rest p g
+            _ = List.flatMap (List.filter [x, ..rest] p) g :=
+              Eq.cong (t => List.flatMap t g) (List.filterSkip rest p x h).flipped)
+
 --| `somes` keeps `y` exactly when `Some y` is an element.
 theorem List.memSomes ∀ (y: a) (xs: List (Option a)): (y ∈ List.somes xs) ↔ (Some y ∈ xs) := {
   forward = m =>
