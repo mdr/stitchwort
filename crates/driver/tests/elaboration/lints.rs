@@ -167,6 +167,19 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             ]
             .as_slice(),
         ),
+        (
+            "lint-method-section.sw",
+            [
+                "List Text := people.map .name\n",
+                "List Nat := people.map .name.length",
+                "lines.map (.startsWith \"a\")",
+                "people.filter (.age < 18)",
+                "people.filter (.name == wanted)",
+                "people.map (.age + 1)",
+                "xs.map .fst",
+            ]
+            .as_slice(),
+        ),
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -187,6 +200,13 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
 #[test]
 fn the_value_lints_stay_quiet_where_the_names_are_not_theirs() {
     let (path, text) = example("lint-values-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+#[test]
+fn method_section_stays_quiet_where_the_lambda_is_not_one() {
+    let (path, text) = example("lint-method-section-not-firing.sw");
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
 }

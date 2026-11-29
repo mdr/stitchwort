@@ -11,3 +11,13 @@ expression: warnings
     │ 
     │ Note: write the decision with that test, `holds = isSmall n`, its proofs from `isSmallReads`: then `if Small n` and `if isSmall n` are one test, and `rewrite` and `match h:` treat them alike
 ────╯
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.read`
+    ╭─[ accept/reading-decision-test.sw:38:15 ]
+    │
+ 38 │   { forward = h => h.read, backward = r => Both r.left r.right }
+    │               ─────┬─────  
+    │                    ╰─────── write `.read`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
