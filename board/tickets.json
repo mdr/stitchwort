@@ -29191,7 +29191,7 @@
     {
       "id": 5144,
       "title": "Adjacent-only dedup used where every repeat should go: Args.problems reports a name used twice but not adjacently twice; roguelike tests 'different seeds make different levels', 'no two monsters share a cell' (Generate.sw), monster positions distinct (Turn.sw) and PlayThrough.sw are weakened the same way; move each to .unique (or uniqueDecEq) and add a test with the repeats apart",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5144",
       "labels": [
@@ -29201,10 +29201,13 @@
         "sev:minor"
       ],
       "epic": "std-library",
-      "body": "SW-5138 finding (29 Nov 2026), the same mistake as AoC 2018 day 2 (D3804). After SW-5138 they read .dedupAdjacent.\n\nDone on lane/SW-5144: Args.problems .unique (test reproduced twice-reported before); Generate/Turn tests .unique; PlayThrough kept (run-length collapse of level labels, adjacent-only is intended). Prelude snapshot: only Std.Args.problems moved.",
+      "body": "SW-5138 finding (29 Nov 2026), the same mistake as AoC 2018 day 2 (D3804). After SW-5138 they read .dedupAdjacent.\n\nDone on lane/SW-5144: Args.problems .unique (test reproduced twice-reported before); Generate/Turn tests .unique; PlayThrough kept (run-length collapse of level labels, adjacent-only is intended). Prelude snapshot: only Std.Args.problems moved.\n\nModel result: Sonnet, worked, ~7 min (est. 30). Merged 29 Nov 2026. Args.problems and four rogue tests moved to unique; PlayThrough kept adjacent-only on purpose. Verifier: guide 4/4, hash_stability 15/15, Args 31/31, Generate 24/24, Turn 58/58.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "98f26b6053b61b6c3550aebfc42b3a1d7bf2d619",
+        "f5e08badcc10e371540a832b2d7fb0546f7aef64"
+      ]
     },
     {
       "id": 5145,
