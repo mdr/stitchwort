@@ -18,3 +18,12 @@ def nested (cells: List Position): Nat :=
           if cell.row == other.row =>
       (cell, other) ]
   found.length
+
+def cells (rows: List Row): List Cell := [for row in rows => ..row.cells]
+
+def wide (rows: List Row): List Cell :=
+  [ for row in rows,
+        if row.cells.length > 3,
+        cell in row.cells,
+        let twin := cell.mirroredAcrossTheMiddleOfTheBoard =>
+    ..[cell, twin] ]

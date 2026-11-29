@@ -1,10 +1,12 @@
 //! The shape `comprehension` looks for (docs/proposals/comprehensions.md
 //! §6): a `flatMap` whose lambda's body is a `map`, `flatMap` or
 //! `filterMap` over a lambda, nested to any depth, in the forms a
-//! comprehension lowers to the identical term (§4.1). The lint reports a
-//! nest only if it has such a rewrite, so every report has a fix that
-//! keeps every hash; a nest written some other way (`.filter p |> .map f`
-//! inside the `flatMap`, a `let` between the generators) is left alone.
+//! comprehension lowers to the identical term (§4.1). Where the nest stops
+//! after two or more `flatMap`s, the last one's body is a spread result,
+//! `=> ..body` (§4.7). The lint reports a nest only if it has such a
+//! rewrite, so every report has a fix that keeps every hash; a nest written
+//! some other way (a single `flatMap` over `.filter p |> .map f`, a `let`
+//! between the generators) is left alone.
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_syntax::Span;
@@ -47,6 +49,9 @@ pub enum Qualifier<'a> {
 pub struct Comprehension<'a> {
     pub qualifiers: Vec<Qualifier<'a>>,
     pub result: &'a Expr,
+    /// Whether the result is a spread, `=> ..result`: the last generator is
+    /// a `flatMap` whose lambda gives a list that isn't another level.
+    pub spread: bool,
     /// The calls of the nest inside the outermost, which the lint doesn't
     /// report again.
     pub inner: Vec<*const Expr>,
@@ -204,11 +209,18 @@ pub fn comprehension<'a>(
     let mut found = Comprehension {
         qualifiers: Vec::new(),
         result: expr,
+        spread: false,
         inner: Vec::new(),
     };
+    // The last `flatMap`'s body, where the nest stops being one, with the
+    // qualifiers and inner calls up to it: `=> ..body` (§4.7).
+    let mut spread_at = None;
     let mut current = outer;
-    loop {
-        match (current.which, function(current.function, ctor)?) {
+    let whole = loop {
+        let Some(level) = function(current.function, ctor) else {
+            break false;
+        };
+        match (current.which, level) {
             (ListFn::FlatMap, Function::Plain { pattern, mut body }) => {
                 found.qualifiers.push(Qualifier::Generator {
                     pattern,
@@ -228,8 +240,12 @@ pub fn comprehension<'a>(
                     found.qualifiers.push(Qualifier::Guard(cond));
                     body = then;
                 }
+                spread_at = Some((found.qualifiers.len(), found.inner.len(), body));
                 found.inner.push(body as *const Expr);
-                current = call(body, is_library)?;
+                match call(body, is_library) {
+                    Some(next) => current = next,
+                    None => break false,
+                }
             }
             (ListFn::Map, Function::Plain { pattern, body }) => {
                 found.qualifiers.push(Qualifier::Generator {
@@ -238,7 +254,7 @@ pub fn comprehension<'a>(
                     some: false,
                 });
                 found.result = body;
-                return Some(found);
+                break true;
             }
             (
                 ListFn::FilterMap,
@@ -255,7 +271,7 @@ pub fn comprehension<'a>(
                 });
                 found.qualifiers.extend(guard.map(Qualifier::Guard));
                 found.result = value;
-                return Some(found);
+                break true;
             }
             (ListFn::FilterMap, Function::Plain { pattern, mut body }) => {
                 // `if c then Some e else None`, with more `if`s inside.
@@ -273,10 +289,10 @@ pub fn comprehension<'a>(
                     body = then;
                 }
                 let Expr::App(some, value) = body else {
-                    return None;
+                    break false;
                 };
                 if guards.is_empty() || !ctor(some, Builtin::Some) {
-                    return None;
+                    break false;
                 }
                 found.qualifiers.push(Qualifier::Generator {
                     pattern,
@@ -285,11 +301,28 @@ pub fn comprehension<'a>(
                 });
                 found.qualifiers.extend(guards);
                 found.result = value;
-                return Some(found);
+                break true;
             }
-            _ => return None,
+            _ => break false,
         }
+    };
+    if whole {
+        return Some(found);
     }
+    let (qualifiers, inner, body) = spread_at?;
+    found.qualifiers.truncate(qualifiers);
+    found.inner.truncate(inner);
+    found.result = body;
+    found.spread = true;
+    // One generator, `xs.flatMap f`, reads as well as it is; and `..[e]` is
+    // a `map` written the long way.
+    let generators = found
+        .qualifiers
+        .iter()
+        .filter(|q| matches!(q, Qualifier::Generator { .. }))
+        .count();
+    let single = matches!(body, Expr::List(items, _) if items.len() == 1);
+    (generators > 1 && !single).then_some(found)
 }
 
 /// Whether `expr` reads the same on one line: nothing in it takes its

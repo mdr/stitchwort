@@ -1,0 +1,24 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+   ╭─[ accept/lint-comprehension-spread.sw:8:41 ]
+   │
+ 8 │ def ends (xs ys: List Nat): List Nat := xs.flatMap (a => ys.flatMap (b => [a, b]))
+   │                                         ────────────────────┬───────────────────  
+   │                                                             ╰───────────────────── write `[for p in xs, q in ys => ..e]`, without the lambdas
+   │ 
+   │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
+───╯
+try: write a list comprehension
+[L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
+    ╭─[ accept/lint-comprehension-spread.sw:10:44 ]
+    │
+ 10 │ def guarded (xs ys: List Nat): List Nat := xs.flatMap (a => ys.flatMap (b => if a < b then 0 ..< b else []))
+    │                                            ───────────────────────────────┬───────────────────────────────  
+    │                                                                           ╰───────────────────────────────── write `[for p in xs, q in ys => ..e]`, without the lambdas
+    │ 
+    │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
+────╯
+try: write a list comprehension

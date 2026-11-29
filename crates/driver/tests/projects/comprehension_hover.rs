@@ -72,6 +72,7 @@ fn the_accepted_examples_expand_to_the_same_terms() {
             "comprehension",
             "comprehension-some-total",
             "comprehension-abilities",
+            "comprehension-spread",
         ] {
             let path = format!(
                 "{}/../../examples/accept/{name}.sw",

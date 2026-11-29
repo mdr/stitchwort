@@ -515,7 +515,8 @@ fn comprehension(text: &str, from: usize, to: usize) -> Option<Edit> {
         }
     }
     let result = written(nest.result.span(), layout_free(nest.result))?;
-    let new_text = format!("[for {} => {result}]", parts.join(", "));
+    let spread = if nest.spread { ".." } else { "" };
+    let new_text = format!("[for {} => {spread}{result}]", parts.join(", "));
     // Whatever the pieces were, what is written must read as a comprehension.
     let mut sources = SourceMap::new();
     let file = sources.add("fix", new_text.clone());

@@ -4,7 +4,9 @@
 //! their full names, so a program's own functions of those names aren't
 //! picked up. The last generator is a `map`, or a `filterMap` when guards
 //! follow it or its pattern is marked `some`; each earlier one is a
-//! `flatMap`. The kernel sees only the calls.
+//! `flatMap`, and so is the last when the result is a spread, `=> ..e`
+//! (§4.7), which drops a combination as an earlier generator does, with
+//! `[]`. The kernel sees only the calls.
 //!
 //! The pieces the lowering makes up (the calls, lambdas, `if`s and the
 //! `match` of a pattern) span the whole comprehension, which is a node of
@@ -56,11 +58,17 @@ impl<'f> Lower<'f> {
             });
         }
         let result = required(node.after(&Tok::FatArrow), kind, "its result")?;
-        let result = self.expr(result)?;
+        let (result, spread) = match result {
+            Element::Node(spread) if spread.kind() == NodeKind::Spread => {
+                let list = required(spread.after(&Tok::DotDot), kind, "its list")?;
+                (self.expr(list)?, true)
+            }
+            result => (self.expr(result)?, false),
+        };
         if !matches!(qualifiers.first(), Some(Qualifier::Generator { .. })) {
             return Err(Unsupported::Missing(kind, "a generator"));
         }
-        Ok(nest(qualifiers, result, whole))
+        Ok(nest(qualifiers, result, spread, whole))
     }
 
     /// `p in xs` or `some p in xs`.
@@ -91,8 +99,9 @@ impl<'f> Lower<'f> {
     }
 }
 
-/// The calls for `qualifiers` (the first a generator) around `result`.
-fn nest(mut qualifiers: Vec<Qualifier>, result: Expr, whole: Span) -> Expr {
+/// The calls for `qualifiers` (the first a generator) around `result`, a
+/// list joined in for each combination when `spread` (`=> ..result`).
+fn nest(mut qualifiers: Vec<Qualifier>, result: Expr, spread: bool, whole: Span) -> Expr {
     let next = qualifiers[1..]
         .iter()
         .position(|q| matches!(q, Qualifier::Generator { .. }))
@@ -109,7 +118,9 @@ fn nest(mut qualifiers: Vec<Qualifier>, result: Expr, whole: Span) -> Expr {
     };
     let mut mids: Vec<Qualifier> = own.collect();
     let guarded = mids.iter().any(|q| matches!(q, Qualifier::Guard(_)));
-    let last = inner.is_empty();
+    // The last generator of a spread joins its results in, as an earlier
+    // one does, so it is lowered as one.
+    let last = inner.is_empty() && !spread;
     // What a combination a guard or `some` drops gives instead.
     let at = rest_at(some.unwrap_or(whole));
     let failure = if last {
@@ -120,7 +131,8 @@ fn nest(mut qualifiers: Vec<Qualifier>, result: Expr, whole: Span) -> Expr {
     let (function, success) = match (last, some.is_some() || guarded) {
         (true, false) => ("Std.List.map", result),
         (true, true) => ("Std.List.filterMap", clause_some(result, whole)),
-        (false, _) => ("Std.List.flatMap", nest(inner, result, whole)),
+        (false, _) if inner.is_empty() => ("Std.List.flatMap", result),
+        (false, _) => ("Std.List.flatMap", nest(inner, result, spread, whole)),
     };
     let function_arg = match some {
         None => bound(pattern, within(mids, success, &failure, whole), whole),

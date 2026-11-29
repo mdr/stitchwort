@@ -165,6 +165,10 @@ test "a condition" := diagonalFree 2 == [(0, 1), (1, 0)]
 def scores (readings: List Reading): List Nat := [for some (Valid value) in readings, let score := value * 10 => score]
 
 test "only the values that match" := scores sample == [40, 90]
+
+def bothEnds (spans: List (Nat, Nat)): List Nat := [for (start, stop) in spans => ..[start, stop]]
+
+test "a spread joins each result in" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8]
 -- end comprehensions
 
 -- begin higher-order
