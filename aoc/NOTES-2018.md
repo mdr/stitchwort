@@ -2,7 +2,8 @@
 
 What was awkward, missing or surprising while writing 2018's days (now in
 `aoc/src/Aoc/Year2018/`). Written by Matt, with Claude helping, in a copy of
-`aoc/` from 27 to 28 November 2026, and checked on main at e54eec08d.
+`aoc/` and then a worktree, from 27 to 29 November 2026. Day 1 was checked
+on main at e54eec08d.
 
 ## Day 1: Chronal Calibration
 
@@ -81,3 +82,56 @@ in `part2Correct` and `modularCorrect`.
 - **A pattern repeated across days:** each day defines its own
   `Fail.toResult (() => parseX input)` helper for tests and proofs (here
   `tryParseChanges`). It could go in `Aoc.Common` or std.
+
+## Day 2: Inventory Management System
+
+Each line is a box ID of lowercase letters. Part 1 is a checksum: the
+number of IDs with some letter exactly twice, times the number with some
+letter exactly three times. Part 2 finds the two IDs that differ at exactly
+one position, and gives the letters they share. On Matt's input the answers
+are 7350 and `wmlnjevbfodamyiqpucrhsukg`.
+
+- **Part 1** counts each ID's letters with `Map.counts` and looks for 2 or
+  3 among the counts (`BoxId.hasLetterTimes`).
+- **Part 2 is Matt's design: templates in a multimap.** Each ID is filed
+  under its templates, the ID with one position blanked out
+  (`List (Option Char)`, `None` at the blank), by `groupByMulti`. Two
+  different IDs share a template exactly when they differ only at its blank,
+  so a template filed under two IDs is the answer, minus the blank. Duplicate
+  IDs are dropped first with `List.unique`, since two copies of one ID share
+  every template. No pair of IDs is ever compared.
+
+Proved (`Proofs/`): part 1 against the puzzle's words, for any nonzero
+count (`hasLetterTimesCorrect`; an absent letter occurs 0 times but isn't
+among the counts, so `times ≠ 0` is needed). Part 2 is sound and complete
+against `Close` (the same length and a Hamming distance of 1) and
+`commonLetters` (`part2Sound`, `part2Complete`). The parser isn't proved:
+it would repeat day 1's. The community survey is in
+[docs/comparisons/aoc-2018-day02-community.md](../docs/comparisons/aoc-2018-day02-community.md).
+
+### Friction, and what became of it
+
+- **`List.dedup` removed only adjacent repeats.** The first part 2 used it to
+  drop duplicate IDs, and `abc, xyz, abc` gave a wrong answer; the survey
+  caught it. It is now `List.dedupAdjacent`, and `.dedup` is an error naming
+  `List.unique` (D3804, SW-5138).
+- **No way to take just the key or the value from a `Map` search.**
+  `Map.findKey`, `Map.findValue` and `Map.findMap` were added, with their
+  lemmas, and so were the part 1 proof's `Map.memValues` and
+  `Map.memCountsValues` (SW-5133).
+- **Std's namespaces are closed to programs.** `Map.groupByMulti` was
+  refused (`E-STD-NAMESPACE`), so it is a plain `groupByMulti` in the day.
+- **Two records with the same field name.** With `letters` on both `BoxId`
+  and `Template`, every bare `{ letters = … }` in the tests stopped
+  checking, so `Template`'s field became `slots`. The error is SW-5149.
+- **Proof friction**, filed: a `calc` step holding a `let`-bound lambda fails
+  (SW-5146); a `calc` written from a goal that a `match` has already
+  rewritten no longer matches (SW-5147); or-patterns across several
+  scrutinees don't parse (SW-5148); and which std a binary reads isn't
+  obvious (SW-5150).
+- **New syntax and lints arrived mid-day,** and were taken up: list
+  comprehensions (the `L-COMPREHENSION` hint, in `groupByMulti`), method
+  sections (`L-METHOD-SECTION`), and `a ..< b` for `List.range`.
+- **General lemmas proved locally,** not yet in std: about 25 in
+  `Proofs/Lemmas.sw`, on `groupByMulti`, `zip` and `count`, `List.set` with a
+  blank, and distinct lists.
