@@ -161,6 +161,7 @@ pub const TO_SET: &str = "L-TO-SET";
 pub const OPTION_MAP: &str = "L-OPTION-MAP";
 pub const BOOL_COMPARE: &str = "L-BOOL-COMPARE";
 pub const IS_EMPTY: &str = "L-IS-EMPTY";
+pub const COMPREHENSION: &str = "L-COMPREHENSION";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -340,6 +341,17 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write `.isEmpty`"),
         doc: "`xs.length == 0`, on a list, is `xs.isEmpty`, which doesn't walk the list",
+    },
+    Lint {
+        name: "comprehension",
+        code: COMPREHENSION,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write a list comprehension"),
+        doc: "a `flatMap` whose lambda's body is a `map`, `flatMap` or `filterMap` over a \
+              lambda is `[for p in xs, q in ys => e]`, with `if c` for a guard and `some p` \
+              for a `match some`",
     },
     Lint {
         name: "allow-unused",
@@ -689,6 +701,27 @@ impl Elaborator {
         found
     }
 
+    /// The comprehension `expr` is, where the list functions it calls are
+    /// the library's.
+    fn comprehension_nest<'a>(
+        &self,
+        expr: &'a Expr,
+    ) -> Option<crate::lint_comprehension::Comprehension<'a>> {
+        use crate::lint_comprehension::{Head, ListFn, comprehension};
+        let is_library = |which: ListFn, head: Head| {
+            let key = match which {
+                ListFn::Map => "List.map",
+                ListFn::FlatMap => "List.flatMap",
+                ListFn::FilterMap => "List.filterMap",
+            };
+            match head {
+                Head::Field(at) => self.field_is_library_def(at, key),
+                Head::Name(name) => self.names_library_def(name, key),
+            }
+        };
+        comprehension(expr, &is_library, &|e, b| self.is_ctor_expr(e, b))
+    }
+
     /// `"toSet"` or `"toMap"` if `name`, written here, is the library's
     /// `Set.fromList` or `Map.fromList`.
     fn list_conversion(&self, name: &str) -> Option<&'static str> {
@@ -794,10 +827,18 @@ impl Elaborator {
         let set_params = self.set_params(site);
         let mut inner_calls: stitchwort_core::collections::HashSet<*const Expr> =
             Default::default();
+        // The calls inside a `flatMap` nest already reported.
+        let mut covered: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         found.extend(self.statement_lints(site));
         while let Some(expr) = stack.pop() {
             if let Some(code) = clause_lambda_kind(self, expr) {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
+            }
+            if !covered.contains(&(expr as *const Expr))
+                && let Some(nest) = self.comprehension_nest(expr)
+            {
+                covered.extend(nest.inner);
+                found.push(comprehension_diagnostic(expr.span()));
             }
             found.extend(self.expression_lints(expr));
             if let Some(d) = self.insert_new(expr, &set_params) {
@@ -1330,6 +1371,22 @@ fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {
         _ => Diagnostic::warning(code, message),
     };
     d.with_label(span, label).with_note(note)
+}
+
+fn comprehension_diagnostic(span: Span) -> Diagnostic {
+    Diagnostic::hint(
+        COMPREHENSION,
+        "this nest of `flatMap`s is a list comprehension: write `[for … => …]`",
+    )
+    .with_label(
+        span,
+        "write `[for p in xs, q in ys => e]`, without the lambdas",
+    )
+    .with_note(
+        "`[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` \
+         and `filterMap` calls (docs/syntax.md, \"List comprehensions\"); the quick fix \
+         \"Write a list comprehension\" does it",
+    )
 }
 
 fn to_set_diagnostic(what: &str, span: Span) -> Diagnostic {

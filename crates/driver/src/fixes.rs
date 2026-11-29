@@ -420,8 +420,111 @@ fn lint_edits(
         }
         INSERT_NEW => insert_new(text, from, to).map(|e| vec![e]),
         NAMED_ARGUMENTS => named_arguments(text, from, to, data?),
+        stitchwort_elab::lint::COMPREHENSION => comprehension(text, from, to).map(|e| vec![e]),
         _ => clause_lambda(text, code, from, to).map(|e| vec![e]),
     }
+}
+
+/// `text` on one line, if it can be: a line break and the indentation after
+/// it become one space. None if a comment could swallow the rest, or what
+/// is written there reads its layout by column.
+fn on_one_line(text: &str, layout_free: bool) -> Option<String> {
+    if !text.contains('\n') {
+        return Some(text.to_string());
+    }
+    if !layout_free || text.contains("--") {
+        return None;
+    }
+    let mut out = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\n' {
+            out.truncate(out.trim_end().len());
+            while chars.peek().is_some_and(|c| c.is_whitespace()) {
+                chars.next();
+            }
+            out.push(' ');
+        } else {
+            out.push(c);
+        }
+    }
+    Some(out)
+}
+
+/// The list comprehension for the `flatMap` nest at `from..to` that
+/// `comprehension` reported: `[for p in xs, q in ys, if c => e]`, each piece
+/// kept as written, so the nest's term is the comprehension's
+/// (docs/proposals/comprehensions.md §4.1). `None` if the text there isn't
+/// such a nest (it has changed since), or a piece can't be moved.
+fn comprehension(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_core::registry::Builtin;
+    use stitchwort_elab::lint_comprehension::{Qualifier, comprehension as nest_of, layout_free};
+    use stitchwort_syntax::ast::Expr;
+    let (from, to) = bracket_range(text, from, to)?;
+    let (padded, expr) = parse_where_it_stands(text, from, to)?;
+    let ctor = |e: &Expr, b: Builtin| {
+        matches!(e, Expr::Var(n) if matches!(
+            (b, n.text.as_str()),
+            (Builtin::Some, "Some" | "Std.Option.Some") | (Builtin::None, "None" | "Std.Option.None")
+        ))
+    };
+    let nest = nest_of(&expr, &|_, _| true, &ctor)?;
+    // A piece's text: its span lacks the brackets that open before it and
+    // close after it, which `bracket_range` gives back.
+    let written = |span: stitchwort_syntax::Span, layout_free: bool| {
+        let (a, b) = bracket_range(&padded, span.start as usize, span.end as usize)?;
+        on_one_line(padded.get(a..b)?, layout_free)
+    };
+    let mut parts = Vec::new();
+    for qualifier in &nest.qualifiers {
+        match qualifier {
+            Qualifier::Generator {
+                pattern,
+                source,
+                some,
+            } => {
+                let mut source_text = written(source.span(), layout_free(source))?;
+                // Read at range precedence: only a name, a call or a literal
+                // goes in as it is.
+                let plain = matches!(
+                    source,
+                    Expr::Var(_)
+                        | Expr::Field(..)
+                        | Expr::App(..)
+                        | Expr::List(..)
+                        | Expr::Tuple(..)
+                        | Expr::Record { .. }
+                        | Expr::Bracketed(..)
+                        | Expr::Num(..)
+                        | Expr::Str(..)
+                        | Expr::Char(..)
+                );
+                // A pipe, even one written as a method section, is bracketed.
+                if (!plain || source_text.contains("|>")) && !wholly_bracketed(&source_text) {
+                    source_text = format!("({source_text})");
+                }
+                let mark = if *some { "some " } else { "" };
+                parts.push(format!(
+                    "{mark}{} in {source_text}",
+                    written(*pattern, true)?
+                ));
+            }
+            Qualifier::Guard(cond) => {
+                parts.push(format!("if {}", written(cond.span(), layout_free(cond))?));
+            }
+        }
+    }
+    let result = written(nest.result.span(), layout_free(nest.result))?;
+    let new_text = format!("[for {} => {result}]", parts.join(", "));
+    // Whatever the pieces were, what is written must read as a comprehension.
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", new_text.clone());
+    let parsed = stitchwort_syntax::parse_expression(file, &new_text).ok()?;
+    let comprehension_written = matches!(&parsed, Expr::App(..));
+    comprehension_written.then_some(Edit {
+        range: span(text, from, to),
+        new_text,
+    })
 }
 
 /// `text[from..to]` parsed as an expression where it stands, with the

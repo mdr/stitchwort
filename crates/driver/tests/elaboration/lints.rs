@@ -296,3 +296,30 @@ fn a_projects_levels_and_excluded_files_apply() {
         ]
     );
 }
+
+#[test]
+fn comprehension_fixes_write_the_comprehension_and_keep_every_hash() {
+    let (path, text) = example("lint-comprehension.sw");
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 4, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-COMPREHENSION"));
+    let fixed = with_fixes("lint-comprehension.sw", &text, &before);
+    let after = checked(&path, &fixed);
+    assert!(
+        lints(&after).is_empty(),
+        "fixed, still has lints:\n{fixed}\n{:#?}",
+        lints(&after)
+    );
+    for piece in [
+        "[for row in List.range 0 height, column in List.range 0 width => (row, column)]",
+        "[for x in range, y in range, z in range => [x, y, z]]",
+        "[for a in numbers, b in numbers, if a < b => (a, b)]",
+        "[for (i, x) in numbers, some (j, y) in numbers, if i != j => (x, y)]",
+        // A single `map` stays as it is.
+        "numbers.map (n => n * 2)",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+}
