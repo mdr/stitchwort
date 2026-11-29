@@ -774,6 +774,61 @@ impl Budget {
         result
     }
 
+    /// Runs `f` as part of the running operation, except that running out
+    /// of frames leaves the operation running: `Ok(None)`, for the caller to
+    /// try another way. `f`'s steps are the operation's: it may take only
+    /// the steps the operation has left, and those it takes are added to
+    /// the operation's, so trying `f` first never raises the operation's
+    /// step limit. Any other way of running out (steps, size, stack, the
+    /// deadline, cancellation) ends the operation with that error, as if
+    /// `f` had run in it directly. Outside an operation, `f` just runs.
+    pub fn unless_out_of_frames<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<Option<T>> {
+        let Some(limits) = self.limits.get() else {
+            return f().map(Some);
+        };
+        let left = self.limit.get().saturating_sub(self.work.get());
+        let ran_out_in = self.ran_out_in.get();
+        let deepest = self.deepest.borrow().clone();
+        let (result, spent, frames_only, ran_out) = {
+            let _attempt = self.attempt(Limits {
+                work: left,
+                ..limits
+            });
+            let result = f();
+            // Running out of frames is the only error `too_much_pending`
+            // reports as `Depth` without reaching the stack floor.
+            let frames_only =
+                matches!(result, Err(ResourceError::Depth)) && !self.out_of_stack.get();
+            (result, self.work.get(), frames_only, self.exhausted.get())
+        };
+        // The attempt's steps went to `finished_work`; they are the
+        // operation's, so they move to its count (the total is unchanged).
+        self.finished_work
+            .set(self.finished_work.get().saturating_sub(spent));
+        self.work.set(self.work.get() + spent);
+        self.arm();
+        match result {
+            Ok(value) => Ok(Some(value)),
+            Err(_) if frames_only && self.exhausted.get().is_none() => {
+                // Nothing ran out, as far as later messages go.
+                self.ran_out_in.set(ran_out_in);
+                *self.deepest.borrow_mut() = deepest;
+                Ok(None)
+            }
+            // An error that isn't running out (`Unreachable`) is passed on
+            // as it is.
+            Err(e) => {
+                if let Some(ran_out) = ran_out {
+                    if self.exhausted.get().is_none() {
+                        self.exhausted.set(Some(ran_out));
+                    }
+                    self.work_limit.set(0);
+                }
+                Err(e)
+            }
+        }
+    }
+
     /// Charges the steps taken inside the returned guard's lifetime to
     /// `phase`, except those a phase nested in it takes. Does nothing unless
     /// `STITCHWORT_STEP_PHASES=1`.
@@ -1550,6 +1605,31 @@ mod tests {
             assert_eq!(nest(&b, 1024), Err(ResourceError::Nesting("test")));
         }
         assert_eq!(b.exhausted(), Some(ResourceError::Nesting("test")));
+        assert!(b.step().is_err());
+    }
+
+    /// SW-4896: running out of frames leaves the operation running, and
+    /// the steps taken count as the operation's either way; running out of
+    /// steps ends the operation.
+    #[test]
+    fn unless_out_of_frames_charges_its_steps_to_the_operation() {
+        let b = Budget::default();
+        let _op = b.operation(Limits {
+            work: 100,
+            frames: 10,
+            ..Limits::default()
+        });
+        let ran_out = b.unless_out_of_frames(|| {
+            steps(&b, 30)?;
+            b.frames(11)
+        });
+        assert_eq!(ran_out, Ok(None));
+        assert_eq!(b.exhausted(), None);
+        assert_eq!(steps(&b, 30), Ok(()));
+        // 60 of the 100 used: the attempt may take only the 40 left.
+        let over = b.unless_out_of_frames(|| steps(&b, 50));
+        assert_eq!(over, Err(ResourceError::Work));
+        assert_eq!(b.exhausted(), Some(ResourceError::Work));
         assert!(b.step().is_err());
     }
 

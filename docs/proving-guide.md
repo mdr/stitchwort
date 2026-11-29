@@ -1321,16 +1321,16 @@ Each was run on the example named; the output is quoted, shortened.
   failed test; the checker gave up within its limits. In proofs it usually
   means a definition is being computed in full, on a big literal or on
   unknown arguments. Run on a scratch file
-  (`theorem countBig: count 10000000 = 10000000 := byComputing`, with `count` a
-  recursive copy of the identity):
+  (`theorem evenBig: isEven 3000000 = True := byComputing`, with `isEven (Succ
+  n) = flip (isEven n)`, so each call waits for the one inside it):
 
   ```
   [E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
-    │ theorem countBig: count 10000000 = 10000000 := byComputing
-    │                       ╰─────────────────────── while checking this
+    │ theorem evenBig: isEven 3000000 = True := byComputing
+    │                    ╰──────────────────── while checking this
     │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
-    │ Note 2: it happened while checking `countBig`
-    │ Note 3: it ran out while unfolding `count`
+    │ Note 2: it happened while checking `evenBig`
+    │ Note 3: it ran out while unfolding `flip`
   ```
   The last note names the definition being unfolded (for "a value was too
   large to write out" too, unless it is the standard library's); when it

@@ -3,15 +3,15 @@ source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-RESOURCE] Error: ran out of resources: it recursed more deeply than allowed
-    ╭─[ reject/resource-steps-unfolding.sw:11:1 ]
+    ╭─[ reject/resource-steps-unfolding.sw:17:1 ]
     │
- 11 │ theorem countBig: count 3000000 = 3000000 := byComputing
-    │ ────────────────────┬────────────────────  
-    │                     ╰────────────────────── while checking this
+ 17 │ theorem evenBig: isEven 3000000 = True := byComputing
+    │ ───────────────────┬──────────────────  
+    │                    ╰──────────────────── while checking this
     │ 
     │ Note 1: this isn't a type error or a failed test: there's no answer within the limits
     │ 
-    │ Note 2: it happened while checking `countBig`
+    │ Note 2: it happened while checking `evenBig`
     │ 
-    │ Note 3: it ran out while unfolding `count`
+    │ Note 3: it ran out while unfolding `flip`
 ────╯

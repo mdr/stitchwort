@@ -2872,12 +2872,33 @@ fn admit_group(g: &Ev, members: &[(DefId, Term)]) -> Result<Vec<Term>> {
         // the glued calls would (each glued call it forces keeps a call
         // and its unfolding, about 1.5x the kernel's time on a closed
         // statement proved by computing, SW-3930). The kept value was never
-        // forced, so nothing is computed twice, and both are evaluations of
-        // the one checked term, so what's accepted is the same.
+        // forced, so nothing is computed twice.
+        //
+        // Invariant: the unglued route never decides differently from the
+        // glued one: both evaluate the one checked term, so where both
+        // finish they agree. Only their resources differ: computing a side
+        // strictly keeps a pending frame per level of a non-tail recursion
+        // (`count n` keeps one per `Succ`), where forcing it glued keeps
+        // none; so where the unglued evaluation runs out of frames, the
+        // type is evaluated glued instead (SW-4896), as for any other body.
+        // The attempt's steps are the check's, so the fallback never raises
+        // its step limit; running out of anything else is the check's
+        // error, as before.
         let refl = matches!(body.strip_loc(), Term::Refl);
         let was = g.machine.glue.replace(!refl);
         let ty = if refl {
-            eval(g, &[], &def.ty)
+            match g
+                .machine
+                .budget
+                .unless_out_of_frames(|| eval(g, &[], &def.ty))
+            {
+                Ok(Some(ty)) => Ok(ty),
+                Ok(None) => {
+                    g.machine.glue.set(true);
+                    def_type(g, def)
+                }
+                Err(e) => Err(e),
+            }
         } else {
             def_type(g, def)
         };
