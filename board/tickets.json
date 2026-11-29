@@ -26487,9 +26487,9 @@
     {
       "id": 4990,
       "title": "rewrite finds nothing inside a record literal's proof field when the other fields are lambdas in the same literal: goal shows _ (Succ m) = Cell (_ 0) …, E-REWRITE-NOTHING (SW-4988 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-4990",
       "labels": [
         "kind:bug",
         "impact:low",
