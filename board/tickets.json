@@ -28642,9 +28642,9 @@
     {
       "id": 5115,
       "title": "Two goal_index snapshots are stale on main (arm-as-written-text, forall-printed): re-recording adds 'Allow forall-arrow on …' code actions; find which change added them and re-record",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5115",
       "labels": [
         "kind:test",
         "state:confirmed",
