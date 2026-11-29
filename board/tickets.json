@@ -29376,7 +29376,7 @@
     {
       "id": 5154,
       "title": "L-MEMBERSHIP fires on the if seen.contains x … insert condition that L-INSERT-NEW rewrites, so two hints suggest different rewrites of one line, and lints::the_hint_lints_fire_where_they_should and …leave_a_users_own_names… fail (insert-new examples); stay quiet where insert-new fires",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5154",
       "labels": [
@@ -29386,10 +29386,13 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-5141 merge verifier, 29 Nov 2026. Also re-record running__examples__accept__lint-insert-new.snap after the fix (it should be unchanged).\n\nFix: insert_new's If condition is added to membership's seen set (lint.rs), so membership skips it. Also lint-insert-new-other-uses and lint-insert-new-not-firing allow membership/membership-list (they hold real contains calls in shapes insert-new leaves alone). No snapshot changes. lints:: 15/15 pass.",
+      "body": "From the SW-5141 merge verifier, 29 Nov 2026. Also re-record running__examples__accept__lint-insert-new.snap after the fix (it should be unchanged).\n\nFix: insert_new's If condition is added to membership's seen set (lint.rs), so membership skips it. Also lint-insert-new-other-uses and lint-insert-new-not-firing allow membership/membership-list (they hold real contains calls in shapes insert-new leaves alone). No snapshot changes. lints:: 15/15 pass.\n\nModel result: Sonnet, worked, ~11 min (est. 20). Merged 29 Nov 2026. Verifier: lints 15/15, lint_fix 13/13.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "7f0d332162ffabdf541b088f6665920ea6c6cd5d",
+        "86798f6d23bf3ee08fe9db11a6eb21ebfb36ef37"
+      ]
     },
     {
       "id": 5155,
@@ -29410,7 +29413,7 @@
     {
       "id": 5156,
       "title": "AoC 2018 day 2 into aoc/: part 1 checksum via Map.counts, part 2 via a groupByMulti multimap of templates with Map.findKey, spec, proofs (34 theorems: hasLetterTimesCorrect, part2Sound, part2Complete), 18 tests, input, NOTES-2018.md section, community comparison; built by Matt's AoC 2018 session, pushed as lane/SW-N for review",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29418,10 +29421,13 @@
         "impact:medium"
       ],
       "epic": "aoc-older",
-      "body": "Requested by the AoC 2018 session for Matt, 29 Nov 2026, as SW-5060 for day 1. Uses SW-5133's Map additions; no dedup (List.unique).",
+      "body": "Requested by the AoC 2018 session for Matt, 29 Nov 2026, as SW-5060 for day 1. Uses SW-5133's Map additions; no dedup (List.unique).\n\nMerged 29 Nov 2026 from lane/SW-5156 (Matt AoC 2018 session). Statements reviewed by the orchestrator: part2Sound/part2Complete against Close (same length, hamming 1) and commonLetters; hasLetterTimesCorrect with times != 0 (absent letters count 0). Verifier: check 4 namespaces, test 18/18, audit 34 passed, lint 8 hints (from hints merged after the branch). Std candidates: SW-5157.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "eaefd3ea3",
+        "3940e12233ccde038943158f86cbc2ba214036a1"
+      ]
     },
     {
       "id": 5157,
