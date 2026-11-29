@@ -44,6 +44,65 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 29 Nov 2026
+
+### SW-5164: an instance built by `Ord.byKey` is a known constructor
+
+- **Problem.** AoC 2018 day 3 (Map version, from Matt's session) spends
+  most of its time comparing `Point`s, whose `Ord` is `Ord.byKey (point =>
+  (point.x, point.y)) …`. Profile on the machine (`run --profile`, before):
+  `Std.Map.Tree.balance` 25.1% self, `Point.instOrd.λ` (the key) 15.2%,
+  `Std.Nat.compare` 14.4%, `insertWith` 13.1%, `Std.Pair.compareWith` 13.0%,
+  `Ord.byKey.λ` (the `compare` closure) 10.2%: every comparison was a
+  closure call that called the key closure twice, built two pairs and
+  called `compareWith`, which called `Nat.compare` twice through function
+  values. The printed IR showed why: `Ord.byKey` inlines into the constant
+  `Point.instOrd` as `let v0 = <Pair.instOrd's dictionary>; let v1 = <the
+  key closure>; %mk(…, λ[c0 = v0, c1 = v1] …)`, and a constant is a known
+  constructor only when its body is a closed constructor, so the
+  specialised `insertWith` read `compare` out of the dictionary at run
+  time. Neither inlining size (SW-2408) nor the dictionary passing
+  (SW-2521) was the cause.
+- **Change** (`crates/rt/src/opt.rs`, `Cx::lift`): a constant whose
+  simplified body is `let`s of closed values around a closed value is
+  taken apart. Each `let`'s constructor becomes a constant of its own
+  (a known constructor), each closure that captures nothing a function
+  global, and anything else (a partial application of constants) is
+  substituted where it's read; then the body is simplified again, so the
+  method closures' captures are constants that `Simp::closure`
+  substitutes. The rest is existing rules: the `compare` field is now a
+  closure literal, which beta, inlining of `compareWith` (known `MkPair`
+  arguments) and `Nat.compare` reduce to two `Nat` tests on the points'
+  fields. No pair is built. About 110 lines with docs.
+- **Measured** (release, Speedwell, native, `/usr/bin/time -p`, separate
+  `--cache-dir` per binary, a warm-up each, then 5 alternating rounds,
+  median user+sys; base = `main` at b27a673d0):
+
+  | Day 3, Map version | Base | SW-5164 | Change |
+  |---|---|---|---|
+  | CPU, median of 5 (rounds) | 2.99 s (2.82-3.37) | 1.33 s (1.32-1.70) | -56% |
+  | Work, less 0.30 s of start-up | 2.69 s | 1.03 s | 2.6× faster |
+
+  Load 5.2 at the start, 17.7 at the end (22:02-22:03). A first set at
+  load 36-40 gave 3.22 s against 1.53 s. The start-up figure is from
+  Matt's baseline (bab553cc2: 2.93 s CPU, 0.30 s start-up), not measured
+  again; that baseline's 2.93 s agrees with this base's 2.99 s.
+
+  Output identical. On the machine (`--profile`, one run each, load about
+  40): 25.5 s to 17.2 s in the program; `Ord.byKey.λ`, `Point.instOrd.λ`,
+  `Pair.compareWith` and `Nat.compare` (35.5 M and 17.8 M calls) are gone
+  from the profile, which is now `balance` 47.5% and `insertWith` 36.4%.
+- **Helps** every instance without parameters built by a function, such
+  as `SafeNat.instOrd`, `SafeInt.instOrd` and AoC's `Point.instOrd`, and
+  every `Map` or `Set` keyed on such a type. Instances with parameters
+  (`Fin n`, `Mod n`, `Array a`, `Vec a n`) are functions, not constants,
+  and aren't affected. Hashes: none move (the change is
+  in the runtime's IR only).
+- **Left**: `compareWith` computes the second component's comparison
+  before testing the first (`let v18 = …; match v17 { Equal => v18 }`);
+  moving a `let` read in one arm into that arm would skip it when the
+  first parts differ. Not measured.
+
 ## 28 Nov 2026
 
 ### SW-4997, SW-5000, SW-5003: streams, head/tail reading and one-walk folds

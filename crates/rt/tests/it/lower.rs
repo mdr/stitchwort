@@ -570,6 +570,38 @@ fn loops_over_arguments_that_bind_are_well_formed() {
 /// the closure doesn't have (SW-1997). The projection, `Term::Proj`, comes
 /// from record eta, which nothing in a program's source makes, so it's put
 /// in place of the accessor's calls.
+/// An instance made by `Ord.byKey` with a pair as the key is a known
+/// constructor whose methods compare the fields directly: no pair is built
+/// and no closure called per comparison (SW-5164).
+#[test]
+fn an_ord_by_key_instance_compares_its_fields_directly() {
+    let ir = ir(r#"
+import Std (Eq, Nat, Ord, Pair)
+type P = { x: Nat, y: Nat }
+instance P.instOrd: Ord P :=
+  Ord.byKey (p => (p.x, p.y)) (a b same => P.ext a b (Eq.cong Pair.fst same) (Eq.cong Pair.snd same))
+
+def main(): {IO} () :=
+  let n := match IO.readLine() with
+    | Some line => line.length
+    | None => 0
+  if { x = n, y = 1 } < { x = 2, y = n } then IO.print "yes" else ()
+"#);
+    let instance = ir
+        .split("\nconst ")
+        .find(|g| g.starts_with("Main.P.instOrd "))
+        .and_then(|g| g.split("\nfn ").next())
+        .unwrap_or_else(|| panic!("no constant Main.P.instOrd:\n{ir}"));
+    assert!(
+        instance.starts_with("Main.P.instOrd {0 slots} =\n  %mk("),
+        "{instance}"
+    );
+    assert!(
+        !instance.contains("MkPair") && !instance.contains("apply"),
+        "{instance}"
+    );
+}
+
 #[test]
 fn a_closure_reads_a_projection_of_a_captured_one_field_record() {
     let source = r#"
