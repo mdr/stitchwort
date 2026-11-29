@@ -1,5 +1,5 @@
 {
-  "next": 5120,
+  "next": 5121,
   "tickets": [
     {
       "id": 47,
@@ -28727,6 +28727,24 @@
       ],
       "epic": "diagnostics",
       "body": "SW-3630 (29 Nov 2026) moved the counterexample note first (87 snapshots). §3.2 item 6 says it replaces the other notes. A wording/scope change across many messages: decide which notes go.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5120,
+      "title": "Reading back a 200,000-deep nested List.map (quote_folded) overflows the stack with no guard: check exits 132 (SIGILL) with no output; should be E-RESOURCE",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:medium",
+        "sev:severe"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-1691 finding (29 Nov 2026). Repro: def grow: Nat → List Nat | Zero => [0] | Succ n => (grow n).map (x => x); theorem ∀ (a: Nat) (e: a = 0) (h: grow 200000 = [0]): grow 200000 = [a] := rewrite e then h. Exit 132, no output; fine at 100,000; byComputing on the same statement checks. Crash site (print markers): cx.quote_folded(goal) at the top of hypothesis_as_written. A silent crash is severe (D3800). Also: lldb can't launch processes as agent, so no backtrace.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
