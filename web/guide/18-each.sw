@@ -1,6 +1,8 @@
--- `Each` is a ready-made ability for "try every combination", the way a
--- nested loop or a list comprehension would. `each` picks one element of a
--- list and `require` drops the combinations that don't fit.
+-- `Each` is the ability for searches and choice. `each` picks one element of
+-- a list, `require` drops the choices that don't fit, and `Each.collect`
+-- gathers every combination that survives. The picks can be made in helper
+-- functions, which a list comprehension (the next page) can't do; to build
+-- a list from other lists in one place, a comprehension is shorter.
 import Std (Each, List)
 import Std.Each (each, require)
 
