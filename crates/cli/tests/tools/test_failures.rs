@@ -294,13 +294,14 @@ test "partial, fails" := collatzSteps 27 == 110
 test "too deep" := deeper 3000000 == 0
 "#;
 
-/// `test --native` (SW-2543): the same outcomes and messages as `test`,
-/// except where native code's deeper recursion limit (SW-2471) lets a test
-/// pass that runs out on the machine; and a cache of its own.
+/// `test --native` (SW-2543): the same outcomes and messages as
+/// `test --machine`, except where native code's deeper recursion limit
+/// (SW-2471) lets a test pass that runs out on the machine; and a cache of
+/// its own.
 #[test]
 fn native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_own_cache() {
     let dir = folder_with("native", NATIVE);
-    let machine = run(&dir, &["--no-cache"]);
+    let machine = run(&dir, &["--no-cache", "--machine"]);
     let native = run(&dir, &["--no-cache", "--native"]);
     assert!(machine.contains("1 ran out of resources"), "{machine}");
     assert!(!native.contains("ran out of resources"), "{native}");
@@ -332,7 +333,7 @@ fn native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_
 
     // Each runner's results are its own: a machine run doesn't satisfy a
     // native one, nor the reverse.
-    let machine_first = run(&dir, &[]);
+    let machine_first = run(&dir, &["--machine"]);
     assert!(
         machine_first.contains("(0 from the cache)"),
         "{machine_first}"
@@ -343,7 +344,7 @@ fn native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_
         "{native_first}"
     );
     // The machine's run kept 4 (running out isn't cached), native code's 5.
-    assert!(run(&dir, &[]).contains("(4 from the cache)"));
+    assert!(run(&dir, &["--machine"]).contains("(4 from the cache)"));
     assert!(run(&dir, &["--native"]).contains("(5 from the cache)"));
 }
 
