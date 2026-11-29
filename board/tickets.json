@@ -1,5 +1,5 @@
 {
-  "next": 5146,
+  "next": 5151,
   "tickets": [
     {
       "id": 47,
@@ -29212,6 +29212,91 @@
       ],
       "epic": "dev-loop-speed",
       "body": "SW-5138 finding (29 Nov 2026). Matt asked to use the rename tool; it refused: 'Std.List.dedup is in the standard library and can't be renamed here'. docs/proposals/refactoring.md says std renames stay by hand.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5146,
+      "title": "calc step whose term holds a let-bound lambda elaborates into nested lets with Std.Effect.runPure and fails with E-CALC-STEP; workaround typed let plus rewrite",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 1.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5147,
+      "title": "After match h: x == y has refined the goal (List.count [(x, y), ..rest] p computed to foldLeft 1 …), a calc starting from the original form fails with no hint why; the error should say the match changed the goal and show its current form",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "state:needs-repro",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 2. Workaround: bind List.countCons before the match.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5148,
+      "title": "Or-patterns across several scrutinees: | [], _ | [_], _ => is E-PARSE ('has 3 patterns, but the match has 2 scrutinees'); support an or-pattern of whole rows for case splits",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "state:needs-decision",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 3. Syntax change: Matt decides; tools/fmt must refuse or match (formatters in sync).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5149,
+      "title": "Two records in one namespace sharing a field name (BoxId { letters: Text }, Template { letters: List (Option Char) }): { letters = \"abcdef\" }.hasLetterTimes 2 stops checking with no expected type; check the error names both candidate types and says how to pick one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "state:needs-repro",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 5.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5150,
+      "title": "Which std a binary reads isn't visible: a release binary used elsewhere read an older std (E-UNKNOWN-FIELD on Map.findKey) until --std-dir pointed at main; stitchwort version (and check --verbose) should print the std path and its fingerprint",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 6.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
