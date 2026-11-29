@@ -15688,7 +15688,7 @@
     {
       "id": 3356,
       "title": "[Sonnet] Texts over 2^32-1 characters (IO.readAll, Files.read, ++, concat, join) give a clean resource error checked before allocating, not an internal-error panic (SW-3337 review 3)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3356",
       "labels": [
@@ -15698,10 +15698,13 @@
         "state:confirmed"
       ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): crates/rt/src/text.rs:335 still asserts len <= u32::MAX (a panic, not a resource error). Audit 22 Nov: crates/rt/src/text.rs:335 asserts len <= u32::MAX (panic).\n\nTriage (D3799, 2026-11-29): Texts over 2^32-1 characters hit an assert (panic) in crates/rt/src/text.rs:335; the panic needs a 4 GB text to run, so not reproduced. Size S. Evidence: crates/rt/src/text.rs:332-338\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw run t3356.sw (double \"a\" 32 times with ++)` Saw: panic at crates/rt/src/text.rs:119 'a text of 4294967296 characters, more than a text can hold', 'failed to initiate panic', core dumped; peak 7.11 GB Expected: a clean resource error before allocating Note: Overmind, at 10e6df74a.\n\nFixed on lane/SW-3356 (cad18a250): ++, Text.join, Text.concat charge u64::MAX steps when the result would pass 2^32-1 (prims::text_build_cost, in the machine, its fast path and native code), giving E-RESOURCE exit 2 before allocating; Files.read checks the file size first (Failure::Other); stdin readAll reads at most 2^32 bytes. Repro program (double 32 times) now: E-RESOURCE on native and --machine, peak 4.3 GB (the 2^31 text itself). Not done: IO.readLine over 4 GB, the JS backend.",
+      "body": "\n\nAudit note (22 Nov): crates/rt/src/text.rs:335 still asserts len <= u32::MAX (a panic, not a resource error). Audit 22 Nov: crates/rt/src/text.rs:335 asserts len <= u32::MAX (panic).\n\nTriage (D3799, 2026-11-29): Texts over 2^32-1 characters hit an assert (panic) in crates/rt/src/text.rs:335; the panic needs a 4 GB text to run, so not reproduced. Size S. Evidence: crates/rt/src/text.rs:332-338\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw run t3356.sw (double \"a\" 32 times with ++)` Saw: panic at crates/rt/src/text.rs:119 'a text of 4294967296 characters, more than a text can hold', 'failed to initiate panic', core dumped; peak 7.11 GB Expected: a clean resource error before allocating Note: Overmind, at 10e6df74a.\n\nFixed on lane/SW-3356 (cad18a250): ++, Text.join, Text.concat charge u64::MAX steps when the result would pass 2^32-1 (prims::text_build_cost, in the machine, its fast path and native code), giving E-RESOURCE exit 2 before allocating; Files.read checks the file size first (Failure::Other); stdin readAll reads at most 2^32 bytes. Repro program (double 32 times) now: E-RESOURCE on native and --machine, peak 4.3 GB (the 2^31 text itself). Not done: IO.readLine over 4 GB, the JS backend.\n\nModel result: Sonnet, worked, ~7 min (est. 40). Merged 29 Nov 2026. The repro now ends E-RESOURCE, exit 2, no core dump (peak 4.3 GB, the legal 2^31 text). Verifier: rt length tests 4/4, example kinds 7/7, run tests 38/38. Follow-up: SW-5110 (message names the step limit; readLine; JS).",
       "created": "2026-11-15",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "d4ef6e5b38fef1841817cb1d287bc7fbc1d4865c",
+        "cad18a25013bdb531a48baee05eaa23489dc0f0a"
+      ]
     },
     {
       "id": 3357,
