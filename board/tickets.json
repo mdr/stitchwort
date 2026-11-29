@@ -29010,7 +29010,7 @@
     {
       "id": 5134,
       "title": "Lint hint L-RANGE: a written List.range a b is a ..< b, and List.range a (b + 1) is a ..= b (List.range 0 boxId.letters.length -> 0 ..< boxId.letters.length); brackets per the range's precedence (docs/syntax.md Ranges)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5134",
       "labels": [
@@ -29018,12 +29018,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked, 29 Nov 2026. About 453 'List.range 0' in aoc/src. Same term (a ..< b is List.range a b), so the fix changes no hashes. Not in a proof's own statement where List.range is the lemma's subject? Lane decides; std lemma statements about List.range itself stay. Queued after SW-5131 (same file, lint.rs); Sonnet.\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375",
+      "body": "Matt asked, 29 Nov 2026. About 453 'List.range 0' in aoc/src. Same term (a ..< b is List.range a b), so the fix changes no hashes. Not in a proof's own statement where List.range is the lemma's subject? Lane decides; std lemma statements about List.range itself stay. Queued after SW-5131 (same file, lint.rs); Sonnet.\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375\n\nModel result: Sonnet, needed fixes (example snapshots of other examples re-recorded by the orchestrator; it rightly refused my request to run the examples suite), ~47 min for three lints (est. 75). Merged 29 Nov 2026 with SW-5135/5136. Same-term fix, hashes equal.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
         "5712ca56e",
-        "41f29f375"
+        "41f29f375",
+        "5b5e02d94383849f6304cc1d67be6d96c4b6d185 5712ca56e1aa6d5e64b6127a11fb51fb6a7098e7 41f29f37526ed7abf6f56afb7e030e639e81d370"
       ]
     },
     {
@@ -29037,18 +29038,19 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nD3803, Matt, 29 Nov 2026: yes to the simpler rule, no let-rebinding exception (\"Yes, please.\" after the count: about ten real let x = … x … rebindings, nearly all in tools/fmt, e.g. let leaf := { leaf | … }). The hint only reports; the lane applies no fixes in tools/fmt (Matt: leave the self-hosted formatter alone). Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375",
+      "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nD3803, Matt, 29 Nov 2026: yes to the simpler rule, no let-rebinding exception (\"Yes, please.\" after the count: about ten real let x = … x … rebindings, nearly all in tools/fmt, e.g. let leaf := { leaf | … }). The hint only reports; the lane applies no fixes in tools/fmt (Matt: leave the self-hosted formatter alone). Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375\n\nMerged 29 Nov 2026 with SW-5134. Fires far more than the lane counted (its namespace names fell back to Aoc.Common): ~180 match arms in aoc/ rebind the scrutinee name (Succ k, [x, ..xs], Some seen), and lint_fix insert_new now fails because its own fix writes | Some seen. D3805 (skip an arm that rebinds the scrutinee name) asked of Matt; snapshots held until then.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
         "5712ca56e",
-        "41f29f375"
+        "41f29f375",
+        "5b5e02d94383849f6304cc1d67be6d96c4b6d185 5712ca56e1aa6d5e64b6127a11fb51fb6a7098e7 41f29f37526ed7abf6f56afb7e030e639e81d370"
       ]
     },
     {
       "id": 5136,
       "title": "Lint hint L-NONEMPTY-BRACKETS: NonEmptyList.singleton x where the expected type is a NonEmptyList is [x] (D2396 brackets); likewise NonEmptyList written as { head = x, tail = [y, z] } or NonEmptyList.cons chains with a known type -> [x, y, z] if simple",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5134",
       "labels": [
@@ -29056,12 +29058,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked, 29 Nov 2026 ('Yeah, please add that suggestion'). Verified: Map.insertWith grouped key [x] NonEmptyList.append checks where grouped: Map k (NonEmptyList a). Fire only where the expected type is already known to be NonEmptyList at that point (a [x] with no expected type builds a List), so the fix must elaborate the same; test that. 35 NonEmptyList.singleton uses across aoc/, std, tools/. Queued with the other lint lanes (lint.rs): after SW-5131, SW-5134, SW-5135.\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375",
+      "body": "Matt asked, 29 Nov 2026 ('Yeah, please add that suggestion'). Verified: Map.insertWith grouped key [x] NonEmptyList.append checks where grouped: Map k (NonEmptyList a). Fire only where the expected type is already known to be NonEmptyList at that point (a [x] with no expected type builds a List), so the fix must elaborate the same; test that. 35 NonEmptyList.singleton uses across aoc/, std, tools/. Queued with the other lint lanes (lint.rs): after SW-5131, SW-5134, SW-5135.\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375\n\nMerged 29 Nov 2026 with SW-5134. Fix is convertible, not same term: singleton x is a call, [x] builds the record.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
         "5712ca56e",
-        "41f29f375"
+        "41f29f375",
+        "5b5e02d94383849f6304cc1d67be6d96c4b6d185 5712ca56e1aa6d5e64b6127a11fb51fb6a7098e7 41f29f37526ed7abf6f56afb7e030e639e81d370"
       ]
     },
     {
@@ -29085,7 +29088,7 @@
     {
       "id": 5138,
       "title": "Rename List.dedup to List.dedupAdjacent and List.dedupAfter to List.dedupAdjacentAfter, their lemmas to match, every use updated (with stitchwort rename where it can); no List.dedup left, and .dedup gets a note naming List.unique and List.dedupAdjacent; the doc says plainly it drops only adjacent repeats and points to List.unique for an unsorted list (D3804)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5138",
       "labels": [
@@ -29093,10 +29096,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "D3804, Matt, 29 Nov 2026: 'yes, let's rename along the lines you suggest, including the lemmas and the related function, and then update all the uses. Obviously, use our rename tool if you can. I think it is worth being clear in the docs for that function what it does and to mention list.unique as an alternative if you don't happen to have it sorted.' Cause: AoC 2018 day 2 used boxIds.dedup to drop duplicate IDs and got a wrong answer (abc, xyz, abc kept both). Uses: ~14 List.dedup and ~10 dedupAfter in std (List, NonEmptyList, Args), games/rogue tests, docs/guide examples, aoc 2024 day 9 tests, 2025 day 9.\n\nDone on lane/SW-5138. stitchwort rename refuses a std target ('Std.List.dedup is in the standard library and can't be renamed here'), so the whole rename was by hand. Also renamed NonEmptyList.dedup/dedupToList. Did-you-mean via MEANING_TABLE (scope.rs), dot path now lists every suggestion. Examples reject/list-dedup-renamed. Prelude hash snapshot: names only, hashes equal. Found: Args.problems and rogue tests use dedup on unsorted lists (adjacent only).",
+      "body": "D3804, Matt, 29 Nov 2026: 'yes, let's rename along the lines you suggest, including the lemmas and the related function, and then update all the uses. Obviously, use our rename tool if you can. I think it is worth being clear in the docs for that function what it does and to mention list.unique as an alternative if you don't happen to have it sorted.' Cause: AoC 2018 day 2 used boxIds.dedup to drop duplicate IDs and got a wrong answer (abc, xyz, abc kept both). Uses: ~14 List.dedup and ~10 dedupAfter in std (List, NonEmptyList, Args), games/rogue tests, docs/guide examples, aoc 2024 day 9 tests, 2025 day 9.\n\nDone on lane/SW-5138. stitchwort rename refuses a std target ('Std.List.dedup is in the standard library and can't be renamed here'), so the whole rename was by hand. Also renamed NonEmptyList.dedup/dedupToList. Did-you-mean via MEANING_TABLE (scope.rs), dot path now lists every suggestion. Examples reject/list-dedup-renamed. Prelude hash snapshot: names only, hashes equal. Found: Args.problems and rogue tests use dedup on unsorted lists (adjacent only).\n\nModel result: Sonnet, worked, ~28 min (est. 50). Merged 29 Nov 2026. stitchwort rename refuses std (SW-5145), so renamed by hand; hashes unchanged (prelude snapshot names only). .dedup / List.dedup notes name unique and dedupAdjacent via MEANING_TABLE. Findings SW-5144 (fixed), SW-5145.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "26b8ce7a2763f83a1befa3331fa010b1b644755d",
+        "b064472f83f77f4e4c1ddb63619aa9799cc88bef"
+      ]
     },
     {
       "id": 5139,
