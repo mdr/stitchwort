@@ -14992,7 +14992,7 @@
     {
       "id": 3240,
       "title": "[Sonnet] Missing-case messages on character lists speak of one character ('characters other than d'), and with a second column print [MkChar _ _, .._], Zero where [_, .._], Zero is meant (SW-3231 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3240",
       "labels": [
@@ -15002,10 +15002,13 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Wrong constructor display and wording for character-list missing cases. Size S. Evidence: no commit; SW-3231 finding\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: 'characters other than 'd''; rows '| [MkChar 100 _, .._], Zero => ?' and '[MkChar _ _, .._], Zero' Expected: [_, .._], Zero and list wording Note: Overmind, at 10e6df74a. Quick fix offers MkChar patterns too",
+      "body": "Triage (D3799, 2026-11-29): Wrong constructor display and wording for character-list missing cases. Size S. Evidence: no commit; SW-3231 finding\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: 'characters other than 'd''; rows '| [MkChar 100 _, .._], Zero => ?' and '[MkChar _ _, .._], Zero' Expected: [_, .._], Zero and list wording Note: Overmind, at 10e6df74a. Quick fix offers MkChar patterns too\n\nModel result: Sonnet, worked, ~12 min (est. 35). Merged 29 Nov 2026. Verifier: example kinds 7/7, paste-in test 1/1.",
       "created": "2026-11-14",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "e8984f999dc950d674340071f2228897edbf84e4",
+        "89d9f0b9ef0c927ef864c55073cd67a061b99c99"
+      ]
     },
     {
       "id": 3241,
