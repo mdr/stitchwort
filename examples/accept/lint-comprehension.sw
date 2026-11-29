@@ -7,7 +7,7 @@
 import Std (List, Nat, Option)
 
 def grid (height width: Nat): List (Nat, Nat) :=
-  List.range 0 height |> .flatMap (row => List.range 0 width |> .map (column => (row, column)))
+  0 ..< height |> .flatMap (row => 0 ..< width |> .map (column => (row, column)))
 
 def cube (range: List Nat): List (List Nat) := range.flatMap (x => range.flatMap (y => range.map (z => [x, y, z])))
 

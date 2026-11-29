@@ -422,6 +422,10 @@ fn lint_edits(
         NAMED_ARGUMENTS => named_arguments(text, from, to, data?),
         stitchwort_elab::lint::COMPREHENSION => comprehension(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::METHOD_SECTION => method_section(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::RANGE => range_edit(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::NONEMPTY_BRACKETS => {
+            nonempty_brackets(text, from, to).map(|e| vec![e])
+        }
         _ => clause_lambda(text, code, from, to).map(|e| vec![e]),
     }
 }
@@ -607,6 +611,152 @@ fn named_arguments(text: &str, from: usize, to: usize, data: &str) -> Option<Vec
         });
     }
     (!edits.is_empty()).then_some(edits)
+}
+
+/// The end of the expression that starts at `from` and was reported to end
+/// at `to`, with the closing brackets its span leaves out: a span stops
+/// before the `)` of a last argument written in brackets.
+fn through_brackets(text: &str, from: usize, to: usize) -> Option<usize> {
+    let written = text.get(from..to)?;
+    let mut open = written.matches('(').count() as isize - written.matches(')').count() as isize;
+    let mut end = to;
+    while open > 0 {
+        let rest = &text[end..];
+        let skipped = rest.len() - rest.trim_start_matches(' ').len();
+        if !rest[skipped..].starts_with(')') {
+            return None;
+        }
+        end += skipped + 1;
+        open -= 1;
+    }
+    Some(end)
+}
+
+/// Whether an operand written as `e` needs brackets as the operand of a
+/// range, which binds more loosely than `++` and arithmetic.
+fn loose_in_range(e: &stitchwort_syntax::ast::Expr) -> bool {
+    use stitchwort_syntax::ast::{BinOp, Expr};
+    !match e {
+        Expr::Binary(op, ..) => matches!(
+            op,
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod | BinOp::Append
+        ),
+        Expr::Var(_)
+        | Expr::Num(..)
+        | Expr::App(..)
+        | Expr::Field(..)
+        | Expr::List(..)
+        | Expr::Bracketed(..)
+        | Expr::Str(..)
+        | Expr::Char(..)
+        | Expr::Interpolated(..)
+        | Expr::Unit(_)
+        | Expr::Record { .. } => true,
+        _ => false,
+    }
+}
+
+/// The range for the call `List.range a b` at `from..to`: `a ..< b`, and
+/// `a ..= b` where the end is written `b + 1`. An operand that binds more
+/// loosely than a range, and the whole range where it is an operand of `++`
+/// or arithmetic, get brackets. `None` if the text there isn't such a call
+/// (it has changed since), or runs over several lines.
+fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::{BinOp, Expr};
+    let to = through_brackets(text, from, to)?;
+    let written = text.get(from..to)?;
+    if written.contains('\n') {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let (start, end) = stitchwort_elab::lint::range_args(&expr)?;
+    let (end, symbol) = match end {
+        Expr::Binary(BinOp::Add, left, one) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1) => {
+            (&**left, "..=")
+        }
+        other => (other, "..<"),
+    };
+    let operand = |e: &Expr| -> Option<String> {
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let b = through_brackets(written, a, b)?;
+        let t = written.get(a..b)?;
+        Some(if loose_in_range(e) {
+            format!("({t})")
+        } else {
+            t.to_string()
+        })
+    };
+    let range = format!("{} {symbol} {}", operand(start)?, operand(end)?);
+    let before = text[..from].trim_end_matches(' ');
+    let after = text[to..].trim_start_matches(' ');
+    let arithmetic = |s: &str, at_end: bool| {
+        ["+", "-", "*", "/", "%", "++"].iter().any(|op| {
+            if at_end {
+                s.ends_with(op)
+            } else {
+                s.starts_with(op)
+            }
+        })
+    };
+    let new_text = if arithmetic(before, true) || arithmetic(after, false) {
+        format!("({range})")
+    } else {
+        range
+    };
+    Some(Edit {
+        range: span(text, from, to),
+        new_text,
+    })
+}
+
+/// The list literal `[x]` for the call `NonEmptyList.singleton x` at
+/// `from..to`, with the argument as written (its brackets dropped, unless it
+/// is a pair, which they make).
+fn nonempty_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    let to = through_brackets(text, from, to)?;
+    let written = text.get(from..to)?;
+    if written.contains('\n') {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let Expr::App(head, arg) = &expr else {
+        return None;
+    };
+    let Expr::Var(name) = &**head else {
+        return None;
+    };
+    let rest = written.get(name.span.end as usize..)?.trim();
+    let inner = rest
+        .strip_prefix('(')
+        .and_then(|r| r.strip_suffix(')'))
+        .filter(|r| {
+            let mut depth = 0i32;
+            r.chars().all(|c| {
+                depth += i32::from(c == '(') - i32::from(c == ')');
+                depth >= 0
+            }) && depth == 0
+        });
+    let item = match inner {
+        Some(inner) if !matches!(**arg, Expr::Tuple(..)) => inner.trim(),
+        _ => rest,
+    };
+    // A list literal needs no brackets of its own where the call had them.
+    let before = text[..from].trim_end_matches(' ');
+    let after = text[to..].trim_start_matches(' ');
+    let (start, end) = if before.ends_with('(') && after.starts_with(')') {
+        (before.len() - 1, to + (text[to..].len() - after.len()) + 1)
+    } else {
+        (from, to)
+    };
+    Some(Edit {
+        range: span(text, start, end),
+        new_text: format!("[{item}]"),
+    })
 }
 
 /// The method section for the lambda `x => x.f.g args` at `from..to` that

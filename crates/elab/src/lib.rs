@@ -58,6 +58,7 @@ mod library_tests;
 mod lift;
 pub mod lint;
 pub mod lint_comprehension;
+mod lint_shadow;
 mod literal_facts;
 mod local;
 mod logic;
@@ -3725,6 +3726,9 @@ impl Elaborator {
                     .into_iter()
                     .map(|d| (*index, d)),
             );
+            if self.lints_on() {
+                found.extend(self.shadowing(equations).into_iter().map(|d| (*index, d)));
+            }
         }
         for (index, _, equations) in members {
             found.extend(

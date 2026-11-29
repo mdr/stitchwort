@@ -1,0 +1,44 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-NONEMPTY-BRACKETS] Hint: write `NonEmptyList.singleton x` as the list literal `[x]`
+   ╭─[ accept/lint-nonempty-brackets.sw:8:39 ]
+   │
+ 8 │ def one (n: Nat): NonEmptyList Nat := NonEmptyList.singleton n
+   │                                       ────────────┬───────────  
+   │                                                   ╰───────────── a `NonEmptyList` is expected here, so `[x]` builds one
+   │ 
+   │ Note: a list literal where a `NonEmptyList` is expected is one (D2396); where nothing says which list, `[x]` is a `List`, so only a call that is already checked against a `NonEmptyList` is flagged; the quick fix "Write brackets" does it
+───╯
+try: write brackets
+[L-NONEMPTY-BRACKETS] Hint: write `NonEmptyList.singleton x` as the list literal `[x]`
+    ╭─[ accept/lint-nonempty-brackets.sw:10:39 ]
+    │
+ 10 │ def sum (n: Nat): NonEmptyList Nat := NonEmptyList.singleton (n + 1)
+    │                                       ──────────────┬──────────────  
+    │                                                     ╰──────────────── a `NonEmptyList` is expected here, so `[x]` builds one
+    │ 
+    │ Note: a list literal where a `NonEmptyList` is expected is one (D2396); where nothing says which list, `[x]` is a `List`, so only a call that is already checked against a `NonEmptyList` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-NONEMPTY-BRACKETS] Hint: write `NonEmptyList.singleton x` as the list literal `[x]`
+    ╭─[ accept/lint-nonempty-brackets.sw:12:47 ]
+    │
+ 12 │ def pair (n: Nat): NonEmptyList (Nat, Nat) := NonEmptyList.singleton (n, n)
+    │                                               ──────────────┬──────────────  
+    │                                                             ╰──────────────── a `NonEmptyList` is expected here, so `[x]` builds one
+    │ 
+    │ Note: a list literal where a `NonEmptyList` is expected is one (D2396); where nothing says which list, `[x]` is a `List`, so only a call that is already checked against a `NonEmptyList` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets
+[L-NONEMPTY-BRACKETS] Hint: write `NonEmptyList.singleton x` as the list literal `[x]`
+    ╭─[ accept/lint-nonempty-brackets.sw:15:25 ]
+    │
+ 15 │   Map.insertWith m key (NonEmptyList.singleton x) NonEmptyList.append
+    │                         ────────────┬───────────  
+    │                                     ╰───────────── a `NonEmptyList` is expected here, so `[x]` builds one
+    │ 
+    │ Note: a list literal where a `NonEmptyList` is expected is one (D2396); where nothing says which list, `[x]` is a `List`, so only a call that is already checked against a `NonEmptyList` is flagged; the quick fix "Write brackets" does it
+────╯
+try: write brackets

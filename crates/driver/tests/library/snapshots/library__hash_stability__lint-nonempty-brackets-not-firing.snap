@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.inferred 1ff8d5d4072ff9b27e0b0107ff529a02804359d238312f88d3bbed878497a5ea
+Main.Mine.singleton d9f5059f68cda5c2263b7934b1b72909c79151981a4d5f996f5b2a26de20fb2b
+Main.own a8a57b5ae6e3a0ed55a6442aecc80b08326513a7660e30edfc3bacb55440bca6
+Main.allowed 70276750a023014343a8e3d3f30e1e1264917fed6aab4834963c887506c82d1d

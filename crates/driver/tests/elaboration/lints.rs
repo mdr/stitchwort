@@ -70,6 +70,7 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-matches.sw",
         "lint-own-constructors.sw",
         "lint-named-arguments.sw",
+        "lint-range.sw",
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -180,6 +181,31 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             ]
             .as_slice(),
         ),
+        (
+            "lint-range.sw",
+            [
+                "List Nat := 0 ..< n\n",
+                "List Nat := 1 ..= n\n",
+                "List Nat := 0 ..< xs.length\n",
+                "List Nat := a + 1 ..< b * 2\n",
+                "List Nat := (if c then 1 else 2) ..< n\n",
+                "List Nat := (0 ..< n) ++ (n ..< n + 3)\n",
+                "List Nat := 0 ..< n |> .map (i => i + 1)\n",
+                "Nat := (0 ..< n).length\n",
+                "List Nat := [0, ..1 ..< n]\n",
+            ]
+            .as_slice(),
+        ),
+        (
+            "lint-nonempty-brackets.sw",
+            [
+                "NonEmptyList Nat := [n]\n",
+                "NonEmptyList Nat := [n + 1]\n",
+                "NonEmptyList (Nat, Nat) := [(n, n)]\n",
+                "Map.insertWith m key [x] NonEmptyList.append",
+            ]
+            .as_slice(),
+        ),
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -209,6 +235,56 @@ fn method_section_stays_quiet_where_the_lambda_is_not_one() {
     let (path, text) = example("lint-method-section-not-firing.sw");
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+#[test]
+fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
+    for name in [
+        "lint-range-not-firing.sw",
+        "lint-nonempty-brackets-not-firing.sw",
+        "lint-shadow-not-firing.sw",
+    ] {
+        let (path, text) = example(name);
+        let session = checked(&path, &text);
+        assert!(lints(&session).is_empty(), "{name}: {:#?}", lints(&session));
+    }
+}
+
+#[test]
+fn shadow_names_the_binder_it_hides_and_has_no_fix() {
+    let (path, text) = example("lint-shadow.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    let lines: Vec<usize> = found
+        .iter()
+        .map(|d| {
+            assert_eq!(d.code, "L-SHADOW");
+            assert!(
+                (fixes_of(&session.sources, d).iter()).all(|f| f.kind != FixKind::Lint),
+                "{d:?}"
+            );
+            let at = d.labels[0].span.start as usize;
+            text[..at].matches('\n').count() + 1
+        })
+        .collect();
+    let first = |needle: &str| text.lines().position(|l| l.contains(needle)).unwrap() + 1;
+    let mut want = vec![
+        first("key m =>"),
+        first("[1, 2].map (n =>"),
+        first("| Some o => o"),
+        first("let n := n + 1"),
+        first("| [x, .._] => x"),
+    ];
+    want.sort_unstable();
+    let mut lines = lines;
+    lines.sort_unstable();
+    assert_eq!(lines, want, "{found:#?}");
+    assert!(
+        found.iter().any(|d| d
+            .message
+            .contains("`m` hides the `m` bound by the enclosing lambda")),
+        "{found:#?}"
+    );
 }
 
 #[test]
@@ -354,7 +430,7 @@ fn comprehension_fixes_write_the_comprehension_and_keep_every_hash() {
         lints(&after)
     );
     for piece in [
-        "[for row in List.range 0 height, column in List.range 0 width => (row, column)]",
+        "[for row in (0 ..< height), column in (0 ..< width) => (row, column)]",
         "[for x in range, y in range, z in range => [x, y, z]]",
         "[for a in numbers, b in numbers, if a < b => (a, b)]",
         "[for (i, x) in numbers, some (j, y) in numbers, if i != j => (x, y)]",
