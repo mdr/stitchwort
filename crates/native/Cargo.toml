@@ -8,6 +8,8 @@ publish.workspace = true
 [dependencies]
 stitchwort-core.workspace = true
 stitchwort-rt.workspace = true
+# The native code cache's keys (src/code_cache.rs).
+blake3.workspace = true
 # Pinned to one release, the newest at least two weeks old when added
 # (0.136.2, 2 October 2026); the five crates are released in lockstep.
 cranelift-codegen = "=0.136.2"

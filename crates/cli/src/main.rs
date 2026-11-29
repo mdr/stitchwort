@@ -4042,6 +4042,7 @@ fn run_target(
         Ok(loaded) => loaded,
         Err(code) => return code,
     };
+    let native_cache = native_code_cache(target, project, cache);
     if let Some(line) = session.running_with_goals(&main) {
         eprintln!("warning: {line}");
     }
@@ -4055,7 +4056,7 @@ fn run_target(
                 let _ = stitchwort_rt::native_abi::probe_layout();
             }
             stitchwort_rt::alloc_trace::start();
-            let code = run_main(&mut session, &main, runner);
+            let code = run_main(&mut session, &main, runner, native_cache.as_deref());
             let trace = stitchwort_rt::alloc_trace::finish();
             if let Err(err) = std::fs::write(path, trace.render()) {
                 eprintln!("error: can't write {}: {err}", path.display());
@@ -4064,7 +4065,7 @@ fn run_target(
             return code;
         }
         let _ = alloc_trace;
-        run_main(&mut session, &main, runner)
+        run_main(&mut session, &main, runner, native_cache.as_deref())
     }
 }
 
@@ -6068,27 +6069,48 @@ enum Runner {
     Profile { top: usize },
 }
 
-fn run_main(session: &mut Session, main: &Main, runner: Runner) -> ExitCode {
+/// Where `run` keeps native code between runs (`stitchwort_native::code_cache`):
+/// `native-code` in the cache directory `load_main` used, unless
+/// `--no-cache`.
+fn native_code_cache(target: &str, project: Option<&Path>, cache: &CacheArgs) -> Option<PathBuf> {
+    let base = if is_file_target(target) {
+        PathBuf::from(".")
+    } else {
+        locate_project(project, "run", "run hello.sw")?.dir
+    };
+    cache_dir(cache, &base).map(|dir| dir.join("native-code"))
+}
+
+fn run_main(
+    session: &mut Session,
+    main: &Main,
+    runner: Runner,
+    native_cache: Option<&Path>,
+) -> ExitCode {
+    #[cfg(not(feature = "native"))]
+    let _ = native_cache;
     let mut runner = runner;
     #[cfg(feature = "native")]
     let mut native = None;
     #[cfg(feature = "native")]
     match runner {
-        Runner::Native { verbose, trace } => match compile_native(session, main, verbose, trace) {
-            Ok(compiled) => native = Some(compiled),
-            Err(CompileNativeError::Reported(code)) => return code,
-            Err(CompileNativeError::Refused(why)) => {
-                report_native_refusal(&why);
-                return ExitCode::FAILURE;
+        Runner::Native { verbose, trace } => {
+            match compile_native(session, main, verbose, trace, native_cache) {
+                Ok(compiled) => native = Some(compiled),
+                Err(CompileNativeError::Reported(code)) => return code,
+                Err(CompileNativeError::Refused(why)) => {
+                    report_native_refusal(&why);
+                    return ExitCode::FAILURE;
+                }
             }
-        },
+        }
         Runner::NativeIfPossible { verbose, trace } => {
             let refused = NATIVE_STACK_REFUSED
                 .get()
                 .map(|e| vec![format!("can't reserve a stack for native code: {e}")]);
             let compiled = match refused {
                 Some(why) => Err(CompileNativeError::Refused(why)),
-                None => compile_native(session, main, verbose, trace),
+                None => compile_native(session, main, verbose, trace, native_cache),
             };
             match compiled {
                 Ok(compiled) => {
@@ -6262,6 +6284,7 @@ fn compile_native(
     main: &Main,
     verbose: bool,
     trace: bool,
+    cache: Option<&Path>,
 ) -> Result<CompiledNative, CompileNativeError> {
     let program = session.lower_fast(main).map_err(|err| {
         report(&session.sources, &[err.diagnostic(main)]);
@@ -6274,7 +6297,19 @@ fn compile_native(
         count_bodies: false,
         pc_map: false,
     };
-    let compiled = stitchwort_native::n1::compile(&program, image, options).and_then(|islands| {
+    let mut cache = cache.map(|path| {
+        stitchwort_native::code_cache::CodeCache::open(
+            path.to_path_buf(),
+            stitchwort_driver::driver::FINGERPRINT,
+        )
+    });
+    let compiled =
+        stitchwort_native::n1::compile_cached(&program, image, &[], options, cache.as_mut());
+    if let Some(cache) = &cache {
+        // A cache that can't be written costs the next run the compiling.
+        let _ = cache.save();
+    }
+    let compiled = compiled.and_then(|islands| {
         let limits = limits.for_native(islands.max_frame);
         let stack = stitchwort_native::n1::stack_for(
             limits.frames as u64,

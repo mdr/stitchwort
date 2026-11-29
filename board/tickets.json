@@ -28930,7 +28930,7 @@
     {
       "id": 5130,
       "title": "stitchwort run (native by default since SW-2546) recompiles native code on every call: tools/fmt pays 20-45 s per run where --machine takes 0.9 s; add a native code cache or keep run on the machine until there is one",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5130",
       "labels": [
@@ -28940,7 +28940,7 @@
         "sev:major"
       ],
       "epic": "effects-native",
-      "body": "SW-5128 finding (29 Nov 2026): run --verbose shows '4021 bodies … compiled in 45276.1 ms' on every call with a warm check cache. The fmt build test went 157 s -> 300 s timeout; SW-5128 moved the test's plain run to --machine. User-visible regression from daa8f90c8.",
+      "body": "SW-5128 finding (29 Nov 2026): run --verbose shows '4021 bodies … compiled in 45276.1 ms' on every call with a warm check cache. The fmt build test went 157 s -> 300 s timeout; SW-5128 moved the test's plain run to --machine. User-visible regression from daa8f90c8.\nLane (Opus, 29 Nov 2026): option (b), a native code cache. Cause: no cache existed; `run` JIT-compiled every body each call, and Cranelift's compile was 92% of that (its IR verifier alone 28%). Fix: `stitchwort_native::code_cache`, one file `.stitchwort/cache/native-code` keyed per function by a BLAKE3 of the Cranelift IR's derived Hash plus the ISA settings; header holds the build fingerprint (covers Cargo.lock, so Cranelift's version). Measured on tools/fmt (`run --verbose Fmt.Twin.main`, warm check cache, loaded machine): 36-39 s before; first run 22-38 s, later runs 2.6-3.3 s (1.5 s left is IR generation); `--machine` 1.0 s. AoC 2020 day 1: 220-330 ms compile per run before, 48-97 ms after. A one-string edit to tools/fmt recompiled 0 functions. Test: `running` run::a_second_native_run_compiles_nothing. Not done: `test --native` and `build` don't use the cache yet; fmt_answers still runs plain `run` as `--machine` (SW-5128).\n",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

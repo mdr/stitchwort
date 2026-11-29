@@ -167,7 +167,7 @@ use stitchwort_rt::native_abi::{
 use stitchwort_rt::natives::{ArrayNative, IntNative, TextNative};
 use stitchwort_rt::value::Value;
 
-use crate::frames;
+use crate::code_cache::{self, CodeCache};
 
 mod runtime;
 
@@ -326,13 +326,32 @@ pub struct Islands {
     /// included), and in what time.
     pub bodies: usize,
     pub compile_time: std::time::Duration,
+    /// Under a code cache ([`compile_cached`]), how many functions it had
+    /// and how many were compiled.
+    pub functions: Functions,
+}
+
+/// How many functions (bodies, their parts, adapters, stubs and
+/// trampolines) a run with a code cache compiled, and took from the cache.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Functions {
+    pub compiled: usize,
+    pub cached: usize,
 }
 
 impl Islands {
     /// What `run --native --verbose` says about the code.
     pub fn note(&self) -> String {
+        let cache = if self.functions == Functions::default() {
+            String::new()
+        } else {
+            format!(
+                "; {} functions compiled, {} from the cache",
+                self.functions.compiled, self.functions.cached
+            )
+        };
         format!(
-            "native: running {} bodies `main` reaches natively (frames of at most {} bytes, compiled in {:.1} ms)",
+            "native: running {} bodies `main` reaches natively (frames of at most {} bytes, compiled in {:.1} ms{cache})",
             self.bodies,
             self.max_frame,
             self.compile_time.as_secs_f64() * 1000.0
@@ -696,12 +715,27 @@ pub fn compile_roots(
     roots: &[u32],
     options: Options,
 ) -> Result<Islands, Vec<String>> {
+    compile_cached(program, image, roots, options, None)
+}
+
+/// [`compile_roots`], with each function's code from `cache` where it has
+/// it, and kept there where it hasn't (`code_cache`; not under
+/// [`Options::pc_map`], which reads freshly compiled code). The caller saves
+/// the cache.
+pub fn compile_cached(
+    program: &Program,
+    image: Image,
+    roots: &[u32],
+    options: Options,
+    cache: Option<&mut CodeCache>,
+) -> Result<Islands, Vec<String>> {
     let compiled = compile_audited(
         program,
         &image,
         roots,
         options,
         &mut Audit::new(program, &image, false),
+        cache,
     )?;
     let Compiled {
         module,
@@ -710,6 +744,7 @@ pub fn compile_roots(
         widest,
         bodies,
         compile_time,
+        functions,
     } = compiled;
     let max_frame = code.max_frame;
     // The tables point into `image`'s pool and number tables (heap
@@ -730,6 +765,7 @@ pub fn compile_roots(
         widest,
         bodies,
         compile_time,
+        functions,
     })
 }
 
@@ -742,6 +778,7 @@ struct Compiled {
     widest: String,
     bodies: usize,
     compile_time: std::time::Duration,
+    functions: Functions,
 }
 
 /// The Cranelift IR of every function [`compile`] makes for `program`'s
@@ -751,7 +788,7 @@ struct Compiled {
 /// text.
 pub fn listing(program: &Program, image: &Image, options: Options) -> Result<String, Vec<String>> {
     let mut audit = Audit::new(program, image, true);
-    compile_audited(program, image, &[], options, &mut audit)?;
+    compile_audited(program, image, &[], options, &mut audit, None)?;
     Ok(audit.listing.unwrap_or_default())
 }
 
@@ -790,6 +827,7 @@ fn compile_audited(
     roots: &[u32],
     options: Options,
     audit: &mut Audit,
+    mut cache: Option<&mut CodeCache>,
 ) -> Result<Compiled, Vec<String>> {
     preflight()?;
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -830,7 +868,18 @@ fn compile_audited(
         dump,
         audit,
         false,
+        cache.as_deref_mut(),
     )?;
+    let counts = match &cache {
+        Some(cache) => Functions {
+            compiled: cache.misses,
+            cached: cache.hits,
+        },
+        None => Functions {
+            compiled: 0,
+            cached: 0,
+        },
+    };
     module
         .finalize_definitions()
         .map_err(|e| fail(e.to_string()))?;
@@ -888,6 +937,7 @@ fn compile_audited(
         widest: body_name(program, image, widest),
         bodies: plan.bodies.len(),
         compile_time: start.elapsed(),
+        functions: counts,
     })
 }
 
@@ -1081,8 +1131,11 @@ pub(crate) fn emit(
     dump: bool,
     audit: &mut Audit,
     export_trampolines: bool,
+    cache: Option<&mut CodeCache>,
 ) -> Result<Emitted, Vec<String>> {
     let fail = |e: String| vec![format!("native: compiling failed: {e}")];
+    // A dump and a pc map read each function's freshly compiled code.
+    let mut cache = if dump || options.pc_map { None } else { cache };
     let frontend_config = module.target_config();
     let pointer = frontend_config.pointer_type();
     let call_conv = module.isa().default_call_conv();
@@ -1373,23 +1426,21 @@ pub(crate) fn emit(
             audit
                 .function(&context.func)
                 .map_err(|e| fail(format!("{name} ({e})")))?;
-            module
-                .define_function(id, &mut context)
+            let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
                 .map_err(|e| fail(format!("{name} ({e:?})")))?;
-            if let Some(compiled) = context.compiled_code() {
-                let bound = frames::frame_bound(&context.func, compiled);
-                if bound > max_frame {
-                    (max_frame, widest) = (bound, code);
-                }
-                if let Some(map) = &mut pc_map {
-                    let size = compiled.code_buffer().len() as u32;
-                    map.push(BodyMap {
-                        symbol,
-                        size,
-                        instrs: body.instrs.iter().map(|i| format!("{i:?}")).collect(),
-                        stretches: stretches(compiled.buffer.get_srclocs_sorted(), size),
-                    });
-                }
+            if bound > max_frame {
+                (max_frame, widest) = (bound, code);
+            }
+            if let Some(compiled) = context.compiled_code()
+                && let Some(map) = &mut pc_map
+            {
+                let size = compiled.code_buffer().len() as u32;
+                map.push(BodyMap {
+                    symbol,
+                    size,
+                    instrs: body.instrs.iter().map(|i| format!("{i:?}")).collect(),
+                    stretches: stretches(compiled.buffer.get_srclocs_sorted(), size),
+                });
             }
             if dump && let Some(c) = context.compiled_code() {
                 eprintln!("---- vcode\n{}", c.vcode.as_deref().unwrap_or("?"));
@@ -1425,12 +1476,9 @@ pub(crate) fn emit(
             b.finalize(frontend_config);
         }
         audit.function(&context.func).map_err(fail)?;
-        module
-            .define_function(id, &mut context)
+        let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
             .map_err(|e| fail(format!("adapter: {e:?}")))?;
-        if let Some(compiled) = context.compiled_code() {
-            adapter_frame = adapter_frame.max(frames::frame_bound(&context.func, compiled));
-        }
+        adapter_frame = adapter_frame.max(bound);
         module.clear_context(&mut context);
     }
     let cap = arities.iter().copied().max().unwrap_or(0);
@@ -1460,12 +1508,9 @@ pub(crate) fn emit(
             eprintln!("==== apply{n}\n{}", context.func.display());
         }
         audit.function(&context.func).map_err(fail)?;
-        module
-            .define_function(id, &mut context)
+        let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
             .map_err(|e| fail(format!("apply{n}: {e:?}")))?;
-        if let Some(compiled) = context.compiled_code() {
-            stub_frame = stub_frame.max(frames::frame_bound(&context.func, compiled));
-        }
+        stub_frame = stub_frame.max(bound);
         module.clear_context(&mut context);
     }
     let mut fold_frame = 0;
@@ -1482,12 +1527,8 @@ pub(crate) fn emit(
             eprintln!("==== rt_text_fold\n{}", context.func.display());
         }
         audit.function(&context.func).map_err(fail)?;
-        module
-            .define_function(id, &mut context)
+        fold_frame = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
             .map_err(|e| fail(format!("rt_text_fold: {e:?}")))?;
-        if let Some(compiled) = context.compiled_code() {
-            fold_frame = frames::frame_bound(&context.func, compiled);
-        }
         module.clear_context(&mut context);
     }
     // The effect runtime's bodies.
@@ -1520,12 +1561,9 @@ pub(crate) fn emit(
                 eprintln!("==== {name}\n{}", context.func.display());
             }
             audit.function(&context.func).map_err(fail)?;
-            module
-                .define_function(id, &mut context)
+            let bound = code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
                 .map_err(|e| fail(format!("{name}: {e:?}")))?;
-            if let Some(compiled) = context.compiled_code() {
-                runtime_frame = runtime_frame.max(frames::frame_bound(&context.func, compiled));
-            }
+            runtime_frame = runtime_frame.max(bound);
             module.clear_context(&mut context);
         }
     }
@@ -1642,8 +1680,7 @@ pub(crate) fn emit(
             b.finalize(module.target_config());
         }
         audit.function(&context.func).map_err(fail)?;
-        module
-            .define_function(id, &mut context)
+        code_cache::define(&mut *module, id, &mut context, cache.as_deref_mut())
             .map_err(|e| fail(format!("trampoline: {e:?}")))?;
         module.clear_context(&mut context);
         trampoline_ids.push((kind, id));

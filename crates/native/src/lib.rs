@@ -20,6 +20,7 @@ use stitchwort_test_alloc as _;
 
 pub mod aot;
 pub mod checks;
+pub mod code_cache;
 pub mod frames;
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 pub mod map_jit;
