@@ -22,6 +22,11 @@ def present (items: List (Option Nat)): List Nat := [for some (Some x) in items 
 
 test "present" := present [Some 1, None, Some 3] == [1, 3]
 
+-- A spread as the result joins each result's elements in.
+def bothEnds (spans: List (Nat, Nat)): List Nat := [for (start, stop) in spans => ..[start, stop]]
+
+test "both ends" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8]
+
 -- It is only a shorter way to write `flatMap`, `map` and `filterMap`: this
 -- is the same term as `(0 ..< n).flatMap (a => (0 ..< a).map (b => (a, b)))`,
 -- so the list functions' theorems apply to it directly.

@@ -4892,7 +4892,32 @@ impl<'t> Parser<'t> {
         self.modes.in_list = outer;
         qualifiers?;
         self.expect(Tok::FatArrow, "`,` or `=>` and the result")?;
+        if self.peek() != Some(&Tok::DotDot) {
+            self.expr()?;
+            return self.close_bracket(start, Tok::RBracket, "`]`", NodeKind::Comprehension);
+        }
+        // `=> ..e`: each result's elements are joined in (§4.7).
+        let dots = self.mark();
+        self.bump();
+        if matches!(self.peek(), Some(Tok::RBracket)) {
+            return Err(error(
+                self.here(),
+                "expected a list after `..`, as in `[for row in rows => ..row]`",
+            )
+            .into());
+        }
         self.expr()?;
+        self.node(dots, NodeKind::Spread);
+        if self.peek() == Some(&Tok::Comma) {
+            return Err(
+                error(self.here(), "expected `]` after a comprehension's spread")
+                    .with_note(
+                        "a spread is the whole result: `[for x in xs => ..f x]`; for more \
+                     items, spread a list of them: `=> ..[a, ..b]`",
+                    )
+                    .into(),
+            );
+        }
         self.close_bracket(start, Tok::RBracket, "`]`", NodeKind::Comprehension)
     }
 

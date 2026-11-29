@@ -838,7 +838,7 @@ impl Elaborator {
                 && let Some(nest) = self.comprehension_nest(expr)
             {
                 covered.extend(nest.inner);
-                found.push(comprehension_diagnostic(expr.span()));
+                found.push(comprehension_diagnostic(expr.span(), nest.spread));
             }
             found.extend(self.expression_lints(expr));
             if let Some(d) = self.insert_new(expr, &set_params) {
@@ -1373,14 +1373,15 @@ fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {
     d.with_label(span, label).with_note(note)
 }
 
-fn comprehension_diagnostic(span: Span) -> Diagnostic {
+fn comprehension_diagnostic(span: Span, spread: bool) -> Diagnostic {
+    let result = if spread { "..e" } else { "e" };
     Diagnostic::hint(
         COMPREHENSION,
         "this nest of `flatMap`s is a list comprehension: write `[for … => …]`",
     )
     .with_label(
         span,
-        "write `[for p in xs, q in ys => e]`, without the lambdas",
+        format!("write `[for p in xs, q in ys => {result}]`, without the lambdas"),
     )
     .with_note(
         "`[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` \

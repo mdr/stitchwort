@@ -91,7 +91,7 @@ fn words(text: &str, tokens: &[Token]) -> String {
 
 /// The qualifiers and the result of the comprehension whose tokens start at
 /// `from` (just after its `for`), up to its closing `]`.
-fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, String, usize)> {
+fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, Result, usize)> {
     let mut depth = 0usize;
     let mut pieces: Vec<&[Token]> = Vec::new();
     let mut piece = from;
@@ -121,8 +121,14 @@ fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, S
     None
 }
 
+/// The result: its text, and whether it is a spread, `=> ..e`, with `e`'s.
+struct Result {
+    text: String,
+    spread: bool,
+}
+
 /// Reads `pieces` (the qualifiers) and the result tokens up to the `]`.
-fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qualifier>, String)> {
+fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qualifier>, Result)> {
     let mut qualifiers = Vec::new();
     for piece in pieces {
         qualifiers.push(match piece.first()?.tok {
@@ -144,12 +150,17 @@ fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qual
     if !matches!(qualifiers.first(), Some(Qualifier::Generator { .. })) {
         return None;
     }
-    Some((qualifiers, words(text, result)))
+    let spread = result.first().is_some_and(|t| t.tok == Tok::DotDot);
+    let result = Result {
+        text: words(text, &result[usize::from(spread)..]),
+        spread,
+    };
+    Some((qualifiers, result))
 }
 
 /// Writes the calls for `qualifiers` around `result`, as `nest` in
 /// `stitchwort_syntax::lower::comprehension` builds them.
-fn nest(qualifiers: &[Qualifier], result: &str, indent: usize, out: &mut String) -> Option<()> {
+fn nest(qualifiers: &[Qualifier], result: &Result, indent: usize, out: &mut String) -> Option<()> {
     let Some(Qualifier::Generator {
         pattern,
         source,
@@ -163,7 +174,8 @@ fn nest(qualifiers: &[Qualifier], result: &str, indent: usize, out: &mut String)
         .position(|q| matches!(q, Qualifier::Generator { .. }))
         .map_or(qualifiers.len(), |i| i + 1);
     let (mids, inner) = (&qualifiers[1..next], &qualifiers[next..]);
-    let last = inner.is_empty();
+    // A spread's last generator is a `flatMap`, as an earlier one is.
+    let last = inner.is_empty() && !result.spread;
     let guarded = mids.iter().any(|q| matches!(q, Qualifier::Guard(_)));
     let failure = if last { "None" } else { "[]" };
     let pad = "  ".repeat(indent + 1);
@@ -192,10 +204,12 @@ fn nest(qualifiers: &[Qualifier], result: &str, indent: usize, out: &mut String)
     });
     let mut body = if last {
         if sugar || !(*some || guarded) {
-            result.to_string()
+            result.text.clone()
         } else {
-            format!("Some ({result})")
+            format!("Some ({})", result.text)
         }
+    } else if inner.is_empty() {
+        result.text.clone()
     } else {
         let mut deeper = String::new();
         nest(inner, result, indent + 1, &mut deeper)?;
@@ -237,6 +251,15 @@ mod tests {
         assert!(hover.contains("Std.List.filterMap (ys) (y =>"), "{hover}");
         assert!(hover.contains("if x < y then"), "{hover}");
         assert!(hover.contains("Some ((x, y))"), "{hover}");
+    }
+
+    #[test]
+    fn a_spread_result_is_a_flat_map() {
+        let hover = shown("[for x in xs, if x > 0 => ..f x]");
+        assert!(
+            hover.contains("Std.List.flatMap (xs) (x =>\n  if x > 0 then (f x) else [])"),
+            "{hover}"
+        );
     }
 
     #[test]

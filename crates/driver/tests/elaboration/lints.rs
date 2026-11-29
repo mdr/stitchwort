@@ -298,6 +298,28 @@ fn a_projects_levels_and_excluded_files_apply() {
 }
 
 #[test]
+fn comprehension_fixes_write_a_spread_result_and_keep_every_hash() {
+    let (path, text) = example("lint-comprehension-spread.sw");
+    let before = checked(&path, &text);
+    let found = lints(&before);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-COMPREHENSION"));
+    let fixed = with_fixes("lint-comprehension-spread.sw", &text, &before);
+    let after = checked(&path, &fixed);
+    assert!(lints(&after).is_empty(), "fixed, still has lints:\n{fixed}");
+    for piece in [
+        "[for a in xs, b in ys => ..[a, b]]",
+        "[for a in xs, b in ys, if a < b => ..0 ..< b]",
+        // One `flatMap`, and a one-element list, stay as they are.
+        "xs.flatMap (a => [a, a])",
+        "xs.flatMap (a => ys.flatMap (b => [a + b]))",
+    ] {
+        assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
+    }
+    assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+}
+
+#[test]
 fn comprehension_fixes_write_the_comprehension_and_keep_every_hash() {
     let (path, text) = example("lint-comprehension.sw");
     let before = checked(&path, &text);

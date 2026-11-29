@@ -389,6 +389,10 @@ test "a condition" := diagonalFree 2 == [(0, 1), (1, 0)]
 def scores (readings: List Reading): List Nat := [for some (Valid value) in readings, let score := value * 10 => score]
 
 test "only the values that match" := scores sample == [40, 90]
+
+def bothEnds (spans: List (Nat, Nat)): List Nat := [for (start, stop) in spans => ..[start, stop]]
+
+test "a spread joins each result in" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8]
 ```
 
 Between `for` and `=>` come the *qualifiers*, separated by commas. The first is always a generator:
@@ -397,6 +401,8 @@ Between `for` and `=>` come the *qualifiers*, separated by commas. The first is 
 - `if c` keeps a combination only when `c` holds.
 - `let p := e` names a value for the qualifiers after it and the result.
 - `some p in xs` keeps only the elements the pattern `p` matches, as `match some` does. A pattern that may not match every element must say so with `some`: without it, the compiler stops with `E-FOR-REFUTABLE` and offers the fix that writes it. `some` on a pattern that matches everything gets the warning `W-MATCH-TOTAL`.
+
+A result written as a spread, `=> ..e`, joins the elements of each `e` in, as `..` does in a list: `[for line in lines => ..line.words]` is every word of every line, and `=> ..[a, b]` gives two elements for each combination. It stands for a `flatMap` in place of the last `map`.
 
 The names a comprehension binds are seen only inside its brackets. The lists, conditions and result may use abilities, which run in loop order: `[for line in lines => Fail.need line.toNat "bad line"]` fails at the first bad line. A comprehension always makes a `List`; for a set, follow it with `.toSet`. A long one is formatted with each qualifier on its own line under the first, and the result below.
 
