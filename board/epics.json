@@ -764,7 +764,9 @@
       "title": "Backlog grooming",
       "goal": "Every backlog ticket triaged once with the D3799 labels (kind, state, impact, severity): done, duplicate and obsolete tickets closed; bugs confirmed with a repro or closed; decisions listed per epic; priority readable from the labels.",
       "status": "active",
-      "done": [],
+      "done": [
+        "Triage label vocabulary written into board/README.md (D3799)"
+      ],
       "now": [
         "SW-5094: pilot on the diagnostics epic (86 tickets)"
       ],
@@ -773,7 +775,7 @@
         "SW-5095: the other epics, after Matt spot-checks the pilot"
       ],
       "links": [
-        "board/README.md (Triage labels)",
+        "board/README.md",
         "D3799"
       ]
     }
