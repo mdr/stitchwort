@@ -1,5 +1,5 @@
 {
-  "next": 5166,
+  "next": 5168,
   "tickets": [
     {
       "id": 47,
@@ -29595,6 +29595,39 @@
       ],
       "epic": "effects-native",
       "body": "SW-5163 finding, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5166,
+      "title": "Native code cache misses on a reachable structural edit: 5607 of 5733 functions recompile (19.3 s vs 2.3 s warm on tools/fmt), because callee ids and body/lambda/global/table/effect-op numbers are baked into the IR and machine code; options from SW-5142: A name callees and data in key and relocations (~60-80 lines, misses 97% -> 63%), B A plus a per-run table for the immediates (misses -> ~0.4%, >150 lines, a load in generated code); decide whether B is worth a design lane",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "SW-5142 part 2, 29 Nov 2026; measurements on SW-5142's note. An unreachable new def already recompiles nothing.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5167,
+      "title": "tools::test_failures::native_code_gives_the_machines_results_but_for_the_depth_limit_and_keeps_its_own_cache fails at line 305: it expects plain test --no-cache to report '1 ran out of resources', but plain test is native since SW-2546, so 'too deep' passes; update the test's expectation",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5167",
+      "labels": [
+        "kind:test",
+        "state:confirmed",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5142 finding, 29 Nov 2026; fails on main's binary too.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
