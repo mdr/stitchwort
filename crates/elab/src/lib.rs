@@ -445,6 +445,9 @@ impl stitchwort_core::Shown for Elaborator {
     }
 
     fn unknown(&self, m: usize, names: &[Name]) -> Option<String> {
+        if lift::is_match_draft(self, m) {
+            return Some(lift::DRAFT_SHOWN.into());
+        }
         self.note_unknown_printed();
         if let Some(ty) = self.attempt.store.meta_instance(m) {
             return Some(pretty::value(&self.ev(), names, &ty));
@@ -3574,9 +3577,11 @@ impl Elaborator {
             let before = self.decl.preadmitted.borrow().len();
             match self.preadmit(key) {
                 Ok((true, _)) if self.decl.preadmitted.borrow().len() > before => {}
-                Ok((_, waiting)) => return Err(local::unfinished(d, &waiting, owner)),
+                Ok((_, waiting)) => {
+                    return Err(lift::draft_note(local::unfinished(d, &waiting, owner)));
+                }
                 Err(e) if undo::fatal(&e) => return Err(e),
-                Err(_) => return Err(d),
+                Err(_) => return Err(lift::draft_note(d)),
             }
         }
     }
