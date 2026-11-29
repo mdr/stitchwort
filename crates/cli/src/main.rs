@@ -2124,25 +2124,25 @@ fn version(json: bool, std_dir_given: bool) -> ExitCode {
 
 /// The fingerprint `version` prints: BLAKE3 over every `.sw` file under
 /// `dir`, sorted by path, with each file's path under `dir` (with `/`
-/// separators) and contents, cut to the first 16 hex digits.
+/// separators) and contents, each preceded by its length as 8 little-endian
+/// bytes, cut to the first 16 hex digits.
 fn std_fingerprint(dir: &Path) -> std::io::Result<String> {
-    fn collect(dir: &Path, root: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
-        for entry in std::fs::read_dir(dir)? {
+    let mut paths = Vec::new();
+    let mut pending = vec![dir.to_path_buf()];
+    while let Some(visit) = pending.pop() {
+        for entry in std::fs::read_dir(&visit)? {
             let path = entry?.path();
             if path.is_dir() {
-                collect(&path, root, out)?;
+                pending.push(path);
             } else if path.extension().is_some_and(|e| e == "sw") {
-                out.push(
-                    path.strip_prefix(root)
+                paths.push(
+                    path.strip_prefix(dir)
                         .expect("under the root")
                         .to_path_buf(),
                 );
             }
         }
-        Ok(())
     }
-    let mut paths = Vec::new();
-    collect(dir, dir, &mut paths)?;
     paths.sort();
     let mut hasher = blake3::Hasher::new();
     for path in paths {
@@ -2153,8 +2153,12 @@ fn std_fingerprint(dir: &Path) -> std::io::Result<String> {
             }
             shown.push_str(&part.as_os_str().to_string_lossy());
         }
-        hasher.update(shown.as_bytes());
-        hasher.update(&std::fs::read(dir.join(&path))?);
+        let shown = shown.as_bytes();
+        hasher.update(&(shown.len() as u64).to_le_bytes());
+        hasher.update(shown);
+        let contents = std::fs::read(dir.join(&path))?;
+        hasher.update(&(contents.len() as u64).to_le_bytes());
+        hasher.update(&contents);
     }
     Ok(hasher.finalize().to_hex()[..16].to_string())
 }
