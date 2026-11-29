@@ -1,5 +1,5 @@
 {
-  "next": 5118,
+  "next": 5119,
   "tickets": [
     {
       "id": 47,
@@ -1327,7 +1327,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-1137 (F3): LiveProject keeps a full copy of scope, module, instances, library and about ten more tables in each namespace's mark; estimated several hundred MB on aoc, the same failure as SW-1052. Measure first. Also F5: aoc check --no-cache peaks at 1.59 GB against 162 MB in language-server.md.\n\nFrom SW-1180 (merged, backlog review 4 Nov 2026), from SW-1179: the language server holds ~170-185 MB more than its LiveProject on aoc (answers, navigation per file?); measure what it keeps per file. Also make state_edit_loop sample only when the server is idle.\n\nAudit note (22 Nov): Audit 22 Nov: still true; no work merged; LiveProject is at crates/driver/src/live.rs:532.\n\nTriage (D3799, 2026-11-29): still true; the marks' memory has never been measured, so it stays a measure-first ticket Size M. Evidence: crates/driver/src/live.rs:532 LiveProject; no memory work merged since filing\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Memory measurement on aoc/LSP; outside the single-file, non-heavy probe rule.",
+      "body": "From SW-1137 (F3): LiveProject keeps a full copy of scope, module, instances, library and about ten more tables in each namespace's mark; estimated several hundred MB on aoc, the same failure as SW-1052. Measure first. Also F5: aoc check --no-cache peaks at 1.59 GB against 162 MB in language-server.md.\n\nFrom SW-1180 (merged, backlog review 4 Nov 2026), from SW-1179: the language server holds ~170-185 MB more than its LiveProject on aoc (answers, navigation per file?); measure what it keeps per file. Also make state_edit_loop sample only when the server is idle.\n\nAudit note (22 Nov): Audit 22 Nov: still true; no work merged; LiveProject is at crates/driver/src/live.rs:532.\n\nTriage (D3799, 2026-11-29): still true; the marks' memory has never been measured, so it stays a measure-first ticket Size M. Evidence: crates/driver/src/live.rs:532 LiveProject; no memory work merged since filing\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Memory measurement on aoc/LSP; outside the single-file, non-heavy probe rule.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Overmind, at f120a5369. Needs LSP memory measurement on all of aoc",
       "created": "2026-11-03",
       "updated": "2026-11-29",
       "commits": []
@@ -1571,7 +1571,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "SW-1199 finding 6; not investigated.\n\nAudit note (22 Nov): Audit 22 Nov: not investigated; SW-4409 (31eaee168, 20 Nov) added carried-over cache entries and may change the picture; re-measure.\n\nTriage (D3799, 2026-11-29): cache size 1.7 GB vs 96 MB not re-measured; a stale-entry eviction question Size S. Evidence: SW-4409 (31eaee168) added carried-over entries; no eviction work found\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte cache-size measurement on the main checkout; skipped as heavy.",
+      "body": "SW-1199 finding 6; not investigated.\n\nAudit note (22 Nov): Audit 22 Nov: not investigated; SW-4409 (31eaee168, 20 Nov) added carried-over cache entries and may change the picture; re-measure.\n\nTriage (D3799, 2026-11-29): cache size 1.7 GB vs 96 MB not re-measured; a stale-entry eviction question Size S. Evidence: SW-4409 (31eaee168) added carried-over entries; no eviction work found\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte cache-size measurement on the main checkout; skipped as heavy.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `du -sh aoc/.stitchwort/cache` Saw: Overmind main checkout: 113 MB, 1127 files, all over 2 days old Note: Overmind, at f120a5369. Needs a whole-AoC check; not the ticket machine's cache",
       "created": "2026-11-04",
       "updated": "2026-11-29",
       "commits": []
@@ -4139,7 +4139,7 @@
         "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Build-dependent 'recursed more deeply than allowed' vs 'too large to show'; case m6.sw secondBig not on the ticket. Size S. Evidence: no commit names SW-1699\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Build-dependent stack/readback on a purpose-built huge term; the named case m6.sw is not on the ticket.",
+      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Build-dependent 'recursed more deeply than allowed' vs 'too large to show'; case m6.sw secondBig not on the ticket. Size S. Evidence: no commit names SW-1699\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Build-dependent stack/readback on a purpose-built huge term; the named case m6.sw is not on the ticket.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `grep -rln secondBig docs examples crates` Saw: no m6.sw / secondBig anywhere Note: Overmind, at f120a5369. Named case not in the repo",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -5270,12 +5270,12 @@
       "labels": [
         "syntax",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 2; F2). 45 min.\n\nWidened by the Opus review (docs/reviews/code-review-syntax-opus.md, F3, F4, F14): also long comparison chains and exists with many typed parameters recurse after parsing; drop test per boxed variant.\n\nFrom docs/proposals/deep-input.md (stage 3): also build comparison chains in a loop and make Expr's child list exhaustive.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/syntax/src/ast.rs:618 has an iterative Drop for Expr only; no Drop for Pattern.\n\nTriage (D3799, 2026-11-29): Parse guard works; the iterative Drop for Pattern is unproven. Size M. Evidence: probe: 100,000 nested tuple pattern gives E-RESOURCE 'nested too deeply' (no crash) (run); ast.rs:674 Drop for Expr only\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Purpose-built 100,000-deep input; stack-safety test, skipped by the heavy-input rule.",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 2; F2). 45 min.\n\nWidened by the Opus review (docs/reviews/code-review-syntax-opus.md, F3, F4, F14): also long comparison chains and exists with many typed parameters recurse after parsing; drop test per boxed variant.\n\nFrom docs/proposals/deep-input.md (stage 3): also build comparison chains in a loop and make Expr's child list exhaustive.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/syntax/src/ast.rs:618 has an iterative Drop for Expr only; no Drop for Pattern.\n\nTriage (D3799, 2026-11-29): Parse guard works; the iterative Drop for Pattern is unproven. Size M. Evidence: probe: 100,000 nested tuple pattern gives E-RESOURCE 'nested too deeply' (no crash) (run); ast.rs:674 Drop for Expr only\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Purpose-built 100,000-deep input; stack-safety test, skipped by the heavy-input rule.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: 'x < x < …' (100000): SIGSEGV 2/2 in <Expr as Clone>::clone; list patterns 2000: 1.2 GB, 4000: 4.4 GB, 10000 and 100000: >10 GB in 3-8s; 100000 nested tuples: clean E-RESOURCE Expected: no crash Note: Overmind, at f120a5369. 30000 comparisons: clean exit 3",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5525,7 +5525,7 @@
         "sev:major"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n\nTriage (D3799, 2026-11-29): code.rs's compiler has no depth guard; no deep-input case on the ticket. Size M. Evidence: crates/rt/src/code.rs: only a comment mentions depth\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs purpose-built deep input for a stack/depth guard.",
+      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n\nTriage (D3799, 2026-11-29): code.rs's compiler has no depth guard; no deep-input case on the ticket. Size M. Evidence: crates/rt/src/code.rs: only a comment mentions depth\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs purpose-built deep input for a stack/depth guard.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw run (also --profile)` Saw: 10000-term sum runs; 20000: E-RESOURCE 'nested too deeply for the runtime lowering pass'; 30000: for the type checker; no crash Expected: no stack overflow Note: Overmind, at f120a5369. Lowering's guard trips first",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5556,12 +5556,12 @@
       "labels": [
         "rt",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:major"
+        "sev:major",
+        "state:confirmed"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F4). D2660 [rec: size charge in the search only; memory limit only if a real program needs it]. 45 min.\n\nAudit note (22 Nov): SW-3328 (5c2eabeb7) charges big-number work by size and SW-3327 charges Text.repeat; check whether Text append doubling ('forty doublings') is covered before closing. Audit 22 Nov: still true: crates/rt/src/prims.rs number_cost (line 442) returns 0 for anything that isn't a Nat/Int op, and TextAppend (line 695) joins without a charge. SW-3327 and SW-3328 covered Text.repeat/Array.replicate and big numbers only. D2660 recorded with a rec.\n\nTriage (D3799, 2026-11-29): TextAppend is not charged by size in the counterexample search, so forty doublings can ask for a huge text; seen by reading, not run. Size S. Evidence: crates/rt/src/prims.rs:694 TextAppend, number_cost returns 0 for text\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Forty doublings can ask for a terabyte of text; skipped as a gigabytes/terabyte-memory case.",
+      "body": "From docs/reviews/code-review-rt.md (F4). D2660 [rec: size charge in the search only; memory limit only if a real program needs it]. 45 min.\n\nAudit note (22 Nov): SW-3328 (5c2eabeb7) charges big-number work by size and SW-3327 charges Text.repeat; check whether Text append doubling ('forty doublings') is covered before closing. Audit 22 Nov: still true: crates/rt/src/prims.rs number_cost (line 442) returns 0 for anything that isn't a Nat/Int op, and TextAppend (line 695) joins without a charge. SW-3327 and SW-3328 covered Text.repeat/Array.replicate and big numbers only. D2660 recorded with a rec.\n\nTriage (D3799, 2026-11-29): TextAppend is not charged by size in the counterexample search, so forty doublings can ask for a huge text; seen by reading, not run. Size S. Evidence: crates/rt/src/prims.rs:694 TextAppend, number_cost returns 0 for text\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Forty doublings can ask for a terabyte of text; skipped as a gigabytes/terabyte-memory case.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (failing byComputing over double n \"a\" / double 40 (s ++ \"a\"))` Saw: E-INTERNAL panic 'a text of 4294967296 characters'; peak 7.06 GB Expected: search charges text work by size Note: Overmind, at f120a5369 (before SW-3356 merged; recheck)",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -6002,7 +6002,7 @@
         "sev:major"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n\nTriage (D3799, 2026-11-29): Deep stuck sum can overflow the stack and kill the language server; needs a deep-input probe Size M. Evidence: omega.rs:822 internal() turned into failure; ring.rs:953 fixed stack cap\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep stuck sum / stack overflow half; deep-input heavy.",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n\nTriage (D3799, 2026-11-29): Deep stuck sum can overflow the stack and kill the language server; needs a deep-input probe Size M. Evidence: omega.rs:822 internal() turned into failure; ring.rs:953 fixed stack cap\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep stuck sum / stack overflow half; deep-input heavy.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (arithmetic [], algebra [], arithmetic [h])` Saw: to 10000 checks; 30000 E-RESOURCE (type checker); 100000 at parse; no crash Expected: no stack overflow Note: Overmind, at f120a5369. CLI only; LSP half and internal-error half not probed",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -6381,7 +6381,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 6; with SW-1895. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Stack overflow on deep input in runtime compile; needs a concrete deep program. Size M. Evidence: ticket from deep-input note; no commit found\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Stack overflow on deep input; skipped by the heavy-input rule.",
+      "body": "From docs/proposals/deep-input.md. Stage 6; with SW-1895. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Stack overflow on deep input in runtime compile; needs a concrete deep program. Size M. Evidence: ticket from deep-input note; no commit found\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Stack overflow on deep input; skipped by the heavy-input rule.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw run` Saw: clean E-RESOURCE from lowering at 20000 terms; no crash Expected: depth guard works Note: Overmind, at f120a5369. ifs5000.sw: 5.6 GB, >120s, no crash seen",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -10273,7 +10273,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2445. 45 min. Also: SW-2445 made DotCall::settles_type always true; check with an elaborator fuzz run on a fresh seed.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Other hard cx.unify sites; run elab fuzz on fresh seed Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket asks for an elaborator fuzz run on a fresh seed; fuzz batch.",
+      "body": "From SW-2445. 45 min. Also: SW-2445 made DotCall::settles_type always true; check with an elaborator fuzz run on a fresh seed.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Other hard cx.unify sites; run elab fuzz on fresh seed Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket asks for an elaborator fuzz run on a fresh seed; fuzz batch.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `task fuzz:elab SEED=0x51002451 CASES=2500` Saw: 8/8 passed; 2500 cases, 367s, peak 0.81 GB Expected: no failure on a fresh seed Note: Overmind, at f120a5369. Search for other hard cx.unify sites not probed",
       "created": "2026-11-08",
       "updated": "2026-11-29",
       "commits": []
@@ -12435,7 +12435,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Unconfirmed uncharged recursion on let chains Size S. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Uncharged recursion; would need a purpose-built deep let chain.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Unconfirmed uncharged recursion on let chains Size S. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Uncharged recursion; would need a purpose-built deep let chain.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `sw check` Saw: let chains 2000: 1.32 GB, 4000: 4.70 GB, 10000 killed at 11 GB after 235s; no stack overflow reached Note: Overmind, at f120a5369. Memory hits first (see SW-5118)",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -13168,7 +13168,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: SW-4546 (2a82a859a) gave the differential sweep a depth guard (ResourceError::Depth); the reference evaluator outside that sweep looks unchanged; recheck.\n\nBacklog grooming 27 Nov 2026 (unsure): SW-4546 (differential sweep depth guard) and SW-4856 \"Assert a stack guard runs inside an operation\" touched this area since filing; I did not confirm whether the reference evaluator is guarded outside an operation.\n\nTriage (D3799, 2026-11-29): Reference evaluator unguarded outside an operation; recheck at depth 300. Size M. Evidence: SW-4546 (2a82a859a) guarded the differential sweep only; SW-4856 related\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep value at depth 300; stack-overflow repro.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: SW-4546 (2a82a859a) gave the differential sweep a depth guard (ResourceError::Depth); the reference evaluator outside that sweep looks unchanged; recheck.\n\nBacklog grooming 27 Nov 2026 (unsure): SW-4546 (differential sweep depth guard) and SW-4856 \"Assert a stack guard runs inside an operation\" touched this area since filing; I did not confirm whether the reference evaluator is guarded outside an operation.\n\nTriage (D3799, 2026-11-29): Reference evaluator unguarded outside an operation; recheck at depth 300. Size M. Evidence: SW-4546 (2a82a859a) guarded the differential sweep only; SW-4856 related\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep value at depth 300; stack-overflow repro.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at f120a5369. Only reachable from tests; needs a test edit",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -14051,17 +14051,17 @@
     {
       "id": 3056,
       "title": "[Sonnet] Debug build: std's Float.ieeeLeTotal and Float.ieeeNotLtLe (std/Float/Float.sw:565, :572) run out of stack (E-RESOURCE 'nested too deeply') in std_library::the_standard_library_passes_its_own_tests under a debug build; release is fine. Both also warn W-MATCH-NOT-FOUND (match c: Nat.leq … looks for x.ieeeRank <= y.ieeeRank, goal has y.ieeeRank ≤ x.ieeeRank): fix the match so the proof is shallow, as SW-3035/SW-3046. Repro: cargo nextest run -p stitchwort-driver --test library -E 'test(/the_standard_library_passes_its_own_tests/)' (debug), 71 s. Overnight queue 12 Nov; feeds SW-3047/SW-3049",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "resolution:done-elsewhere"
       ],
       "epic": "test-infra",
-      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3107 closed as a duplicate of this card: Same failure as SW-3056: std_library::the_standard_library_passes_its_own_tests in a debug build runs out of stack in Float.ieeeLeTotal / ieeeNotLtLe (its Float.sw:555/562 are those two). Keep SW-3056 and fold in the other two tests (auto_reads_at_most_64_test_facts, builtins::…release_build).\n\nBacklog grooming 27 Nov 2026: Float.ieeeLeTotal and ieeeNotLtLe are now at crates/elab/src/std/Float/Float.sw:651 and :661 (not std/Float/Float.sw:565/572). The W-MATCH-NOT-FOUND warning no longer appears: `check --std --warnings Float/Float.sw` gives \"0 library warning(s)\". Only the debug-build stack overflow is untested here. Also absorbs SW-3107.\n\nTriage (D3799, 2026-11-29): Debug std test stack overflow. Size M. Evidence: Float.ieeeLeTotal now at Float.sw:651; grooming 27 Nov: debug overflow untested; absorbs SW-3107\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs a debug cargo nextest run; no builds allowed.",
+      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3107 closed as a duplicate of this card: Same failure as SW-3056: std_library::the_standard_library_passes_its_own_tests in a debug build runs out of stack in Float.ieeeLeTotal / ieeeNotLtLe (its Float.sw:555/562 are those two). Keep SW-3056 and fold in the other two tests (auto_reads_at_most_64_test_facts, builtins::…release_build).\n\nBacklog grooming 27 Nov 2026: Float.ieeeLeTotal and ieeeNotLtLe are now at crates/elab/src/std/Float/Float.sw:651 and :661 (not std/Float/Float.sw:565/572). The W-MATCH-NOT-FOUND warning no longer appears: `check --std --warnings Float/Float.sw` gives \"0 library warning(s)\". Only the debug-build stack overflow is untested here. Also absorbs SW-3107.\n\nTriage (D3799, 2026-11-29): Debug std test stack overflow. Size M. Evidence: Float.ieeeLeTotal now at Float.sw:651; grooming 27 Nov: debug overflow untested; absorbs SW-3107\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs a debug cargo nextest run; no builds allowed.\n\nRepro pass (SW-5099, 2026-11-29): fixed (the ticket's own repro). Command: `cargo nextest run -p stitchwort-driver --test library -E 'test(/the_standard_library_passes_its_own_tests/)' (debug)` Saw: PASS 194s; auto_reads_at_most_64_test_facts and the_library_hashes_as_in_the_release_build pass too Expected: pass Note: Overmind, at f120a5369.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -14909,7 +14909,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Rust incremental ICEs on Overmind. Size M. Evidence: flake.nix incremental setting unverified\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Explicitly happens only on Overmind.",
+      "body": "Triage (D3799, 2026-11-29): Rust incremental ICEs on Overmind. Size M. Evidence: flake.nix incremental setting unverified\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Explicitly happens only on Overmind.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `grep rolling and fuzz logs for ICE markers` Saw: no on_disk_cache.rs / verify_ich.rs ICE in 24 kept cycle logs or fuzz logs Note: Overmind, at f120a5369. A counter, not a repro; the 14 Nov ICEs were corrupt incremental caches on Overmind, possibly SW-5034's suspected hardware fault (unverified)",
       "created": "2026-11-14",
       "updated": "2026-11-29",
       "commits": []
@@ -18673,12 +18673,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "effects-native",
-      "body": "Triage (D3799, 2026-11-29): JS generator recursion on a 20,000-element list literal: the release binary builds it fine (probe), the failure is in debug builds only. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p3802.sw: build --js wrote p3802.js\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `build --js repro/probes/SW-3802.sw` Saw: wrote ./SW-3802.js and ./SW-3802.d.ts (0.42 s, exit 0) Expected: the JS generator's expr recursion on a 20,000-element list hits its depth guard in debug builds Note: This repro binary is a release build; it handles 20,000 elements, matching the ticket's note that only debug builds fail.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `needs debug build; release works` Saw: release: build --js on 20,000-element literal exits 0 in 0.42 s (first pass); debug-only guard Note: Needs a debug stitchwort (not available, a build is not allowed); a unit test in the JS generator crate would show it",
+      "body": "Triage (D3799, 2026-11-29): JS generator recursion on a 20,000-element list literal: the release binary builds it fine (probe), the failure is in debug builds only. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p3802.sw: build --js wrote p3802.js\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `build --js repro/probes/SW-3802.sw` Saw: wrote ./SW-3802.js and ./SW-3802.d.ts (0.42 s, exit 0) Expected: the JS generator's expr recursion on a 20,000-element list hits its depth guard in debug builds Note: This repro binary is a release build; it handles 20,000 elements, matching the ticket's note that only debug builds fail.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `needs debug build; release works` Saw: release: build --js on 20,000-element literal exits 0 in 0.42 s (first pass); debug-only guard Note: Needs a debug stitchwort (not available, a build is not allowed); a unit test in the JS generator crate would show it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-cli --test running -E 'test(=float_paths::the_four_paths_agree_on_canonical_bits)' (debug)` Saw: FAIL 392s: run (js: true) E-RESOURCE 'nested too deeply for the JavaScript generator' (float_paths.rs:253) Expected: pass Note: Overmind, at f120a5369.",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -18974,7 +18974,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Reference plain mode memory exhaustion on big literals. Size M. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte memory exhaustion on large literals; skipped as heavy.",
+      "body": "Triage (D3799, 2026-11-29): Reference plain mode memory exhaustion on big literals. Size M. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte memory exhaustion on large literals; skipped as heavy.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `read crates/core/src/reference.rs:180-193` Saw: plain mode nat() still builds Succ^n with no size cap Expected: E-RESOURCE past a cap Note: Overmind, at f120a5369. set_plain only called from tests",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -20023,7 +20023,7 @@
         "sev:major"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Check ran 3+ minutes on a wrong-arity hypothesis call; needs input. Size M. Evidence: no commit; labelled bug\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket reports a 3+ minute unfold; skipped as a hang/minutes repro.",
+      "body": "Triage (D3799, 2026-11-29): Check ran 3+ minutes on a wrong-arity hypothesis call; needs input. Size M. Evidence: no commit; labelled bug\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket reports a 3+ minute unfold; skipped as a hang/minutes repro.\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `sw check` Saw: wrong arity and right arity (h []) both run >120s; byComputing checks in 1s: the time is computing spread 30 Note: Overmind, at f120a5369. Original input is a tools/fmt proof",
       "created": "2026-11-18",
       "updated": "2026-11-29",
       "commits": []
@@ -22272,7 +22272,7 @@
         "sev:minor"
       ],
       "epic": "performance",
-      "body": "Triage (D3799, 2026-11-29): steps vary with prior session state; results differing is unproved Size M. Evidence: SW-4648 measured 762,624 vs 762,372 vs 760,964 steps (alone vs full runs); not reproduced since\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Needs full tools/fmt runs and whole-project session comparisons; outside the single-file rule.",
+      "body": "Triage (D3799, 2026-11-29): steps vary with prior session state; results differing is unproved Size M. Evidence: SW-4648 measured 762,624 vs 762,372 vs 760,964 steps (alone vs full runs); not reproduced since\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Needs full tools/fmt runs and whole-project session comparisons; outside the single-file rule.\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Overmind, at f120a5369. Needs full tools/fmt runs",
       "created": "2026-11-22",
       "updated": "2026-11-29",
       "commits": []
@@ -28686,6 +28686,22 @@
       ],
       "epic": "diagnostics",
       "body": "SW-5107 finding (29 Nov 2026). Repro: examples/reject/body-match-calls-owner.sw (snapshot shows the note).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5118,
+      "title": "check/run memory grows roughly quadratically with nesting depth: let chains 2000 → 1.3 GB, 4000 → 4.7 GB, 10000 → over 11 GB; if-chains and list patterns the same; profile and find what's copied per level",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Overmind, SW-5099 heavy repros, 29 Nov 2026, at f120a5369: let chains 2000/4000/10000 → 1.32/4.70/>11 GB (killed at 235 s); if-chains 1000/5000 → 1.2/5.6 GB; list patterns 2000/4000 items → 1.2/4.4 GB, 10000 items >10 GB in 8 s. Probes: Overmind scratchpad repro2/p/lets*.sw, ifs*.sw, pat_list*.sw. Related: SW-1874 (segfault in Expr::clone at 100000 comparisons), SW-2787. Profile before optimising; measure at 2000/4000 (safe sizes).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
