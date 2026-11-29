@@ -1,5 +1,5 @@
 {
-  "next": 5130,
+  "next": 5131,
   "tickets": [
     {
       "id": 47,
@@ -28833,7 +28833,7 @@
     {
       "id": 5125,
       "title": "recursion::self_recursion_is_guarded_or_stated fails on main: five unguarded recursive functions from the comprehensions work (comprehension_hover.rs nest, lint.rs conjuncts and same_expr, module.rs expr_receiver, lower/comprehension.rs nest) need a guard, a Depth: comment, or an allowlist entry",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5125",
       "labels": [
@@ -28843,10 +28843,13 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "SW-5120 finding (29 Nov 2026). crates/core/tests/it/recursion.rs. Each: is the depth bounded by program text (nest of generators: yes, already guarded by the parser's nesting limit?) or by values? Add the right one.\n\nLane: comprehension lowering nest guarded by the stack (a 20,000-generator comprehension aborted the stack before); same_expr iterative (100,000-argument call); conjuncts, expr_receiver (64-field cap) and the hover nest (64-generator cap) state a Depth bound; stale allowlist entry exprs.rs:go removed.",
+      "body": "SW-5120 finding (29 Nov 2026). crates/core/tests/it/recursion.rs. Each: is the depth bounded by program text (nest of generators: yes, already guarded by the parser's nesting limit?) or by values? Add the right one.\n\nLane: comprehension lowering nest guarded by the stack (a 20,000-generator comprehension aborted the stack before); same_expr iterative (100,000-argument call); conjuncts, expr_receiver (64-field cap) and the hover nest (64-generator cap) state a Depth bound; stale allowlist entry exprs.rs:go removed.\n\nModel result: Sonnet, worked, ~17 min (est. 25). Merged 29 Nov 2026. same_expr iterative, comprehension nest guarded by the stack check, expr_receiver and hover nest capped at 64, conjuncts bounded by parser nesting; stale exprs.rs:go allowlist entry removed. Verifier: recursion 3/3, syntax 6/6, elab 1/1, hover 6/6, lints 12/12, example kinds 7/7, hash_stability 15/15.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "bca7da2388a7e7be4c8a32844e442b8d2895cc46",
+        "344de8326b24ec902b8a9ded9acd73037dfbe99c"
+      ]
     },
     {
       "id": 5126,
@@ -28914,6 +28917,24 @@
       ],
       "epic": "effects-native",
       "body": "SW-5126 finding (29 Nov 2026): crates/host/src/stack.rs on_fault writes the message and _exits. Also: the Linux path of the handler isn't compiled or run anywhere; a Linux CI build should cover it.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5130,
+      "title": "stitchwort run (native by default since SW-2546) recompiles native code on every call: tools/fmt pays 20-45 s per run where --machine takes 0.9 s; add a native code cache or keep run on the machine until there is one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "state:confirmed",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "effects-native",
+      "body": "SW-5128 finding (29 Nov 2026): run --verbose shows '4021 bodies … compiled in 45276.1 ms' on every call with a warm check cache. The fmt build test went 157 s -> 300 s timeout; SW-5128 moved the test's plain run to --machine. User-visible regression from daa8f90c8.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
