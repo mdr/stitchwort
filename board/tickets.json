@@ -13976,7 +13976,7 @@
     {
       "id": 3048,
       "title": "[Sonnet] Three debug-only failures in crates/elab/src/queue.rs unit tests: an_undone_attempt_restores_the_placeholder_syntax, …_unfilled_placeholders, …_waiting_literals hit the debug assertion 'an item waits again only on an unknown head' (queue.rs ~1398); pre-existing (SW-3045 finding)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-3048",
       "labels": [
@@ -13986,7 +13986,7 @@
         "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).\n\nTriage (D3799, 2026-11-29): Debug assertion fires on three queue tests. Size S. Evidence: named debug unit tests in queue.rs, not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-elab --lib -E 'test(/^queue::/)' (debug)` Saw: 38 run, 3 failed (an_undone_attempt_restores_*): 'an item waits again only on an unknown head' (queue.rs:1467) Expected: pass Note: Overmind, at 10e6df74a.",
+      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).\n\nTriage (D3799, 2026-11-29): Debug assertion fires on three queue tests. Size S. Evidence: named debug unit tests in queue.rs, not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-elab --lib -E 'test(/^queue::/)' (debug)` Saw: 38 run, 3 failed (an_undone_attempt_restores_*): 'an item waits again only on an unknown head' (queue.rs:1467) Expected: pass Note: Overmind, at 10e6df74a.\n\nFixed (lane, Opus, 29 Nov 2026): the tests' setup was wrong, not the assertion or the queue. mirrors_over_an_undone_attempt made its \"again\" probe wait again on other_needs, the head it had just solved, breaking Resumed::Waiting's contract (\"it met another unknown\"). In release the next resume_from pass resumed it to done, so the helper never had the waiting item its doc describes. Now it waits on a fresh unknown, and the helper asserts done(0) and waiting(1). Queue tests: debug 38/38, release 37/37 (one test is cfg(debug_assertions)). Commit 6fe8ffc75.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
