@@ -1,5 +1,5 @@
 {
-  "next": 5189,
+  "next": 5191,
   "tickets": [
     {
       "id": 47,
@@ -30019,6 +30019,38 @@
       ],
       "epic": "test-infra",
       "body": "Overmind, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5189,
+      "title": "Equations (SW-1074 limit): a lifted match on several expressions whose first alternative has a variable or _ column before a constructor column gets no equations ('its match's helper doesn't record what it matches'), so no .induct: | m, Succ k => … | _, _ => …",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "SW-5171 finding, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5190,
+      "title": "Re-prove sumMagnitudesSound (2021 Day18) and runsDigits by match induct, statements unchanged (stage 4 of docs/proposals/function-induct-scrutinee.md; optional stage 5: readPacketsSound)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "After SW-5171, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
