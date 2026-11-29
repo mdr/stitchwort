@@ -15275,7 +15275,7 @@
         "kind:bug",
         "impact:low",
         "sev:minor",
-        "state:confirmed"
+        "state:needs-repro"
       ],
       "epic": "diagnostics",
       "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdC --std List/Index.sw` Saw: E-INTERNAL 'internal error: the library file `std/List/Index.sw` doesn't check' plus E-UNKNOWN-NAME Expected: an ordinary error Note: Overmind, at 10e6df74a. Only the --std half; E-USES-FAILED half not probed\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nSW-3859 (29 Nov 2026) fixed the --std half (now E-STD-BROKEN with the underlying error). The E-USES-FAILED half is not probed yet; state stays confirmed only for the fixed half, so it needs a repro.",
