@@ -1099,6 +1099,101 @@ pub enum Pattern {
     Or(Vec<Pattern>, Span),
 }
 
+/// Freeing a pattern frees its sub-patterns without recursing: a list
+/// pattern `[a, b, c, …]` is parsed in a loop and nests to the right, as
+/// deep as it is long, so recursing would overflow the stack on a long one
+/// (SW-1874).
+impl Drop for Pattern {
+    fn drop(&mut self) {
+        if !pattern_has_nested(self) {
+            return;
+        }
+        let mut pending = Vec::new();
+        take_pattern_children(self, &mut pending);
+        while let Some(mut child) = pending.pop() {
+            take_pattern_children(&mut child, &mut pending);
+            // `child` is freed here, with nothing left to free under it.
+        }
+    }
+}
+
+/// Whether `pattern` has no sub-patterns: freeing it frees nothing else.
+fn pattern_is_leaf(pattern: &Pattern) -> bool {
+    !pattern_has_nested(pattern)
+}
+
+/// Whether freeing `pattern` would free another pattern.
+fn pattern_has_nested(pattern: &Pattern) -> bool {
+    match pattern {
+        // Its rest is a pattern of its own; looking at it here would recurse.
+        Pattern::Prefix { .. } => true,
+        Pattern::Ctor(_, args, _) => !args.is_empty(),
+        Pattern::Tuple(..) | Pattern::Cons(..) | Pattern::Named(..) => true,
+        Pattern::Record { fields, .. } => !fields.is_empty(),
+        Pattern::CtorFields { fields, record, .. } => !fields.is_empty() || record.get().is_some(),
+        Pattern::Or(alts, _) => !alts.is_empty(),
+        Pattern::Var(_)
+        | Pattern::Wildcard(_)
+        | Pattern::Absurd(_)
+        | Pattern::Num(..)
+        | Pattern::NegNum(..)
+        | Pattern::Char(..)
+        | Pattern::Text(..)
+        | Pattern::TextRest(_)
+        | Pattern::Nil(_) => false,
+    }
+}
+
+/// Moves `pattern`'s sub-patterns onto `pending`, leaving placeholders. The
+/// match is exhaustive, so a new variant has to say where its patterns are.
+fn take_pattern_children(pattern: &mut Pattern, pending: &mut Vec<Pattern>) {
+    fn take(p: &mut Pattern, pending: &mut Vec<Pattern>) {
+        if !pattern_is_leaf(p) {
+            pending.push(std::mem::replace(p, Pattern::Nil(Span::NOWHERE)));
+        }
+    }
+    match pattern {
+        Pattern::Prefix {
+            rest,
+            on_list,
+            on_text,
+            ..
+        } => {
+            take(rest, pending);
+            for cell in [on_list, on_text] {
+                if let Some(mut expansion) = cell.take() {
+                    take(&mut expansion, pending);
+                }
+            }
+        }
+        Pattern::Ctor(_, args, _) => pending.append(args),
+        Pattern::Tuple(a, b, _) | Pattern::Cons(a, b, _) => {
+            take(a, pending);
+            take(b, pending);
+        }
+        Pattern::Named(_, p, _) => take(p, pending),
+        Pattern::Record { fields, .. } => {
+            pending.extend(fields.drain(..).map(|(_, p)| p));
+        }
+        Pattern::CtorFields { fields, record, .. } => {
+            pending.extend(fields.drain(..).map(|(_, p)| p));
+            if let Some(mut expansion) = record.take() {
+                take(&mut expansion, pending);
+            }
+        }
+        Pattern::Or(alts, _) => pending.append(alts),
+        Pattern::Var(_)
+        | Pattern::Wildcard(_)
+        | Pattern::Absurd(_)
+        | Pattern::Num(..)
+        | Pattern::NegNum(..)
+        | Pattern::Char(..)
+        | Pattern::Text(..)
+        | Pattern::TextRest(_)
+        | Pattern::Nil(_) => {}
+    }
+}
+
 impl Pattern {
     /// The pattern as source text, for messages: brackets only where a
     /// constructor's argument needs them, a list as `[a, ..rest]`.

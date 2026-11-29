@@ -6129,8 +6129,11 @@ impl Elaborator {
                 span,
             });
         }
-        let (builtin, args) = match list {
+        let (builtin, args) = match &mut list {
             Pattern::Cons(head, tail, _) => {
+                let placeholder = || Box::new(Pattern::Nil(span));
+                let head = std::mem::replace(head, placeholder());
+                let tail = std::mem::replace(tail, placeholder());
                 (Builtin::Cons, vec![Cow::Owned(*head), Cow::Owned(*tail)])
             }
             _ => (Builtin::Nil, Vec::new()),
