@@ -624,7 +624,9 @@ enum Command {
         verbose: bool,
         /// Run every test afresh and compare each result with the cached
         /// one, failing on any that differs; the cache is not written. A
-        /// check that the cache's key covers everything a result depends on
+        /// check that the cache's key covers everything a result depends on.
+        /// It runs the same way a plain `test` does (so it compares with what
+        /// that cached), or the way `--machine` or `--reference` says
         #[arg(long, conflicts_with = "no_cache")]
         verify_cache: bool,
         /// Run only the test with this name (as written between the quotes
@@ -1185,7 +1187,6 @@ impl Command {
                 native: false,
                 machine: false,
                 reference: false,
-                verify_cache: false,
                 std: false,
                 ..
             }
@@ -1575,7 +1576,7 @@ fn run(cli: Cli) -> ExitCode {
             // (a run on the machine gives the same results).
             (native
                 || (cfg!(feature = "native")
-                    && !(reference || machine || verify_cache)
+                    && !(reference || machine)
                     && NATIVE_STACK_REFUSED.get().is_none()))
             .then_some(verbose),
             verify_cache,

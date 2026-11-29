@@ -24097,12 +24097,12 @@
     {
       "id": 5085,
       "title": "[Sonnet] Native-default test gaps (SW-2546 broad run): test --verify-cache compares the machine cache key while plain test now fills the native one (project::verify_cache_with_nothing_cached_fails_then_passes_after_a_test); native test reports a stuck-on-a-gap test as 'reached a branch that can't be reached' instead of the machine's 'got stuck ... relies on' (test_json::a_test_that_matches_on_an_empty_gap_says_what_it_relies_on)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From the broad run after SW-2546, 29 Nov 2026: 332 run, 330 passed. Expected: 30 min.",
+      "body": "From the broad run after SW-2546, 29 Nov 2026: 332 run, 330 passed. Expected: 30 min.\n\nLane notes: --verify-cache now runs natively by default like plain test (verifies the native key); --machine/--reference verify theirs. Second gap was a stale test expectation, not a native divergence: all runners say 'reached a branch...' since SW-5017 (D3777); test now checks native, machine and reference. Model result: Sonnet, worked, ~20 min (est. 30).\n",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
