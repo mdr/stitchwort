@@ -381,9 +381,9 @@ D    for seed in seeds, depth in 1 ..= deepest yield planned seed depth
 ```
 
 (Examples 3, 4 and 8 are written over several lines in the files; they are
-Over the ten, `now` is 1,303 characters, A 1,017 (22% fewer), B 1,047 (20% fewer) and D
-Over the ten, `now` is 1,263 characters, A and B 973 each (23% fewer), D
-1,061 (19% fewer) **[measured]**, counting the lines above; A and B differ
+joined here so the four forms compare. Example 2 is 4 short lines today.)
+Over the ten, `now` is 1,303 characters, A 1,017 (22% fewer), B 1,047 (20%
+fewer) and D 1,061 (19% fewer) **[measured]**, counting the lines above; A and B differ
 only in order and the `=>`. The larger gain is the nesting: no lambdas and no
 runs of closing brackets.
 
