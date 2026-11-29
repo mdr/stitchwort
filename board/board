@@ -47,6 +47,11 @@ function parseArgs(argv) {
   return { pos, opt };
 }
 
+// Label-vocabulary warnings go to stderr: stdout carries the ticket id.
+function warnLabels(labels, isNew = false) {
+  for (const w of lib.labelWarnings(labels, isNew)) console.error(`warning: ${w}`);
+}
+
 function bodyOf(opt) {
   if (opt.body !== undefined && opt['body-file'] !== undefined) throw new lib.BoardError('use --body or --body-file, not both');
   if (opt['body-file'] !== undefined) {
@@ -187,6 +192,7 @@ function main(argv) {
       const body = bodyOf(opt);
       if (body !== undefined) fields.body = body;
       const t = lib.update((d) => lib.addTicket(d, fields));
+      warnLabels(t.labels, true);
       console.log(sid(t));
       return 0;
     }
@@ -236,6 +242,7 @@ function main(argv) {
         if (Object.keys(f).length === 0) throw new lib.BoardError('nothing to edit (give --title, --status, --agent, --where, --epic, --body, --label, ...)');
         return lib.editTicket(d, id, f);
       });
+      if (opt.label || opt['add-label'] || opt['rm-label']) warnLabels(t.labels);
       console.log(`${sid(t)} updated`);
       return 0;
     }

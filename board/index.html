@@ -112,6 +112,10 @@ form.editor textarea { min-height: 220px; font-family: ui-monospace, Menlo, mono
   <label>Epic <select id="fEpic"></select></label>
   <label>Agent <select id="fAgent"></select></label>
   <label>Label <select id="fLabel"></select></label>
+  <label>Kind <select id="fKind" class="axis"></select></label>
+  <label>State <select id="fState" class="axis"></select></label>
+  <label>Impact <select id="fImpact" class="axis"></select></label>
+  <label>Sev <select id="fSev" class="axis"></select></label>
   <input id="fText" type="search" placeholder="Search title and text" size="22">
   <span class="spacer"></span>
   <span id="conn">connecting...</span>
@@ -158,7 +162,8 @@ form.editor textarea { min-height: 220px; font-family: ui-monospace, Menlo, mono
 const $ = (id) => document.getElementById(id);
 const COLS = [['backlog', 'Backlog'], ['next', 'Next'], ['doing', 'In progress'], ['review', 'Review'], ['done', 'Done']];
 const DONE_LIMIT = 12;
-let state = { tickets: [], agents: [], statuses: [], epics: [] };
+let state = { tickets: [], agents: [], statuses: [], epics: [], labelVocab: {} };
+const AXES = { fKind: 'kind', fState: 'state', fImpact: 'impact', fSev: 'sev' };
 let view = 'epics'; // 'epics' (the landing view) or 'board'
 let showAllDone = false;
 let editing = null; // ticket id, or 'new'
@@ -202,6 +207,7 @@ function filtered() {
   return state.tickets.filter((t) =>
     (!ep || (ep === '(none)' ? !t.epic : t.epic === ep)) &&
     (!a || (a === '(none)' ? !t.agent : t.agent === a)) && (!l || t.labels.includes(l)) &&
+    Object.entries(AXES).every(([id, p]) => !$(id).value || t.labels.includes(p + ':' + $(id).value)) &&
     (!q || (t.title + ' ' + t.body + ' SW-' + t.id).toLowerCase().includes(q)));
 }
 
@@ -215,6 +221,11 @@ function fillFilters() {
     ...state.agents.map((a) => el('option', { value: a, text: a })));
   $('fLabel').replaceChildren(el('option', { value: '', text: 'all' }), ...labels.map((l) => el('option', { value: l, text: l })));
   $('fAgent').value = keepA; $('fLabel').value = keepL;
+  for (const [id, p] of Object.entries(AXES)) {
+    const keep = $(id).value;
+    $(id).replaceChildren(el('option', { value: '', text: 'all' }), ...(state.labelVocab[p] || []).map((v) => el('option', { value: v, text: v })));
+    $(id).value = keep;
+  }
 }
 
 function card(t) {
@@ -387,7 +398,7 @@ $('form').addEventListener('submit', async (e) => {
     $('dlg').close(); refresh();
   } catch (err) { toast(err.message); }
 });
-for (const id of ['fAgent', 'fLabel']) $(id).addEventListener('change', () => { store.set(id, $(id).value); render(); });
+for (const id of ['fAgent', 'fLabel', ...Object.keys(AXES)]) $(id).addEventListener('change', () => { store.set(id, $(id).value); render(); });
 $('fEpic').addEventListener('change', () => { store.set('fEpic', $('fEpic').value); setView('board'); });
 $('vEpics').addEventListener('click', () => setView('epics'));
 $('vBoard').addEventListener('click', () => setView('board'));
@@ -403,7 +414,7 @@ function connect() {
 }
 setInterval(() => { if (document.visibilityState === 'visible' && !$('dlg').open) refresh(); }, 5000);
 refresh().then(() => {
-  for (const id of ['fAgent', 'fLabel']) { const v = store.get(id); if ([...$(id).options].some((o) => o.value === v)) $(id).value = v; }
+  for (const id of ['fAgent', 'fLabel', ...Object.keys(AXES)]) { const v = store.get(id); if ([...$(id).options].some((o) => o.value === v)) $(id).value = v; }
   // The landing view is the epics; a #board or #epic/ID link opens the board.
   const tm = /^#ticket\/(\d+)$/.exec(location.hash), fm = /^#find\/(.+)$/.exec(location.hash);
   const m = /^#epic\/(.+)$/.exec(location.hash);

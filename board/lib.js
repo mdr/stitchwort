@@ -381,8 +381,37 @@ function epicDocs(epic, tickets, tracked, root = repoRoot(), file = defaultFile(
   };
 }
 
+// Triage label vocabulary (README, "Triage labels"): prefix -> allowed values.
+const LABEL_VOCAB = {
+  kind: ['bug', 'feature', 'improvement', 'cleanup', 'proof', 'docs', 'test', 'perf'],
+  state: ['needs-decision', 'needs-repro', 'confirmed', 'blocked'],
+  impact: ['high', 'medium', 'low'],
+  sev: ['severe', 'major', 'minor', 'cosmetic'],
+  resolution: ['done-elsewhere', 'duplicate', 'obsolete'],
+};
+
+// Warnings (strings) for labels that use a vocabulary prefix with an unknown
+// value; with isNew, also for a missing kind: or impact:. Advisory only.
+function labelWarnings(labels, isNew = false) {
+  const out = [];
+  for (const l of labels) {
+    const i = l.indexOf(':');
+    const prefix = i < 0 ? '' : l.slice(0, i);
+    if (!Object.hasOwn(LABEL_VOCAB, prefix)) continue;
+    if (!LABEL_VOCAB[prefix].includes(l.slice(i + 1))) {
+      out.push(`unknown label ${l} (${prefix}: takes ${LABEL_VOCAB[prefix].join(', ')})`);
+    }
+  }
+  if (isNew) {
+    for (const p of ['kind', 'impact']) {
+      if (!labels.some((l) => l.startsWith(p + ':'))) out.push(`no ${p}: label (see README, Triage labels)`);
+    }
+  }
+  return out;
+}
+
 module.exports = {
-  STATUSES, AGENTS, BoardError, defaultFile, load, save, serialize, update, find, parseId,
+  LABEL_VOCAB, labelWarnings, STATUSES, AGENTS, BoardError, defaultFile, load, save, serialize, update, find, parseId,
   addTicket, editTicket, noteTicket, removeTicket, normalizeTicket, today,
   archiveDir, loadArchived, findArchived, archiveBefore,
   repoRoot, trackedFiles, resolveDoc, docTitle, reviewDocs, epicDocs,
