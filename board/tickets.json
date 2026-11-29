@@ -29648,7 +29648,7 @@
     {
       "id": 5168,
       "title": "Two hints on one span, where one's fix makes the other moot (Overmind's whole-aoc count, 29 Nov 2026: 59 positions): L-SHADOW on a lambda binder L-METHOD-SECTION would remove (31, e.g. Common/Proofs/GridParse.sw:78:22), and L-NAMED-ARGUMENTS on List.range 0 4 that L-RANGE rewrites (28, e.g. Common/Tests/Grid.sw:53:4); stay quiet where the larger rewrite fires, as SW-5154 did for membership",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5168",
       "labels": [
@@ -29658,7 +29658,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "D3806 job 1 on 17b3592d2. Counts: L-NAMED-ARGUMENTS 1063, L-RANGE 479, L-METHOD-SECTION 374, L-MEMBERSHIP 366, L-SHADOW 233, L-MEMBERSHIP-LIST 64, L-OPTION-MAP 29, L-CONJUNCTION-RECORD 8, L-NONEMPTY-BRACKETS 6; 2,622 hints in aoc + rogue.",
+      "body": "D3806 job 1 on 17b3592d2. Counts: L-NAMED-ARGUMENTS 1063, L-RANGE 479, L-METHOD-SECTION 374, L-MEMBERSHIP 366, L-SHADOW 233, L-MEMBERSHIP-LIST 64, L-OPTION-MAP 29, L-CONJUNCTION-RECORD 8, L-NONEMPTY-BRACKETS 6; 2,622 hints in aoc + rogue.\n\nLane: both cases quiet where the other hint fires on that exact expression (ranged flag in lints_found; method_section_of exemption in lint_shadow). Test lints::a_hint_whose_rewrite_removes_the_other_leaves_it_quiet failed before, passes after. GridParse.sw L-SHADOW 3 to 1; Tests/Grid.sw L-NAMED-ARGUMENTS 105 to 103.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
