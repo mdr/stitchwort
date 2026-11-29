@@ -1,5 +1,5 @@
 {
-  "next": 5131,
+  "next": 5132,
   "tickets": [
     {
       "id": 47,
@@ -28935,6 +28935,22 @@
       ],
       "epic": "effects-native",
       "body": "SW-5128 finding (29 Nov 2026): run --verbose shows '4021 bodies … compiled in 45276.1 ms' on every call with a warm check cache. The fmt build test went 157 s -> 300 s timeout; SW-5128 moved the test's plain run to --machine. User-visible regression from daa8f90c8.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5131,
+      "title": "Lint hint L-METHOD-SECTION: a lambda whose parameter is used once, as the receiver at the head of a dot chain, is a method section: (entry => entry.fst.commonLetters) -> .fst.commonLetters, (l => l.split ',') -> (.split ',')",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5131",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt asked, 29 Nov 2026. Method sections: docs/syntax.md 'Method sections'. Fix like L-MATCH-LAMBDA's.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
