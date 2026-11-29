@@ -29131,7 +29131,7 @@
     {
       "id": 5140,
       "title": "Hover on a declaration's or reference's own type, signature help and completion detail still print fully qualified names: built from global_type/global_signature/global_header at outline time with no per-file scope; give them the file's scope (SW-5132 follow-up)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5140",
       "labels": [
@@ -29140,10 +29140,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "SW-5132 finding (29 Nov 2026). Scoping them at outline time shortened nothing in the file's own defs and lengthened Effect.Effects to Std.Effect.Effects in a hover on List.map; needs a per-file scope where those strings are built. Also: a pretty unit test for owner_name ('Ord instance of Template').\n\nProgress (29 Nov 2026): the strings are built in Elaborator::nav_index, which runs with the file's elaborator as NameScope, so they are now printed through pretty::term_bounded_in (new) instead of term_bounded; no outline-time/serving-time split needed. Never longer: a printer flag plain_fallback writes a name the scope cannot shorten as the unscoped form (Effect.Effects), not from the root; local hovers keep SW-5132's from-root fallback.",
+      "body": "SW-5132 finding (29 Nov 2026). Scoping them at outline time shortened nothing in the file's own defs and lengthened Effect.Effects to Std.Effect.Effects in a hover on List.map; needs a per-file scope where those strings are built. Also: a pretty unit test for owner_name ('Ord instance of Template').\n\nProgress (29 Nov 2026): the strings are built in Elaborator::nav_index, which runs with the file's elaborator as NameScope, so they are now printed through pretty::term_bounded_in (new) instead of term_bounded; no outline-time/serving-time split needed. Never longer: a printer flag plain_fallback writes a name the scope cannot shorten as the unscoped form (Effect.Effects), not from the root; local hovers keep SW-5132's from-root fallback.\n\nModel result: Sonnet, worked, ~16 min (est. 45). Merged 29 Nov 2026. Verifier: at 19/19, navigation 26/26, lsp hover/signature/completion 18/18, server 12/12, core pretty 30/30.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "e0f5561ad105da94b415d2fe2a7110c7856278c4",
+        "e6dd378dd19796a8c71cec0d1958f771914b50a2"
+      ]
     },
     {
       "id": 5141,
@@ -29408,7 +29411,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "SW-5139 finding, 29 Nov 2026.",
+      "body": "SW-5139 finding, 29 Nov 2026.\n\nDeepSeek run started 20:09 29 Nov 2026, est. 30 min (stop at 60 if circling). Scope: keyed sampling (FNV-1a of each item's name), callers switched; 'last commit sampled' report left for later.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
