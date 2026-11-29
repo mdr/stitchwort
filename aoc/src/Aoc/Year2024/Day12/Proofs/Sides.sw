@@ -202,33 +202,33 @@ theorem totalRange ∀ (n: Nat) (f: Nat → Nat): (List.range 0 n).sumBy f = tot
 
 --| The square of the grid with rows and columns up to `last`, row by row.
 def square (last: Nat): List Position :=
-  [for row in List.range 0 (Succ last), column in List.range 0 (Succ last) => ({ row, column }: Position)]
+  [for row in 0 ..< Succ last, column in 0 ..< Succ last => ({ row, column }: Position)]
 
 theorem memSquare ∀ (last row column: Nat)
     (rowIn: row ≤ last)
     (columnIn: column ≤ last):
     ({ row, column }: Position) ∈ square last :=
   List.memFlatMapIntro
-    (row => List.range 0 (Succ last) |> .map (column => ({ row, column }: Position)))
+    (row => 0 ..< Succ last |> .map (column => ({ row, column }: Position)))
     row
     { row, column }
-    (List.range 0 (Succ last))
+    (0 ..< Succ last)
     (List.memRangeFromIntro row (Succ last) 0 (arithmetic) (arithmetic))
     (List.memMap
-      (List.range 0 (Succ last))
+      (0 ..< Succ last)
       column
       (List.memRangeFromIntro column (Succ last) 0 (arithmetic) (arithmetic))
       (column => ({ row, column }: Position)))
 
 theorem squareDistinct ∀ (last: Nat): List.Distinct (square last) :=
   List.distinctFlatMap
-    (row => List.range 0 (Succ last) |> .map (column => ({ row, column }: Position)))
+    (row => 0 ..< Succ last |> .map (column => ({ row, column }: Position)))
     (position => position.row)
-    (List.range 0 (Succ last))
+    (0 ..< Succ last)
     (List.distinctRangeFrom (Succ last) 0)
     (row inRows =>
       List.distinctMap
-        (List.range 0 (Succ last))
+        (0 ..< Succ last)
         (List.distinctRangeFrom (Succ last) 0)
         (column => ({ row, column }: Position))
         (first second same => Eq.cong (position => position.column) same))
@@ -236,8 +236,8 @@ theorem squareDistinct ∀ (last: Nat): List.Distinct (square last) :=
       List.anyElim
         (column => ({ row, column }: Position) = position)
         (position.row = row)
-        (List.range 0 (Succ last))
-        (List.memMapAny (List.range 0 (Succ last)) (column => ({ row, column }: Position)) position member)
+        (0 ..< Succ last)
+        (List.memMapAny (0 ..< Succ last) (column => ({ row, column }: Position)) position member)
         (column inColumns built => rewrite <- built))
 
 --| A sum over a region's plots, of something that is 0 off the region, is
@@ -274,18 +274,16 @@ theorem sumOverGrid ∀ (region: Region)
             | True => byComputing
             | False => (zero row column found).flipped))
   let bySquare := calc (square last).sumBy term
-    _ = (List.range 0 (Succ last)).sumBy (row =>
-        (List.range 0 (Succ last) |> .map (column => ({ row, column }: Position))).sumBy term) :=
-      List.sumByFlatMap (List.range 0 (Succ last)) term (row =>
-        List.range 0 (Succ last) |> .map (column => ({ row, column }: Position)))
-    _ = (List.range 0 (Succ last)).sumBy (row => total (Succ last) (column => f row column)) :=
+    _ = (0 ..< Succ last).sumBy (row => (0 ..< Succ last |> .map (column => ({ row, column }: Position))).sumBy term) :=
+      List.sumByFlatMap (0 ..< Succ last) term (row => 0 ..< Succ last |> .map (column => ({ row, column }: Position)))
+    _ = (0 ..< Succ last).sumBy (row => total (Succ last) (column => f row column)) :=
       List.sumByCong
-        (List.range 0 (Succ last))
-        (row => (List.range 0 (Succ last) |> .map (column => ({ row, column }: Position))).sumBy term)
+        (0 ..< Succ last)
+        (row => (0 ..< Succ last |> .map (column => ({ row, column }: Position))).sumBy term)
         (row => total (Succ last) (column => f row column))
         (row =>
           Eq.trans
-            (List.sumByMap (List.range 0 (Succ last)) term (column => ({ row, column }: Position)))
+            (List.sumByMap (0 ..< Succ last) term (column => ({ row, column }: Position)))
             (totalRange (Succ last) (column => f row column)))
     _ = total (Succ last) (row => total (Succ last) (column => f row column)) :=
       totalRange (Succ last) (row => total (Succ last) (column => f row column))

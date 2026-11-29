@@ -35,12 +35,11 @@ theorem templatesSum ∀ [auto add: Add c] (r: Range) (f: RepetitionTemplate →
           if Nat.leq (k * n) r.to.digitCount then f { blockLength = k, copies = n } else Add.zero)) :=
   let size := r.to.digitCount
   calc List.sumBy (allTemplatesForRange r) f
-    _ = List.sumBy (List.range 1 (size + 1)) (k =>
-        List.sumBy (List.range 2 (size + 1)) (n =>
-          if Nat.leq (k * n) size then f { blockLength = k, copies = n } else Add.zero)) :=
+    _ = List.sumBy (1 ..= size) (k =>
+        List.sumBy (2 ..= size) (n => if Nat.leq (k * n) size then f { blockLength = k, copies = n } else Add.zero)) :=
       List.sumByFlatMapFilterMapIf
-        (List.range 1 (size + 1))
-        (blockLength => List.range 2 (size + 1))
+        (1 ..= size)
+        (blockLength => 2 ..= size)
         (blockLength copies => Nat.leq (blockLength * copies) size)
         (blockLength copies => ({ blockLength, copies }: RepetitionTemplate))
         f
@@ -60,8 +59,8 @@ theorem listedIffFits ∀ (range: Range) (template: RepetitionTemplate):
   let size := range.to.digitCount
   let listing :=
     List.memFlatMapFilterMapIf
-      (List.range 1 (size + 1))
-      (blockLength => List.range 2 (size + 1))
+      (1 ..= size)
+      (blockLength => 2 ..= size)
       (blockLength copies => Nat.leq (blockLength * copies) size)
       (blockLength copies => ({ blockLength, copies }: RepetitionTemplate))
       template
@@ -131,8 +130,8 @@ theorem writtenIdTemplateListed ∀ (range: Range) (x: Nat)
 theorem templatesDistinct ∀ (range: Range): List.Distinct (allTemplatesForRange range) :=
   let size := range.to.digitCount
   List.distinctFlatMapFilterMapIf
-    (List.range 1 (size + 1))
-    (blockLength => List.range 2 (size + 1))
+    (1 ..= size)
+    (blockLength => 2 ..= size)
     (blockLength copies => Nat.leq (blockLength * copies) size)
     (blockLength copies => ({ blockLength, copies }: RepetitionTemplate))
     (template => template.blockLength)

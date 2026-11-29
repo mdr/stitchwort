@@ -51,9 +51,9 @@ theorem columns ∀ (report: List Bits):
   let first: List.length (List.headOr (List.map report Bits.bits) []) = width report := match report with
     | [] | [_, .._] => byComputing
   calc List.transpose (List.map report Bits.bits)
-    _ = List.map (List.range 0 (List.length (List.headOr (List.map report Bits.bits) []))) (i =>
+    _ = List.map (0 ..< List.length (List.headOr (List.map report Bits.bits) [])) (i =>
         List.filterMap (List.map report Bits.bits) (row => List.get row i)) := List.transposeColumns _
-    _ = List.map (List.range 0 (width report)) (i => List.filterMap report (number => Bits.get number i)) :=
+    _ = List.map (0 ..< width report) (i => List.filterMap report (number => Bits.get number i)) :=
       rewrite first, List.filterMapMap
 
 --| The program's gamma rate's bits are the spec's.
@@ -61,11 +61,11 @@ theorem gammaBits ∀ (report: List Bits):
     (report.map Bits.bits).transpose.map mostCommon = (List.range 0 (width report)).map (mostCommonAt report) :=
   calc List.map (List.transpose (List.map report Bits.bits)) mostCommon
     _ = List.map
-        (List.map (List.range 0 (width report)) (i => List.filterMap report (number => Bits.get number i)))
+        (List.map (0 ..< width report) (i => List.filterMap report (number => Bits.get number i)))
         mostCommon := Eq.cong (cols => List.map cols mostCommon) (columns report)
-    _ = List.map (List.range 0 (width report)) (i =>
-        mostCommon (List.filterMap report (number => Bits.get number i))) := List.mapMap _ _ _
-    _ = List.map (List.range 0 (width report)) (mostCommonAt report) :=
+    _ = List.map (0 ..< width report) (i => mostCommon (List.filterMap report (number => Bits.get number i))) :=
+      List.mapMap _ _ _
+    _ = List.map (0 ..< width report) (mostCommonAt report) :=
       List.mapCong _ _ _ (i => (mostCommonAtColumn report i).flipped)
 
 --| And the epsilon rate's are them flipped.
@@ -80,7 +80,7 @@ theorem epsilonComplement ∀ (report: List Bits): gammaRate report + epsilonRat
       Eq.cong (e => (gamma report).value + e.value + 1) (epsilonBits report)
     _ = Nat.pow 2 (gamma report).width := Bits.complementValue (gamma report)
     _ = Nat.pow 2 (width report) :=
-      rewrite List.lengthMap (List.range 0 (width report)) (mostCommonAt report), List.lengthRangeFrom (width report) 0
+      rewrite List.lengthMap (0 ..< width report) (mostCommonAt report), List.lengthRangeFrom (width report) 0
 
 --| Part 1 is the puzzle's answer, for every list of numbers.
 theorem part1Correct ∀ (report: List Bits): solvePart1 report = powerConsumption report :=
@@ -205,7 +205,7 @@ theorem ratingCorrect ∀ (choose: List Bool → Bool) (criterion: List Bits →
     findRating criterion report (List.range 0 (width report)) = rating choose (width report) report :=
   let unprefixed: List.map report (rest => Bits.append Bits.empty rest) = report :=
     Eq.trans (List.mapCong _ _ _ (rest => Bits.emptyAppend rest)) (List.mapId report)
-  calc findRating criterion report (List.range 0 (width report))
+  calc findRating criterion report (0 ..< width report)
     _ = findRating criterion
         (List.map report (rest => Bits.append Bits.empty rest))
         (List.rangeFrom (width report) (Bits.width Bits.empty)) := rewrite unprefixed

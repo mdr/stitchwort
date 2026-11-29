@@ -11,20 +11,15 @@ import Std (Eq, Exists, List, Nat, Option, Void)
 theorem getMapRange ∀ [b: Type] (f: Nat → b) (n i: Nat)
     (inside: i < n):
     List.get (List.map (List.range 0 n) f) i = Some (f i) :=
-  let long: i < List.length (List.map (List.range 0 n) f) :=
-    rewrite List.lengthMap (List.range 0 n) f, List.lengthRangeFrom n 0 then inside
-  rewrite List.getOfGetOr (List.map (List.range 0 n) f) i (f i) long,
-      List.getOrMapRange f (f i) n 0 i inside,
-      Nat.addZero i
+  let long: i < List.length (List.map (0 ..< n) f) :=
+    rewrite List.lengthMap (0 ..< n) f, List.lengthRangeFrom n 0 then inside
+  rewrite List.getOfGetOr (List.map (0 ..< n) f) i (f i) long, List.getOrMapRange f (f i) n 0 i inside, Nat.addZero i
 
 --| ...and past it, nothing.
 theorem getMapRangePast ∀ [b: Type] (f: Nat → b) (n i: Nat)
     (past: n ≤ i):
     List.get (List.map (List.range 0 n) f) i = None :=
-  List.getPast
-    (List.map (List.range 0 n) f)
-    i
-    (rewrite List.lengthMap (List.range 0 n) f, List.lengthRangeFrom n 0 then past)
+  List.getPast (List.map (0 ..< n) f) i (rewrite List.lengthMap (0 ..< n) f, List.lengthRangeFrom n 0 then past)
 
 --| Every dot of the list is inside the width and height `render` uses.
 theorem widthCovers ∀ (dots: List Point) (spot: Point) (member: spot ∈ dots): spot.x < width dots :=
@@ -88,8 +83,8 @@ theorem shownHash ∀ (b: Bool) (shown: Some (if b then '#' else '.') = Some '#'
 
 --| Every row is as wide as the dots need.
 theorem rowWidth ∀ (dots: List Point) (row: List Char) (member: row ∈ render dots): row.length = width dots :=
-  Exists.elim (List.memMapElim _ row (List.range 0 (height dots)) member) (y made =>
-    rewrite <- made.right, List.lengthMap (List.range 0 (width dots)) _ then List.lengthRangeFrom (width dots) 0)
+  Exists.elim (List.memMapElim _ row (0 ..< height dots) member) (y made =>
+    rewrite <- made.right, List.lengthMap (0 ..< width dots) _ then List.lengthRangeFrom (width dots) 0)
 
 --| The picture shows every list it renders.
 theorem renderShows ∀ (dots: List Point) (marked: Point → Prop)

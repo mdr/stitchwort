@@ -53,9 +53,9 @@ test "example, each output value" :=
   (entriesOf example).map Entry.value == [8394, 9781, 1197, 9361, 4873, 8418, 4548, 1625, 8717, 4315]
 
 test "the display's digit scores" := digitScores == [42, 17, 34, 39, 30, 37, 41, 25, 49, 45]
-test "the display reads as itself" := display.map (decodeDigit display) == List.range 0 10
+test "the display reads as itself" := display.map (decodeDigit display) == 0 ..< 10
 test "the spec's digits are the display's" :=
-  List.range 0 10
+  0 ..< 10
     |> .all (digit =>
       segments.all (segment => (digitPattern digit).has segment == (digitSegments digit).contains segment))
 
@@ -68,7 +68,7 @@ test "the spec: each of the single entry's patterns shows its digit" :=
     |> .patterns
     |> .map (shown singleWiring)
     |> (== [Some 8, Some 5, Some 2, Some 3, Some 7, Some 9, Some 6, Some 4, Some 0, Some 1])
-test "the spec: the display as drawn shows its digits" := display.map (shown (s => s)) == (List.range 0 10).map Some
+test "the spec: the display as drawn shows its digits" := display.map (shown (s => s)) == (0 ..< 10).map Some
 
 test "a letter past g" :=
   parsed "acedgfb cdfbe gcdfa fbcad dab cefabd cdfgeb eafb cagedb ah | cdfeb fcadb cdfeb cdbaf"

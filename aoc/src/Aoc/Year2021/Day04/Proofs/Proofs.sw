@@ -126,7 +126,7 @@ theorem winningScoresPlay ∀ (game: Game): winningScores game = play [] game.bo
   let everyBoard: List.filter game.boards (board => 0 ≤ board.winningTurn game.draws) = game.boards :=
     List.filterAll _ game.boards (board inBoards => byComputing)
   calc winningScores game
-    _ = [ for turn in List.range 0 (List.length game.draws),
+    _ = [ for turn in 0 ..< List.length game.draws,
               board in List.filter game.boards (board => board.winningTurn game.draws == turn) =>
           board.score game.draws turn ] := rewrite onTurn game.draws _ game.boards
     _ = play [] (List.filter game.boards (board => 0 ≤ board.winningTurn game.draws)) game.draws :=

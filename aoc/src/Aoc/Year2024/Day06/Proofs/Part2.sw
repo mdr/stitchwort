@@ -112,18 +112,18 @@ theorem positionEta ∀ (position: Position): ({ row = position.row, column = po
 theorem positionsOnMap ∀ (lab: Lab) (position: Position)
     (inside: onMap lab position = True):
     (positions lab).any (other => Map.Spec.sameKey position other) = True :=
-  let inRow: position ∈ (List.range 0 lab.width |> .map (column => ({ row = position.row, column }: Position))) :=
+  let inRow: position ∈ (0 ..< lab.width |> .map (column => ({ row = position.row, column }: Position))) :=
     rewrite positionEta position at List.memMap
-      (List.range 0 lab.width)
+      (0 ..< lab.width)
       position.column
       (List.memRangeFromIntro position.column lab.width 0 arithmetic (arithmetic [inside]))
       (column => ({ row = position.row, column }: Position))
   let member: position ∈ positions lab :=
     List.memFlatMapIntro
-      (row => List.range 0 lab.width |> .map (column => ({ row, column }: Position)))
+      (row => 0 ..< lab.width |> .map (column => ({ row, column }: Position)))
       position.row
       position
-      (List.range 0 lab.height)
+      (0 ..< lab.height)
       (List.memRangeFromIntro position.row lab.height 0 arithmetic (arithmetic [inside]))
       inRow
   Witness position (Both member (rewrite Map.Spec.sameKeyDecide position position then DecEq.refl position))
@@ -134,20 +134,20 @@ theorem positionsOnlyOnMap ∀ (lab: Lab) (position: Position)
   let Witness other (Both member same) := has
   rewrite Map.Spec.sameKeySound position other same then
     List.anyElim
-      (row => other ∈ (List.range 0 lab.width |> .map (column => ({ row, column }: Position))))
+      (row => other ∈ (0 ..< lab.width |> .map (column => ({ row, column }: Position))))
       (onMap lab other = True)
-      (List.range 0 lab.height)
+      (0 ..< lab.height)
       (List.memFlatMapElim
-        (row => List.range 0 lab.width |> .map (column => ({ row, column }: Position)))
+        (row => 0 ..< lab.width |> .map (column => ({ row, column }: Position)))
         other
-        (List.range 0 lab.height)
+        (0 ..< lab.height)
         member)
       (row rowMember inRow =>
         List.anyElim
           (column => ({ row, column }: Position) = other)
           (onMap lab other = True)
-          (List.range 0 lab.width)
-          (List.memMapAny (List.range 0 lab.width) (column => ({ row, column }: Position)) other inRow)
+          (0 ..< lab.width)
+          (List.memMapAny (0 ..< lab.width) (column => ({ row, column }: Position)) other inRow)
           (column columnMember built =>
             let rowSmall := List.memRangeFrom row lab.height 0 rowMember
             let columnSmall := List.memRangeFrom column lab.width 0 columnMember

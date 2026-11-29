@@ -134,8 +134,8 @@ theorem rowFits ∀ (grid: Grid) (r: Nat): (rowOf grid r).length ≤ width grid 
 
 --| The count of XMAS read at the same offsets from every position, past the
 --| last row and column by 3.
-def everywhere (grid: Grid) (r0 c0 r1 c1 r2 c2 r3 c3: Nat): Nat := List.sumBy (List.range 0 (height grid + 3)) (r =>
-  List.sumBy (List.range 0 (width grid + 3)) (c => readsAt grid r c r0 c0 r1 c1 r2 c2 r3 c3))
+def everywhere (grid: Grid) (r0 c0 r1 c1 r2 c2 r3 c3: Nat): Nat := List.sumBy (0 ..< height grid + 3) (r =>
+  List.sumBy (0 ..< width grid + 3) (c => readsAt grid r c r0 c0 r1 c1 r2 c2 r3 c3))
 
 --| The program's answer, line by line: across both ways, down and up, and the
 --| two diagonals both ways.
@@ -151,17 +151,17 @@ theorem programLines ∀ (grid: Grid):
   let tall := height grid + 3
   let wide := width grid + 3
   let across := calc rows.sumBy countAcross
-    _ = List.sumBy (List.range 0 rows.length) (r => countAcross (rowOf grid r)) := List.sumByGetOr rows [] countAcross
-    _ = List.sumBy (List.range 0 tall) (r => countAcross (rowOf grid r)) :=
+    _ = List.sumBy (0 ..< rows.length) (r => countAcross (rowOf grid r)) := List.sumByGetOr rows [] countAcross
+    _ = List.sumBy (0 ..< tall) (r => countAcross (rowOf grid r)) :=
       Eq.flipped
         (List.sumByRangeExtend _ rows.length tall arithmetic (r below => rewrite List.getOrPast rows r [] below))
     _ = everywhere grid 0 0 0 1 0 2 0 3 + everywhere grid 0 3 0 2 0 1 0 0 :=
       Eq.trans
-        (List.sumByCong (List.range 0 tall) _ _ (r => acrossSum grid r wide (rowFits grid r)))
-        (List.sumByNestedAdd (List.range 0 tall) (List.range 0 wide) (r c => readsAt grid r c 0 0 0 1 0 2 0 3) (r c =>
+        (List.sumByCong (0 ..< tall) _ _ (r => acrossSum grid r wide (rowFits grid r)))
+        (List.sumByNestedAdd (0 ..< tall) (0 ..< wide) (r c => readsAt grid r c 0 0 0 1 0 2 0 3) (r c =>
           readsAt grid r c 0 3 0 2 0 1 0 0))
   let through := calc List.sum (List.zipWith4 rows (rows.drop 1) (rows.drop 2) (rows.drop 3) countThrough)
-    _ = List.sumBy (List.range 0 tall) (r =>
+    _ = List.sumBy (0 ..< tall) (r =>
         Option.getOrElse
           (Option.map4
             (x y z w => countThrough x y z w)
@@ -170,9 +170,9 @@ theorem programLines ∀ (grid: Grid):
             ((rows.drop 2).get r)
             ((rows.drop 3).get r))
           0) := List.sumByZipWith4 (x => x) countThrough rows (rows.drop 1) (rows.drop 2) (rows.drop 3) tall arithmetic
-    _ = List.sumBy (List.range 0 tall) (r =>
+    _ = List.sumBy (0 ..< tall) (r =>
         countThrough (rowOf grid r) (rowOf grid (1 + r)) (rowOf grid (2 + r)) (rowOf grid (3 + r))) :=
-      List.sumByCong (List.range 0 tall) _ _ (r =>
+      List.sumByCong (0 ..< tall) _ _ (r =>
         rewrite List.getDrop rows 1 _,
             List.getDrop rows 2 _,
             List.getDrop rows 3 _,
@@ -191,50 +191,43 @@ theorem programLines ∀ (grid: Grid):
             <- List.getOrGet rows _ [],
             <- List.getOrGet rows _ [],
             <- List.getOrGet rows _ [])
-    _ = List.sumBy (List.range 0 tall) (r =>
-        List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0)
-          + List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0)
-          + List.sumBy (List.range 0 wide) (c =>
-            readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)) :=
-      List.sumByCong (List.range 0 tall) _ _ (r => throughSum grid r wide (rowFits grid r))
-    _ = List.sumBy (List.range 0 tall) (r =>
-        List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0))
-        + List.sumBy (List.range 0 tall) (r =>
-          List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0))
-        + List.sumBy (List.range 0 tall) (r =>
-          List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)) :=
+    _ = List.sumBy (0 ..< tall) (r =>
+        List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0)
+          + List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0)
+          + List.sumBy (0 ..< wide) (c => readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)) :=
+      List.sumByCong (0 ..< tall) _ _ (r => throughSum grid r wide (rowFits grid r))
+    _ = List.sumBy (0 ..< tall) (r =>
+        List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0))
+        + List.sumBy (0 ..< tall) (r =>
+          List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0))
+        + List.sumBy (0 ..< tall) (r =>
+          List.sumBy (0 ..< wide) (c => readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)) :=
       Eq.trans
         (List.sumByAdd
-          (List.range 0 tall)
+          (0 ..< tall)
           (r =>
-            List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0)
-              + List.sumBy (List.range 0 wide) (c =>
-                readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0))
-          (r =>
-            List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)))
+            List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0)
+              + List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0))
+          (r => List.sumBy (0 ..< wide) (c => readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)))
         (Eq.cong
           (t =>
             t
-              + List.sumBy (List.range 0 tall) (r =>
-                List.sumBy (List.range 0 wide) (c =>
-                  readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)))
+              + List.sumBy (0 ..< tall) (r =>
+                List.sumBy (0 ..< wide) (c => readsAt grid r c 0 3 1 2 2 1 3 0 + readsAt grid r c 3 0 2 1 1 2 0 3)))
           (List.sumByAdd
-            (List.range 0 tall)
-            (r =>
-              List.sumBy (List.range 0 wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0))
-            (r =>
-              List.sumBy (List.range 0 wide) (c =>
-                readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0))))
+            (0 ..< tall)
+            (r => List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 0 2 0 3 0 + readsAt grid r c 3 0 2 0 1 0 0 0))
+            (r => List.sumBy (0 ..< wide) (c => readsAt grid r c 0 0 1 1 2 2 3 3 + readsAt grid r c 3 3 2 2 1 1 0 0))))
     _ = everywhere grid 0 0 1 0 2 0 3 0
         + everywhere grid 3 0 2 0 1 0 0 0
         + (everywhere grid 0 0 1 1 2 2 3 3 + everywhere grid 3 3 2 2 1 1 0 0)
         + (everywhere grid 0 3 1 2 2 1 3 0 + everywhere grid 3 0 2 1 1 2 0 3) :=
       arithmetic [
-        List.sumByNestedAdd (List.range 0 tall) (List.range 0 wide) (r c => readsAt grid r c 0 0 1 0 2 0 3 0) (r c =>
+        List.sumByNestedAdd (0 ..< tall) (0 ..< wide) (r c => readsAt grid r c 0 0 1 0 2 0 3 0) (r c =>
           readsAt grid r c 3 0 2 0 1 0 0 0),
-        List.sumByNestedAdd (List.range 0 tall) (List.range 0 wide) (r c => readsAt grid r c 0 0 1 1 2 2 3 3) (r c =>
+        List.sumByNestedAdd (0 ..< tall) (0 ..< wide) (r c => readsAt grid r c 0 0 1 1 2 2 3 3) (r c =>
           readsAt grid r c 3 3 2 2 1 1 0 0),
-        List.sumByNestedAdd (List.range 0 tall) (List.range 0 wide) (r c => readsAt grid r c 0 3 1 2 2 1 3 0) (r c =>
+        List.sumByNestedAdd (0 ..< tall) (0 ..< wide) (r c => readsAt grid r c 0 3 1 2 2 1 3 0) (r c =>
           readsAt grid r c 3 0 2 1 1 2 0 3)
       ]
   Eq.trans
@@ -287,7 +280,7 @@ theorem rowsShifted ∀ (grid: Grid) (r0 c0 r1 c1 r2 c2 r3 c3: Nat) (count: Nat 
     (later: ∀ (r: Nat) => count (3 + r)
       = List.sumBy (List.range 0 (width grid + 3)) (c => readsAt grid r c r0 c0 r1 c1 r2 c2 r3 c3)):
     List.sumBy (List.range 0 (height grid + 3)) count = everywhere grid r0 c0 r1 c1 r2 c2 r3 c3 :=
-  let reads := (r: Nat) => List.sumBy (List.range 0 (width grid + 3)) (c => readsAt grid r c r0 c0 r1 c1 r2 c2 r3 c3)
+  let reads := (r: Nat) => List.sumBy (0 ..< width grid + 3) (c => readsAt grid r c r0 c0 r1 c1 r2 c2 r3 c3)
   Eq.trans
     (List.sumByRangeSkipZeros 3 count reads (height grid) early later)
     (Eq.flipped
@@ -301,7 +294,7 @@ theorem rightward ∀ (grid: Grid): inDirection grid { down = Stay, across = Ahe
     (c: Nat) =>
       (cases: Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Stay, across = Ahead })
         = readsAt grid r c 0 0 0 1 0 2 0 3)
-  List.sumByCong (List.range 0 (height grid + 3)) _ _ (r => List.sumByCong (List.range 0 (width grid + 3)) _ _ (each r))
+  List.sumByCong (0 ..< height grid + 3) _ _ (r => List.sumByCong (0 ..< width grid + 3) _ _ (each r))
 
 --| Right to left: XMAS read across from its other end, three columns on.
 theorem leftward ∀ (grid: Grid): inDirection grid { down = Stay, across = Back } = everywhere grid 0 3 0 2 0 1 0 0 :=
@@ -310,7 +303,7 @@ theorem leftward ∀ (grid: Grid): inDirection grid { down = Stay, across = Back
       (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Stay, across = Back }))
       (c early => cases)
       (c => cases)
-  List.sumByCong (List.range 0 (height grid + 3)) _ _ row
+  List.sumByCong (0 ..< height grid + 3) _ _ row
 
 --| Top to bottom.
 theorem downward ∀ (grid: Grid): inDirection grid { down = Ahead, across = Stay } = everywhere grid 0 0 1 0 2 0 3 0 :=
@@ -318,7 +311,7 @@ theorem downward ∀ (grid: Grid): inDirection grid { down = Ahead, across = Sta
     (c: Nat) =>
       (cases: Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Ahead, across = Stay })
         = readsAt grid r c 0 0 1 0 2 0 3 0)
-  List.sumByCong (List.range 0 (height grid + 3)) _ _ (r => List.sumByCong (List.range 0 (width grid + 3)) _ _ (each r))
+  List.sumByCong (0 ..< height grid + 3) _ _ (r => List.sumByCong (0 ..< width grid + 3) _ _ (each r))
 
 --| Bottom to top: XMAS read down from its other end, three rows on.
 theorem upward ∀ (grid: Grid): inDirection grid { down = Back, across = Stay } = everywhere grid 3 0 2 0 1 0 0 0 :=
@@ -328,10 +321,10 @@ theorem upward ∀ (grid: Grid): inDirection grid { down = Back, across = Stay }
         = readsAt grid r c 3 0 2 0 1 0 0 0)
   rowsShifted grid 3 0 2 0 1 0 0 0
     (r =>
-      List.sumBy (List.range 0 (width grid + 3)) (c =>
+      List.sumBy (0 ..< width grid + 3) (c =>
         Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Back, across = Stay })))
     (r early => List.sumByRangeZero _ (width grid + 3) (c => cases))
-    (r => List.sumByCong (List.range 0 (width grid + 3)) _ _ (each r))
+    (r => List.sumByCong (0 ..< width grid + 3) _ _ (each r))
 
 --| Down to the right.
 theorem downRight ∀ (grid: Grid): inDirection grid { down = Ahead, across = Ahead } = everywhere grid 0 0 1 1 2 2 3 3 :=
@@ -339,14 +332,14 @@ theorem downRight ∀ (grid: Grid): inDirection grid { down = Ahead, across = Ah
     (c: Nat) =>
       (cases: Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Ahead, across = Ahead })
         = readsAt grid r c 0 0 1 1 2 2 3 3)
-  List.sumByCong (List.range 0 (height grid + 3)) _ _ (r => List.sumByCong (List.range 0 (width grid + 3)) _ _ (each r))
+  List.sumByCong (0 ..< height grid + 3) _ _ (r => List.sumByCong (0 ..< width grid + 3) _ _ (each r))
 
 --| Up to the left: XMAS read down to the right from its other end, three rows
 --| and three columns on.
 theorem upLeft ∀ (grid: Grid): inDirection grid { down = Back, across = Back } = everywhere grid 3 3 2 2 1 1 0 0 :=
   rowsShifted grid 3 3 2 2 1 1 0 0
     (r =>
-      List.sumBy (List.range 0 (width grid + 3)) (c =>
+      List.sumBy (0 ..< width grid + 3) (c =>
         Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Back, across = Back })))
     (r early => List.sumByRangeZero _ (width grid + 3) (c => cases))
     (r =>
@@ -363,7 +356,7 @@ theorem downLeft ∀ (grid: Grid): inDirection grid { down = Ahead, across = Bac
       (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Ahead, across = Back }))
       (c early => cases)
       (c => cases)
-  List.sumByCong (List.range 0 (height grid + 3)) _ _ row
+  List.sumByCong (0 ..< height grid + 3) _ _ row
 
 --| Up to the right: XMAS read down to the left from its other end, three rows
 --| on.
@@ -374,10 +367,10 @@ theorem upRight ∀ (grid: Grid): inDirection grid { down = Back, across = Ahead
         = readsAt grid r c 3 0 2 1 1 2 0 3)
   rowsShifted grid 3 0 2 1 1 2 0 3
     (r =>
-      List.sumBy (List.range 0 (width grid + 3)) (c =>
+      List.sumBy (0 ..< width grid + 3) (c =>
         Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c { down = Back, across = Ahead })))
     (r early => List.sumByRangeZero _ (width grid + 3) (c => cases))
-    (r => List.sumByCong (List.range 0 (width grid + 3)) _ _ (each r))
+    (r => List.sumByCong (0 ..< width grid + 3) _ _ (each r))
 
 --| With no letter at a position, XMAS starts there in no direction.
 theorem noneFromMissing ∀ (grid: Grid) (r c: Nat)

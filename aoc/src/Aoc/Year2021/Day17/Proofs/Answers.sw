@@ -35,12 +35,12 @@ theorem hitsCandidate ∀ (target: Target)
   let jIn: j ∈ List.range 0 (steps target) := List.memRangeFromIntro j (steps target) 0 (arithmetic) (arithmetic)
   let same: aimed target i j = velocity := Coords.ext (aimed target i j) velocity (arithmetic) (arithmetic)
   List.memFlatMapIntro
-    (i => List.range 0 (steps target) |> .map (aimed target i))
+    (i => 0 ..< steps target |> .map (aimed target i))
     i
     velocity
-    (List.range 0 (Int.toNat target.right))
+    (0 ..< Int.toNat target.right)
     iIn
-    (rewrite same at (List.memMap (List.range 0 (steps target)) j jIn (aimed target i)))
+    (rewrite same at (List.memMap (0 ..< steps target) j jIn (aimed target i)))
 
 --| The velocities that hit, over every velocity: the program's list.
 theorem hittingCorrect ∀ (target: Target)
@@ -68,18 +68,15 @@ theorem hittingCorrect ∀ (target: Target)
 --| The candidates are distinct, so the hitting velocities are.
 theorem candidatesDistinct ∀ (target: Target): List.Distinct (candidates target) :=
   List.distinctFlatMap
-    (i => List.range 0 (steps target) |> .map (aimed target i))
+    (i => 0 ..< steps target |> .map (aimed target i))
     (v => Int.toNat (v.x - 1))
-    (List.range 0 (Int.toNat target.right))
+    (0 ..< Int.toNat target.right)
     (List.distinctRangeFrom (Int.toNat target.right) 0)
     (i _ =>
-      List.distinctMap
-        (List.range 0 (steps target))
-        (List.distinctRangeFrom (steps target) 0)
-        (aimed target i)
-        (a b same => arithmetic [Eq.cong (v => v.y) same]))
+      List.distinctMap (0 ..< steps target) (List.distinctRangeFrom (steps target) 0) (aimed target i) (a b same =>
+        arithmetic [Eq.cong (v => v.y) same]))
     (i _ v member =>
-      match List.memMapElim (aimed target i) v (List.range 0 (steps target)) member with
+      match List.memMapElim (aimed target i) v (0 ..< steps target) member with
         | Witness j (Both _ made) =>
           rewrite <- made then Eq.trans (Eq.cong Int.toNat (arithmetic: i.toInt + 1 - 1 = i.toInt)) (Int.toNatToInt i))
 

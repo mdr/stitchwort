@@ -80,7 +80,7 @@ def Position.stepToward (start end: Position): Offset :=
 --| Those above or left of the map are left out here.
 def City.harmonics (city: City) (start end: Position): List Position :=
   let step := start.stepToward end
-  List.range 0 (Nat.max city.height city.width)
+  0 ..< Nat.max city.height city.width
     |> .flatMap (count => [step.times count.toInt, (step.times count.toInt).negate] |> .filterMap start.offset)
 
 def solvePart1 (city: City): Nat := city.antennaPairs |> .flatMap (uncurry antinodesOf) |> city.locations |> .size

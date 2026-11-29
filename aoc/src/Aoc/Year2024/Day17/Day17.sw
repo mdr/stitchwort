@@ -160,8 +160,7 @@ def Debugger.outputFor (debugger: Debugger) (a: Nat): List Nat :=
 def candidates (output: Nat → List Nat): (target: List Nat) → List Nat
   | [] => [0]
   | [value, ..rest] =>
-    [for high in candidates output rest, low in List.range 0 8 => high * 8 + low]
-      |> .filter (a => output a == [value, ..rest])
+    [for high in candidates output rest, low in 0 ..< 8 => high * 8 + low] |> .filter (a => output a == [value, ..rest])
 
 --| The lowest positive initial A for which `output` is `target`, among the
 --| candidates.

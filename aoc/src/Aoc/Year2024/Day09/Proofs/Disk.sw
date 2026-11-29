@@ -17,7 +17,7 @@ def Disk.at (disk: Disk) (position: Nat): Block := disk.blocks.getOr position Fr
 
 --| `size` blocks with each file's blocks where its span says. Meant for files whose spans don't overlap.
 def drawFiles (size: Nat) (files: List File): Disk := {
-  blocks = List.range 0 size
+  blocks = 0 ..< size
     |> .map (position =>
       files.find (file => file.span.covers position) |> .map (file => FileBlock file.id) |> .getOrElse Free)
 }
@@ -68,7 +68,7 @@ theorem drawFilesPast ∀ (size: Nat) (files: List File) (position: Nat)
     (drawFiles size files).blocks
     position
     Free
-    (rewrite List.lengthMap (List.range 0 size) _, List.lengthRange 0 size then past)
+    (rewrite List.lengthMap (0 ..< size) _, List.lengthRange 0 size then past)
 
 --| A file beside a covering file doesn't cover.
 theorem besideNotCovers ∀ (file other: File) (position: Nat) (beside: file.Beside other)
@@ -199,17 +199,17 @@ theorem fileChecksumRange ∀ (file: File) (size: Nat)
     (List.range 0 size).sumBy (position => position * file.numberAt position) = file.checksum :=
   let term := (position: Nat) => position * file.numberAt position
   let endIs: file.span.end = file.span.length + file.span.start := arithmetic
-  calc (List.range 0 size).sumBy term
-    _ = (List.range 0 (file.span.length + file.span.start)).sumBy term :=
+  calc (0 ..< size).sumBy term
+    _ = (0 ..< file.span.length + file.span.start).sumBy term :=
       List.sumByRangeExtend term (file.span.length + file.span.start) size (arithmetic) (j beyond =>
         rewrite notCoversPast file.span j (arithmetic) then Nat.mulZero j)
-    _ = (List.range 0 file.span.length).sumBy (i => term (file.span.start + i)) :=
+    _ = (0 ..< file.span.length).sumBy (i => term (file.span.start + i)) :=
       List.sumByRangeSkipZeros file.span.start term
         (i => term (file.span.start + i))
         file.span.length
         (i early => rewrite notCoversBefore file.span i early then Nat.mulZero i)
         (i => byComputing)
-    _ = (List.range 0 file.span.length).sumBy (i => (file.span.start + i) * file.id) :=
+    _ = (0 ..< file.span.length).sumBy (i => (file.span.start + i) * file.id) :=
       List.sumByCongRange _ _ 0 file.span.length (i low high =>
         rewrite (Span.coversIff file.span (file.span.start + i)).backward (Both (arithmetic) (arithmetic)))
     _ = file.checksum :=
@@ -222,14 +222,14 @@ theorem drawFilesChecksum ∀ (size: Nat) (files: List File):
     (drawFiles size files).checksum
       = (List.range 0 size).sumBy (position => position * ((drawFiles size files).at position).idOr 0) :=
   let disk := drawFiles size files
-  let length: disk.blocks.length = size := Eq.trans (List.lengthMap (List.range 0 size) _) (List.lengthRange 0 size)
+  let length: disk.blocks.length = size := Eq.trans (List.lengthMap (0 ..< size) _) (List.lengthRange 0 size)
   let term := (pair: (Nat, Block)) => pair.fst * pair.snd.idOr 0
   calc disk.checksum
-    _ = (List.map (List.range 0 disk.blocks.length) (i => (i, disk.blocks.getOr i Free))).sumBy term :=
+    _ = (List.map (0 ..< disk.blocks.length) (i => (i, disk.blocks.getOr i Free))).sumBy term :=
       Eq.trans (checksumSum disk) (Eq.cong (.sumBy term) (List.withIndexRange disk.blocks Free))
-    _ = (List.range 0 disk.blocks.length).sumBy (i => i * (disk.at i).idOr 0) :=
-      List.sumByMap (List.range 0 disk.blocks.length) term (i => (i, disk.blocks.getOr i Free))
-    _ = (List.range 0 size).sumBy (i => i * (disk.at i).idOr 0) := rewrite length
+    _ = (0 ..< disk.blocks.length).sumBy (i => i * (disk.at i).idOr 0) :=
+      List.sumByMap (0 ..< disk.blocks.length) term (i => (i, disk.blocks.getOr i Free))
+    _ = (0 ..< size).sumBy (i => i * (disk.at i).idOr 0) := rewrite length
 
 --| The drawing's checksum, as the puzzle states it, is the files' checksums added up.
 theorem drawFilesChecksumCorrect ∀ (size: Nat) (files: List File)
@@ -239,14 +239,14 @@ theorem drawFilesChecksumCorrect ∀ (size: Nat) (files: List File)
     | Both distinct (Both pairwise within) =>
       calc filesystemChecksum (drawFiles size files)
         _ = (drawFiles size files).checksum := Eq.flipped (checksumCorrect (drawFiles size files))
-        _ = (List.range 0 size).sumBy (position => position * ((drawFiles size files).at position).idOr 0) :=
+        _ = (0 ..< size).sumBy (position => position * ((drawFiles size files).at position).idOr 0) :=
           drawFilesChecksum size files
-        _ = (List.range 0 size).sumBy (position => files.sumBy (file => position * file.numberAt position)) :=
+        _ = (0 ..< size).sumBy (position => files.sumBy (file => position * file.numberAt position)) :=
           List.sumByCongMem _ _ _ (position member =>
             Eq.trans
               (Eq.cong (n => position * n) (drawFilesIdOr size files (Both distinct (Both pairwise within)) position))
               (Eq.flipped (List.sumByMulLeft files position (file => file.numberAt position))))
-        _ = files.sumBy (file => (List.range 0 size).sumBy (position => position * file.numberAt position)) :=
-          List.sumBySwap files (List.range 0 size) (position file => position * file.numberAt position)
+        _ = files.sumBy (file => (0 ..< size).sumBy (position => position * file.numberAt position)) :=
+          List.sumBySwap files (0 ..< size) (position file => position * file.numberAt position)
         _ = files.sumBy .checksum := List.sumByCongMem files _ _ (file member =>
           fileChecksumRange file size (List.allMem (other => other.span.end ≤ size) file files within member))

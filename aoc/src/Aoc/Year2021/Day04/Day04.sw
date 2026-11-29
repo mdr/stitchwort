@@ -75,7 +75,7 @@ def Board.score (board: Board) (draws: List Nat) (turn: Nat): Nat :=
 --| and in the order they are listed when several win on the same turn.
 def winningScores (game: Game): List Nat :=
   let turns := game.boards.map (board => (board.winningTurn game.draws, board))
-  [ for turn in List.range 0 game.draws.length,
+  [ for turn in 0 ..< game.draws.length,
         (_, board) in turns.filter (((won, _)) => won == turn) =>
     board.score game.draws turn ]
 

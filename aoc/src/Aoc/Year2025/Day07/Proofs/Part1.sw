@@ -209,7 +209,7 @@ theorem splitsInSum ∀ (row beams: Vec Bool w):
 
 --| The particle can fall into column d of row k from a column with a beam.
 def beamReach (beams: Vec Bool w) (ls: List (Vec Bool w)) (k d: Nat): Bool :=
-  List.any (List.range 0 w) (c => beams.getOr c False ∧ reach ls c k d)
+  List.any (0 ..< w) (c => beams.getOr c False ∧ reach ls c k d)
 
 --| In the first row, that is the beams themselves.
 theorem beamReachZero ∀ (beams: Vec Bool w) (ls: List (Vec Bool w)) (d: Nat)
@@ -350,7 +350,7 @@ theorem fallKeeps ∀ (row: Vec Bool w) (rest: List (Vec Bool w)) (v: Vec Bool w
 
 --| The splitters the beams reach in row k, and all of them below.
 def splitsAt (beams: Vec Bool w) (ls: List (Vec Bool w)) (k: Nat): Nat :=
-  List.sumBy (List.range 0 w) (d => Bool.toNat (splitterIn ls k d ∧ beamReach beams ls k d))
+  List.sumBy (0 ..< w) (d => Bool.toNat (splitterIn ls k d ∧ beamReach beams ls k d))
 
 theorem splitsBelowSum ∀ (w: Nat)
     (ls: List (Vec Bool w))
@@ -361,13 +361,12 @@ theorem splitsBelowSum ∀ (w: Nat)
     | [l, ..rest] =>
       let fallen := fall l beams
       calc splitsIn l beams + splitsBelow fallen rest
-        _ = List.sumBy (List.range 0 w) (d => Bool.toNat (splitterAt l d ∧ beams.getOr d False))
-            + List.sumBy (List.range 0 rest.length) (k => splitsAt fallen rest k) :=
+        _ = List.sumBy (0 ..< w) (d => Bool.toNat (splitterAt l d ∧ beams.getOr d False))
+            + List.sumBy (0 ..< rest.length) (k => splitsAt fallen rest k) :=
           rewrite splitsInSum l beams, splitsBelowSum w rest fallen
-        _ = splitsAt beams [l, ..rest] 0
-            + List.sumBy (List.range 0 rest.length) (k => splitsAt beams [l, ..rest] (Succ k)) :=
+        _ = splitsAt beams [l, ..rest] 0 + List.sumBy (0 ..< rest.length) (k => splitsAt beams [l, ..rest] (Succ k)) :=
           rewrite beamReachZero beams [l, ..rest], fallKeeps l rest beams
-        _ = List.sumBy (List.range 0 (Succ rest.length)) (k => splitsAt beams [l, ..rest] k) :=
+        _ = List.sumBy (0 ..< Succ rest.length) (k => splitsAt beams [l, ..rest] k) :=
           Eq.flipped (List.sumByRangeSucc (k => splitsAt beams [l, ..rest] k) rest.length)
 
 --| At the start, the only beam is in S's column.
@@ -388,7 +387,7 @@ theorem splitsAtReached ∀ (manifold: Manifold) (k: Nat):
   let w := manifold.width
   let st := manifold.start.toNat
   let start := Vec.tabulate w (c => c == manifold.start)
-  rewrite List.countSumBy (List.range 0 w) (d => reached (timelines manifold) k d),
+  rewrite List.countSumBy (0 ..< w) (d => reached (timelines manifold) k d),
       beamStart w manifold.start manifold.rows k _,
       <- hitsAt manifold.rows 0 st k _,
       Nat.addZero k
@@ -398,8 +397,7 @@ theorem splitsAtReached ∀ (manifold: Manifold) (k: Nat):
 theorem part1Correct ∀ (manifold: Manifold): solvePart1 manifold = part1Spec manifold :=
   let start := Vec.tabulate manifold.width (c => c == manifold.start)
   calc splitsBelow start manifold.rows
-    _ = List.sumBy (List.range 0 (List.length manifold.rows)) (k => splitsAt start manifold.rows k) :=
+    _ = List.sumBy (0 ..< List.length manifold.rows) (k => splitsAt start manifold.rows k) :=
       splitsBelowSum manifold.width manifold.rows start
-    _ = List.sumBy (List.range 0 (List.length manifold.rows)) (k =>
-        List.count (List.range 0 manifold.width) (d => reached (timelines manifold) k d)) :=
-      rewrite splitsAtReached manifold _
+    _ = List.sumBy (0 ..< List.length manifold.rows) (k =>
+        List.count (0 ..< manifold.width) (d => reached (timelines manifold) k d)) := rewrite splitsAtReached manifold _

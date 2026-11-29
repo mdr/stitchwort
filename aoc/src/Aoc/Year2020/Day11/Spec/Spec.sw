@@ -71,10 +71,7 @@ def cellAlong (layout: Layout) (at: Position) (direction: Offset) (distance: Nat
 --| moves a row or a column, so a line of sight leaves the layout within
 --| its height plus its width steps.
 def lineOfSight (layout: Layout) (at: Position) (direction: Offset): List (Position, Seat) :=
-  List.range 1 (layout.grid.height + layout.grid.width + 1)
-    |> .map (cellAlong layout at direction)
-    |> .takeWhile (.isSome)
-    |> .somes
+  1 ..= layout.grid.height + layout.grid.width |> .map (cellAlong layout at direction) |> .takeWhile (.isSome) |> .somes
 
 --| "The first seat they can see in each of those eight directions": the
 --| first cell along the line of sight that isn't floor.

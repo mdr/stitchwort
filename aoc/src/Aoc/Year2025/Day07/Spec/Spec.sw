@@ -61,8 +61,7 @@ def reached (ts: List (List Hit)) (r c: Nat): Bool := ts.any (t => t.any (hit =>
 
 --| Part 1: the splitters that some timeline reaches.
 def part1Spec (manifold: Manifold): Nat :=
-  List.range 0 manifold.rows.length
-    |> .sumBy (r => List.range 0 manifold.width |> .count (c => reached (timelines manifold) r c))
+  0 ..< manifold.rows.length |> .sumBy (r => 0 ..< manifold.width |> .count (c => reached (timelines manifold) r c))
 
 --| Part 2: the timelines.
 def part2Spec (manifold: Manifold): Nat := timelines manifold |> .length

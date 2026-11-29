@@ -137,7 +137,7 @@ theorem harmonicsOfSteps ∀ (city: City) (start end point: Position) (k: Int)
         (stepsFrom start step)
         count
         point
-        (List.range 0 (Nat.max city.height city.width))
+        (0 ..< Nat.max city.height city.width)
         (List.memRangeFromIntro count (Nat.max city.height city.width) 0 (arithmetic) (arithmetic))
         (List.memFilterMapIntro start.offset
           (step.times count.toInt)
@@ -151,7 +151,7 @@ theorem harmonicsOfSteps ∀ (city: City) (start end point: Position) (k: Int)
         (stepsFrom start step)
         (Succ count)
         point
-        (List.range 0 (Nat.max city.height city.width))
+        (0 ..< Nat.max city.height city.width)
         (List.memRangeFromIntro (Succ count) (Nat.max city.height city.width) 0 (arithmetic) (arithmetic))
         (List.memFilterMapIntro start.offset
           (step.times (Succ count).toInt).negate
@@ -183,8 +183,8 @@ theorem harmonicsCorrect ∀ (city: City) (first second: Position)
       forward = has =>
         List.anyElim
           (count => point ∈ stepsFrom first step count) _
-          (List.range 0 reach)
-          (List.memFlatMapElim (stepsFrom first step) point (List.range 0 reach) has)
+          (0 ..< reach)
+          (List.memFlatMapElim (stepsFrom first step) point (0 ..< reach) has)
           (count countIn pointIn =>
             match List.memFilterMapElim first.offset point
               [step.times count.toInt, (step.times count.toInt).negate]

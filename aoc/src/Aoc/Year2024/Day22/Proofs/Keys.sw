@@ -13,7 +13,7 @@ theorem changePossible ∀ (before after: Nat)
   let offset := after + 9 - before
   let shifted: (offset.toInt - 9) = change before after := arithmetic
   rewrite Eq.flipped shifted then
-    List.memMap (List.range 0 19) offset (List.memRangeFromIntro offset 19 0 (arithmetic) (arithmetic)) (offset =>
+    List.memMap (0 ..< 19) offset (List.memRangeFromIntro offset 19 0 (arithmetic) (arithmetic)) (offset =>
       offset.toInt - 9)
 
 --| Every sequence of four of `changes` is in `sequencesOf changes`.

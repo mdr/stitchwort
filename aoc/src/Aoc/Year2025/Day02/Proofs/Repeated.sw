@@ -43,7 +43,7 @@ def repeatedSpec (r: Range) (k n: Nat): Nat :=
 
 --| `RepetitionTemplate.sumIn` with its parts as parameters: the multiplier `m`, the
 --| smallest block `low` and the first number too long to be a block `p`.
-def multiplier (k n: Nat): Nat := List.range 0 n |> .sumBy (i => Nat.pow 10 (k * i))
+def multiplier (k n: Nat): Nat := 0 ..< n |> .sumBy (i => Nat.pow 10 (k * i))
 
 def blocksAt (r: Range) (low p m: Nat): Nat :=
   if m ≠ 0 then
@@ -63,12 +63,10 @@ theorem multiplierSucc ∀ (k n: Nat): multiplier k (Succ n) = 1 + Nat.pow 10 k 
   _ = Nat.pow 10 (k * 0) + List.sumBy (List.rangeFrom n 1) (i => Nat.pow 10 (k * i)) :=
     List.sumByCons (List.rangeFrom n 1) 0 (i => Nat.pow 10 (k * i))
   _ = 1 + List.sumBy (List.rangeFrom n 1) (i => Nat.pow 10 (k * i)) := rewrite (algebra: k * 0 = 0)
-  _ = 1 + List.sumBy (List.range 0 n) (i => Nat.pow 10 (k * Succ i)) :=
+  _ = 1 + List.sumBy (0 ..< n) (i => Nat.pow 10 (k * Succ i)) :=
     rewrite List.sumByRangeShift (i => Nat.pow 10 (k * i)) n 0
-  _ = 1 + List.sumBy (List.range 0 n) (i => Nat.pow 10 k * Nat.pow 10 (k * i)) :=
-    rewrite Nat.mulSucc k _, Nat.powAdd 10 k _
-  _ = 1 + Nat.pow 10 k * multiplier k n :=
-    rewrite List.sumByMulLeft (List.range 0 n) (Nat.pow 10 k) (i => Nat.pow 10 (k * i))
+  _ = 1 + List.sumBy (0 ..< n) (i => Nat.pow 10 k * Nat.pow 10 (k * i)) := rewrite Nat.mulSucc k _, Nat.powAdd 10 k _
+  _ = 1 + Nat.pow 10 k * multiplier k n := rewrite List.sumByMulLeft (0 ..< n) (Nat.pow 10 k) (i => Nat.pow 10 (k * i))
 
 theorem writeTimesMul ∀ (k b n: Nat): writeTimes k b n = b * multiplier k n := match n with
   | Zero => algebra

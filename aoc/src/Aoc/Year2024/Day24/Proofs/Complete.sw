@@ -182,8 +182,8 @@ theorem part1Complete ∀ (device: Device)
         | False =>
           rewrite outputs.right bit (isIn =>
             Bool.trueNotFalse (Eq.trans (Eq.flipped ((List.memContains device.wires (Z bit)).backward isIn)) there)))
-  let bitsAre: device.zBits device.settled = Some ((List.range 0 count).map (Nat.testBit number)) :=
-    allSomeMap zValue (Nat.testBit number) (List.range 0 count) each
+  let bitsAre: device.zBits device.settled = Some ((0 ..< count).map (Nat.testBit number)) :=
+    allSomeMap zValue (Nat.testBit number) (0 ..< count) each
   rewrite bitsAre then
     Eq.cong Some
       (Nat.eqOfTestBit _ number (bit =>

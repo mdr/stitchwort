@@ -186,10 +186,10 @@ theorem nearSum ∀ (g: Nat → Nat) (n: Nat)
   let below := (x: Nat) => Nat.keepIf (g x) (Nat.equal r (Succ x))
   let same := (x: Nat) => Nat.keepIf (g x) (Nat.equal r x)
   let above := (x: Nat) => Nat.keepIf (g x) (Nat.equal (Succ r) x)
-  calc List.sumBy (List.range 0 n) (x => Nat.keepIf (g x) (near r x))
-    _ = List.sumBy (List.range 0 n) (x => below x + same x + above x) := rewrite nearSplit _ r _
-    _ = List.sumBy (List.range 0 n) below + List.sumBy (List.range 0 n) same + List.sumBy (List.range 0 n) above :=
-      rewrite List.sumByAdd (List.range 0 n) (x => below x + same x) above, List.sumByAdd (List.range 0 n) below same
+  calc List.sumBy (0 ..< n) (x => Nat.keepIf (g x) (near r x))
+    _ = List.sumBy (0 ..< n) (x => below x + same x + above x) := rewrite nearSplit _ r _
+    _ = List.sumBy (0 ..< n) below + List.sumBy (0 ..< n) same + List.sumBy (0 ..< n) above :=
+      rewrite List.sumByAdd (0 ..< n) (x => below x + same x) above, List.sumByAdd (0 ..< n) below same
     _ = shift g r + g r + g (Succ r) :=
       rewrite pickBelow g n hz r, List.sumRangePick g n r (hz r), List.sumRangePick g n (Succ r) (hz (Succ r))
 
@@ -230,14 +230,14 @@ theorem selfSum ∀ (grid: Grid) (cells: Cells)
       List.sumBy (List.range 0 grid.width) (y => Bool.toNat ((r == x ∧ c == y) ∧ cells x y == Roll)))
       = (cells r c).count :=
   calc List.sumBy
-    (List.range 0 grid.height)
-    (x => List.sumBy (List.range 0 grid.width) (y => Bool.toNat ((r == x ∧ c == y) ∧ cells x y == Roll)))
-    _ = List.sumBy (List.range 0 grid.height) (x =>
+    (0 ..< grid.height)
+    (x => List.sumBy (0 ..< grid.width) (y => Bool.toNat ((r == x ∧ c == y) ∧ cells x y == Roll)))
+    _ = List.sumBy (0 ..< grid.height) (x =>
         Nat.keepIf
-          (List.sumBy (List.range 0 grid.width) (y => Nat.keepIf ((cells x y).count) (Nat.equal c y)))
+          (List.sumBy (0 ..< grid.width) (y => Nat.keepIf ((cells x y).count) (Nat.equal c y)))
           (Nat.equal r x)) :=
       rewrite Nat.eqIsEqual r _, Nat.eqIsEqual c _, andKeep _ _, isRollCount _, <- Nat.keepIfSumBy _
-    _ = List.sumBy (List.range 0 grid.height) (x => Nat.keepIf ((cells x c).count) (Nat.equal r x)) :=
+    _ = List.sumBy (0 ..< grid.height) (x => Nat.keepIf ((cells x c).count) (Nat.equal r x)) :=
       rewrite List.sumRangePick (y => (cells _ y).count) grid.width c (h => Eq.cong Cell.count (right _ c h))
     _ = (cells r c).count :=
       List.sumRangePick (x => (cells x c).count) grid.height r (h => Eq.cong Cell.count (below r c h))
@@ -276,13 +276,12 @@ theorem nineSum ∀ (grid: Grid) (cells: Cells)
       List.sumBy (List.range 0 grid.width) (y => Bool.toNat (near r x ∧ near c y ∧ cells x y == Roll)))
       = rowSum cells r c + rowSum cells (Succ r) c + rowSum cells (Succ (Succ r)) c :=
   calc List.sumBy
-    (List.range 0 grid.height)
-    (x => List.sumBy (List.range 0 grid.width) (y => Bool.toNat (near r x ∧ near c y ∧ cells x y == Roll)))
-    _ = List.sumBy (List.range 0 grid.height) (x =>
-        Nat.keepIf
-          (List.sumBy (List.range 0 grid.width) (y => Nat.keepIf ((cells x y).count) (near c y)))
-          (near r x)) := rewrite Bool.toNatAnd _, Bool.toNatAnd _, isRollCount _, <- Nat.keepIfSumBy _
-    _ = List.sumBy (List.range 0 grid.height) (x => Nat.keepIf (rowSum cells (Succ x) c) (near r x)) :=
+    (0 ..< grid.height)
+    (x => List.sumBy (0 ..< grid.width) (y => Bool.toNat (near r x ∧ near c y ∧ cells x y == Roll)))
+    _ = List.sumBy (0 ..< grid.height) (x =>
+        Nat.keepIf (List.sumBy (0 ..< grid.width) (y => Nat.keepIf ((cells x y).count) (near c y))) (near r x)) :=
+      rewrite Bool.toNatAnd _, Bool.toNatAnd _, isRollCount _, <- Nat.keepIfSumBy _
+    _ = List.sumBy (0 ..< grid.height) (x => Nat.keepIf (rowSum cells (Succ x) c) (near r x)) :=
       rewrite nearSum (y => (cells _ y).count) grid.width (y h => Eq.cong Cell.count (right _ y h)) c,
           bordRowShift cells _ c,
           bordRowShift cells _ (Succ c),
@@ -308,15 +307,15 @@ theorem windowIsNeighbours ∀ (grid: Grid) (cells: Cells)
   let self := (x: Nat) => (y: Nat) => Bool.toNat ((r == x ∧ c == y) ∧ cells x y == Roll)
   calc window cells r c
     _ = rowSum cells r c + rowSum cells (Succ r) c + rowSum cells (Succ (Succ r)) c := windowRows cells r c
-    _ = List.sumBy (List.range 0 grid.height) (x =>
-        List.sumBy (List.range 0 grid.width) (y => Bool.toNat (near r x ∧ near c y ∧ cells x y == Roll))) :=
+    _ = List.sumBy (0 ..< grid.height) (x =>
+        List.sumBy (0 ..< grid.width) (y => Bool.toNat (near r x ∧ near c y ∧ cells x y == Roll))) :=
       Eq.flipped (nineSum grid cells below right r c)
-    _ = List.sumBy (List.range 0 grid.height) (x =>
-        List.sumBy (List.range 0 grid.width) (y => adj x y) + List.sumBy (List.range 0 grid.width) (y => self x y)) :=
+    _ = List.sumBy (0 ..< grid.height) (x =>
+        List.sumBy (0 ..< grid.width) (y => adj x y) + List.sumBy (0 ..< grid.width) (y => self x y)) :=
       rewrite splitSelf _ _ _ (selfNear r c _ _), List.sumByAdd [c := Nat] _ _ _
-    _ = List.sumBy (List.range 0 grid.height) (x => List.sumBy (List.range 0 grid.width) (y => adj x y))
-        + List.sumBy (List.range 0 grid.height) (x => List.sumBy (List.range 0 grid.width) (y => self x y)) :=
-      List.sumByAdd (List.range 0 grid.height) (x => List.sumBy (List.range 0 grid.width) (y => adj x y)) (x =>
-        List.sumBy (List.range 0 grid.width) (y => self x y))
+    _ = List.sumBy (0 ..< grid.height) (x => List.sumBy (0 ..< grid.width) (y => adj x y))
+        + List.sumBy (0 ..< grid.height) (x => List.sumBy (0 ..< grid.width) (y => self x y)) :=
+      List.sumByAdd (0 ..< grid.height) (x => List.sumBy (0 ..< grid.width) (y => adj x y)) (x =>
+        List.sumBy (0 ..< grid.width) (y => self x y))
     _ = grid.neighbours cells r c + (cells r c).count :=
       rewrite selfSum grid cells below right r c, countPositionsSum grid (x y => adjacent r c x y ∧ cells x y == Roll)

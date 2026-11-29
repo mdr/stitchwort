@@ -66,9 +66,7 @@ def Position.neighbours (position: Position): List Position := directions.filter
 --| The eight positions around `at`, diagonals included: none above row 0 or
 --| left of column 0. Row by row.
 def Position.around (at: Position): List Position :=
-  [ for row in List.range (at.row - 1) (at.row + 1 + 1),
-        column in List.range (at.column - 1) (at.column + 1 + 1) =>
-    ({ row, column }: Position) ]
+  [for row in at.row - 1 ..= at.row + 1, column in at.column - 1 ..= at.column + 1 => ({ row, column }: Position)]
     |> .filter (near => not (near.row == at.row && near.column == at.column))
 
 --| How many of the eight positions around `at` pass `keep`: what
@@ -113,7 +111,7 @@ def Position.within (position: Position) (height width: Nat): Bool := position.r
 --| Every position in the first `height` rows and `width` columns, row by
 --| row.
 def positions (height width: Nat): List Position :=
-  [for row in List.range 0 height, column in List.range 0 width => ({ row, column }: Position)]
+  [for row in 0 ..< height, column in 0 ..< width => ({ row, column }: Position)]
 
 -- Rows of cells, of any lengths
 

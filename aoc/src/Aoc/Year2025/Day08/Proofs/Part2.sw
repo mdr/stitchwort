@@ -31,7 +31,7 @@ theorem countOne ∀ (q: Nat → Bool) (n v: Nat)
     (vn: v < n)
     (uniq: ∀ (b: Nat) => q b = True → b = v):
     List.occurrences (List.range 0 n) q = 1 :=
-  rewrite List.occurrencesSumBy (List.range 0 n) q, <- Nat.keepIfOne _ then
+  rewrite List.occurrencesSumBy (0 ..< n) q, <- Nat.keepIfOne _ then
     List.sumRangeFromOne q (b => 1) v hv uniq n 0 arithmetic vn
 
 --| If v (below n) passes p, the numbers below n passing p are those other
@@ -40,7 +40,7 @@ theorem countWithout ∀ (p: Nat → Bool) (n v: Nat)
     (hv: p v = True)
     (vn: v < n):
     List.occurrences (List.range 0 n) p = List.occurrences (List.range 0 n) (b => p b ∧ ¬(b == v)) + 1 :=
-  rewrite List.occurrencesSplit (List.range 0 n) v p,
+  rewrite List.occurrencesSplit (0 ..< n) v p,
       countOne (b => p b ∧ (b == v)) n v (rewrite hv, DecEq.refl v) vn (b h =>
         match e: b == v with
           | True => e.read
@@ -57,15 +57,15 @@ theorem onlyOne ∀ (p: Nat → Bool) (n: Nat)
   match e: y == x with
     | True => e.read
     | False =>
-      let some: Nat.leq 1 (List.occurrences (List.range 0 n) (b => p b ∧ ¬(b == x))) = True :=
-        rewrite <- List.anyOccurrences (List.range 0 n) (b => p b ∧ ¬(b == x)) then
+      let some: Nat.leq 1 (List.occurrences (0 ..< n) (b => p b ∧ ¬(b == x))) = True :=
+        rewrite <- List.anyOccurrences (0 ..< n) (b => p b ∧ ¬(b == x)) then
           List.anyRangeIntro (b => p b ∧ ¬(b == x)) n 0 y arithmetic yn (rewrite hy, e)
       arithmetic [countWithout p n x hx xn]
 
 -- The count is the number of circuits -----------------------------------------
 
 --| The boxes 0 to n - 1 that are their own label.
-def ownLabels (c: Circuits) (n: Nat): Nat := List.occurrences (List.range 0 n) (b => c.labelOf b == b)
+def ownLabels (c: Circuits) (n: Nat): Nat := List.occurrences (0 ..< n) (b => c.labelOf b == b)
 
 --| What the count of `circuits` says (point 1 at the top): labels are boxes,
 --| labelled with themselves, and the count is how many there are.
@@ -78,7 +78,7 @@ type Counted (n: Nat) (circuits: Circuits): Prop = {
 theorem countedAtStart ∀ (n: Nat): Counted n (Circuits.separate n) := {
   counts = rewrite labelAtStart n _,
       DecEq.refl [a := Nat] _,
-      List.occurrencesTrue (List.range 0 n),
+      List.occurrencesTrue (0 ..< n),
       List.lengthRangeFrom n 0 then
     byComputing,
   labelBelow = b h => rewrite labelAtStart n b h then h,
@@ -125,7 +125,7 @@ theorem countedMoved ∀ (n: Nat) (done: List (Nat, Nat)) (c: Circuits) (f s: Na
   {
     counts = calc (moved c f s).count
       _ = ownLabels c n - 1 := rewrite counted.counts
-      _ = List.occurrences (List.range 0 n) (b => c.labelOf b == b ∧ ¬(b == c.labelOf f)) :=
+      _ = List.occurrences (0 ..< n) (b => c.labelOf b == b ∧ ¬(b == c.labelOf f)) :=
         rewrite countWithout
               (b => c.labelOf b == b)
               n
@@ -208,7 +208,7 @@ theorem countAboveOne ∀ (n: Nat) (done: List (Nat, Nat)) (c: Circuits)
     | Zero => Void.impossible (notOne (oneCircuitOfNone done))
     | Succ m =>
       let atLeastOne: Nat.leq 1 c.count = True :=
-        rewrite counted.counts, <- List.anyOccurrences (List.range 0 (Succ m)) (b => c.labelOf b == b) then
+        rewrite counted.counts, <- List.anyOccurrences (0 ..< Succ m) (b => c.labelOf b == b) then
           List.anyRangeIntro
             (b => c.labelOf b == b)
             (Succ m)
@@ -287,7 +287,7 @@ theorem allOrderInRange ∀ (points: List Point): List.all (connectionOrder poin
         (boxesBelow points.length) then
     allPairsBoth
       (i => Nat.leq (Succ i) points.length)
-      (List.range 0 points.length)
+      (0 ..< points.length)
       (List.allRangeIntro (i => Nat.leq (Succ i) points.length) points.length 0 (i lo hi => hi))
 
 --| Part 2 is right: for every list of boxes, if connection k is the last one

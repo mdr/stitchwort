@@ -76,9 +76,9 @@ def boxesOf (warehouse: Warehouse): List Cell := warehouse.boxes.toList
 
 --| The puzzle's map of a warehouse, `wide` for part 2's boxes.
 def draw (wide: Bool) (warehouse: Warehouse) (height width: Nat): List Text :=
-  List.range 0 height
+  0 ..< height
     |> .map (row =>
-      List.range 0 width
+      0 ..< width
         |> .map (column =>
           let here := at row.toInt column.toInt
           if here == warehouse.robot then '@'

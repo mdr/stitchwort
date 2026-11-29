@@ -50,7 +50,7 @@ theorem aheadAddOne ∀ (position: Cell) (direction: Direction) (count: Nat):
 theorem decideAhead ∀ (start: Cell) (direction: Direction) (count: Nat) (position: Cell):
     (∃ (j: Nat) => j < count ∧ position = ahead start direction (j + 1))
       ∨ (∀ (i: Nat) => i < count → position ≠ ahead start direction (i + 1)) :=
-  match found: (List.range 0 count).any (i => position == ahead start direction (i + 1)) with
+  match found: (0 ..< count).any (i => position == ahead start direction (i + 1)) with
     | True =>
       let Witness j (Both member same) := found
       Inl (Witness j (Both (arithmetic [List.memRangeFrom j count 0 member]) (DecEq.sound same)))
@@ -59,7 +59,7 @@ theorem decideAhead ∀ (start: Cell) (direction: Direction) (count: Nat) (posit
         (Eq.trans
           (Eq.flipped
             (List.anyOfMem
-              (List.range 0 count) _
+              (0 ..< count) _
               i
               (rewrite same then DecEq.refl (ahead start direction (i + 1)))
               (List.memRangeFromIntro i count 0 (arithmetic) (arithmetic))))

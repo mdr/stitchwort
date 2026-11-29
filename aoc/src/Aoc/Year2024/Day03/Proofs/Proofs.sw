@@ -60,10 +60,7 @@ theorem tallyAfter ∀ (instructions: List Instruction) (k: Nat)
       let before := tallyAfter instructions k (Nat.leTrans k (Succ k) instructions.length (Nat.leSucc k) inRange)
       rewrite List.foldLeftTakeSucc Tally.step Do instructions Tally.start k inRange,
           before,
-          stepAgrees
-            (instructions.take k)
-            (List.range 0 k |> .sumBy (enabledResult instructions))
-            (instructions.getOr k Do),
+          stepAgrees (instructions.take k) (0 ..< k |> .sumBy (enabledResult instructions)) (instructions.getOr k Do),
           List.takeSucc Do instructions k inRange,
           List.sumRangeLast (enabledResult instructions) k
 
@@ -74,7 +71,7 @@ theorem enabledResultsByIndex ∀ (instructions: List Instruction):
     if enabledAfter (instructions.take index) then instruction.result else 0
   Eq.trans
     (Eq.cong (pairs => List.sumBy pairs counted) (List.withIndexRange instructions Do))
-    (List.sumByMap (List.range 0 instructions.length) counted (index => (index, instructions.getOr index Do)))
+    (List.sumByMap (0 ..< instructions.length) counted (index => (index, instructions.getOr index Do)))
 
 --| Part 2 adds up just the enabled results.
 theorem part2Correct ∀ (instructions: List Instruction): solvePart2 instructions = enabledResults instructions :=
@@ -85,7 +82,7 @@ theorem part2Correct ∀ (instructions: List Instruction): solvePart2 instructio
       Eq.cong
         (taken => (List.foldLeft taken start Tally.step).total)
         (Eq.flipped (List.takeAll instructions all (Nat.leRefl all)))
-    _ = List.sumBy (List.range 0 all) (enabledResult instructions) :=
+    _ = List.sumBy (0 ..< all) (enabledResult instructions) :=
       Eq.cong Tally.total (tallyAfter instructions all (Nat.leRefl all))
     _ = enabledResults instructions := Eq.flipped (enabledResultsByIndex instructions)
 
