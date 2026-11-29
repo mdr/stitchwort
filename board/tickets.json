@@ -1,5 +1,5 @@
 {
-  "next": 5098,
+  "next": 5099,
   "tickets": [
     {
       "id": 47,
@@ -542,12 +542,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "decision"
+        "decision",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "mdr/aoc-2024 has inputs for days 1–10 only; days 11 onwards are examples-only (no inputs/ file, no answer entries). Rec: Matt adds inputs when convenient.\n\nAudit note (22 Nov): Audit 22 Nov: records D1436 (Matt adds inputs for 2024 days 11+), not answered; keep.\n",
+      "body": "mdr/aoc-2024 has inputs for days 1–10 only; days 11 onwards are examples-only (no inputs/ file, no answer entries). Rec: Matt adds inputs when convenient.\n\nAudit note (22 Nov): Audit 22 Nov: records D1436 (Matt adds inputs for 2024 days 11+), not answered; keep.\n\nTriage (D3799, 2026-11-29): Matt's own task: add inputs to mdr/aoc-2024 when convenient; no decision outstanding. Size S. Evidence: ticket body: inputs for 2024 days 11+ still absent (audit 22 Nov)",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1006,12 +1008,16 @@
       "where": "",
       "labels": [
         "aoc",
-        "proof"
+        "proof",
+        "kind:bug",
+        "state:needs-decision",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "aoc-older",
-      "body": "D2157 (deferred by Matt, 1 Nov 2026; split out of SW-1020). AoC 2024 day 5: the solver assumes the page-ordering rules are a strict total order on each update's pages, and the parser doesn't check it. The aoc-corpus-review lane reproduced a wrong answer on an input outside the puzzle's promise. Options: (a) check the order in the parser and prove a parser guarantee (partNFromInput) [recommended]; (b) switch to a topological sort that's right for any rules. Start no lane until Matt decides.\n\n\nAudit note (22 Nov): Audit 22 Nov: deferred by D2157 (Matt's); keep as a record, no change in 2024 day 5's promise found.\n",
+      "body": "D2157 (deferred by Matt, 1 Nov 2026; split out of SW-1020). AoC 2024 day 5: the solver assumes the page-ordering rules are a strict total order on each update's pages, and the parser doesn't check it. The aoc-corpus-review lane reproduced a wrong answer on an input outside the puzzle's promise. Options: (a) check the order in the parser and prove a parser guarantee (partNFromInput) [recommended]; (b) switch to a topological sort that's right for any rules. Start no lane until Matt decides.\n\n\nAudit note (22 Nov): Audit 22 Nov: deferred by D2157 (Matt's); keep as a record, no change in 2024 day 5's promise found.\n\nTriage (D3799, 2026-11-29): Decision D2157: (a) check order in parser and prove guarantee [rec] or (b) topological sort. No repro written on ticket. Size M. Evidence: D2157 deferred; ticket body records reproduced wrong answer outside promise",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1022,12 +1028,16 @@
       "where": "",
       "labels": [
         "aoc",
-        "proof"
+        "proof",
+        "kind:bug",
+        "state:needs-decision",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "aoc-older",
-      "body": "D2158 (deferred by Matt, 1 Nov 2026; split out of SW-1020). AoC 2024 day 14: the solver assumes odd grid sizes (quadrants split by a middle row/column). On even sizes it gives a wrong answer (reproduced by the aoc-corpus-review lane). Options: (a) count tiles as the spec does, so even sizes are right too [recommended]; (b) reject even sizes in the parser. Start no lane until Matt decides.\n\n\nAudit note (22 Nov): Audit 22 Nov: deferred by D2158 (Matt's); no change found.\n",
+      "body": "D2158 (deferred by Matt, 1 Nov 2026; split out of SW-1020). AoC 2024 day 14: the solver assumes odd grid sizes (quadrants split by a middle row/column). On even sizes it gives a wrong answer (reproduced by the aoc-corpus-review lane). Options: (a) count tiles as the spec does, so even sizes are right too [recommended]; (b) reject even sizes in the parser. Start no lane until Matt decides.\n\n\nAudit note (22 Nov): Audit 22 Nov: deferred by D2158 (Matt's); no change found.\n\nTriage (D3799, 2026-11-29): Decision D2158: count tiles as the spec does [rec] or reject even sizes. No repro on ticket. Size M. Evidence: D2158 deferred; body says reproduced by aoc-corpus-review lane",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1038,12 +1048,15 @@
       "where": "",
       "labels": [
         "aoc",
-        "proof"
+        "proof",
+        "kind:proof",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "D2159 (deferred by Matt, 1 Nov 2026; split out of SW-1020). AoC 2024 day 13: the branch where the claw machine's determinant is zero is not proved. Recommendation: [prove the zero-determinant branch, Opus]. Start no lane until Matt decides.\n\n\nAudit note (22 Nov): Audit 22 Nov: deferred by D2159 (Matt's); no change found.\n",
+      "body": "D2159 (deferred by Matt, 1 Nov 2026; split out of SW-1020). AoC 2024 day 13: the branch where the claw machine's determinant is zero is not proved. Recommendation: [prove the zero-determinant branch, Opus]. Start no lane until Matt decides.\n\n\nAudit note (22 Nov): Audit 22 Nov: deferred by D2159 (Matt's); no change found.\n\nTriage (D3799, 2026-11-29): Decision D2159: prove it on Opus [rec]; Matt to say go. Size M. Evidence: D2159 deferred; Year2024 Day13 zero-determinant branch unproved per ticket",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2125,12 +2138,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): Audit 22 Nov: still true: Grid still stores `rows: List (List a)` with a `nonEmpty` proof (Common/Grid.sw:156-159).\n",
+      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): Audit 22 Nov: still true: Grid still stores `rows: List (List a)` with a `nonEmpty` proof (Common/Grid.sw:156-159).\n\nTriage (D3799, 2026-11-29): ~70 files touched; small improvement in intent, big in size. Size L. Evidence: aoc/src/Aoc/Common/Grid.sw:156-159 still rows: List (List a) with nonEmpty proof",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2157,12 +2172,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From SW-1370, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: still true: 2021 day 16's readPackets/readGroups return Option, not a Result (Day16.sw:101, 152).\n",
+      "body": "From SW-1370, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: still true: 2021 day 16's readPackets/readGroups return Option, not a Result (Day16.sw:101, 152).\n\nTriage (D3799, 2026-11-29): Thread a Result so decode failures name the problem. Size S. Evidence: aoc/src/Aoc/Year2021/Day16/Day16.sw:101,152 readPackets/readGroups return Option",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2429,12 +2446,14 @@
       "where": "",
       "labels": [
         "aoc",
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "aoc-2020",
-      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8.\n\nAudit note (22 Nov): Audit 22 Nov: 2020 day 8 Proofs/ has Complete.sw with parseComplete only (line 62), no answer completeness or uniqueness theorem; still true.\n",
+      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8.\n\nAudit note (22 Nov): Audit 22 Nov: 2020 day 8 Proofs/ has Complete.sw with parseComplete only (line 62), no answer completeness or uniqueness theorem; still true.\n\nTriage (D3799, 2026-11-29): Still to prove. Size M. Evidence: aoc/src/Aoc/Year2020/Day08/Proofs/ has Complete.sw with parse completeness only; no answer completeness/uniqueness theorem",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2513,12 +2532,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: Position.around is unchanged (flatMap over ranges, Grid.sw:68), but SW-1484-era work added Position.countAround (Grid.sw:76, lemma countAroundIsAround) so the hot use no longer builds the list; re-check whether any hot caller still uses around before doing this; likely obsolete.\n\nBacklog grooming 27 Nov 2026: 2020 day 11 no longer calls `.around` (grep: no 2020 file uses it). Remaining `.around` users: 2021 day 11, 2025 days 4 and 7, Common/Grid.sw. Reword to \"measure whether any of those hot paths use `around` (countAround exists); close if none do\". Probably close-obsolete after a profile.\n",
+      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: Position.around is unchanged (flatMap over ranges, Grid.sw:68), but SW-1484-era work added Position.countAround (Grid.sw:76, lemma countAroundIsAround) so the hot use no longer builds the list; re-check whether any hot caller still uses around before doing this; likely obsolete.\n\nBacklog grooming 27 Nov 2026: 2020 day 11 no longer calls `.around` (grep: no 2020 file uses it). Remaining `.around` users: 2021 day 11, 2025 days 4 and 7, Common/Grid.sw. Reword to \"measure whether any of those hot paths use `around` (countAround exists); close if none do\". Probably close-obsolete after a profile.\n\nTriage (D3799, 2026-11-29): Measure whether 2021 day 11's energy hot path matters; likely close after a profile. Size S. Evidence: grep: remaining .around users 2021 day11 Day11.sw:73 (Flashed.energy), 2025 days 4/7 (Vec.around, different fn); Position.countAround exists (Grid.sw:76)",
       "created": "2026-11-05",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2528,12 +2549,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Plane.sw has compass headings (Plane.sw:96) but no Grid.ray or first-cell-that-passes lemma.\n",
+      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Plane.sw has compass headings (Plane.sw:96) but no Grid.ray or first-cell-that-passes lemma.\n\nTriage (D3799, 2026-11-29): Add Grid.ray and first-cell-that-passes lemma. Size M. Evidence: Plane.sw:96 has compass headings; no Grid.ray in aoc/src/Aoc/Common",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2577,12 +2600,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAlso covers SW-1590 (duplicate, closed; SW-1598).\n\nAudit note (22 Nov): Audit 22 Nov: still true: Common still names positions `at` (Grid.sw:68 and others) and docs/proving-guide.md says nothing about the reserved at.\n",
+      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAlso covers SW-1590 (duplicate, closed; SW-1598).\n\nAudit note (22 Nov): Audit 22 Nov: still true: Common still names positions `at` (Grid.sw:68 and others) and docs/proving-guide.md says nothing about the reserved at.\n\nTriage (D3799, 2026-11-29): Rename in Common or add a line to the proving guide. Size S. Evidence: Common/Grid.sw:68 still names positions `at`; docs/proving-guide.md silent on reserved at",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2609,12 +2634,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: 2021 day 11's Proofs/Rounds.sw:10 already imports the shared countAroundIsAround; Proofs/Around.sw:15 still has its own theorem countAround (a statement against the spec's flashingNeighbours). Check whether that is still a copy of Common.Proofs.countAround (GridAround.sw:12) before closing.\n\nBacklog grooming 27 Nov 2026: 2021 day 11's Proofs/Around.sw `countAround` is not a verbatim copy of Common.Proofs.countAround (GridAround.sw:12): its statement is over a Cavern and a `flashed` predicate, against `flashingNeighbours`, but its proof body repeats the same permOfSameMembers/distinctFilter argument. Reword: \"derive 2021's countAround from the shared one (instantiate rows/keep) instead of re-proving.\"\n",
+      "body": "From 2020 day 11 (SW-1470), 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: 2021 day 11's Proofs/Rounds.sw:10 already imports the shared countAroundIsAround; Proofs/Around.sw:15 still has its own theorem countAround (a statement against the spec's flashingNeighbours). Check whether that is still a copy of Common.Proofs.countAround (GridAround.sw:12) before closing.\n\nBacklog grooming 27 Nov 2026: 2021 day 11's Proofs/Around.sw `countAround` is not a verbatim copy of Common.Proofs.countAround (GridAround.sw:12): its statement is over a Cavern and a `flashed` predicate, against `flashingNeighbours`, but its proof body repeats the same permOfSameMembers/distinctFilter argument. Reword: \"derive 2021's countAround from the shared one (instantiate rows/keep) instead of re-proving.\"\n\nTriage (D3799, 2026-11-29): Derive 2021's from the shared theorem by instantiation. Size S. Evidence: Year2021/Day11/Proofs/Around.sw:12 re-proves countAround that Common/Proofs/GridAround.sw:12 states over rows/keep",
       "created": "2026-11-05",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3046,12 +3073,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: still true: Aoc.Common has no Grammar module (Common/ lists none); day 19 keeps its own.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1571 (2020 day 19).\n\nAudit note (22 Nov): Audit 22 Nov: still true: Aoc.Common has no Grammar module (Common/ lists none); day 19 keeps its own.\n\nTriage (D3799, 2026-11-29): Prove rule-table matcher once; day 19 keeps its own. Size L. Evidence: no Grammar module in aoc/src/Aoc/Common",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3143,12 +3172,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:proof",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: still true: no orientation or image module in Aoc.Common; 2020 day 20 keeps its own (Year2020/Day20/Day20.sw).\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: still true: no orientation or image module in Aoc.Common; 2020 day 20 keeps its own (Year2020/Day20/Day20.sw).\n\nTriage (D3799, 2026-11-29): Move rotate/flip/orientations proofs into Common. Size L. Evidence: no orientation/image module in aoc/src/Aoc/Common; 2020 day 20 keeps its own",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3254,12 +3285,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "aoc-2020",
-      "body": "From SW-1473, 6 Nov 2026. Small.\n\nConfirmed by the profiler (SW-1528): 15M List.lengthOnto calls in ~2.5M turns, 4% of the run.\n\nClosed by SW-2026 when it lands (docs/proposals/compute-once.md).\n\nAudit note (22 Nov): Audit 22 Nov: still true: Year2020/Day15/Day15.sw:66 `Starting.next` still calls starting.numbers.length every turn.\n\nBacklog grooming 27 Nov 2026: Says \"closed by SW-2026 when it lands\", but SW-2026 is a backlog ticket (2020 day 19 and day 15 computed fields) and is not done. Day15.sw:66 still calls starting.numbers.length per turn. Reword: \"hoist `starting.numbers.length` out of Starting.next now (small); SW-2026 may not land soon.\"\n",
+      "body": "From SW-1473, 6 Nov 2026. Small.\n\nConfirmed by the profiler (SW-1528): 15M List.lengthOnto calls in ~2.5M turns, 4% of the run.\n\nClosed by SW-2026 when it lands (docs/proposals/compute-once.md).\n\nAudit note (22 Nov): Audit 22 Nov: still true: Year2020/Day15/Day15.sw:66 `Starting.next` still calls starting.numbers.length every turn.\n\nBacklog grooming 27 Nov 2026: Says \"closed by SW-2026 when it lands\", but SW-2026 is a backlog ticket (2020 day 19 and day 15 computed fields) and is not done. Day15.sw:66 still calls starting.numbers.length per turn. Reword: \"hoist `starting.numbers.length` out of Starting.next now (small); SW-2026 may not land soon.\"\n\nTriage (D3799, 2026-11-29): Part of body (closed by SW-2026) is wrong: SW-2026 not merged; just hoist the length now. Size S. Evidence: Year2020/Day15/Day15.sw:66 Starting.next still calls starting.numbers.length each turn",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3355,12 +3388,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From SW-1617, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: Point.instOrd still exists at aoc/src/Aoc/Common/Point.sw:20, so the check is still to do; do it together with SW-1592 (same question).\n\nBacklog grooming 27 Nov 2026: SW-1592 closed as a duplicate of this card: of SW-1618. Records now get a derived Ord: `type P = {x: Nat, y: Nat}` then `def s: Set P := Set.fromList [...]` checks clean (stitchwort check, \"checked a.sw\"). Keep 1618.\n\nBacklog grooming 27 Nov 2026: The check asked for is now done: a record Set works without a hand-written instance. Reword: \"Drop `Point.instOrd` (aoc/src/Aoc/Common/Point.sw:20) in favour of the derived Ord, if the derived order is x then y (same as the hand-written key) and nothing depends on the instance name; then fix the 2020 day 20 note.\" Then close 1592 with it.\n",
+      "body": "From SW-1617, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: Point.instOrd still exists at aoc/src/Aoc/Common/Point.sw:20, so the check is still to do; do it together with SW-1592 (same question).\n\nBacklog grooming 27 Nov 2026: SW-1592 closed as a duplicate of this card: of SW-1618. Records now get a derived Ord: `type P = {x: Nat, y: Nat}` then `def s: Set P := Set.fromList [...]` checks clean (stitchwort check, \"checked a.sw\"). Keep 1618.\n\nBacklog grooming 27 Nov 2026: The check asked for is now done: a record Set works without a hand-written instance. Reword: \"Drop `Point.instOrd` (aoc/src/Aoc/Common/Point.sw:20) in favour of the derived Ord, if the derived order is x then y (same as the hand-written key) and nothing depends on the instance name; then fix the 2020 day 20 note.\" Then close 1592 with it.\n\nTriage (D3799, 2026-11-29): Drop Point.instOrd if derived order matches (x then y) and nothing names the instance; fix day 20 note. Size S. Evidence: Common/Point.sw:20 Point.instOrd still exists; SW-1592 closed as its duplicate; record Ord derives",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3716,12 +3751,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "runtime"
+        "runtime",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "aoc-2020",
-      "body": "From SW-1657, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no change to Nat.iterate's closure call is recorded (SW-2135, interpreter speed stage 4b, covers copies of recursive functions for capturing lambdas and is still open); still true.\n",
+      "body": "From SW-1657, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no change to Nat.iterate's closure call is recorded (SW-2135, interpreter speed stage 4b, covers copies of recursive functions for capturing lambdas and is still open); still true.\n\nTriage (D3799, 2026-11-29): Likely subsumed by SW-2135; revisit after it. Size M. Evidence: SW-2135 (interpreter speed stage 4b) still open; no Nat.iterate loop primitive in crates/elab/src/std/Nat/Iterate.sw",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7906,12 +7943,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From docs/proposals/map-set-list-model.md. Stages S4 (Opus 90), S5 (Sonnet 75), S6 (Sonnet/Opus 90); split when started. Waits on D3071 (the full proof, about 4 more hours) after S1-S3 land.\n\nAudit note (22 Nov): Audit 22 Nov: still true: 2024 day 9 Proofs/ has Disk.sw, FreeSpace.sw, Part1.sw, Part2.sw and no part2Correct.\n",
+      "body": "From docs/proposals/map-set-list-model.md. Stages S4 (Opus 90), S5 (Sonnet 75), S6 (Sonnet/Opus 90); split when started. Waits on D3071 (the full proof, about 4 more hours) after S1-S3 land.\n\nAudit note (22 Nov): Audit 22 Nov: still true: 2024 day 9 Proofs/ has Disk.sw, FreeSpace.sw, Part1.sw, Part2.sw and no part2Correct.\n\nTriage (D3799, 2026-11-29): Waits on D3071 (the full proof) and S1-S3; no ticket for the blocker. Size L. Evidence: aoc/src/Aoc/Year2024/Day09/Proofs has Disk/FreeSpace/Part1/Part2.sw, no part2Correct",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7921,12 +7961,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From docs/proposals/map-set-list-model.md. After SW-2138. 45 min.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): Audit 22 Nov: still true: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90 (the ticket cites :74); SW-2138 not checked here; SW-2174 is the neighbouring std-from-AoC ticket.\n\nBacklog grooming 27 Nov 2026: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90, not :74. SW-2138 is done (map-of-sets). Day 6 Sightlines/day 18 findUnreducedNone items not checked.\n",
+      "body": "From docs/proposals/map-set-list-model.md. After SW-2138. 45 min.\n\n7 Nov: docs/reviews/SW-2159-aoc-lemmas-to-std.md says which of its lanes absorbs this (SW-2169-SW-2175).\n\nAudit note (22 Nov): Audit 22 Nov: still true: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90 (the ticket cites :74); SW-2138 not checked here; SW-2174 is the neighbouring std-from-AoC ticket.\n\nBacklog grooming 27 Nov 2026: noneHeld is at Year2024/Day23/Proofs/Part2.sw:90, not :74. SW-2138 is done (map-of-sets). Day 6 Sightlines/day 18 findUnreducedNone items not checked.\n\nTriage (D3799, 2026-11-29): Reuse std lemmas; line numbers in title are stale (:90/:23 now :87/:28). Size S. Evidence: Year2024/Day23/Proofs/Part2.sw:87 noneHeld; Year2021/Day18/Proofs/Parse.sw:28 findUnreducedNone; SW-2138 done",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7971,12 +8013,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From docs/proposals/enough-fuel.md. Stage 3, after SW-2148. audit:touched for both namespaces. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: the ticket's files are stale: there is no Settle.sw or Cascade.sw; 2020 day 11's firstSeat lives in Day11.sw and Proofs/Parts.sw, 2021 day 11 has Day11.sw and Proofs/. It also waits on the loop kit, SW-2147 (not built: no Loop.sw in crates/elab/src/std/Nat).\n\nBacklog grooming 27 Nov 2026: Files named are stale (there is no Settle.sw/Cascade.sw as the card says; Cascade.sw does exist at aoc/src/Aoc/Year2021/Day11/Proofs/Cascade.sw, but 2020 day 11's firstSeat is in Day11.sw and Proofs/Parts.sw). Still waits on SW-2147 (no LoopStep/Loop.run in std). Reword the paths.\n",
+      "body": "From docs/proposals/enough-fuel.md. Stage 3, after SW-2148. audit:touched for both namespaces. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: the ticket's files are stale: there is no Settle.sw or Cascade.sw; 2020 day 11's firstSeat lives in Day11.sw and Proofs/Parts.sw, 2021 day 11 has Day11.sw and Proofs/. It also waits on the loop kit, SW-2147 (not built: no Loop.sw in crates/elab/src/std/Nat).\n\nBacklog grooming 27 Nov 2026: Files named are stale (there is no Settle.sw/Cascade.sw as the card says; Cascade.sw does exist at aoc/src/Aoc/Year2021/Day11/Proofs/Cascade.sw, but 2020 day 11's firstSeat is in Day11.sw and Proofs/Parts.sw). Still waits on SW-2147 (no LoopStep/Loop.run in std). Reword the paths.\n\nTriage (D3799, 2026-11-29): Blocked on SW-2147 (loop kit); paths in title stale. Size M. Evidence: Year2021/Day11/Proofs/Cascade.sw exists; no Loop.run / LoopStep in crates/elab/src/std",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7986,12 +8031,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From docs/proposals/enough-fuel.md. Stage 4, after SW-2147; beside SW-2149. audit:touched -- Aoc.Year2024.Day17. 50 min.\n\nAudit note (22 Nov): Audit 22 Nov: waits on the loop kit, SW-2147 (no Loop.run in std); Day17/Proofs/Run.sw:64 still has runMoreFuel.\n",
+      "body": "From docs/proposals/enough-fuel.md. Stage 4, after SW-2147; beside SW-2149. audit:touched -- Aoc.Year2024.Day17. 50 min.\n\nAudit note (22 Nov): Audit 22 Nov: waits on the loop kit, SW-2147 (no Loop.run in std); Day17/Proofs/Run.sw:64 still has runMoreFuel.\n\nTriage (D3799, 2026-11-29): Blocked on SW-2147 (loop kit). Size M. Evidence: Year2024/Day17/Proofs/Run.sw:64 still has runMoreFuel; no Loop.run in std",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8127,12 +8175,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane D1; its brief paragraph is in the report. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Year2024/Day12/Proofs/Corners.sw:18 defines its own `total` with totalCong/totalAdd.\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md, lane D1; its brief paragraph is in the report. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Year2024/Day12/Proofs/Corners.sw:18 defines its own `total` with totalCong/totalAdd.\n\nTriage (D3799, 2026-11-29): Move onto std sum-over-range lemmas. Size S. Evidence: Year2024/Day12/Proofs/Corners.sw:18 defines own total",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8228,12 +8278,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md (a statement change, so kept out of the move lanes). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: 2021 day 1's Spec has no List.windows (grep); std has List.windows (SortLemmas.sw:196).\n",
+      "body": "From docs/reviews/SW-2159-aoc-lemmas-to-std.md (a statement change, so kept out of the move lanes). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: 2021 day 1's Spec has no List.windows (grep); std has List.windows (SortLemmas.sw:196).\n\nTriage (D3799, 2026-11-29): Restate spec with std List.windows. Size S. Evidence: Year2021/Day01/Proofs/Proofs.sw has windowsLong, own spec; std List.windows at SortLemmas.sw:196",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9419,12 +9471,14 @@
       "where": "",
       "labels": [
         "aoc",
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From SW-2320's report. Matt, 7 Nov 2026: array-like Grid is fine as long as it satisfies the same theorems. SW-2320 used a per-round lookup table in day 11 instead. Orchestrator's call: next, after the overnight speed work. 90 min.\n\nAudit note (22 Nov): 22 Nov: not done: aoc/src/Aoc/Common/Grid.sw still keeps rows as lists (an Array table is built only inside one lookup, line 222). It is Aoc.Common work as much as speed.\n",
+      "body": "From SW-2320's report. Matt, 7 Nov 2026: array-like Grid is fine as long as it satisfies the same theorems. SW-2320 used a per-round lookup table in day 11 instead. Orchestrator's call: next, after the overnight speed work. 90 min.\n\nAudit note (22 Nov): 22 Nov: not done: aoc/src/Aoc/Common/Grid.sw still keeps rows as lists (an Array table is built only inside one lookup, line 222). It is Aoc.Common work as much as speed.\n\nTriage (D3799, 2026-11-29): Array-backed Grid with agreement lemmas; wide benefit across days. Size L. Evidence: Common/Grid.sw rows still lists; Array table only inside one lookup",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13760,11 +13814,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "aoc-common",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): One isSpace lemma family in Aoc.Common or std. Size S. Evidence: Year2020/Day04/Proofs/Complete.sw:160 spaceNotValue still has the per-day isSpace pattern; Day06,16,19,20 likewise",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15602,12 +15659,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "aoc-older",
-      "body": "From the triage of SW-816 (SW-2015); see its 30 Oct clarification. After SW-830, 117 of 120 generated adders are repaired; the 3 misses return None, all with swaps spread across bits. part2Sound and part2Correct prove any returned answer is a correct repair. To close: backtrack across bits within the budget, then prove completeness (Matt: backlog, not urgent). Day 24 has no real input in the repo.",
+      "body": "From the triage of SW-816 (SW-2015); see its 30 Oct clarification. After SW-830, 117 of 120 generated adders are repaired; the 3 misses return None, all with swaps spread across bits. part2Sound and part2Correct prove any returned answer is a correct repair. To close: backtrack across bits within the budget, then prove completeness (Matt: backlog, not urgent). Day 24 has no real input in the repo.\n\nTriage (D3799, 2026-11-29): Backtrack across bits, then prove completeness. Size M. Evidence: Year2024/Day24/Day24.sw:256 repair budget-limited; ticket says 3 of 120 generated adders miss",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17210,11 +17269,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "aoc-older",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: its three AoC sites are a subset of SW-3604's AoC share; keep as the small concrete one.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: its three AoC sites are a subset of SW-3604's AoC share; keep as the small concrete one.\n\nTriage (D3799, 2026-11-29): Not rechecked with the elaborator (paper lane); line numbers may have drifted. Size S. Evidence: W-PROOF-CHAIN sites named (Year2021/Day16/Proofs/Answers.sw:66, Year2024/Day12/Proofs/Sides.sw:305,342); not re-run",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17834,11 +17896,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "whereabouts",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no imul/ToInt32 module in std yet (Hints.sw and Random.sw still model them by hand); could sit in floats or std-library as well as whereabouts.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no imul/ToInt32 module in std yet (Hints.sw and Random.sw still model them by hand); could sit in floats or std-library as well as whereabouts.\n\nTriage (D3799, 2026-11-29): JS 32-bit ops module so ports need no hand model; whereabouts Hints/Random hand-model them. Size M. Evidence: grep imul/ToInt32/ToUint32 in crates/elab/src/std: none",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17863,11 +17928,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "whereabouts",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: this is a language (operator spelling) question, so Matt's: needs a D question with a recommendation before a Sonnet lane; the [Sonnet] tag only fits the later implementation.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: this is a language (operator spelling) question, so Matt's: needs a D question with a recommendation before a Sonnet lane; the [Sonnet] tag only fits the later implementation.\n\nTriage (D3799, 2026-11-29): Is a JS-style IEEE comparison operator wanted? Language spelling is Matt's. Size S. Evidence: crates/elab/src/std/Float/Float.sw:395 Float.ieeeLt; docs/syntax.md says port a > b as ieeeLt b a; apps/whereabouts/src/Whereabouts/Hints.sw:57 uses prefix form",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25915,11 +25984,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "aoc-older",
-      "body": "From SW-5010.",
+      "body": "From SW-5010.\n\nTriage (D3799, 2026-11-29): Unblocked: replace Eq.subst with rewrite <- stepCorrect; check it passes. Size S. Evidence: SW-5010 done (1de60a96c merged); Year2021/Day11/Proofs/Parts.sw:45,49 still Eq.subst",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -27288,6 +27360,24 @@
       ],
       "epic": "test-infra",
       "body": "SW-5086 friction: dev/fmt-twin s6a --sw target/release/stitchwort failed, absolute paths worked. Also add to docs/testing.md: to check tools/fmt refuses a file, dev/fmt-twin s6a --files ABS --sw ABS.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5098,
+      "title": "stitchwort doc NAME FILE on a scratch file outside the repo gave E-INTERNAL 'std/Stream/Stream.sw doesn't check' (copied release binary)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "editor-playground",
+      "body": "SW-5095 grooming (editor-docs lane) finding, 29 Nov 2026: a copy of target/release/stitchwort in the scratchpad, run as doc on a probe file, failed with E-INTERNAL std/Stream/Stream.sw doesn't check. The binary may have been copied while a rebuild was under way (rebuilt 13:43), so reproduce with a fresh build first. An internal error is at least major.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
