@@ -13,7 +13,9 @@ than fall back. (D3449 amends this, 9 Nov 2026: an explicit `--native` stops
 with an error, never falls back, but with no flag `run` and `build` use the
 best runner available, and the whole program runs on the machine, with one
 warning naming why, where native code refuses it or can't reserve its stack:
-SW-2545. Never per body.) In his words: "surely a compiler doesn't hedge its bets, the job is to
+SW-2545. Never per body. Native code is the default for `run`, `test` and
+`build` since SW-2546 (D3448); `--machine` picks the machine, and `--native`
+is the "native or fail" form.) In his words: "surely a compiler doesn't hedge its bets, the job is to
 create a native executable, not a hybrid thing that may or may not run an
 interpreter instead." This overturns D1287 (the hybrid as the architecture,
 standalone-executables.md).

@@ -1055,8 +1055,8 @@ Each route is judged on:
 | N2 | Split in two (D1279). **N2a** (built, [below](#n2a-as-built-25-october-2026-d1279)): registers in machine registers, counters in registers. **N2b** (built, [below](#n2b-as-built-26-october-2026)): the big-stack thread and the full `E-RESOURCE` handling; tail calls between functions (`return_call`), with the tail-call tests below. | §6's stack-safety tests pass under `--native`, and the counter fires before the stack on every supported target |
 | N3 | The remaining instructions: closures, `Apply`/`Pap` (eval/apply), `Int`/`Text`/`NumSwitch`, `Captured`, `Global` constants. Built, [below](#n3-as-built-26-october-2026-d1285). | Every function compiles; `machine.rs`'s differential tests pass under `--native` |
 | N4 | Effects: the effect loop calls compiled continuations; `Text.fold`; the `Delay` runner. | `effect_differential.rs` and the partial tests agree three ways |
-| N5 | Run the whole differential suite with `--native` added; fix what it finds. | All agree |
-| N6 | Make `--native` the default for `run` and `test` in the CLI (the machine stays as `--machine`, the playground's runner and the fallback); a benchmark in `bench/`. | Decision at the time, like D386 |
+| N5 | Run the whole differential suite with `--native` added; fix what it finds. **Done** (N5a, N5b: `STITCHWORT_TEST_RUN`). | All agree |
+| N6 | Make native code the default for `run`, `test` and `build` in the CLI (the machine stays as `--machine`, the playground's runner and the fallback; `--native` stays as "native or fail"); a benchmark in `bench/`. **Done** (SW-2546, D3448, D3449, D3450). | Decision at the time, like D386 |
 | N7–N8 | Tuning from profiles: keep counters in registers, avoid materialising `Ordering`-like tags, inline more runtime fast paths. | Measured gains |
 | R1–R4 (later) | Representation: unboxed `Nat`/`Int` fields and smaller nodes, by type, in the IR. Helps both runners. | Its own design note first |
 | A1–A2 (any time) | Machine tuning for the playground: frame entry without register clearing, a few superinstructions. | Measured gains |

@@ -3,10 +3,9 @@
 //! effectful programs, each run on the reference evaluator (the type
 //! checker's own, whose computations are trees), on the machine of
 //! `stitchwort-rt` and as JavaScript under Node, which must print the same
-//! and end the same way. With `STITCHWORT_TEST_RUN=native`, a fourth backend
-//! compiles the program to Cranelift code in process and runs that too (the
-//! rest of the suite's switch, docs/reviews/SW-2535-native-default-plan.md,
-//! N5a); without it nothing changes.
+//! and end the same way. Unless `STITCHWORT_TEST_RUN=machine`, a fourth
+//! backend compiles the program to Cranelift code in process and runs that
+//! too (the rest of the suite's switch, docs/testing.md).
 //!
 //! A program is a tree of functions over `Nat` that perform the operations of
 //! four abilities, `Fail` and `IO`, and handle them with handlers of every
@@ -1268,7 +1267,7 @@ enum Ran {
 }
 
 /// The backends a program runs on, in the order of [`Ran::Runs`]: native
-/// code is the last, and only when `STITCHWORT_TEST_RUN=native`.
+/// code is the last, left out when `STITCHWORT_TEST_RUN=machine`.
 fn backends() -> Vec<&'static str> {
     let mut names = vec!["reference", "machine", "js"];
     if native_wanted() {
@@ -1277,12 +1276,13 @@ fn backends() -> Vec<&'static str> {
     names
 }
 
-/// Whether `STITCHWORT_TEST_RUN` is `native` (unset or `machine` is not;
-/// the CLI suites' helper, `tests/running/common`, reads it the same way).
+/// Whether native code is a backend: `STITCHWORT_TEST_RUN` is `native`, or
+/// unset (the default runner is native code); `machine` is not (the CLI
+/// suites' helper, `tests/running/common`, reads it the same way).
 fn native_wanted() -> bool {
     match std::env::var("STITCHWORT_TEST_RUN").as_deref() {
-        Err(_) | Ok("") | Ok("machine") => false,
-        Ok("native") => true,
+        Ok("machine") => false,
+        Err(_) | Ok("") | Ok("native") => true,
         Ok(other) => panic!("STITCHWORT_TEST_RUN={other}: expected `native` or `machine`"),
     }
 }

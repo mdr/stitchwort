@@ -98,7 +98,7 @@ class Program:
         in_dir = f"cd {shlex.quote(str(where))} && "
         sw = shlex.quote(str(sw))
         if runner == "run":
-            return f"{in_dir}{sw} run {target} {sw_args}"
+            return f"{in_dir}{sw} run --machine {target} {sw_args}"
         if runner == "js":
             return f"{in_dir}{sw} run --js {target} {sw_args}"
         if runner == "jit":

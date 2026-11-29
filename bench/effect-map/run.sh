@@ -37,7 +37,7 @@ for n in "$@"; do
   for mode in ${MODES:-setup sum map fail}; do
     r=$rounds m=$mode
     [ "$mode" = setup ] && r=0 m=map
-    echo "rt $mode $n $r $(best "$m $n $r" "$sw" run "$src")"
+    echo "rt $mode $n $r $(best "$m $n $r" "$sw" run --machine "$src")"
     echo "js $mode $n $r $(best "$m $n $r" "$sw" run --js "$src")"
   done
 done
