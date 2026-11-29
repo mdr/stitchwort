@@ -80,9 +80,14 @@ enum ColorArg {
     Never,
 }
 
-/// Why this run couldn't reserve the native stack (SW-605), when
-/// `--native-if-possible` found out.
+/// Why this run couldn't reserve the native stack (SW-605), when a command
+/// that runs natively where it can found out.
 static NATIVE_STACK_REFUSED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// What `--native` says in a build without native code.
+#[cfg_attr(feature = "native", allow(dead_code))]
+const NO_NATIVE_FEATURE: &str = "this `stitchwort` was built without the `native` feature, so it \
+     has no native code (build with `--features native`, which is the default)";
 
 /// How `--color` was given; see [`report`].
 static COLOR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
@@ -602,17 +607,20 @@ enum Command {
         #[arg(long)]
         project: Option<PathBuf>,
         /// Run the tests on the reference evaluator (the type checker's own,
-        /// which is much slower) instead of the fast runtime
+        /// which is much slower) instead of native code or the machine
         #[arg(long)]
         reference: bool,
-        /// Run the tests as native code, compiled together; a test that
-        /// can't run natively runs on the fast runtime, with the same
-        /// outcome. Needs a build with the `native` feature
+        /// Run the tests on the machine (the bytecode runtime) instead of
+        /// as native code
+        #[arg(long, conflicts_with_all = ["reference", "native"])]
+        machine: bool,
+        /// Run the tests as native code, compiled together (the default;
+        /// a test that can't run natively runs on the machine, with the same
+        /// outcome). Fails in a build without the `native` feature
         #[arg(long, conflicts_with = "reference")]
         native: bool,
-        /// With --native, say on standard error what ran natively, and why
-        /// anything didn't
-        #[arg(long, requires = "native")]
+        /// Say on standard error what ran natively, and why anything didn't
+        #[arg(long, conflicts_with_all = ["reference", "machine"])]
         verbose: bool,
         /// Run every test afresh and compare each result with the cached
         /// one, failing on any that differs; the cache is not written. A
@@ -639,13 +647,14 @@ enum Command {
         #[arg(
             long,
             requires = "target",
-            conflicts_with_all = ["project", "reference", "native", "verify_cache"]
+            conflicts_with_all = ["project", "reference", "machine", "native", "verify_cache"]
         )]
         std: bool,
     },
     /// Type-check a file, then run its `main`; or run a function of the
     /// project by its full name (`Day05.main`). Reads standard input and
-    /// writes standard output
+    /// writes standard output. The program runs as native code where it
+    /// compiles to it, else on the machine, with a warning saying why
     Run {
         /// A file, or the full name of a function in the project
         target: String,
@@ -654,33 +663,26 @@ enum Command {
         #[arg(long)]
         js: bool,
         /// Run on the reference evaluator (the type checker's own, which is
-        /// much slower and recurses less deeply) instead of the fast runtime
-        #[arg(long, conflicts_with = "js")]
+        /// much slower and recurses less deeply) instead of native code
+        #[arg(long, conflicts_with_all = ["js", "machine"])]
         reference: bool,
-        /// Run the functions `main` calls as native code, where they and
-        /// everything they reach compile (stage N1; experimental). Needs a
-        /// build with the `native` feature
-        #[arg(long, conflicts_with_all = ["js", "reference"], group = "native_mode")]
+        /// Run on the machine (the bytecode runtime) instead of native code
+        #[arg(long, conflicts_with_all = ["js", "reference", "native"])]
+        machine: bool,
+        /// Run the whole program as native code, or stop with an error if
+        /// it, or this host, can't (without this, a program native code
+        /// refuses runs on the machine, with a warning). Fails in a build
+        /// without the `native` feature
+        #[arg(long, conflicts_with_all = ["js", "reference", "machine", "profile"])]
         native: bool,
-        /// Native code where the program compiles to it, else the whole
-        /// program on the machine, with a warning naming why (D3449, SW-2545:
-        /// the runner a plain `run` will use once native code is the
-        /// default, SW-2546)
-        #[arg(
-            long,
-            hide = true,
-            conflicts_with_all = ["js", "reference", "profile", "alloc_trace"],
-            group = "native_mode"
-        )]
-        native_if_possible: bool,
-        /// With --native, say on standard error what ran natively, and why
-        /// anything didn't
-        #[arg(long, requires = "native_mode")]
+        /// Say on standard error what ran natively, and why anything didn't
+        #[arg(long, conflicts_with_all = ["js", "reference", "machine"])]
         verbose: bool,
         /// After the run, print on standard error where its time went: for
         /// each definition, its calls, and its self and total time, sampled
         /// every millisecond. An interrupted run (Ctrl-C, `timeout`) prints
-        /// the profile so far. Only on the fast runtime
+        /// the profile so far. Only on the machine, which it then uses
+        /// (`task profile:native` profiles native code)
         #[arg(long, conflicts_with_all = ["js", "reference", "native", "alloc_trace"])]
         profile: bool,
         /// With --profile, how many definitions to show, most self time
@@ -691,11 +693,11 @@ enum Command {
         /// one above it
         #[arg(long)]
         project: Option<PathBuf>,
-        /// Write the fast runtime's allocation trace (`alloc`, `reuse`,
-        /// `inc`, `dec`, `free` of constructor cells, identities numbered
-        /// by first appearance) to FILE. Only in a build with the
-        /// `alloc-trace` feature; for comparing native code with the
-        /// machine
+        /// Write the allocation trace (`alloc`, `reuse`, `inc`, `dec`,
+        /// `free` of constructor cells, identities numbered by first
+        /// appearance) to FILE. Only in a build with the `alloc-trace`
+        /// feature; for comparing native code with the machine, which runs
+        /// the program unless `--native` is given
         #[arg(long, hide = true, value_name = "FILE", conflicts_with_all = ["js", "reference"])]
         alloc_trace: Option<PathBuf>,
         #[command(flatten)]
@@ -1120,18 +1122,17 @@ enum Command {
         #[arg(long, requires = "js")]
         source_map: bool,
         /// Compile `main` and every function it reaches to native code in
-        /// the executable, as `run --native` does, or fail if any can't be:
-        /// the executable has no machine to fall back to. Needs a build
-        /// with the `native` feature
-        #[arg(long, conflicts_with = "js", group = "native_mode")]
+        /// the executable, or fail if any can't be: the executable has no
+        /// machine to fall back to. Without this, a program native code
+        /// refuses is built as the machine's executable, with a warning.
+        /// Fails in a build without the `native` feature
+        #[arg(long, conflicts_with_all = ["js", "machine"])]
         native: bool,
-        /// Native code where the program compiles to it, else the machine's
-        /// object, with a warning naming why (D3449, SW-2545: what a plain
-        /// `build` will do once native code is the default, SW-2546)
-        #[arg(long, hide = true, conflicts_with = "js", group = "native_mode")]
-        native_if_possible: bool,
-        /// With --native, say on standard error what was compiled
-        #[arg(long, requires = "native_mode")]
+        /// Build the machine's executable instead of native code
+        #[arg(long, conflicts_with_all = ["js", "native"])]
+        machine: bool,
+        /// Say on standard error what was compiled, and why anything wasn't
+        #[arg(long, conflicts_with_all = ["js", "machine"])]
         verbose: bool,
         /// With --native, each compiled body counts its own entries, which
         /// a runtime built with the `call-counts` feature reports when
@@ -1156,6 +1157,41 @@ enum Command {
 }
 
 impl Command {
+    /// Whether it runs the program or tests as native code: asked for with
+    /// `--native`, or by default.
+    fn runs_natively(&self) -> bool {
+        match self {
+            Command::Run { native, .. } | Command::Test { native, .. } => {
+                *native || self.runs_natively_if_possible()
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether it runs natively unless it can't: `run` and `test` with no
+    /// runner flag and nothing that only the machine does.
+    fn runs_natively_if_possible(&self) -> bool {
+        matches!(
+            self,
+            Command::Run {
+                native: false,
+                machine: false,
+                js: false,
+                reference: false,
+                profile: false,
+                alloc_trace: None,
+                ..
+            } | Command::Test {
+                native: false,
+                machine: false,
+                reference: false,
+                verify_cache: false,
+                std: false,
+                ..
+            }
+        )
+    }
+
     /// Whether running it reads the standard library. `fmt` doesn't; `lsp`
     /// reads it after `initialize`, so that it can say why to the editor.
     fn needs_std(&self) -> bool {
@@ -1372,29 +1408,21 @@ fn main() -> ExitCode {
     if matches!(cli.command, Command::Run { js: true, .. }) {
         stitchwort_cli::node_wait::wait_for_node();
     }
-    // `run --native` and `test --native` run native code on this thread,
-    // whose stack must hold whatever the run sizes for its frames: up to
-    // the cap (docs/proposals/native-only.md §3). Checking still uses only
-    // `STACK` of it (`new_session`).
-    let mut stack = match &cli.command {
-        Command::Run { native: true, .. }
-        | Command::Run {
-            native_if_possible: true,
-            ..
-        }
-        | Command::Test { native: true, .. } => stitchwort_host::NATIVE_STACK,
-        _ => STACK,
+    // `run` and `test` run native code on this thread, whose stack must
+    // hold whatever the run sizes for its frames: up to the cap
+    // (docs/proposals/native-only.md §3). Checking still uses only `STACK`
+    // of it (`new_session`).
+    let mut stack = if cli.command.runs_natively() {
+        stitchwort_host::NATIVE_STACK
+    } else {
+        STACK
     };
     // A host that won't reserve the native stack (SW-605) can't run native
-    // code, but can still run the machine: `--native-if-possible` says so
-    // and goes on with the usual stack. `--native` keeps the error below.
-    if matches!(
-        cli.command,
-        Command::Run {
-            native_if_possible: true,
-            ..
-        }
-    ) && let Err(e) = stitchwort_host::try_with_stack(stack, || ())
+    // code, but can still run the machine: a run that only prefers native
+    // code says so and goes on with the usual stack. `--native` keeps the
+    // error below.
+    if cli.command.runs_natively_if_possible()
+        && let Err(e) = stitchwort_host::try_with_stack(stack, || ())
     {
         NATIVE_STACK_REFUSED.get_or_init(|| e.to_string());
         stack = STACK;
@@ -1531,6 +1559,7 @@ fn run(cli: Cli) -> ExitCode {
             cache,
             project,
             reference,
+            machine,
             native,
             verbose,
             verify_cache,
@@ -1542,7 +1571,13 @@ fn run(cli: Cli) -> ExitCode {
             &cache,
             project.as_deref(),
             reference,
-            native.then_some(verbose),
+            // By default native code, where this build and host have it
+            // (a run on the machine gives the same results).
+            (native
+                || (cfg!(feature = "native")
+                    && !(reference || machine || verify_cache)
+                    && NATIVE_STACK_REFUSED.get().is_none()))
+            .then_some(verbose),
             verify_cache,
             &TestOutput {
                 only: only.as_deref(),
@@ -1553,8 +1588,8 @@ fn run(cli: Cli) -> ExitCode {
             target,
             js,
             reference,
+            machine,
             native,
-            native_if_possible,
             verbose,
             profile,
             profile_top,
@@ -1567,9 +1602,12 @@ fn run(cli: Cli) -> ExitCode {
             run_target(
                 &target,
                 js,
-                reference,
-                native.then_some(verbose),
-                native_if_possible.then_some(verbose),
+                RunnerFlags {
+                    reference,
+                    machine,
+                    native,
+                    verbose,
+                },
                 profile.then_some(profile_top),
                 alloc_trace.as_deref(),
                 project.as_deref(),
@@ -1888,7 +1926,7 @@ fn run(cli: Cli) -> ExitCode {
             js: false,
             out,
             native,
-            native_if_possible,
+            machine,
             verbose,
             count_bodies,
             pc_map,
@@ -1901,10 +1939,10 @@ fn run(cli: Cli) -> ExitCode {
             project.as_deref(),
             if native {
                 build::NativeMode::Required { verbose }
-            } else if native_if_possible {
-                build::NativeMode::IfPossible { verbose }
-            } else {
+            } else if machine {
                 build::NativeMode::No
+            } else {
+                build::NativeMode::IfPossible { verbose }
             },
             build::Profiling {
                 count_bodies,
@@ -1988,7 +2026,7 @@ fn native_spike(rounds: u64, memory: Option<&str>) -> ExitCode {
 #[cfg(not(feature = "native"))]
 #[inline(never)]
 fn native_spike(_rounds: u64, _memory: Option<&str>) -> ExitCode {
-    eprintln!("error: this `stitchwort` was built without native code; build it with `task build`");
+    eprintln!("error: {NO_NATIVE_FEATURE}");
     ExitCode::FAILURE
 }
 
@@ -3350,9 +3388,7 @@ fn test(
 ) -> ExitCode {
     #[cfg(not(feature = "native"))]
     if native.is_some() {
-        eprintln!(
-            "error: this `stitchwort` was built without native code; build it with `task build`"
-        );
+        eprintln!("error: {NO_NATIVE_FEATURE}");
         return ExitCode::FAILURE;
     }
     let test_cache = |cache: &CacheArgs, base: &Path| {
@@ -3882,15 +3918,22 @@ fn load_main(
     Ok((session, main, goals))
 }
 
+/// The options of `run` that pick a runner.
+#[derive(Clone, Copy)]
+struct RunnerFlags {
+    reference: bool,
+    machine: bool,
+    native: bool,
+    verbose: bool,
+}
+
 /// `run`: a file's `main`, or a function of the project by its full name.
 #[allow(clippy::too_many_arguments)] // one per `run` option
 #[inline(never)]
 fn run_target(
     target: &str,
     js: bool,
-    reference: bool,
-    native: Option<bool>,
-    if_possible: Option<bool>,
+    flags: RunnerFlags,
     profile: Option<usize>,
     alloc_trace: Option<&Path>,
     project: Option<&Path>,
@@ -3903,27 +3946,46 @@ fn run_target(
         );
         return ExitCode::FAILURE;
     }
+    let RunnerFlags {
+        reference,
+        machine,
+        native,
+        verbose,
+    } = flags;
     #[cfg(not(feature = "native"))]
-    if native.is_some() {
-        eprintln!(
-            "error: this `stitchwort` was built without native code; build it with `task build`"
-        );
+    if native {
+        eprintln!("error: {NO_NATIVE_FEATURE}");
         return ExitCode::FAILURE;
     }
-    let runner = match native {
-        Some(verbose) => Runner::Native {
+    // The machine-only options say so rather than leave native code
+    // unexplained.
+    if !native && !machine && !reference && !js {
+        if profile.is_some() {
+            eprintln!(
+                "note: --profile runs on the machine; `task profile:native` profiles native code"
+            );
+        } else if alloc_trace.is_some() {
+            eprintln!("note: --alloc-trace runs on the machine; add --native to trace native code");
+        }
+    }
+    let runner = if native {
+        Runner::Native {
             verbose,
             trace: alloc_trace.is_some(),
-        },
-        None if if_possible.is_some() => Runner::NativeIfPossible {
-            verbose: if_possible.unwrap_or_default(),
-            trace: alloc_trace.is_some(),
-        },
-        None if reference => Runner::Reference,
-        None if profile.is_some() => Runner::Profile {
-            top: profile.unwrap_or_default(),
-        },
-        None => Runner::Machine,
+        }
+    } else if reference {
+        Runner::Reference
+    } else if machine {
+        Runner::Machine
+    } else if let Some(top) = profile {
+        Runner::Profile { top }
+    } else if alloc_trace.is_some() {
+        Runner::Machine
+    } else {
+        Runner::NativeIfPossible {
+            verbose,
+            trace: false,
+        }
     };
     let (mut session, main, _) = match load_main(target, project, cache) {
         Ok(loaded) => loaded,
@@ -3938,7 +4000,7 @@ fn run_target(
         #[cfg(feature = "alloc-trace")]
         if let Some(path) = alloc_trace {
             // Native code's layout probe makes values: kept out of the trace.
-            if native.is_some() || if_possible.is_some() {
+            if native {
                 let _ = stitchwort_rt::native_abi::probe_layout();
             }
             stitchwort_rt::alloc_trace::start();
@@ -5999,7 +6061,7 @@ fn run_main(session: &mut Session, main: &Main, runner: Runner) -> ExitCode {
     if let Runner::NativeIfPossible { verbose, .. } = runner {
         warn_machine_fallback(
             "running on the machine, not as native code",
-            &["this `stitchwort` was built without native code".into()],
+            &["this `stitchwort` was built without the `native` feature".into()],
             verbose,
         );
         runner = Runner::Machine;
@@ -6032,7 +6094,7 @@ fn run_main(session: &mut Session, main: &Main, runner: Runner) -> ExitCode {
             unreachable!("`run --native` is refused without the `native` feature")
         }
         Runner::NativeIfPossible { .. } => {
-            unreachable!("`run --native-if-possible` settles on one runner first")
+            unreachable!("a plain `run` settles on one runner first")
         }
     };
     // Out of keys mode before an error is shown, so it's on the normal
@@ -6137,7 +6199,7 @@ fn warn_machine_fallback(doing: &str, why: &[String], verbose: bool) {
 /// Compiles `main` and every body it reaches to native code for `run
 /// --native` (docs/proposals/native-only.md, NO5), or says why it can't, as
 /// `build --native` would. The caller decides whether that is an error
-/// (`--native`) or a fall back to the machine (`--native-if-possible`).
+/// (`--native`) or a fall back to the machine (a plain run).
 #[cfg(feature = "native")]
 fn compile_native(
     session: &Session,

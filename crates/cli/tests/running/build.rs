@@ -402,7 +402,7 @@ fn the_executable_is_static_on_linux() {
     }
     let dir = work_dir("static");
     std::fs::write(dir.join("echo.sw"), ECHO).expect("write the source");
-    let mut builds = vec![vec!["echo.sw", "-o", "machine"]];
+    let mut builds = vec![vec!["echo.sw", "--machine", "-o", "machine"]];
     if cfg!(feature = "native") {
         builds.push(vec!["echo.sw", "--native", "-o", "native"]);
     }
@@ -740,7 +740,7 @@ fn seeded_rogue(dir: &Path) -> PathBuf {
 
 /// Milestone M1: the roguelike, built from its folder, plays as `stitchwort
 /// run Rogue.main` does on the same keys; and in a terminal, `q` quits it
-/// with the terminal put back. Built without `--native`, it has the machine
+/// with the terminal put back. Built with `--machine`, it has the machine
 /// (and the check below would find it), and no native code's runtime.
 #[test]
 fn the_roguelike_plays_as_it_does_under_run() {
@@ -749,10 +749,10 @@ fn the_roguelike_plays_as_it_does_under_run() {
     }
     let dir = work_dir("rogue");
     let project = seeded_rogue(&dir);
-    // The machine executable specifically: not under the `--native` switch.
+    // The machine executable specifically, whatever `STITCHWORT_TEST_RUN` says.
     let mut command = crate::common::cli_plain("build");
     command
-        .args(["rogue", "-o", "rogue-game"])
+        .args(["rogue", "--machine", "-o", "rogue-game"])
         .current_dir(&dir)
         .env("STITCHWORT_RUNTIME", runtime_library());
     let output = run_with_input(command, b"");
@@ -1446,7 +1446,7 @@ fn a_failed_layout_probe_fails_the_build() {
     assert_eq!(text(&ran.stderr), format!("error: {message}"));
     assert_eq!(text(&ran.stdout), "");
     // The machine doesn't probe.
-    let ran = with_probe_failing(&["run", "--cache-dir", CACHE, "hello.sw"]);
+    let ran = with_probe_failing(&["run", "--machine", "--cache-dir", CACHE, "hello.sw"]);
     assert_eq!(text(&ran.stdout), "hello\n");
     if !have_cc() {
         return;
@@ -1468,11 +1468,12 @@ fn a_failed_layout_probe_fails_the_build() {
     assert_eq!(text(&started.stdout), "");
 }
 
-/// With no promise of native code (`--native-if-possible`, the runner a
-/// plain `run` and `build` get once native code is the default), a refusal
-/// (here the layout probe's, forced by its hook) runs the whole program on
-/// the machine, or builds the machine's executable, with one warning naming
+/// With no runner flag (native code is the default), a refusal (here the
+/// layout probe's, forced by its hook) runs the whole program on the
+/// machine, or builds the machine's executable, with one warning naming
 /// why; `--native` keeps the error and never falls back (D3449, SW-2545).
+/// A plain run is native (`--verbose` says so, without `--native`), and
+/// `--machine` is not and doesn't warn (SW-2546).
 #[cfg(feature = "native")]
 #[test]
 fn a_native_refusal_falls_back_to_the_machine_unless_native_was_asked_for() {
@@ -1492,32 +1493,40 @@ fn a_native_refusal_falls_back_to_the_machine_unless_native_was_asked_for() {
     let warning = format!(
         "warning: running on the machine, not as native code: {why} (--verbose says more)\n"
     );
-    let ran = with_probe_failing(&[
-        "run",
-        "--native-if-possible",
-        "--cache-dir",
-        CACHE,
-        "hello.sw",
-    ]);
+    let ran = with_probe_failing(&["run", "--cache-dir", CACHE, "hello.sw"]);
     assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
     assert_eq!(text(&ran.stdout), "hello\n");
     assert_eq!(text(&ran.stderr), warning);
     // Without a refusal it runs natively and says nothing.
     let quiet = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
         .current_dir(&dir)
-        .args([
-            "run",
-            "--native-if-possible",
-            "--cache-dir",
-            CACHE,
-            "hello.sw",
-        ])
+        .args(["run", "--cache-dir", CACHE, "hello.sw"])
         .output()
         .expect("run");
     assert_eq!(
         (text(&quiet.stdout), text(&quiet.stderr)),
         ("hello\n".into(), String::new())
     );
+    // `--verbose` works without `--native`, and says what ran natively.
+    let verbose = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .current_dir(&dir)
+        .args(["run", "--verbose", "--cache-dir", CACHE, "hello.sw"])
+        .output()
+        .expect("run");
+    assert_eq!(text(&verbose.stdout), "hello\n");
+    assert!(
+        text(&verbose.stderr).contains("native: running "),
+        "{}",
+        text(&verbose.stderr)
+    );
+    // `--machine` runs the machine, quietly even where native code is refused.
+    let ran = with_probe_failing(&["run", "--machine", "--cache-dir", CACHE, "hello.sw"]);
+    assert_eq!(
+        (text(&ran.stdout), text(&ran.stderr)),
+        ("hello\n".into(), String::new())
+    );
+    let ran = with_probe_failing(&["run", "--machine", "--native", "hello.sw"]);
+    assert_eq!(ran.status.code(), Some(2));
     // `--native` never falls back.
     let ran = with_probe_failing(&["run", "--native", "--cache-dir", CACHE, "hello.sw"]);
     assert_eq!(ran.status.code(), Some(1));
@@ -1526,13 +1535,7 @@ fn a_native_refusal_falls_back_to_the_machine_unless_native_was_asked_for() {
     if !have_cc() {
         return;
     }
-    let built = with_probe_failing(&[
-        "build",
-        "hello.sw",
-        "--native-if-possible",
-        "--cache-dir",
-        CACHE,
-    ]);
+    let built = with_probe_failing(&["build", "hello.sw", "--cache-dir", CACHE]);
     assert_eq!(built.status.code(), Some(0), "{}", text(&built.stderr));
     assert_eq!(
         text(&built.stderr),
@@ -1590,7 +1593,7 @@ fn fmt_answers_for_a_folder_of_files_under_run_and_built() {
     let bin = work.join("bin");
     std::fs::create_dir_all(&bin).expect("make the folder");
     let target = "Fmt.Twin.main";
-    let mut builds: Vec<(&str, Vec<&str>)> = vec![("plain", vec![])];
+    let mut builds: Vec<(&str, Vec<&str>)> = vec![("machine", vec!["--machine"])];
     if cfg!(feature = "native") {
         builds.push(("native", vec!["--native"]));
     }

@@ -92,7 +92,7 @@ const LINK_FLAGS: &[&str] = if cfg!(target_env = "musl") {
 /// Whether `build` compiles to native code.
 #[derive(Clone, Copy)]
 pub enum NativeMode {
-    /// The machine's object (plain `build` today).
+    /// The machine's object (`build --machine`).
     No,
     /// `--native`: native code or an error, never the machine (D3449).
     Required { verbose: bool },
@@ -119,9 +119,7 @@ pub fn build_executable(
 ) -> ExitCode {
     #[cfg(not(feature = "native"))]
     if matches!(native, NativeMode::Required { .. }) {
-        eprintln!(
-            "error: this `stitchwort` was built without native code; build it with `task build`"
-        );
+        eprintln!("error: {}", super::NO_NATIVE_FEATURE);
         return ExitCode::FAILURE;
     }
     let (entry, project, default_name) = if Path::new(target).is_dir() {
@@ -378,7 +376,7 @@ fn native_object(
     _profiling: Profiling,
 ) -> Result<(Vec<u8>, Option<String>), Vec<String>> {
     Err(vec![
-        "this `stitchwort` was built without native code".into(),
+        "this `stitchwort` was built without the `native` feature".into(),
     ])
 }
 

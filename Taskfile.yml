@@ -1029,7 +1029,7 @@ tasks:
       - '{{.SW}} test {{.CLI_ARGS}}'
 
   sw:run:
-    desc: "Run a .sw file's main on the fast runtime (task sw:run -- FILE; --js or --reference before FILE)"
+    desc: "Run a .sw file's main, as native code where it compiles to it (task sw:run -- FILE; --machine, --js or --reference before FILE)"
     deps: [build]
     interactive: true
     cmds:

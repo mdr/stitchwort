@@ -5,30 +5,39 @@
 use std::path::Path;
 use std::process::Command;
 
-/// The test binary's `stitchwort` command for `subcommand`, with `--native`
-/// added after `run` and `build` when `STITCHWORT_TEST_RUN=native`
-/// (docs/reviews/SW-2535-native-default-plan.md, N5a). Unset or `machine`
-/// leaves them as they are.
+/// The test binary's `stitchwort` command for `subcommand`, with the
+/// runner `STITCHWORT_TEST_RUN` asks for added after `run` and `build`:
+/// unset leaves them as they are (native code, by default); `machine`
+/// adds `--machine`; `native` adds `--native` (native code or an error).
+/// See docs/testing.md.
 ///
 /// Use [`cli_plain`] for a run that names its own backend (`--js`,
-/// `--reference`) or needs the machine (`--profile`, `--alloc-trace`):
-/// `--native` conflicts with those.
+/// `--reference`, `--machine`) or needs the machine (`--profile`,
+/// `--alloc-trace`): `--native` and `--machine` conflict with those.
 pub fn cli(subcommand: &str) -> Command {
     let mut command = cli_plain(subcommand);
-    if matches!(subcommand, "run" | "build") && native_wanted() {
-        command.arg("--native");
+    if matches!(subcommand, "run" | "build") {
+        match test_run() {
+            TestRun::Default => {}
+            TestRun::Machine => {
+                command.arg("--machine");
+            }
+            TestRun::Native => {
+                command.arg("--native");
+            }
+        }
     }
     command
 }
 
 /// [`cli`] with `flags` after the subcommand, except that a run which names
-/// its own backend (`--js`, `--reference`, `--native`) or needs the machine
+/// its own backend (`--js`, `--reference`, `--native`, `--machine`) or needs the machine
 /// (`--profile`, `--alloc-trace`) stays as written.
 pub fn cli_with(subcommand: &str, flags: &[&str]) -> Command {
     let own = |flag: &&str| {
         matches!(
             *flag,
-            "--js" | "--reference" | "--native" | "--profile" | "--alloc-trace"
+            "--js" | "--reference" | "--native" | "--machine" | "--profile" | "--alloc-trace"
         )
     };
     let mut command = if flags.iter().any(own) {
@@ -48,14 +57,36 @@ pub fn cli_plain(subcommand: &str) -> Command {
     command
 }
 
-/// Whether `STITCHWORT_TEST_RUN` is `native`; unset or `machine` is not.
-/// Anything else is a typo, and fails rather than quietly testing the
-/// machine.
-pub fn native_wanted() -> bool {
+/// What `STITCHWORT_TEST_RUN` asks for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TestRun {
+    /// Unset: no runner flag, as a user types it.
+    Default,
+    /// `machine`: `--machine`.
+    Machine,
+    /// `native`: `--native`.
+    Native,
+}
+
+/// `STITCHWORT_TEST_RUN`. Anything but `native` and `machine` is a typo,
+/// and fails rather than quietly testing something else.
+pub fn test_run() -> TestRun {
     match std::env::var("STITCHWORT_TEST_RUN").as_deref() {
-        Err(_) | Ok("") | Ok("machine") => false,
-        Ok("native") => true,
+        Err(_) | Ok("") => TestRun::Default,
+        Ok("machine") => TestRun::Machine,
+        Ok("native") => TestRun::Native,
         Ok(other) => panic!("STITCHWORT_TEST_RUN={other}: expected `native` or `machine`"),
+    }
+}
+
+/// Whether a plain `run` of [`cli`] runs native code: `native`, or unset
+/// in a build with the `native` feature (without it the default is the
+/// machine).
+pub fn native_wanted() -> bool {
+    match test_run() {
+        TestRun::Native => true,
+        TestRun::Machine => false,
+        TestRun::Default => cfg!(feature = "native"),
     }
 }
 

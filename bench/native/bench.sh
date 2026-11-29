@@ -47,12 +47,12 @@ printf '%-12s %10s %10s %10s %8s\n' program machine --js --native speedup
 for program in set_nat set_keys micro_call micro_tail closures effects; do
   file=$OUT/$program.sw
   # Check the answers agree before timing.
-  a=$("$SW" run "$file"); b=$("$SW" run --native "$file")
+  a=$("$SW" run --machine "$file"); b=$("$SW" run --native "$file")
   if [ "$a" != "$b" ]; then
     echo "$program: --native printed $b, the machine $a" >&2
     exit 1
   fi
-  machine=$(best "$file")
+  machine=$(best --machine "$file")
   js=$(best --js "$file")
   native=$(best --native "$file")
   printf '%-12s %10s %10s %10s %7.1fx\n' "$program" "$machine" "$js" "$native" \
