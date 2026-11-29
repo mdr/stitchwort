@@ -9309,14 +9309,14 @@
     {
       "id": 2544,
       "title": "Native default C: native feature on by default in crates/cli and stitchwort-bin; dev/features-check asserts the web build has no Cranelift",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "D3448; plan step 3. 60 min.\n\nAudit note (22 Nov): crates/cli/Cargo.toml:36-37 still says native is off by default.\n",
+      "body": "D3448; plan step 3. 60 min.\n\nAudit note (22 Nov): crates/cli/Cargo.toml:36-37 still says native is off by default.\n\nLane: native is a default CLI feature; stitchwort-native-bin aliases stitchwort-bin; features-check asserts web has no cranelift and shipped bin has native. Stripped release binary 28.0 MB without native, 30.7 MB with (+2.7 MB).",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
