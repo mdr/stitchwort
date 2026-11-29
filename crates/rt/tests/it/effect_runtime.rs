@@ -216,15 +216,19 @@ fn closed_signature_maps_are_constants() {
         let (session, _) = example("effect-runtime.sw");
         for name in ["searchedIn", "askedChecked"] {
             let export = Export::new(&session, name);
+            // The lifted parts of a map constant (`.%<id>`, `Cx::lift` in
+            // `opt`) are named after it, so they contain "[map " too; they
+            // aren't signature maps of their own.
             let maps: Vec<&Global> = export
                 .program
                 .globals
                 .iter()
-                .filter(|g| g.name.contains("[map "))
+                .filter(|g| g.name.contains("[map ") && !g.name.contains(".%"))
                 .collect();
             assert_eq!(maps.len(), 2, "{name}");
             assert!(
-                matches!(maps[0].kind, GlobalKind::Constant { .. }),
+                maps.iter()
+                    .all(|g| matches!(g.kind, GlobalKind::Constant { .. })),
                 "{name}"
             );
         }
