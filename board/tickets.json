@@ -1,5 +1,5 @@
 {
-  "next": 5129,
+  "next": 5130,
   "tickets": [
     {
       "id": 47,
@@ -28896,6 +28896,24 @@
       ],
       "epic": "test-infra",
       "body": "Overmind rolling check, 29 Nov 2026, first quick-tier test run since f7fa390b4: 1,811 tests, 7 failed, 1 timed out.\n1. stitchwort-core::it pretty::brackets_a_negative_where_an_argument_needs_it: left '-5 + -5', right '-5 + (-5)' (pretty.rs:338). Likely 694f18678 (SW-2802).\n4-5. stitchwort-cli::server search::what_closes_a_goal and …_in_a_project: matched 86 -> 87, a line 792 -> 804; project one flips truncated false -> true and adds '51 declarations match…'. Likely new std lemmas (SW-5088/SW-5103).\n6. stitchwort-cli::tools doc::theorems_are_ranked_for_filter_map_map_and_add: extra Std.List.filterMapIf (doc.rs:284). Likely 3aa1e7242 (SW-5088).\n7. stitchwort-cli::extraction extract::generated_code_is_stable: dictionary.js, const $Std$dMap$dkeys line 1733 -> 1730, same text.\n8. TIMEOUT 300 s: stitchwort-cli::running build::fmt_answers_for_a_folder_of_files_under_run_and_built (157 s at f7fa390b4). Possibly daa8f90c8 (SW-2546 native by default).\n(2 is SW-5125; 3 fixed by SW-1874.)",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5129,
+      "title": "A stack overflow while keys mode is on exits at once (exit 4) and leaves the terminal in keys mode; restore it from the signal handler with an async-signal-safe tcsetattr",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "effects-native",
+      "body": "SW-5126 finding (29 Nov 2026): crates/host/src/stack.rs on_fault writes the message and _exits. Also: the Linux path of the handler isn't compiled or run anywhere; a Linux CI build should cover it.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
