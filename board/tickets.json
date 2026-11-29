@@ -9322,14 +9322,14 @@
     {
       "id": 2545,
       "title": "Native default F: machine fallback for run and build when native refuses (shape per D3449)",
-      "status": "backlog",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "D3448; plan step 4. Waits for D3449. 90 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no machine fallback for run/build when native refuses; D3449 recorded.\n",
+      "body": "D3448; plan step 4. Waits for D3449. 90 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no machine fallback for run/build when native refuses; D3449 recorded.\n\n\n\nLane note (SW-2545): hidden --native-if-possible on run and build is the path SW-2546 makes default. Whole-program fallback on refusal and on a failed native stack reservation (run). Test: a_native_refusal_falls_back_to_the_machine_unless_native_was_asked_for. Not tested: the stack-reservation path (no hook). In review.\n",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
