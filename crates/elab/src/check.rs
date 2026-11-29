@@ -1964,7 +1964,12 @@ impl<'e> Ctx<'e> {
     /// contain the scrutinee comes from a term written out in the branch,
     /// which the `match` didn't refine (only the goal and the variables in
     /// scope are). Only looked for here, when the error is being reported.
-    fn unrefined_hint(&self, d: Diagnostic, expected: &Value, found: &Value) -> Diagnostic {
+    pub(crate) fn unrefined_hint(
+        &self,
+        d: Diagnostic,
+        expected: &Value,
+        found: &Value,
+    ) -> Diagnostic {
         if self.scrutinees.is_empty() {
             return d;
         }

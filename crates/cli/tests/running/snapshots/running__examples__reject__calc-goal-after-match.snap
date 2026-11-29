@@ -1,0 +1,30 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CALC-GOAL] Error: the chain proves `[(x, y), ..rest].count (pair => (x1 x2 => x1 != x2) pair.fst pair.snd) = 1 + m`, but `rest.foldLeft 1 (n x => n.succIf (x.fst.equal x.snd).not) = Succ m` is expected
+    ╭─[ reject/calc-goal-after-match.sw:12:12 ]
+    │
+  9 │   match h: x == y with
+    │            ───┬──  
+    │               ╰──── this `match` replaced its scrutinee with `False` in this branch
+    │ 
+ 12 │       calc [(x, y), ..rest].count (pair => pair.fst != pair.snd)
+    │            ──────────────────────────┬─────────────────────────  
+    │                                      ╰─────────────────────────── the first line, `[(x, y), ..rest].count (pair => (x1 x2 => x1 != x2) pair.fst pair.snd)`, differs from the goal's left side `rest.foldLeft 1 (n x => n.succIf (x.fst.equal x.snd).not)`
+    │ 
+    │ Note: what's expected was refined by the `match`: it has `False` where this has the scrutinee. The goal, the hypotheses and the `let`-bound lemmas from before the `match` are refined; the `match`'s own equation and terms written in the branch aren't
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/calc-goal-after-match.sw:10:15 ]
+    │
+ 10 │     | True => byComputing
+    │               ─────┬─────  
+    │                    ╰─────── `rest.foldLeft 0 (n x => n.succIf (x.fst.equal x.snd).not)` and `Succ m` aren't equal
+    │ 
+    │ Note 1: the left side is stuck on `rest`: it can't compute further until `rest` is known; a `match` on `rest` (or `cases rest`) splits it
+    │ 
+    │ Note 2: the `match` on `x.equal y` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯

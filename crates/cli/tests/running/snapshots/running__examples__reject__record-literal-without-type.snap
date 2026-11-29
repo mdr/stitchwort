@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-CANNOT-INFER] Error: can't tell which record type this literal is
@@ -9,7 +9,7 @@ expression: output
    │                                   ──────────────┬─────────────  
    │                                                 ╰─────────────── nothing here says what type it should have
    │ 
-   │ Note 1: add a type annotation, as in `({ x = 0, y = 0 }: Point)`
+   │ Note 1: more than one record type has exactly these fields: `Person`, `Pet`
    │ 
-   │ Note 2: more than one record type has exactly these fields: `Person`, `Pet`
+   │ Note 2: pick one with a type annotation, as in `({ name = …, age = … }: Person)`
 ───╯

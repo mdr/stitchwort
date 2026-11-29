@@ -1093,13 +1093,14 @@ impl crate::queue::Check for Literal {
 /// field-name rule gives.
 fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -> Result<Term> {
     let candidates = with_field_names(cx, fields);
-    let mut error = cx
-        .error(
-            "E-CANNOT-INFER",
-            "can't tell which record type this literal is",
-            "nothing here says what type it should have",
-        )
-        .with_note("add a type annotation, as in `({ x = 0, y = 0 }: Point)`");
+    let mut error = cx.error(
+        "E-CANNOT-INFER",
+        "can't tell which record type this literal is",
+        "nothing here says what type it should have",
+    );
+    if candidates.len() <= 1 {
+        error = error.with_note("add a type annotation, as in `({ x = 0, y = 0 }: Point)`");
+    }
     if candidates.is_empty() {
         error = error.with_note("no record type in scope has exactly these fields");
     } else if candidates.len() > 1 {
@@ -1107,6 +1108,15 @@ fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -
         error = error.with_note(format!(
             "more than one record type has exactly these fields: {}",
             names.join(", ")
+        ));
+        let shape: Vec<String> = fields
+            .iter()
+            .map(|(n, _)| format!("{} = …", n.text))
+            .collect();
+        error = error.with_note(format!(
+            "pick one with a type annotation, as in `({{ {} }}: {})`",
+            shape.join(", "),
+            candidates[0].1
         ));
     }
     let literal = Literal {
