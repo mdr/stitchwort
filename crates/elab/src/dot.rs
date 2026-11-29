@@ -1376,8 +1376,9 @@ fn unknown_member(
         scope::meaning_suggestions(&ns, &field.text, |full| cx.e.scope.get(full).is_some())
     };
     if let Some(best) = meant.first() {
+        let all: Vec<String> = meant.iter().map(|m| format!("`{m}`")).collect();
         d = d
-            .with_note(format!("did you mean `{best}`?"))
+            .with_note(format!("did you mean {}?", scope::or_list(&all)))
             .with_replacement(best.as_str());
     } else if let Some((_, best)) = near.first() {
         d = d

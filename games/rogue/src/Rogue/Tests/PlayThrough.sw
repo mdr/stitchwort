@@ -39,7 +39,7 @@ test "on level 3, on turn 228, with 8 hit points" :=
   final.level.depth == 3 ∧ final.turn == 228 ∧ final.hitPoints == 8
 test "it picks up both swords on the way" := winningGame.snd.strength == startingStrength + 2 * swordBonus
 test "every level is visited, in order" :=
-  let depths := statusLines winningGame.fst |> .map (line => line.take 11) |> .dedup
+  let depths := statusLines winningGame.fst |> .map (line => line.take 11) |> .dedupAdjacent
   depths == ["Level 1/3  ", "Level 2/3  ", "Level 3/3  "]
 test "going down says so" := winningGame.fst.any (frame => frame.last == Some "You go down the stairs to level 3.")
 test "one frame per turn, and the first" := winningGame.fst.length == 229

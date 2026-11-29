@@ -2100,74 +2100,78 @@ theorem List.sortOnMap ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
     List.map (List.sortOn xs key) key = List.sort (List.map xs key) :=
   List.sortByMap xs key Ord.compare (x y => Ord.compare (key x) (key y)) (x y => byComputing)
 
--- dedup ---------------------------------------------------------------------
+-- dedupAdjacent -------------------------------------------------------------
 
---| What `List.dedupAfter` keeps was in the list.
-theorem List.memDedupAfter ∀ [auto eq: DecEq a] (x previous: a) (xs: List a)
-    (m: List.Mem x (List.dedupAfter previous xs)):
+--| What `List.dedupAdjacentAfter` keeps was in the list.
+theorem List.memDedupAdjacentAfter ∀ [auto eq: DecEq a] (x previous: a) (xs: List a)
+    (m: List.Mem x (List.dedupAdjacentAfter previous xs)):
     List.Mem x xs :=
   match xs with
     | [y, ..ys] =>
       match e: y == previous with
-        | True => Inr (List.memDedupAfter x previous ys m)
+        | True => Inr (List.memDedupAdjacentAfter x previous ys m)
         | False =>
           match m with
             | Inl q => Inl q
-            | Inr rest => Inr (List.memDedupAfter x y ys rest)
+            | Inr rest => Inr (List.memDedupAdjacentAfter x y ys rest)
 
---| `List.dedupAfter` drops only elements equal to the one before.
-theorem List.memDedupAfterIntro ∀ [auto eq: DecEq a] (x previous: a) (xs: List a)
+--| `List.dedupAdjacentAfter` drops only elements equal to the one before.
+theorem List.memDedupAdjacentAfterIntro ∀ [auto eq: DecEq a] (x previous: a) (xs: List a)
     (m: List.Mem x xs):
-    (previous = x) ∨ (List.Mem x (List.dedupAfter previous xs)) :=
+    (previous = x) ∨ (List.Mem x (List.dedupAdjacentAfter previous xs)) :=
   match xs with
     | [y, ..ys] =>
       match e: y == previous with
         | True =>
           match m with
             | Inl q => Inl (Eq.trans e.read.flipped q)
-            | Inr rest => List.memDedupAfterIntro x previous ys rest
+            | Inr rest => List.memDedupAdjacentAfterIntro x previous ys rest
         | False =>
           match m with
             | Inl q => Inr (Inl q)
             | Inr rest =>
-              match List.memDedupAfterIntro x y ys rest with
+              match List.memDedupAdjacentAfterIntro x y ys rest with
                 | Inl q => Inr (Inl q)
                 | Inr later => Inr (Inr later)
 
---| What `List.dedup` keeps was in the list.
-theorem List.memDedupElim ∀ [auto eq: DecEq a] (x: a) (xs: List a) (m: List.Mem x (List.dedup xs)): List.Mem x xs :=
+--| What `List.dedupAdjacent` keeps was in the list.
+theorem List.memDedupAdjacentElim ∀ [auto eq: DecEq a] (x: a) (xs: List a)
+    (m: List.Mem x (List.dedupAdjacent xs)):
+    List.Mem x xs :=
   match xs, m with
     | [], m => m
     | [y, ..ys], Inl q => Inl q
-    | [y, ..ys], Inr rest => Inr (List.memDedupAfter x y ys rest)
+    | [y, ..ys], Inr rest => Inr (List.memDedupAdjacentAfter x y ys rest)
 
---| `List.dedup` keeps every value.
-theorem List.memDedupIntro ∀ [auto eq: DecEq a] (x: a) (xs: List a) (m: List.Mem x xs): List.Mem x (List.dedup xs) :=
+--| `List.dedupAdjacent` keeps every value.
+theorem List.memDedupAdjacentIntro ∀ [auto eq: DecEq a] (x: a) (xs: List a)
+    (m: List.Mem x xs):
+    List.Mem x (List.dedupAdjacent xs) :=
   match xs, m with
     | [], m => m
     | [y, ..ys], Inl q => Inl q
     | [y, ..ys], Inr rest =>
-      match List.memDedupAfterIntro x y ys rest with
+      match List.memDedupAdjacentAfterIntro x y ys rest with
         | Inl q => Inl q
         | Inr later => Inr later
 
---| `List.dedup` keeps a list sorted.
-theorem List.sortedDedupAfter ∀ [auto eq: DecEq a] (le: a → a → Bool) (previous: a) (xs: List a)
+--| `List.dedupAdjacent` keeps a list sorted.
+theorem List.sortedDedupAdjacentAfter ∀ [auto eq: DecEq a] (le: a → a → Bool) (previous: a) (xs: List a)
     (s: List.Sorted le [previous, ..xs]):
-    List.Sorted le [previous, ..List.dedupAfter previous xs] :=
+    List.Sorted le [previous, ..List.dedupAdjacentAfter previous xs] :=
   match xs, s with
     | [], s => s
     | [y, ..ys], Both first rest =>
       match e: y == previous with
-        | True => List.sortedDedupAfter le previous ys (rewrite e.read at rest)
-        | False => Both first (List.sortedDedupAfter le y ys rest)
+        | True => List.sortedDedupAdjacentAfter le previous ys (rewrite e.read at rest)
+        | False => Both first (List.sortedDedupAdjacentAfter le y ys rest)
 
-theorem List.sortedDedup ∀ [auto eq: DecEq a] (le: a → a → Bool) (xs: List a)
+theorem List.sortedDedupAdjacent ∀ [auto eq: DecEq a] (le: a → a → Bool) (xs: List a)
     (s: List.Sorted le xs):
-    List.Sorted le (List.dedup xs) :=
+    List.Sorted le (List.dedupAdjacent xs) :=
   match xs with
     | [] => s
-    | [y, ..ys] => List.sortedDedupAfter le y ys s
+    | [y, ..ys] => List.sortedDedupAdjacentAfter le y ys s
 
 --| A sum over the first n + 1 numbers is the first term and the sum over the rest.
 theorem List.sumByRangeSucc ∀ (f: Nat → Nat) (n: Nat):

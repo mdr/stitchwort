@@ -160,7 +160,7 @@ theorem representative ∀ (values: List Nat) (v low: Nat)
 -- 3. The key columns and rows are sorted -------------------------------------
 
 theorem keyLinesSorted ∀ (values: List Nat): List.Sorted Nat.leq (keyLines values) :=
-  List.sortedDedup Nat.leq
+  List.sortedDedupAdjacent Nat.leq
     (List.sort (List.append values (List.map values Succ)))
     (List.sortSortedNat (List.append values (List.map values Succ)))
 
@@ -172,7 +172,7 @@ theorem keyLinesHas ∀ (values: List Nat) (v: Nat)
   let inAll: List.Mem v all := match m with
     | Inl l => List.anyAppendLeft (w => w = v) values (List.map values Succ) l
     | Inr r => List.anyAppendRight (w => w = v) values (List.map values Succ) r
-  List.memDedupIntro v
+  List.memDedupAdjacentIntro v
     (List.sort all)
     (List.memPerm all (List.sort all) (List.permSym (List.sort all) all (List.sortPerm all)) v inAll)
 

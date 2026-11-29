@@ -67,9 +67,9 @@ test "NonEmptyList.filter, filterMap, take, drop" :=
     ∧ NonEmptyList.example.drop 3 == [1, 5]
     ∧ NonEmptyList.example.drop 9 == []
 
-test "NonEmptyList.dedup" :=
-  ({ head = 1, tail = [1, 2, 2, 1] }: NonEmptyList Nat).dedup.toList == [1, 2, 1]
-    ∧ (NonEmptyList.singleton 4).dedup.toList == [4]
+test "NonEmptyList.dedupAdjacent" :=
+  ({ head = 1, tail = [1, 2, 2, 1] }: NonEmptyList Nat).dedupAdjacent.toList == [1, 2, 1]
+    ∧ (NonEmptyList.singleton 4).dedupAdjacent.toList == [4]
 
 test "NonEmptyList.withIndex, mapWithIndex" :=
   NonEmptyList.example.withIndex.toList.map (.fst) == [0, 1, 2, 3, 4]

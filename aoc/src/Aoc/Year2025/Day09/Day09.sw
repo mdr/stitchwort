@@ -93,7 +93,7 @@ def touchesRow (y: Nat) (line: Line): Bool := isBetween line.from.y line.to.y y
 
 --| The columns that matter, from the red tiles' columns: each of them and
 --| the one just right of it, in order, each once. (The same for rows.)
-def keyLines (values: List Nat): List Nat := values.append (values.map Succ) |> .sort |> .dedup
+def keyLines (values: List Nat): List Nat := values.append (values.map Succ) |> .sort |> .dedupAdjacent
 
 --| The floor through the key columns and rows: where each key column and
 --| row is (`columns`, `rows`), and how many tiles of each block of them are

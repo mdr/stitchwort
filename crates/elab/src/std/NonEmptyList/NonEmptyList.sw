@@ -171,11 +171,12 @@ def NonEmptyList.take (xs: NonEmptyList a) (count: Nat): List a := List.take xs.
 --| All but the first `count` elements: a `List`, since there may be none left ([`NonEmptyList.dropToList`]).
 def NonEmptyList.drop (xs: NonEmptyList a) (count: Nat): List a := List.drop xs.toList count
 
---| Drops each element equal to the one just before it, as `List.dedup`. The
---| first element always stays, so the result is a `NonEmptyList`
---| ([`NonEmptyList.dedupToList`]).
-def NonEmptyList.dedup [auto eq: DecEq a] (xs: NonEmptyList a): NonEmptyList a :=
-  { head = xs.head, tail = List.dedupAfter xs.head xs.tail }
+--| Drops each element equal to the one just before it, as `List.dedupAdjacent`
+--| (only adjacent repeats: it removes every repeat only from a sorted list).
+--| The first element always stays, so the result is a `NonEmptyList`
+--| ([`NonEmptyList.dedupAdjacentToList`]).
+def NonEmptyList.dedupAdjacent [auto eq: DecEq a] (xs: NonEmptyList a): NonEmptyList a :=
+  { head = xs.head, tail = List.dedupAdjacentAfter xs.head xs.tail }
 
 --| Pairs each element with its position, counting from 0, the position first,
 --| as `List.withIndex` ([`NonEmptyList.withIndexToList`]).

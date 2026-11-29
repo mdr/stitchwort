@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: no function `dedup` in `List`
+   ╭─[ reject/list-dedup-renamed.sw:7:20 ]
+   │
+ 7 │ def a: List Nat := List.dedup [1, 1, 2, 1]
+   │                    ─────┬────  
+   │                         ╰────── `List` has no `dedup`
+   │ 
+   │ Note: did you mean `List.unique` or `List.dedupAdjacent`?
+───╯
+[E-UNKNOWN-FIELD] Error: `List` has no field or function `dedup`
+   ╭─[ reject/list-dedup-renamed.sw:8:33 ]
+   │
+ 8 │ def b: List Nat := [1, 1, 2, 1].dedup
+   │                                 ──┬──  
+   │                                   ╰──── looked in `List`
+   │ 
+   │ Note: did you mean `unique` or `dedupAdjacent`?
+───╯
+[E-UNKNOWN-NAME] Error: no function `dedupAfter` in `List`
+   ╭─[ reject/list-dedup-renamed.sw:9:20 ]
+   │
+ 9 │ def c: List Nat := List.dedupAfter 1 [1, 2]
+   │                    ───────┬───────  
+   │                           ╰───────── `List` has no `dedupAfter`
+   │ 
+   │ Note: did you mean `List.dedupAdjacentAfter`?
+───╯
+[E-UNKNOWN-NAME] Error: no function `dedup` in `NonEmptyList`
+    ╭─[ reject/list-dedup-renamed.sw:10:28 ]
+    │
+ 10 │ def d: NonEmptyList Nat := NonEmptyList.dedup (NonEmptyList.singleton 1)
+    │                            ─────────┬────────  
+    │                                     ╰────────── `NonEmptyList` has no `dedup`
+    │ 
+    │ Note: did you mean `NonEmptyList.dedupAdjacent`?
+────╯
