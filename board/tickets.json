@@ -29167,9 +29167,9 @@
     {
       "id": 5142,
       "title": "Native code cache follow-ups (SW-5130): build and test --native use the cache too; a cheaper key than the IR (1.5 s of IR building per cached tools/fmt run); the cache misses after a structural edit because function and global numbers shift; the fmt build test's plain run can leave --machine (SW-5128)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5142",
       "labels": [
         "kind:perf",
         "impact:medium"
