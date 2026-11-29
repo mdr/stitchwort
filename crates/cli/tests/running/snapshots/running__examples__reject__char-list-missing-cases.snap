@@ -1,0 +1,16 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NONEXHAUSTIVE] Error: missing cases: no arm matches 2 patterns
+| [], Succ _ => ?
+| [_, .._], Zero => ?
+   ╭─[ reject/char-list-missing-cases.sw:5:3 ]
+   │
+ 5 │ ╭─▶   | ['d', ..rest], Zero => 1
+   ┆ ┆   
+ 8 │ ├─▶   | [c, ..rest], Succ n => 4
+   │ │                                  
+   │ ╰────────────────────────────────── missing cases: no arm matches 2 patterns
+───╯
+try: add `| [], Succ n1 => ?`, `| [x, ..xs], Zero => ?`
