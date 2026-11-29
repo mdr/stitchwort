@@ -1,5 +1,5 @@
 {
-  "next": 5144,
+  "next": 5146,
   "tickets": [
     {
       "id": 47,
@@ -29166,6 +29166,40 @@
       ],
       "epic": "effects-native",
       "body": "SW-5130 finding 1, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5144,
+      "title": "Adjacent-only dedup used where every repeat should go: Args.problems reports a name used twice but not adjacently twice; roguelike tests 'different seeds make different levels', 'no two monsters share a cell' (Generate.sw), monster positions distinct (Turn.sw) and PlayThrough.sw are weakened the same way; move each to .unique (or uniqueDecEq) and add a test with the repeats apart",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "std-library",
+      "body": "SW-5138 finding (29 Nov 2026), the same mistake as AoC 2018 day 2 (D3804). After SW-5138 they read .dedupAdjacent.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5145,
+      "title": "stitchwort rename refuses std declarations (RenameError::Library), so a std rename (SW-5138's dedup) is done by hand with no hash comparison; make rename std-aware: edit std plus every dependant project in the repo, with the same diagnostics and content-hash check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "SW-5138 finding (29 Nov 2026). Matt asked to use the rename tool; it refused: 'Std.List.dedup is in the standard library and can't be renamed here'. docs/proposals/refactoring.md says std renames stay by hand.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
