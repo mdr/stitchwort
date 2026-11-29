@@ -1,5 +1,5 @@
 {
-  "next": 5142,
+  "next": 5144,
   "tickets": [
     {
       "id": 47,
@@ -29133,6 +29133,39 @@
       ],
       "epic": "syntax-language",
       "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5142,
+      "title": "Native code cache follow-ups (SW-5130): build and test --native use the cache too; a cheaper key than the IR (1.5 s of IR building per cached tools/fmt run); the cache misses after a structural edit because function and global numbers shift; the fmt build test's plain run can leave --machine (SW-5128)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "SW-5130 findings, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5143,
+      "title": "Cranelift's IR verifier is about 28% of a cold native compile (sampled, SW-5130): turn it off in release builds? It's a safety check on generated code, so decide what replaces it (debug builds, the fuzzers)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "state:needs-decision",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "SW-5130 finding 1, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
