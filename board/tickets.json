@@ -29599,7 +29599,7 @@
     {
       "id": 5165,
       "title": "Say in run --help and docs/guide/09-testing.md that --native only changes what happens when native code refuses a program (error instead of falling back to the machine), not speed; and how to tell re-checking and load apart (--verbose, /usr/bin/time user)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5165",
       "labels": [
@@ -29607,10 +29607,13 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "SW-5163 finding, 29 Nov 2026.",
+      "body": "SW-5163 finding, 29 Nov 2026.\n\nModel result: DeepSeek, worked, ~8 min (est. 10). Merged 29 Nov 2026; prose and help text only (no help snapshots exist). test --native kept as the default made explicit, since tests still fall back per test.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "ad5289dbfe57df0d791ff9745147aac47f221202",
+        "e975664ef562730304f6348f4cbc5d95ceac2a29"
+      ]
     },
     {
       "id": 5166,
