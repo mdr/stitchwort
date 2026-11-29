@@ -24079,15 +24079,20 @@
     {
       "id": 5084,
       "title": "[Fable] Comprehensions design note: list/collection comprehension syntax as sugar over flatMap/filter/map (not Each), with a comparative review of other languages' syntax and semantics; docs/proposals/comprehensions.md (D3792)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3792, Matt, 29 Nov 2026: yes, on Fable, with a comparative review of similar languages for syntax and semantics ideas. Paper lane, no builds. Expected: 45 min.",
+      "body": "D3792, Matt, 29 Nov 2026: yes, on Fable, with a comparative review of similar languages for syntax and semantics ideas. Paper lane, no builds. Expected: 45 min.\n\nNote merged: docs/proposals/comprehensions.md. Recommends sugar over flatMap/map/filterMap, spelling B [for x in xs, if c => e], some-marked refutable generators, goals print as written. D3793-D3796 for Matt.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "7c6bd10948dd46b4f52e8019d8b2e6aa9a5492ee",
+        "98d2963c85a7fa63d4da2382abc112a51e580f01",
+        "accc9589536cb81446c5d8f2342b759d5797c372",
+        "c94875db4bb5b1373a8eb650db912145c4a7511f"
+      ]
     }
   ]
 }
