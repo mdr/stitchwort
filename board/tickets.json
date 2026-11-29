@@ -1,5 +1,5 @@
 {
-  "next": 5177,
+  "next": 5180,
   "tickets": [
     {
       "id": 47,
@@ -29685,7 +29685,7 @@
     {
       "id": 5169,
       "title": "A call on a computed receiver ((if c then xs else ys).map f, a match) in a pure context keeps an unknown effect row, so an untyped let bound to it becomes a computation used through runPure, which proofs can't see through; settle a still-unknown row as empty in check::infer_inner after infer_value, as pure_first does (SW-5146's general fix; moves one hash: effect-rows-uses.sw 'a pure use on a computed receiver', an unsettled row dropped)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5169",
       "labels": [
@@ -29695,10 +29695,13 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "SW-5146 follow-up, 29 Nov 2026. Patch at the orchestrator scratchpad general-fix-5146.patch. Orchestrator's call: take the general fix and its one moved hash (D2303: migration cost doesn't count). Opus (elaborator, effects).\n\nDone (Opus lane, 29 Nov 2026), commit f4a3a40e4. Repro: examples/accept/let-map-over-call-result.sw gains if and match receivers (calc step, byComputing step, statement let, ++ operand): 4 errors on main, checks after. Fix: check::infer_inner settles a still-unknown bare row as empty after infer_value. One hash moves as expected (effect-rows-uses 'a pure use on a computed receiver', 404c3cd6 -> 13fdbd13): the == no longer lambda-binds its right operand; both call List.map [Nat] [Empty] [Total] [Nat], equal by one beta step. Prelude and projects hashes unchanged. dot.rs narrow fix kept: without it, (keys x).map halve in a pure context is E-TYPE-MISMATCH instead of E-ABILITY; new examples/reject/ability-in-map-over-call-result.sw pins it. Tests: hash_stability (15), examples::soundness, sweeps EXAMPLES=calc,effect-rows,dot,let-map,ability-in-map (16), elaboration dot_prefix/empty_row_kernel/pipe_forms/ability_errors/row|effect (26), recursion audit, check Aoc.Year2018.Day02.Proofs: all pass.",
+      "body": "SW-5146 follow-up, 29 Nov 2026. Patch at the orchestrator scratchpad general-fix-5146.patch. Orchestrator's call: take the general fix and its one moved hash (D2303: migration cost doesn't count). Opus (elaborator, effects).\n\nDone (Opus lane, 29 Nov 2026), commit f4a3a40e4. Repro: examples/accept/let-map-over-call-result.sw gains if and match receivers (calc step, byComputing step, statement let, ++ operand): 4 errors on main, checks after. Fix: check::infer_inner settles a still-unknown bare row as empty after infer_value. One hash moves as expected (effect-rows-uses 'a pure use on a computed receiver', 404c3cd6 -> 13fdbd13): the == no longer lambda-binds its right operand; both call List.map [Nat] [Empty] [Total] [Nat], equal by one beta step. Prelude and projects hashes unchanged. dot.rs narrow fix kept: without it, (keys x).map halve in a pure context is E-TYPE-MISMATCH instead of E-ABILITY; new examples/reject/ability-in-map-over-call-result.sw pins it. Tests: hash_stability (15), examples::soundness, sweeps EXAMPLES=calc,effect-rows,dot,let-map,ability-in-map (16), elaboration dot_prefix/empty_row_kernel/pipe_forms/ability_errors/row|effect (26), recursion audit, check Aoc.Year2018.Day02.Proofs: all pass.\n\nMerged 29 Nov 2026. Model result: Opus, worked, 30 min (est. 40). One hash moved (effect-rows-uses, same meaning, read by the lane); dot.rs narrow fix kept, guarded by examples/reject/ability-in-map-over-call-result.sw. Follow-ups SW-5177, SW-5178, SW-5179.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "9038a03aa2562908e8ceab2fa6b25d3d230caa89",
+        "f4a3a40e438c8f33b1ade101c35c3da75764bfc1"
+      ]
     },
     {
       "id": 5170,
@@ -29810,6 +29813,54 @@
       ],
       "epic": "syntax-language",
       "body": "D3808, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5177,
+      "title": "STITCHWORT_DUMP_KERNEL_HIDDEN=1: print kernel terms with hidden arguments (the printer has show_hidden), and a line in workflow.md's 'Comparing a std declaration's kernel term'; SW-5169 needed a temporary printer patch and two builds to read a moved hash",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Found by SW-5169's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5178,
+      "title": "Formatter lays out (match … ).map f badly: the match's arms break over lines and .map hangs with its argument on the next line (examples/accept/let-map-over-call-result.sw foldMappedMatch)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by SW-5169's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5179,
+      "title": "let halved := (if c then xs else ys).map halve in a pure context, halve able to Fail: E-ABILITY lands at the use halved, not at the call (same before and after SW-5169)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-5169's lane, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
