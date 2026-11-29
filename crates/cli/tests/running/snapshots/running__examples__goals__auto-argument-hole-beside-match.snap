@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `withDraft`
+    ╭─[ goals/auto-argument-hole-beside-match.sw:11:21 ]
+    │
+ 11 │     + apartFromFive ?
+    │                     ┬  
+    │                     ╰── k: Nat
+    │                         hk: k ≠ 5
+    │                         ⊢ Nat
+────╯
+[GOAL] Goal: in `inArm`
+    ╭─[ goals/auto-argument-hole-beside-match.sw:15:24 ]
+    │
+ 15 │   | 3 => apartFromFive ?
+    │                        ┬  
+    │                        ╰── hk: 3 ≠ 5
+    │                            ⊢ Nat
+────╯
