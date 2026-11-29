@@ -2599,7 +2599,7 @@ fn hover_on_the_for_of_a_comprehension_shows_the_calls() {
         let shown = hover["contents"]["value"].as_str().unwrap_or_default();
         assert!(shown.contains("Std.List.flatMap (xs) (x =>"), "{hover}");
         assert!(
-            shown.contains("Std.List.filterMap (ys) (match some | (Some y) =>"),
+            shown.contains("Std.List.filterMap (ys) (match some | (Some y) if x < y =>"),
             "{hover}"
         );
         assert!(shown.contains("A list comprehension"), "{hover}");

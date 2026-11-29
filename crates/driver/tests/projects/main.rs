@@ -6,6 +6,7 @@
 
 mod check_cache;
 mod compact_text;
+mod comprehension_hover;
 mod doc_links;
 mod examples_wide;
 mod include;

@@ -24,27 +24,58 @@ enum Qualifier {
 /// The hover for a cursor on a comprehension's `for`, if it is on one.
 pub fn hover_for(text: &str, line: u32, character: u32) -> Option<Hover> {
     let at = offset_at(text, line, character);
-    let mut sources = SourceMap::new();
-    let id = sources.add("hover", "");
-    let tokens = lex_recovering(id, text).tokens;
-    let range = |t: &Token| t.span.start as usize..t.span.end as usize;
-    let index = tokens
-        .iter()
-        .position(|t| t.tok == Tok::KwFor && range(t).start <= at && at <= range(t).end)?;
-    if index == 0 || tokens[index - 1].tok != Tok::LBracket {
-        return None;
-    }
-    let (qualifiers, result) = split(text, &tokens, index + 1)?;
-    let mut calls = String::new();
-    nest(&qualifiers, &result, 0, &mut calls)?;
-    let (start_line, start_col) = position_at(text, range(&tokens[index]).start);
-    let (end_line, end_col) = position_at(text, range(&tokens[index]).end);
+    let tokens = tokens_of(text);
+    let index = tokens.iter().position(|t| {
+        t.tok == Tok::KwFor && t.span.start as usize <= at && at <= t.span.end as usize
+    })?;
+    let (_, calls) = expansion(text, &tokens, index)?;
+    let (start_line, start_col) = position_at(text, tokens[index].span.start as usize);
+    let (end_line, end_col) = position_at(text, tokens[index].span.end as usize);
     Some(Hover {
         range: [start_line, start_col, end_line, end_col],
         markdown: format!(
             "```stitchwort\n{calls}\n```\nA list comprehension: it stands for these calls."
         ),
     })
+}
+
+/// Every comprehension of `text` that no other contains: its byte range
+/// (`[` to `]`) and the source of the calls it stands for, which can be
+/// pasted in its place.
+pub fn expansions(text: &str) -> Vec<(std::ops::Range<usize>, String)> {
+    let tokens = tokens_of(text);
+    let mut found: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+    for index in 1..tokens.len() {
+        if tokens[index].tok == Tok::KwFor
+            && let Some((range, calls)) = expansion(text, &tokens, index)
+            && found.last().is_none_or(|(last, _)| last.end <= range.start)
+        {
+            found.push((range, calls));
+        }
+    }
+    found
+}
+
+fn tokens_of(text: &str) -> Vec<Token> {
+    let mut sources = SourceMap::new();
+    let id = sources.add("hover", "");
+    lex_recovering(id, text).tokens
+}
+
+/// The comprehension whose `for` is `tokens[index]`: its range and calls.
+fn expansion(
+    text: &str,
+    tokens: &[Token],
+    index: usize,
+) -> Option<(std::ops::Range<usize>, String)> {
+    if index == 0 || tokens[index - 1].tok != Tok::LBracket {
+        return None;
+    }
+    let (qualifiers, result, close) = split(text, tokens, index + 1)?;
+    let mut calls = String::new();
+    nest(&qualifiers, &result, 0, &mut calls)?;
+    let range = tokens[index - 1].span.start as usize..tokens[close].span.end as usize;
+    Some((range, calls))
 }
 
 /// The text of `tokens[from..to]`, on one line.
@@ -60,7 +91,7 @@ fn words(text: &str, tokens: &[Token]) -> String {
 
 /// The qualifiers and the result of the comprehension whose tokens start at
 /// `from` (just after its `for`), up to its closing `]`.
-fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, String)> {
+fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, String, usize)> {
     let mut depth = 0usize;
     let mut pieces: Vec<&[Token]> = Vec::new();
     let mut piece = from;
@@ -70,8 +101,9 @@ fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, S
             Tok::LParen | Tok::LBracket | Tok::LBrace | Tok::InterpOpen => depth += 1,
             Tok::RParen | Tok::RBrace | Tok::InterpClose => depth = depth.checked_sub(1)?,
             Tok::RBracket if depth == 0 => {
-                let (a, b) = result?;
-                return finish(text, &pieces, &tokens[a..b]);
+                let a = result?;
+                let (qualifiers, result) = finish(text, &pieces, &tokens[a..i])?;
+                return Some((qualifiers, result, i));
             }
             Tok::RBracket => depth -= 1,
             Tok::Comma if depth == 0 && result.is_none() => {
@@ -80,7 +112,7 @@ fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, S
             }
             Tok::FatArrow if depth == 0 && result.is_none() => {
                 pieces.push(&tokens[piece..i]);
-                result = Some((i + 1, tokens.len()));
+                result = Some(i + 1);
                 piece = i + 1;
             }
             _ => {}
@@ -91,7 +123,6 @@ fn split(text: &str, tokens: &[Token], from: usize) -> Option<(Vec<Qualifier>, S
 
 /// Reads `pieces` (the qualifiers) and the result tokens up to the `]`.
 fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qualifier>, String)> {
-    let end = result.iter().position(|t| t.tok == Tok::RBracket)?;
     let mut qualifiers = Vec::new();
     for piece in pieces {
         qualifiers.push(match piece.first()?.tok {
@@ -113,7 +144,7 @@ fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qual
     if !matches!(qualifiers.first(), Some(Qualifier::Generator { .. })) {
         return None;
     }
-    Some((qualifiers, words(text, &result[..end])))
+    Some((qualifiers, words(text, result)))
 }
 
 /// Writes the calls for `qualifiers` around `result`, as `nest` in
@@ -145,34 +176,40 @@ fn nest(qualifiers: &[Qualifier], result: &str, indent: usize, out: &mut String)
     let plain = pattern
         .chars()
         .all(|c| c.is_alphanumeric() || c == '_' || c == '\'');
+    // A guard straight after a `some` generator is its alternative's.
+    let (alternative_guard, mids) = match (some, mids.first()) {
+        (true, Some(Qualifier::Guard(cond))) => (format!(" if {cond}"), &mids[1..]),
+        _ => (String::new(), mids),
+    };
+    let later_guard = mids.iter().any(|q| matches!(q, Qualifier::Guard(_)));
+    // `match some` supplies the `Some` and the failing case itself.
+    let sugar = *some && last && !later_guard;
     out.push_str(&match (*some, plain) {
         (false, true) => format!(" ({pattern} =>\n{pad}"),
-        (false, false) => format!(" (match | {pattern} =>\n{pad}"),
-        (true, _) => format!(" (match some | {pattern} =>\n{pad}"),
+        (false, false) => format!(" (({pattern}) =>\n{pad}"),
+        (true, _) if sugar => format!(" (match some | {pattern}{alternative_guard} =>\n{pad}"),
+        (true, _) => format!(" (match | {pattern}{alternative_guard} =>\n{pad}"),
     });
-    let mut body = String::new();
-    for mid in mids {
-        match mid {
-            Qualifier::Let(line) => body.push_str(&format!("{line}\n{pad}")),
-            Qualifier::Guard(cond) => body.push_str(&format!("if {cond} then\n{pad}")),
-            Qualifier::Generator { .. } => return None,
-        }
-    }
-    if last {
-        let wrapped = if *some || guarded {
-            format!("Some ({result})")
-        } else {
+    let mut body = if last {
+        if sugar || !(*some || guarded) {
             result.to_string()
-        };
-        body.push_str(&wrapped);
-    } else {
-        nest(inner, result, indent + 1, &mut body)?;
-    }
-    // Each guard's else branch, innermost last.
-    for mid in mids.iter().rev() {
-        if matches!(mid, Qualifier::Guard(_)) {
-            body.push_str(&format!("\n{pad}else {failure}"));
+        } else {
+            format!("Some ({result})")
         }
+    } else {
+        let mut deeper = String::new();
+        nest(inner, result, indent + 1, &mut deeper)?;
+        deeper
+    };
+    for mid in mids.iter().rev() {
+        body = match mid {
+            Qualifier::Let(line) => format!("{line}; {body}"),
+            Qualifier::Guard(cond) => format!("if {cond} then ({body}) else {failure}"),
+            Qualifier::Generator { .. } => return None,
+        };
+    }
+    if *some && !sugar {
+        body.push_str(&format!(" | _ => {failure}"));
     }
     out.push_str(&body);
     out.push(')');
