@@ -28,8 +28,8 @@ pub struct Limits {
     /// costs a step per word it works through ([`crate::prims::number_cost`]),
     /// and building a text costs a step per eight characters
     /// ([`crate::prims::text_build_cost`]), so that the steps bound their
-    /// time and memory too. Only the machine
-    /// counts these, and only the counterexample search asks it to
+    /// time and memory too. The machine and native code count these the
+    /// same, and only the counterexample search asks for them
     /// (SW-907): there a random number at a word's edge, used as a count of
     /// doublings or an exponent, makes numbers of gigabytes in a few steps.
     /// Otherwise a step is a frame entered, counted the same on the machine
