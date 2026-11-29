@@ -29243,7 +29243,7 @@
     {
       "id": 5146,
       "title": "calc step whose term holds a let-bound lambda elaborates into nested lets with Std.Effect.runPure and fails with E-CALC-STEP; workaround typed let plus rewrite",
-      "status": "review",
+      "status": "doing",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5146",
       "labels": [
@@ -29253,7 +29253,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 1.\n\nNot reproduced (lane, 29 Nov 2026), main's binary. Tried calc step terms with let-bound lambdas, one-line and multi-line blocks, untyped and typed lets, lets outside the calc, inside match arms, and in the Day02 project with BoxId/Template (Day02 namespaces). All check. The one failure seen is E-TYPE-MISMATCH for an untyped let lambda holding != (a Prop, not Bool), whose note already says to annotate the let: probably the 'typed let' workaround. Need the original proof text to go further.",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 1.\n\nNot reproduced (lane, 29 Nov 2026), main's binary. Tried calc step terms with let-bound lambdas, one-line and multi-line blocks, untyped and typed lets, lets outside the calc, inside match arms, and in the Day02 project with BoxId/Template (Day02 namespaces). All check. The one failure seen is E-TYPE-MISMATCH for an untyped let lambda holding != (a Prop, not Bool), whose note already says to annotate the let: probably the 'typed let' workaround. Need the original proof text to go further.\n\nReopened 29 Nov 2026: the AoC 2018 session sent the original failing text (a let-bound LIST from List.map, not a lambda); copy at the orchestrator scratchpad SW-5146b/repro.md. The SW-5146 lane's not-reproduced was right for the report as written.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -29261,7 +29261,7 @@
     {
       "id": 5147,
       "title": "After match h: x == y has refined the goal (List.count [(x, y), ..rest] p computed to foldLeft 1 …), a calc starting from the original form fails with no hint why; the error should say the match changed the goal and show its current form",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5146",
       "labels": [
@@ -29270,10 +29270,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 2. Workaround: bind List.countCons before the match.\n\nReproduced: examples/reject/calc-goal-after-match.sw. Cause: calc's first line is elaborated in the arm and isn't refined by the match; E-CALC-GOAL gave no hint (the existing unrefined-match hint was only on type mismatches). Fix: calc's goal error passes through Ctx::unrefined_hint. Now labels the match and says what it replaced the scrutinee with; the goal's current form is in the message. Commit 68a783c15 on lane/SW-5146.",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 2. Workaround: bind List.countCons before the match.\n\nReproduced: examples/reject/calc-goal-after-match.sw. Cause: calc's first line is elaborated in the arm and isn't refined by the match; E-CALC-GOAL gave no hint (the existing unrefined-match hint was only on type mismatches). Fix: calc's goal error passes through Ctx::unrefined_hint. Now labels the match and says what it replaced the scrutinee with; the goal's current form is in the message. Commit 68a783c15 on lane/SW-5146.\n\nModel result: Sonnet, worked, ~25 min (est. 50) for the three. Merged 29 Nov 2026: the calc goal error carries the unrefined-match hint. Verifier: running examples 4/4, elaboration calc/record 11/11.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "4a408eb3f009bdb3ed25bacf081e3f9aa5209097",
+        "68a783c15f69d23c845316765f2e045f56b3b910"
+      ]
     },
     {
       "id": 5148,
@@ -29295,7 +29298,7 @@
     {
       "id": 5149,
       "title": "Two records in one namespace sharing a field name (BoxId { letters: Text }, Template { letters: List (Option Char) }): { letters = \"abcdef\" }.hasLetterTimes 2 stops checking with no expected type; check the error names both candidate types and says how to pick one",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5146",
       "labels": [
@@ -29304,10 +29307,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 5.\n\nReproduced the situation: error already named both candidates, but its first note was the generic Point example. Now with several candidates the notes are 'more than one record type has exactly these fields: A, B' and 'pick one with a type annotation, as in ({ letters = … }: A)'. examples/reject/record-literal-shared-field.sw; record-literal-without-type snapshot updated. Commit 68a783c15.",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 5.\n\nReproduced the situation: error already named both candidates, but its first note was the generic Point example. Now with several candidates the notes are 'more than one record type has exactly these fields: A, B' and 'pick one with a type annotation, as in ({ letters = … }: A)'. examples/reject/record-literal-shared-field.sw; record-literal-without-type snapshot updated. Commit 68a783c15.\n\nMerged 29 Nov 2026: E-CANNOT-INFER with several candidates suggests an annotation with the literal fields and the first candidate.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "4a408eb3f009bdb3ed25bacf081e3f9aa5209097",
+        "68a783c15f69d23c845316765f2e045f56b3b910"
+      ]
     },
     {
       "id": 5150,
