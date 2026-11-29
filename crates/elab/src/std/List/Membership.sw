@@ -175,6 +175,22 @@ theorem List.memFlatMap ∀ (f: a → List b) (y: b) (xs: List a): (y ∈ xs.fla
   backward = found => Exists.elim found (x both => List.memFlatMapIntro f x y xs both.left both.right)
 }
 
+--| What a two-generator comprehension holds: `y` is in `xs.flatMap (x => (g x).map (f x))` just when some `x` of
+--| `xs` and some `z` of `g x` have `y = f x z`. [`List.memFlatMap`] and [`List.memMapElim`] in one step.
+theorem List.memFlatMapMap ∀ (xs: List a) (g: a → List b) (f: a → b → c) (y: c):
+    (y ∈ List.flatMap xs (x => List.map (g x) (f x))) ↔ (∃ (x: a) (z: b) => (x ∈ xs) ∧ (z ∈ g x) ∧ (y = f x z)) :=
+  {
+    forward = m =>
+      Exists.elim ((List.memFlatMap (x => List.map (g x) (f x)) y xs).forward m) (x both =>
+        Exists.elim (List.memMapElim (f x) y (g x) both.right) (z inner =>
+          Witness x (Witness z (Both both.left (Both inner.left (Eq.flipped inner.right)))))),
+    backward = found =>
+      Exists.elim found (x rest =>
+        Exists.elim rest (z all =>
+          (List.memFlatMap (x => List.map (g x) (f x)) y xs).backward
+            (Witness x (Both all.left (rewrite all.right.right then List.memMap (g x) z all.right.left (f x))))))
+  }
+
 --| [`List.memFlatMapIntro`] for the spelling `concat (map xs f)`.
 theorem List.memConcatMapIntro ∀ (f: a → List b) (x: a) (y: b) (xs: List a)
     (inXs: x ∈ xs)
