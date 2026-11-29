@@ -791,28 +791,53 @@ pub(crate) fn chain(operands: Vec<Expr>, links: &[(BinOp, bool)]) -> Expr {
         }
 
         /// The links from `i - 1` on, with `left` standing for operand
-        /// `i - 1`.
+        /// `i - 1`. A loop, not recursion: a chain can be longer than the
+        /// stack can follow, since the parser reads it in a loop (SW-1874).
         fn go(&self, i: usize, left: Expr, operands: &mut [Option<Expr>]) -> Expr {
-            let operand = operands[i].take().expect("each operand is used once");
-            let (op, flip) = self.links[i - 1];
-            if i == self.last {
-                return binary(op, flip, left, operand);
+            // `seen[k]` stands for operand `i - 1 + k`: the operand itself
+            // if it is an atom, else the name it is bound to (`bound`).
+            let mut seen = vec![left];
+            let mut bound: Vec<Option<Expr>> = Vec::new();
+            for (j, slot) in operands.iter_mut().enumerate().take(self.last).skip(i) {
+                let operand = slot.take().expect("each operand is used once");
+                if is_atom(&operand) {
+                    seen.push(operand);
+                    bound.push(None);
+                } else {
+                    seen.push(Expr::Var(self.name(j)));
+                    bound.push(Some(operand));
+                }
             }
-            let (middle, bound) = if is_atom(&operand) {
-                (operand, None)
-            } else {
-                (Expr::Var(self.name(i)), Some(operand))
+            let last = operands[self.last]
+                .take()
+                .expect("each operand is used once");
+            let (op, flip) = self.links[self.last - 1];
+            // Only operand `i - 1` can be more than an atom, and it is
+            // used once, so it is moved, not cloned.
+            let take_left = |seen: &mut Vec<Expr>, k: usize| {
+                if k == 0 {
+                    std::mem::replace(&mut seen[0], Expr::Hole(Span::NOWHERE))
+                } else {
+                    seen[k].clone()
+                }
             };
-            let rest = self.go(i + 1, middle.clone(), operands);
-            let body = Expr::Binary(
-                BinOp::And,
-                Box::new(binary(op, flip, left, middle)),
-                Box::new(rest),
-            );
-            match bound {
-                Some(value) => self.bind(i, value, body),
-                None => body,
+            let left = take_left(&mut seen, self.last - i);
+            let mut acc = binary(op, flip, left, last);
+            for j in (i..self.last).rev() {
+                let (op, flip) = self.links[j - 1];
+                let right = seen[j - i + 1].clone();
+                let left = take_left(&mut seen, j - i);
+                let body = Expr::Binary(
+                    BinOp::And,
+                    Box::new(binary(op, flip, left, right)),
+                    Box::new(acc),
+                );
+                acc = match bound[j - i].take() {
+                    Some(value) => self.bind(j, value, body),
+                    None => body,
+                };
             }
+            acc
         }
 
         fn bind(&self, i: usize, value: Expr, body: Expr) -> Expr {

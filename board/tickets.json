@@ -5267,7 +5267,7 @@
     {
       "id": 1874,
       "title": "[Sonnet] Pattern stack safety: iterative Drop, has_absurd, first_bound; nesting test with 100,000 tuple components and list items",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1874",
       "labels": [
@@ -5278,7 +5278,7 @@
         "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 2; F2). 45 min.\n\nWidened by the Opus review (docs/reviews/code-review-syntax-opus.md, F3, F4, F14): also long comparison chains and exists with many typed parameters recurse after parsing; drop test per boxed variant.\n\nFrom docs/proposals/deep-input.md (stage 3): also build comparison chains in a loop and make Expr's child list exhaustive.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/syntax/src/ast.rs:618 has an iterative Drop for Expr only; no Drop for Pattern.\n\nTriage (D3799, 2026-11-29): Parse guard works; the iterative Drop for Pattern is unproven. Size M. Evidence: probe: 100,000 nested tuple pattern gives E-RESOURCE 'nested too deeply' (no crash) (run); ast.rs:674 Drop for Expr only\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Purpose-built 100,000-deep input; stack-safety test, skipped by the heavy-input rule.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: 'x < x < …' (100000): SIGSEGV 2/2 in <Expr as Clone>::clone; list patterns 2000: 1.2 GB, 4000: 4.4 GB, 10000 and 100000: >10 GB in 3-8s; 100000 nested tuples: clean E-RESOURCE Expected: no crash Note: Overmind, at f120a5369. 30000 comparisons: clean exit 3",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 2; F2). 45 min.\n\nWidened by the Opus review (docs/reviews/code-review-syntax-opus.md, F3, F4, F14): also long comparison chains and exists with many typed parameters recurse after parsing; drop test per boxed variant.\n\nFrom docs/proposals/deep-input.md (stage 3): also build comparison chains in a loop and make Expr's child list exhaustive.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/syntax/src/ast.rs:618 has an iterative Drop for Expr only; no Drop for Pattern.\n\nTriage (D3799, 2026-11-29): Parse guard works; the iterative Drop for Pattern is unproven. Size M. Evidence: probe: 100,000 nested tuple pattern gives E-RESOURCE 'nested too deeply' (no crash) (run); ast.rs:674 Drop for Expr only\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Purpose-built 100,000-deep input; stack-safety test, skipped by the heavy-input rule.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: 'x < x < …' (100000): SIGSEGV 2/2 in <Expr as Clone>::clone; list patterns 2000: 1.2 GB, 4000: 4.4 GB, 10000 and 100000: >10 GB in 3-8s; 100000 nested tuples: clean E-RESOURCE Expected: no crash Note: Overmind, at f120a5369. 30000 comparisons: clean exit 3\n\nLane (Opus-model run): reproduced SIGILL/stack overflow in Chain::go at 100,000 links (255 MB). Fix: chain() built in a loop; Drop for Pattern added (iterative, exhaustive match); elab's text-pattern list unpacked without moving out. Tests: syntax it deep:: (3, abort before, pass after). Not fixed: 100,000-link chain then takes minutes in the elaborator (Expr::span walks the right spine at every level; 25000 links 10 s, 40000 links 40 s then clean E-RESOURCE, exit 3); Pattern/Expr derived Clone still recurses.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5553,7 +5553,7 @@
     {
       "id": 1897,
       "title": "[Sonnet] Text natives charged by size in the counterexample search (forty doublings ask for a terabyte)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1874",
       "labels": [
@@ -5564,7 +5564,7 @@
         "state:confirmed"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F4). D2660 [rec: size charge in the search only; memory limit only if a real program needs it]. 45 min.\n\nAudit note (22 Nov): SW-3328 (5c2eabeb7) charges big-number work by size and SW-3327 charges Text.repeat; check whether Text append doubling ('forty doublings') is covered before closing. Audit 22 Nov: still true: crates/rt/src/prims.rs number_cost (line 442) returns 0 for anything that isn't a Nat/Int op, and TextAppend (line 695) joins without a charge. SW-3327 and SW-3328 covered Text.repeat/Array.replicate and big numbers only. D2660 recorded with a rec.\n\nTriage (D3799, 2026-11-29): TextAppend is not charged by size in the counterexample search, so forty doublings can ask for a huge text; seen by reading, not run. Size S. Evidence: crates/rt/src/prims.rs:694 TextAppend, number_cost returns 0 for text\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Forty doublings can ask for a terabyte of text; skipped as a gigabytes/terabyte-memory case.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (failing byComputing over double n \"a\" / double 40 (s ++ \"a\"))` Saw: E-INTERNAL panic 'a text of 4294967296 characters'; peak 7.06 GB Expected: search charges text work by size Note: Overmind, at f120a5369 (before SW-3356 merged; recheck)",
+      "body": "From docs/reviews/code-review-rt.md (F4). D2660 [rec: size charge in the search only; memory limit only if a real program needs it]. 45 min.\n\nAudit note (22 Nov): SW-3328 (5c2eabeb7) charges big-number work by size and SW-3327 charges Text.repeat; check whether Text append doubling ('forty doublings') is covered before closing. Audit 22 Nov: still true: crates/rt/src/prims.rs number_cost (line 442) returns 0 for anything that isn't a Nat/Int op, and TextAppend (line 695) joins without a charge. SW-3327 and SW-3328 covered Text.repeat/Array.replicate and big numbers only. D2660 recorded with a rec.\n\nTriage (D3799, 2026-11-29): TextAppend is not charged by size in the counterexample search, so forty doublings can ask for a huge text; seen by reading, not run. Size S. Evidence: crates/rt/src/prims.rs:694 TextAppend, number_cost returns 0 for text\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Note: Forty doublings can ask for a terabyte of text; skipped as a gigabytes/terabyte-memory case.\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (failing byComputing over double n \"a\" / double 40 (s ++ \"a\"))` Saw: E-INTERNAL panic 'a text of 4294967296 characters'; peak 7.06 GB Expected: search charges text work by size Note: Overmind, at f120a5369 (before SW-3356 merged; recheck)\n\nLane: probe (double n \"a\" under byComputing, search tries large n) reached 3.1 GB in 9 s before (killed at 3 GB); after: ++/join/concat charge a step per 8 characters when Limits::number_words (search only), ends in 2 s at 206 MB with ordinary E-REFL. Test: rt prims::text_length_tests::text_building_is_charged_by_size_when_asked.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []

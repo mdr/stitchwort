@@ -26,7 +26,9 @@ pub struct Limits {
     pub native_frames: usize,
     /// Whether an operation on a big number (one past a machine word) also
     /// costs a step per word it works through ([`crate::prims::number_cost`]),
-    /// so that the steps bound its time and memory too. Only the machine
+    /// and building a text costs a step per eight characters
+    /// ([`crate::prims::text_build_cost`]), so that the steps bound their
+    /// time and memory too. Only the machine
     /// counts these, and only the counterexample search asks it to
     /// (SW-907): there a random number at a word's edge, used as a count of
     /// doublings or an exponent, makes numbers of gigabytes in a few steps.

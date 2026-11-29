@@ -361,7 +361,7 @@ impl<'f> Lower<'f> {
         let value = required(node.after(&Tok::ColonEq), kind, "its value")?;
         let value = self.expr(value)?;
         Ok(match pattern {
-            Pattern::Var(name) => Stmt::Let(name, ty, value, keyword.span()),
+            Pattern::Var(ref name) => Stmt::Let(name.clone(), ty, value, keyword.span()),
             pattern => Stmt::LetPattern(pattern, ty, value, keyword.span()),
         })
     }
@@ -456,7 +456,7 @@ impl<'f> Lower<'f> {
                     params.push(LamParam::TypedPattern(name, pattern, ty));
                 }
                 Element::Node(_) => match self.pattern(part)? {
-                    Pattern::Var(name) => params.push(LamParam::Plain(name, None)),
+                    Pattern::Var(ref name) => params.push(LamParam::Plain(name.clone(), None)),
                     pattern => {
                         let name = Name {
                             text: format!("%arg{}", params.len()),

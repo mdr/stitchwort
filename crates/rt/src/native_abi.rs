@@ -1960,7 +1960,7 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
         PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
         PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat)
-            if crate::prims::text_build_cost(shapes, op, args) > 0 =>
+            if crate::prims::text_build_cost(shapes, op, args, false) > 0 =>
         {
             u64::MAX
         }

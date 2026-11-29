@@ -312,7 +312,7 @@ impl<'f> Lower<'f> {
         }
         let span = whole(node)?;
         Ok(match pattern {
-            Pattern::NegNum(n, _) => Pattern::NegNum(n, span),
+            Pattern::NegNum(ref n, _) => Pattern::NegNum(n.clone(), span),
             other => with_span(other, span),
         })
     }
@@ -328,14 +328,17 @@ impl<'f> Lower<'f> {
 }
 
 /// A constructor pattern, its span widened to `span` (its brackets).
-pub(crate) fn with_span(p: Pattern, span: Span) -> Pattern {
-    match p {
-        Pattern::Ctor(name, args, _) => Pattern::Ctor(name, args, span),
+pub(crate) fn with_span(mut p: Pattern, span: Span) -> Pattern {
+    match &mut p {
+        Pattern::Ctor(_, _, at) => *at = span,
         Pattern::CtorFields {
             ctor, fields, rest, ..
-        } => Pattern::ctor_fields(ctor, fields, rest, span),
-        other => other,
+        } => {
+            return Pattern::ctor_fields(ctor.clone(), std::mem::take(fields), *rest, span);
+        }
+        _ => {}
     }
+    p
 }
 
 /// A pattern of one token: a variable, `_`, a number, a character, a text, or a

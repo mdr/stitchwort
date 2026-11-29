@@ -1,0 +1,106 @@
+//! Input as long as the stack can't follow: the trees the parser builds in
+//! a loop (comparison chains, list and tuple patterns), and freeing them,
+//! mustn't recurse once per level (SW-1874).
+//!
+//! Each test runs on a thread with a small stack, so a recursive walk
+//! over a few tens of thousands of levels overflows it, and a crash here
+//! means a walk went back to recursing.
+
+use std::sync::OnceLock;
+
+use stitchwort_syntax::ast::{Expr, Name, Pattern};
+use stitchwort_syntax::{SourceMap, Span, parse_expression_within};
+
+/// Less than a recursive walk of the trees below needs: even the smallest
+/// frame, 32 bytes, would take 1 MiB for 32,000 levels.
+const SMALL_STACK: usize = 256 * 1024;
+
+fn on_small_stack(test: impl FnOnce() + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(SMALL_STACK)
+        .spawn(test)
+        .expect("a thread")
+        .join()
+        .expect("no crash or panic");
+}
+
+fn parse(text: &str) -> Expr {
+    let mut sources = SourceMap::new();
+    let file = sources.add("deep.sw", text);
+    // The parser measures its own stack: the thread has `SMALL_STACK`.
+    parse_expression_within(file, text, SMALL_STACK / 2).expect("parses")
+}
+
+#[test]
+fn a_comparison_chain_of_100000_links_lowers_and_drops() {
+    on_small_stack(|| {
+        let chain = vec!["x"; 100_000].join(" < ");
+        let expr = parse(&chain);
+        assert!(matches!(expr, Expr::Binary(..)));
+    });
+}
+
+#[test]
+fn a_chain_with_computed_middles_lowers_and_drops() {
+    on_small_stack(|| {
+        let chain = vec!["f x"; 50_000].join(" <= ");
+        let expr = parse(&chain);
+        assert!(matches!(expr, Expr::Let { .. }));
+    });
+}
+
+fn leaf() -> Pattern {
+    Pattern::Wildcard(Span::NOWHERE)
+}
+
+fn name(text: &str) -> Name {
+    Name {
+        text: text.into(),
+        span: Span::NOWHERE,
+    }
+}
+
+/// `depth` patterns nested through `wrap`, the way each variant holds
+/// patterns inside itself.
+fn nest(depth: usize, wrap: impl Fn(Pattern) -> Pattern) -> Pattern {
+    let mut pattern = leaf();
+    for _ in 0..depth {
+        pattern = wrap(pattern);
+    }
+    pattern
+}
+
+#[test]
+fn deeply_nested_patterns_drop_without_recursing() {
+    on_small_stack(|| {
+        let at = Span::NOWHERE;
+        let depth = 100_000;
+        drop(nest(depth, |p| {
+            Pattern::Cons(Box::new(leaf()), Box::new(p), at)
+        }));
+        drop(nest(depth, |p| {
+            Pattern::Cons(Box::new(p), Box::new(leaf()), at)
+        }));
+        drop(nest(depth, |p| {
+            Pattern::Tuple(Box::new(leaf()), Box::new(p), at)
+        }));
+        drop(nest(depth, |p| {
+            Pattern::Ctor(name("C"), vec![leaf(), p], at)
+        }));
+        drop(nest(depth, |p| Pattern::Named(name("n"), Box::new(p), at)));
+        drop(nest(depth, |p| Pattern::Or(vec![leaf(), p], at)));
+        drop(nest(depth, |p| Pattern::Record {
+            fields: vec![(name("f"), p)],
+            rest: false,
+            span: at,
+        }));
+        drop(nest(depth, |p| Pattern::Prefix {
+            text: "a".into(),
+            text_span: at,
+            rest: Box::new(p),
+            span: at,
+            on_list: OnceLock::new(),
+            on_text: OnceLock::new(),
+        }));
+    });
+}

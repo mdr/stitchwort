@@ -666,7 +666,12 @@ impl State {
                     ) = op
                     {
                         let refs: SmallVec<[&Value; 4]> = self.regs[at..].iter().collect();
-                        let cost = prims::text_build_cost(&program.shapes, *op, &refs);
+                        let cost = prims::text_build_cost(
+                            &program.shapes,
+                            *op,
+                            &refs,
+                            self.limits.number_words,
+                        );
                         drop(refs);
                         if let Err(e) = self.charge(cost) {
                             self.regs.truncate(at);
@@ -1339,7 +1344,7 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     {
                         let refs: SmallVec<[&Value; 4]> =
                             o.iter().map(|r| &st.regs[base + *r as usize]).collect();
-                        let cost = prims::text_build_cost(s, op, &refs);
+                        let cost = prims::text_build_cost(s, op, &refs, st.limits.number_words);
                         drop(refs);
                         if cost > 0 {
                             save!();

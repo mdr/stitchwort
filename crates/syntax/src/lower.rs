@@ -306,9 +306,10 @@ impl<'f> Lower<'f> {
 mod dispatch_inlining {
     /// The lower/ sources, including the dispatchers and every file a
     /// dispatched function may be defined in.
-    const SOURCES: [(&str, &str); 12] = [
+    const SOURCES: [(&str, &str); 13] = [
         ("access.rs", include_str!("lower/access.rs")),
         ("binding.rs", include_str!("lower/binding.rs")),
+        ("comprehension.rs", include_str!("lower/comprehension.rs")),
         ("coverage.rs", include_str!("lower/coverage.rs")),
         ("decls.rs", include_str!("lower/decls.rs")),
         ("definitions.rs", include_str!("lower/definitions.rs")),

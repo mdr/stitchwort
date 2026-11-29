@@ -215,7 +215,7 @@ fn within(mids: Vec<Qualifier>, success: Expr, failure: &Expr, whole: Span) -> E
 /// on its parameter, as a lambda with a pattern is.
 fn bound(pattern: Pattern, body: Expr, whole: Span) -> Expr {
     match pattern {
-        Pattern::Var(name) => Expr::Lam(vec![name], Box::new(body), whole),
+        Pattern::Var(ref name) => Expr::Lam(vec![name.clone()], Box::new(body), whole),
         Pattern::Wildcard(span) => {
             let name = Name {
                 text: "_".to_string(),
