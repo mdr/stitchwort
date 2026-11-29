@@ -12607,7 +12607,7 @@
     {
       "id": 2802,
       "title": "Goal printer adds unneeded brackets: p * 0 + (q * 0) = 0 (SW-2780)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2802",
       "labels": [
@@ -12617,7 +12617,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Extra brackets in p * 0 + (q * 0) = 0; no command given. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2802.sw:1:44` Saw: ⊢ p * 0 + (q * 0) = 0 Expected: p * 0 + q * 0 = 0 Note: Overmind, at 10e6df74a.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Extra brackets in p * 0 + (q * 0) = 0; no command given. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2802.sw:1:44` Saw: ⊢ p * 0 + (q * 0) = 0 Expected: p * 0 + q * 0 = 0 Note: Overmind, at 10e6df74a.\n\nFixed in 694f18678: Add's right operand printed at Mul precedence (crates/core/src/pretty.rs); 4 example snapshots and 2 goal_index snapshots drop redundant brackets. Test goal_at_brackets_only_where_needed.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -12625,7 +12625,7 @@
     {
       "id": 2803,
       "title": "A def written with bar arms (def half: Nat -> Nat, then arms): cursor on the signature shows expected x (Succ (Succ k)), a generated type (SW-2780; predates it)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2802",
       "labels": [
@@ -12635,7 +12635,7 @@
         "state:confirmed"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Cursor on a bar-arm def signature shows a generated type. Size S. Evidence: audit 22 Nov: still open; not rerun\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2803.sw:1:5` Saw: k: Nat ⊢ x (Succ (Succ k)) Expected: no generated type on the signature Note: Overmind, at 10e6df74a.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Cursor on a bar-arm def signature shows a generated type. Size S. Evidence: audit 22 Nov: still open; not rerun\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2803.sw:1:5` Saw: k: Nat ⊢ x (Succ (Succ k)) Expected: no generated type on the signature Note: Overmind, at 10e6df74a.\n\nFixed in 694f18678 with SW-2802: the equations compiler's probe_row_in (nav off) answered the cursor probe at the signature name; it pauses the probe. Test goal_at_on_a_signature_of_a_def_with_arms_shows_no_generated_type.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
