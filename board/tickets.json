@@ -5264,9 +5264,9 @@
     {
       "id": 1874,
       "title": "[Sonnet] Pattern stack safety: iterative Drop, has_absurd, first_bound; nesting test with 100,000 tuple components and list items",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-1874",
       "labels": [
         "syntax",
         "kind:bug",
@@ -5550,9 +5550,9 @@
     {
       "id": 1897,
       "title": "[Sonnet] Text natives charged by size in the counterexample search (forty doublings ask for a terabyte)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-1874",
       "labels": [
         "rt",
         "kind:bug",
