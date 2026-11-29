@@ -29089,7 +29089,7 @@
     {
       "id": 5139,
       "title": "Quick-tier reds at 14de440fc (Overmind): (1) named_arguments::named_calls_keep_every_hash: dot-call-receiver-applied.sw under named arguments gives E-MUTUAL-SIGNATURE 'Stream.countEmpty's type mentions Stream.count, which is defined together with it' (example and test unchanged; candidates SW-5125 344de8326, SW-5120 3377003fc, SW-4896); (2) stitchwort-native n1::big_number_operations_cost_their_words_natively: at limit 50 native gives '70 441' Ok, machine 'out of steps' (likely SW-1897 20f1c03d5: text charged by size when Limits::number_words is on, machine only)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5139",
       "labels": [
@@ -29099,7 +29099,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Overmind rolling check, 29 Nov 2026. Both passed at 2354dfc32. named_arguments.rs:541; native tests/it/common/mod.rs:230. Queued for the next free build slot (Opus).",
+      "body": "Overmind rolling check, 29 Nov 2026. Both passed at 2354dfc32. named_arguments.rs:541; native tests/it/common/mod.rs:230. Queued for the next free build slot (Opus).\n\nProgress (Opus lane, 19:03): (1) not a regression from a recent commit: the quick tier samples every 4th examples/accept file, and SW-4896's new by-computing-deep-count.sw moved dot-call-receiver-applied.sw into the sample. The bug is SW-4989's (ac4e72e25): expr_receiver gave up on any named argument, so `(Stream.first (s := s)).count` linked to every `count` and grouped the theorem with Stream.count. Fix: `[x := e]` passes no explicit argument, `(x := e)` one. (2) confirmed SW-1897: native charged text building only past u32::MAX; fix (b), native charges it by size under number_words as for big numbers, and text ++/join/concat now write their steps out around the helper. Waiting on load to build.\n\nDone (19:27): both fixed. Tests: named_arguments:: (6, quick tier) pass; named_calls_keep_every_hash with NAMED_ARGUMENTS=dot-call-receiver-applied passes; native n1:: (17) pass incl. big_number_operations_cost_their_words_natively; rt text_length_tests (4) pass; cli running examples accepted/rejected pass; driver library hash_stability:: (15) pass. SW-1897 probe (double n \"a\", length >= 1 by byComputing): E-REFL in 1.6-1.9 s, 220-350 MB, same as main.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
