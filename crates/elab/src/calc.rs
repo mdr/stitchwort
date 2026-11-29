@@ -75,7 +75,7 @@ pub(crate) fn check_calc(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<
     if cx.unify(&prop, expected)? {
         Ok(term)
     } else {
-        Err(goal_error(cx, expr, expected, &ends))
+        Err(cx.unrefined_hint(goal_error(cx, expr, expected, &ends), expected, &prop))
     }
 }
 

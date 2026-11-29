@@ -29243,7 +29243,7 @@
     {
       "id": 5146,
       "title": "calc step whose term holds a let-bound lambda elaborates into nested lets with Std.Effect.runPure and fails with E-CALC-STEP; workaround typed let plus rewrite",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5146",
       "labels": [
@@ -29253,7 +29253,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 1.",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 1.\n\nNot reproduced (lane, 29 Nov 2026), main's binary. Tried calc step terms with let-bound lambdas, one-line and multi-line blocks, untyped and typed lets, lets outside the calc, inside match arms, and in the Day02 project with BoxId/Template (Day02 namespaces). All check. The one failure seen is E-TYPE-MISMATCH for an untyped let lambda holding != (a Prop, not Bool), whose note already says to annotate the let: probably the 'typed let' workaround. Need the original proof text to go further.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -29261,7 +29261,7 @@
     {
       "id": 5147,
       "title": "After match h: x == y has refined the goal (List.count [(x, y), ..rest] p computed to foldLeft 1 …), a calc starting from the original form fails with no hint why; the error should say the match changed the goal and show its current form",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5146",
       "labels": [
@@ -29270,7 +29270,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 2. Workaround: bind List.countCons before the match.",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 2. Workaround: bind List.countCons before the match.\n\nReproduced: examples/reject/calc-goal-after-match.sw. Cause: calc's first line is elaborated in the arm and isn't refined by the match; E-CALC-GOAL gave no hint (the existing unrefined-match hint was only on type mismatches). Fix: calc's goal error passes through Ctx::unrefined_hint. Now labels the match and says what it replaced the scrutinee with; the goal's current form is in the message. Commit 68a783c15 on lane/SW-5146.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -29295,7 +29295,7 @@
     {
       "id": 5149,
       "title": "Two records in one namespace sharing a field name (BoxId { letters: Text }, Template { letters: List (Option Char) }): { letters = \"abcdef\" }.hasLetterTimes 2 stops checking with no expected type; check the error names both candidate types and says how to pick one",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5146",
       "labels": [
@@ -29304,7 +29304,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 5.",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 5.\n\nReproduced the situation: error already named both candidates, but its first note was the generic Point example. Now with several candidates the notes are 'more than one record type has exactly these fields: A, B' and 'pick one with a type annotation, as in ({ letters = … }: A)'. examples/reject/record-literal-shared-field.sw; record-literal-without-type snapshot updated. Commit 68a783c15.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
