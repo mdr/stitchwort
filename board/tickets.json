@@ -12607,9 +12607,9 @@
     {
       "id": 2802,
       "title": "Goal printer adds unneeded brackets: p * 0 + (q * 0) = 0 (SW-2780)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-2802",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -12625,9 +12625,9 @@
     {
       "id": 2803,
       "title": "A def written with bar arms (def half: Nat -> Nat, then arms): cursor on the signature shows expected x (Succ (Succ k)), a generated type (SW-2780; predates it)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-2802",
       "labels": [
         "kind:bug",
         "impact:low",
