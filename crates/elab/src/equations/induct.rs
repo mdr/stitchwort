@@ -83,7 +83,9 @@
 //! tail position on an indexed family; a lifted `match` on several
 //! expressions, or whose
 //! patterns aren't constructors, variables and number literals up to 64,
-//! or on an indexed type. Mutual groups get none (D2181).
+//! or on an indexed type; a definition whose recursive calls are all in a
+//! lifted `match`'s scrutinee or an `if`'s condition, which no case takes
+//! an induction hypothesis for (SW-2877). Mutual groups get none (D2181).
 
 use super::*;
 use stitchwort_core::Ev;
@@ -1098,6 +1100,19 @@ impl Elaborator {
         };
         let cases = self.induct_cases(d, shapes, leaves, helpers)?;
         if cases.iter().all(|c| c.ihs.is_empty()) {
+            // A call only in a split's premise, the scrutinee of a lifted
+            // `match` or an `if`'s condition, is a real recursive call that
+            // stage 2a gives no hypothesis (SW-2877).
+            let g = &self.ev();
+            let split_calls = cases
+                .iter()
+                .any(|c| c.binders[c.tk..].iter().any(|(_, _, ty)| calls_f(g, d, ty)));
+            if split_calls {
+                return skip(
+                    "its recursive calls are only in a `match`'s scrutinee or an `if`'s \
+                     condition, which `f.induct` gives no induction hypothesis yet",
+                );
+            }
             // Not recursive after all (a call only in a proof): nothing.
             return skip("");
         }
