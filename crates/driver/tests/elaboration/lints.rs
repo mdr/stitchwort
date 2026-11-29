@@ -282,6 +282,21 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
     }
 }
 
+/// Where one hint's rewrite makes another's moot, only the rewrite's hint
+/// fires on the span (SW-5168).
+#[test]
+fn a_hint_whose_rewrite_removes_the_other_leaves_it_quiet() {
+    for (name, quiet) in [
+        ("lint-range.sw", "L-NAMED-ARGUMENTS"),
+        ("lint-method-section.sw", "L-SHADOW"),
+    ] {
+        let (path, text) = example(name);
+        let session = checked(&path, &text);
+        let found = lints(&session);
+        assert!(found.iter().all(|d| d.code != quiet), "{name}: {found:#?}");
+    }
+}
+
 #[test]
 fn shadow_names_the_binder_it_hides_and_has_no_fix() {
     let (path, text) = example("lint-shadow.sw");

@@ -21,3 +21,5 @@ def named (people: List Person) (wanted: Text): List Person := people.filter (p 
 def older (people: List Person): List Nat := people.map (p => p.age + 1)
 
 def pairs (xs: List (Nat, Nat)): List Nat := xs.map (e => e.fst)
+
+def shadowed (p: Person) (people: List Person): List Text := people.map (p => p.name)

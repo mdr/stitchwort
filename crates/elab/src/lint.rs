@@ -1105,6 +1105,9 @@ impl Elaborator {
         found.extend(self.statement_lints(site));
         found.extend(self.signature_membership(site, &mut seen_members));
         while let Some(expr) = stack.pop() {
+            // Whether `L-RANGE` fired on this call: `a ..< b` has no
+            // positional literals, so the named-arguments hint is moot.
+            let mut ranged = false;
             if let Some(code) = clause_lambda_kind(self, expr) {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
             }
@@ -1124,6 +1127,7 @@ impl Elaborator {
                 && let Some((start, end)) = self.range_call(expr)
             {
                 found.push(range_diagnostic(expr.span(), start, end));
+                ranged = true;
             }
             // A receiver is checked after its type is found, but `[x]` written
             // there would have no type to say it is a `NonEmptyList`.
@@ -1147,7 +1151,7 @@ impl Elaborator {
             if site.theorem {
                 found.extend(take_apart(expr, &mut inner_calls));
             } else if let Expr::App(f, _) = expr {
-                if !inner_calls.contains(&(expr as *const Expr)) {
+                if !ranged && !inner_calls.contains(&(expr as *const Expr)) {
                     found.extend(self.named_arguments(expr));
                 }
                 let mut head: &Expr = f;

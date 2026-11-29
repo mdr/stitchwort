@@ -22,3 +22,5 @@ def mapped (n: Nat): List Nat := List.range 0 n |> .map (i => i + 1)
 def counted (n: Nat): Nat := (List.range 0 n).length
 
 def spread (n: Nat): List Nat := [0, ..List.range 1 n]
+
+def fixed: List Nat := List.range 0 4
