@@ -24022,12 +24022,12 @@
     {
       "id": 5081,
       "title": "Native broad run (N5b) findings: test harness only, no runner disagreement. out-of-frames tests (build::a_program_out_of_frames_reports_as_run_does, run_reference::running_out_of_resources_is_reported_alike) assume one frame limit but D3450 gives native 16M; build::the_roguelike_plays_as_it_does_under_run checks for the machine but the switch adds --native",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "effects-native",
-      "body": "From the N5b broad run, 29 Nov 2026 on 7a2c5899a: STITCHWORT_TEST_RUN=native over binary(running), effect_differential and machine_native: 232 run, 227 passed. Log: scratchpad n5b.log. Expected: 25 min.",
+      "body": "From the N5b broad run, 29 Nov 2026 on 7a2c5899a: STITCHWORT_TEST_RUN=native over binary(running), effect_differential and machine_native: 232 run, 227 passed. Log: scratchpad n5b.log. Expected: 25 min.\n\nFixed on lane/SW-5081 (766df2318): under native the frame tests recurse 3M deep and expect success; roguelike build uses cli_plain (machine). Model result: Sonnet, worked, 30 min (est. 25).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -24035,12 +24035,12 @@
     {
       "id": 5082,
       "title": "Lint warnings on stderr break two build tests: build::native_set_nat_runs_as_it_does_under_run (L-TO-SET in its fixture) and build::fmt_answers_for_a_folder_of_files_under_run_and_built (L-BOOL-COMPARE etc. from tools/fmt); fail on main without the native switch",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "",
       "labels": [],
       "epic": "test-infra",
-      "body": "Found by the N5b broad run, 29 Nov 2026; reproduced without STITCHWORT_TEST_RUN. A regression from the lint work (SW-5069/SW-5070 era). tools/fmt must not be edited (Matt).",
+      "body": "Found by the N5b broad run, 29 Nov 2026; reproduced without STITCHWORT_TEST_RUN. A regression from the lint work (SW-5069/SW-5070 era). tools/fmt must not be edited (Matt).\n\nFixed on lane/SW-5081 (766df2318): set_nat fixture uses toSet; build's stderr check and the fmt test ignore [L-...] diagnostics (without_lints in build.rs).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
