@@ -29406,7 +29406,7 @@
     {
       "id": 5155,
       "title": "Quick tier samples every 4th example by position, so adding one example moves others in or out and a latent failure looks new (SW-5139: dot-call-receiver-applied was never checked until SW-4896 added a file); sample by a hash of the file name, and report the last commit a failing file was actually sampled",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5155",
       "labels": [
@@ -29414,10 +29414,13 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "SW-5139 finding, 29 Nov 2026.\n\nDeepSeek run started 20:09 29 Nov 2026, est. 30 min (stop at 60 if circling). Scope: keyed sampling (FNV-1a of each item's name), callers switched; 'last commit sampled' report left for later.",
+      "body": "SW-5139 finding, 29 Nov 2026.\n\nDeepSeek run started 20:09 29 Nov 2026, est. 30 min (stop at 60 if circling). Scope: keyed sampling (FNV-1a of each item's name), callers switched; 'last commit sampled' report left for later.\n\nModel result: DeepSeek, worked, ~25 min (est. 30). Merged 29 Nov 2026 after line review; exact-once over four days loosened to at-least-once because of the non-empty fallback on short lists (reasoned). resources.rs stays positional (numeric limits). Verifier at the quick tier: tier_sample 4/4, running 3/3, hash_stability 15/15, named_arguments+operators 12/12. Left: report the last commit a failing file was sampled.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "17803f89dfab193787724b1ff078155b50c40091",
+        "d66082e1c36679e00df506cba0b341b5ae36f708"
+      ]
     },
     {
       "id": 5156,
