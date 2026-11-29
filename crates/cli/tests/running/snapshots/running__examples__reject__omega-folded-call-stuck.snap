@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-ARITHMETIC] Error: `arithmetic` can't prove `drop k 1 = 0`

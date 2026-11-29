@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REWRITE-REPEATEDLY] Error: `rewrite repeatedly` left a goal it can't close
