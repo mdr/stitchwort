@@ -1,5 +1,5 @@
 {
-  "next": 5151,
+  "next": 5153,
   "tickets": [
     {
       "id": 47,
@@ -29306,6 +29306,39 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 6.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5151,
+      "title": "Lint on a project file needs its namespace, not its path (E-FILE-MODE), and a namespace that doesn't exist reports '0 hints' with E-NAMESPACE-UNKNOWN on one easily missed line; make an unknown namespace an error with a nonzero exit, and say in the lint report which hints come from dependencies",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "state:confirmed",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-5141 and SW-5134 friction, 29 Nov 2026: two lanes counted wrong because of it (SW-5134 counted 4 shadows where there are ~180). Related to SW-5137.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5152,
+      "title": "Membership follow-up (SW-5141): statements written as a list's xs.contains x = True or a set's s.contains x = False can't take a same-term ∈/∉ fix; a sweep that rewrites the statement with its users (List.memContains; a std lemma s.contains x = False ↔ x ∉ s)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "SW-5141 finding, 29 Nov 2026. Optional.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
