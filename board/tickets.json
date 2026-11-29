@@ -29592,15 +29592,15 @@
     {
       "id": 5164,
       "title": "Comparing two Points through Ord.byKey (point => (point.x, point.y)) builds and takes apart two pairs per comparison: ~55% of AoC 2018 day 3's Map version (Ord.byKey.λ 24.5%, Pair.compareWith 27.2%, 17.3M calls each); inline the key lambda and Pair.compareWith (case of known constructor), or measure a direct or derived Ord for Aoc.Common's Point first",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5164",
       "labels": [
         "kind:perf",
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From Matt's AoC 2018 session, 29 Nov 2026 (run --profile of part 1: 89.8% in Map.Tree.insertWith, 8.67M steps for 467k inserts; balance 29.3%). Related: SW-2408 (inline size limit), SW-2521 (Ord dictionaries at every tree level). Profile first (memory: profile-before-optimising). Tree nodes are already reused in place since SW-2391 (SW-2540).",
+      "body": "From Matt's AoC 2018 session, 29 Nov 2026 (run --profile of part 1: 89.8% in Map.Tree.insertWith, 8.67M steps for 467k inserts; balance 29.3%). Related: SW-2408 (inline size limit), SW-2521 (Ord dictionaries at every tree level). Profile first (memory: profile-before-optimising). Tree nodes are already reused in place since SW-2391 (SW-2540).\n\nScheduled 29 Nov 2026 at Matt's request (via his AoC 2018 session). Baseline from that session: bab553cc2 release, day 3 Map version 2.93 s CPU (user+sys, median of 5 alternating rounds after a warm-up, load 13-16), start-up 0.30 s, so 2.63 s of work; Array version 0.19 s of work.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
