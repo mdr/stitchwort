@@ -111,9 +111,9 @@ expression: json
     ],
     "message": "`byComputing` can't prove this",
     "notes": [
+      "this statement is false; a counterexample:\n  a = 0\n  b = 0\n`range a b = [a, b, 2]` is false:\n  left:  [0, 0, 1]\n  right: [0, 0, 2]\n  first difference at [2]: 1 vs 2",
       "computing the left side gives `[a, b, 1]`",
-      "`byComputing` proves `a = b` only when both sides compute to the same value",
-      "this statement is false; a counterexample:\n  a = 0\n  b = 0\n`range a b = [a, b, 2]` is false:\n  left:  [0, 0, 1]\n  right: [0, 0, 2]\n  first difference at [2]: 1 vs 2"
+      "`byComputing` proves `a = b` only when both sides compute to the same value"
     ],
     "range": [
       14,
@@ -151,9 +151,9 @@ expression: json
     ],
     "message": "`byComputing` can't prove this",
     "notes": [
+      "this statement is false; a counterexample:\n  a = 1\n`scaled a = a` is false:\n  left:  3\n  right: 1",
       "computing the left side gives `a + a * 2`",
-      "`byComputing` proves `a = b` only when both sides compute to the same value",
-      "this statement is false; a counterexample:\n  a = 1\n`scaled a = a` is false:\n  left:  3\n  right: 1"
+      "`byComputing` proves `a = b` only when both sides compute to the same value"
     ],
     "range": [
       16,
