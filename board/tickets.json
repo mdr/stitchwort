@@ -29131,7 +29131,7 @@
     {
       "id": 5140,
       "title": "Hover on a declaration's or reference's own type, signature help and completion detail still print fully qualified names: built from global_type/global_signature/global_header at outline time with no per-file scope; give them the file's scope (SW-5132 follow-up)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5140",
       "labels": [
@@ -29140,7 +29140,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "SW-5132 finding (29 Nov 2026). Scoping them at outline time shortened nothing in the file's own defs and lengthened Effect.Effects to Std.Effect.Effects in a hover on List.map; needs a per-file scope where those strings are built. Also: a pretty unit test for owner_name ('Ord instance of Template').",
+      "body": "SW-5132 finding (29 Nov 2026). Scoping them at outline time shortened nothing in the file's own defs and lengthened Effect.Effects to Std.Effect.Effects in a hover on List.map; needs a per-file scope where those strings are built. Also: a pretty unit test for owner_name ('Ord instance of Template').\n\nProgress (29 Nov 2026): the strings are built in Elaborator::nav_index, which runs with the file's elaborator as NameScope, so they are now printed through pretty::term_bounded_in (new) instead of term_bounded; no outline-time/serving-time split needed. Never longer: a printer flag plain_fallback writes a name the scope cannot shorten as the unscoped form (Effect.Effects), not from the root; local hovers keep SW-5132's from-root fallback.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

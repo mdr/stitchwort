@@ -134,6 +134,19 @@ pub fn term_bounded(g: &Ev, names: &[Name], term: &Term, limit: usize) -> String
     })
 }
 
+/// [`term_bounded`], with names as `scope` writes them.
+pub fn term_bounded_in(
+    g: &Ev,
+    scope: &dyn NameScope,
+    names: &[Name],
+    term: &Term,
+    limit: usize,
+) -> String {
+    with_operation(g, || {
+        term_within_as(g, Some(scope), true, names, term, limit, Prec::Arrow, None)
+    })
+}
+
 /// [`term`], writing decided equations as `a == b` and `a != b` as a goal
 /// does, by what `decider` ([`NameScope::eq_decision`]) says `==` decides
 /// them by; names are written in full, as [`term`] does. For a statement
@@ -740,9 +753,27 @@ fn term_within(
     prec: Prec,
     goal: Option<&[bool]>,
 ) -> String {
+    term_within_as(g, scope, false, names, term_, limit, prec, goal)
+}
+
+/// [`term_within`]; with `plain_fallback`, a name the scope can't write
+/// shorter is written as without a scope (`Effect.Effects`), not from the
+/// root (`Std.Effect.Effects`).
+#[allow(clippy::too_many_arguments)]
+fn term_within_as(
+    g: &Ev,
+    scope: Option<&dyn NameScope>,
+    plain_fallback: bool,
+    names: &[Name],
+    term_: &Term,
+    limit: usize,
+    prec: Prec,
+    goal: Option<&[bool]>,
+) -> String {
     note_failed_mention(g, names.len(), term_);
     let printer = || {
         let printer = Printer::new(g, scope);
+        printer.plain_fallback.set(plain_fallback);
         printer.equations.set(goal.is_some());
         *printer.predicates.borrow_mut() = goal.unwrap_or_default().to_vec();
         printer
@@ -870,6 +901,8 @@ struct Printer<'g> {
     /// The names in scope, to shorten declarations' names by; without it,
     /// names are written from the root.
     scope: Option<&'g dyn NameScope>,
+    /// A name the scope can't shorten is written as without a scope.
+    plain_fallback: Cell<bool>,
     /// What decides an equation by `==`, where there is no `scope` to say
     /// ([`term_deciding`]).
     decider: RefCell<Option<&'g dyn NameScope>>,
@@ -895,6 +928,7 @@ impl<'g> Printer<'g> {
             unfold_not: Cell::new(false),
             show_cases: Cell::new(false),
             scope,
+            plain_fallback: Cell::new(false),
             decider: RefCell::new(None),
             predicates: RefCell::new(Vec::new()),
             meant: RefCell::new(HashMap::default()),
@@ -943,6 +977,9 @@ impl<'g> Printer<'g> {
             if meant {
                 return written;
             }
+        }
+        if self.plain_fallback.get() {
+            return name.to_string();
         }
         full
     }
