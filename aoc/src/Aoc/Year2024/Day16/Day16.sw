@@ -47,7 +47,7 @@ def Maze.holds (maze: Maze) (reindeer: Reindeer): Bool := maze.isOpen reindeer.p
 
 --| Every way the reindeer can stand on an open tile.
 def Maze.reindeer (maze: Maze): List Reindeer :=
-  maze.openTiles.toList |> .flatMap (position => headings.map (facing => ({ position, facing }: Reindeer)))
+  [for position in maze.openTiles.toList, facing in headings => ({ position, facing }: Reindeer)]
 
 def Reindeer.turned (reindeer: Reindeer) (facing: Heading): Reindeer := { reindeer | facing }
 

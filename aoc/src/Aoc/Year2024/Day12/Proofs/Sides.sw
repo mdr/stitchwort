@@ -202,7 +202,7 @@ theorem totalRange ∀ (n: Nat) (f: Nat → Nat): (List.range 0 n).sumBy f = tot
 
 --| The square of the grid with rows and columns up to `last`, row by row.
 def square (last: Nat): List Position :=
-  List.range 0 (Succ last) |> .flatMap (row => List.range 0 (Succ last) |> .map (column => ({ row, column }: Position)))
+  [for row in List.range 0 (Succ last), column in List.range 0 (Succ last) => ({ row, column }: Position)]
 
 theorem memSquare ∀ (last row column: Nat)
     (rowIn: row ≤ last)

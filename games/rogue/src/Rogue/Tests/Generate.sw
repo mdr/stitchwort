@@ -13,7 +13,7 @@ def seeds: List Nat := List.range 0 40
 def planned (seed depth: Nat): Plan := Random.withSeed seed (() => generateLevel depth)
 
 --| Every plan the tests look at: each seed at each depth.
-def plans: List Plan := seeds.flatMap (seed => List.range 1 (deepest + 1) |> .map (depth => planned seed depth))
+def plans: List Plan := [for seed in seeds, depth in List.range 1 (deepest + 1) => planned seed depth]
 
 -- Search
 

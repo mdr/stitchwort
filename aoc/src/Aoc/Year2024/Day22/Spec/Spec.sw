@@ -86,9 +86,12 @@ def bananas (count: Nat) (buyers: List Nat) (sequence: Changes): Nat :=
 def possibleChanges: List Int := List.range 0 19 |> .map (offset => offset.toInt - 9)
 
 --| Every sequence of four of `changes`.
-def sequencesOf (changes: List Int): List Changes := changes.flatMap (first =>
-  changes.flatMap (second =>
-    changes.flatMap (third => changes.map (fourth => ({ first, second, third, fourth }: Changes)))))
+def sequencesOf (changes: List Int): List Changes :=
+  [ for first in changes,
+        second in changes,
+        third in changes,
+        fourth in changes =>
+    ({ first, second, third, fourth }: Changes) ]
 
 --| Every "sequence of four price changes" the monkey could be told.
 def possibleSequences: List Changes := sequencesOf possibleChanges

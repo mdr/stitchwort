@@ -25,14 +25,13 @@ theorem sequencesFrom ∀ (changes: List Int) (first second third fourth: Int)
     ({ first, second, third, fourth }: Changes) ∈ sequencesOf changes :=
   List.memFlatMapIntro
     (first =>
-      changes.flatMap (second =>
-        changes.flatMap (third => changes.map (fourth => ({ first, second, third, fourth }: Changes)))))
+      [for second in changes, third in changes, fourth in changes => ({ first, second, third, fourth }: Changes)])
     first
     ({ first, second, third, fourth }: Changes)
     changes
     hasFirst
     (List.memFlatMapIntro
-      (second => changes.flatMap (third => changes.map (fourth => ({ first, second, third, fourth }: Changes))))
+      (second => [for third in changes, fourth in changes => ({ first, second, third, fourth }: Changes)])
       second
       ({ first, second, third, fourth }: Changes)
       changes
