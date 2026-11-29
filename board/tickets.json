@@ -3582,9 +3582,9 @@
     {
       "id": 1635,
       "title": "stitchwort run: output still buffered is lost when timeout or Ctrl-C ends the run (day 15's 'Part 1: …' never appeared); flush on signal (SW-1528)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-1635",
       "labels": [
         "tooling",
         "kind:bug",
