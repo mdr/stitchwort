@@ -2,8 +2,10 @@
 -- nothing, the same name in each alternative of an or-pattern, siblings that
 -- each bind a name once, a name that is a top-level definition (that is
 -- `W-LAMBDA-SHADOW`'s), a constructor in a pattern, a later binder after the
--- first one's scope has ended, and a declaration that allows the lint.
-import Std (List, Nat, Option)
+-- first one's scope has ended, and a declaration that allows the lint, and a `match` arm that
+-- rebinds the name of the variable it matches (also as the receiver of a
+-- dot call, and per scrutinee).
+import Std (Bool, Char, List, Nat, Option, Set)
 
 def count (xs: List Nat): Nat := xs.length
 
@@ -31,6 +33,26 @@ def twoArms (o p: Option Nat): Nat := match o with
     match p with
       | Some x => x
       | None => 0
+
+def predecessor (k: Nat): Nat := match k with
+  | Succ k => k
+  | 0 => 0
+
+def tail (xs: List Nat): Nat := match xs with
+  | [x, ..xs] => x + xs.length
+  | [] => 0
+
+def paren (c: Char): Bool := match c with
+  | c if c == '(' => True
+  | _ => False
+
+def seenNew (seen: Set Nat) (x: Nat): Nat := match seen.insertNew x with
+  | Some seen => seen.size
+  | None => 0
+
+def pairs (a b: Option Nat): Nat := match a, b with
+  | Some a, Some b => a + b
+  | _, _ => 0
 
 @[allow "shadow"]
 def allowed (n: Nat): List Nat := [1, 2].map (n => n + 1)

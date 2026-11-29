@@ -271,7 +271,10 @@ fn shadow_names_the_binder_it_hides_and_has_no_fix() {
     let mut want = vec![
         first("key m =>"),
         first("[1, 2].map (n =>"),
-        first("| Some o => o"),
+        first("| Some p => p"),
+        first("| Some rest => rest"),
+        first("| Some b, Some a"),
+        first("| Some b, Some a"),
         first("let n := n + 1"),
         first("| [x, .._] => x"),
     ];

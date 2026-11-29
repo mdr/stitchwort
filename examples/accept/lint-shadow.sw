@@ -10,9 +10,17 @@ def grouped (xs: List Nat): Map Nat (List Nat) :=
 
 def parameter (n: Nat): List Nat := [1, 2].map (n => n + 1)
 
-def arm (o: Option Nat): Nat := match o with
-  | Some o => o
+def arm (o p: Option Nat): Nat := match o with
+  | Some p => p
   | None => 0
+
+def armRest (o: Option Nat) (rest: Nat): Nat := match o with
+  | Some rest => rest
+  | None => 0
+
+def twoScrutinees (a b: Option Nat): Nat := match a, b with
+  | Some b, Some a => a + b
+  | _, _ => 0
 
 def rebound (n: Nat): Nat :=
   let n := n + 1

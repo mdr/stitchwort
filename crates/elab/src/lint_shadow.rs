@@ -3,7 +3,9 @@
 //! scope; the names of top-level and imported definitions are not locals
 //! (`W-LAMBDA-SHADOW` asks about those). A `rewrite … at h then` binds
 //! nothing: it keeps `h`'s name for the rewritten fact by design, and the
-//! syntax tree has no new binder there.
+//! syntax tree has no new binder there. A `match` alternative whose pattern
+//! binds the name of the variable it matches (`match k with | Succ k`) does
+//! not count: see `head_variable`.
 
 use stitchwort_syntax::ast::{Clause, Decl, Expr, MatchKind, Name, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
@@ -113,16 +115,30 @@ impl Elaborator {
     fn bind(
         &self,
         scopes: &mut Scopes,
-        mut scope: Scope,
+        scope: Scope,
         names: &[&Name],
         kind: &'static str,
         found: &mut Vec<Diagnostic>,
     ) -> Scope {
-        for name in names {
+        let names: Vec<(&Name, bool)> = names.iter().map(|n| (*n, false)).collect();
+        self.bind_exempt(scopes, scope, &names, kind, found)
+    }
+
+    /// `bind`, where a name flagged `true` is not reported: an alternative
+    /// of a `match` rebinding the name of the variable it matches.
+    fn bind_exempt(
+        &self,
+        scopes: &mut Scopes,
+        mut scope: Scope,
+        names: &[(&Name, bool)],
+        kind: &'static str,
+        found: &mut Vec<Diagnostic>,
+    ) -> Scope {
+        for (name, exempt) in names {
             if name.text == "_" || name.text.starts_with('%') {
                 continue;
             }
-            if let Some(outer) = scopes.find(scope, &name.text) {
+            if let Some(outer) = scopes.find(scope, &name.text).filter(|_| !exempt) {
                 found.push(shadow_diagnostic(name, kind, outer));
             }
             scope = scopes.push(scope, name, kind);
@@ -238,8 +254,21 @@ impl Elaborator {
                     MatchKind::Generator => "comprehension",
                     _ => "match arm",
                 };
+                let matched: Vec<Option<&str>> =
+                    scrutinees.iter().map(|s| head_variable(&s.expr)).collect();
                 for alt in alts {
-                    let mut inner = self.bind_pattern(scopes, scope, &alt.patterns, what, found);
+                    let mut names: Vec<(&Name, bool)> = Vec::new();
+                    for (i, p) in alt.patterns.iter().enumerate() {
+                        let mut own = Vec::new();
+                        self.pattern_binders(p, &mut own);
+                        for n in own {
+                            if !names.iter().any(|(o, _)| o.text == n.text) {
+                                let same = matched.get(i).copied().flatten() == Some(&n.text);
+                                names.push((n, same));
+                            }
+                        }
+                    }
+                    let mut inner = self.bind_exempt(scopes, scope, &names, what, found);
                     if let Some(g) = &alt.guard {
                         out.push(Work::Expr(&g.cond, inner));
                         let names: Vec<&Name> = g.binder.iter().collect();
@@ -299,6 +328,20 @@ impl Elaborator {
                 }
             }
         }
+    }
+}
+
+/// The variable a scrutinee is: itself (`k`), or the receiver or function a
+/// call starts from (`seen.insertNew x`, `f a b`, `(seen.insert x)`). An arm
+/// binding that name, as in `| Some seen`, replaces the variable by its
+/// successor on purpose and is not a shadow.
+fn head_variable(expr: &Expr) -> Option<&str> {
+    match expr {
+        Expr::Var(n) => Some(&n.text),
+        Expr::App(f, _) => head_variable(f),
+        Expr::Bracketed(e, _) => head_variable(e),
+        Expr::Field(e, ..) => head_variable(e),
+        _ => None,
     }
 }
 
