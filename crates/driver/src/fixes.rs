@@ -23,6 +23,7 @@ pub const REWRITE_THEN_COMPUTING: &str = "L-REWRITE-THEN-COMPUTING";
 pub const REWRITE_THEN_REWRITE: &str = "L-REWRITE-JOIN";
 pub const REWRITE_GUARD_REFINED: &str = "L-REWRITE-UNNEEDED";
 pub const MATCH_TOTAL: &str = "W-MATCH-TOTAL";
+pub const FOR_REFUTABLE: &str = "E-FOR-REFUTABLE";
 
 /// How far a fix can be trusted, as Rust's `MachineApplicable` and
 /// `MaybeIncorrect`.
@@ -155,6 +156,30 @@ pub fn fixes_for(
                 edits: vec![edit],
             });
         return rewrite.into_iter().chain(allow).collect();
+    }
+    if code == MATCH_TOTAL
+        && let Some(edit) = drop_generator_some(text, at)
+    {
+        return vec![Fix {
+            title: "Leave out `some`".to_string(),
+            kind: FixKind::Replace,
+            // `filterMap` becomes `map` (or the `match` a plain `flatMap`):
+            // the same list, not the same term.
+            applicability: Applicability::Check,
+            edits: vec![edit],
+        }];
+    }
+    if code == FOR_REFUTABLE {
+        let from = offset_at(text, at[0], at[1]);
+        return vec![Fix {
+            title: "Write `some` to keep only the elements the pattern matches".to_string(),
+            kind: FixKind::Replace,
+            applicability: Applicability::Certain,
+            edits: vec![Edit {
+                range: span(text, from, from),
+                new_text: "some ".to_string(),
+            }],
+        }];
     }
     if code == MATCH_TOTAL {
         let edits = match_total_edits(text, at);
@@ -350,6 +375,20 @@ fn match_total_edits(text: &str, at: Range) -> Vec<Edit> {
             new_text: "match".to_string(),
         },
     ]
+}
+
+/// The edit for `W-MATCH-TOTAL` on a comprehension's `some p in xs` at
+/// `at`: the `some` and the space after it removed. None for a `match some`.
+fn drop_generator_some(text: &str, at: Range) -> Option<Edit> {
+    let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
+    if text.get(from..to) != Some("some") {
+        return None;
+    }
+    let spaces = text[to..].len() - text[to..].trim_start().len();
+    Some(Edit {
+        range: span(text, from, to + spaces),
+        new_text: String::new(),
+    })
 }
 
 /// The target `h` of a whole `rewrite … at h` label, or none for a goal
@@ -1216,6 +1255,36 @@ mod tests {
         let from = text.find("match some").unwrap();
         let at = span(text, from, from + 10);
         assert!(fixes_for(text, MATCH_TOTAL, at, &[], None, None).is_empty());
+    }
+
+    /// Applies `code`'s first fix at the first `word` of `text`.
+    fn applied_at_word(text: &str, code: &str, word: &str) -> String {
+        let from = text.find(word).unwrap();
+        let at = span(text, from, from + word.len());
+        let fixes = fixes_for(text, code, at, &[], None, None);
+        let mut out = text.to_string();
+        for edit in fixes[0].edits.iter().rev() {
+            let (a, b) = (
+                offset_at(text, edit.range[0], edit.range[1]),
+                offset_at(text, edit.range[2], edit.range[3]),
+            );
+            out.replace_range(a..b, &edit.new_text);
+        }
+        out
+    }
+
+    #[test]
+    fn a_comprehension_generator_gets_some_added_or_left_out() {
+        let text = "def a := [for Some x in xs => x]\n";
+        assert_eq!(
+            applied_at_word(text, FOR_REFUTABLE, "Some x"),
+            "def a := [for some Some x in xs => x]\n"
+        );
+        let text = "def a := [for some (x, y) in xs => x]\n";
+        assert_eq!(
+            applied_at_word(text, MATCH_TOTAL, "some"),
+            "def a := [for (x, y) in xs => x]\n"
+        );
     }
 
     #[test]

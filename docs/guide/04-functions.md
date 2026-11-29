@@ -366,6 +366,40 @@ Three more lints are hints, shown by `stitchwort lint` and the editor, never by 
 
 The lints are listed in the reference (`docs/syntax.md`, "Lints").
 
+## List comprehensions
+
+A comprehension builds a list from one or more others: `[for row in rows, column in columns => (row, column)]` takes every `row`, and for each every `column`, and gives the result after `=>` for each combination, in that order. It is shorthand for the calls you would write with `flatMap` and `map`, and it is exactly those calls: the compiler writes them, and goals, hovers and messages show them.
+
+<!-- snippet: functions.sw#comprehensions -->
+```stitchwort
+def grid (height width: Nat): List (Nat, Nat) := [for row in 0 ..< height, column in 0 ..< width => (row, column)]
+
+test "every row, then every column" := grid 2 3 == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)]
+
+def byHand (height width: Nat): List (Nat, Nat) :=
+  (0 ..< height).flatMap (row => (0 ..< width).map (column => (row, column)))
+
+test "the calls it stands for" := grid 2 3 == byHand 2 3
+
+def diagonalFree (size: Nat): List (Nat, Nat) :=
+  [for (row, column) in grid size size, if row != column => (row, column)]
+
+test "a condition" := diagonalFree 2 == [(0, 1), (1, 0)]
+
+def scores (readings: List Reading): List Nat := [for some (Valid value) in readings, let score := value * 10 => score]
+
+test "only the values that match" := scores sample == [40, 90]
+```
+
+Between `for` and `=>` come the *qualifiers*, separated by commas. The first is always a generator:
+
+- `p in xs` takes each element of the list `xs`, taken apart by the pattern `p` as a lambda's parameter is. A later generator's list may use the names of earlier ones: `[for a in 1 ..= n, b in a ..= n => (a, b)]`.
+- `if c` keeps a combination only when `c` holds.
+- `let p := e` names a value for the qualifiers after it and the result.
+- `some p in xs` keeps only the elements the pattern `p` matches, as `match some` does. A pattern that may not match every element must say so with `some`: without it, the compiler stops with `E-FOR-REFUTABLE` and offers the fix that writes it. `some` on a pattern that matches everything gets the warning `W-MATCH-TOTAL`.
+
+The names a comprehension binds are seen only inside its brackets. The lists, conditions and result may use abilities, which run in loop order: `[for line in lines => Fail.need line.toNat "bad line"]` fails at the first bad line. A comprehension always makes a `List`; for a set, follow it with `.toSet`. A long one is formatted with each qualifier on its own line under the first, and the result below.
+
 ## Functions as values
 
 Functions can be stored in lists and records, passed and returned like any other value:

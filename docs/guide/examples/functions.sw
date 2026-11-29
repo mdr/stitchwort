@@ -147,6 +147,26 @@ def isBig: Reading → Bool := matches | Valid value if value > 5
 test "a condition alone" := sample.filter isBig == [Valid 9]
 -- end clauses
 
+-- begin comprehensions
+def grid (height width: Nat): List (Nat, Nat) := [for row in 0 ..< height, column in 0 ..< width => (row, column)]
+
+test "every row, then every column" := grid 2 3 == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)]
+
+def byHand (height width: Nat): List (Nat, Nat) :=
+  (0 ..< height).flatMap (row => (0 ..< width).map (column => (row, column)))
+
+test "the calls it stands for" := grid 2 3 == byHand 2 3
+
+def diagonalFree (size: Nat): List (Nat, Nat) :=
+  [for (row, column) in grid size size, if row != column => (row, column)]
+
+test "a condition" := diagonalFree 2 == [(0, 1), (1, 0)]
+
+def scores (readings: List Reading): List Nat := [for some (Valid value) in readings, let score := value * 10 => score]
+
+test "only the values that match" := scores sample == [40, 90]
+-- end comprehensions
+
 -- begin higher-order
 def applyAll (functions: List (Nat → Nat)) (start: Nat): Nat := functions.foldLeft start (value f => f value)
 

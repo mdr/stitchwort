@@ -1,0 +1,236 @@
+//! List comprehensions, `[for p in xs, let q := e, if c => result]`
+//! (docs/proposals/comprehensions.md §4.1): the calls of the library's
+//! `List.flatMap`, `List.map` and `List.filterMap` a person would write, by
+//! their full names, so a program's own functions of those names aren't
+//! picked up. The last generator is a `map`, or a `filterMap` when guards
+//! follow it or its pattern is marked `some`; each earlier one is a
+//! `flatMap`. The kernel sees only the calls.
+//!
+//! The pieces the lowering makes up (the calls, lambdas, `if`s and the
+//! `match` of a pattern) span the whole comprehension, which is a node of
+//! the lossless tree; the alternative `some` adds is empty, at the end of
+//! the `some`, which tells `W-MATCH-TOTAL` it is a comprehension's
+//! ([`rest_at`]).
+
+use crate::Span;
+use crate::ast::{Alt, Expr, Guard, MatchKind, Name, Pattern, Scrutinee};
+use crate::lexer::Tok;
+use crate::tree::{Element, Node, NodeKind};
+
+use super::access::required;
+use super::binding::{Stmt, bind_let, clause_some, library_var};
+use super::{Lower, Lowering, Unsupported};
+
+/// One qualifier of a comprehension.
+enum Qualifier {
+    /// `p in xs`, or `some p in xs` with the span of its `some`.
+    Generator {
+        pattern: Pattern,
+        source: Expr,
+        some: Option<Span>,
+    },
+    Guard(Guard),
+    Let(Stmt),
+}
+
+/// Where the alternative a generator's `some` adds has its body: the end of
+/// the `some`. A `match some`'s has it at the start of its keywords, so
+/// `W-MATCH-TOTAL` can tell the two apart and word itself for each.
+pub fn rest_at(some: Span) -> Span {
+    Span::point(some.file, some.end)
+}
+
+impl<'f> Lower<'f> {
+    /// `[for … => result]`: the calls its qualifiers stand for.
+    #[inline(never)]
+    pub(super) fn comprehension(&self, node: Node<'f>) -> Lowering<Expr> {
+        let kind = NodeKind::Comprehension;
+        let whole = required(node.span(), kind, "tokens")?;
+        let mut qualifiers = Vec::new();
+        for child in node.child_nodes() {
+            qualifiers.push(match child.kind() {
+                NodeKind::Generator => self.generator(child)?,
+                NodeKind::Guard => Qualifier::Guard(self.guard(child)?),
+                NodeKind::Let => Qualifier::Let(self.let_line(child)?),
+                _ => break,
+            });
+        }
+        let result = required(node.after(&Tok::FatArrow), kind, "its result")?;
+        let result = self.expr(result)?;
+        if !matches!(qualifiers.first(), Some(Qualifier::Generator { .. })) {
+            return Err(Unsupported::Missing(kind, "a generator"));
+        }
+        Ok(nest(qualifiers, result, whole))
+    }
+
+    /// `p in xs` or `some p in xs`.
+    fn generator(&self, node: Node<'f>) -> Lowering<Qualifier> {
+        let kind = NodeKind::Generator;
+        let mut parts = node.children().peekable();
+        let first = required(parts.peek().copied(), kind, "a pattern")?;
+        let some = match first {
+            Element::Leaf(leaf)
+                if matches!(leaf.tok(), Tok::Lower(w) if w == "some")
+                    && node.children().nth(1).is_some_and(
+                        |next| !matches!(next, Element::Leaf(l) if *l.tok() == Tok::KwIn),
+                    ) =>
+            {
+                parts.next();
+                Some(leaf.span())
+            }
+            _ => None,
+        };
+        let pattern = required(parts.next(), kind, "a pattern")?;
+        let pattern = self.pattern(pattern)?;
+        let source = required(node.after(&Tok::KwIn), kind, "its list")?;
+        Ok(Qualifier::Generator {
+            pattern,
+            source: self.expr(source)?,
+            some,
+        })
+    }
+}
+
+/// The calls for `qualifiers` (the first a generator) around `result`.
+fn nest(mut qualifiers: Vec<Qualifier>, result: Expr, whole: Span) -> Expr {
+    let next = qualifiers[1..]
+        .iter()
+        .position(|q| matches!(q, Qualifier::Generator { .. }))
+        .map_or(qualifiers.len(), |i| i + 1);
+    let inner = qualifiers.split_off(next);
+    let mut own = qualifiers.into_iter();
+    let Some(Qualifier::Generator {
+        pattern,
+        source,
+        some,
+    }) = own.next()
+    else {
+        unreachable!("a comprehension's qualifiers start with a generator")
+    };
+    let mut mids: Vec<Qualifier> = own.collect();
+    let guarded = mids.iter().any(|q| matches!(q, Qualifier::Guard(_)));
+    let last = inner.is_empty();
+    // What a combination a guard or `some` drops gives instead.
+    let at = rest_at(some.unwrap_or(whole));
+    let failure = if last {
+        library_var("Std.Option.None", at)
+    } else {
+        Expr::List(Vec::new(), at)
+    };
+    let (function, success) = match (last, some.is_some() || guarded) {
+        (true, false) => ("Std.List.map", result),
+        (true, true) => ("Std.List.filterMap", clause_some(result, whole)),
+        (false, _) => ("Std.List.flatMap", nest(inner, result, whole)),
+    };
+    let function_arg = match some {
+        None => bound(pattern, within(mids, success, &failure, whole), whole),
+        Some(keyword) => {
+            // `match some | p if c => …`: a guard straight after the
+            // generator is the alternative's, as a hand-written one is.
+            let guard = match mids.first() {
+                Some(Qualifier::Guard(_)) => match mids.remove(0) {
+                    Qualifier::Guard(guard) => Some(guard),
+                    _ => unreachable!("matched as a guard"),
+                },
+                _ => None,
+            };
+            let body = within(mids, success, &failure, whole);
+            let kind = if last {
+                MatchKind::ClauseSome
+            } else {
+                MatchKind::Clause
+            };
+            let arg = Name {
+                text: "%arg0".to_string(),
+                span: keyword,
+            };
+            let alts = vec![
+                Alt {
+                    span: whole,
+                    patterns: vec![pattern],
+                    guard,
+                    body: Some(body),
+                },
+                Alt {
+                    span: Span::point(whole.file, whole.end),
+                    patterns: vec![Pattern::Wildcard(keyword)],
+                    guard: None,
+                    body: Some(failure),
+                },
+            ];
+            let matched = Expr::Match {
+                scrutinees: vec![Scrutinee {
+                    name: None,
+                    expr: Expr::Var(arg.clone()),
+                }],
+                alts,
+                span: whole,
+                kind,
+            };
+            Expr::Lam(vec![arg], Box::new(matched), whole)
+        }
+    };
+    Expr::App(
+        Box::new(Expr::App(
+            Box::new(library_var(function, whole)),
+            Box::new(source),
+        )),
+        Box::new(function_arg),
+    )
+}
+
+/// `success` under `mids`, the `let`s and guards between a generator and the
+/// next: each `let` binds for what follows, and each guard is an `if` whose
+/// `else` is `failure`.
+fn within(mids: Vec<Qualifier>, success: Expr, failure: &Expr, whole: Span) -> Expr {
+    mids.into_iter()
+        .rev()
+        .fold(success, |rest, qualifier| match qualifier {
+            Qualifier::Let(stmt) => bind_let(stmt, rest),
+            Qualifier::Guard(guard) => Expr::If {
+                binder: guard.binder,
+                cond: Box::new(guard.cond),
+                then: Box::new(rest),
+                otherwise: Box::new(failure.clone()),
+                span: whole,
+            },
+            Qualifier::Generator { .. } => unreachable!("generators are split off"),
+        })
+}
+
+/// The function of the elements `pattern` binds, giving `body`: `x => body`
+/// for a name, as written by hand, and otherwise a one-alternative `match`
+/// on its parameter, as a lambda with a pattern is.
+fn bound(pattern: Pattern, body: Expr, whole: Span) -> Expr {
+    match pattern {
+        Pattern::Var(name) => Expr::Lam(vec![name], Box::new(body), whole),
+        Pattern::Wildcard(span) => {
+            let name = Name {
+                text: "_".to_string(),
+                span,
+            };
+            Expr::Lam(vec![name], Box::new(body), whole)
+        }
+        pattern => {
+            let arg = Name {
+                text: "%arg0".to_string(),
+                span: pattern.span(),
+            };
+            let matched = Expr::Match {
+                scrutinees: vec![Scrutinee {
+                    name: None,
+                    expr: Expr::Var(arg.clone()),
+                }],
+                alts: vec![Alt {
+                    span: whole,
+                    patterns: vec![pattern],
+                    guard: None,
+                    body: Some(body),
+                }],
+                span: whole,
+                kind: MatchKind::Generator,
+            };
+            Expr::Lam(vec![arg], Box::new(matched), whole)
+        }
+    }
+}

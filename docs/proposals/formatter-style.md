@@ -142,7 +142,7 @@ columns.
 
 ## 2. The rules, construct by construct
 
-Rules are numbered S1–S40 for review comments. "Settled" means I decided
+Rules are numbered S1–S41 for review comments. "Settled" means I decided
 it; the reason follows. The four marked **D35xx** are Matt's.
 
 ### 2.1 Files, namespaces and imports
@@ -908,6 +908,23 @@ things will happen"). The per-declaration checks stay as the net for a bug
 in a rule: a declaration that fails them is left as written, re-indented
 only, and counted, and the repo-wide count is tested to be 0. Probes:
 `crates/fmt/tests/it/golden/comments-anywhere.before.sw`.
+
+**S41. A list comprehension** (SW-5086) is printed on one line if it
+fits. Otherwise it breaks at its qualifiers, placed from its `[`: `[ for `
+and the first qualifier, each other qualifier on a line of its own under
+the first, the last ending in `=>`, then the result on the next line 2 in
+from the `[`, with the ` ]` after it. Probes:
+`crates/fmt/tests/it/golden/comprehensions.before.sw`.
+
+```text
+def nested (cells: List Position): Nat :=
+  let found :=
+    [ for cell in cells,
+          other in cells,
+          if cell.row == other.row =>
+      (cell, other) ]
+  found.length
+```
 
 ## 3. What changes most
 

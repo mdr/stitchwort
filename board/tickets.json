@@ -26158,12 +26158,12 @@
     {
       "id": 5086,
       "title": "Comprehensions 1, syntax: [for p in xs, some p in ys, let p := e, if c => e] parsed and lowered to List.flatMap/map/filterMap; E-FOR-REFUTABLE; Rust formatter rule; syntax.md and guide",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5086",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 1 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). D3793 yes, D3794 B (brackets kept), D3795 yes (some marks a refutable generator), D3796 show the calls. D3797, Matt, 29 Nov 2026: Get cracking. Opus (core syntax, D2506). Expected: 60 min. tools/fmt untouched (Matt): it must refuse the new form; confirm.",
+      "body": "Stage 1 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). D3793 yes, D3794 B (brackets kept), D3795 yes (some marks a refutable generator), D3796 show the calls. D3797, Matt, 29 Nov 2026: Get cracking. Opus (core syntax, D2506). Expected: 60 min. tools/fmt untouched (Matt): it must refuse the new form; confirm.\n\nLane (Opus, 29 Nov 13:09-13:50): done in 651ac81. Parser (keyword for; Comprehension/Generator nodes; qualifiers reuse Let and Guard), lowering in crates/syntax/src/lower/comprehension.rs to Std.List.map/filterMap/flatMap by full name per §4.1 (guards into filterMap with an if, kept as proposed). Example 1 checked by hash: gridByHand and grid in examples/accept/comprehension.sw have the same hash, as do pairs/pairsByHand (guards) and roughAt/roughAtByHand (some). E-FOR-REFUTABLE (MatchKind::Generator) with a fix writing some; W-MATCH-TOTAL 'leave out some' with a fix deleting it. Rust formatter rule S41 and golden comprehensions.*.sw. tools/fmt (untouched) refuses the file: E-PARSE at the =>, from dev/fmt-twin s6a. §4.8: a record result already checks with no type note where the type is known (as a def body, in .toSet); nothing to implement. Docs: syntax.md 'List comprehensions', guide ch. 4 section.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

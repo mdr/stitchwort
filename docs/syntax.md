@@ -2271,6 +2271,36 @@ Goals, hovers and messages print `List.range a b` as `a ..< b`, and `List.range 
 
 Examples: `examples/accept/ranges.sw`, `examples/accept/ranges-omega.sw`, `examples/accept/ranges-pipes.sw`, `examples/accept/range-in-brackets.sw`, `examples/reject/range-*.sw`.
 
+### List comprehensions
+
+`[for p in xs, q in ys, let r := e, if c => result]` is a list built from others (docs/proposals/comprehensions.md, D3793-D3796): for each element of `xs` matched against `p`, then each of `ys` matched against `q`, and so on (the first generator slowest), the `result` for every combination that the guards keep, in order. Between `[for` and `=>` come qualifiers separated by commas, and the first is a generator:
+
+| Qualifier | Meaning |
+|---|---|
+| `p in xs` | each element of the list `xs`, matched against the pattern `p` (any pattern a lambda takes) |
+| `some p in xs` | the same, keeping only the elements `p` matches |
+| `if c` (or `if h: c`) | keep this combination only if `c` |
+| `let p := e` | a name for the later qualifiers and the result |
+
+Each qualifier sees the names bound before it, the result sees them all, and none is seen outside the brackets. A later source may use earlier names (`b in a ..= n`) and is computed once per outer element. A source is read up to the next `,` or the `=>`, as a guard is, so `x in xs => e` doesn't read `xs => e` as a lambda; a range needs no brackets (`x in 0 ..< n`). `some in xs` binds a name `some`; before a pattern, `some` is the mark. A comprehension that starts with `if` or `let`, or has no `=>` and result, is `E-PARSE`. Inside the brackets lines continue as in any list literal.
+
+It is the calls of the library's `List.map`, `List.filterMap` and `List.flatMap`, by their full names (a program's own functions of those names aren't used), and nothing else reaches the kernel:
+
+| Shape | Becomes |
+|---|---|
+| last generator, nothing after it | `xs.map (p => result)` |
+| last generator with guards | `xs.filterMap (p => if c then Some result else None)` |
+| last generator marked `some` | `xs.filterMap (match some \| p if c => result)`, a guard straight after it the alternative's |
+| an earlier generator | `xs.flatMap (p => rest)`, with guards `xs.flatMap (p => if c then rest else [])` |
+| an earlier generator marked `some` | `xs.flatMap (match \| p if c => rest \| _ => [])` |
+| `let p := e` | `let p := e` around what follows |
+
+So `[for row in 0 ..< h, column in 0 ..< w => (row, column)]` is the same term as `(0 ..< h).flatMap (row => (0 ..< w).map (column => (row, column)))`, with the same hash (`examples/accept/comprehension.sw`), and goals, hovers and messages show the calls (D3796). Abilities in a source, guard or result are the calls' own: they run in loop order, for each element its guards, then what is inside it (`examples/accept/comprehension-abilities.sw`).
+
+A generator's pattern must match every element, as a lambda's must: `[for Some x in items => x]` is `E-FOR-REFUTABLE`, whose fix writes `some Some x` (D3795). `some` on a pattern that matches every element, with no guard straight after it, warns `W-MATCH-TOTAL` ("leave out `some`"), whose fix deletes it. A comprehension is always a `List`; for a set or a map, follow it with `.toSet` or `.toMap`. A record result needs no type note where the comprehension's own type is known. The formatter prints one on a line if it fits; otherwise `[ for ` and the first qualifier, each other qualifier on its own line under the first, the last ending in `=>`, and the result below at 2 with the `]` after it.
+
+Examples: `examples/accept/comprehension*.sw`, `examples/reject/comprehension-*.sw`.
+
 ### Logic notation: `in`, `<->` and `exists`
 
 ([proposals/logic-notation.md](proposals/logic-notation.md), D1200–D1211, D3458.) Four forms for statements about collections and logic, each with a Unicode spelling:

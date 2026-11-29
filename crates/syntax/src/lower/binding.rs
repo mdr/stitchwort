@@ -346,7 +346,7 @@ impl<'f> Lower<'f> {
     }
 
     /// `let p := e` or `let p : T := e`.
-    fn let_line(&self, node: Node<'f>) -> Lowering<Stmt> {
+    pub(super) fn let_line(&self, node: Node<'f>) -> Lowering<Stmt> {
         let kind = NodeKind::Let;
         let keyword = required(node.first_leaf_is(&Tok::KwLet), kind, "`let`")?;
         let pattern = required(node.after(&Tok::KwLet), kind, "its pattern")?;

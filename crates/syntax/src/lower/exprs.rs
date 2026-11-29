@@ -45,6 +45,7 @@ impl<'f> Lower<'f> {
             NamedArg => self.named_arg(node),
             List => self.list(node),
             Spread => self.spread(node),
+            Comprehension => self.comprehension(node),
             Record => self.record(node),
             CtorFields => self.ctor_fields_expr(node),
             // A method section's arguments are its own: `.f a` is

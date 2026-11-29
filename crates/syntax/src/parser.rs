@@ -4858,6 +4858,10 @@ impl<'t> Parser<'t> {
     #[inline(never)]
     fn list_expr(&mut self, start: u32) -> Result<Option<(u32, u32)>> {
         self.bump();
+        if self.peek() == Some(&Tok::KwFor) {
+            self.comprehension(start)?;
+            return Ok(None);
+        }
         let mut spread = None;
         if self.peek() != Some(&Tok::RBracket) {
             loop {
@@ -4872,6 +4876,80 @@ impl<'t> Parser<'t> {
         }
         self.close_bracket(start, Tok::RBracket, "`,` or `]`", NodeKind::List)?;
         Ok(spread)
+    }
+
+    /// `[for p in xs, let q := e, if c => result]`, after its `[`: a list
+    /// comprehension (docs/proposals/comprehensions.md). Its qualifiers are
+    /// `Generator`, `Let` and `Guard` nodes, the first always a generator.
+    /// Each runs to the next `,` or to the `=>` before the result, read as
+    /// an arm's guard is, so `x in xs => e` doesn't read `xs => e` as a
+    /// lambda.
+    #[inline(never)]
+    fn comprehension(&mut self, start: u32) -> Result<()> {
+        self.bump();
+        let outer = std::mem::replace(&mut self.modes.in_list, false);
+        let qualifiers = self.comprehension_qualifiers();
+        self.modes.in_list = outer;
+        qualifiers?;
+        self.expect(Tok::FatArrow, "`,` or `=>` and the result")?;
+        self.expr()?;
+        self.close_bracket(start, Tok::RBracket, "`]`", NodeKind::Comprehension)
+    }
+
+    fn comprehension_qualifiers(&mut self) -> Result<()> {
+        let mut first = true;
+        loop {
+            match self.peek() {
+                Some(Tok::KwIf | Tok::KwLet) if first => {
+                    return Err(error(
+                        self.here(),
+                        "a comprehension starts with a generator, `x in xs`",
+                    )
+                    .with_note(
+                        "`if c` and `let x := e` come after the generator whose names they \
+                         use: `[for x in xs, if c => x]`",
+                    )
+                    .into());
+                }
+                Some(Tok::KwIf) => self.guard()?,
+                Some(Tok::KwLet) => {
+                    let saved = self.modes.guard_start.replace(self.pos);
+                    let statement = self.let_statement();
+                    self.modes.guard_start = saved;
+                    statement?;
+                }
+                _ => self.generator()?,
+            }
+            first = false;
+            if !self.eat(&Tok::Comma) {
+                return Ok(());
+            }
+        }
+    }
+
+    /// `p in xs`, or `some p in xs`, keeping only the elements `p` matches:
+    /// a comprehension's generator. `some in xs` binds a name `some`.
+    fn generator(&mut self) -> Result<()> {
+        let start = self.mark();
+        if matches!(self.peek(), Some(Tok::Lower(w)) if w == "some")
+            && self.peek_at(1) != Some(&Tok::KwIn)
+        {
+            self.bump();
+        }
+        let pattern = self.mark();
+        if self.ctor_ahead() {
+            self.ctor_name()?;
+            self.ctor_args(pattern, |t| matches!(t, Some(Tok::KwIn) | None))?;
+        } else {
+            self.tuple_component_expected("a pattern, as in `x in xs`")?;
+        }
+        self.expect(Tok::KwIn, "`in` and the list to take the elements from")?;
+        let saved = self.modes.guard_start.replace(self.pos);
+        let source = self.expr();
+        self.modes.guard_start = saved;
+        source?;
+        self.node(start, NodeKind::Generator);
+        Ok(())
     }
 
     /// An element, or a `..xs` spread (docs/proposals/list-spread.md): a
@@ -5231,6 +5309,7 @@ fn describe(tok: &Tok) -> String {
         Tok::Iff => "`<->`".into(),
         Tok::KwExists => "`exists`".into(),
         Tok::KwForall => "`forall`".into(),
+        Tok::KwFor => "`for`".into(),
         Tok::KwIf => "`if`".into(),
         Tok::KwThen => "`then`".into(),
         Tok::KwElse => "`else`".into(),

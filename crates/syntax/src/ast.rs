@@ -472,6 +472,11 @@ pub enum MatchKind {
     /// `p => body`: the lambda's parameters are generated variables
     /// matched against its patterns.
     Lambda,
+    /// `p in xs` in a list comprehension: as `Lambda`, the function given
+    /// the elements, its parameter matched against `p`; a `p` that doesn't
+    /// match every element is `E-FOR-REFUTABLE`, whose fix writes `some p`
+    /// (docs/proposals/comprehensions.md §4.3).
+    Generator,
     /// `match | p => e | …`: a clause lambda, whose parameters are
     /// generated variables matched against the alternatives
     /// (docs/proposals/partial-lambdas.md).

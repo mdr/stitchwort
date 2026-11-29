@@ -214,6 +214,11 @@ pub enum NodeKind {
     List,
     /// `..xs` in a list.
     Spread,
+    /// `[for x in xs, if c => e]`: a list comprehension, its qualifiers
+    /// (`Generator`, `Let` and `Guard` nodes) and its result.
+    Comprehension,
+    /// `x in xs` or `some p in xs`: a comprehension's generator.
+    Generator,
     /// `{ x = 1, y }`, or an update `{ r | x = 1 }`.
     Record,
     /// `x = 1` in a record literal or update; a punned `x` is a token.
@@ -1040,6 +1045,7 @@ mod tests {
         "examples/accept/handlers.sw",
         "examples/accept/decisions.sw",
         "examples/accept/rows.sw",
+        "examples/accept/comprehension.sw",
     ];
 
     fn sample(path: &str) -> String {
@@ -1698,6 +1704,26 @@ def h: Nat := 2
             ),
             ("include \"x\"", "Include[include \"x\"]"),
             ("Type 1", "Universe[Type 1]"),
+        ]);
+    }
+
+    #[test]
+    fn comprehensions_are_marked_as_written() {
+        check_expressions(&[
+            (
+                "[for x in xs => x]",
+                "Comprehension[[ for Generator[x in xs] => x ]]",
+            ),
+            (
+                "[for some (i, Some y) in xs, let z := y, if z > 1 => z]",
+                "Comprehension[[ for Generator[some PatternTuple[( i , PatternCtor[Some y] )] in xs] \
+                 , Let[let z := y] , Guard[if Binary[z > 1]] => z ]]",
+            ),
+            // `some` before `in` is a name; a source ends at the `=>`.
+            (
+                "[for some in xs, y in ys => some]",
+                "Comprehension[[ for Generator[some in xs] , Generator[y in ys] => some ]]",
+            ),
         ]);
     }
 

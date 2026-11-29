@@ -323,7 +323,9 @@ fn in_context(
         }
         // The hidden last alternative of the others covers whatever is left.
         MatchKind::ClauseSome | MatchKind::ClauseMatches => d,
-        MatchKind::Let | MatchKind::Lambda => refutable(cx, &d, patterns, columns),
+        MatchKind::Let | MatchKind::Lambda | MatchKind::Generator => {
+            refutable(cx, &d, kind, patterns, columns)
+        }
     }
 }
 
@@ -333,6 +335,7 @@ fn in_context(
 fn refutable(
     cx: &Ctx,
     missing: &Diagnostic,
+    kind: MatchKind,
     patterns: &[Pattern],
     columns: &[usize],
 ) -> Diagnostic {
@@ -363,6 +366,15 @@ fn refutable(
         },
         _ => format!("these patterns don't match every argument: they don't match {what}"),
     };
+    // A comprehension's generator (docs/proposals/comprehensions.md §4.3).
+    if kind == MatchKind::Generator {
+        return Diagnostic::error("E-FOR-REFUTABLE", message)
+            .with_label(span, format!("doesn't match {what}"))
+            .with_generic_note(
+                "write `some` before the pattern to keep only the elements it matches, as in \
+                 `[for some (Some x) in xs => x]`",
+            );
+    }
     Diagnostic::error("E-LET-REFUTABLE", message)
         .with_label(span, format!("doesn't match {what}"))
         .with_generic_note("use `match` to say what happens otherwise")

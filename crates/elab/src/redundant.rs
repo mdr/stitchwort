@@ -87,14 +87,29 @@ fn never_reached_rest(row: &Row) -> Option<Diagnostic> {
     if row.span.start != row.span.end || *keyword == Span::NOWHERE {
         return None;
     }
-    let ast::Expr::Var(rest) = rhs else {
-        return None;
-    };
-    let (gives, instead) = match &*rest.text {
-        "Std.Option.None" => ("`None`", "`match` and `map`"),
-        "Std.Bool.False" => ("`False`", "`match`"),
+    // A comprehension's `some p in xs` adds `_ => None` (or `_ => []`) with
+    // its body at the end of the `some`; `match some` at its start.
+    let comprehension = |at: Span| keyword.start < keyword.end && at.start == keyword.end;
+    let (gives, instead) = match rhs {
+        ast::Expr::Var(rest) if comprehension(rest.span) => ("", ""),
+        ast::Expr::List(items, at) if items.is_empty() && comprehension(*at) => ("", ""),
+        ast::Expr::Var(rest) => match &*rest.text {
+            "Std.Option.None" => ("`None`", "`match` and `map`"),
+            "Std.Bool.False" => ("`False`", "`match`"),
+            _ => return None,
+        },
         _ => return None,
     };
+    if gives.is_empty() {
+        return Some(
+            Diagnostic::warning(
+                "W-MATCH-TOTAL",
+                "every element matches this pattern, so `some` never leaves one out",
+            )
+            .with_label(*keyword, "the pattern matches every element")
+            .with_note("leave out `some`"),
+        );
+    }
     Some(
         Diagnostic::warning(
             "W-MATCH-TOTAL",

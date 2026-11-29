@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-MATCH-TOTAL] Warning: every element matches this pattern, so `some` never leaves one out
+   ╭─[ accept/comprehension-some-total.sw:6:59 ]
+   │
+ 6 │ def firsts (pairs: List (Pair Nat Nat)): List Nat := [for some (a, _) in pairs => a]
+   │                                                           ──┬─  
+   │                                                             ╰─── the pattern matches every element
+   │ 
+   │ Note: leave out `some`
+───╯
+[W-MATCH-TOTAL] Warning: every element matches this pattern, so `some` never leaves one out
+   ╭─[ accept/comprehension-some-total.sw:8:57 ]
+   │
+ 8 │ def sums (pairs: List (Pair Nat Nat)): List Nat := [for some (a, b) in pairs, c in [a, b] => c]
+   │                                                         ──┬─  
+   │                                                           ╰─── the pattern matches every element
+   │ 
+   │ Note: leave out `some`
+───╯
