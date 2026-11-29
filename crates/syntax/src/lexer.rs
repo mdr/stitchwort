@@ -102,6 +102,9 @@ pub enum Tok {
     /// P` is the function type `(x: T) -> P` (D3458). After a `.` it's an
     /// ordinary name, as `exists` is.
     KwForall,
+    /// `for`, starting a list comprehension after `[`:
+    /// `[for x in xs, if c => e]` (docs/proposals/comprehensions.md).
+    KwFor,
     KwIf,
     KwThen,
     KwElse,
@@ -215,6 +218,7 @@ keyword_table! {
     "else" => KwElse,
     "exists" => KwExists,
     "export" => KwExport,
+    "for" => KwFor,
     "forall" => KwForall,
     "handle" => KwHandle,
     "if" => KwIf,

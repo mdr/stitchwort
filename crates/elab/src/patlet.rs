@@ -66,8 +66,10 @@ fn parts(expr: &Expr) -> Option<(Vec<(&Pattern, &Expr)>, &Expr)> {
     let [alt] = alts.as_slice() else {
         return None;
     };
-    if !matches!(kind, MatchKind::Let | MatchKind::Lambda)
-        || scrutinees.len() != alt.patterns.len()
+    if !matches!(
+        kind,
+        MatchKind::Let | MatchKind::Lambda | MatchKind::Generator
+    ) || scrutinees.len() != alt.patterns.len()
         || (*kind == MatchKind::Let && scrutinees.len() != 1)
     {
         return None;

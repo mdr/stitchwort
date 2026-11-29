@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a comprehension starts with a generator, `x in xs`
+   ╭─[ reject/comprehension-guard-first.sw:6:44 ]
+   │
+ 6 │ def evens (xs: List Nat): List Nat := [for if True, x in xs => x]
+   │                                            ─┬  
+   │                                             ╰── here
+   │ 
+   │ Note: `if c` and `let x := e` come after the generator whose names they use: `[for x in xs, if c => x]`
+───╯

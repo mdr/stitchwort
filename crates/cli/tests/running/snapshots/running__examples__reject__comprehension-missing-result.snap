@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `,` or `=>` and the result, but found `]`
+   ╭─[ reject/comprehension-missing-result.sw:6:50 ]
+   │
+ 6 │ def copy (xs: List Nat): List Nat := [for x in xs]
+   │                                                  ┬  
+   │                                                  ╰── here
+───╯

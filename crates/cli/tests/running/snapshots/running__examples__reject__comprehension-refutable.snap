@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-FOR-REFUTABLE] Error: this pattern doesn't match every `Option Nat`: it doesn't match `None`
+   ╭─[ reject/comprehension-refutable.sw:7:58 ]
+   │
+ 7 │ def present (items: List (Option Nat)): List Nat := [for Some x in items => x]
+   │                                                          ───┬──  
+   │                                                             ╰──── doesn't match `None`
+   │ 
+   │ Note: write `some` before the pattern to keep only the elements it matches, as in `[for some (Some x) in xs => x]`
+───╯
+try: write `some` to keep only the elements the pattern matches

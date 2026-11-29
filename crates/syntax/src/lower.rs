@@ -80,6 +80,7 @@ use std::fmt;
 
 mod access;
 mod binding;
+mod comprehension;
 #[cfg(test)]
 mod coverage;
 mod decls;

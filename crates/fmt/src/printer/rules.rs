@@ -561,6 +561,7 @@ impl<'a> Rules<'a> {
             Arm | HandlerClause | InductArm => self.arm(node),
             List | Tuple | Record | Fields | PatternList | PatternTuple | PatternRecord
             | Attributes | RewriteRules => self.comma_bracket(node),
+            Comprehension => self.comprehension(node),
             Paren => self.paren(node),
             Calc => self.calc(node),
             CalcStep => self.calc_step(node),
@@ -1294,6 +1295,66 @@ impl<'a> Rules<'a> {
         } else {
             Doc::group(content)
         }
+    }
+
+    /// `[for x in xs, if c => e]` (S41): on one line if it fits; otherwise
+    /// `[ for ` and the first qualifier, each other qualifier on a line of
+    /// its own under the first, the last ending in `=>`, and the result
+    /// below the `for` at 2, the `]` after it. The lines are placed from the
+    /// `[`, so they stay right of it wherever it is.
+    fn comprehension(&mut self, node: Node<'_>) -> Doc {
+        let children: Vec<Element> = node.children().collect();
+        let n = children.len();
+        let arrow = children
+            .iter()
+            .position(|&el| self.is_tok(el, &Tok::FatArrow));
+        let Some(arrow) = arrow.filter(|&arrow| {
+            arrow > 2
+                && arrow + 3 == n
+                && self.is_tok(children[0], &Tok::LBracket)
+                && self.is_tok(children[1], &Tok::KwFor)
+                && self.is_tok(children[n - 1], &Tok::RBracket)
+        }) else {
+            return self.unexpected(
+                node,
+                "a comprehension's `[for`, qualifiers, `=>`, result and `]`",
+            );
+        };
+        let id = self.fresh_id();
+        let space_if_broken = || Doc::IfBroken {
+            id,
+            broken: Box::new(Doc::text(" ")),
+            flat: Box::new(Doc::Nil),
+        };
+        let mut qualifiers = Vec::new();
+        for k in 2..=arrow {
+            let el = children[k];
+            if k > 2 {
+                if self.is_tok(children[k - 1], &Tok::Comma) {
+                    qualifiers.push(Doc::Line);
+                } else {
+                    qualifiers.push(self.space_el(children[k - 1], el));
+                }
+            }
+            qualifiers.push(self.el(el));
+        }
+        let open = self.el(children[0]);
+        let keyword = self.el(children[1]);
+        let space = self.space_el(children[1], children[2]);
+        let result = self.el(children[arrow + 1]);
+        let close = self.el(children[n - 1]);
+        let content = Doc::align(Doc::concat([
+            open,
+            space_if_broken(),
+            keyword,
+            space,
+            Doc::nest(6, Doc::concat(qualifiers)),
+            Doc::nest(2, Doc::concat([Doc::Line, result])),
+            space_if_broken(),
+            close,
+        ]));
+        let hard = content.forces_break();
+        Doc::IdGroup(id, Box::new(content), hard)
     }
 
     /// A comma bracket's parts, not yet grouped.
