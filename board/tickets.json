@@ -28851,9 +28851,9 @@
     {
       "id": 5126,
       "title": "A stack overflow in the CLI prints nothing (exit 132 SIGILL): the stack crates/host/src/stack.rs maps isn't known to Rust's overflow handler; install an alternate signal stack and SIGSEGV/SIGBUS handler in run_on that says 'ran out of stack' for its guard area",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5126",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -28867,9 +28867,9 @@
     {
       "id": 5127,
       "title": "Audit the recursion allowlist for walks that recurse as deep as a value (not the program text): value.rs still lists unfold_once, stuck_on_variable, visit, quick, bound_fields, field_type; matches_at_once was one (SW-5120)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5127",
       "labels": [
         "kind:bug",
         "state:needs-repro",
