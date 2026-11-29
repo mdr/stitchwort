@@ -1,5 +1,5 @@
 {
-  "next": 5108,
+  "next": 5110,
   "tickets": [
     {
       "id": 47,
@@ -28473,6 +28473,40 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-4990 (29 Nov 2026, Opus diagnosis): lift::draft (crates/elab/src/lift.rs) replaces a body-level match with a placeholder until Elaborator::lift runs after the whole body; preadmit (crates/elab/src/local.rs) admits only local defs and their matches on a retry. Option A: let preadmit also admit body-level matches with no pending references, looked up by span on the retry. Caveats: helper numbering owner.%matchN per batch must carry over (as signature_matches does); hashes may move for declarations that today only succeed on a retry. Estimated 1-2 h Opus after a note in docs/proposals/. Repros: scratchpad SW-4990/S1-S3.sw (S1 inline in SW-4990's body). SW-4990 shipped the error note and the readable display (option B).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5108,
+      "title": "logic::condition re-elaborates a refused ∧ chain about quadratically (each level tries the Bool reading, then the proposition reading, of its tail)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "SW-4931 finding (29 Nov 2026), seen once the per-binder doubling was fixed; could show on a very long refused chain. Measure first (profile-before-optimising).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5109,
+      "title": "Audit the elaborator's mark()/reset() probes around infer: they don't undo instance obligations (undo::Snapshot does), so 'only a question' probes may leak obligations as codomain_is_value did",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-4931 finding (29 Nov 2026): codomain_is_value's leak made later instance solving slower (obligation list 51 -> 774). List the call sites, find one that leaks with a concrete input, switch to Snapshot where it's a pure question.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
