@@ -88,12 +88,11 @@ theorem roundCount ∀ (grid: Grid) (s: Cells):
   let term: ∀ (x y: Nat) => gone x y + acc x y = Bool.toNat (s x y == Roll) := x y =>
     roundTerm (grid.accessible s x y) (s x y) ((Both roll _) => isRoll (s x y) roll)
   calc grid.rollCount (grid.removeAccessible s) + accCount grid s
-    _ = List.sumBy (List.range 0 grid.height) (x => List.sumBy (List.range 0 grid.width) (y => gone x y))
-        + List.sumBy (List.range 0 grid.height) (x => List.sumBy (List.range 0 grid.width) (y => acc x y)) :=
+    _ = List.sumBy (0 ..< grid.height) (x => List.sumBy (0 ..< grid.width) (y => gone x y))
+        + List.sumBy (0 ..< grid.height) (x => List.sumBy (0 ..< grid.width) (y => acc x y)) :=
       rewrite countPositionsSum grid (r c => grid.removeAccessible s r c == Roll),
           countPositionsSum grid (r c => grid.accessible s r c)
-    _ = List.sumBy (List.range 0 grid.height) (x =>
-        List.sumBy (List.range 0 grid.width) (y => Bool.toNat (s x y == Roll))) :=
+    _ = List.sumBy (0 ..< grid.height) (x => List.sumBy (0 ..< grid.width) (y => Bool.toNat (s x y == Roll))) :=
       rewrite <- List.sumByAdd [c := Nat] _ _ _, <- List.sumByAdd [c := Nat] _ _ _, term _ _
     _ = grid.rollCount s := Eq.flipped (countPositionsSum grid (r c => s r c == Roll))
 
@@ -106,7 +105,7 @@ theorem countNone ∀ (grid: Grid) (p: Nat → Nat → Bool)
   let sums := Eq.trans (countPositionsSum grid p).flipped h
   let row :=
     List.sumRangeFromZero
-      (x => List.sumBy (List.range 0 grid.width) (y => Bool.toNat (p x y)))
+      (x => List.sumBy (0 ..< grid.width) (y => Bool.toNat (p x y)))
       grid.height
       0
       sums

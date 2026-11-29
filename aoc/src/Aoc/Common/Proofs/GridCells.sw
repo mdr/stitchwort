@@ -199,22 +199,20 @@ theorem withinOfMemPositions ∀ (height width: Nat) (position: Position)
     (member: position ∈ positions height width):
     position.within height width = True :=
   List.anyElim
-    (row => position ∈ List.map (List.range 0 width) (column => ({ row, column }: Position)))
+    (row => position ∈ List.map (0 ..< width) (column => ({ row, column }: Position)))
     (position.within height width = True)
-    (List.range 0 height)
+    (0 ..< height)
     (List.memFlatMapElim
-      (row => List.map (List.range 0 width) (column => ({ row, column }: Position)))
+      (row => List.map (0 ..< width) (column => ({ row, column }: Position)))
       position
-      (List.range 0 height)
+      (0 ..< height)
       member)
     (row inRows inRow =>
-      Exists.elim
-        (List.memMapElim (column => ({ row, column }: Position)) position (List.range 0 width) inRow)
-        (column both =>
-          let (Both inColumns same) := both
-          let (Both _ below) := List.memRangeFrom row height 0 inRows
-          let (Both _ before) := List.memRangeFrom column width 0 inColumns
-          rewrite <- same then Both (arithmetic [below]) (arithmetic [before])))
+      Exists.elim (List.memMapElim (column => ({ row, column }: Position)) position (0 ..< width) inRow) (column both =>
+        let (Both inColumns same) := both
+        let (Both _ below) := List.memRangeFrom row height 0 inRows
+        let (Both _ before) := List.memRangeFrom column width 0 inColumns
+        rewrite <- same then Both (arithmetic [below]) (arithmetic [before])))
 
 -- Grids
 

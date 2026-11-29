@@ -9,7 +9,7 @@ import Std (And, Eq, Exists, List, Nat)
 --| The row of positions in the diamond, `spare` either side of the column.
 def aroundRow (position: Position) (length row: Nat): List Position :=
   let spare := length - Nat.absDiff row position.row
-  List.range (position.column - spare) (position.column + spare + 1) |> .map (column => ({ row, column }: Position))
+  position.column - spare ..= position.column + spare |> .map (column => ({ row, column }: Position))
 
 theorem aroundRows ∀ (position: Position) (length: Nat):
     position.diamond length
@@ -20,7 +20,7 @@ theorem aroundRows ∀ (position: Position) (length: Nat):
 theorem aroundSound ∀ (position: Position) (length: Nat) (other: Position)
     (member: other ∈ position.diamond length):
     position.distance other ≤ length :=
-  let rows := List.range (position.row - length) (position.row + length + 1)
+  let rows := position.row - length ..= position.row + length
   List.anyElim _ _ rows
     (List.memFlatMapElim (aroundRow position length) other rows (rewrite <- aroundRows position length then member))
     (row rowMember inRow =>
@@ -42,11 +42,11 @@ theorem aroundComplete ∀ (position: Position) (length: Nat) (other: Position)
           (aroundRow position length)
           row
           ({ row, column }: Position)
-          (List.range (position.row - length) (position.row + length + 1))
+          (position.row - length ..= position.row + length)
           (((List.memRange row (position.row - length) (position.row + length + 1)).backward
             (Both (arithmetic [near]) (Nat.leLessSucc row (position.row + length) (arithmetic [near])))))
           (List.memMap
-            (List.range (position.column - spare) (position.column + spare + 1))
+            (position.column - spare ..= position.column + spare)
             column
             (((List.memRange column (position.column - spare) (position.column + spare + 1)).backward
               (Both (arithmetic [near]) (Nat.leLessSucc column (position.column + spare) (arithmetic [near])))))
@@ -58,12 +58,12 @@ theorem distinctAround ∀ (position: Position) (length: Nat): List.Distinct (po
     List.distinctFlatMap
       (aroundRow position length)
       (other => other.row)
-      (List.range (position.row - length) (position.row + length + 1))
+      (position.row - length ..= position.row + length)
       (List.distinctRange (position.row - length) (position.row + length + 1))
       (row member =>
         let spare := length - Nat.absDiff row position.row
         List.distinctMap
-          (List.range (position.column - spare) (position.column + spare + 1))
+          (position.column - spare ..= position.column + spare)
           (List.distinctRange _ _)
           (column => ({ row, column }: Position))
           (first second same => Eq.cong (other => other.column) same))

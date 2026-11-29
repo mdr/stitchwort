@@ -91,8 +91,8 @@ def Inside (floor: Floor) (first second: Corner): Prop :=
 
 --| Every key tile from one corner's key column and row to the other's.
 def allKeys (tiles: List Point) (first second: Corner): Bool :=
-  List.all (List.range (Nat.min first.row second.row) (Nat.max first.row second.row + 1)) (r =>
-    List.all (List.range (Nat.min first.column second.column) (Nat.max first.column second.column + 1)) (c =>
+  List.all (Nat.min first.row second.row ..= Nat.max first.row second.row) (r =>
+    List.all (Nat.min first.column second.column ..= Nat.max first.column second.column) (c =>
       redOrGreen tiles (keyTile (Floor.of tiles) c r)))
 
 theorem allRedOrGreenKeys ∀ (tiles: List Point) (first second: Corner)
@@ -115,7 +115,7 @@ theorem allRedOrGreenKeys ∀ (tiles: List Point) (first second: Corner)
       let lastRow := Nat.max first.row second.row
       let lastColumn := Nat.max first.column second.column
       -- The sum of a row of the block.
-      let rowSum: Nat → Nat := r => List.sumBy (List.range left (lastColumn + 1)) (c => PrefixSums.cell cells r c)
+      let rowSum: Nat → Nat := r => List.sumBy (left ..= lastColumn) (c => PrefixSums.cell cells r c)
       Bool.eqOf
         (Floor.allRedOrGreen floor { corner = first, opposite = second })
         (allKeys tiles first second)
@@ -124,7 +124,7 @@ theorem allRedOrGreenKeys ∀ (tiles: List Point) (first second: Corner)
           List.allBetweenIntro (r rlo rhi =>
             let rowZero: rowSum r = 0 :=
               List.sumByZeroElim
-                (List.range top (lastRow + 1))
+                (top ..= lastRow)
                 rowSum
                 zero
                 r
@@ -132,7 +132,7 @@ theorem allRedOrGreenKeys ∀ (tiles: List Point) (first second: Corner)
             List.allBetweenIntro (c clo chi =>
               let cellZero: PrefixSums.cell cells r c = 0 :=
                 List.sumByZeroElim
-                  (List.range left (lastColumn + 1))
+                  (left ..= lastColumn)
                   (c => PrefixSums.cell cells r c)
                   rowZero
                   c
@@ -142,10 +142,10 @@ theorem allRedOrGreenKeys ∀ (tiles: List Point) (first second: Corner)
                 (rewrite cellAt tiles r c (arithmetic) (arithmetic) at cellZero))))
         (h =>
           let zero: PrefixSums.blockSpec cells top bottom left right = 0 :=
-            List.sumByZeroIntro (List.range top (lastRow + 1)) rowSum (r rm =>
+            List.sumByZeroIntro (top ..= lastRow) rowSum (r rm =>
               let rowIn := ((List.memRange _ _ _).forward rm)
               let rowAll := List.allBetweenElim h rowIn.left rowIn.right
-              List.sumByZeroIntro (List.range left (lastColumn + 1)) (c => PrefixSums.cell cells r c) (c cm =>
+              List.sumByZeroIntro (left ..= lastColumn) (c => PrefixSums.cell cells r c) (c cm =>
                 let colIn := ((List.memRange _ _ _).forward cm)
                 rewrite cellAt tiles r c (arithmetic) (arithmetic), List.allBetweenElim rowAll colIn.left colIn.right))
           (Nat.decEq (PrefixSums.block floor.outside top bottom left right) 0).complete (Eq.trans blockIs zero))

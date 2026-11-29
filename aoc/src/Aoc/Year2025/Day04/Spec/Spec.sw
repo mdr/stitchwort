@@ -34,7 +34,7 @@ def Grid.cells (grid: Grid): Cells := r c => grid.rows |> .getOr r (Vec.replicat
 
 --| How many positions (r, c) of the grid satisfy `p`.
 def Grid.countPositions (grid: Grid) (p: Nat → Nat → Bool): Nat :=
-  List.range 0 grid.height |> .sumBy (r => List.range 0 grid.width |> .count (c => p r c))
+  0 ..< grid.height |> .sumBy (r => 0 ..< grid.width |> .count (c => p r c))
 
 --| Positions (r, c) and (r2, c2) are next to each other: different, with
 --| rows and columns each at most 1 apart.

@@ -192,7 +192,7 @@ theorem otherOfTouching ∀ (r c a b: Nat)
 
 --| The rows and columns `around` takes the positions from.
 def aroundBlock (r c: Nat): List Position :=
-  [for row in List.range (r - 1) (r + 1 + 1), column in List.range (c - 1) (c + 1 + 1) => ({ row, column }: Position)]
+  [for row in r - 1 ..= r + 1, column in c - 1 ..= c + 1 => ({ row, column }: Position)]
 
 --| The positions around are touching...
 theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): touching at other = True :=
@@ -202,22 +202,17 @@ theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): t
         List.memFilter (aroundBlock r c) (near => not (near.row == r && near.column == c)) member
       List.anyElim
         (row =>
-          ({ row = a, column = b }: Position) ∈ List.map (List.range (c - 1) (c + 1 + 1)) (column =>
-            ({ row, column }: Position)))
+          ({ row = a, column = b }: Position) ∈ List.map (c - 1 ..= c + 1) (column => ({ row, column }: Position)))
         (touching { row = r, column = c } { row = a, column = b } = True)
-        (List.range (r - 1) (r + 1 + 1))
+        (r - 1 ..= r + 1)
         (List.memFlatMapElim
-          (row => List.map (List.range (c - 1) (c + 1 + 1)) (column => ({ row, column }: Position)))
+          (row => List.map (c - 1 ..= c + 1) (column => ({ row, column }: Position)))
           { row = a, column = b }
-          (List.range (r - 1) (r + 1 + 1))
+          (r - 1 ..= r + 1)
           inBlock)
         (row inRows inRow =>
           Exists.elim
-            (List.memMapElim
-              (column => ({ row, column }: Position))
-              { row = a, column = b }
-              (List.range (c - 1) (c + 1 + 1))
-              inRow)
+            (List.memMapElim (column => ({ row, column }: Position)) { row = a, column = b } (c - 1 ..= c + 1) inRow)
             (column both =>
               let (Both inColumns same) := both
               let sameRow: row = a := Eq.cong Position.row same
@@ -234,14 +229,14 @@ theorem touchingAround ∀ (at other: Position) (near: touching at other = True)
         (aroundBlock r c)
         (near => not (near.row == r && near.column == c))
         (List.memFlatMapIntro
-          (row => List.map (List.range (c - 1) (c + 1 + 1)) (column => ({ row, column }: Position)))
+          (row => List.map (c - 1 ..= c + 1) (column => ({ row, column }: Position)))
           a
           { row = a, column = b }
-          (List.range (r - 1) (r + 1 + 1))
+          (r - 1 ..= r + 1)
           (((List.memRange a (r - 1) (r + 1 + 1)).backward
             (Both (rowAboveOfTouching r c a b near) (Nat.leLessSucc a (r + 1) (rowBelowOfTouching r c a b near)))))
           (List.memMap
-            (List.range (c - 1) (c + 1 + 1))
+            (c - 1 ..= c + 1)
             b
             (((List.memRange b (c - 1) (c + 1 + 1)).backward
               (Both
@@ -256,23 +251,19 @@ theorem aroundDistinct ∀ (at: Position): List.Distinct at.around :=
     (aroundBlock at.row at.column)
     (near => not (near.row == at.row && near.column == at.column))
     (List.distinctFlatMap
-      (row => List.map (List.range (at.column - 1) (at.column + 1 + 1)) (column => ({ row, column }: Position)))
+      (row => List.map (at.column - 1 ..= at.column + 1) (column => ({ row, column }: Position)))
       Position.row
-      (List.range (at.row - 1) (at.row + 1 + 1))
+      (at.row - 1 ..= at.row + 1)
       (List.distinctRange (at.row - 1) (at.row + 1 + 1))
       (row inRows =>
         List.distinctMap
-          (List.range (at.column - 1) (at.column + 1 + 1))
+          (at.column - 1 ..= at.column + 1)
           (List.distinctRange (at.column - 1) (at.column + 1 + 1))
           (column => ({ row, column }: Position))
           (x y same => Eq.cong Position.column same))
       (row inRows position inRow =>
         Exists.elim
-          (List.memMapElim
-            (column => ({ row, column }: Position))
-            position
-            (List.range (at.column - 1) (at.column + 1 + 1))
-            inRow)
+          (List.memMapElim (column => ({ row, column }: Position)) position (at.column - 1 ..= at.column + 1) inRow)
           (column both => rewrite <- And.right both)))
 
 --| ...and there are at most eight: the block is at most three by three,
@@ -299,28 +290,27 @@ theorem centreDropped ∀ (centre: Position): not (centre.row == centre.row && c
 theorem atInBlock ∀ (centre: Position): centre ∈ aroundBlock centre.row centre.column := match centre with
   | { row = r, column = c } =>
     List.memFlatMapIntro
-      (row => List.map (List.range (c - 1) (c + 1 + 1)) (column => ({ row, column }: Position)))
+      (row => List.map (c - 1 ..= c + 1) (column => ({ row, column }: Position)))
       r
       { row = r, column = c }
-      (List.range (r - 1) (r + 1 + 1))
+      (r - 1 ..= r + 1)
       (((List.memRange r (r - 1) (r + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc r (r + 1) (arithmetic)))))
       (List.memMap
-        (List.range (c - 1) (c + 1 + 1))
+        (c - 1 ..= c + 1)
         c
         (((List.memRange c (c - 1) (c + 1 + 1)).backward (Both (arithmetic) (Nat.leLessSucc c (c + 1) (arithmetic)))))
         (column => ({ row = r, column }: Position)))
 
 theorem blockAtMost9 ∀ (r c: Nat): (aroundBlock r c).length ≤ 9 :=
-  let columns := List.range (c - 1) (c + 1 + 1)
+  let columns := c - 1 ..= c + 1
   let each := (row: Nat) => List.map columns (column => ({ row, column }: Position))
   let rowCount := List.lengthRange (r - 1) (r + 1 + 1)
   let columnCount := List.lengthRange (c - 1) (c + 1 + 1)
   calc (aroundBlock r c).length
-    _ = (List.range (r - 1) (r + 1 + 1)).sumBy (row => (each row).length) :=
-      List.lengthFlatMap each (List.range (r - 1) (r + 1 + 1))
-    _ ≤ (List.range (r - 1) (r + 1 + 1)).sumBy (row => 3) :=
+    _ = (r - 1 ..= r + 1).sumBy (row => (each row).length) := List.lengthFlatMap each (r - 1 ..= r + 1)
+    _ ≤ (r - 1 ..= r + 1).sumBy (row => 3) :=
       List.sumByLe _ _ _ (row => rewrite List.lengthMap columns (column => ({ row, column }: Position)) then arithmetic)
-    _ = 3 * (List.range (r - 1) (r + 1 + 1)).length := sumByThree (List.range (r - 1) (r + 1 + 1))
+    _ = 3 * (r - 1 ..= r + 1).length := sumByThree (r - 1 ..= r + 1)
     _ ≤ 9 := arithmetic
 
 --| Threes added up over a list.

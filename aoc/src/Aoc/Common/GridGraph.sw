@@ -72,13 +72,13 @@ theorem memPositionsOfWithin ∀ (height width: Nat) (position: Position)
       let below: row < height := inside.left
       let before: column < width := inside.right
       List.memFlatMapIntro
-        (row => List.range 0 width |> .map (column => ({ row, column }: Position)))
+        (row => 0 ..< width |> .map (column => ({ row, column }: Position)))
         row
         { row, column }
-        (List.range 0 height)
+        (0 ..< height)
         (List.memRangeFromIntro row height 0 (arithmetic) (arithmetic [below]))
         (List.memMap
-          (List.range 0 width)
+          (0 ..< width)
           column
           (List.memRangeFromIntro column width 0 (arithmetic) (arithmetic [before]))
           (column => ({ row, column }: Position)))

@@ -31,13 +31,13 @@ theorem threeLargestPerm ∀ (xs ys: List Nat) (p: List.Perm xs ys): threeLarges
 -- The histogram's keys --------------------------------------------------------
 
 --| How many of the boxes 0 to n - 1 have the label.
-def labelCount (c: Circuits) (n label: Nat): Nat := List.count (List.map (List.range 0 n) c.labelOf) (x => x == label)
+def labelCount (c: Circuits) (n label: Nat): Nat := List.count (List.map (0 ..< n) c.labelOf) (x => x == label)
 
 --| The histogram of the labels.
-def labelCounts (c: Circuits) (n: Nat): Map Nat Nat := Map.counts (List.map (List.range 0 n) c.labelOf)
+def labelCounts (c: Circuits) (n: Nat): Map Nat Nat := Map.counts (List.map (0 ..< n) c.labelOf)
 
 theorem getOrLabelCounts ∀ (c: Circuits) (n label: Nat): Map.getOr (labelCounts c n) label 0 = labelCount c n label :=
-  Map.getOrCounts label (List.map (List.range 0 n) c.labelOf)
+  Map.getOrCounts label (List.map (0 ..< n) c.labelOf)
 
 --| Each entry of the histogram is a label and its count.
 theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat))
@@ -53,8 +53,8 @@ theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat))
 theorem memOfCount ∀ (c: Circuits) (n label: Nat)
     (h: 0 < labelCount c n label):
     List.Mem label (List.map (List.range 0 n) c.labelOf) :=
-  let found: (List.map (List.range 0 n) c.labelOf).any (x => x == label) = True :=
-    rewrite List.anyOccurrences (List.map (List.range 0 n) c.labelOf) (x => x == label),
+  let found: (List.map (0 ..< n) c.labelOf).any (x => x == label) = True :=
+    rewrite List.anyOccurrences (List.map (0 ..< n) c.labelOf) (x => x == label),
         <- List.countOccurrences _ (x => x == label) then
       h
   let Witness x (Both m e) := found
@@ -85,17 +85,13 @@ theorem labelOfKey ∀ (c: Circuits) (n label: Nat)
     List.Mem label (List.map (List.range 0 n) c.labelOf) :=
   List.anyElim
     ((e: (Nat, Nat)) => e.fst = label)
-    (List.Mem label (List.map (List.range 0 n) c.labelOf))
+    (List.Mem label (List.map (0 ..< n) c.labelOf))
     (Map.toList (labelCounts c n))
     (List.memMapAny (Map.toList (labelCounts c n)) Pair.fst label m)
     (e me key =>
       let positive: 0 < e.snd := match e with
         | (k, v) =>
-          Map.countsPositive
-            (List.map (List.range 0 n) c.labelOf)
-            k
-            v
-            ((Map.memToList (labelCounts c n) k v).forward me)
+          Map.countsPositive (List.map (0 ..< n) c.labelOf) k v ((Map.memToList (labelCounts c n) k v).forward me)
       rewrite <- key then memOfCount c n e.fst (rewrite <- entryCount c n e me then positive))
 
 --| The histogram's values are the counts of its keys.
@@ -106,7 +102,7 @@ theorem valuesAreCounts ∀ (c: Circuits) (n: Nat): c.sizes n = List.map (Map.ke
 -- The spec's first boxes -----------------------------------------------------
 
 --| No lower box has b's label: the spec counts b's circuit at b.
-def firstBox (c: Circuits) (b: Nat): Bool := ¬(List.range 0 b |> .any (other => c.labelOf other == c.labelOf b))
+def firstBox (c: Circuits) (b: Nat): Bool := ¬(0 ..< b |> .any (other => c.labelOf other == c.labelOf b))
 
 --| The labels of the first boxes don't repeat ...
 theorem firstsDistinct ∀ (c: Circuits) (k s: Nat):
@@ -126,7 +122,7 @@ theorem firstsDistinct ∀ (c: Circuits) (k s: Nat):
                 (b mb same =>
                   match List.memFilter (List.rangeFrom k (Succ s)) (firstBox c) mb with
                     | Both inRange first =>
-                      let lower: List.any (List.range 0 b) (other => c.labelOf other == c.labelOf b) = True :=
+                      let lower: List.any (0 ..< b) (other => c.labelOf other == c.labelOf b) = True :=
                         List.anyRangeIntro
                           (other => c.labelOf other == c.labelOf b)
                           b
@@ -146,10 +142,10 @@ theorem firstOf ∀ (c: Circuits) (n fuel b: Nat)
     List.Mem (c.labelOf b) (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf) :=
   match fuel with
     | Succ fuel =>
-      match g: List.any (List.range 0 b) (other => c.labelOf other == c.labelOf b) with
+      match g: List.any (0 ..< b) (other => c.labelOf other == c.labelOf b) with
         | False =>
           List.memMap _ b
-            (List.memFilterIntro (List.range 0 n) (firstBox c) (List.memRangeFromIntro b n 0 arithmetic hb) (rewrite g))
+            (List.memFilterIntro (0 ..< n) (firstBox c) (List.memRangeFromIntro b n 0 arithmetic hb) (rewrite g))
             c.labelOf
         | True =>
           let Witness other (Both mo same) := g
@@ -161,20 +157,19 @@ theorem labelOfFirst ∀ (c: Circuits) (n label: Nat)
     List.Mem label (List.map (List.range 0 n) c.labelOf) :=
   List.anyElim
     (b => c.labelOf b = label)
-    (List.Mem label (List.map (List.range 0 n) c.labelOf))
-    (List.filter (List.range 0 n) (firstBox c))
+    (List.Mem label (List.map (0 ..< n) c.labelOf))
+    (List.filter (0 ..< n) (firstBox c))
     (List.memMapAny _ c.labelOf label m)
     (b mb e =>
-      rewrite <- e then
-        List.memMap (List.range 0 n) b (And.left (List.memFilter (List.range 0 n) (firstBox c) mb)) c.labelOf)
+      rewrite <- e then List.memMap (0 ..< n) b (And.left (List.memFilter (0 ..< n) (firstBox c) mb)) c.labelOf)
 
 theorem firstOfLabel ∀ (c: Circuits) (n label: Nat)
     (m: List.Mem label (List.map (List.range 0 n) c.labelOf)):
     List.Mem label (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf) :=
   List.anyElim
     (b => c.labelOf b = label)
-    (List.Mem label (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf))
-    (List.range 0 n)
+    (List.Mem label (List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf))
+    (0 ..< n)
     (List.memMapAny _ c.labelOf label m)
     (b mb e => rewrite <- e then firstOf c n (Succ b) b arithmetic (List.memRangeFrom b n 0 mb).right)
 
@@ -183,7 +178,7 @@ theorem firstOfLabel ∀ (c: Circuits) (n label: Nat)
 theorem circuitSizesAreCounts ∀ (c: Circuits) (n: Nat):
     circuitSizes n (a b => c.labelOf a == c.labelOf b)
       = List.map (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf) (labelCount c n) :=
-  rewrite List.mapMap _ (labelCount c n) c.labelOf, List.countMap (List.range 0 n) (x => x == c.labelOf _) c.labelOf
+  rewrite List.mapMap _ (labelCount c n) c.labelOf, List.countMap (0 ..< n) (x => x == c.labelOf _) c.labelOf
 
 --| The program's sizes are the spec's, in another order.
 theorem sizesPerm ∀ (c: Circuits) (n: Nat):
@@ -191,10 +186,10 @@ theorem sizesPerm ∀ (c: Circuits) (n: Nat):
   rewrite valuesAreCounts c n, circuitSizesAreCounts c n then
     List.permMap
       (Map.keys (labelCounts c n))
-      (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf)
+      (List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf)
       (List.permOfSameMembers
         (Map.keys (labelCounts c n))
-        (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf)
+        (List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf)
         (Map.keysDistinct (labelCounts c n))
         (firstsDistinct c n 0)
         (label m => firstOfLabel c n label (labelOfKey c n label m))

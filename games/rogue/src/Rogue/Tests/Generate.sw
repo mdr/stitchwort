@@ -8,12 +8,12 @@ import Rogue (..)
 import Std (List, Set)
 
 --| The seeds the generator is tried on.
-def seeds: List Nat := List.range 0 40
+def seeds: List Nat := 0 ..< 40
 
 def planned (seed depth: Nat): Plan := Random.withSeed seed (() => generateLevel depth)
 
 --| Every plan the tests look at: each seed at each depth.
-def plans: List Plan := [for seed in seeds, depth in List.range 1 (deepest + 1) => planned seed depth]
+def plans: List Plan := [for seed in seeds, depth in 1 ..= deepest => planned seed depth]
 
 -- Search
 
@@ -39,10 +39,9 @@ def canReachGoal (level: Level): Bool := reachableFrom level level.start |> .con
 --| Every floor cell can be reached, not only the goal: no room is cut off.
 def allFloorReachable (level: Level): Bool :=
   let reached := reachableFrom level level.start
-  List.range 0 levelRows
+  0 ..< levelRows
     |> .all (row =>
-      List.range 0 levelColumns
-        |> .all (column => isWall level { row, column } ∨ reached.contains (keyOf { row, column })))
+      0 ..< levelColumns |> .all (column => isWall level { row, column } ∨ reached.contains (keyOf { row, column })))
 
 --| An area lies inside the screen, with rock all round the edge.
 def fitsOnScreen (area: Area): Bool :=

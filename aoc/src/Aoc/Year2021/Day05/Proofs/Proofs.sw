@@ -85,11 +85,11 @@ theorem pointsCount ∀ (line: Line)
       let steps := Nat.max (Nat.absDiff line.from.x line.to.x) (Nat.absDiff line.from.y line.to.y)
       let k := Nat.max (Nat.absDiff line.from.x point.x) (Nat.absDiff line.from.y point.y)
       calc line.points.count (== point)
-        _ = (List.range 0 (steps + 1)).count (step =>
+        _ = (0 ..= steps).count (step =>
             ({ x = towards line.from.x line.to.x step, y = towards line.from.y line.to.y step }: Point) == point) :=
-          List.countMap (List.range 0 (steps + 1)) (== point) (step =>
+          List.countMap (0 ..= steps) (== point) (step =>
             { x = towards line.from.x line.to.x step, y = towards line.from.y line.to.y step })
-        _ = (List.range 0 (steps + 1)).count (i => covers line point ∧ i == k) :=
+        _ = (0 ..= steps).count (i => covers line point ∧ i == k) :=
           List.countCongMem _ _ (i => covers line point ∧ i == k) (i inRange =>
             pointStep line shape point i (stepInRange steps i inRange))
         _ = Bool.toNat (covers line point) :=
@@ -113,7 +113,7 @@ theorem countRangeOnce ∀ (n k: Nat) (c: Bool)
     (inRange: c = True → k < n):
     (List.range 0 n).count (i => c ∧ i == k) = c.toNat :=
   match c with
-    | False => List.countFalse (List.range 0 n)
+    | False => List.countFalse (0 ..< n)
     | True => rewrite inRange byComputing at List.countRangeEq n k
 
 theorem stepInRange ∀ (steps i: Nat) (inRange: i ∈ List.range 0 (steps + 1)): i ≤ steps :=

@@ -28,8 +28,8 @@ theorem closestFirstIsOrder ∀ (points: List Point):
   calc closestFirst points
     _ = List.sort (List.map (allPairs points.length) (connectionKey points)) :=
       rewrite List.withIndexRange points Point.origin,
-          List.pairsMap (List.range 0 points.length) (i => (i, List.getOr points i Point.origin)),
-          List.mapMap (List.pairs (List.range 0 points.length)) _ _
+          List.pairsMap (0 ..< points.length) (i => (i, List.getOr points i Point.origin)),
+          List.mapMap (List.pairs (0 ..< points.length)) _ _
     _ = List.map (connectionOrder points) (connectionKey points) :=
       Eq.flipped (List.sortOnMap (allPairs points.length) (connectionKey points))
 
@@ -88,7 +88,7 @@ theorem allMapPairWith ∀ (q: Nat → Bool) (x: Nat)
 theorem connectionsInRange ∀ (k: Nat) (points: List Point):
     List.all (firstConnections k points) (boxesBelow points.length) = True :=
   let n := points.length
-  let below: List.all (List.range 0 n) (i => Nat.leq (Succ i) n) = True :=
+  let below: List.all (0 ..< n) (i => Nat.leq (Succ i) n) = True :=
     List.allRangeIntro (i => Nat.leq (Succ i) n) n 0 (i lo hi => hi)
   allTake
     (boxesBelow n)
@@ -99,7 +99,7 @@ theorem connectionsInRange ∀ (k: Nat) (points: List Point):
           (allPairs n)
           (List.sortOnPerm (allPairs n) (connectionKey points))
           (boxesBelow n) then
-      allPairsBoth (i => Nat.leq (Succ i) n) (List.range 0 n) below)
+      allPairsBoth (i => Nat.leq (Succ i) n) (0 ..< n) below)
 
 -- The program's sizes are the spec's ----------------------------------------
 
@@ -107,8 +107,8 @@ theorem connectionsInRange ∀ (k: Nat) (points: List Point):
 theorem circuitSizesCongRange ∀ (n: Nat) (same1 same2: Nat → Nat → Bool)
     (agree: ∀ (a b: Nat) => a < n → b < n → same1 a b = same2 a b):
     circuitSizes n same1 = circuitSizes n same2 :=
-  let below: ∀ (x: Nat) => List.Mem x (List.range 0 n) → x < n := x m => (List.memRangeFrom x n 0 m).right
-  rewrite agree, agree _ _ _ (below _ (And.left (List.memFilter (List.range 0 n) _ _)))
+  let below: ∀ (x: Nat) => List.Mem x (0 ..< n) → x < n := x m => (List.memRangeFrom x n 0 m).right
+  rewrite agree, agree _ _ _ (below _ (And.left (List.memFilter (0 ..< n) _ _)))
 
 --| Two tests that tell agree.
 theorem tellersAgree ∀ (n: Nat) (connections: List (Nat, Nat)) (same1 same2: Nat → Nat → Bool)

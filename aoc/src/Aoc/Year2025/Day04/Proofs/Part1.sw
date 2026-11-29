@@ -19,9 +19,9 @@ theorem rollsCells ∀ (rows: Vec (Vec Cell w) h):
       = List.sumBy (List.range 0 h) (r => List.sumBy (List.range 0 w) (c => (rowsCells rows r c).count)) :=
   let gap := Vec.replicate w Floor
   calc countRolls rows
-    _ = List.sumBy (List.range 0 h) (r => Vec.sumBy (Vec.getOr rows r gap) Cell.count) :=
+    _ = List.sumBy (0 ..< h) (r => Vec.sumBy (Vec.getOr rows r gap) Cell.count) :=
       Vec.sumByGetOr rows gap (row => Vec.sumBy row Cell.count)
-    _ = List.sumBy (List.range 0 h) (r => List.sumBy (List.range 0 w) (c => (rowsCells rows r c).count)) :=
+    _ = List.sumBy (0 ..< h) (r => List.sumBy (0 ..< w) (c => (rowsCells rows r c).count)) :=
       rewrite Vec.sumByGetOr _ Floor Cell.count
 
 --| What a round takes from one cell: 1 when it holds an accessible roll.
@@ -42,20 +42,18 @@ theorem part1Correct ∀ (grid: Grid): solvePart1 grid = part1Spec grid :=
   let right := (r: Nat) => (c: Nat) => (h: grid.width ≤ c) => rowsCellsRight grid.rows r c h
   let a := (r: Nat) => (c: Nat) => (cells r c).count
   let k := (r: Nat) => (c: Nat) => (keep (cells r c) (window cells r c)).count
-  let sum2 := (f: Nat → Nat → Nat) =>
-    List.sumBy (List.range 0 grid.height) (r => List.sumBy (List.range 0 grid.width) (c => f r c))
+  let sum2 := (f: Nat → Nat → Nat) => List.sumBy (0 ..< grid.height) (r => List.sumBy (0 ..< grid.width) (c => f r c))
   calc solvePart1 grid
     _ = sum2 a - sum2 (r c => (rowsCells (roundRows grid.rows) r c).count) :=
       rewrite rollsCells grid.rows, rollsCells (roundRows grid.rows)
     _ = sum2 a - sum2 k := rewrite cellRound grid.rows _ _
     _ = sum2 (r c => a r c - k r c) :=
       rewrite List.sumBySub
-            (List.range 0 grid.height)
-            (r => List.sumBy (List.range 0 grid.width) (c => a r c))
-            (r => List.sumBy (List.range 0 grid.width) (c => k r c))
+            (0 ..< grid.height)
+            (r => List.sumBy (0 ..< grid.width) (c => a r c))
+            (r => List.sumBy (0 ..< grid.width) (c => k r c))
             (r =>
-              List.sumByLe (List.range 0 grid.width) (c => a r c) (c => k r c) (c =>
-                keepLe (cells r c) (window cells r c))),
+              List.sumByLe (0 ..< grid.width) (c => a r c) (c => k r c) (c => keepLe (cells r c) (window cells r c))),
           List.sumBySub _ (c => a _ c) (c => k _ c) (c => keepLe (cells _ c) (window cells _ c))
     _ = sum2 (r c => Bool.toNat (grid.accessible cells r c)) :=
       rewrite windowIsNeighbours grid cells below right _ _, taken _ _

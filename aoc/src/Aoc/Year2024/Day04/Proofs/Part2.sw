@@ -43,12 +43,12 @@ theorem crossesSum ∀ (above middle below: List Char) (n: Nat)
   let short :=
     Nat.leTrans downRight.length above.length n (List.lengthZipWith3Le spellsMas above (middle.drop 1) (below.drop 2)) h
   calc countCrosses above middle below
-    _ = List.sumBy (List.range 0 n) (c =>
+    _ = List.sumBy (0 ..< n) (c =>
         Option.getOrElse (Option.map2 (x y => Bool.toNat (x ∧ y)) (downRight.get c) (downLeft.get c)) 0) :=
       Eq.trans
         (List.countSumBy (List.zipWith downRight downLeft (one other => one ∧ other)) (found => found))
         (List.sumByZipWith (found => Bool.toNat found) (one other => one ∧ other) downRight downLeft n short)
-    _ = List.sumBy (List.range 0 n) (c =>
+    _ = List.sumBy (0 ..< n) (c =>
         Bool.toNat
           (masLetters (above.get c) (middle.get (1 + c)) (below.get (2 + c))
             ∧ masLetters (above.get (2 + c)) (middle.get (1 + c)) (below.get c))) :=
@@ -86,12 +86,12 @@ theorem programCrosses ∀ (grid: Grid):
   let tall := height grid + 3
   let wide := width grid + 3
   calc List.sum (List.zipWith3 rows (rows.drop 1) (rows.drop 2) countCrosses)
-    _ = List.sumBy (List.range 0 tall) (r =>
+    _ = List.sumBy (0 ..< tall) (r =>
         Option.getOrElse
           (Option.map3 (x y z => countCrosses x y z) (rows.get r) ((rows.drop 1).get r) ((rows.drop 2).get r))
           0) := List.sumByZipWith3 (x => x) countCrosses rows (rows.drop 1) (rows.drop 2) tall arithmetic
-    _ = List.sumBy (List.range 0 tall) (r => countCrosses (rowOf grid r) (rowOf grid (1 + r)) (rowOf grid (2 + r))) :=
-      List.sumByCong (List.range 0 tall) _ _ (r =>
+    _ = List.sumBy (0 ..< tall) (r => countCrosses (rowOf grid r) (rowOf grid (1 + r)) (rowOf grid (2 + r))) :=
+      List.sumByCong (0 ..< tall) _ _ (r =>
         rewrite List.getDrop rows 1 _,
             List.getDrop rows 2 _,
             Option.getOrElseMap3
@@ -106,8 +106,8 @@ theorem programCrosses ∀ (grid: Grid):
             <- List.getOrGet rows _ [],
             <- List.getOrGet rows _ [],
             <- List.getOrGet rows _ [])
-    _ = List.sumBy (List.range 0 tall) (r => List.sumBy (List.range 0 wide) (c => crossRead grid r c)) :=
-      List.sumByCong (List.range 0 tall) _ _ (r =>
+    _ = List.sumBy (0 ..< tall) (r => List.sumBy (0 ..< wide) (c => crossRead grid r c)) :=
+      List.sumByCong (0 ..< tall) _ _ (r =>
         crossesSum (rowOf grid r) (rowOf grid (1 + r)) (rowOf grid (2 + r)) wide (rowFits grid r))
 
 --| No letter at the centre, no cross.

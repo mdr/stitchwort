@@ -111,7 +111,7 @@ theorem lookupRange ∀ (b c s: Nat)
         | False => rewrite lookupRange b c (Succ s) arithmetic arithmetic
 
 theorem storedAtStart ∀ (n b: Nat) (h: b < n): Map.get (Circuits.separate n).labels b = Some b :=
-  rewrite Map.getFromList b (List.map (List.range 0 n) (box => (box, box))) then lookupRange b n 0 arithmetic h
+  rewrite Map.getFromList b (List.map (0 ..< n) (box => (box, box))) then lookupRange b n 0 arithmetic h
 
 theorem labelAtStart ∀ (n b: Nat) (h: b < n): (Circuits.separate n).labelOf b = b := rewrite storedAtStart n b h
 

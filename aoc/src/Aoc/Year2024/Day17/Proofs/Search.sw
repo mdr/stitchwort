@@ -13,7 +13,7 @@ import Std (And, Bool, DecEq, Decidable, Eq, Exists, List, Nat, Option, Or, Void
 --| built from `a / 8`.
 theorem amongLows ∀ (a: Nat): a ∈ List.map (List.range 0 8) (low => a / 8 * 8 + low) :=
   rewrite Eq.flipped (Nat.divModEq a 8) at List.memMap
-    (List.range 0 8)
+    (0 ..< 8)
     (a % 8)
     (List.memRangeFromIntro (a % 8) 8 0 (Nat.zeroLe (a % 8)) (Nat.modLess a 8 (Nat.succNotZero 7)))
     (low => a / 8 * 8 + low)
@@ -40,7 +40,7 @@ theorem candidatesComplete ∀ (output: Nat → List Nat)
           List.memFilterIntro _
             (candidate => output candidate == [value, ..rest])
             (List.memFlatMapIntro
-              (high => List.map (List.range 0 8) (low => high * 8 + low))
+              (high => List.map (0 ..< 8) (low => high * 8 + low))
               (a / 8)
               a
               (candidates output rest)

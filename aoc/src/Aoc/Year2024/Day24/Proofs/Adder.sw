@@ -274,11 +274,11 @@ theorem shapeAdds ∀ (gates: List Gate) (bits: Nat)
         Both
           (Starts
             (List.memAppendLeft _ _ _
-              (List.memMap (List.range 0 bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
+              (List.memMap (0 ..< bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
                 (X k, Nat.testBit x k)))))
           (Starts
             (List.memAppendRight _ _ _
-              (List.memMap (List.range 0 bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
+              (List.memMap (0 ..< bits) k (List.memRangeFromIntro k bits 0 (arithmetic) (arithmetic)) (k =>
                 (Y k, Nat.testBit y k))))))
     let carried := adderCarries device bits x y inputs (Z bits) shaped
     let topBit: Nat.testBit (x + y) bits = carryInto x y bits :=

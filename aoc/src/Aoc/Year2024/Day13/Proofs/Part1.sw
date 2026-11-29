@@ -21,9 +21,7 @@ def WinWithin (machine: Machine) (tokensSpent: Nat): Prop :=
 
 --| B's press counts that win after `aPresses` of A, and what they cost.
 def costsAfter (machine: Machine) (aPresses: Nat): List Nat :=
-  List.range 0 101
-    |> .filter (bPresses => machine.wins aPresses bPresses)
-    |> .map (bPresses => tokens aPresses bPresses)
+  0 ..< 101 |> .filter (bPresses => machine.wins aPresses bPresses) |> .map (bPresses => tokens aPresses bPresses)
 
 --| Every cost the spec lists is of presses that win, each at most 100.
 theorem winningCostsWin ∀ (machine: Machine) (tokensSpent: Nat)
@@ -32,18 +30,18 @@ theorem winningCostsWin ∀ (machine: Machine) (tokensSpent: Nat)
   List.anyElim
     (aPresses => tokensSpent ∈ costsAfter machine aPresses)
     (WinWithin machine tokensSpent)
-    (List.range 0 101)
-    (List.memFlatMapElim (costsAfter machine) tokensSpent (List.range 0 101) listed)
+    (0 ..< 101)
+    (List.memFlatMapElim (costsAfter machine) tokensSpent (0 ..< 101) listed)
     (aPresses aListed inner =>
       let winning := (bPresses: Nat) => machine.wins aPresses bPresses
-      let filtered := List.range 0 101 |> .filter winning
+      let filtered := 0 ..< 101 |> .filter winning
       List.anyElim
         (bPresses => tokens aPresses bPresses = tokensSpent)
         (WinWithin machine tokensSpent)
         filtered
         (List.memMapAny filtered (bPresses => tokens aPresses bPresses) tokensSpent inner)
         (bPresses bListed costs =>
-          let bWins := List.memFilter (List.range 0 101) winning bListed
+          let bWins := List.memFilter (0 ..< 101) winning bListed
           let aBelow := And.right (List.memRangeFrom aPresses 101 0 aListed)
           let bBelow := And.right (List.memRangeFrom bPresses 101 0 bWins.left)
           Witness aPresses (Witness bPresses (Both (arithmetic) (Both (arithmetic) (Both bWins.right costs.flipped))))))
@@ -55,14 +53,14 @@ theorem winListed ∀ (machine: Machine) (aPresses bPresses: Nat)
     (won: machine.wins aPresses bPresses = True):
     tokens aPresses bPresses ∈ winningCosts machine :=
   let winning := (bPresses: Nat) => machine.wins aPresses bPresses
-  let filtered := List.range 0 101 |> .filter winning
+  let filtered := 0 ..< 101 |> .filter winning
   let bListed :=
-    List.memFilterIntro (List.range 0 101) winning (List.memRangeFromIntro bPresses 101 0 (arithmetic) (arithmetic)) won
+    List.memFilterIntro (0 ..< 101) winning (List.memRangeFromIntro bPresses 101 0 (arithmetic) (arithmetic)) won
   List.memFlatMapIntro
     (costsAfter machine)
     aPresses
     (tokens aPresses bPresses)
-    (List.range 0 101)
+    (0 ..< 101)
     (List.memRangeFromIntro aPresses 101 0 (arithmetic) (arithmetic))
     (List.memMap filtered bPresses bListed (bPresses => tokens aPresses bPresses))
 

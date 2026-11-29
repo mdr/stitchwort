@@ -198,10 +198,7 @@ def Image.monsterStarts (image monster: Image): List (List Nat) :=
   let width := image.rows.headOr [] |> .length
   let monsterHeight := monster.rows.length
   let monsterWidth := monster.rows.headOr [] |> .length
-  let starts :=
-    [ for row in List.range 0 (height + 1 - monsterHeight),
-          column in List.range 0 (width + 1 - monsterWidth) =>
-      [row, column] ]
+  let starts := [for row in 0 ..< height + 1 - monsterHeight, column in 0 ..< width + 1 - monsterWidth => [row, column]]
   starts.filter (start => monster.roughAt.all (at => rough.contains (shift start at)))
 
 --| The rough pixels of `image` that are part of a copy of `monster`, as

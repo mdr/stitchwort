@@ -54,7 +54,7 @@ def letterAlong (grid: Grid) (r c: Nat) (direction: Direction) (distance: Nat): 
 
 --| The letters from row r, column c in `direction` spell `word`.
 def spells (word: List Char) (grid: Grid) (r c: Nat) (direction: Direction): Bool :=
-  List.range 0 word.length |> .all (distance => letterAlong grid r c direction distance == word.get distance)
+  0 ..< word.length |> .all (distance => letterAlong grid r c direction distance == word.get distance)
 
 --| How many positions (r, c) of the grid satisfy `p`: every column of every
 --| row.

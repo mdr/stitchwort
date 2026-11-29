@@ -101,15 +101,15 @@ theorem notInputOutput ∀ (wire: Wire)
 theorem wellFormedInputs ∀ (bits x y: Nat) (gates: List Gate)
     (wired: wellWired gates = True):
     WellFormed { initial = inputsFor bits x y, gates } :=
-  let xPairs := (List.range 0 bits).map (k => (X k, Nat.testBit x k))
-  let yPairs := (List.range 0 bits).map (k => (Y k, Nat.testBit y k))
+  let xPairs := (0 ..< bits).map (k => (X k, Nat.testBit x k))
+  let yPairs := (0 ..< bits).map (k => (Y k, Nat.testBit y k))
   let xDistinct: List.Distinct (xPairs.map .fst) :=
-    rewrite List.mapMap (List.range 0 bits) .fst (k => (X k, Nat.testBit x k)) then
-      List.distinctMap (List.range 0 bits) (List.distinctRangeFrom bits 0) _ (i j same =>
+    rewrite List.mapMap (0 ..< bits) .fst (k => (X k, Nat.testBit x k)) then
+      List.distinctMap (0 ..< bits) (List.distinctRangeFrom bits 0) _ (i j same =>
         Option.someInjective (Eq.cong Wire.xBit same))
   let yDistinct: List.Distinct (yPairs.map .fst) :=
-    rewrite List.mapMap (List.range 0 bits) .fst (k => (Y k, Nat.testBit y k)) then
-      List.distinctMap (List.range 0 bits) (List.distinctRangeFrom bits 0) _ (i j same =>
+    rewrite List.mapMap (0 ..< bits) .fst (k => (Y k, Nat.testBit y k)) then
+      List.distinctMap (0 ..< bits) (List.distinctRangeFrom bits 0) _ (i j same =>
         Option.someInjective (Eq.cong Wire.yBit same))
   let disjoint: List.Disjoint (xPairs.map .fst) (yPairs.map .fst) :=
     List.allOfMem _ _ (wire inX inY => notXAndY wire (xNamed bits x wire inX) (yNamed bits y wire inY))

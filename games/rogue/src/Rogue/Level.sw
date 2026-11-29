@@ -68,7 +68,7 @@ def Level.build (depth: Nat) (entrance exit: Area) (rooms corridors: List Area):
   { undrawn | terrain = drawTerrain undrawn }
 
 def drawTerrain (level: Level): List (List Char) :=
-  List.range 0 levelRows |> .map (row => List.range 0 levelColumns |> .map (column => terrainAt level { row, column }))
+  0 ..< levelRows |> .map (row => 0 ..< levelColumns |> .map (column => terrainAt level { row, column }))
 
 def terrainAt (level: Level) (position: Position): Char :=
   if isStairs level position then '>'

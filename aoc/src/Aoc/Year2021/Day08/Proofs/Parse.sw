@@ -54,7 +54,7 @@ theorem wiredDecodes ∀ (entry: Entry) (ok: entry.wired = True): Decodes entry.
   let patterns := entry.patterns
   let decode := decodeDigit patterns
   let sortedWires := (segments.map wiring).sort == segments
-  let sortedDigits := (patterns.map decode).sort == List.range 0 10
+  let sortedDigits := (patterns.map decode).sort == 0 ..< 10
   let allShow := (patterns ++ entry.outputs).all (showsRead entry.wiring patterns)
   let Both first (Both second third) := ok
   let wiresSorted := List.sortPerm (segments.map wiring)

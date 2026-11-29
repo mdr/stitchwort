@@ -164,8 +164,7 @@ theorem periodMul ∀ (g: Nat → Nat) (len: Nat)
     | Succ t => i hi => periodAdd g len hl p (t * p) hp (periodMul g len hl p hp t) i hi
 
 --| The same as a test, which a search can run.
-def isPeriod (g: Nat → Nat) (len: Nat) (hl: len ≠ 0) (p: Nat): Bool :=
-  List.range 0 len |> .all (i => g ((i + p) % len) == g i)
+def isPeriod (g: Nat → Nat) (len: Nat) (hl: len ≠ 0) (p: Nat): Bool := 0 ..< len |> .all (i => g ((i + p) % len) == g i)
 
 theorem periodOfTest ∀ (g: Nat → Nat) (len: Nat)
     (hl: len ≠ 0) (p: Nat)

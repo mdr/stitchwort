@@ -187,20 +187,19 @@ theorem floorOnScreen ∀ (level: Level)
 --| The terrain is drawn 20 rows by 66 columns, whatever the level.
 theorem terrainRows ∀ (level: Level): (drawTerrain level).length = levelRows :=
   Eq.trans
-    (List.lengthMap (List.range 0 levelRows) (row =>
-      List.range 0 levelColumns |> .map (column => terrainAt level { row, column })))
+    (List.lengthMap (0 ..< levelRows) (row => 0 ..< levelColumns |> .map (column => terrainAt level { row, column })))
     (List.lengthRangeFrom levelRows 0)
 
 theorem terrainColumns ∀ (level: Level) (row: Nat)
     (small: row < levelRows):
     ((drawTerrain level).getOr row []).length = levelColumns :=
   let cellsOf: Nat → List Char := index =>
-    List.range 0 levelColumns |> .map (column => terrainAt level { row = index, column })
+    0 ..< levelColumns |> .map (column => terrainAt level { row = index, column })
   let picked: (drawTerrain level).getOr row [] = cellsOf (row + 0) :=
     List.getOrMapRange cellsOf [] levelRows 0 row small
   let counted: (cellsOf (row + 0)).length = levelColumns :=
     Eq.trans
-      (List.lengthMap (List.range 0 levelColumns) (column => terrainAt level { row = row + 0, column }))
+      (List.lengthMap (0 ..< levelColumns) (column => terrainAt level { row = row + 0, column }))
       (List.lengthRangeFrom levelColumns 0)
   Eq.trans (Eq.cong List.length picked) counted
 

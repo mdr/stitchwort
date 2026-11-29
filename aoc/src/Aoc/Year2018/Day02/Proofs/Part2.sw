@@ -20,14 +20,14 @@ theorem memTemplates ∀ (boxId: BoxId) (template: Template)
     (member: template ∈ boxId.templates):
     ∃ (position: Nat) => position < boxId.letters.length ∧ template = boxId.templateWithBlankAt position :=
   let (position, inRange, made) :=
-    List.memMapElim boxId.templateWithBlankAt template (List.range 0 boxId.letters.length) member
+    List.memMapElim boxId.templateWithBlankAt template (0 ..< boxId.letters.length) member
   (position, (List.memRangeBounds position 0 boxId.letters.length inRange).right, made.flipped)
 
 theorem templateMem ∀ (boxId: BoxId) (position: Nat)
     (below: position < boxId.letters.length):
     boxId.templateWithBlankAt position ∈ boxId.templates :=
   List.memMap
-    (List.range 0 boxId.letters.length)
+    (0 ..< boxId.letters.length)
     position
     (List.memRangeOf position 0 boxId.letters.length (arithmetic, below))
     boxId.templateWithBlankAt
@@ -35,7 +35,7 @@ theorem templateMem ∀ (boxId: BoxId) (position: Nat)
 --| An ID has no template twice: each has its blank somewhere else.
 theorem templatesDistinct ∀ (boxId: BoxId): List.Distinct boxId.templates :=
   List.distinctMapOn boxId.templateWithBlankAt
-    (List.range 0 boxId.letters.length)
+    (0 ..< boxId.letters.length)
     (List.distinctRange 0 boxId.letters.length)
     (i j inRange _ same =>
       List.setNoneMapSomeSamePosition boxId.letters.toList boxId.letters.toList i j

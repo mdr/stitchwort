@@ -69,9 +69,9 @@ def redOrGreen (tiles: List Point) (tile: Point): Bool := onLoop tiles tile ∨ 
 
 --| Every tile of the rectangle is red or green.
 def allRedOrGreen (tiles: List Point) (rectangle: Rectangle): Bool :=
-  List.range (Nat.min rectangle.corner.y rectangle.opposite.y) (Nat.max rectangle.corner.y rectangle.opposite.y + 1)
+  Nat.min rectangle.corner.y rectangle.opposite.y ..= Nat.max rectangle.corner.y rectangle.opposite.y
     |> .all (y =>
-      List.range (Nat.min rectangle.corner.x rectangle.opposite.x) (Nat.max rectangle.corner.x rectangle.opposite.x + 1)
+      Nat.min rectangle.corner.x rectangle.opposite.x ..= Nat.max rectangle.corner.x rectangle.opposite.x
         |> .all (x => redOrGreen tiles { x, y }))
 
 --| Part 2's answer is the largest area of the rectangles that are all red

@@ -76,13 +76,13 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
   let rough := image.roughAt.toSet
   let rows := image.rows.length + 1 - monster.rows.length
   let columns := (image.rows.headOr [] |> .length) + 1 - (monster.rows.headOr [] |> .length)
-  let starts := [for row in List.range 0 rows, column in List.range 0 columns => [row, column]]
+  let starts := [for row in 0 ..< rows, column in 0 ..< columns => [row, column]]
   let isMonster := (start: List Nat) => monster.roughAt.all (at => rough.contains (shift start at))
   {
     forward = member =>
       match List.memFilter starts isMonster member with
         | Both inStarts kept =>
-          match (List.memFlatMap _ start (List.range 0 rows)).forward inStarts with
+          match (List.memFlatMap _ start (0 ..< rows)).forward inStarts with
             | Witness row (Both inRows inRow) =>
               match List.memMapElim (column => [row, column]) start _ inRow with
                 | Witness column (Both inColumns same) =>
@@ -99,7 +99,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
     backward = match
       | Witness row (Witness column (Both same (Both rowFits (Both columnFits monsterAt)))) =>
         let inStarts: [row, column] ∈ starts :=
-          (List.memFlatMap _ [row, column] (List.range 0 rows)).backward
+          (List.memFlatMap _ [row, column] (0 ..< rows)).backward
             (Witness row
               (Both
                 (List.memRangeOf row 0 rows (arithmetic))
@@ -226,8 +226,8 @@ theorem rowCellsDistinct ∀ (row: Nat) (pixels: List Pixel):
       | (column, Calm) => (Option.noneNotSome at kept).impossible
   let keyed: List.Distinct (pixels.withIndex.map (cell => [row, cell.fst])) :=
     rewrite List.withIndexFromRange pixels Calm 0,
-        List.mapMap (List.range 0 pixels.length) (cell => [row, cell.fst]) (i => (0 + i, List.getOr pixels i Calm)) then
-      List.distinctMap (List.range 0 pixels.length) (List.distinctRange 0 pixels.length) _ (i j same =>
+        List.mapMap (0 ..< pixels.length) (cell => [row, cell.fst]) (i => (0 + i, List.getOr pixels i Calm)) then
+      List.distinctMap (0 ..< pixels.length) (List.distinctRange 0 pixels.length) _ (i j same =>
         arithmetic [Eq.cong (xs => (xs.drop 1).headOr 0) same])
   rewrite <- List.mapId (pixels.withIndex.filterMap (match some | (column, Rough) => [row, column])) then
     List.distinctMapFilterMap f (cell => [row, cell.fst]) (at => at) hk pixels.withIndex keyed

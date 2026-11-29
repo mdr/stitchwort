@@ -43,7 +43,7 @@ theorem countFrom ∀ (r: Range) (c s: Nat)
 theorem countBelow ∀ (r: Range) (n: Nat)
     (h: r.to < n):
     List.occurrences (List.range 0 n) (id => r.contains id) = r.size :=
-  calc List.occurrences (List.range 0 n) (id => r.contains id)
+  calc List.occurrences (0 ..< n) (id => r.contains id)
     _ = Succ r.to - Nat.max r.from 0 := countFrom r n 0 h
     _ = r.size := arithmetic
 

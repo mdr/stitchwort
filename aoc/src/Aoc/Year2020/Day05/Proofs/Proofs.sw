@@ -123,7 +123,7 @@ theorem candidateIntro ∀ (count: Nat) (ids: List Nat) (seat: Nat)
     (yours: isYourSeat ids seat = True):
     seat ∈ (List.range 0 count).filter (isYourSeat ids) :=
   List.memFilterIntro
-    (List.range 0 count)
+    (0 ..< count)
     (isYourSeat ids)
     (List.memRangeFromIntro seat count 0 (Nat.zeroLe seat) (arithmetic))
     yours
@@ -148,7 +148,7 @@ theorem part2Sound ∀ (input: Text) (passes: List Pass)
     (found: solvePart2 passes = Some seat):
     seat ∈ part2Answers (input.lines.map Text.toList) :=
   Eq.subst
-    (written => seat ∈ (List.range 0 (128 * 8)).filter (isYourSeat written))
+    (written => seat ∈ (0 ..< 128 * 8).filter (isYourSeat written))
     (idsWritten input passes parsed).flipped
     (gapYours
       (128 * 8)
@@ -160,7 +160,7 @@ theorem part2Sound ∀ (input: Text) (passes: List Pass)
 theorem yoursGap ∀ (count: Nat) (ids: List Nat) (seat: Nat)
     (candidate: seat ∈ (List.range 0 count).filter (isYourSeat ids)):
     ∃ (found: Nat) => gap ids.sort = Some found :=
-  match yourSeatMembers ids seat (And.right (List.memFilter (List.range 0 count) (isYourSeat ids) candidate)) with
+  match yourSeatMembers ids seat (And.right (List.memFilter (0 ..< count) (isYourSeat ids) candidate)) with
     | Both missing (Both above below) =>
       gapComplete ids.sort
         (List.sortSortedNat ids)
@@ -178,10 +178,7 @@ theorem part2Complete ∀ (input: Text) (passes: List Pass)
     (128 * 8)
     (passes.map .seatId)
     seat
-    (Eq.subst
-      (written => seat ∈ (List.range 0 (128 * 8)).filter (isYourSeat written))
-      (idsWritten input passes parsed)
-      yours)
+    (Eq.subst (written => seat ∈ (0 ..< 128 * 8).filter (isYourSeat written)) (idsWritten input passes parsed) yours)
 
 theorem onlyAnswer ∀ (answers: List Nat) (seat: Nat) (result: Option Nat)
     (only: answers = [seat])

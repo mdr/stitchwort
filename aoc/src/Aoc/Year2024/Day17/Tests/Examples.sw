@@ -85,7 +85,7 @@ test "shorter targets of the example program" :=
 
 --| The loop shape the search's proofs assume, checked on the first values.
 def hasLoopShape (debugger: Debugger) (count: Nat): Bool :=
-  List.range 0 count
+  0 ..< count
     |> .all (a =>
       match debugger.outputFor a with
         | [first, ..rest] => rest == (if a < 8 then [] else debugger.outputFor (a / 8))
@@ -112,7 +112,7 @@ test "shifting by a huge count" := Nat.shiftRight 5 1000000000000 == 0
 test "bits" := [0, 1, 2, 3, 4].map (Nat.testBit 10) == [False, True, False, True, False]
 
 test "combo operands agree with the spec" :=
-  List.range 0 10
+  0 ..< 10
     |> .all (operand =>
       (Combo.decode operand |> .map (Registers.value { a = 10, b = 20, c = 30 }))
         == comboValue { a = 10, b = 20, c = 30 } operand)

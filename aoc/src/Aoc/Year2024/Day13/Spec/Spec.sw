@@ -20,8 +20,8 @@ def winsPrize (machine: Machine) (aPresses bPresses: Nat): Bool :=
 --| Part 1: "each button would need to be pressed no more than 100 times":
 --| the cost of every winning pair of press counts from 0 to 100.
 def winningCosts (machine: Machine): List Nat :=
-  [ for aPresses in List.range 0 101,
-        bPresses in (List.range 0 101 |> .filter (bPresses => winsPrize machine aPresses bPresses)) =>
+  [ for aPresses in 0 ..< 101,
+        bPresses in (0 ..< 101 |> .filter (bPresses => winsPrize machine aPresses bPresses)) =>
     cost aPresses bPresses ]
 
 --| "The smallest number of tokens you would have to spend" to win this

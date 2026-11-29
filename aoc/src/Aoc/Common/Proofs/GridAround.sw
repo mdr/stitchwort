@@ -48,8 +48,8 @@ theorem countAroundIsAround ∀ (at: Position) (keep: Position → Bool): at.cou
   let mk := (row column: Nat) => ({ row, column }: Position)
   let near := (near: Position) => not (near.row == at.row && near.column == at.column)
   let cell := (row column: Nat) => if row == at.row && column == at.column then 0 else Bool.toNat (keep { row, column })
-  let rows := List.range (at.row - 1) (at.row + 1 + 1)
-  let columns := List.range (at.column - 1) (at.column + 1 + 1)
+  let rows := at.row - 1 ..= at.row + 1
+  let columns := at.column - 1 ..= at.column + 1
   let weight := (position: Position) => if near position then Bool.toNat (keep position) else 0
   let rowSum := (row: Nat) =>
     Eq.trans

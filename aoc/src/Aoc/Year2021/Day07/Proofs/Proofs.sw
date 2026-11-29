@@ -38,7 +38,7 @@ theorem programLeast ∀ (fuel: Nat → Nat)
     (monotone: ∀ (a b: Nat) => a ≤ b → fuel a ≤ fuel b) (crabs: List Nat):
     (exists (position: Nat) => fuelAt fuel crabs position = leastFuel fuel crabs)
       ∧ (∀ (position: Nat) => leastFuel fuel crabs ≤ fuelAt fuel crabs position) :=
-  let scan := List.range (leftmost crabs) (rightmost crabs + 1)
+  let scan := leftmost crabs ..= rightmost crabs
   let totals := scan.map (fuelAt fuel crabs)
   let first :=
     ((List.memRange (leftmost crabs) (leftmost crabs) (rightmost crabs + 1)).backward
