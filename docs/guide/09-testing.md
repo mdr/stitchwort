@@ -153,6 +153,10 @@ A test is a runtime check of one case, like a unit test in other languages; a th
 
 Tests run as native code, the same way `stitchwort run` runs a program: the tests are compiled together first, which pays off when they compute a lot (an AoC day's tests on its real input run three or four times faster) and costs a few tens of milliseconds when they don't. A test native code can't run goes to the machine, the bytecode runtime, so the results are the same either way, and so is the cache. `--verbose` says which tests ran natively. `stitchwort test --machine` runs them all on the machine, and `stitchwort test --reference` on the type checker's own evaluator, the reference that defines what programs mean; it's slower, and the repository's own tests check that they always agree. `--native` is the default made explicit; it needs a build with the `native` feature, which `task build` makes.
 
+Plain `stitchwort run` already runs native code. `--native` doesn't make a run faster; it only changes what happens when native code refuses a program. Plain `run` falls back to the machine, with a warning. `--native` stops with an error.
+
+A first run after an edit also re-checks the changed code, which takes seconds. To see why a run was slow, use `--verbose`: it prints how long compiling took, and what came from the native code cache. `/usr/bin/time -p`'s `user` figure is CPU time, which a loaded machine doesn't change.
+
 ## Property tests
 
 There are no property tests yet. A theorem's statement is searched for counterexamples, small inputs first and then random ones, when its proof fails, and `stitchwort check --counterexamples` searches every theorem's ([syntax.md, Counterexamples to a theorem](../syntax.md#counterexamples-to-a-theorem)); property tests, `test` with parameters, are designed and come later ([counterexample-search.md](../proposals/counterexample-search.md)).
