@@ -1,5 +1,5 @@
 {
-  "next": 5185,
+  "next": 5189,
   "tickets": [
     {
       "id": 47,
@@ -29476,7 +29476,7 @@
     {
       "id": 5157,
       "title": "Std candidates from AoC 2018 day 2's Proofs/Lemmas.sw (~25 generic lemmas: groupByMulti, zip/count, List.set blanks, Distinct): move each that is generic into std with docs, and day 2 uses the std ones",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5157",
       "labels": [
@@ -29484,10 +29484,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Filed per CLAUDE.md (generic lemmas proved in aoc/ belong in std). After SW-5156 merges.",
+      "body": "Filed per CLAUDE.md (generic lemmas proved in aoc/ belong in std). After SW-5156 merges.\n\nMerged 29 Nov 2026. Model result: Sonnet, worked, 15 min (est. 45). 18 of 25 lemmas to std, statements unchanged (checked); groupByMulti -> SW-5185.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "01e433ddb81090e146320589720c52771f784021",
+        "d61966a88805201b7d94723377870621d512919c"
+      ]
     },
     {
       "id": 5158,
@@ -29810,7 +29813,7 @@
     {
       "id": 5176,
       "title": "Review L-NAMED-ARGUMENTS before any sweep: 1,063 firings, mostly test files passing coordinates (Grid.at 3 4); sample 30, judge whether names help there, and tune the rule (tests, two-parameter coordinate calls, parameters named like the literal) if not (D3808)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5176",
       "labels": [
@@ -29818,10 +29821,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3808, 29 Nov 2026.\n\nLane: named-arguments now skips calls of builder helpers (body is a record over the parameters, e.g. at row column). Sample 390 firings -> 24 on Day14.Tests, Day18.Tests, Common.Tests; Rogue has 0. Tests pass.",
+      "body": "D3808, 29 Nov 2026.\n\nLane: named-arguments now skips calls of builder helpers (body is a record over the parameters, e.g. at row column). Sample 390 firings -> 24 on Day14.Tests, Day18.Tests, Common.Tests; Rogue has 0. Tests pass.\n\nMerged 29 Nov 2026. Model result: Sonnet, needed fixes (example hash snapshot not re-recorded; orchestrator accepted it, additions only), 30 min (est. 40). 342 of 390 sampled firings were builder shorthands (at 3 4); now skipped. 390 -> 24.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "d9bc160d0b8320ec5c614a183b1018089685a129",
+        "c98b9d2a09334768196f880aca8d87f34a405bd4"
+      ]
     },
     {
       "id": 5177,
@@ -29947,6 +29953,70 @@
       ],
       "epic": "performance",
       "body": "Found by SW-5164's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5185,
+      "title": "Move AoC 2018 day 2's groupByMulti into std as Map.groupByMulti with its four lemmas (getGroupByMulti, memGroupByMulti, groupByMultiHas, distinctGroupByMulti); day 2 uses them (SW-5157 follow-up; adds std API)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "SW-5157, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5186,
+      "title": "stitchwort lint NAME: when NAME is a file's stem or path rather than its declared namespace (Aoc.Year2024.Day18.Tests.Examples), say which namespace the file declares",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-5176 friction, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5187,
+      "title": "lint --fix=range breaks the parse where the rewritten operand needs brackets: List.range 0 ((width + 1) / 5) and a multi-line List.range 0 grid.rows.length |> .sumBy (…) give E-PARSE 'expected the end of the declaration, but found )' (2021 Day13 Tests readLetters:117, 2024 Day04 Spec countPositions:62); three more refusals in 2024 Day04 Proofs (E-UNKNOWN-NAME Direction, part1Spec, part2Spec) may share the cause. Reproduce on one declaration first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Overmind's SW-5173 sweep, 29 Nov 2026: 5 declarations refused, holding the 34 L-RANGE hints left in aoc.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5188,
+      "title": "The pre-commit hook's stitchwort fmt step reports Passed when it skips (no target/release/stitchwort in the checkout, e.g. a musl target dir on Overmind); it should say Skipped or find the binary",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
