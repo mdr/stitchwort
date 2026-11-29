@@ -851,12 +851,12 @@
       "labels": [
         "elab",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-817 step 4.0 (D2095, 31 Oct 2026): a generalising match now waits while what it reads holds an unknown. If the only thing that would fix that unknown is the waiting match's own alternatives, it waits for ever and the program is rejected, e.g.\n  let g := acc => match List.length [acc] with | Zero => 0 | Succ k => plus acc k\n  n   -- g never applied\nMain accepted this before step 4.0. Fix as Lean does as a last resort: at the end, generalise anyway, then re-check the choices (occurrence test, motive) once the alternatives have solved the unknown. See postponement.md \"As built (step 4.0)\". No corpus program has this shape.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: examples/accept/match-waits-inferred-type.sw covers the waiting match but no last-resort generalise (no commit names SW-929).\n\nTriage (D3799, 2026-11-29): Run the snippet, then implement last-resort generalise Size M. Evidence: Repro on ticket (g never applied) not run; no corpus program has this shape",
+      "body": "From SW-817 step 4.0 (D2095, 31 Oct 2026): a generalising match now waits while what it reads holds an unknown. If the only thing that would fix that unknown is the waiting match's own alternatives, it waits for ever and the program is rejected, e.g.\n  let g := acc => match List.length [acc] with | Zero => 0 | Succ k => plus acc k\n  n   -- g never applied\nMain accepted this before step 4.0. Fix as Lean does as a last resort: at the end, generalise anyway, then re-check the choices (occurrence test, motive) once the alternatives have solved the unknown. See postponement.md \"As built (step 4.0)\". No corpus program has this shape.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: examples/accept/match-waits-inferred-type.sw covers the waiting match but no last-resort generalise (no commit names SW-929).\n\nTriage (D3799, 2026-11-29): Run the snippet, then implement last-resort generalise Size M. Evidence: Repro on ticket (g never applied) not run; no corpus program has this shape\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-929.sw` Saw: [E-CANNOT-INFER] can't work out the type of this function's parameter `acc` ... 1 error: in `f` Expected: accepted, as before step 4.0: generalise at the end and re-check once the alternatives solve the unknown Note: g never applied; the match's own alternatives are the only fix for acc.\n\nProbe (SW-929.sw):\n\n```\n-- A generalising match whose only fix for acc's type is its own\n-- alternatives, and g is never applied (SW-929).\nimport Std (List)\n\ndef plus (a b: Nat): Nat := a + b\n\ndef f (n: Nat): Nat :=\n  let g := acc =>\n    match List.length [acc] with\n      | Zero => 0\n      | Succ k => plus acc k\n  n\n```",
       "created": "2026-10-31",
       "updated": "2026-11-29",
       "commits": []
@@ -1571,7 +1571,7 @@
         "impact:low"
       ],
       "epic": "performance",
-      "body": "SW-1199 finding 6; not investigated.\n\nAudit note (22 Nov): Audit 22 Nov: not investigated; SW-4409 (31eaee168, 20 Nov) added carried-over cache entries and may change the picture; re-measure.\n\nTriage (D3799, 2026-11-29): cache size 1.7 GB vs 96 MB not re-measured; a stale-entry eviction question Size S. Evidence: SW-4409 (31eaee168) added carried-over entries; no eviction work found",
+      "body": "SW-1199 finding 6; not investigated.\n\nAudit note (22 Nov): Audit 22 Nov: not investigated; SW-4409 (31eaee168, 20 Nov) added carried-over cache entries and may change the picture; re-measure.\n\nTriage (D3799, 2026-11-29): cache size 1.7 GB vs 96 MB not re-measured; a stale-entry eviction question Size S. Evidence: SW-4409 (31eaee168) added carried-over entries; no eviction work found\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte cache-size measurement on the main checkout; skipped as heavy.",
       "created": "2026-11-04",
       "updated": "2026-11-29",
       "commits": []
@@ -2057,7 +2057,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "From AoC 2020 day 5 (SW-1269), aoc/NOTES-2020.md 'Day 5' item 5 (ranked 9). Changing Parse.repeat 6 7 in day 5 failed readsPass with a misleading message: rfl against an unsolved metavariable instead of the failing omega. Needs a minimal repro.\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; no later commit cites it. readsThen is now a walk-era tool (SW-3561 changed its inference), so rerun the repro before working on it.\n\nBacklog grooming 27 Nov 2026: Old vocabulary. Title: \"Wrong count in a readsThen chain is reported as byComputing against an unsolved ?25 …, not at the `arithmetic` that fails\" (`rfl`→`byComputing`, `omega`→`arithmetic`; SW-3564). Also SW-3561 changed readsThen inference and `?25` now prints as `_name` (SW-3548): rerun the day-5 repro before work.\n\nTriage (D3799, 2026-11-29): Stale vocabulary and inference; rerun the AoC 2020 day 5 repro before work. Size M. Evidence: body says \"needs a minimal repro\"; readsThen reworked in SW-3561 (fd79bb763)",
+      "body": "From AoC 2020 day 5 (SW-1269), aoc/NOTES-2020.md 'Day 5' item 5 (ranked 9). Changing Parse.repeat 6 7 in day 5 failed readsPass with a misleading message: rfl against an unsolved metavariable instead of the failing omega. Needs a minimal repro.\n\nAudit note (22 Nov): 22 Nov: not rechecked by running; no later commit cites it. readsThen is now a walk-era tool (SW-3561 changed its inference), so rerun the repro before working on it.\n\nBacklog grooming 27 Nov 2026: Old vocabulary. Title: \"Wrong count in a readsThen chain is reported as byComputing against an unsolved ?25 …, not at the `arithmetic` that fails\" (`rfl`→`byComputing`, `omega`→`arithmetic`; SW-3564). Also SW-3561 changed readsThen inference and `?25` now prints as `_name` (SW-3548): rerun the day-5 repro before work.\n\nTriage (D3799, 2026-11-29): Stale vocabulary and inference; rerun the AoC 2020 day 5 repro before work. Size M. Evidence: body says \"needs a minimal repro\"; readsThen reworked in SW-3561 (fd79bb763)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-1277.sw` Saw: [E-TYPE-MISMATCH] at readsDone, with expected/found readable; no byComputing against an unsolved ? Expected: a wrong count reported at the failing arithmetic, not as byComputing against an unsolved metavariable Note: Reconstructed a wrong-count readsThen chain; message is clear but not the day-5 shape.",
       "created": "2026-11-04",
       "updated": "2026-11-29",
       "commits": []
@@ -2832,12 +2832,12 @@
       "labels": [
         "tools",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "docs-tutorials",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc lists f.eq.ifTrue without premise and 'no declaration named'. Needs a reproducing project file. Size S. Evidence: audit 22 Nov: not retested; no commit",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc lists f.eq.ifTrue without premise and 'no declaration named'. Needs a reproducing project file. Size S. Evidence: audit 22 Nov: not retested; no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `doc check.eq.ifTrue examples/accept/function-equations-branches.sw` Saw: error: no declaration or namespace named `check.eq.ifTrue`; doc check lists `check.eq.ifTrue   check n i = Some (Fin.ofNatLt n i h)` with no h: i < n Expected: doc lists the premise and `doc check.eq.ifTrue` finds the equation Note: Both halves reproduce on an existing example's check definition.",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -3803,7 +3803,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1632, 6 Nov 2026. Opus (D2506).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-1632 brace syntax merged; the ticket's case (f Meeting { e | … } not refused) not re-run.\n\nTriage (D3799, 2026-11-29): Repro on the ticket not yet run. Size S. Evidence: probe was inconclusive (E-AMBIGUOUS on the type/constructor name); not run as titled",
+      "body": "From SW-1632, 6 Nov 2026. Opus (D2506).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-1632 brace syntax merged; the ticket's case (f Meeting { e | … } not refused) not re-run.\n\nTriage (D3799, 2026-11-29): Repro on the ticket not yet run. Size S. Evidence: probe was inconclusive (E-AMBIGUOUS on the type/constructor name); not run as titled\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-1661.sw` Saw: [E-PARSE] braces after `Meeting` as an argument need brackets (both `keep Meeting { … }` and `\"x\" |> keep Meeting { … }`) Expected: per ticket: not refused; parser makes it a bracketed argument first Note: Both forms are now refused, so the gap is not visible in this shape.",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -4098,7 +4098,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): stitchwort test on a project returns nothing if one namespace fails; per-run startup cost. Needs a repro. Size M. Evidence: audit 22 Nov: still open",
+      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): stitchwort test on a project returns nothing if one namespace fails; per-run startup cost. Needs a repro. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test (in repro/probes/SW-1695)` Saw: Good.Test: ✓ adds ran; 1 test(s): 1 passed, 0 failed; 1 error: in `Bad.Thing.broken` Expected: per ticket: test returns nothing if any namespace fails Note: The good namespace's test still ran and was reported.",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -4599,7 +4599,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding 4, 5). Two small fixes. Expected: 30 min.\n\nFrom docs/reviews/code-review-core.md (F10): Machine::reset should also clear glue and erasure's active flag (confirmed).\n\nFrom docs/reviews/code-review-elab-tactics.md (F3): the caught-panic case is already live (search.rs:1402); see SW-1820, D2701.\n\nFrom docs/proposals/lsp-failure-policy.md: mostly absorbed by SW-1820 (finding 8) and SW-1979.\n\nAudit note (22 Nov): Overlap (audit 22 Nov): the Machine::reset part is also in SW-1979; do both in one Opus lane. search_worker is at crates/lsp/src/lib.rs:1221.\n\nTriage (D3799, 2026-11-29): Machine::reset leaves glue/erasure; harmless today. Not run. Size M. Evidence: docs/reviews/SW-1808-kept-search-session.md findings 4,5; overlaps SW-1979 (do together)",
+      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding 4, 5). Two small fixes. Expected: 30 min.\n\nFrom docs/reviews/code-review-core.md (F10): Machine::reset should also clear glue and erasure's active flag (confirmed).\n\nFrom docs/reviews/code-review-elab-tactics.md (F3): the caught-panic case is already live (search.rs:1402); see SW-1820, D2701.\n\nFrom docs/proposals/lsp-failure-policy.md: mostly absorbed by SW-1820 (finding 8) and SW-1979.\n\nAudit note (22 Nov): Overlap (audit 22 Nov): the Machine::reset part is also in SW-1979; do both in one Opus lane. search_worker is at crates/lsp/src/lib.rs:1221.\n\nTriage (D3799, 2026-11-29): Machine::reset leaves glue/erasure; harmless today. Not run. Size M. Evidence: docs/reviews/SW-1808-kept-search-session.md findings 4,5; overlaps SW-1979 (do together)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP kept-session/panic hygiene; needs the language server.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5522,7 +5522,7 @@
         "sev:major"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n\nTriage (D3799, 2026-11-29): code.rs's compiler has no depth guard; no deep-input case on the ticket. Size M. Evidence: crates/rt/src/code.rs: only a comment mentions depth",
+      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n\nTriage (D3799, 2026-11-29): code.rs's compiler has no depth guard; no deep-input case on the ticket. Size M. Evidence: crates/rt/src/code.rs: only a comment mentions depth\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs purpose-built deep input for a stack/depth guard.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5700,7 +5700,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 9; F7). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open (low confidence); no commit names it.\n\nTriage (D3799, 2026-11-29): Repro first Size S. Evidence: No commit names it; low confidence",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 9; F7). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open (low confidence); no commit names it.\n\nTriage (D3799, 2026-11-29): Repro first Size S. Evidence: No commit names it; low confidence\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `test repro/probes/SW-1909.sw` Saw: ✓ partial loop runs  ran; 1 test(s): 1 passed, 0 failed Expected: per ticket: a partial-test retry after helpers were admitted misbehaves Note: Low-confidence, no repro shape in the ticket.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5999,7 +5999,7 @@
         "sev:major"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n\nTriage (D3799, 2026-11-29): Deep stuck sum can overflow the stack and kill the language server; needs a deep-input probe Size M. Evidence: omega.rs:822 internal() turned into failure; ring.rs:953 fixed stack cap",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n\nTriage (D3799, 2026-11-29): Deep stuck sum can overflow the stack and kill the language server; needs a deep-input probe Size M. Evidence: omega.rs:822 internal() turned into failure; ring.rs:953 fixed stack cap\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep stuck sum / stack overflow half; deep-input heavy.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -6580,7 +6580,7 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n\nTriage (D3799, 2026-11-29): Panic hygiene: panic between set and reset leaves eta off for good. Panic rule gives major; hypothetical today. Do as one lane with SW-1821 and SW-1901. Size M. Evidence: search.rs per-candidate catch_unwind and unify.rs NO_ETA set/reset still unguarded (audit 22 Nov)",
+      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n\nTriage (D3799, 2026-11-29): Panic hygiene: panic between set and reset leaves eta off for good. Panic rule gives major; hypothetical today. Do as one lane with SW-1821 and SW-1901. Size M. Evidence: search.rs per-candidate catch_unwind and unify.rs NO_ETA set/reset still unguarded (audit 22 Nov)\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `none` Saw: not run Note: LSP panic/session behaviour; needs the language server.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -7821,7 +7821,7 @@
         "sev:major"
       ],
       "epic": "record-eta",
-      "body": "From docs/reviews/record-eta-as-merged.md. Stop at 30 min with no repro. 60 min.\n\nFrom SW-1998: include the put-aside path for ?r.f (blocked_within now postpones it; re-evaluation can reach project's panic if first_order solved ?r with a value of another type).\n\nFrom docs/reviews/SW-2094-unifier-gaps-and-recovery.md: correction — SW-1998's extra exposure is marginal: blocked_within already forced ?r.f before that merge.\n\nAudit note (22 Nov): Audit 22 Nov: still open; value::project at crates/core/src/value.rs:2491 still panics on another type's constructor (see SW-2974).\n\nTriage (D3799, 2026-11-29): Possible panic where project meets another type's constructor; same weakness as SW-2974 (value::project panics, crates/core/src/value.rs:3914). No repro. Size M. Evidence: crates/core/src/value.rs:3914-3930; SW-2974",
+      "body": "From docs/reviews/record-eta-as-merged.md. Stop at 30 min with no repro. 60 min.\n\nFrom SW-1998: include the put-aside path for ?r.f (blocked_within now postpones it; re-evaluation can reach project's panic if first_order solved ?r with a value of another type).\n\nFrom docs/reviews/SW-2094-unifier-gaps-and-recovery.md: correction — SW-1998's extra exposure is marginal: blocked_within already forced ?r.f before that merge.\n\nAudit note (22 Nov): Audit 22 Nov: still open; value::project at crates/core/src/value.rs:2491 still panics on another type's constructor (see SW-2974).\n\nTriage (D3799, 2026-11-29): Possible panic where project meets another type's constructor; same weakness as SW-2974 (value::project panics, crates/core/src/value.rs:3914). No repro. Size M. Evidence: crates/core/src/value.rs:3914-3930; SW-2974\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck instead of panicking Note: Possible panic on a unifier path; no reconstructable input.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -9508,7 +9508,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/SW-2268-same-definition-trees.md. Probe first (~15 min). After SW-2269.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Probe first for the transitivity break Size S. Evidence: No commit names it",
+      "body": "From docs/reviews/SW-2268-same-definition-trees.md. Probe first (~15 min). After SW-2269.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Probe first for the transitivity break Size S. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-2270.sw` Saw: checked repro/probes/SW-2270.sw (f { r = a } x = f { r = b } x by byComputing accepted) Expected: the same-definition argument try in shortcut mode, so the proof field is not silently skipped Note: Probe checks; proof irrelevance may make the triangle genuinely true now.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -10267,7 +10267,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2445. 45 min. Also: SW-2445 made DotCall::settles_type always true; check with an elaborator fuzz run on a fresh seed.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Other hard cx.unify sites; run elab fuzz on fresh seed Size M. Evidence: No commit names it",
+      "body": "From SW-2445. 45 min. Also: SW-2445 made DotCall::settles_type always true; check with an elaborator fuzz run on a fresh seed.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Other hard cx.unify sites; run elab fuzz on fresh seed Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket asks for an elaborator fuzz run on a fresh seed; fuzz batch.",
       "created": "2026-11-08",
       "updated": "2026-11-29",
       "commits": []
@@ -11272,7 +11272,7 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it (low priority).\n\nTriage (D3799, 2026-11-29): Hover vs check differ; case counts vary with time budget Size M. Evidence: no commit; repro named (docs/tutorial/02-specs.sw mixed coupon order) not run",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it (low priority).\n\nTriage (D3799, 2026-11-29): Hover vs check differ; case counts vary with time budget Size M. Evidence: no commit; repro named (docs/tutorial/02-specs.sw mixed coupon order) not run\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Command: `check --counterexamples --verbose docs/tutorial/02-specs.sw` Saw: scanAdds, checkoutCorrect, penceOffTwice, penceOffFair: same case counts and sizes on three runs Note: Check side was stable; hover comparison needs the language server.",
       "created": "2026-11-10",
       "updated": "2026-11-29",
       "commits": []
@@ -11745,12 +11745,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it",
+      "body": "From SW-2703 (10 Nov 2026), docs/proposals/decidable-record.md.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): match on d.does E-MATCH-MOTIVE Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-2708.sw` Saw: [E-MATCH-MOTIVE] generalising this `match`'s scrutinee makes its type ill-formed ... Note 2: type mismatch Expected: generalise d through eta when the match generalises d.holds, so the match works Note: Goal mentions d.sound; matching d.holds reproduces the motive failure.\n\nProbe (SW-2708.sw):\n\n```\n-- SW-2708: a match on d.holds (was d.does) while the goal mentions d.sound.\ntheorem sameSound ∀ [p: Prop] (d: Decidable p) (x y: d.holds = True):\n    d.sound x = d.sound y :=\n  match e: d.holds with\n    | True => ?\n    | False => ?\n```",
       "created": "2026-11-10",
       "updated": "2026-11-29",
       "commits": []
@@ -12427,7 +12427,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Unconfirmed uncharged recursion on let chains Size S. Evidence: No commit names it",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Unconfirmed uncharged recursion on let chains Size S. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Uncharged recursion; would need a purpose-built deep let chain.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -12743,7 +12743,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: omega.rs:950 still calls carry::as_if; no check that the branch ignores the proof was found.\n\nTriage (D3799, 2026-11-29): omega as_if passes Refl without checking the branch ignores it; kernel still checks Size S. Evidence: omega.rs:950 as_if, no ignore-proof check",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: omega.rs:950 still calls carry::as_if; no check that the branch ignores the proof was found.\n\nTriage (D3799, 2026-11-29): omega as_if passes Refl without checking the branch ignores it; kernel still checks Size S. Evidence: omega.rs:950 as_if, no ignore-proof check\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: omega's as_if checks the branch ignores the proof Note: Source-level check; the kernel still checks, so no user-visible input.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -13154,7 +13154,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: SW-4546 (2a82a859a) gave the differential sweep a depth guard (ResourceError::Depth); the reference evaluator outside that sweep looks unchanged; recheck.\n\nBacklog grooming 27 Nov 2026 (unsure): SW-4546 (differential sweep depth guard) and SW-4856 \"Assert a stack guard runs inside an operation\" touched this area since filing; I did not confirm whether the reference evaluator is guarded outside an operation.\n\nTriage (D3799, 2026-11-29): Reference evaluator unguarded outside an operation; recheck at depth 300. Size M. Evidence: SW-4546 (2a82a859a) guarded the differential sweep only; SW-4856 related",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: SW-4546 (2a82a859a) gave the differential sweep a depth guard (ResourceError::Depth); the reference evaluator outside that sweep looks unchanged; recheck.\n\nBacklog grooming 27 Nov 2026 (unsure): SW-4546 (differential sweep depth guard) and SW-4856 \"Assert a stack guard runs inside an operation\" touched this area since filing; I did not confirm whether the reference evaluator is guarded outside an operation.\n\nTriage (D3799, 2026-11-29): Reference evaluator unguarded outside an operation; recheck at depth 300. Size M. Evidence: SW-4546 (2a82a859a) guarded the differential sweep only; SW-4856 related\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Deep value at depth 300; stack-overflow repro.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -13631,7 +13631,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Panic on another type's constructor; stay stuck Size S. Evidence: value::project still panics per ticket",
+      "body": "Triage (D3799, 2026-11-29): Panic on another type's constructor; stay stuck Size S. Evidence: value::project still panics per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: value::project stays stuck on another type's constructor Note: No input; value.rs says only an ill-typed term reaches it.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -13892,7 +13892,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Cache replay of W-DECISION-TEST; written as 'check that', so unverified. Size S. Evidence: no commit; from SW-3031 finding 5",
+      "body": "Triage (D3799, 2026-11-29): Cache replay of W-DECISION-TEST; written as 'check that', so unverified. Size S. Evidence: no commit; from SW-3031 finding 5\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check examples/accept/reading-decision-test.sw` Saw: [W-DECISION-TEST] printed on both the first and the second check Expected: the cache replays W-DECISION-TEST after a load from cache Note: The warning replayed; ticket was written as 'check that'.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -14044,7 +14044,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3107 closed as a duplicate of this card: Same failure as SW-3056: std_library::the_standard_library_passes_its_own_tests in a debug build runs out of stack in Float.ieeeLeTotal / ieeeNotLtLe (its Float.sw:555/562 are those two). Keep SW-3056 and fold in the other two tests (auto_reads_at_most_64_test_facts, builtins::…release_build).\n\nBacklog grooming 27 Nov 2026: Float.ieeeLeTotal and ieeeNotLtLe are now at crates/elab/src/std/Float/Float.sw:651 and :661 (not std/Float/Float.sw:565/572). The W-MATCH-NOT-FOUND warning no longer appears: `check --std --warnings Float/Float.sw` gives \"0 library warning(s)\". Only the debug-build stack overflow is untested here. Also absorbs SW-3107.\n\nTriage (D3799, 2026-11-29): Debug std test stack overflow. Size M. Evidence: Float.ieeeLeTotal now at Float.sw:651; grooming 27 Nov: debug overflow untested; absorbs SW-3107",
+      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3107 closed as a duplicate of this card: Same failure as SW-3056: std_library::the_standard_library_passes_its_own_tests in a debug build runs out of stack in Float.ieeeLeTotal / ieeeNotLtLe (its Float.sw:555/562 are those two). Keep SW-3056 and fold in the other two tests (auto_reads_at_most_64_test_facts, builtins::…release_build).\n\nBacklog grooming 27 Nov 2026: Float.ieeeLeTotal and ieeeNotLtLe are now at crates/elab/src/std/Float/Float.sw:651 and :661 (not std/Float/Float.sw:565/572). The W-MATCH-NOT-FOUND warning no longer appears: `check --std --warnings Float/Float.sw` gives \"0 library warning(s)\". Only the debug-build stack overflow is untested here. Also absorbs SW-3107.\n\nTriage (D3799, 2026-11-29): Debug std test stack overflow. Size M. Evidence: Float.ieeeLeTotal now at Float.sw:651; grooming 27 Nov: debug overflow untested; absorbs SW-3107\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Needs a debug cargo nextest run; no builds allowed.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -14292,7 +14292,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Some == facts read wrongly. Size M. Evidence: sites in 2020 D07, 2021 D12, D03/D05/D19 not run",
+      "body": "Triage (D3799, 2026-11-29): Some == facts read wrongly. Size M. Evidence: sites in 2020 D07, 2021 D12, D03/D05/D19 not run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-3084.sw` Saw: Some ==, (Some a == Some b) = False and a Colour == fact all check with byFacts Expected: per ticket: some == facts read wrongly or not at all Note: Simple reconstructed Some and Colour equality facts read correctly.",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14439,12 +14439,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Wrong equation with STITCHWORT_GLUE=0. Size S. Evidence: guard examples/accept/readings-witness-bound.sw passes glued only; not run",
+      "body": "Triage (D3799, 2026-11-29): Wrong equation with STITCHWORT_GLUE=0. Size S. Evidence: guard examples/accept/readings-witness-bound.sw passes glued only; not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `STITCHWORT_GLUE=0 check examples/accept/readings-witness-bound.sw` Saw: 2 E-TYPE-MISMATCH: expected `x = target`, but this has type `x.name.toList = target.name.toList` Expected: with STITCHWORT_GLUE=0 the Witness-bound fact reads as the Ingredient equation `x = target` Note: Exact guard file named by the ticket; fails only unglued.\n\nProbe (readings-witness-bound.sw):\n\n```\n-- A fact bound by a `Witness` pattern reads as what its test says, with no\n-- annotation: `holds.read` is the equation on the `Ingredient`s, not one on\n-- the `Text` inside them (docs/proposals/bool-as-proposition.md §5.4).\nimport Std (Bool, Eq, Text)\n\ntype Ingredient = { name: Text }\n\ntheorem sameIngredient ∀ (xs: List Ingredient) (target: Ingredient)\n    (found: xs.any (candidate => candidate == target) = True):\n    ∃ (x: Ingredient) => x = target :=\n  let Witness x (Both _ holds) := found\n  Witness x holds.read\n\ntheorem sameIngredientMatch ∀ (xs: List Ingredient) (target: Ingredient)\n    (found: xs.any (candidate => candidate == target) = True):\n    ∃ (x: Ingredient) => x = target :=\n  match found with | Witness x (Both _ holds) => Witness x holds.read\n```",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14891,7 +14891,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Rust incremental ICEs on Overmind. Size M. Evidence: flake.nix incremental setting unverified",
+      "body": "Triage (D3799, 2026-11-29): Rust incremental ICEs on Overmind. Size M. Evidence: flake.nix incremental setting unverified\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Explicitly happens only on Overmind.",
       "created": "2026-11-14",
       "updated": "2026-11-29",
       "commits": []
@@ -15006,12 +15006,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:medium",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): If the statement itself (not only the message) reduces kc.eq1 to 1 = 1 it is useless for rewriting; needs investigation and a case. Size M. Evidence: no commit",
+      "body": "Triage (D3799, 2026-11-29): If the statement itself (not only the message) reduces kc.eq1 to 1 = 1 it is useless for rewriting; needs investigation and a case. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3241.sw` Saw: expected `1 = 2`, but this has type `1 = 1` (for both kc.eq1 and kn.eq1); rewrite kc.eq1 at h still succeeds Expected: the literal arm's equation prints as written, not reduced to `1 = 1` Note: Only the message reduces: rewriting with kc.eq1 works (SW-3241b.sw).\n\nProbe (SW-3241.sw):\n\n```\ndef kc: Char → Nat\n  | 'a' => 1\n  | _ => 0\n\ndef kn: Nat → Nat\n  | 1 => 1\n  | _ => 0\n\ntheorem badChar: kc 'a' = 2 := kc.eq1\n\ntheorem badNum: kn 1 = 2 := kn.eq1\n```",
       "created": "2026-11-14",
       "updated": "2026-11-29",
       "commits": []
@@ -15504,7 +15504,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the SW-3306 review (fix 2). Expected: 1.5 h (Opus).\n\n15 Nov 2026, lane (Opus), 06:45-07:15: branch lane/SW-3330, commit 4e4286c49. `same_heads`' blocked branch (two calls of one definition stuck on an unknown) now runs its nested argument comparison inside `attempt.mark()`, and restores the mark when it fails (`note_lossy` only on success). That covers plain unify and unify_what_agrees, which share the step. Unit test `unify::tests::a_failed_comparison_of_stuck_calls_solves_nothing` (`pick ?b ?k 1` against `pick c 5 2`).\nBehaviour change found: before the fix, plain `unify` returned TRUE for that pair. The kept `?b := c` made the calls stale, and the afresh retry compared their case trees, which agree because `pick` ignores k and n, so the guess `?k := 5` stood. Now the pair waits and fails. Confirmed by running the test with the restore removed. Nothing in the tests below, the review's probes or the day 2/18 proofs changed (the elaborator's calls are probably glued `Value::Call` and go through `same_calls`; not checked).\nTests: new unit test (fails without the fix); elab/elaboration unify|propagat|implicit|settle 46/46; test:example reads,settle,parse,unify 7/7, and solved-from,stuck 7/7; driver hash_stability|reads_chain_cost 11/11. Probes p1-p4 give the same output before and after. Steps (check --no-cache): 2020 day 2 5,052,201 -> 5,051,359; day 18 2,632,737 -> 2,633,870.\n\n\nFrom the SW-3306 review. Behaviour change: pick ?b ?k 1 vs pick c 5 2 now waits/fails instead of succeeding on the unforced guess ?k := 5; orchestrator's call: accept (implementation detail, nothing observed depends on it; rolling check will show). Day 2/18 steps within ~0.05%. Model result: Opus, worked, ~30 min (est. 90). Filed SW-3331.\n\nREVERTED 15 Nov (Overmind rolling check at c6be5e59f): broke 7 AoC proofs (2020 day 1, day 7, 2024 day 24: E-CANNOT-INFER on a lambda's argument, E-NO-READING). The kept partial solutions act as an inference hint for lambda domains. Revert confirmed: the three namespaces check again. Redo only with the hint kept (e.g. re-solve what all alternatives agree on) and those namespaces checked first.\n\nAudit note (22 Nov): Audit 22 Nov: merge 64d706ab7 was reverted by 36ee57edc; the problem it addressed is still open.\n\nTriage (D3799, 2026-11-29): Redo with the lambda-domain hint kept; check 3 AoC namespaces Size M. Evidence: Merge reverted (36ee57edc); branch lane/SW-3330 4e4286c49 kept",
+      "body": "From the SW-3306 review (fix 2). Expected: 1.5 h (Opus).\n\n15 Nov 2026, lane (Opus), 06:45-07:15: branch lane/SW-3330, commit 4e4286c49. `same_heads`' blocked branch (two calls of one definition stuck on an unknown) now runs its nested argument comparison inside `attempt.mark()`, and restores the mark when it fails (`note_lossy` only on success). That covers plain unify and unify_what_agrees, which share the step. Unit test `unify::tests::a_failed_comparison_of_stuck_calls_solves_nothing` (`pick ?b ?k 1` against `pick c 5 2`).\nBehaviour change found: before the fix, plain `unify` returned TRUE for that pair. The kept `?b := c` made the calls stale, and the afresh retry compared their case trees, which agree because `pick` ignores k and n, so the guess `?k := 5` stood. Now the pair waits and fails. Confirmed by running the test with the restore removed. Nothing in the tests below, the review's probes or the day 2/18 proofs changed (the elaborator's calls are probably glued `Value::Call` and go through `same_calls`; not checked).\nTests: new unit test (fails without the fix); elab/elaboration unify|propagat|implicit|settle 46/46; test:example reads,settle,parse,unify 7/7, and solved-from,stuck 7/7; driver hash_stability|reads_chain_cost 11/11. Probes p1-p4 give the same output before and after. Steps (check --no-cache): 2020 day 2 5,052,201 -> 5,051,359; day 18 2,632,737 -> 2,633,870.\n\n\nFrom the SW-3306 review. Behaviour change: pick ?b ?k 1 vs pick c 5 2 now waits/fails instead of succeeding on the unforced guess ?k := 5; orchestrator's call: accept (implementation detail, nothing observed depends on it; rolling check will show). Day 2/18 steps within ~0.05%. Model result: Opus, worked, ~30 min (est. 90). Filed SW-3331.\n\nREVERTED 15 Nov (Overmind rolling check at c6be5e59f): broke 7 AoC proofs (2020 day 1, day 7, 2024 day 24: E-CANNOT-INFER on a lambda's argument, E-NO-READING). The kept partial solutions act as an inference hint for lambda domains. Revert confirmed: the three namespaces check again. Redo only with the hint kept (e.g. re-solve what all alternatives agree on) and those namespaces checked first.\n\nAudit note (22 Nov): Audit 22 Nov: merge 64d706ab7 was reverted by 36ee57edc; the problem it addressed is still open.\n\nTriage (D3799, 2026-11-29): Redo with the lambda-domain hint kept; check 3 AoC namespaces Size M. Evidence: Merge reverted (36ee57edc); branch lane/SW-3330 4e4286c49 kept\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: redo the unifier fix while keeping the lambda-domain hint; check 3 AoC namespaces Note: Unifier unit-test level (pick ?b ?k 1 vs pick c 5 2); branch lane only.",
       "created": "2026-11-15",
       "updated": "2026-11-29",
       "commits": [
@@ -16059,7 +16059,7 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Counterexample first-difference qualification differs from goals. Size S. Evidence: no commit",
+      "body": "Triage (D3799, 2026-11-29): Counterexample first-difference qualification differs from goals. Size S. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --counterexamples repro/probes/SW-3407.sw` Saw: first difference at .shade: 0 vs 1 Expected: the first-difference line qualifies clashing constructors like goals do Note: No constructor clash in this counterexample to qualify.",
       "created": "2026-11-15",
       "updated": "2026-11-29",
       "commits": []
@@ -16475,7 +16475,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): Match on token rewrites every hypothesis; re-derive repros Size M. Evidence: toy files deleted SW-4607, D3672 experiment built SW-3758",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): Match on token rewrites every hypothesis; re-derive repros Size M. Evidence: toy files deleted SW-4607, D3672 experiment built SW-3758\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-3466.sw` Saw: theorem commaArm: kind ',' = 1 := kind.eq1 checked Expected: per ticket: a literal-character match opens only via its .eqN lemma Note: Toy repro was deleted (SW-4607); the literal arm works through eq1.",
       "created": "2026-11-15",
       "updated": "2026-11-29",
       "commits": []
@@ -17210,12 +17210,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): goal --at cannot answer in std files Size S. Evidence: found by SW-3586",
+      "body": "Triage (D3799, 2026-11-29): goal --at cannot answer in std files Size S. Evidence: found by SW-3586\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `goal --at crates/elab/src/std/core/Decidable.sw:29` Saw: no goal at crates/elab/src/std/core/Decidable.sw:29:1: nothing was checked there Expected: the goal at that point of a std file Note: Same for line 126; a single std file, not the whole library.",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17576,7 +17576,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Other byComputing tries may set failed_mentioned and change blame Size S. Evidence: SW-3629 fixed one place",
+      "body": "Triage (D3799, 2026-11-29): Other byComputing tries may set failed_mentioned and change blame Size S. Evidence: SW-3629 fixed one place\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: quiet byComputing tries everywhere, so failed_mentioned and blame are unchanged Note: No known site; an error-blame-only difference with no input to write.",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17756,12 +17756,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): prop_unknown misses pruned metas Size M. Evidence: No commit named it",
+      "body": "Triage (D3799, 2026-11-29): prop_unknown misses pruned metas Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check repro/probes/SW-3673.sw` Saw: [E-TYPE-MISMATCH] expected `(_, _q)`, but this has type `p ∧ q` Expected: accepted: the nested lambda's Prop unknown stays Prop, not Pair Note: Exact program from the SW-3566 review's finding 2.\n\nProbe (SW-3673.sw):\n\n```\ndef applyP [p q: Prop] (f: p → q) (x: p): q := f x\n\ntheorem inner (p q: Prop) (h: p ∧ q): q := applyP (x => applyP ((_, b) => b) x) h\n```",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17978,7 +17978,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): match refines goal if in one place not another definition Size M. Evidence: toy repro deleted SW-4607; SW-3754 proposal",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): match refines goal if in one place not another definition Size M. Evidence: toy repro deleted SW-4607; SW-3754 proposal\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: a match refines the goal's if in every definition, including the other half Note: Toy repro deleted (SW-4607); could not re-derive in budget.",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -18422,12 +18422,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Summary counts silenced dependents after E-DUPLICATE. Size S. Evidence: no commit",
+      "body": "Triage (D3799, 2026-11-29): Summary counts silenced dependents after E-DUPLICATE. Size S. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-3784.sw` Saw: E-DUPLICATE is about `a`, but the summary says `1 error: in `b`` Expected: the summary counts only reported errors: in `a` Note: The dependent b was silenced but counted.\n\nProbe (SW-3784.sw):\n\n```\ndef a: Nat := 1\ndef a: Nat := 2\n\ndef b: Nat := a + notThere\n```",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -18944,7 +18944,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Reference plain mode memory exhaustion on big literals. Size M. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): Reference plain mode memory exhaustion on big literals. Size M. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Gigabyte memory exhaustion on large literals; skipped as heavy.",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -19619,12 +19619,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "parser-proofs",
-      "body": "Triage (D3799, 2026-11-29): Block as body of forall/exists prints text that doesn't read back (Rust fmt refuses); needs a concrete input; D3677 bug exception applies. Size S. Evidence: no repro run; probe attempts at block bodies of forall failed on invalid syntax",
+      "body": "Triage (D3799, 2026-11-29): Block as body of forall/exists prints text that doesn't read back (Rust fmt refuses); needs a concrete input; D3677 bug exception applies. Size S. Evidence: no repro run; probe attempts at block bodies of forall failed on invalid syntax\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `fmt --check repro/probes/SW-3981.sw` Saw: error: formatter bug ... doesn't parse: expected `;` after the value of `let` ... file left unchanged Expected: the formatter's output reads back; no formatter bug Note: A block as the body of forall triggers it.\n\nProbe (SW-3981.sw):\n\n```\ndef P: Prop := ∀ (n: Nat) =>\n  let m := n + 1\n  m > n\n```",
       "created": "2026-11-18",
       "updated": "2026-11-29",
       "commits": []
@@ -19990,7 +19990,7 @@
         "sev:major"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Check ran 3+ minutes on a wrong-arity hypothesis call; needs input. Size M. Evidence: no commit; labelled bug",
+      "body": "Triage (D3799, 2026-11-29): Check ran 3+ minutes on a wrong-arity hypothesis call; needs input. Size M. Evidence: no commit; labelled bug\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `none` Saw: not run Note: Ticket reports a 3+ minute unfold; skipped as a hang/minutes repro.",
       "created": "2026-11-18",
       "updated": "2026-11-29",
       "commits": []
@@ -20539,7 +20539,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Est. 15 min.\n\nBacklog grooming 27 Nov 2026 (unsure): Two probes (a doc-commented def and a `--|`-commented theorem, with `uses --unused --dead`) report the declaration's own line, not one off. The card's allAppendLeft case may need its original shape (multi-line header, attributes).\n\nTriage (D3799, 2026-11-29): --unused --dead line off by one. Size S. Evidence: none",
+      "body": "Est. 15 min.\n\nBacklog grooming 27 Nov 2026 (unsure): Two probes (a doc-commented def and a `--|`-commented theorem, with `uses --unused --dead`) report the declaration's own line, not one off. The card's allAppendLeft case may need its original shape (multi-line header, attributes).\n\nTriage (D3799, 2026-11-29): --unused --dead line off by one. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `uses --unused --dead A.Things (in repro/probes/SW-4207)` Saw: A.Things.allAppendLeft  SW-4207/src/A/Things.sw:4 (def is on line 4) Expected: the declaration's own line, not one off Note: Multi-line header plus attribute still reports the declaration line.",
       "created": "2026-11-19",
       "updated": "2026-11-29",
       "commits": []
@@ -20803,12 +20803,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Overlapped arm with lifted match body gets no f.eq2 Size M. Evidence: repro g5 in same review not run",
+      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Overlapped arm with lifted match body gets no f.eq2 Size M. Evidence: repro g5 in same review not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4299.sw` Saw: [E-NO-EQUATION] `g5.eq2` isn't generated ... the kernel refused the generated proof (E-REFL) Expected: g5.eq2 exists for the overlapped arm, so g5.induct exists Note: g5 itself checks; using g5.eq2 reproduces the missing equation.\n\nProbe (SW-4299.sw):\n\n```\n-- Does g5 (SW-4299) have its equation lemmas? The overlapped second arm's\n-- body is a non-tail lifted match.\ndef g5 (xs: List Nat): Nat := match xs with\n  | [a, b, ..r] if a > b => g5 r\n  | [a, ..r] => 1 + (match a with | 0 => 0 | Succ k => g5 r)\n  | [] => 0\n\ntheorem g5Second (a: Nat) (r: List Nat):\n    g5 [a, ..r] = 1 + (match a with | 0 => 0 | Succ k => g5 r) :=\n  g5.eq2 a r\n```",
       "created": "2026-11-19",
       "updated": "2026-11-29",
       "commits": []
@@ -21489,12 +21489,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Parse error for bare proof word argument should suggest brackets Size S. Evidence: SW-4489 finding 11",
+      "body": "Triage (D3799, 2026-11-29): Parse error for bare proof word argument should suggest brackets Size S. Evidence: SW-4489 finding 11\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `check repro/probes/SW-4490.sw` Saw: E-PARSE expected end of declaration, found `byFacts` (no bracket hint); E-CASES `cases` found nothing to split on for h: a ∨ b, goal c Expected: the parse error suggests brackets; cases splits the ∨ hypothesis Note: Both halves of the ticket reproduce.\n\nProbe (SW-4490.sw):\n\n```\ndef first (a b: Nat): Nat := a\n\ndef probe: Nat := first byFacts 1\n\ntheorem splitIt ∀ (a b c: Prop) (h: a ∨ b): c := cases\n```",
       "created": "2026-11-21",
       "updated": "2026-11-29",
       "commits": []
@@ -21811,7 +21811,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): expand-walk output does not check Size M. Evidence: SW-4512 nest_implicits",
+      "body": "Triage (D3799, 2026-11-29): expand-walk output does not check Size M. Evidence: SW-4512 nest_implicits\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check --expand-walk --stdout examples/accept/walk-nested-bind.sw` Saw: expanded output checks (checked /private/tmp/opencode/walkexp.sw) Expected: per ticket: givesListItemsFrom's expand-walk output fails to check Note: A nested-bind example expands to checking source; not the givesListItemsFrom shape.",
       "created": "2026-11-21",
       "updated": "2026-11-29",
       "commits": []
@@ -22221,7 +22221,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Evaluation leaves over-applied folded call; update Known gaps Size M. Evidence: core.md:417 G12 row names SW-4651 with no known reachable case (theorems sealed SW-4665)",
+      "body": "Triage (D3799, 2026-11-29): Evaluation leaves over-applied folded call; update Known gaps Size M. Evidence: core.md:417 G12 row names SW-4651 with no known reachable case (theorems sealed SW-4665)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: evaluation unfolds an over-applied folded call under case/J/projection/lift Note: core.md G12 says no known reachable case; theorem calls are sealed.",
       "created": "2026-11-22",
       "updated": "2026-11-29",
       "commits": []
@@ -22469,7 +22469,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Audit display choices Size M. Evidence: No commit named it",
+      "body": "Triage (D3799, 2026-11-29): Audit display choices Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Command: `none` Saw: not run Expected: display choices do not show a shadowed name for a copied proof variable Note: Display audit with no concrete input; could not construct a case.",
       "created": "2026-11-23",
       "updated": "2026-11-29",
       "commits": []
@@ -26491,7 +26491,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.\n\nTriage (D3799, 2026-11-29): Reproduce first, as the ticket says. Size M. Evidence: repro only in git history (docs/proposals/streams/src/Probe/Walk.sw)",
+      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.\n\nTriage (D3799, 2026-11-29): Reproduce first, as the ticket says. Size M. Evidence: repro only in git history (docs/proposals/streams/src/Probe/Walk.sw)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `check repro/probes/SW-4990.sw` Saw: inline proof fields in Stream.cons/Stream.tail with lambda at/walk fields check Expected: per ticket: rewrite inside the proof field finds nothing (E-REWRITE-NOTHING) Note: Built from the Walk.sw history and inlined the proof field; it checks.",
       "created": "2026-11-28",
       "updated": "2026-11-29",
       "commits": []
@@ -27541,12 +27541,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Self-hosted fmt layout. Size S. Evidence: not run (SoundParts in Doc/Joins.sw)",
+      "body": "Triage (D3799, 2026-11-29): Self-hosted fmt layout. Size S. Evidence: not run (SoundParts in Doc/Joins.sw)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `fmt --check repro/probes/SW-5053.sw` Saw: fmt --check lists the file; fmt output breaks the type header inside `(waiting: List / Text)` Expected: a long type header breaks between parameters, as a def header does, not mid-type Note: Type header wraps inside a parameter's type.\n\nProbe (SW-5053.sw):\n\n```\nimport Std (Option, Text)\n\ntype SoundParts (follows: Text → Text → Prop) (out: List Text) (owed: Option Nat) (atStart: Bool) (waiting: List Text): Prop = {\n  pairs: Nat,\n  owedOk: Bool,\n  freshOk: Bool,\n  waits: Bool\n}\n```",
       "created": "2026-11-28",
       "updated": "2026-11-29",
       "commits": []
@@ -28300,7 +28300,7 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "SW-5095 grooming (editor-docs lane) finding, 29 Nov 2026: a copy of target/release/stitchwort in the scratchpad, run as doc on a probe file, failed with E-INTERNAL std/Stream/Stream.sw doesn't check. The binary may have been copied while a rebuild was under way (rebuilt 13:43), so reproduce with a fresh build first. An internal error is at least major.",
+      "body": "SW-5095 grooming (editor-docs lane) finding, 29 Nov 2026: a copy of target/release/stitchwort in the scratchpad, run as doc on a probe file, failed with E-INTERNAL std/Stream/Stream.sw doesn't check. The binary may have been copied while a rebuild was under way (rebuilt 13:43), so reproduce with a fresh build first. An internal error is at least major.\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `doc List.map repro/probes/SW-5053.sw` Saw: doc answers normally (Std.List.map ... std/List/Toolkit.sw:31) Expected: per ticket: E-INTERNAL 'std/Stream/Stream.sw doesn't check' Note: Fresh binary and a probe inside the checkout; the ticket's copied-binary condition is absent.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
