@@ -1,5 +1,5 @@
 {
-  "next": 5113,
+  "next": 5114,
   "tickets": [
     {
       "id": 47,
@@ -28585,6 +28585,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-3859 (29 Nov 2026): the fix kept Session::new's convention (panic with the rendered error; the CLI's panic hook prints messages starting [E-STD-BROKEN]/[E-DUPLICATE] as ordinary errors, main.rs is_rendered_library_error). A typed Result from Session::for_stack touches ~25 call sites. Also list E-STD-BROKEN in the docs where codes are described.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5113,
+      "title": "Add task load:wait (block until the 5-minute load is under 15, printing it each minute) and use it in the lane brief template: three lanes today built at load 17-28 rather than wait",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "Agent feedback 29 Nov 2026 (SW-3859, SW-3240, SW-3356 all built over the threshold; one used a stray &). Lanes rule: hold builds while the 5-minute load is above 15. A one-line task removes the temptation; briefs say 'run task load:wait before your first build'.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
