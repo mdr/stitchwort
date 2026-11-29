@@ -316,6 +316,41 @@ pub(crate) fn mentions_draft(cx: &Ctx, term: &Term) -> bool {
             .any(|(t, _)| matches!(t, Term::Meta(m) if drafts.iter().any(|d| d.meta == *m)))
 }
 
+/// How a message shows the call of a `match`'s helper not lifted yet. Its
+/// lifted name (`f.%match1`) is never shown (§2.5) and isn't numbered until
+/// the body is done, so it reads as the `match`, as a lifted one's name is
+/// reworded ([`Elaborator::explain_lifted`]). Before that rewording runs,
+/// only such a call prints this text, which [`draft_note`] relies on.
+pub(crate) const DRAFT_SHOWN: &str = "(match …)";
+
+/// Whether unknown `m` stands for a `match` of the body not lifted yet (not
+/// a local definition's, which prints by its name).
+pub(crate) fn is_match_draft(e: &Elaborator, m: usize) -> bool {
+    e.attempt
+        .drafts
+        .try_borrow()
+        .is_ok_and(|drafts| drafts.iter().any(|d| d.meta == m && d.local.is_none()))
+}
+
+/// `d`, the error a declaration's body is reported with, with a note if it
+/// shows a `match` of the same body ([`DRAFT_SHOWN`]): nothing in the body
+/// computes through one until the body is done and the `match` is lifted,
+/// but a local definition is admitted early when the body fails, and
+/// computes in the next attempt (`Elaborator::preadmit`).
+pub(crate) fn draft_note(d: Diagnostic) -> Diagnostic {
+    let shows = d.message.contains(DRAFT_SHOWN)
+        || d.labels.iter().any(|l| l.message.contains(DRAFT_SHOWN))
+        || d.notes.iter().any(|n| n.contains(DRAFT_SHOWN));
+    if !shows {
+        return d;
+    }
+    d.with_note(
+        "`(match …)` is a `match` in this declaration's body, which a proof in the same body \
+         can't compute with yet; name it with a local `def`, as in \
+         `def f (n: Nat): Nat := match n with …`, and use `f`",
+    )
+}
+
 /// The draft whose body `span` is in, if any: the smallest whose source (a
 /// local definition's whole text, a `match`'s) holds it. Only strictly
 /// inside: a comparison spanning the whole `match` may be its call's, in
