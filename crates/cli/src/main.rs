@@ -1294,8 +1294,20 @@ fn exit_quietly_on_broken_pipe() {
         if message.starts_with("failed printing to std") && message.contains("Broken pipe") {
             std::process::exit(141);
         }
+        // A broken library is reported as the error it is
+        // (`internal_error_on_panic`), not as a panic.
+        if is_rendered_library_error(message) {
+            return;
+        }
         previous(info);
     }));
+}
+
+/// Whether a panic's message is a rendered library error: the report of a
+/// session that failed to start because the standard library's source has
+/// a fault, which begins with its code, as a rendered diagnostic does.
+fn is_rendered_library_error(message: &str) -> bool {
+    message.starts_with("[E-STD-BROKEN] Error:") || message.starts_with("[E-DUPLICATE] Error:")
 }
 
 /// Runs a command, and if it panics (on this thread, or on a worker thread
@@ -1311,6 +1323,16 @@ fn internal_error_on_panic(run: impl FnOnce() -> ExitCode) -> ExitCode {
     let message = (payload.downcast_ref::<String>().map(String::as_str))
         .or_else(|| payload.downcast_ref::<&str>().copied())
         .unwrap_or("(a panic with no message)");
+    // A session that can't start because the library's own source is wrong
+    // panics with the error, already rendered (`Session::start`): print it
+    // as any check error, exit 1.
+    if is_rendered_library_error(message) {
+        eprint!("{message}");
+        if !message.ends_with('\n') {
+            eprintln!();
+        }
+        return ExitCode::FAILURE;
+    }
     let message = match stitchwort_driver::project::namespace_being_checked() {
         Some(namespace) => {
             format!("the checker panicked while checking namespace `{namespace}`: {message}")

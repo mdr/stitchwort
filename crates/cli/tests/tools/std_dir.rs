@@ -389,3 +389,107 @@ fn the_language_server_uses_the_name_index_cache_of_its_workspace() {
     assert_eq!(indexes_in(&cache), 1, "the server wrote the index");
     let _ = std::fs::remove_dir_all(&scratch);
 }
+
+/// A fault in the library's own source (SW-3859, SW-2074, SW-3261, SW-5104)
+/// is an ordinary error with a code that points at the library file, for
+/// whoever edits the library: never a panic or `E-INTERNAL`. Each case adds
+/// `append` to the library file `file` of a copy, then checks `target`
+/// (`--std FILE`, or the program `ok.sw`) against the copy.
+#[test]
+fn a_fault_in_the_std_source_is_an_ordinary_error() {
+    let cases: [(&str, &[(&str, &str)], &[&str], &[&str]); 4] = [
+        (
+            // The same theorem twice.
+            "duplicate",
+            &[(
+                "List/Index.sw",
+                "\ntheorem List.getOrExample: List.getOr [7, 8] 1 0 = 8 := byComputing\n",
+            )],
+            &["--std", "List/Index.sw"],
+            &["E-DUPLICATE", "std/List/Index.sw", "declared twice"],
+        ),
+        (
+            // A false theorem in the core.
+            "core",
+            &[(
+                "core/Division.sw",
+                "\ntheorem Nat.brokenCore: Nat.add 1 1 = 3 := byComputing\n",
+            )],
+            &["ok.sw"],
+            &["E-STD-BROKEN", "std/core/Division.sw:", "E-REFL"],
+        ),
+        (
+            // A header naming something that doesn't exist.
+            "header",
+            &[(
+                "List/Index.sw",
+                "\ntheorem List.badHeader ∀ (xs: List a): List.noSuchThing xs = xs := byComputing\n",
+            )],
+            &["--std", "List/Index.sw"],
+            &["E-STD-BROKEN", "std/List/Index.sw:", "E-UNKNOWN-NAME"],
+        ),
+        (
+            // Two files that use each other.
+            "cycle",
+            &[
+                (
+                    "List/Filter.sw",
+                    "\ntheorem List.cycA (a b c d: Nat): (a + b) + (c + d) = (a + c) + (b + d) := Nat.addSwap a b c d\n",
+                ),
+                (
+                    "List/SortLemmas.sw",
+                    "\ntheorem List.cycB (v: a) (xs: List a) (h: List.Distinct xs): List.count xs (== v) = Bool.toNat (List.contains xs v) := List.countEqDistinct v xs h\n",
+                ),
+            ],
+            &["--std", "List/Filter.sw"],
+            &[
+                "E-NAMESPACE-CYCLE",
+                "std/List/Filter.sw",
+                "std/List/SortLemmas.sw",
+            ],
+        ),
+    ];
+    for (name, appends, target, expected) in cases {
+        let scratch = scratch_dir(&format!("broken-std-{name}"));
+        let std = scratch.join("std");
+        copy_tree(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+            &std,
+        );
+        for (file, text) in appends {
+            use std::io::Write;
+            std::fs::OpenOptions::new()
+                .append(true)
+                .open(std.join(file))
+                .unwrap()
+                .write_all(text.as_bytes())
+                .unwrap();
+        }
+        std::fs::write(scratch.join("ok.sw"), "theorem t: 1 = 1 := byComputing\n").unwrap();
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args([
+                "--std-dir",
+                &std.display().to_string(),
+                "check",
+                "--no-cache",
+            ])
+            .args(target)
+            .env("STITCHWORT_JOBS", "2")
+            .current_dir(&scratch)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{name}: {stderr}");
+        for want in expected {
+            assert!(stderr.contains(want), "{name}: want {want}:\n{stderr}");
+        }
+        for unwanted in ["panicked", "E-INTERNAL", "internal error"] {
+            assert!(
+                !stderr.contains(unwanted),
+                "{name}: found {unwanted}:\n{stderr}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+}

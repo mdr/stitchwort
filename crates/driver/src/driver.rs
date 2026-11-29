@@ -1015,9 +1015,20 @@ impl Session {
                 LibraryIndex::build(stitchwort_elab::prelude(), files, stack).map(Arc::new)
             }
         }
-        .map_err(|e| format!("internal error: the standard library: {e}"))?;
+        .map_err(|e| {
+            // The index's errors that carry a code already (a duplicate
+            // name) are rendered as diagnostics are.
+            if e.starts_with("[E-") {
+                e
+            } else {
+                format!("[E-STD-BROKEN] Error: the standard library: {e}")
+            }
+        })?;
+        // A fault in the library's own source is an ordinary error for the
+        // library's author, naming the file and line in its diagnostics.
         let report = |sources: &SourceMap, what: &str, diagnostics: &[Diagnostic]| {
-            let mut report = format!("internal error: {what}:\n");
+            let mut report =
+                format!("[E-STD-BROKEN] Error: {what}: fix it in the standard library's source\n");
             for d in diagnostics {
                 report.push_str(&crate::render::render(sources, d, false));
             }
@@ -1063,8 +1074,13 @@ impl Session {
         let module = if prelude == index.files[0].text {
             index.files[0].module()
         } else {
-            parsed = parse_module_within(file, prelude, stack)
-                .map_err(|ds| report(&session.sources, "the prelude doesn't parse", &ds))?;
+            parsed = parse_module_within(file, prelude, stack).map_err(|ds| {
+                report(
+                    &session.sources,
+                    "the standard library's core (std/core) doesn't parse",
+                    &ds,
+                )
+            })?;
             &parsed
         };
         let capture = core.as_ref().map(|_| session.elab.core_capture());
@@ -1102,13 +1118,18 @@ impl Session {
         } else if diagnostics.iter().any(|d| d.code == "W-DOC-LINK") {
             return Err(report(
                 &session.sources,
-                "the prelude has a broken doc link",
+                "the standard library's core (std/core) has a broken doc link",
                 &diagnostics,
             )
             .into());
         }
         if let Err(diagnostics) = session.finish_load(0, diagnostics) {
-            return Err(report(&session.sources, "the prelude doesn't check", &diagnostics).into());
+            return Err(report(
+                &session.sources,
+                "the standard library's core (std/core) doesn't check",
+                &diagnostics,
+            )
+            .into());
         }
         session
             .finish_start(prelude, &library, index, eager, std_cache)

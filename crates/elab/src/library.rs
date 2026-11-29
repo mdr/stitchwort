@@ -227,9 +227,31 @@ impl LibraryIndex {
             let names = file_names(&scratch, &parsed[f])?;
             for name in &names {
                 if let Some(&first) = owner.get(&name.key) {
-                    return Err(format!(
-                        "`{}` is declared twice: in `{}` and in `{}`",
-                        name.key, parsed[first].path, parsed[f].path
+                    // This file's names aren't stored yet.
+                    let first_names = if first == f {
+                        &names
+                    } else {
+                        &parsed[first].names
+                    };
+                    let first_span = first_names.iter().find(|n| n.key == name.key);
+                    let place = |file: usize, span: Option<Span>| {
+                        let file = &parsed[file];
+                        let line =
+                            span.map(|s| file.text[..s.start as usize].matches('\n').count() + 1);
+                        match line {
+                            Some(line) => format!("`std/{}` line {line}", file.path),
+                            None => format!("`std/{}`", file.path),
+                        }
+                    };
+                    return Err(coded_error(
+                        "E-DUPLICATE",
+                        &format!(
+                            "`{}` is declared twice in the standard library: at {} and at {}: \
+                             remove or rename one",
+                            name.key,
+                            place(first, first_span.map(|n| n.span)),
+                            place(f, Some(name.span)),
+                        ),
                     ));
                 }
                 owner.insert(name.key.clone(), f);
@@ -1294,7 +1316,7 @@ impl Elaborator {
         let index = lib.index.clone();
         let order = index
             .load_order(needs, &|f| lib.state[f] == LoadState::Loaded)
-            .map_err(|cycle| vec![internal(index.cycle_message(&cycle))])?;
+            .map_err(|cycle| vec![file_cycle(index.cycle_message(&cycle))])?;
         for f in order {
             // Between files, so that a host that stops (the server closing)
             // isn't kept waiting for the rest of a cold library; the file
@@ -1323,7 +1345,7 @@ impl Elaborator {
             .filter(|&&f| lib.state[f] != LoadState::Loaded)
             .map(|&f| {
                 if lib.state[f] == LoadState::Loading {
-                    internal(lib.index.cycle_message(&[by, f]))
+                    file_cycle(lib.index.cycle_message(&[by, f]))
                 } else {
                     internal(format!(
                         "the library file `std/{}` uses `std/{}`, which isn't loaded",
@@ -1489,7 +1511,7 @@ impl Elaborator {
             LoadState::Loaded => return Ok(()),
             LoadState::Loading => {
                 let by = lib.stack.last().copied().unwrap_or(f);
-                return Err(vec![internal(index.cycle_message(&[by, f]))]);
+                return Err(vec![file_cycle(index.cycle_message(&[by, f]))]);
             }
             LoadState::NotLoaded => {}
         }
@@ -1618,7 +1640,9 @@ impl Elaborator {
             if diagnostics.iter().any(crate::undo::fatal) || !file.parse_errors.is_empty() {
                 return Err(diagnostics);
             }
-            let mut all = vec![internal(format!("the library file `{name}` doesn't check"))];
+            let mut all = vec![broken(format!(
+                "the library file `{name}` doesn't check: fix it in the standard library's source"
+            ))];
             all.extend(diagnostics);
             return Err(all);
         }
@@ -1731,7 +1755,7 @@ impl Elaborator {
         let path = format!("std/{}", lib.index.files[file].path);
         if lib.state[file] == LoadState::Loading {
             let by = lib.stack.last().copied().unwrap_or(file);
-            return internal(lib.index.cycle_message(&[by, file]))
+            return file_cycle(lib.index.cycle_message(&[by, file]))
                 .with_label(name.span, format!("`{}` is in `{path}`", name.text));
         }
         internal(format!(
@@ -1741,6 +1765,29 @@ impl Elaborator {
         .with_label(name.span, "used here")
         .with_note("the loader's reference analysis missed this use: a bug in the compiler")
     }
+}
+
+/// An error of the library's index, as a rendered line the way the CLI
+/// prints a diagnostic: the index is built before there is a source map to
+/// render one against.
+pub fn coded_error(code: &str, message: &str) -> String {
+    format!("[{code}] Error: {message}")
+}
+
+/// Two library files that need each other, which no load order satisfies: a
+/// fault in the library's source, as a cycle between a project's namespaces
+/// is in the project's.
+fn file_cycle(message: String) -> Diagnostic {
+    Diagnostic::error("E-NAMESPACE-CYCLE", message)
+        .with_note("move what both need into one library file, or into a third that both use")
+}
+
+/// A library file that doesn't check: an ordinary error in the library's
+/// source, which its author fixes there; the diagnostics that follow say
+/// where.
+fn broken(message: String) -> Diagnostic {
+    Diagnostic::error("E-STD-BROKEN", message)
+        .with_note("this is a fault in the standard library's source, not in your program")
 }
 
 /// An internal error: the library is malformed, or the loader has a bug.

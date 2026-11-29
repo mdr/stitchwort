@@ -478,7 +478,7 @@ fn the_standard_library_passes_its_own_tests() {
 // ----------------------------------------------------------------- the cycles
 
 #[test]
-fn a_cycle_between_files_is_an_internal_error_naming_both() {
+fn a_cycle_between_files_is_an_error_naming_both() {
     let files = [
         ("A.sw", "def Nat.cycA (n: Nat): Nat := Nat.cycB n\n"),
         ("B.sw", "def Nat.cycB (n: Nat): Nat := Nat.cycA n\n"),
@@ -487,7 +487,7 @@ fn a_cycle_between_files_is_an_internal_error_naming_both() {
     let errors = session
         .load("t.sw", "import Std (Nat)\ndef x : Nat := Nat.cycA 1\n")
         .unwrap_err();
-    assert_eq!(codes(&errors), ["E-INTERNAL"]);
+    assert_eq!(codes(&errors), ["E-NAMESPACE-CYCLE"]);
     let text = messages(&errors);
     assert!(
         text.contains("std/A.sw") && text.contains("std/B.sw"),
@@ -505,7 +505,7 @@ fn a_cycle_between_files_is_an_internal_error_naming_both() {
 }
 
 #[test]
-fn a_cycle_through_dot_notation_is_an_internal_error_naming_both() {
+fn a_cycle_through_dot_notation_is_an_error_naming_both() {
     // `A.sw` reaches `B.sw` only through `.dotB`, whose target depends on
     // the receiver's type; `B.sw` names `A.sw` outright.
     let files = [
@@ -519,7 +519,7 @@ fn a_cycle_through_dot_notation_is_an_internal_error_naming_both() {
     let errors = session
         .load("t.sw", "import Std (List)\ndef x : Nat := List.dotA Nil\n")
         .unwrap_err();
-    assert!(codes(&errors).iter().all(|c| *c == "E-INTERNAL"));
+    assert!(codes(&errors).iter().all(|c| *c == "E-NAMESPACE-CYCLE"));
     let text = messages(&errors);
     assert!(
         text.contains("std/A.sw") && text.contains("std/B.sw"),
@@ -811,13 +811,13 @@ fn a_longer_cycle_names_each_file() {
 }
 
 #[test]
-fn a_library_file_that_doesnt_check_is_reported_as_internal() {
+fn a_library_file_that_doesnt_check_is_reported_as_a_broken_library() {
     let files = [("A.sw", "def Nat.bad (n: Nat): Nat := True\n")];
     let mut session = Session::with_library_files(&files, false, false).unwrap();
     let errors = session
         .load("t.sw", "import Std (Nat)\ndef x : Nat := Nat.bad 1\n")
         .unwrap_err();
-    assert_eq!(errors[0].code, "E-INTERNAL");
+    assert_eq!(errors[0].code, "E-STD-BROKEN");
     assert!(errors[0].message.contains("std/A.sw"));
     assert!(errors.len() > 1);
 }
