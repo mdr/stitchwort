@@ -13976,9 +13976,9 @@
     {
       "id": 3048,
       "title": "[Sonnet] Three debug-only failures in crates/elab/src/queue.rs unit tests: an_undone_attempt_restores_the_placeholder_syntax, …_unfilled_placeholders, …_waiting_literals hit the debug assertion 'an item waits again only on an unknown head' (queue.rs ~1398); pre-existing (SW-3045 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-3048",
       "labels": [
         "kind:bug",
         "impact:low",
