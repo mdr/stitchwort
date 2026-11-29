@@ -16616,9 +16616,9 @@
     {
       "id": 3501,
       "title": "[DeepSeek] check's end-of-run counts ('N errors', 'N declarations can't be checked') include diagnostics hidden by W-AFTER-SYNTAX-ERROR (SW-3475); count only what is shown, or say how many are hidden",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3501",
       "labels": [
         "kind:bug",
         "impact:low",
