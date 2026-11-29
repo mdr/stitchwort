@@ -107,8 +107,13 @@
 </section>
 
 <section data-slug="each" data-title="Each: trying every combination">
-  <p><code>Each</code> is an ability from the library for searching. <code>each</code> chooses an element from a list, <code>require</code> discards a combination that doesn't qualify, and <code>Each.collect</code> returns every combination that survives. It reads like nested loops with a filter.</p>
+  <p><code>Each</code> is the library's ability for searches and choice. <code>each</code> chooses an element from a list, <code>require</code> discards a choice that doesn't qualify, and <code>Each.collect</code> returns every combination that survives. Unlike a comprehension, the choosing can happen inside helper functions, or in a search that backtracks, or mix with other abilities. To build a list from other lists, <a href="#comprehensions">a list comprehension</a> is shorter.</p>
   <pre data-src="18-each.sw"></pre>
+</section>
+
+<section data-slug="comprehensions" data-title="List comprehensions">
+  <p>A comprehension builds a list from others: <code>[for row in 0 ..&lt; h, column in 0 ..&lt; w =&gt; (row, column)]</code>. Each <code>x in xs</code> takes the elements in turn, the first generator slowest; <code>if</code> keeps a combination only when it holds, <code>let</code> names a value, and <code>some</code> keeps the elements a pattern matches. It is the library's <code>flatMap</code>, <code>map</code> and <code>filterMap</code> written shorter, so it is the same term and the list lemmas apply to it as they do to the calls.</p>
+  <pre data-src="46-comprehensions.sw"></pre>
 </section>
 
 <section data-slug="fail" data-title="Fail: errors with messages">

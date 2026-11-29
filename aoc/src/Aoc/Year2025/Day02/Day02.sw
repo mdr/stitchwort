@@ -25,8 +25,7 @@
 
 namespace Aoc.Year2025.Day02
 import Aoc.Common (Range, range)
-import Std (Each, Fail, Int, List, Nat, Parse)
-import Std.Each (each, require)
+import Std (Fail, Int, List, Nat, Parse)
 import Std.Parse (char, sepBy1)
 
 def main(): {IO, Fail} () :=
@@ -56,12 +55,12 @@ def RepetitionTemplate.largestBlock (template: RepetitionTemplate): Nat := Nat.p
 --| Every template that fits in the digits of the range's end: a block of one or
 --| more digits written two or more times. Some may have no ids in the range;
 --| `RepetitionTemplate.sumIn` gives those 0.
-def allTemplatesForRange (range: Range): List RepetitionTemplate := Each.collect (() =>
+def allTemplatesForRange (range: Range): List RepetitionTemplate :=
   let maxDigits := range.to.digitCount
-  let blockLength := each (List.range 1 (maxDigits + 1))
-  let copies := each (List.range 2 (maxDigits + 1))
-  require (blockLength * copies ≤ maxDigits)
-  { blockLength, copies })
+  [ for blockLength in 1 ..= maxDigits,
+        copies in 2 ..= maxDigits,
+        if blockLength * copies ≤ maxDigits =>
+    { blockLength, copies } ]
 
 --| Part 1: the ids in the range written exactly twice: add up, over the block
 --| lengths, the ids that are a block of that length written twice. A block

@@ -1089,7 +1089,7 @@ def parse (t: Text): Result Int Text := toResult (() => turn t)
 
 ### `Each`
 
-`Std.Each` (`crates/elab/src/std/Each/Each.sw`) runs the rest of a computation once for each element of a list and collects every result, as Scala's `for`/`yield` or Haskell's list monad do ([proposals/each-ability.md](proposals/each-ability.md)).
+`Std.Each` (`crates/elab/src/std/Each/Each.sw`) is the ability for searches and choice: a computation picks an element (`each`), drops the current choice (`require`), and a handler runs the rest of it once for each element and collects every result, as Haskell's list monad does ([proposals/each-ability.md](proposals/each-ability.md)). It suits choices made inside helper functions, backtracking that chooses at each level, and choice mixed with other abilities (`Abort` inside or outside decides what giving up means). To build a list from other lists, with tests, use a [list comprehension](#list-comprehensions) instead: it is the same list as `flatMap`, `map` and `filterMap` calls, and proofs use their lemmas directly (docs/proposals/comprehensions.md, §7).
 
 ```
 import Std (Each)

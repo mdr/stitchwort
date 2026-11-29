@@ -1,4 +1,6 @@
-# `Each`: list comprehensions as an ability
+# `Each`: the ability for searches and choice
+
+(To build a list from other lists, see [list comprehensions](comprehensions.md); `Each` is for what a comprehension can't do: choices made inside helper functions, backtracking, choice mixed with other abilities. 2025 Day 2 now uses a comprehension, so its `allTemplatesForRange` below is as first built.)
 
 **Status:** as built, 22 October 2026 (SW-296, D528). A prototype: `Std.Each` (`crates/elab/src/std/Each/Each.sw`) and AoC day 2's `allTemplatesForRange` written with it. User documentation is in [docs/syntax.md](../syntax.md#each).
 
