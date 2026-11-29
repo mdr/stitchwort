@@ -56,7 +56,6 @@ const ALLOWED: &[&str] = &[
     "crates/core/src/value.rs:bound_fields",
     "crates/core/src/value.rs:drop",
     "crates/core/src/value.rs:field_type",
-    "crates/core/src/value.rs:matches_at_once",
     "crates/core/src/value.rs:quick",
     "crates/core/src/value.rs:stuck_on_variable",
     "crates/core/src/value.rs:unfold_once",

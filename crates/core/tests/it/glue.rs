@@ -476,6 +476,33 @@ fn a_call_that_matches_at_once_is_written_unfolded() {
     assert!(!mentions(&written, d.is_zero), "{written:?}");
 }
 
+/// SW-5120: whether a call matches at once looks through the calls it
+/// matches on, and those nest as deeply as the value: `isZero (isZero (…
+/// 0))` 40,000 deep is still written unfolded, on a thread whose 4 MB of
+/// stack held about 11,000 levels of the recursive search this replaced
+/// (in a release build), which ended the process with no message.
+#[test]
+fn calls_matched_through_nest_deeper_than_the_stack() {
+    let ran = std::thread::Builder::new()
+        .stack_size(4 * 1024 * 1024)
+        .spawn(|| {
+            let d = defs();
+            let g = &d.p.g;
+            let mut term = Term::Ctor(d.p.nat, 0, vec![]);
+            for _ in 0..40_000 {
+                term = app(Term::Def(d.is_zero), [term]);
+            }
+            g.machine.glue.set(true);
+            let on = eval(&g.ev(), &[], &term).unwrap();
+            let written = quote_folded(&g.ev(), 0, &on).unwrap();
+            g.machine.glue.set(false);
+            assert!(!mentions(&written, d.is_zero), "{written:?}");
+        })
+        .unwrap()
+        .join();
+    assert!(ran.is_ok());
+}
+
 /// SW-1154: the occurs check of index unification looks at a glued call's
 /// arguments, not its unfolding: `double 2000` mentions no variable, which
 /// its arguments show at once, where reading it back took 26,000 steps. Where the arguments mention the variable, the check reads back
