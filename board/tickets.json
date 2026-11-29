@@ -3582,7 +3582,7 @@
     {
       "id": 1635,
       "title": "stitchwort run: output still buffered is lost when timeout or Ctrl-C ends the run (day 15's 'Part 1: …' never appeared); flush on signal (SW-1528)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1635",
       "labels": [
@@ -3593,10 +3593,12 @@
         "sev:major"
       ],
       "epic": "performance",
-      "body": "From SW-1528, 6 Nov 2026; predates the profiler.\n\nAudit note (22 Nov): Audit 22 Nov: run --profile now prints the profile so far on interruption (crates/cli/src/main.rs:559), but nothing in the audit shows the program's own buffered stdout is flushed on signal; re-test day 15 under timeout.\n\nBacklog grooming 27 Nov 2026: Still true, reproduced at 6024c0de2: a program that prints `Part 1: hello\\n` with IO.print then loops for minutes, run as `timeout 15 stitchwort run r.sw 2>&1 \\|head` (stdout a pipe), prints nothing. The audit's profile-on-interrupt (crates/cli/src/main.rs:559) does not flush the program's own output. Fix: flush the run's stdout on SIGINT/SIGTERM (and on the timeout path). Small.\n\nTriage (D3799, 2026-11-29): output lost on timeout/Ctrl-C; reproduced on the machine path, re-check under native-by-default Size S. Evidence: reproduced 27 Nov at 6024c0de2 (IO.print then loop, timeout 15 stitchwort run, piped stdout: nothing printed); no flush-on-signal commit",
+      "body": "From SW-1528, 6 Nov 2026; predates the profiler.\n\nAudit note (22 Nov): Audit 22 Nov: run --profile now prints the profile so far on interruption (crates/cli/src/main.rs:559), but nothing in the audit shows the program's own buffered stdout is flushed on signal; re-test day 15 under timeout.\n\nBacklog grooming 27 Nov 2026: Still true, reproduced at 6024c0de2: a program that prints `Part 1: hello\\n` with IO.print then loops for minutes, run as `timeout 15 stitchwort run r.sw 2>&1 \\|head` (stdout a pipe), prints nothing. The audit's profile-on-interrupt (crates/cli/src/main.rs:559) does not flush the program's own output. Fix: flush the run's stdout on SIGINT/SIGTERM (and on the timeout path). Small.\n\nTriage (D3799, 2026-11-29): output lost on timeout/Ctrl-C; reproduced on the machine path, re-check under native-by-default Size S. Evidence: reproduced 27 Nov at 6024c0de2 (IO.print then loop, timeout 15 stitchwort run, piped stdout: nothing printed); no flush-on-signal commit\n\nLane note: reproduced on native (default) and --machine: timeout 5 / SIGINT, stdout pipe or file, printed nothing. Fix: ProgramOutput (crates/host/src/terminal.rs) keeps the run's stdout buffer in a static the signal thread flushes before re-raising; tests sigterm_/sigint_keeps_the_output_so_far_{native,machine} (crates/cli/tests/running/run.rs). Commit f56d56bb9.",
       "created": "2026-11-06",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "f56d56bb9"
+      ]
     },
     {
       "id": 1643,
