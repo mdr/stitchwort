@@ -388,6 +388,16 @@ theorem Map.memValues ∀ [auto ord: Ord k] (m: Map k v) (value: v):
 theorem Map.anyFind ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.any p = Option.isSome (m.find p) :=
   List.anyFind (e => p e.fst e.snd) (Map.toList m)
 
+--| A map with no entry passing a test has none under any key.
+theorem Map.anyFalseGet ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool)
+    (none: m.any p = False)
+    (key: k) (value: v)
+    (got: m.get key = Some value):
+    p key value = False :=
+  (List.anyReadsFalse (Map.toList m) (e => p e.fst e.snd)).forward none
+    (key, value)
+    ((Map.memToList m key value).backward got)
+
 --| What `find` finds is an entry of the map, and passes the test.
 theorem Map.findSome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool) (key: k) (value: v)
     (found: m.find p = Some (key, value)):
@@ -1197,6 +1207,78 @@ theorem Map.getFoldInsertWith ∀ [auto ord: Ord k] (m: Map k v) (key: k) (xs: L
 theorem Map.getFromListWith ∀ [auto ord: Ord k] (xs: List (k, v)) (key: k) (f: v → v → v):
     Map.get (Map.fromListWith xs f) key = Map.lookupWith f key xs :=
   Map.getFoldInsertWith Map.empty key xs f
+
+--| `lookupWithOnto` over two lists in turn is the second run from the first's result.
+theorem Map.lookupWithOntoAppend ∀ [auto ord: Ord k] (f: v → v → v) (key: k) (found: Option v) (ys zs: List (k, v)):
+    Map.lookupWithOnto f key found (ys ++ zs) = Map.lookupWithOnto f key (Map.lookupWithOnto f key found ys) zs :=
+  match ys with
+    | [] => byComputing
+    | [(kk, vv), ..rest] =>
+      match e: Ord.compare key kk with
+        | Equal => Map.lookupWithOntoAppend f key (Some (Map.Tree.combine f vv found)) rest zs
+        | Less | Greater => Map.lookupWithOntoAppend f key found rest zs
+
+--| Combining a one-element group by `earlier.append later` (the way a multimap
+--| appends to a group) with what is found has the found elements, then `x`.
+theorem Map.orEmptyCombineAppend ∀ (x: a) (found: Option (NonEmptyList a)):
+    NonEmptyList.orEmpty
+      (Some (Map.Tree.combine (later earlier => earlier.append later) (NonEmptyList.singleton x) found))
+      = NonEmptyList.orEmpty found ++ [x] :=
+  match found with
+    | None => byComputing
+    | Some old => NonEmptyList.appendToList old (NonEmptyList.singleton x)
+
+--| `lookupWithOnto`, filing one element's singleton groups under its keys by
+--| `earlier.append later`, adds the element once for each time `key` is
+--| among them.
+theorem Map.lookupWithOntoGroupOne ∀ [auto ord: Ord k] (key: k) (found: Option (NonEmptyList a)) (x: a) (ks: List k):
+    Map.lookupWithOnto (later earlier => earlier.append later) key found (ks.map (kk => (kk, NonEmptyList.singleton x)))
+      = List.nonEmpty (NonEmptyList.orEmpty found ++ [for kk in ks, if Map.Spec.sameKey key kk => x]) :=
+  match ks with
+    | [] => rewrite List.appendNil (NonEmptyList.orEmpty found), List.nonEmptyOrEmpty found
+    | [kk, ..rest] =>
+      match e: Ord.compare key kk with
+        | Equal =>
+          rewrite Map.lookupWithOntoGroupOne key
+                (Some (Map.Tree.combine (later earlier => earlier.append later) (NonEmptyList.singleton x) found))
+                x
+                rest,
+              Map.orEmptyCombineAppend x found,
+              List.appendAssoc (NonEmptyList.orEmpty found) [x] _
+        | Less | Greater => Map.lookupWithOntoGroupOne key found x rest
+
+--| `lookupWithOnto`, filing each element's singleton groups under all its
+--| keys by `earlier.append later` (a multimap, as `groupByMulti` builds),
+--| adds the elements with `key` among their keys, in list order. By induction
+--| on the list: each element's pairs are a first run
+--| ([`Map.lookupWithOntoAppend`]), and [`Map.lookupWithOntoGroupOne`] says what
+--| it adds.
+theorem Map.lookupWithOntoGroupAll ∀ [auto ord: Ord k] (key: k) (found: Option (NonEmptyList a))
+    (xs: List a) (keys: a → List k):
+    Map.lookupWithOnto
+      (later earlier => earlier.append later)
+      key
+      found
+      [for x in xs, kk in keys x => (kk, NonEmptyList.singleton x)]
+      = List.nonEmpty (NonEmptyList.orEmpty found ++ [for x in xs, kk in keys x, if Map.Spec.sameKey key kk => x]) :=
+  match xs with
+    | [] => rewrite List.appendNil (NonEmptyList.orEmpty found), List.nonEmptyOrEmpty found
+    | [x, ..rest] =>
+      let firstThenRest: Map.lookupWithOnto
+        (later earlier => earlier.append later)
+        key
+        found
+        [for y in [x, ..rest], kk in keys y => (kk, NonEmptyList.singleton y)]
+        = List.nonEmpty
+          (NonEmptyList.orEmpty
+            (List.nonEmpty (NonEmptyList.orEmpty found ++ [for kk in keys x, if Map.Spec.sameKey key kk => x]))
+            ++ [for y in rest, kk in keys y, if Map.Spec.sameKey key kk => y]) :=
+        rewrite Map.lookupWithOntoAppend _ key found ((keys x).map (kk => (kk, NonEmptyList.singleton x))) _,
+            Map.lookupWithOntoGroupAll key _ rest keys,
+            Map.lookupWithOntoGroupOne key found x (keys x)
+      rewrite firstThenRest,
+          NonEmptyList.orEmptyNonEmpty _,
+          List.appendAssoc (NonEmptyList.orEmpty found) [for kk in keys x, if Map.Spec.sameKey key kk => x] _
 
 theorem Map.getOrCountStep ∀ [auto ord: Ord k] (m: Map k Nat) (key x: k):
     Map.getOr (Map.insertWith m x 1 Nat.add) key 0 = Nat.succIf (Map.getOr m key 0) (Map.Spec.sameKey key x) :=

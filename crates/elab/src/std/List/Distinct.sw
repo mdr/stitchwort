@@ -352,3 +352,20 @@ test "List.unique keeps first occurrences in order" := ["b", "a", "b", "c", "a"]
 test "List.unique texts" := ["a", "b", "a"].unique == ["a", "b"]
 test "List.isDistinct" := [3, 1, 2].isDistinct && ![3, 1, 3].isDistinct && ([]: List Nat).isDistinct
 test "List.unique agrees with uniqueDecEq" := [5, 2, 5, 9, 2, 0].unique == [5, 2, 5, 9, 2, 0].uniqueDecEq
+
+--| A list with no element twice and more than one element has two different ones.
+theorem List.apartOfDistinct ∀ (xs: List a)
+    (distinct: List.Distinct xs)
+    (long: 1 < xs.length):
+    ∃ (x: a) (y: a) => x ∈ xs ∧ y ∈ xs ∧ x ≠ y :=
+  match xs, distinct with
+    | [x, y, ..rest], (notLater, _) =>
+      (x, y, Inl byComputing, Inr (Inl byComputing), same => notLater (Inl same.flipped))
+
+--| Two different elements make a list longer than one.
+theorem List.longOfApart ∀ (xs: List a) (x y: a) (hasX: x ∈ xs) (hasY: y ∈ xs) (apart: x ≠ y): 1 < xs.length :=
+  match xs, hasX, hasY with
+    | [z], Inl isX, Inl isY => (apart (isX.flipped.trans isY)).impossible
+    | [z], Inr no, _ => no.impossible
+    | [z], Inl _, Inr no => no.impossible
+    | [_, _, .._], _, _ => arithmetic

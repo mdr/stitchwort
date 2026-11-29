@@ -38,13 +38,13 @@ theorem templatesDistinct ∀ (boxId: BoxId): List.Distinct boxId.templates :=
     (List.range 0 boxId.letters.length)
     (List.distinctRange 0 boxId.letters.length)
     (i j inRange _ same =>
-      blankSamePosition boxId.letters.toList boxId.letters.toList i j
+      List.setNoneMapSomeSamePosition boxId.letters.toList boxId.letters.toList i j
         (List.memRangeBounds i 0 boxId.letters.length inRange).right
         (Eq.cong .slots same))
 
 --| A template two different IDs share shows they are close, and its letters
 --| are theirs in common: the blank is at the same position in both
---| (`blankSamePosition`), and `sameBlank` compares the rest.
+--| (`List.setNoneMapSomeSamePosition`), and `List.setNoneMapSomeSame` compares the rest.
 theorem sharedTemplate ∀ (a b: BoxId) (template: Template)
     (apart: a ≠ b)
     (ofA: template ∈ a.templates)
@@ -60,8 +60,9 @@ theorem sharedTemplate ∀ (a b: BoxId) (template: Template)
     _ = ((b.letters.toList.map Some).set j None).length := rewrite slots
     _ = b.letters.length :=
       rewrite List.lengthSet (b.letters.toList.map Some) j None, List.lengthMap b.letters.toList Some
-  let samePosition: i = j := blankSamePosition a.letters.toList b.letters.toList i j belowA slots
-  match sameBlank a.letters.toList b.letters.toList i belowA (rewrite <- samePosition at slots then slots) with
+  let samePosition: i = j := List.setNoneMapSomeSamePosition a.letters.toList b.letters.toList i j belowA slots
+  match List.setNoneMapSomeSame a.letters.toList b.letters.toList i belowA
+    (rewrite <- samePosition at slots then slots) with
     | Inl same => (apart (boxIdOfLetters a b same)).impossible
     | Inr (one, common) => ((lengths, one), rewrite isA then Eq.cong Text.fromList common.flipped)
 
@@ -71,10 +72,10 @@ theorem closeShares ∀ (a b: BoxId)
     a ≠ b ∧ ∃ (template: Template) => template ∈ a.templates ∧ template ∈ b.templates :=
   let (lengths, one) := close
   let apart: a ≠ b := same =>
-    let self: a.hammingDistance a = 0 := noneApartSelf a.letters.toList
+    let self: a.hammingDistance a = 0 := List.zipCountNeSelf a.letters.toList
     let selfOne: a.hammingDistance a = 1 := rewrite same then (rewrite same at one then one)
     (arithmetic: Void)
-  let (i, below, blanked) := blankOfOneApart a.letters.toList b.letters.toList lengths one
+  let (i, below, blanked) := List.setNoneMapSomeOfOneApart a.letters.toList b.letters.toList lengths one
   let shared: a.templateWithBlankAt i = b.templateWithBlankAt i := Eq.cong (slots => ({ slots }: Template)) blanked
   (apart, a.templateWithBlankAt i, templateMem a i below, rewrite shared then templateMem b i (arithmetic))
 
@@ -95,7 +96,7 @@ theorem part2Sound ∀ (boxIds: List BoxId) (letters: Text)
           (List.distinctUnique boxIds)
           (boxId _ => templatesDistinct boxId)
           filed
-      let (a, b, inGroupA, inGroupB, apart) := twoApart group.toList distinct (arithmetic)
+      let (a, b, inGroupA, inGroupB, apart) := List.apartOfDistinct group.toList distinct (arithmetic)
       let (inA, ofA) := (memGroupByMulti boxIds.unique BoxId.templates template group filed a).forward inGroupA
       let (inB, ofB) := (memGroupByMulti boxIds.unique BoxId.templates template group filed b).forward inGroupB
       let (close, common) := sharedTemplate a b template apart ofA ofB
@@ -128,6 +129,6 @@ theorem part2Complete ∀ (boxIds: List BoxId)
           (List.memUnique b boxIds).backward hasB,
           ofB
         )
-        let long := longOfApart group.toList a b inGroupA inGroupB apart
-        let short := mapAnyFalse groups (_ ids => ids.length > 1) noneLong template group filed
+        let long := List.longOfApart group.toList a b inGroupA inGroupB apart
+        let short := Map.anyFalseGet groups (_ ids => ids.length > 1) noneLong template group filed
         (arithmetic: Void)
