@@ -435,14 +435,16 @@
     {
       "id": 684,
       "title": "Fuzzing: one long run of the existing fuzzers (syntax and formatter at millions of cases via FUZZ_CASES, kernel with more cases) with fresh seeds, on a quiet machine; report anything found (27 Oct discussion)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:obsolete"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\nD1466 (Matt, 28 Oct 2026): not at this time.\n\nAudit note (22 Nov): D1466 (Matt, 28 Oct 2026): not at this time. Kept.\n",
+      "body": "\nD1466 (Matt, 28 Oct 2026): not at this time.\n\nAudit note (22 Nov): D1466 (Matt, 28 Oct 2026): not at this time. Kept.\n\nClosed by triage (D3799, 2026-11-29), obsolete (D3427): D1466 deferred a one-off long run on a quiet machine; compute mode (D3427, D3570) now makes long fresh-seed fuzz runs routine, so no separate ticket is needed Evidence: CLAUDE.md 'Choosing work by usage': compute mode runs fuzzers (task fuzz:*, large counts, fresh seeds) as standing work; fuzz batch 67 produced SW-4931/SW-4932",
       "created": "2026-10-27",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -451,11 +453,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no meaning-preserving-rewrite fuzzer exists; only the separate sweeps (named_arguments, pipe_forms in crates/driver/tests/elaboration) it would generalise.\n\nTriage (D3799, 2026-11-29): Elaborator fuzz stage 2; not built Size L. Evidence: no meaning-preserving-rewrite fuzzer in crates/driver/tests (only fuzz_elab, soundness_fuzz, named_arguments/pipe_forms sweeps)",
       "created": "2026-10-27",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -464,11 +469,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no type-directed program generator exists (fuzz_elab mutates existing examples); no commit or ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no type-directed program generator exists (fuzz_elab mutates existing examples); no commit or ticket covers it.\n\nTriage (D3799, 2026-11-29): Differential run-time fuzzing across runners; not built Size L. Evidence: crates/driver/tests/fuzz_elab.rs mutates examples; no type-directed generator",
       "created": "2026-10-27",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -477,11 +485,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no cargo-fuzz or libFuzzer target in the workspace; the in-tree fuzzers are seeded random generators.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no cargo-fuzz or libFuzzer target in the workspace; the in-tree fuzzers are seeded random generators.\n\nTriage (D3799, 2026-11-29): Needs nightly and long runs; the in-tree seeded fuzzers cover parse and format Size L. Evidence: no cargo-fuzz/libFuzzer in Cargo.toml or crates",
       "created": "2026-10-27",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -778,12 +789,14 @@
       "where": "",
       "labels": [
         "kernel",
-        "research"
+        "research",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "D2031 (infrastructure register C3, §5.1 \"Error enumeration\", T2), from the Eris paper (Sotiropoulos and Su, PLDI 2026, doi 10.1145/3808320, read in full). Matt, 30 Oct 2026: backlog for now.\n\nIdea: from an accepted program, at every place the checker compares an expression with a known expected type, substitute one expression of an incompatible type (one change per variant); every variant is ill-typed by construction, so any acceptance is a soundness lead. Stage K (kernel, small): over kernel terms, at the check sites in crates/core/src/check.rs (arguments, ascriptions, constructor fields, let values, case branches, definition bodies); oracle: refused with E-TYPE-MISMATCH / E-UNIVERSE / E-REFL; out-of-budget variants dropped. Stage E (elaborator, tooling): source-level, using the hover record of expected types; coercions, postponed comparisons and numeral defaults count as compatible. Options: (a) random overwrites in the existing 400-case daily fuzz run; (b) error enumeration, kernel first, on demand (task fuzz:enum) with a small daily sample. Recommendation: (b), stage K first. Assumptions in full: infrastructure.md §8, D2031.\n\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no error-enumeration oracle exists; Matt put it on the backlog (D2031).\n",
+      "body": "D2031 (infrastructure register C3, §5.1 \"Error enumeration\", T2), from the Eris paper (Sotiropoulos and Su, PLDI 2026, doi 10.1145/3808320, read in full). Matt, 30 Oct 2026: backlog for now.\n\nIdea: from an accepted program, at every place the checker compares an expression with a known expected type, substitute one expression of an incompatible type (one change per variant); every variant is ill-typed by construction, so any acceptance is a soundness lead. Stage K (kernel, small): over kernel terms, at the check sites in crates/core/src/check.rs (arguments, ascriptions, constructor fields, let values, case branches, definition bodies); oracle: refused with E-TYPE-MISMATCH / E-UNIVERSE / E-REFL; out-of-budget variants dropped. Stage E (elaborator, tooling): source-level, using the hover record of expected types; coercions, postponed comparisons and numeral defaults count as compatible. Options: (a) random overwrites in the existing 400-case daily fuzz run; (b) error enumeration, kernel first, on demand (task fuzz:enum) with a small daily sample. Recommendation: (b), stage K first. Assumptions in full: infrastructure.md §8, D2031.\n\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no error-enumeration oracle exists; Matt put it on the backlog (D2031).\n\nTriage (D3799, 2026-11-29): Soundness lead generator; kernel stage first Size L. Evidence: no error-enumeration oracle; Matt put it on backlog (D2031)",
       "created": "2026-10-30",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -972,12 +985,14 @@
       "where": "",
       "labels": [
         "tooling",
-        "correctness"
+        "correctness",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "D2164 (Matt, 1 Nov 2026), queued. Catches an agent quietly weakening a theorem: added hypotheses (8 disclosed cases in AoC lanes, docs/research/agentic-proving.md:83, §5 row J) or a changed definition. --base REF: per theorem, compare a statement-only hash with the base (proof ignored); report changed or removed statements; also definitions theorems depend on, by erased program hash. --minimal (opt-in): drop each hypothesis, re-check, report unused ones. Lanes run audit --base main before reporting and justify each change; merges add it. Opus design (what counts as the same statement across renames/moves, new theorems, which definitions are 'the program'), then Sonnet CLI. Also update SW-912 (stage 1 shipped).\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: audit has no --base or --minimal; SW-3920 and SW-3928 changed only the witness rule. Queued by D2164; Matt deprioritised audit work on 7 Nov.\n",
+      "body": "D2164 (Matt, 1 Nov 2026), queued. Catches an agent quietly weakening a theorem: added hypotheses (8 disclosed cases in AoC lanes, docs/research/agentic-proving.md:83, §5 row J) or a changed definition. --base REF: per theorem, compare a statement-only hash with the base (proof ignored); report changed or removed statements; also definitions theorems depend on, by erased program hash. --minimal (opt-in): drop each hypothesis, re-check, report unused ones. Lanes run audit --base main before reporting and justify each change; merges add it. Opus design (what counts as the same statement across renames/moves, new theorems, which definitions are 'the program'), then Sonnet CLI. Also update SW-912 (stage 1 shipped).\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: audit has no --base or --minimal; SW-3920 and SW-3928 changed only the witness rule. Queued by D2164; Matt deprioritised audit work on 7 Nov.\n\nTriage (D3799, 2026-11-29): Would catch an agent weakening a statement (cf. D3688); still unbuilt Size L. Evidence: grep of crates/cli/src finds no --base/--minimal for audit; D2164 queued, audit work deprioritised 7 Nov",
       "created": "2026-11-01",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1101,12 +1116,15 @@
       "labels": [
         "design",
         "correctness",
-        "decision"
+        "decision",
+        "kind:feature",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "D2168 (not decided; from the language-productivity report). Custom input generators for counterexample search (a program supplies how to make valid inputs of a type), to cut false \"no input met the hypotheses\" warnings from `audit`/`check --counterexamples`. Recommendation: [yes, after SW-1029 (audit stage 2); Opus for the interface]. Note D2188 (2 Nov): generated f.eqK equations are not searched.\n\n\nAudit note (22 Nov): D2168 is undecided (Matt); kept.\n",
+      "body": "D2168 (not decided; from the language-productivity report). Custom input generators for counterexample search (a program supplies how to make valid inputs of a type), to cut false \"no input met the hypotheses\" warnings from `audit`/`check --counterexamples`. Recommendation: [yes, after SW-1029 (audit stage 2); Opus for the interface]. Note D2188 (2 Nov): generated f.eqK equations are not searched.\n\n\nAudit note (22 Nov): D2168 is undecided (Matt); kept.\n\nTriage (D3799, 2026-11-29): Waits on Matt's D2168 (custom generators, rec yes after SW-1029) Size L. Evidence: no custom generator interface in audit/counterexample search; D2168 undecided",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1345,12 +1363,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "test"
+        "test",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "SW-1182: a silently skipped kernel refusal (E-TYPE-MISMATCH, 'type mismatch') was matched by an unrelated user error with the same message, so the oracle fired on a case that wasn't a user-visible bug. Compare code, message and labels instead. Also: per-alternative check would let catch-all branches of generalising matches keep their equations (small loss today).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; fuzz_elab changed since only for speed and its watchdog (SW-3705, SW-3707), not oracle 3.\n",
+      "body": "SW-1182: a silently skipped kernel refusal (E-TYPE-MISMATCH, 'type mismatch') was matched by an unrelated user error with the same message, so the oracle fired on a case that wasn't a user-visible bug. Compare code, message and labels instead. Also: per-alternative check would let catch-all branches of generalising matches keep their equations (small loss today).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; fuzz_elab changed since only for speed and its watchdog (SW-3705, SW-3707), not oracle 3.\n\nTriage (D3799, 2026-11-29): Compare code, message and labels, not message only Size S. Evidence: fuzz_elab oracle 3 unchanged since filing (audit note 22 Nov; commits SW-3705/3707 only speed and watchdog)",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1839,12 +1859,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From AoC 2020 day 4 (SW-1249, NOTES-2020.md item 6, ranked 2). The audit's vacuity check tries random inputs and warns when none satisfy a theorem's hypotheses. On day 4 all 8-11 warnings were false, all on compiler-generated equations (heightValid.eq.some with hypothesis value.stripSuffix \"cm\" = Some number; Spec.validValue.eq.if… with (key == \"byr\") = True): random texts never hit the literals. Same blindness: check --counterexamples missed a deliberately broken height range (between 151 193). Options raised: (A) skip generated equations in the vacuity check (they come from the definition, so can't be misstated); (B) seed generators with the definition's literals.\n\nD2357 (Matt, 4 Nov): backlog only. Matt doubts random generation is a viable strategy for vacuity at all (hoping it finds inputs); revisit the approach itself (e.g. what a warning should require, or a non-random method) before doing A or B.\n\nFrom SW-1210 (merged, backlog review 4 Nov 2026), option C: satisfy hypotheses of the form `f x = y` / `f x = Some y` in the counterexample search by computing y from the generated x, so audit tests 'if the program returns X' theorems instead of warning they may be vacuous. From aoc/NOTES-2020.md day 1 item 5: 6 of day 1's 16 theorems gave up this way. Medium, a day or two.\nD2306 (Matt, 4 Nov 2026): backlog, consider later with evidence from other AoC days (2021/2024/2025 audits will have the same warnings).\nRelated, kept separate: SW-1063 (custom generators), SW-1247 (generator for non-equation proof fields).\n\n7 Nov: option A only, as SW-2232 (D3231).\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nBaseline, 8 Nov 2026 at a3d951195 (D3427 over-pace run, full audit:touched with search): Std 10 vacuity warnings (Float.Theory magUnitsNormal, magUnitsStepAcross, halveLow, firstLow, firstHigh, addInfComm; Parse linesBreak, linesBlank, lineBreakNotSpace, lineBreakChar); Aoc 126 (most in 2024 day 16 (16), 2021 day 18 (16), 2024 day 24 (15), 2021 day 16 (11), 2024 day 20 (10), 2020 day 4 (9)). 0 failures. Logs: orchestrator scratchpad audit-search-{std,aoc}.log.\n\nDeep audit 8 Nov 2026 23:18 (main after SW-2439, SW-2445): 0 failures; vacuity warnings std 126, aoc 10, rogue 10 (146; this morning 136).\n\n\nAudit note (22 Nov): 22 Nov 2026: option A is done (SW-2765, commit 3d3a13fed: no vacuity warning for generated declarations). Option B is SW-2767, option C is SW-2769. Matt's doubt (D2357) about random generation as the approach stands.\n",
+      "body": "From AoC 2020 day 4 (SW-1249, NOTES-2020.md item 6, ranked 2). The audit's vacuity check tries random inputs and warns when none satisfy a theorem's hypotheses. On day 4 all 8-11 warnings were false, all on compiler-generated equations (heightValid.eq.some with hypothesis value.stripSuffix \"cm\" = Some number; Spec.validValue.eq.if… with (key == \"byr\") = True): random texts never hit the literals. Same blindness: check --counterexamples missed a deliberately broken height range (between 151 193). Options raised: (A) skip generated equations in the vacuity check (they come from the definition, so can't be misstated); (B) seed generators with the definition's literals.\n\nD2357 (Matt, 4 Nov): backlog only. Matt doubts random generation is a viable strategy for vacuity at all (hoping it finds inputs); revisit the approach itself (e.g. what a warning should require, or a non-random method) before doing A or B.\n\nFrom SW-1210 (merged, backlog review 4 Nov 2026), option C: satisfy hypotheses of the form `f x = y` / `f x = Some y` in the counterexample search by computing y from the generated x, so audit tests 'if the program returns X' theorems instead of warning they may be vacuous. From aoc/NOTES-2020.md day 1 item 5: 6 of day 1's 16 theorems gave up this way. Medium, a day or two.\nD2306 (Matt, 4 Nov 2026): backlog, consider later with evidence from other AoC days (2021/2024/2025 audits will have the same warnings).\nRelated, kept separate: SW-1063 (custom generators), SW-1247 (generator for non-equation proof fields).\n\n7 Nov: option A only, as SW-2232 (D3231).\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nBaseline, 8 Nov 2026 at a3d951195 (D3427 over-pace run, full audit:touched with search): Std 10 vacuity warnings (Float.Theory magUnitsNormal, magUnitsStepAcross, halveLow, firstLow, firstHigh, addInfComm; Parse linesBreak, linesBlank, lineBreakNotSpace, lineBreakChar); Aoc 126 (most in 2024 day 16 (16), 2021 day 18 (16), 2024 day 24 (15), 2021 day 16 (11), 2024 day 20 (10), 2020 day 4 (9)). 0 failures. Logs: orchestrator scratchpad audit-search-{std,aoc}.log.\n\nDeep audit 8 Nov 2026 23:18 (main after SW-2439, SW-2445): 0 failures; vacuity warnings std 126, aoc 10, rogue 10 (146; this morning 136).\n\n\nAudit note (22 Nov): 22 Nov 2026: option A is done (SW-2765, commit 3d3a13fed: no vacuity warning for generated declarations). Option B is SW-2767, option C is SW-2769. Matt's doubt (D2357) about random generation as the approach stands.\n\nTriage (D3799, 2026-11-29): Part done: left is deciding the approach itself, since Matt doubts random generation for vacuity (D2357); B and C have their own tickets Size M. Evidence: option A done: 3d3a13fed (SW-2765); B is SW-2767, C folded into SW-1317 (SW-2769 closed as its duplicate)",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2027,12 +2050,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tooling"
+        "tooling",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-1304: the remaining vacuity warnings (2021 day 16: 28, day 18: 17) are hypotheses like readNumber reader 3 = Some (version, after) where later inputs must equal what an earlier one computes. QuickChick-style construction; touches the checker term, input plans, shrinking and the display. Needs a design note first (Opus). Also: a constants dictionary of string literals (2021 day 12's \"end\").\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: audit input generation is still generate-and-filter; Matt deprioritised audit work (7 Nov); SW-2769 is the narrower form.\n\nBacklog grooming 27 Nov 2026: SW-2769 closed as a duplicate of this card: Same work as SW-1317 (build inputs from equational hypotheses: solve for a variable fixed by `f x = Some y`). Keep SW-1317 (it has the design-note requirement) and move 2769's counts (57 aoc, 5 rogue warnings) there.\n",
+      "body": "From SW-1304: the remaining vacuity warnings (2021 day 16: 28, day 18: 17) are hypotheses like readNumber reader 3 = Some (version, after) where later inputs must equal what an earlier one computes. QuickChick-style construction; touches the checker term, input plans, shrinking and the display. Needs a design note first (Opus). Also: a constants dictionary of string literals (2021 day 12's \"end\").\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: audit input generation is still generate-and-filter; Matt deprioritised audit work (7 Nov); SW-2769 is the narrower form.\n\nBacklog grooming 27 Nov 2026: SW-2769 closed as a duplicate of this card: Same work as SW-1317 (build inputs from equational hypotheses: solve for a variable fixed by `f x = Some y`). Keep SW-1317 (it has the design-note requirement) and move 2769's counts (57 aoc, 5 rogue warnings) there.\n\nTriage (D3799, 2026-11-29): Design note first (Opus); QuickChick-style construction from equational hypotheses; audit work deprioritised Size L. Evidence: audit input generation still generate-and-filter (audit.rs); SW-2769 closed as duplicate",
       "created": "2026-11-05",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3439,12 +3464,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-1612, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no line-break character generation was added to counterexample search (no commit names it).\n",
+      "body": "From SW-1612, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no line-break character generation was added to counterexample search (no commit names it).\n\nTriage (D3799, 2026-11-29): Generator never makes \\n/\\r so breakChar-style lemmas warn vacuous Size S. Evidence: no commit names line-break generation in counterexample search",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7306,12 +7333,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. Stage 1. D2920-D2922. Share SW-1029's site walk. 90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no audit --mutants in the CLI; only the design note (docs/proposals/mutation-check.md, 7b09eae14, SW-1064) exists.\n",
+      "body": "From docs/proposals/mutation-check.md. Stage 1. D2920-D2922. Share SW-1029's site walk. 90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no audit --mutants in the CLI; only the design note (docs/proposals/mutation-check.md, 7b09eae14, SW-1064) exists.\n\nTriage (D3799, 2026-11-29): Stage 1 of mutation checking; not built Size L. Evidence: no audit --mutants in crates/cli/src; only docs/proposals/mutation-check.md",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7321,12 +7350,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:feature",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. After SW-2056. 75 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n",
+      "body": "From docs/proposals/mutation-check.md. After SW-2056. 75 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n\nTriage (D3799, 2026-11-29): Stage 2 after SW-2056 Size M. Evidence: stage 1 (SW-2056) not built",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7336,12 +7368,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:feature",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. After SW-2057. 90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n",
+      "body": "From docs/proposals/mutation-check.md. After SW-2057. 90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n\nTriage (D3799, 2026-11-29): Stage 3 after SW-2057 Size L. Evidence: stage 1 not built",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7351,12 +7386,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:feature",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. After SW-2058. D2924. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n",
+      "body": "From docs/proposals/mutation-check.md. After SW-2058. D2924. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n\nTriage (D3799, 2026-11-29): Stage 4 after SW-2058 Size M. Evidence: stage 1 not built; dev/soak absent",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7366,12 +7404,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:test",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. After SW-2059; overnight on the laptop (D2853). 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n",
+      "body": "From docs/proposals/mutation-check.md. After SW-2059; overnight on the laptop (D2853). 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stage 1 (SW-2056) is not built.\n\nTriage (D3799, 2026-11-29): Stage 5, first full AoC run, after SW-2059 Size M. Evidence: stage 1 not built",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7381,12 +7422,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. Finding. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/proposals/mutation-check.md. Finding. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Rewind one session instead of rebuilding (~1 s each) Size M. Evidence: soundness fuzz still builds a session per mutant (crates/driver/tests/soundness_fuzz.rs); no commit",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7396,12 +7439,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n",
+      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Variant runs evict the real results; no reproducing case written yet Size S. Evidence: crates/driver/src/driver.rs:1948 `fn evict` still deletes a test's other cached results (doc at :1773)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7548,12 +7595,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/reviews/record-eta-as-merged.md. D2941: then one background fuzz:soundness run [rec: yes]. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no fuzz generator in the repo mentions Proj (grep); epic moved to audit-fuzzing.\n",
+      "body": "From docs/reviews/record-eta-as-merged.md. D2941: then one background fuzz:soundness run [rec: yes]. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no fuzz generator in the repo mentions Proj (grep); epic moved to audit-fuzzing.\n\nTriage (D3799, 2026-11-29): Kernel fuzzer gap for record eta (D2941) Size M. Evidence: crates/core/tests/it/fuzz.rs has no Proj or eta (grep)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7662,12 +7711,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tooling"
+        "tooling",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From Overmind soak report 1 (Matt's laptop, NixOS i7-6700HQ 8 threads, 15 GiB; 7 Nov, commit a3c652a63). D2853, D2854: yes (orchestrator's call, 7 Nov). Calibration: whole AoC no cache 134 s (Speedwell 65 s, ~2x); incremental CLI build 2m10s; syntax fuzzer 100k cases 4 s; elab fuzzer 2,000 cases 40 min. 60 min.\n\nOvermind soak job 3 (f06dd23cd, 14:08-14:28): fuzz:elab 3000 cases seed 0x3 596 s PASS, seed 0x4 595 s PASS (about 5 cases/s); fuzz:syntax CASES=1000000 14.6 s PASS (5x the time of 100k, so the count is probably honoured; it still prints no count, SW-2099).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: dev/ has no soak folder, yet docs/workflow.md:743 names dev/soak/run.\n",
+      "body": "From Overmind soak report 1 (Matt's laptop, NixOS i7-6700HQ 8 threads, 15 GiB; 7 Nov, commit a3c652a63). D2853, D2854: yes (orchestrator's call, 7 Nov). Calibration: whole AoC no cache 134 s (Speedwell 65 s, ~2x); incremental CLI build 2m10s; syntax fuzzer 100k cases 4 s; elab fuzzer 2,000 cases 40 min. 60 min.\n\nOvermind soak job 3 (f06dd23cd, 14:08-14:28): fuzz:elab 3000 cases seed 0x3 596 s PASS, seed 0x4 595 s PASS (about 5 cases/s); fuzz:syntax CASES=1000000 14.6 s PASS (5x the time of 100k, so the count is probably honoured; it still prints no count, SW-2099).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: dev/ has no soak folder, yet docs/workflow.md:743 names dev/soak/run.\n\nTriage (D3799, 2026-11-29): Script for Overmind's soak loop; Overmind runs its own script today Size S. Evidence: dev/soak does not exist; docs/workflow.md still names dev/soak/run",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8944,12 +8995,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "audit"
+        "audit",
+        "kind:feature",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/audit-proved-instances.md. Waits on D3230 (Matt). Opus review after (a trust check). 75 min.\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: audit.rs has no proved-instance scan; waits on D3230 (Matt); SW-3920 (witness by inference) covers part of the need; audit work deprioritised 7 Nov.\n",
+      "body": "From docs/proposals/audit-proved-instances.md. Waits on D3230 (Matt). Opus review after (a trust check). 75 min.\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: audit.rs has no proved-instance scan; waits on D3230 (Matt); SW-3920 (witness by inference) covers part of the need; audit work deprioritised 7 Nov.\n\nTriage (D3799, 2026-11-29): Waits on Matt's D3230 Size M. Evidence: audit.rs has no proved-instance scan; D3230 unanswered (docs/proposals/audit-proved-instances.md:266)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9339,12 +9393,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2290 (docs/proposals/comparative-speed.md): no existing plan covers startup, and it dominates every short program. 30 min to measure.\n\nAudit note (22 Nov): 22 Nov: not started. Note the native build's startup is already 1 ms (docs/reviews/SW-2295-comparative-speed.md table); the ~0.2 s is the interpreter path (`stitchwort run`).\n\nBacklog grooming 27 Nov 2026: Part of the startup breakdown was done for `check` (SW-4809 e75c0507f, SW-4819 3f53c18d0: core re-elaboration about 100 ms, std scan, project parse) and `run` now reads the std index from the cache (a855e4bef, SW-4821: AoC day run about 0.71 to 0.50 s). New text: \"re-measure `stitchwort run` startup after SW-4821/4814 (does `run` load core from the cache?), and plan only what remains; the check-side fixed costs are done.\"\n",
+      "body": "From SW-2290 (docs/proposals/comparative-speed.md): no existing plan covers startup, and it dominates every short program. 30 min to measure.\n\nAudit note (22 Nov): 22 Nov: not started. Note the native build's startup is already 1 ms (docs/reviews/SW-2295-comparative-speed.md table); the ~0.2 s is the interpreter path (`stitchwort run`).\n\nBacklog grooming 27 Nov 2026: Part of the startup breakdown was done for `check` (SW-4809 e75c0507f, SW-4819 3f53c18d0: core re-elaboration about 100 ms, std scan, project parse) and `run` now reads the std index from the cache (a855e4bef, SW-4821: AoC day run about 0.71 to 0.50 s). New text: \"re-measure `stitchwort run` startup after SW-4821/4814 (does `run` load core from the cache?), and plan only what remains; the check-side fixed costs are done.\"\n\nTriage (D3799, 2026-11-29): Part done: left is re-measuring `stitchwort run` startup after SW-4821/4814 and planning only what remains Size M. Evidence: e75c0507f/3f53c18d0 (SW-4809, SW-4819) and a855e4bef (SW-4821) cut check and run startup; see board note 27 Nov",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9354,27 +9410,30 @@
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From docs/reviews/SW-2298-native-bignum.md (paper lane; confirm with task bench:compare -- --runs 3 pidigits before and after). 60 min. After SW-2302.\n\nAudit note (22 Nov): 22 Nov: not started; SW-2302 (bignums by reference) merged, pidigits native 1.14 s vs Lean 1.03 s (epic done list), so the remaining gap is small; low value unless a profile says otherwise.\n",
+      "body": "From docs/reviews/SW-2298-native-bignum.md (paper lane; confirm with task bench:compare -- --runs 3 pidigits before and after). 60 min. After SW-2302.\n\nAudit note (22 Nov): 22 Nov: not started; SW-2302 (bignums by reference) merged, pidigits native 1.14 s vs Lean 1.03 s (epic done list), so the remaining gap is small; low value unless a profile says otherwise.\n\nTriage (D3799, 2026-11-29): In-place bignum ops; gap is small, only if a profile says so Size M. Evidence: pidigits native 1.14 s vs Lean 1.03 s (board/epics.json, SW-2302)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
       "id": 2305,
       "title": "[Opus] Paper lane: survey bignum libraries (num-bigint, ibig/dashu, malachite, rug/GMP) only if a large gap to Lean remains after the other fixes; GMP raises a licensing and static-build question for Matt",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "resolution:obsolete"
       ],
       "epic": "comparative-speed",
-      "body": "From docs/reviews/SW-2298-native-bignum.md (paper lane; confirm with task bench:compare -- --runs 3 pidigits before and after). 30 min. Backlog until SW-2301-SW-2304 are measured.\n\nAudit note (22 Nov): 22 Nov: no bignum library change: Cargo.toml:43 still num-bigint; SW-2298 (done) is the source review. Conditional on a large Lean gap remaining; epic list has pidigits native 1.14 s vs Lean 1.03 s, so probably not needed.\n",
+      "body": "From docs/reviews/SW-2298-native-bignum.md (paper lane; confirm with task bench:compare -- --runs 3 pidigits before and after). 30 min. Backlog until SW-2301-SW-2304 are measured.\n\nAudit note (22 Nov): 22 Nov: no bignum library change: Cargo.toml:43 still num-bigint; SW-2298 (done) is the source review. Conditional on a large Lean gap remaining; epic list has pidigits native 1.14 s vs Lean 1.03 s, so probably not needed.\n\nClosed by triage (D3799, 2026-11-29), obsolete (SW-2302): The survey was conditional on a large remaining gap to Lean; the gap is about 10%, so the condition does not hold Evidence: board/epics.json: pidigits native 1.14 s vs Lean 1.03 s after SW-2302; Cargo.toml still num-bigint",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9416,12 +9475,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From Overmind job 13. 15 min.\n\nAudit note (22 Nov): 22 Nov: still true: Taskfile.yml bench:compare and bench:compare:check have no {{.GUARD}} (compare with bench, line ~676).\n",
+      "body": "From Overmind job 13. 15 min.\n\nAudit note (22 Nov): 22 Nov: still true: Taskfile.yml bench:compare and bench:compare:check have no {{.GUARD}} (compare with bench, line ~676).\n\nTriage (D3799, 2026-11-29): Run them under dev/memguard Size S. Evidence: Taskfile.yml:797 bench:compare and :830 bench:compare:check have no {{.GUARD}} (bench at :755 has it)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9448,12 +9509,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2310's soundness caveat (auto, rewrite, lemma sets not audited). Skipped theorems aren't in scope, so the risk is a failure, not a false pass. 30 min.\n\nAudit note (22 Nov): 22 Nov: not done. Related but different: SW-4377 (check --only keeps @[walk] lemmas a kept walk may use) and SW-4583/SW-4597 (--only help text).\n",
+      "body": "From SW-2310's soundness caveat (auto, rewrite, lemma sets not audited). Skipped theorems aren't in scope, so the risk is a failure, not a false pass. 30 min.\n\nAudit note (22 Nov): 22 Nov: not done. Related but different: SW-4377 (check --only keeps @[walk] lemmas a kept walk may use) and SW-4583/SW-4597 (--only help text).\n\nTriage (D3799, 2026-11-29): Probe that check --only never changes a kept result; the risk is a failure, not a false pass Size S. Evidence: no per-theorem --only probe exists; SW-4377 is related but different",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9463,12 +9526,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2313's report. Orchestrator's call to merge the probes as they are: they are right for the three days today.\n\nAudit note (22 Nov): 22 Nov: still true: bench/compare/proofs.py:38-51 holds hand-written per-day probes and :134-136 writes them into the load file; no later ticket covers it.\n",
+      "body": "From SW-2313's report. Orchestrator's call to merge the probes as they are: they are right for the three days today.\n\nAudit note (22 Nov): 22 Nov: still true: bench/compare/proofs.py:38-51 holds hand-written per-day probes and :134-136 writes them into the load file; no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Derive the baseline instead of hand-writing probes Size S. Evidence: bench/compare/proofs.py:38-51 hand-written per-day probes",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9478,12 +9543,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2313: import Std (...) of unused names took 180 ms; using Parse.Reads and Runs took 7.2 s.\n\nAudit note (22 Nov): 22 Nov: checked: docs/proposals/comparative-speed.md and docs/guide have no such sentence yet.\n",
+      "body": "From SW-2313: import Std (...) of unused names took 180 ms; using Parse.Reads and Runs took 7.2 s.\n\nAudit note (22 Nov): 22 Nov: checked: docs/proposals/comparative-speed.md and docs/guide have no such sentence yet.\n\nTriage (D3799, 2026-11-29): Say a bare import costs nothing Size S. Evidence: grep: no such sentence in docs/proposals/comparative-speed.md or docs/guide",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9493,12 +9560,14 @@
       "agent": "Opus",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "comparative-speed",
-      "body": "From docs/research/lean-runtime-speed.md (SW-2318). A hypothesis from reading code: start only if the SW-2296 profile shows this cost is a meaningful share. Est. 5-20%. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started; no later ticket covers it. crates/native/src/n1.rs:110-123 still documents the per-call step count, frame-limit check and stack backstop. Listed 7th in the SW-2295 closing record's remaining ideas, no estimate.\n",
+      "body": "From docs/research/lean-runtime-speed.md (SW-2318). A hypothesis from reading code: start only if the SW-2296 profile shows this cost is a meaningful share. Est. 5-20%. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started; no later ticket covers it. crates/native/src/n1.rs:110-123 still documents the per-call step count, frame-limit check and stack backstop. Listed 7th in the SW-2295 closing record's remaining ideas, no estimate.\n\nTriage (D3799, 2026-11-29): Est. 5-20% by hypothesis; start only if a profile shows the share Size M. Evidence: crates/native/src/n1.rs call protocol unchanged; no speed change in crates/native since 10 Nov (git log)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9508,12 +9577,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From docs/proposals/sharing-repeated-calls.md (SW-2325), its ticket 3. Matt, 8 Nov 2026: merging repeated calls only if it emerges as a clear general-purpose win. Low priority. 45 min.\n\nAudit note (22 Nov): Records an unanswered D question (D3390/D3391 in docs/proposals/sharing-repeated-calls.md, design note still 'waiting for Matt'); keep.\n",
+      "body": "From docs/proposals/sharing-repeated-calls.md (SW-2325), its ticket 3. Matt, 8 Nov 2026: merging repeated calls only if it emerges as a clear general-purpose win. Low priority. 45 min.\n\nAudit note (22 Nov): Records an unanswered D question (D3390/D3391 in docs/proposals/sharing-repeated-calls.md, design note still 'waiting for Matt'); keep.\n\nTriage (D3799, 2026-11-29): Evidence counter for D3390; low priority per Matt 8 Nov Size S. Evidence: docs/proposals/sharing-repeated-calls.md still waits for Matt (D3390/D3391)",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9542,12 +9613,14 @@
       "where": "",
       "labels": [
         "perf",
-        "effects"
+        "effects",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2348: generic Fail/Abort handlers go through foldCompD with a variable divergence index; the empty-row variants forward with callD. Part of stage B or C (SW-2349/SW-2350).\n\nAudit note (22 Nov): 22 Nov: still open (stage B is in: crates/rt/src/clauses.rs, effect.rs forwarded()); SW-2402 was the same ticket (foldCompD at an open row) and is closed as its duplicate.\n",
+      "body": "From SW-2348: generic Fail/Abort handlers go through foldCompD with a variable divergence index; the empty-row variants forward with callD. Part of stage B or C (SW-2349/SW-2350).\n\nAudit note (22 Nov): 22 Nov: still open (stage B is in: crates/rt/src/clauses.rs, effect.rs forwarded()); SW-2402 was the same ticket (foldCompD at an open row) and is closed as its duplicate.\n\nTriage (D3799, 2026-11-29): Skip forwarding at an open row Size M. Evidence: crates/rt/src/effect.rs forwarded() unchanged; SW-2402 closed as its duplicate",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9593,12 +9666,15 @@
       "where": "",
       "labels": [
         "perf",
-        "std"
+        "std",
+        "kind:perf",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From docs/reviews/SW-2371-map-rebuild-reuse.md. After SW-2382. 60-90 min.\n\nHeld 8 Nov 09:20 (orchestrator) until SW-2384 reports. Matt, 8 Nov: \"not absolutely opposed to reshaping the standard library to make it more performant. But ... if we could solve this in the compiler, that makes it a stronger language overall ... it's just a balance.\"\n\nD3421, Matt, 8 Nov 2026: yes. \"Yes, don't rewrite standard yet. Let's see how this compiler optimization works. And then we can revisit.\" Held until SW-2391 is merged and SW-2392 has measured the residue.\n\n\nAudit note (22 Nov): Held under D3421 (Matt, 8 Nov: yes, do not rewrite std yet; revisit once the compiler route is measured). That is now measured: SW-2391 and SW-2531 (log entry, mapops 12.66 -> 9.67 G, hand-fused 9.39 G), so the only residue is balance inlined into insertWith (SW-2539); revisit this std reshaping only if SW-2539 falls short. Do not close without Matt (D3421).\n",
+      "body": "From docs/reviews/SW-2371-map-rebuild-reuse.md. After SW-2382. 60-90 min.\n\nHeld 8 Nov 09:20 (orchestrator) until SW-2384 reports. Matt, 8 Nov: \"not absolutely opposed to reshaping the standard library to make it more performant. But ... if we could solve this in the compiler, that makes it a stronger language overall ... it's just a balance.\"\n\nD3421, Matt, 8 Nov 2026: yes. \"Yes, don't rewrite standard yet. Let's see how this compiler optimization works. And then we can revisit.\" Held until SW-2391 is merged and SW-2392 has measured the residue.\n\n\nAudit note (22 Nov): Held under D3421 (Matt, 8 Nov: yes, do not rewrite std yet; revisit once the compiler route is measured). That is now measured: SW-2391 and SW-2531 (log entry, mapops 12.66 -> 9.67 G, hand-fused 9.39 G), so the only residue is balance inlined into insertWith (SW-2539); revisit this std reshaping only if SW-2539 falls short. Do not close without Matt (D3421).\n\nTriage (D3799, 2026-11-29): Held under D3421 until SW-2539's compiler route is measured Size M. Evidence: SW-2391/SW-2531 merged; D3421 held std reshaping",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9609,12 +9685,14 @@
       "where": "",
       "labels": [
         "perf",
-        "std"
+        "std",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2382. Small; measure. 30 min.\n\nParked 8 Nov (Matt: \"If you're suggesting park it, let's park it\"), with SW-2383 under D3421: revisit after the reuse-across-calls fix (SW-2391) is measured, since it is a change to std's Map code.\n\n\nAudit note (22 Nov): Parked 8 Nov with SW-2383 (Matt). SW-2391 and SW-2531 are merged; the 235k missed reuses on day 15 have not been re-measured.\n",
+      "body": "From SW-2382. Small; measure. 30 min.\n\nParked 8 Nov (Matt: \"If you're suggesting park it, let's park it\"), with SW-2383 under D3421: revisit after the reuse-across-calls fix (SW-2391) is measured, since it is a change to std's Map code.\n\n\nAudit note (22 Nov): Parked 8 Nov with SW-2383 (Matt). SW-2391 and SW-2531 are merged; the 235k missed reuses on day 15 have not been re-measured.\n\nTriage (D3799, 2026-11-29): Parked with SW-2383; measure first Size S. Evidence: 235k missed reuses on day 15 not re-measured since SW-2391/SW-2531",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9624,12 +9702,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "After SW-2399; only if measured worthwhile. 1-1.5 h.\n\nAudit note (22 Nov): Depends on SW-2399 (done, 8 Nov); only if measured worthwhile.\n",
+      "body": "After SW-2399; only if measured worthwhile. 1-1.5 h.\n\nAudit note (22 Nov): Depends on SW-2399 (done, 8 Nov); only if measured worthwhile.\n\nTriage (D3799, 2026-11-29): Optional, only if measured worthwhile Size L. Evidence: crates/js has no determined-field use; SW-2399 done",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9657,12 +9737,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2391. Predates it. 45 min.\n\nAudit note (22 Nov): 22 Nov: not re-measured since SW-2391/SW-2531; the code it concerns (Set.popMin in Graph.searchFrom, crates/elab/src/std/Graph) is unchanged in shape. No later ticket covers it.\n",
+      "body": "From SW-2391. Predates it. 45 min.\n\nAudit note (22 Nov): 22 Nov: not re-measured since SW-2391/SW-2531; the code it concerns (Set.popMin in Graph.searchFrom, crates/elab/src/std/Graph) is unchanged in shape. No later ticket covers it.\n\nTriage (D3799, 2026-11-29): Re-measure after SW-2391/SW-2531 Size M. Evidence: Set.popMin in Graph.searchFrom unchanged in shape; not re-measured",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9692,12 +9774,14 @@
       "where": "",
       "labels": [
         "rt",
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2396. Design first. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: INLINE_SIZE is still 24 (crates/rt/src/opt.rs:59), but SW-2531 (748dc58a3) added context rules with CONTEXT_SIZE 80 and KNOWN_PUSH_SIZE 96 for selectors and matches on a known constructor.\n",
+      "body": "From SW-2396. Design first. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: INLINE_SIZE is still 24 (crates/rt/src/opt.rs:59), but SW-2531 (748dc58a3) added context rules with CONTEXT_SIZE 80 and KNOWN_PUSH_SIZE 96 for selectors and matches on a known constructor.\n\nTriage (D3799, 2026-11-29): Design first: an inline attribute or specialising known dictionaries Size M. Evidence: crates/rt/src/opt.rs:59 INLINE_SIZE still 24; SW-2531 added context rules (80, 96)",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9739,12 +9823,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "js"
+        "js",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "After SW-2415. 1.5-2 h.\n\nAudit note (22 Nov): 22 Nov: not started: stored_fields/ctor_stored exist only for the interpreter and native (crates/rt/src/erasure.rs:227-235, crates/core determined.rs); no crates/js use. SW-2415 (stage 1) is merged.\n",
+      "body": "After SW-2415. 1.5-2 h.\n\nAudit note (22 Nov): 22 Nov: not started: stored_fields/ctor_stored exist only for the interpreter and native (crates/rt/src/erasure.rs:227-235, crates/core determined.rs); no crates/js use. SW-2415 (stage 1) is merged.\n\nTriage (D3799, 2026-11-29): Stage 2 of determined-field erasure under --js Size L. Evidence: stored_fields/ctor_stored only in crates/rt/src/erasure.rs, none in crates/js",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9790,12 +9876,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2405. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: docs/core.md:633 and :635 still say the JS backend uses a frame per call for `x + inner xs` and sums (the interpreter has crates/rt/src/sums.rs since SW-2405).\n",
+      "body": "From SW-2405. 60-90 min.\n\nAudit note (22 Nov): 22 Nov: docs/core.md:633 and :635 still say the JS backend uses a frame per call for `x + inner xs` and sums (the interpreter has crates/rt/src/sums.rs since SW-2405).\n\nTriage (D3799, 2026-11-29): Loops for sums and products in the JS backend (the interpreter has sums.rs) Size M. Evidence: docs/core.md:686 still says the JS backend uses a frame per call for x + inner xs",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9805,12 +9893,14 @@
       "agent": "Opus",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2415 (and SW-2406 finding 1). Design first. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started; stage 1 (SW-2415) is in (crates/rt/src/erasure.rs:227, determined::ctor_stored); widening beyond Nat and the unread index arguments are not covered by a later ticket.\n",
+      "body": "From SW-2415 (and SW-2406 finding 1). Design first. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started; stage 1 (SW-2415) is in (crates/rt/src/erasure.rs:227, determined::ctor_stored); widening beyond Nat and the unread index arguments are not covered by a later ticket.\n\nTriage (D3799, 2026-11-29): Design first; widen beyond Nat and drop unread index arguments Size M. Evidence: erasure.rs determined::ctor_stored is Nat only",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9837,12 +9927,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "bench"
+        "bench",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2324. 20 min.\n\nAudit note (22 Nov): 22 Nov: checked bench/compare/compare.py: no instructions-per-second or rate ratio yet.\n",
+      "body": "From SW-2324. 20 min.\n\nAudit note (22 Nov): 22 Nov: checked bench/compare/compare.py: no instructions-per-second or rate ratio yet.\n\nTriage (D3799, 2026-11-29): Report rate and native/Lean ratio per program Size S. Evidence: bench/compare/compare.py: no instructions-per-second or rate ratio (grep)",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9852,12 +9944,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2426. THP is madvise on Overmind; mimalloc may not ask for huge pages. Measure first (perf stat dTLB-load-misses, time). 45 min.\n\nFrom SW-2429: in V3, binary-trees' kernel time grew 0.1 s -> 0.8 s as cells grew (mimalloc returning and refaulting pages?). Try mimalloc large-page and purge-delay options (env, no rebuild) first. Predicted 1.009x geomean.\n\n\nAudit note (22 Nov): 22 Nov: not started: no large-page or purge-delay setting anywhere (mimalloc only a dependency in crates/cli and crates/bench Cargo.toml). SW-2426/SW-2429 gave the dTLB data; closing record lists it 4th.\n",
+      "body": "From SW-2426. THP is madvise on Overmind; mimalloc may not ask for huge pages. Measure first (perf stat dTLB-load-misses, time). 45 min.\n\nFrom SW-2429: in V3, binary-trees' kernel time grew 0.1 s -> 0.8 s as cells grew (mimalloc returning and refaulting pages?). Try mimalloc large-page and purge-delay options (env, no rebuild) first. Predicted 1.009x geomean.\n\n\nAudit note (22 Nov): 22 Nov: not started: no large-page or purge-delay setting anywhere (mimalloc only a dependency in crates/cli and crates/bench Cargo.toml). SW-2426/SW-2429 gave the dTLB data; closing record lists it 4th.\n\nTriage (D3799, 2026-11-29): Predicted 1.009x geomean; measure on Overmind first Size S. Evidence: no large-page or purge-delay setting; mimalloc only a dependency",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9867,12 +9961,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2425; joins SW-2415's stored_fields. Investigate 1 h.\n\nAudit note (22 Nov): 22 Nov: not started; SW-2425 (census) and SW-2429 (V4 decision, option E not built, D3435) are the context. Erasure of stored values is decided in crates/rt/src/erasure.rs and lower.rs, unchanged for this purpose.\n",
+      "body": "From SW-2425; joins SW-2415's stored_fields. Investigate 1 h.\n\nAudit note (22 Nov): 22 Nov: not started; SW-2425 (census) and SW-2429 (V4 decision, option E not built, D3435) are the context. Erasure of stored values is decided in crates/rt/src/erasure.rs and lower.rs, unchanged for this purpose.\n\nTriage (D3799, 2026-11-29): Investigate erased values stored in cells Size M. Evidence: erasure.rs and lower.rs unchanged for this purpose",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9882,12 +9978,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "bench"
+        "bench",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2425. 30 min.\n\nAudit note (22 Nov): 22 Nov: no `census` task in Taskfile.yml yet.\n",
+      "body": "From SW-2425. 30 min.\n\nAudit note (22 Nov): 22 Nov: no `census` task in Taskfile.yml yet.\n\nTriage (D3799, 2026-11-29): Build the census binary task for V4 Size S. Evidence: no census task in Taskfile.yml",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9897,12 +9995,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2427 (SW-2432). Inference, not traced: find the mismatched widths first (perf ld_blocks.store_forward with addresses, or read the asm). Overmind (perf). 60 min.\n\nAudit note (22 Nov): 22 Nov: not started; no later ticket covers it; no change to value copies in crates/rt or crates/native since 10 Nov (git log). Closing record lists it 5th, gain unestimated.\n",
+      "body": "From SW-2427 (SW-2432). Inference, not traced: find the mismatched widths first (perf ld_blocks.store_forward with addresses, or read the asm). Overmind (perf). 60 min.\n\nAudit note (22 Nov): 22 Nov: not started; no later ticket covers it; no change to value copies in crates/rt or crates/native since 10 Nov (git log). Closing record lists it 5th, gain unestimated.\n\nTriage (D3799, 2026-11-29): Store forwarding stalls; needs Overmind perf Size M. Evidence: no value-copy change in crates/rt or crates/native since 10 Nov",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9929,12 +10029,16 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "test-infra"
+        "test-infra",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "From Overmind job 25 (8 Nov 2026 22:01, 7aae7269c). No counterexample before the kill. Repro: STITCHWORT_MEM_REPORT=1 task fuzz:soundness MUTANTS=2000 VOID=0 SEED=0x2439 CORPUS=aoc,rogue, sampling memory as it runs (memory should stay flat if nothing accumulates). 60 min.\n\nData (8 Nov 2026 23:04): on Speedwell (macOS), MUTANTS=5000 VOID=3000 SEED=0x2466 peaked at 2.69 GB physical footprint (the mutants test 2.67 GB), 1754 s, 0 findings. Overmind (Linux) reached 11.63 GB RSS by 5920 s with MUTANTS=8000. Not linear in mutants: suspect the allocator not returning memory on Linux, or RSS vs footprint. Measure on Overmind with MUTANTS=2000 and MIMALLOC options first.\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: task fuzz:soundness exists (Taskfile:501) and no commit bounds the memory.\n",
+      "body": "From Overmind job 25 (8 Nov 2026 22:01, 7aae7269c). No counterexample before the kill. Repro: STITCHWORT_MEM_REPORT=1 task fuzz:soundness MUTANTS=2000 VOID=0 SEED=0x2439 CORPUS=aoc,rogue, sampling memory as it runs (memory should stay flat if nothing accumulates). 60 min.\n\nData (8 Nov 2026 23:04): on Speedwell (macOS), MUTANTS=5000 VOID=3000 SEED=0x2466 peaked at 2.69 GB physical footprint (the mutants test 2.67 GB), 1754 s, 0 findings. Overmind (Linux) reached 11.63 GB RSS by 5920 s with MUTANTS=8000. Not linear in mutants: suspect the allocator not returning memory on Linux, or RSS vs footprint. Measure on Overmind with MUTANTS=2000 and MIMALLOC options first.\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: task fuzz:soundness exists (Taskfile:501) and no commit bounds the memory.\n\nTriage (D3799, 2026-11-29): Title overstates it: the 11.6 GB peak is one slow mutant, not accumulation; left is finding that case Size M. Evidence: ticket's own correction (00:22): job 28 stayed flat at 0.8-1.0 GB, no growth across mutants",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9963,12 +10067,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "bench"
+        "bench",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2450 (ranks 3, 8). After the first port. 2 h.\n\nAudit note (22 Nov): 22 Nov: not started: fannkuch-redux and nqueens are not in bench/compare/programs.toml (sections: null, pidigits, binary-trees, memory-game, dijkstra, octopus, disk, expressions, scan, matcher, bridge, spectral-norm, const-fold, rbmap, rbmap-ck, mapops).\n",
+      "body": "From SW-2450 (ranks 3, 8). After the first port. 2 h.\n\nAudit note (22 Nov): 22 Nov: not started: fannkuch-redux and nqueens are not in bench/compare/programs.toml (sections: null, pidigits, binary-trees, memory-game, dijkstra, octopus, disk, expressions, scan, matcher, bridge, spectral-norm, const-fold, rbmap, rbmap-ck, mapops).\n\nTriage (D3799, 2026-11-29): Wide set ports Size M. Evidence: bench/compare/programs.toml has no fannkuch-redux or nqueens",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9978,12 +10084,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "bench"
+        "bench",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2450 (ranks 5-7). After the first port. 3 h.\n\nAudit note (22 Nov): 22 Nov: deriv, unionfind and k-nucleotide are not in bench/compare/programs.toml (it holds the core ten plus spectral-norm, const-fold, rbmap, rbmap-ck, mapops).\n",
+      "body": "From SW-2450 (ranks 5-7). After the first port. 3 h.\n\nAudit note (22 Nov): 22 Nov: deriv, unionfind and k-nucleotide are not in bench/compare/programs.toml (it holds the core ten plus spectral-norm, const-fold, rbmap, rbmap-ck, mapops).\n\nTriage (D3799, 2026-11-29): Wide set ports Size L. Evidence: programs.toml has no deriv, unionfind or k-nucleotide",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9993,12 +10101,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "bench"
+        "bench",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2450. 10 min.\n\nAudit note (22 Nov): 22 Nov: still true: bench/compare/disk/main.py:109 sums the range and bench/compare/README.md does not mention it.\n",
+      "body": "From SW-2450. 10 min.\n\nAudit note (22 Nov): 22 Nov: still true: bench/compare/disk/main.py:109 sums the range and bench/compare/README.md does not mention it.\n\nTriage (D3799, 2026-11-29): Make ports match or say so in README Size S. Evidence: bench/compare/disk/main.py:109 sums the range; README does not mention it",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10008,12 +10118,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2450. Profile first. 45 min.\n\nAudit note (22 Nov): 22 Nov: no later ticket covers it (SW-2450 filed it; SW-2374 rewrote disk's checksum). Not re-profiled; withIndex/sumBy fusion is not in the commit history.\n",
+      "body": "From SW-2450. Profile first. 45 min.\n\nAudit note (22 Nov): 22 Nov: no later ticket covers it (SW-2450 filed it; SW-2374 rewrote disk's checksum). Not re-profiled; withIndex/sumBy fusion is not in the commit history.\n\nTriage (D3799, 2026-11-29): Profile first, then fuse Size M. Evidence: no withIndex/sumBy fusion in history (git log)",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10023,12 +10135,15 @@
       "agent": "Opus",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "state:needs-decision",
+        "impact:medium"
       ],
       "epic": "comparative-speed",
-      "body": "Note's stage 3. Waits for D3437 (Matt).\n\nAudit note (22 Nov): Awaits D3437 (Matt; docs/proposals/compiled-handler-dispatch.md:296, 'awaiting D3437'), unanswered; keep. SW-2496's re-estimate: R4 expressions -2.9 to -5.0%, scan -4.0 to -6.9%.\n",
+      "body": "Note's stage 3. Waits for D3437 (Matt).\n\nAudit note (22 Nov): Awaits D3437 (Matt; docs/proposals/compiled-handler-dispatch.md:296, 'awaiting D3437'), unanswered; keep. SW-2496's re-estimate: R4 expressions -2.9 to -5.0%, scan -4.0 to -6.9%.\n\nTriage (D3799, 2026-11-29): Changes effect and step counts; waits for Matt's D3437 Size M. Evidence: docs/proposals/compiled-handler-dispatch.md:296 'awaiting D3437'; est. expressions -2.9 to -5.0%, scan -4.0 to -6.9% (SW-2492)",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10038,12 +10153,14 @@
       "agent": "Opus",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "Note's stage 4. After SW-2464.\n\nAudit note (22 Nov): Overlaps SW-2500 (a state clause's jump without a Jumped object): this recycles the object, SW-2500 removes it; decide together. R7 from SW-2496 is done (SW-2510, 6475d6c5d).\n",
+      "body": "Note's stage 4. After SW-2464.\n\nAudit note (22 Nov): Overlaps SW-2500 (a state clause's jump without a Jumped object): this recycles the object, SW-2500 removes it; decide together. R7 from SW-2496 is done (SW-2510, 6475d6c5d).\n\nTriage (D3799, 2026-11-29): Decide together with SW-2500; est. -1.2 to -2.4% Size M. Evidence: SW-2500 overlaps (jump without Jumped object)",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10053,12 +10170,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "bench"
+        "bench",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2454's report: the core ten's line is entered by hand and the new wide_* keys likewise. Add a --record flag (or a task) that appends the run's entry. 30 min.\n\nAudit note (22 Nov): 22 Nov: not done: compare.py has no --record flag and bench/compare/history.toml entries are still added by hand (last: 3456da4d9, SW-2646).\n",
+      "body": "From SW-2454's report: the core ten's line is entered by hand and the new wide_* keys likewise. Add a --record flag (or a task) that appends the run's entry. 30 min.\n\nAudit note (22 Nov): 22 Nov: not done: compare.py has no --record flag and bench/compare/history.toml entries are still added by hand (last: 3456da4d9, SW-2646).\n\nTriage (D3799, 2026-11-29): history.toml entries still by hand Size S. Evidence: bench/compare/compare.py has no --record (grep)",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10100,11 +10219,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2474. 30 min.\n\nAudit note (22 Nov): 22 Nov: still open: Taskfile.yml bench and bench:update run plain `cargo run --release -p stitchwort-bench`, and bench:compare:proofs sets no CARGO_PROFILE_RELEASE_INCREMENTAL=false (bench:compare and bench:instructions do).\n",
+      "body": "From SW-2474. 30 min.\n\nAudit note (22 Nov): 22 Nov: still open: Taskfile.yml bench and bench:update run plain `cargo run --release -p stitchwort-bench`, and bench:compare:proofs sets no CARGO_PROFILE_RELEASE_INCREMENTAL=false (bench:compare and bench:instructions do).\n\nTriage (D3799, 2026-11-29): Part done: left is bench, bench:update and bench:compare:proofs building non-incrementally Size S. Evidence: Taskfile.yml: bench:compare, bench:aoc set CARGO_PROFILE_RELEASE_INCREMENTAL=false; bench (:753), bench:update and bench:compare:proofs (:923) do not",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10129,11 +10251,15 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2492. Note for D3437 (R4 awaits Matt).\n\nAudit note (22 Nov): 22 Nov: R7 was filed and merged as SW-2510 (6475d6c5d; expressions -0.90%, scan -0.32%, under the estimate). Records an unanswered D (D3437), so not closed.\n",
+      "body": "From SW-2492. Note for D3437 (R4 awaits Matt).\n\nAudit note (22 Nov): 22 Nov: R7 was filed and merged as SW-2510 (6475d6c5d; expressions -0.90%, scan -0.32%, under the estimate). Records an unanswered D (D3437), so not closed.\n\nTriage (D3799, 2026-11-29): Note ticket for D3437; fold into SW-2464 when decided Size S. Evidence: R4 re-estimate lives only on this ticket; docs/proposals/compiled-handler-dispatch.md §4.2 has no numbers",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10142,11 +10268,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2493 option 6. 60 min.\n\nAudit note (22 Nov): Overlaps SW-2465 (R5); decide together.\n",
+      "body": "From SW-2493 option 6. 60 min.\n\nAudit note (22 Nov): Overlaps SW-2465 (R5); decide together.\n\nTriage (D3799, 2026-11-29): Est. -2.3 to -3.1% expressions; decide with SW-2465 Size M. Evidence: SW-2465 overlaps",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10155,11 +10284,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2493; rare today. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true: crates/elab/src/std/Parse/Parse.sw:695-735, labelWholeFrom re-performs each reading operation once per nesting level.\n",
+      "body": "From SW-2493; rare today. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true: crates/elab/src/std/Parse/Parse.sw:695-735, labelWholeFrom re-performs each reading operation once per nesting level.\n\nTriage (D3799, 2026-11-29): Nested labels cost 2^d - 1 operations; rare today Size M. Evidence: crates/elab/src/std/Parse/Parse.sw:695-705 labelWholeFrom",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10216,11 +10348,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2510. Profile first. Consider with SW-2511 (compiled dispatch), which may subsume it. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true (crates/rt/src/effect.rs:702-830 parse the hex/text table per operation); SW-2511's dispatch did not change it. SW-2403 (program-level encoded, validated table) is folded in here: if the table is compiled once per handler, do it with validation.\n",
+      "body": "From SW-2510. Profile first. Consider with SW-2511 (compiled dispatch), which may subsume it. 45 min.\n\nAudit note (22 Nov): 22 Nov: still true (crates/rt/src/effect.rs:702-830 parse the hex/text table per operation); SW-2511's dispatch did not change it. SW-2403 (program-level encoded, validated table) is folded in here: if the table is compiled once per handler, do it with validation.\n\nTriage (D3799, 2026-11-29): Compile the forward table once per handler (SW-2403 folded in) Size M. Evidence: crates/rt/src/effect.rs:702 forwarded and :811 renamed still parse the table per operation",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10261,11 +10396,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2518. Paper. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started: SW-2565 (B1) borrowed data parameters only; closures' function values are still applied owned (crates/rt/src/machine.rs apply). Listed in the closing record's idea 6.\n",
+      "body": "From SW-2518. Paper. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started: SW-2565 (B1) borrowed data parameters only; closures' function values are still applied owned (crates/rt/src/machine.rs apply). Listed in the closing record's idea 6.\n\nTriage (D3799, 2026-11-29): Paper design first Size L. Evidence: closures' function values still applied owned (crates/rt/src/machine.rs); B1 borrowed data parameters only",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10274,11 +10412,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2518. 45 min.\n\nAudit note (22 Nov): SW-2511's Unpack change (200f2d6d9) names unused fields so native code frees a unique cell inline; this ticket is the shared-node case, and B1 (SW-2565) is merged, so it can be measured now.\n",
+      "body": "From SW-2518. 45 min.\n\nAudit note (22 Nov): SW-2511's Unpack change (200f2d6d9) names unused fields so native code frees a unique cell inline; this ticket is the shared-node case, and B1 (SW-2565) is merged, so it can be measured now.\n\nTriage (D3799, 2026-11-29): Measurable now Size M. Evidence: B1 (SW-2565) merged; unpack of shared nodes unchanged",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10287,11 +10428,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2526. Compute-heavy, token-light. 60 min.\n\nAudit note (22 Nov): 22 Nov: not done: the log entries for SW-2462/2463, 2485, 2499 and 2510 have no bench:aoc geomean (SW-2502's has -2.07%).\n",
+      "body": "From SW-2526. Compute-heavy, token-light. 60 min.\n\nAudit note (22 Nov): 22 Nov: not done: the log entries for SW-2462/2463, 2485, 2499 and 2510 have no bench:aoc geomean (SW-2502's has -2.07%).\n\nTriage (D3799, 2026-11-29): Compute job to fill the log Size M. Evidence: docs/performance/log.md entries for SW-2462/2463, 2485, 2499, 2510 lack a bench:aoc geomean",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10300,11 +10444,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2525. 45 min.\n\nAudit note (22 Nov): 22 Nov: not started; B1 (SW-2565, 9 Nov) is merged so it can proceed. Closing record idea 6; no later ticket covers it.\n",
+      "body": "From SW-2525. 45 min.\n\nAudit note (22 Nov): 22 Nov: not started; B1 (SW-2565, 9 Nov) is merged so it can proceed. Closing record idea 6; no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Borrow the handler's step function; est. 60-100 instructions per operation Size M. Evidence: B1 merged; no later ticket",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10326,11 +10473,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2511. 45 min.\n\nAudit note (22 Nov): 22 Nov: not started; clauses.rs still recognises `handlePlus (elim …) forward` (crates/rt/src/clauses.rs:6, :502-518), and SW-2511 compiled dispatch (52a2ddc9d) is merged, so the premise 'once compiled dispatch replaces every call' can be checked now. Code size only.\n",
+      "body": "From SW-2511. 45 min.\n\nAudit note (22 Nov): 22 Nov: not started; clauses.rs still recognises `handlePlus (elim …) forward` (crates/rt/src/clauses.rs:6, :502-518), and SW-2511 compiled dispatch (52a2ddc9d) is merged, so the premise 'once compiled dispatch replaces every call' can be checked now. Code size only.\n\nTriage (D3799, 2026-11-29): Code size only Size M. Evidence: crates/rt/src/clauses.rs:6,:502-518 still recognises handlePlus (elim ...) forward",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10339,11 +10489,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2511. Profile first. 45 min.\n\nAudit note (22 Nov): docs/reviews/SW-2295-comparative-speed.md 'Closing record' calls it 'the same kind of mystery' as SW-2523 and SW-2560; no code in crates/native or crates/rt has changed for speed since 10 Nov.\n",
+      "body": "From SW-2511. Profile first. 45 min.\n\nAudit note (22 Nov): docs/reviews/SW-2295-comparative-speed.md 'Closing record' calls it 'the same kind of mystery' as SW-2523 and SW-2560; no code in crates/native or crates/rt has changed for speed since 10 Nov.\n\nTriage (D3799, 2026-11-29): 2021/06 +2.25%, 2021/16 +1.92%; profile first Size M. Evidence: no crates/native or rt speed change since 10 Nov",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10352,11 +10505,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2531. Measure code size too. 60 min.\n\nAudit note (22 Nov): Also carries the SW-814 retest on mapops (from SW-2515, closed as superseded by SW-2531). Overlaps SW-2383 (std route to the same saving): do this compiler route first.\n",
+      "body": "From SW-2531. Measure code size too. 60 min.\n\nAudit note (22 Nov): Also carries the SW-814 retest on mapops (from SW-2515, closed as superseded by SW-2531). Overlaps SW-2383 (std route to the same saving): do this compiler route first.\n\nTriage (D3799, 2026-11-29): Inline Map.Tree.balance; est. 2-3% on mapops Size M. Evidence: not done; overlaps SW-2383",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10365,11 +10521,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2531. Wording only. 15 min.\n\nAudit note (22 Nov): 22 Nov: still not done: docs/reviews/SW-2371-map-rebuild-reuse.md and SW-2513-mapops-profile.md do not mention SW-2391 or SW-2531.\n",
+      "body": "From SW-2531. Wording only. 15 min.\n\nAudit note (22 Nov): 22 Nov: still not done: docs/reviews/SW-2371-map-rebuild-reuse.md and SW-2513-mapops-profile.md do not mention SW-2391 or SW-2531.\n\nTriage (D3799, 2026-11-29): Wording-only correction Size S. Evidence: docs/reviews/SW-2371-map-rebuild-reuse.md and SW-2513-mapops-profile.md do not mention SW-2391 or SW-2531 (grep)",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10443,11 +10602,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From Overmind job 41. No cache/TLB/branch counter explains it; suspected store-to-load or dependency stall in the inlined drop. Needs Linux perf (Overmind). 45 min.\n\nJob 42 (Overmind, 9 Nov): register-allocation regression. The inlined unused-field drop (200f2d6d9) makes Cranelift spill the cell pointer to 0x188(%rsp); every later field read reloads it first (store-forward + load chain). nextAfter +11% samples; the cold drop path itself has almost no samples. Fix: read all needed fields before the drop, or emit the drop after the field reads / out of line, so the cell stays in a register. Annotations in Overmind scratchpad j41/nx-ann-{b,r}.txt.\n\n\nAudit note (22 Nov): Job 42 already gave the cause (Cranelift spills the cell pointer after the inlined drop) and a fix: read the fields before the drop or emit the drop out of line. Not fixed: crates/native has no speed change since 9 Nov.\n",
+      "body": "From Overmind job 41. No cache/TLB/branch counter explains it; suspected store-to-load or dependency stall in the inlined drop. Needs Linux perf (Overmind). 45 min.\n\nJob 42 (Overmind, 9 Nov): register-allocation regression. The inlined unused-field drop (200f2d6d9) makes Cranelift spill the cell pointer to 0x188(%rsp); every later field read reloads it first (store-forward + load chain). nextAfter +11% samples; the cold drop path itself has almost no samples. Fix: read all needed fields before the drop, or emit the drop after the field reads / out of line, so the cell stays in a register. Annotations in Overmind scratchpad j41/nx-ann-{b,r}.txt.\n\n\nAudit note (22 Nov): Job 42 already gave the cause (Cranelift spills the cell pointer after the inlined drop) and a fix: read the fields before the drop or emit the drop out of line. Not fixed: crates/native has no speed change since 9 Nov.\n\nTriage (D3799, 2026-11-29): Fix is known: read fields before the drop or drop out of line Size S. Evidence: cause found (job 42: Cranelift spills the cell pointer after the inlined drop); crates/native unchanged",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10516,11 +10678,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "After SW-2565 merges. 45 min.\n\nAudit note (22 Nov): 22 Nov: crates/rt/src/borrow.rs untouched since 1334333b0 (F1-F4); F5-F7 and the missing tests not done. STITCHWORT_NATIVE_PARTS exists (crates/native/src/n1.rs:1252).\n",
+      "body": "After SW-2565 merges. 45 min.\n\nAudit note (22 Nov): 22 Nov: crates/rt/src/borrow.rs untouched since 1334333b0 (F1-F4); F5-F7 and the missing tests not done. STITCHWORT_NATIVE_PARTS exists (crates/native/src/n1.rs:1252).\n\nTriage (D3799, 2026-11-29): F5-F7 and the missing tests from the review Size M. Evidence: crates/rt/src/borrow.rs untouched since 1334333b0; STITCHWORT_NATIVE_PARTS exists (n1.rs:1252)",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10529,11 +10694,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "From SW-2565 review F3. Overmind, once B1 merges.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no allocation-trace comparison task; waits for compute mode.\n",
+      "body": "From SW-2565 review F3. Overmind, once B1 merges.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no allocation-trace comparison task; waits for compute mode.\n\nTriage (D3799, 2026-11-29): Compute-mode job over the fuzzers' programs Size S. Evidence: no allocation-trace comparison task",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10542,11 +10710,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2565's final report. Measure on the eight programs and bench:aoc. 90 min.\n\nAudit note (22 Nov): 22 Nov: not started; borrow.rs untouched since 1334333b0 (F1-F4); the review captured this as follow-up. Closing record idea 6.\n",
+      "body": "From SW-2565's final report. Measure on the eight programs and bench:aoc. 90 min.\n\nAudit note (22 Nov): 22 Nov: not started; borrow.rs untouched since 1334333b0 (F1-F4); the review captured this as follow-up. Closing record idea 6.\n\nTriage (D3799, 2026-11-29): Lambda captures counted owned Size M. Evidence: borrow.rs unchanged",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10626,11 +10797,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "comparative-speed",
-      "body": "From SW-2486 (dropped 10 Nov, D3465). Branch lane/SW-2486 deleted; commit da350645d has the natToken operation if wanted.\n\nAudit note (22 Nov): Top idea in docs/reviews/SW-2295-comparative-speed.md section 4 (bridge -14 to -23%, extrapolated from SW-2486's -21%).\n",
+      "body": "From SW-2486 (dropped 10 Nov, D3465). Branch lane/SW-2486 deleted; commit da350645d has the natToken operation if wanted.\n\nAudit note (22 Nov): Top idea in docs/reviews/SW-2295-comparative-speed.md section 4 (bridge -14 to -23%, extrapolated from SW-2486's -21%).\n\nTriage (D3799, 2026-11-29): Parser fused token nat; D3465 dropped SW-2486 only for the new API Size M. Evidence: docs/reviews/SW-2295-comparative-speed.md section 4 top idea: bridge -14 to -23%; da350645d has natToken",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10728,12 +10902,16 @@
       "where": ".claude/worktrees/SW-2639",
       "labels": [
         "bug",
-        "fuzz"
+        "fuzz",
+        "kind:bug",
+        "state:needs-decision",
+        "impact:medium",
+        "sev:major"
       ],
       "epic": "audit-fuzzing",
-      "body": "Found by Overmind, fuzz_elab CASES=12000 seed 0x25a5, 10 Nov 2026. Input on Overmind: target/fuzz-elab/25a5-4273.sw. Est. 60 min.\n\nLane notes (Sonnet, 10 Nov 2026): not fixed; cause found, needs a decision or Opus. The check already stops with a clear E-RESOURCE (\"recursed more deeply than allowed\", 4 s) but only at the evaluator's 2,000,000-frame limit, with 3.3 GB resident. Path: `unify_step` -> `unfold_folded` -> `force_now` -> `value::run`: conversion unfolds `innerN 2^128` (a `decreasing` function, so a fuelled helper) to head normal form before comparing with `innerN 0`'s. Every level pushes a `Frame::Unfolded` (64 bytes) and keeps its `Unfolding` and the helper's per-level values alive: about 1.6 KB per frame (measured: `innerN 200000` succeeds in 3 s and 744 MB, linear in n). A structural recursion of the same shape (no `decreasing`) is cheap (200000 deep: 0.3 s, 147 MB), so the weight is the `decreasing` helper's per-level terms. Not the work limit (10^10 steps, never reached), not postponed problems or a cache, not SW-2467's pattern chain. The options (unlowering `Limits::frames` for elaboration-time conversion only; a bytes-based cap; making conversion unfold lazily one step; shrinking the per-level retention) change what elaboration accepts or touch crates/core, so they are not done here.\nDiagnosis (Sonnet lane, 10 Nov): not the step budget; conversion (unify_step -> unfold_folded -> force_now -> value::run) unfolds innerN 2^128 to head normal form, one Frame::Unfolded per level, until the 2M-frame limit gives E-RESOURCE after 4 s and 3.3 GB. ~1.6 KB retained per level (frames are 64 bytes): the unfolding data and the decreasing helper's per-level values. Without decreasing the same recursion costs 147 MB at 200k. Ruled out: postponed problems, caches, SW-2467's chain, SW-2418. Moved to Opus: shrink the retention (crates/core Unfolding) or unfold lazily.\n\nLane notes (Opus, 10 Nov 2026, stopped early at the orchestrator's restart; no code committed): cause confirmed with a heap profile (malloc_history at 300,000 frames) and a frame census. Two `Frame::Unfolded` per level (`innerN.%go`, `innerN.%step`), so the 2M-frame limit is hit at 1M levels. The frames themselves are small (64 B + a 128 B `Unfolding` each). The bulk (~3 KB/level) is the proof chain: `%go`'s `%rec` passes `Nat.leTrans (Succ y) (m x) k p h`, which holds the previous level's `h`, so every level's proof stays reachable from the innermost environment however the frames go. Each link is a glued `leTrans` call (5-arg spine: Rc 192 B + spill to capacity 8, ~640 B; plus an `Unfolding`) and `p` = `Omega.prove` (6-arg spine, same cost) with its certificate's constructor values rebuilt each level (~880 B, mostly closed terms). Measured (release, --no-cache): 2^128 with decreasing 4.8 s / 3.31 GB; without decreasing 0.83 s / 466 MB (2M levels); 200,000 with decreasing 3.1 s / 744 MB, without 0.32 s / 147 MB. Shrinking alone can't reach the goal: boxing `Unfolding`'s kept value (tried, reverted) saved only 3% (3.22 GB); exact-size spines and sharing closed certificate parts might reach ~2 KB/level at best, against ~470 B needed. Eliding frames for unshared unfoldings would make the loop tail-recursive and run on to the 10^10-step budget with the chain still growing: worse. Lazy proof arguments still chain through environments (~800 B/level est.) and are a large kernel change. So reaching the goal needs either a memory cap on a check (option 3: changes what's accepted, so Matt's call, like the frame limit) or a `decreasing` encoding whose proof doesn't chain (changes hashes; none found). Next: write this up as docs/reviews/SW-2639-decreasing-memory.md with a D question (memory cap?), ~30 min. Instrumentation used (pause at a frame count, names of frames, system allocator for malloc_history) was not committed.\nPaused 10 Nov for a session restart. Next: write docs/reviews/SW-2639-decreasing-memory.md (cause: decreasing proof chain via Nat.leTrans holds every level's h, ~3 KB/level; frames are small) with a D question on a per-check memory cap (Opus, ~30 min). Branch lane/SW-2639 deleted after merge (only the note).\n\nWrite-up (Opus, 10 Nov 2026, paper lane, ~10 min): docs/reviews/SW-2639-decreasing-memory.md. Found a non-chaining encoding: `f.%go`'s recursive call decides `Nat.leq (Succ (m y)) k` afresh and passes the match's `found` (rfl at run time); the old `h` and `p` appear only in the impossible branch. Kernel and runtimes unchanged, hashes of decreasing defs change. Hand-written model, 200,000 levels with an omega proof: chained 3.0 KB/level (671 MB), fresh check 0.86 KB/level (251 MB), time about the same (measured). Memory cap not recommended (bytes differ native vs wasm). D3474 (number to confirm): adopt the fresh-check encoding? [rec: yes, ordinary Opus lane]. Parked speed findings: argument lists spilled at capacity 8; closed omega certificate values rebuilt per level.\nWrite-up merged (10 Nov): docs/reviews/SW-2639-decreasing-memory.md. Recommends D3474: generated fuel helper decides Nat.leq (Succ (m y)) k afresh at each call (proof rfl), old proofs only in the impossible branch; model 3.0 -> 0.86 KB/level; kernel unchanged; hashes of decreasing defs change. No memory cap.\n\n16 Nov triage: write-up merged; D3474 not answered; speed work paused (D3465); parked in backlog.\n\nAudit note (22 Nov): 22 Nov 2026: the SW-2639 commits in git log are tutorial part 2 (number reused) plus the decreasing-memory write-up docs/reviews/SW-2639-decreasing-memory.md (0aeddba5e); the retention fix itself is not done.\n",
+      "body": "Found by Overmind, fuzz_elab CASES=12000 seed 0x25a5, 10 Nov 2026. Input on Overmind: target/fuzz-elab/25a5-4273.sw. Est. 60 min.\n\nLane notes (Sonnet, 10 Nov 2026): not fixed; cause found, needs a decision or Opus. The check already stops with a clear E-RESOURCE (\"recursed more deeply than allowed\", 4 s) but only at the evaluator's 2,000,000-frame limit, with 3.3 GB resident. Path: `unify_step` -> `unfold_folded` -> `force_now` -> `value::run`: conversion unfolds `innerN 2^128` (a `decreasing` function, so a fuelled helper) to head normal form before comparing with `innerN 0`'s. Every level pushes a `Frame::Unfolded` (64 bytes) and keeps its `Unfolding` and the helper's per-level values alive: about 1.6 KB per frame (measured: `innerN 200000` succeeds in 3 s and 744 MB, linear in n). A structural recursion of the same shape (no `decreasing`) is cheap (200000 deep: 0.3 s, 147 MB), so the weight is the `decreasing` helper's per-level terms. Not the work limit (10^10 steps, never reached), not postponed problems or a cache, not SW-2467's pattern chain. The options (unlowering `Limits::frames` for elaboration-time conversion only; a bytes-based cap; making conversion unfold lazily one step; shrinking the per-level retention) change what elaboration accepts or touch crates/core, so they are not done here.\nDiagnosis (Sonnet lane, 10 Nov): not the step budget; conversion (unify_step -> unfold_folded -> force_now -> value::run) unfolds innerN 2^128 to head normal form, one Frame::Unfolded per level, until the 2M-frame limit gives E-RESOURCE after 4 s and 3.3 GB. ~1.6 KB retained per level (frames are 64 bytes): the unfolding data and the decreasing helper's per-level values. Without decreasing the same recursion costs 147 MB at 200k. Ruled out: postponed problems, caches, SW-2467's chain, SW-2418. Moved to Opus: shrink the retention (crates/core Unfolding) or unfold lazily.\n\nLane notes (Opus, 10 Nov 2026, stopped early at the orchestrator's restart; no code committed): cause confirmed with a heap profile (malloc_history at 300,000 frames) and a frame census. Two `Frame::Unfolded` per level (`innerN.%go`, `innerN.%step`), so the 2M-frame limit is hit at 1M levels. The frames themselves are small (64 B + a 128 B `Unfolding` each). The bulk (~3 KB/level) is the proof chain: `%go`'s `%rec` passes `Nat.leTrans (Succ y) (m x) k p h`, which holds the previous level's `h`, so every level's proof stays reachable from the innermost environment however the frames go. Each link is a glued `leTrans` call (5-arg spine: Rc 192 B + spill to capacity 8, ~640 B; plus an `Unfolding`) and `p` = `Omega.prove` (6-arg spine, same cost) with its certificate's constructor values rebuilt each level (~880 B, mostly closed terms). Measured (release, --no-cache): 2^128 with decreasing 4.8 s / 3.31 GB; without decreasing 0.83 s / 466 MB (2M levels); 200,000 with decreasing 3.1 s / 744 MB, without 0.32 s / 147 MB. Shrinking alone can't reach the goal: boxing `Unfolding`'s kept value (tried, reverted) saved only 3% (3.22 GB); exact-size spines and sharing closed certificate parts might reach ~2 KB/level at best, against ~470 B needed. Eliding frames for unshared unfoldings would make the loop tail-recursive and run on to the 10^10-step budget with the chain still growing: worse. Lazy proof arguments still chain through environments (~800 B/level est.) and are a large kernel change. So reaching the goal needs either a memory cap on a check (option 3: changes what's accepted, so Matt's call, like the frame limit) or a `decreasing` encoding whose proof doesn't chain (changes hashes; none found). Next: write this up as docs/reviews/SW-2639-decreasing-memory.md with a D question (memory cap?), ~30 min. Instrumentation used (pause at a frame count, names of frames, system allocator for malloc_history) was not committed.\nPaused 10 Nov for a session restart. Next: write docs/reviews/SW-2639-decreasing-memory.md (cause: decreasing proof chain via Nat.leTrans holds every level's h, ~3 KB/level; frames are small) with a D question on a per-check memory cap (Opus, ~30 min). Branch lane/SW-2639 deleted after merge (only the note).\n\nWrite-up (Opus, 10 Nov 2026, paper lane, ~10 min): docs/reviews/SW-2639-decreasing-memory.md. Found a non-chaining encoding: `f.%go`'s recursive call decides `Nat.leq (Succ (m y)) k` afresh and passes the match's `found` (rfl at run time); the old `h` and `p` appear only in the impossible branch. Kernel and runtimes unchanged, hashes of decreasing defs change. Hand-written model, 200,000 levels with an omega proof: chained 3.0 KB/level (671 MB), fresh check 0.86 KB/level (251 MB), time about the same (measured). Memory cap not recommended (bytes differ native vs wasm). D3474 (number to confirm): adopt the fresh-check encoding? [rec: yes, ordinary Opus lane]. Parked speed findings: argument lists spilled at capacity 8; closed omega certificate values rebuilt per level.\nWrite-up merged (10 Nov): docs/reviews/SW-2639-decreasing-memory.md. Recommends D3474: generated fuel helper decides Nat.leq (Succ (m y)) k afresh at each call (proof rfl), old proofs only in the impossible branch; model 3.0 -> 0.86 KB/level; kernel unchanged; hashes of decreasing defs change. No memory cap.\n\n16 Nov triage: write-up merged; D3474 not answered; speed work paused (D3465); parked in backlog.\n\nAudit note (22 Nov): 22 Nov 2026: the SW-2639 commits in git log are tutorial part 2 (number reused) plus the decreasing-memory write-up docs/reviews/SW-2639-decreasing-memory.md (0aeddba5e); the retention fix itself is not done.\n\nTriage (D3799, 2026-11-29): D3474 (fresh-check encoding for decreasing, changes hashes) unanswered; I did not probe (3 GB) Size L. Evidence: docs/reviews/SW-2639-decreasing-memory.md (0aeddba5e); no fix commit; docs/proposals/term-sharing.md:219 still names D3474",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10743,12 +10921,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "fuzz"
+        "fuzz",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-2466 (10 Nov 2026).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Partly done: FUZZ_ONLY already exists for fuzz:fmt (Taskfile.yml:538); the per-file sweep is a compute job and the broad tier's default was not raised.\n",
+      "body": "From SW-2466 (10 Nov 2026).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Partly done: FUZZ_ONLY already exists for fuzz:fmt (Taskfile.yml:538); the per-file sweep is a compute job and the broad tier's default was not raised.\n\nTriage (D3799, 2026-11-29): Part done: left is the per-file sweep as compute work and raising the broad default Size S. Evidence: Taskfile.yml:551,595 FUZZ_ONLY exists; broad tier default not raised",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10845,11 +11025,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Search the witness's own goal for ∃ statements Size M. Evidence: no commit; repro docs/tutorial/02-specs.sw priceMatch witness",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10859,12 +11042,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "bug"
+        "bug",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it (low priority).\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it (low priority).\n\nTriage (D3799, 2026-11-29): Hover vs check differ; case counts vary with time budget Size M. Evidence: no commit; repro named (docs/tutorial/02-specs.sw mixed coupon order) not run",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11005,12 +11192,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "soundness"
+        "soundness",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:severe"
       ],
       "epic": "audit-fuzzing",
-      "body": "Severity 2 (likely hole, unconfirmed), from SW-2659 (docs/reviews/SW-2659-kernel-soundness-audit.md, F1).\n\nThe problem: the salt that should stop 'a cache copied from elsewhere (a committed .stitchwort, a download)' (docs/proposals/check-cache.md §3.1) is read from check/header inside the cache directory (crates/driver/src/check_cache.rs:149-173), so a whole directory that arrives with a project fits. Entries are sealed with plain BLAKE3, no secret. Loaded entries go through admit_trusted_*, which skips type and termination checking. check, test and audit all read the cache by default (crates/cli/src/main.rs:1440-1451, 2690, 2727).\n\nConfirmed: cp -Rp a checked project with its .stitchwort to another folder and check there; the std.* entries keep their modification times, so they were read from the copy, not rebuilt.\nNot confirmed: a forged entry proving False (needs the encoder in crates/elab/src/cache/codec.rs).\n\nFix, one of: (a) seal each entry with a keyed hash whose key is per user and outside any project; (b) audit always checks in full, and check-cache.md says a cache directory is as trusted as the compiler. A trust decision: Matt's.\nAlso (SW-2672 G3, cache/mod.rs:2671-2688): after a replay, the entry's stated hashes are installed without being computed; later entries' dependency checks trust them. Fix: a mode, on in tests and audit, that recomputes and refuses a mismatch. Part of D3475.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/src/check_cache.rs:14 still reads the salt from check/header inside the cache directory.\n\nD3757 (27 Nov 2026), Matt: \"this feels like a theoretical problem we don't have, do nothing for now\". Stays in backlog, not to be raised again unless the situation changes (e.g. projects shared with their .stitchwort, or a published release).\n",
+      "body": "Severity 2 (likely hole, unconfirmed), from SW-2659 (docs/reviews/SW-2659-kernel-soundness-audit.md, F1).\n\nThe problem: the salt that should stop 'a cache copied from elsewhere (a committed .stitchwort, a download)' (docs/proposals/check-cache.md §3.1) is read from check/header inside the cache directory (crates/driver/src/check_cache.rs:149-173), so a whole directory that arrives with a project fits. Entries are sealed with plain BLAKE3, no secret. Loaded entries go through admit_trusted_*, which skips type and termination checking. check, test and audit all read the cache by default (crates/cli/src/main.rs:1440-1451, 2690, 2727).\n\nConfirmed: cp -Rp a checked project with its .stitchwort to another folder and check there; the std.* entries keep their modification times, so they were read from the copy, not rebuilt.\nNot confirmed: a forged entry proving False (needs the encoder in crates/elab/src/cache/codec.rs).\n\nFix, one of: (a) seal each entry with a keyed hash whose key is per user and outside any project; (b) audit always checks in full, and check-cache.md says a cache directory is as trusted as the compiler. A trust decision: Matt's.\nAlso (SW-2672 G3, cache/mod.rs:2671-2688): after a replay, the entry's stated hashes are installed without being computed; later entries' dependency checks trust them. Fix: a mode, on in tests and audit, that recomputes and refuses a mismatch. Part of D3475.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/src/check_cache.rs:14 still reads the salt from check/header inside the cache directory.\n\nD3757 (27 Nov 2026), Matt: \"this feels like a theoretical problem we don't have, do nothing for now\". Stays in backlog, not to be raised again unless the situation changes (e.g. projects shared with their .stitchwort, or a published release).\n\nTriage (D3799, 2026-11-29): Unforged hole; D3757 (27 Nov): do nothing for now, not to be raised again unless projects share their .stitchwort Size M. Evidence: crates/driver/src/check_cache.rs:14 still reads the salt from check/header inside the cache dir",
       "created": "2026-11-10",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11094,16 +11285,17 @@
     {
       "id": 2683,
       "title": "Read-back checks a variable is in scope with debug_assert! only (value.rs:3278): make it a real check (SW-2672 G1)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "soundness"
+        "soundness",
+        "resolution:done-elsewhere"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-2672 (10 Nov 2026), severity 3, not reachable today. Opus (kernel). Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true, moved: the debug_assert is now at crates/core/src/value.rs:3687 (was :3278).\n",
+      "body": "From SW-2672 (10 Nov 2026), severity 3, not reachable today. Opus (kernel). Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true, moved: the debug_assert is now at crates/core/src/value.rs:3687 (was :3278).\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (8b2033a26): Read-back's scope check is a real assert since SW-3593 Evidence: crates/core/src/value.rs:5473-5478 now has assert!(l < level, ...) in release (git show 8b2033a26, SW-3593)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11113,12 +11305,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "soundness"
+        "soundness",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-2672 (10 Nov 2026), severity 3, not reachable today. Est. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-read today.\n",
+      "body": "From SW-2672 (10 Nov 2026), severity 3, not reachable today. Est. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-read today.\n\nTriage (D3799, 2026-11-29): Latent, not reachable today (SW-2672 G2) Size M. Evidence: crates/elab/src/cache/codec.rs:296-324 still keys ids by pointer",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11145,12 +11339,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "soundness"
+        "soundness",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-2672 (10 Nov 2026): both audits' probes went through the elaborator, which refuses most false statements first. Design first (Opus). Est. 2 h design.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Partly covered: crates/core/tests/it/kernel.rs and common/mod.rs already build core terms by hand; there is still no core-term fuzzer or text format.\n",
+      "body": "From SW-2672 (10 Nov 2026): both audits' probes went through the elaborator, which refuses most false statements first. Design first (Opus). Est. 2 h design.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Partly covered: crates/core/tests/it/kernel.rs and common/mod.rs already build core terms by hand; there is still no core-term fuzzer or text format.\n\nTriage (D3799, 2026-11-29): Part done: left is well-formed false-statement core terms so acceptance is tested without the elaborator; design first Size L. Evidence: crates/core/tests/it/fuzz.rs feeds random ill-formed core terms but checks only no-panic; kernel.rs builds terms by hand",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11691,11 +11887,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no out-of-context read-back oracle; crates/elab/src/lift.rs:1625 only has an internal-error check for lifted calls.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no out-of-context read-back oracle; crates/elab/src/lift.rs:1625 only has an internal-error check for lifted calls.\n\nTriage (D3799, 2026-11-29): Fuzz/audit oracle over messages and counterexamples Size M. Evidence: no out-of-context read-back oracle (see SW-3593's runtime assert in value.rs:5473 for the one check)",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11720,11 +11919,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\nAfter SW-2766: remaining std warnings Float.Theory.{magUnitsStepAcross, halveLow, firstLow, firstHigh, addInfComm} need several related large values (2^52 - 1 etc.) at once, and Parse.linesBlank needs three specific lists; this ticket's constants pool is the next step for them.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no constants pool in counterexample search.\n",
+      "body": "\nAfter SW-2766: remaining std warnings Float.Theory.{magUnitsStepAcross, halveLow, firstLow, firstHigh, addInfComm} need several related large values (2^52 - 1 etc.) at once, and Parse.linesBlank needs three specific lists; this ticket's constants pool is the next step for them.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no constants pool in counterexample search.\n\nTriage (D3799, 2026-11-29): Next step for the Float.Theory and Parse.linesBlank vacuity warnings Size M. Evidence: no constants pool in counterexample search",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11733,11 +11935,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Partly done: SW-3920 covers the warning text (audit.rs:540-545 names the first false hypothesis); the search-log and JSON histogram is not built.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Partly done: SW-3920 covers the warning text (audit.rs:540-545 names the first false hypothesis); the search-log and JSON histogram is not built.\n\nTriage (D3799, 2026-11-29): Part done: left is the search-log and JSON histogram Size S. Evidence: audit.rs:540-545 names the first false hypothesis (SW-3920); no histogram in log or JSON",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11759,11 +11964,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Reuse a value between parameters of one type Size S. Evidence: no commit",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11772,11 +11980,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Vacuity verdict when a statement has no hypotheses of its own Size S. Evidence: no commit",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11837,11 +12048,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no property test; crates/core/src/value.rs:5580 IDENTICAL_UNRECORDED is now 64 (the ticket speaks of usize::MAX).\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no property test; crates/core/src/value.rs:5580 IDENTICAL_UNRECORDED is now 64 (the ticket speaks of usize::MAX).\n\nTriage (D3799, 2026-11-29): Property test for the pair memo Size S. Evidence: crates/core/src/value.rs:7636 IDENTICAL_UNRECORDED is now 64 (ticket says usize::MAX); no property test",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13091,11 +13305,16 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:minor"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the reproducer was on Overmind.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the reproducer was on Overmind.\n\nTriage (D3799, 2026-11-29): A failing check over 90 s is an editor hang risk; copy the file into docs/reviews/repros first Size M. Evidence: reproducer only on Overmind (target/soundness-fuzz/2c01-2894-4-expensive.sw), not in the repo",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13137,11 +13356,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:major"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\nSecond case, Speedwell, elab fuzz 0x2c91 case 5595 at 58c3bcac7 (12 Nov 09:43): examples/accept/decreasing-lambda.sw mutated to theorem weightTwelve: weight 340282366920938463463374607431768211456 = 0 := rfl (again 2^128 into a decreasing function). Oracle line not captured (my output filter); reproducer kept at Speedwell target/fuzz-keep/2c91-5595.sw. Same family: a decreasing function's fuel or measure on a huge literal.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; related attempts are under SW-2639.\n",
+      "body": "\nSecond case, Speedwell, elab fuzz 0x2c91 case 5595 at 58c3bcac7 (12 Nov 09:43): examples/accept/decreasing-lambda.sw mutated to theorem weightTwelve: weight 340282366920938463463374607431768211456 = 0 := rfl (again 2^128 into a decreasing function). Oracle line not captured (my output filter); reproducer kept at Speedwell target/fuzz-keep/2c91-5595.sw. Same family: a decreasing function's fuel or measure on a huge literal.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; related attempts are under SW-2639.\n\nTriage (D3799, 2026-11-29): Same family as SW-2639: a huge literal into a decreasing function exceeds memory Size M. Evidence: seeds 0x25a8 and 0x2c91 and the full statements are on the ticket (decreasing-lambda.sw mutated to weight 2^128 = 0 := rfl); same cause as SW-2639; not run here (multi-GB)",
       "created": "2026-11-12",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16039,11 +16263,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:medium",
+        "sev:minor"
+      ],
       "epic": "audit-fuzzing",
-      "body": "The mutation: one name swapped, List.memRangeFrom → List.memRangeBounds in 'let columnSmall := List.memRangeBounds column lab.width 0 columnMember' (Part2.sw positionsOnlyOnMap). So a wrong lemma name/arity in a let before omega takes >90 s to reject instead of a quick type error. Full mutant: copy positionsOnlyOnMap and swap that one name. Likely omega or the elaborator searching hard with an ill-typed hypothesis (or unifying memRangeBounds' arguments).\n\nSecond family (Overmind seed 0x708, mutant 1664, 91 s each): aoc Year2024/Day04/Proofs/Part1.sw:108 throughEmpty2 (rewrite three zipWith4NilSecond lemmas, then rfl). Mutants: (1) statement '= 0' → '= 1', proof unchanged; (2) statement's first and third swapped (countThrough third [] first fourth), proof unchanged; (3) whole proof → 'cases'. All three are failing checks that take >90 s, as is family 1 (a wrong lemma name in a let before omega). Suspect a shared expensive error path (unfolding countThrough for the mismatch message or a failing rfl normalising deeply, or cases' search) rather than four separate bugs; profile mutant (1) first: a wrong numeral after rfl should fail fast.",
+      "body": "The mutation: one name swapped, List.memRangeFrom → List.memRangeBounds in 'let columnSmall := List.memRangeBounds column lab.width 0 columnMember' (Part2.sw positionsOnlyOnMap). So a wrong lemma name/arity in a let before omega takes >90 s to reject instead of a quick type error. Full mutant: copy positionsOnlyOnMap and swap that one name. Likely omega or the elaborator searching hard with an ill-typed hypothesis (or unifying memRangeBounds' arguments).\n\nSecond family (Overmind seed 0x708, mutant 1664, 91 s each): aoc Year2024/Day04/Proofs/Part1.sw:108 throughEmpty2 (rewrite three zipWith4NilSecond lemmas, then rfl). Mutants: (1) statement '= 0' → '= 1', proof unchanged; (2) statement's first and third swapped (countThrough third [] first fourth), proof unchanged; (3) whole proof → 'cases'. All three are failing checks that take >90 s, as is family 1 (a wrong lemma name in a let before omega). Suspect a shared expensive error path (unfolding countThrough for the mismatch message or a failing rfl normalising deeply, or cases' search) rather than four separate bugs; profile mutant (1) first: a wrong numeral after rfl should fail fast.\n\nTriage (D3799, 2026-11-29): Failing checks take over 90 s: an editor hang for such an edit Size M. Evidence: exact mutants on the ticket: Aoc.Year2024.Day06 Part2.sw positionsOnlyOnMap List.memRangeFrom -> memRangeBounds (91.9 s, seed 0x700) and Day04 Part1.sw:108 three variants (seed 0x708); fuzz found, not rerun here (whole-namespace check)",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16068,11 +16297,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "From SW-3497: the fuzzer now sees Internal errors where declarations used to be left as written; fuzz properties should report them as findings (with the case), not stop the run at the first.",
+      "body": "From SW-3497: the fuzzer now sees Internal errors where declarations used to be left as written; fuzz properties should report them as findings (with the case), not stop the run at the first.\n\nTriage (D3799, 2026-11-29): Per-pass fuzz properties and Internal errors as findings Size S. Evidence: crates/fmt/tests/it/fuzz.rs:669-671 panics at the first Internal error; no FUZZ_PASSES in crates (only docs/proposals/fmt-passes.md:319)",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16113,14 +16345,16 @@
     {
       "id": 3502,
       "title": "[DeepSeek] fmt fuzzer: count and report declarations left as written (per-declaration fallback), so a rule change can't quietly fall back; ~15 per 40,000 comment-mode cases today (SW-3494). Until fmt passes L4 removes the fallback",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:obsolete"
+      ],
       "epic": "audit-fuzzing",
-      "body": "",
+      "body": "Closed by triage (D3799, 2026-11-29), obsolete (SW-3497): The ticket counts fallbacks until L4 removes them; they are gone Evidence: 60bc008f8 (Merge SW-3497, fmt passes L4) removed the per-declaration 'left as written' fallbacks; grep of crates finds no LEFT_AS_WRITTEN or REFUSE_FOR_TEST",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16295,11 +16529,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "Fuzz refusal sample (Overmind, seed 0x91f case 1987, COMMENTS=0.3): a comment line cut a def header so ':=' starts line 3 → E-PARSE ':=' can't start a declaration. Refused, not a bug; same class as SW-3525.\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] fmt fuzz: since SW-3497, 9-14 of 20,000 comment-mode cases per seed are 'parsed, then refused' (was 0). Classify them (likely SW-3497's leading ':=' refusal, SW-3525; or a new family) and either make the fuzzer report them as skipped-by-design or file the family; seeds 0x806/0x809/0x80a (from SW-3540)\n",
+      "body": "Fuzz refusal sample (Overmind, seed 0x91f case 1987, COMMENTS=0.3): a comment line cut a def header so ':=' starts line 3 → E-PARSE ':=' can't start a declaration. Refused, not a bug; same class as SW-3525.\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] fmt fuzz: since SW-3497, 9-14 of 20,000 comment-mode cases per seed are 'parsed, then refused' (was 0). Classify them (likely SW-3497's leading ':=' refusal, SW-3525; or a new family) and either make the fuzzer report them as skipped-by-design or file the family; seeds 0x806/0x809/0x80a (from SW-3540)\n\nTriage (D3799, 2026-11-29): Classify as skipped-by-design (leading := refusal, SW-3525) or file the family Size S. Evidence: crates/fmt/tests/it/fuzz.rs:543-557 counts 'refused' apart but does not classify the family",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16961,11 +17198,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "\n\nBacklog grooming 27 Nov 2026: The minimals were copied into the repo: dev/fuzz-findings/fmt (21 entries, commit 639735407), not \"27 in the session scratchpad\". Remaining work: make them named fmt tests (nothing in crates/ or tools/ refers to dev/fuzz-findings/fmt; only crates/fmt/src/lib.rs:69 lists the parent folder as skipped).\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: The minimals were copied into the repo: dev/fuzz-findings/fmt (21 entries, commit 639735407), not \"27 in the session scratchpad\". Remaining work: make them named fmt tests (nothing in crates/ or tools/ refers to dev/fuzz-findings/fmt; only crates/fmt/src/lib.rs:69 lists the parent folder as skipped).\n\nTriage (D3799, 2026-11-29): Make them named fmt tests Size S. Evidence: dev/fuzz-findings/fmt has 21 files; nothing in crates/ or tools/ runs them (only crates/fmt/src/lib.rs:69 skips the folder)",
       "created": "2026-11-16",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19379,11 +19619,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "audit-fuzzing",
-      "body": "Also (SW-4015): example theorems for JoinProofs' closesSolid, closerCloses, closerNotComma, closeTrails (random texts are rarely ), ] or ,).",
+      "body": "Also (SW-4015): example theorems for JoinProofs' closesSolid, closerCloses, closerNotComma, closeTrails (random texts are rarely ), ] or ,).\n\nTriage (D3799, 2026-11-29): Audit generator for structural hypotheses Size M. Evidence: SW-4006 lastPair users in tools/fmt/src/Syntax/SettleBareProofs.sw still warn",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -24930,12 +25173,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "bug"
+        "bug",
+        "kind:bug",
+        "state:confirmed",
+        "impact:medium",
+        "sev:major"
       ],
       "epic": "audit-fuzzing",
-      "body": "[Opus] Overmind, fuzz:elab batch 67 (SEED=0x26112643 CASES=5000 at aa188260e), case 3455 (rng 0xa3fe11dccf15abf5, from accept/build-eight.sw). Repro: docs/reviews/repros/fuzz-elab-26112643-3455-hang.sw. A conjunct missing its argument (`d.contains ∧ …`) should give E-NOT-A-TYPE; time grows steeply with the number of full conjuncts before it: 1 or 2 about 10 s (a --no-cache check's usual time on Overmind), 3 about 13.5 s, 4 past 60 s; unreduced past 300 s at ~284 MB with no error and no E-RESOURCE. Also on 98f88b21a (before 27 Nov afternoon's merges), so not new today. Find where the elaborator retries (likely error recovery or unification over the ∧ chain re-elaborating each alternative), make it linear or bounded; the error comes promptly. Test: the repro checks with E-NOT-A-TYPE in a few seconds (an example in examples/reject with its snapshot).\n",
+      "body": "[Opus] Overmind, fuzz:elab batch 67 (SEED=0x26112643 CASES=5000 at aa188260e), case 3455 (rng 0xa3fe11dccf15abf5, from accept/build-eight.sw). Repro: docs/reviews/repros/fuzz-elab-26112643-3455-hang.sw. A conjunct missing its argument (`d.contains ∧ …`) should give E-NOT-A-TYPE; time grows steeply with the number of full conjuncts before it: 1 or 2 about 10 s (a --no-cache check's usual time on Overmind), 3 about 13.5 s, 4 past 60 s; unreduced past 300 s at ~284 MB with no error and no E-RESOURCE. Also on 98f88b21a (before 27 Nov afternoon's merges), so not new today. Find where the elaborator retries (likely error recovery or unification over the ∧ chain re-elaborating each alternative), make it linear or bounded; the error comes promptly. Test: the repro checks with E-NOT-A-TYPE in a few seconds (an example in examples/reject with its snapshot).\n\nTriage (D3799, 2026-11-29): A half-typed conjunct in a long ∧ chain makes check take 20+ s: editor hang Size M. Evidence: probe probes-speed-audit/hang.sw (docs/reviews/repros/fuzz-elab-26112643-3455-hang.sw): check --no-cache gives E-NOT-A-TYPE only after 22 s on this machine (ticket: over 60 s on Overmind)",
       "created": "2026-11-27",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -24945,12 +25192,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "bug"
+        "bug",
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "[Opus] Overmind, fuzz:elab batch 67 (SEED=0x26112643 at aa188260e), case 3457 (rng 0x86c9bc16310fe031, from accept/cast-ends-tested-once.sw). Mutation in `oneStep`: `… = J (y e => Nat) 0 (hyp (tower hyp 40))` became `(tower hyp 39)`, so the statement compares two different stuck casts (plus a stray duplicated `def idn` line). Original: 1.5 s, 175 MB. Mutant: 50 s, 3,708 MB peak, then E-PARSE and E-REFL. Overmind's guess (unverified): the ends-tested-once memo (the example's header says the work \"doubled at each level\" without it) doesn't cover the failing, unequal-ends path. Not reduced, not run on an older build. Get the case file from Overmind (S/fuzz/elab-0x26112643.findings/26112643-3457.sw) into docs/reviews/repros/, reduce it (the mutation in oneStep alone), find whether the memo misses the failing path, fix, and test: the refusal comes in about the original's time and memory. A kernel/conversion change: Fable review before merge.\n\nCase file (unreduced, as saved by the fuzzer; SW-4932 header not added to keep it exact): docs/reviews/repros/fuzz-elab-26112643-3457-cast-memory.sw. Overmind at 5ed4d7eed: check --no-cache --jobs 1, 49.6 s, 3,708 MB peak, then E-PARSE and two E-REFL, one declaration relying on a failed one. Note the stray `def idn` line makes idn fail to parse, so tower and both theorems are checked against a broken idn; part of the reduction is whether the blow-up needs that. Overmind will try a reduction (oneStep change alone, smaller depths, memory cap) in an idle gap.\n\nReduced (Overmind, 27 Nov evening; its first guess was wrong): the 40->39 change is harmless (0.8 s, 171 MB with idn defined). The trigger is idn being unusable (the stray def line is an E-PARSE), which leaves every cast stuck. Repro with no parse error: docs/reviews/repros/fuzz-elab-26112643-3457-opaque-tower.sw (opaque idn, towerZero at depth 40): E-REFL, correct, but 7.8 s and 1,932 MB. Peak RSS by depth: 0: 179 MB (checks), 4: 170, 8: 173, 12: 347, 16: 590, 20: 812, 40: 1,932 MB: linear, about 55-60 MB a level past 8, not doubling. Note 1 of the E-REFL prints the stuck left side, cut off with an ellipsis, so the cost may be in normalising or printing the failed side for the message (unchecked). oneStep alone with the broken idn: 3,719 MB, 15.7 s (two such sides). Measure where the memory goes (computing the stuck side vs printing it) before changing anything.\n",
+      "body": "[Opus] Overmind, fuzz:elab batch 67 (SEED=0x26112643 at aa188260e), case 3457 (rng 0x86c9bc16310fe031, from accept/cast-ends-tested-once.sw). Mutation in `oneStep`: `… = J (y e => Nat) 0 (hyp (tower hyp 40))` became `(tower hyp 39)`, so the statement compares two different stuck casts (plus a stray duplicated `def idn` line). Original: 1.5 s, 175 MB. Mutant: 50 s, 3,708 MB peak, then E-PARSE and E-REFL. Overmind's guess (unverified): the ends-tested-once memo (the example's header says the work \"doubled at each level\" without it) doesn't cover the failing, unequal-ends path. Not reduced, not run on an older build. Get the case file from Overmind (S/fuzz/elab-0x26112643.findings/26112643-3457.sw) into docs/reviews/repros/, reduce it (the mutation in oneStep alone), find whether the memo misses the failing path, fix, and test: the refusal comes in about the original's time and memory. A kernel/conversion change: Fable review before merge.\n\nCase file (unreduced, as saved by the fuzzer; SW-4932 header not added to keep it exact): docs/reviews/repros/fuzz-elab-26112643-3457-cast-memory.sw. Overmind at 5ed4d7eed: check --no-cache --jobs 1, 49.6 s, 3,708 MB peak, then E-PARSE and two E-REFL, one declaration relying on a failed one. Note the stray `def idn` line makes idn fail to parse, so tower and both theorems are checked against a broken idn; part of the reduction is whether the blow-up needs that. Overmind will try a reduction (oneStep change alone, smaller depths, memory cap) in an idle gap.\n\nReduced (Overmind, 27 Nov evening; its first guess was wrong): the 40->39 change is harmless (0.8 s, 171 MB with idn defined). The trigger is idn being unusable (the stray def line is an E-PARSE), which leaves every cast stuck. Repro with no parse error: docs/reviews/repros/fuzz-elab-26112643-3457-opaque-tower.sw (opaque idn, towerZero at depth 40): E-REFL, correct, but 7.8 s and 1,932 MB. Peak RSS by depth: 0: 179 MB (checks), 4: 170, 8: 173, 12: 347, 16: 590, 20: 812, 40: 1,932 MB: linear, about 55-60 MB a level past 8, not doubling. Note 1 of the E-REFL prints the stuck left side, cut off with an ellipsis, so the cost may be in normalising or printing the failed side for the message (unchecked). oneStep alone with the broken idn: 3,719 MB, 15.7 s (two such sides). Measure where the memory goes (computing the stuck side vs printing it) before changing anything.\n\nTriage (D3799, 2026-11-29): Refusal of a stuck cast tower is memory-heavy; Fable review before merge (conversion) Size M. Evidence: probe probes-speed-audit/tower.sw (repro opaque-tower.sw): check --no-cache 4.3 s, 1.99 GB max RSS, correct E-REFL, memory about 55-60 MB per level",
       "created": "2026-11-27",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
