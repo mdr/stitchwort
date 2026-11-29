@@ -1,5 +1,5 @@
 {
-  "next": 5137,
+  "next": 5138,
   "tickets": [
     {
       "id": 47,
@@ -29000,9 +29000,9 @@
     {
       "id": 5134,
       "title": "Lint hint L-RANGE: a written List.range a b is a ..< b, and List.range a (b + 1) is a ..= b (List.range 0 boxId.letters.length -> 0 ..< boxId.letters.length); brackets per the range's precedence (docs/syntax.md Ranges)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5134",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -29016,9 +29016,9 @@
     {
       "id": 5135,
       "title": "Lint hint L-SHADOW (D3803): a lambda parameter, match binder or let that hides a local of the same definition (parameter, pattern variable or let); the only exception is rewrite … at h then, which rebinds by design; hiding top-level names stays W-LAMBDA-SHADOW (SW-3536)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5134",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -29032,15 +29032,33 @@
     {
       "id": 5136,
       "title": "Lint hint L-NONEMPTY-BRACKETS: NonEmptyList.singleton x where the expected type is a NonEmptyList is [x] (D2396 brackets); likewise NonEmptyList written as { head = x, tail = [y, z] } or NonEmptyList.cons chains with a known type -> [x, y, z] if simple",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5134",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "syntax-language",
       "body": "Matt asked, 29 Nov 2026 ('Yeah, please add that suggestion'). Verified: Map.insertWith grouped key [x] NonEmptyList.append checks where grouped: Map k (NonEmptyList a). Fire only where the expected type is already known to be NonEmptyList at that point (a [x] with no expected type builds a List), so the fix must elaborate the same; test that. 35 NonEmptyList.singleton uses across aoc/, std, tools/. Queued with the other lint lanes (lint.rs): after SW-5131, SW-5134, SW-5135.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5137,
+      "title": "stitchwort lint by namespace name reports 0 hints where the same day by file path reports 8 (Day20, with --no-cache)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-5131 finding (29 Nov 2026): lint aoc Aoc.Year20xx.Day20 printed '0 hints'; lint by Day20.sw path printed 8 L-METHOD-SECTION hints.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
