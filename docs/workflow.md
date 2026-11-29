@@ -236,6 +236,11 @@ A batch that changes `std/core` or `crates/elab/src/cache` also runs
 differential tests that a core replayed from its entry equals one
 elaborated, which carry the completeness of SW-4814's state list
 (SW-4814 Fable review).
+A batch that touches Rust in `crates/elab`, `crates/core` or `crates/syntax`
+also runs the recursion audit,
+`package(stitchwort-core) & test(/recursion::self_recursion_is_guarded_or_stated/)`
+(0.2 s): new unguarded self-recursion in lint helpers turned the quick
+tier red twice on 29 Nov 2026 (SW-5127).
 
 When something slips past, it is fixed or reverted; the merge check does
 not grow to cover it. Matt, 16 Nov 2026: "We want to be really
