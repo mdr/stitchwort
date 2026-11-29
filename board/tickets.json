@@ -29244,7 +29244,7 @@
       "id": 5146,
       "title": "calc step whose term holds a let-bound lambda elaborates into nested lets with Std.Effect.runPure and fails with E-CALC-STEP; workaround typed let plus rewrite",
       "status": "doing",
-      "agent": "Sonnet",
+      "agent": "Opus",
       "where": ".claude/worktrees/SW-5146",
       "labels": [
         "kind:bug",
