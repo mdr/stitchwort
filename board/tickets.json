@@ -1,5 +1,5 @@
 {
-  "next": 5134,
+  "next": 5135,
   "tickets": [
     {
       "id": 47,
@@ -28990,6 +28990,22 @@
       ],
       "epic": "std-library",
       "body": "Requested by the AoC 2018 session for Matt's day 2 work, 29 Nov 2026.\n1. Map.findKey (m: Map k v) (p: k -> v -> Bool): Option k and Map.findValue: Option v, in Map/Map.sw next to Map.find. Lemmas: findKey = (find p).map .fst (findValue: .snd); findKey p = Some key -> exists value, get key = Some value and p key value = True (findValue likewise); findKey p = None <-> not any p (likewise). Optional: Map.findMap (f: k -> v -> Option b), mirroring List.findMap.\n2. Map.memValues: value in m.values <-> exists key, m.get key = Some value. Map.memCountsValues (n != 0 needed): n in (counts xs).values <-> exists x, xs.count (== x) = n, next to getOrCounts/countsPositive. Proofs in Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/Lemmas.sw (copy at the lane's scratch).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5134,
+      "title": "Lint hint L-RANGE: a written List.range a b is a ..< b, and List.range a (b + 1) is a ..= b (List.range 0 boxId.letters.length -> 0 ..< boxId.letters.length); brackets per the range's precedence (docs/syntax.md Ranges)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt asked, 29 Nov 2026. About 453 'List.range 0' in aoc/src. Same term (a ..< b is List.range a b), so the fix changes no hashes. Not in a proof's own statement where List.range is the lemma's subject? Lane decides; std lemma statements about List.range itself stay. Queued after SW-5131 (same file, lint.rs); Sonnet.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
