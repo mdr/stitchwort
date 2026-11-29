@@ -28363,7 +28363,7 @@
     {
       "id": 5099,
       "title": "Repro pass: try to reproduce each of the 181 state:needs-repro tickets; confirm with a case or close as fixed",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -28371,7 +28371,7 @@
         "impact:high"
       ],
       "epic": "board-grooming",
-      "body": "Matt, 29 Nov 2026: 'Yes, please groom the suspected bugs as discussed.' DeepSeek via OpenCode, four batches of ~45 in scratch clones, small single-file probes with the main release binary, 60 s timeout each; heavy repros (memory blowups, long hangs, fuzz batches, Overmind-only, editor/browser) skipped and marked. Reproduced → state:confirmed with the case on the ticket; the ticket's own exact repro now behaving correctly → closed resolution:done-elsewhere; a reconstructed probe that doesn't reproduce → stays needs-repro with the probe noted. The 82 needs-decision tickets stay on the backlog (Matt, 29 Nov 2026).",
+      "body": "Matt, 29 Nov 2026: 'Yes, please groom the suspected bugs as discussed.' DeepSeek via OpenCode, four batches of ~45 in scratch clones, small single-file probes with the main release binary, 60 s timeout each; heavy repros (memory blowups, long hangs, fuzz batches, Overmind-only, editor/browser) skipped and marked. Reproduced → state:confirmed with the case on the ticket; the ticket's own exact repro now behaving correctly → closed resolution:done-elsewhere; a reconstructed probe that doesn't reproduce → stays needs-repro with the probe noted. The 82 needs-decision tickets stay on the backlog (Matt, 29 Nov 2026).\n\nRepro pass finished 29 Nov 2026: all 181 needs-repro bugs probed (batches 0-3 on Speedwell and Overmind, a Sonnet retry of 49, Overmind heavy 17). On the board now: 63 confirmed with a case, 15 of the probed tickets done (fixed by their own repro, or fixed today by lanes), the rest annotated with what was tried. Tools: board/apply-repro.js.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
