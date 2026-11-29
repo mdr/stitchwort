@@ -5,9 +5,9 @@ expression: warnings
 [L-COMPREHENSION] Hint: this nest of `flatMap`s is a list comprehension: write `[for … => …]`
     ╭─[ accept/lint-comprehension.sw:10:3 ]
     │
- 10 │   List.range 0 height |> .flatMap (row => List.range 0 width |> .map (column => (row, column)))
-    │   ─────────────────────────────────────────────┬─────────────────────────────────────────────  
-    │                                                ╰─────────────────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
+ 10 │   0 ..< height |> .flatMap (row => 0 ..< width |> .map (column => (row, column)))
+    │   ──────────────────────────────────────┬──────────────────────────────────────  
+    │                                         ╰──────────────────────────────────────── write `[for p in xs, q in ys => e]`, without the lambdas
     │ 
     │ Note: `[for p in xs, q in ys, if c => e]` is the same term as the nest of `flatMap`, `map` and `filterMap` calls (docs/syntax.md, "List comprehensions"); the quick fix "Write a list comprehension" does it
 ────╯
