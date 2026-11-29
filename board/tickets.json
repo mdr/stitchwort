@@ -29725,7 +29725,7 @@
     {
       "id": 5171,
       "title": "f.induct for a lifted match on several expressions (match f rest, x with …): split it in the generated proof so each case gets its premises, which transmissionBits (2021 Day16), sumMagnitudes (Day18) and walk need; the earlier-alternative premise becomes ∀ … => e1 = p1 → e2 ≠ p2; design note first (SW-2877 option b)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5171",
       "labels": [
@@ -29733,7 +29733,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-2877 follow-up, 29 Nov 2026. After the scrutinee-hypothesis decision.\n\nAlso fold in SW-5170's review nits (docs/reviews/SW-5170-induct-scrutinee-review.md): history-narrating comments at induct.rs ~:91 and ~:1056; the inner k at ~:1071 shadowing the row index; the bits test only checking 'several'; function-induct-scrutinee.md §2.3 item 4 still says the lambda case is refused (it's kept, the orchestrator's call, 29 Nov 2026).",
+      "body": "SW-2877 follow-up, 29 Nov 2026. After the scrutinee-hypothesis decision.\n\nAlso fold in SW-5170's review nits (docs/reviews/SW-5170-induct-scrutinee-review.md): history-narrating comments at induct.rs ~:91 and ~:1056; the inner k at ~:1071 shadowing the row index; the bits test only checking 'several'; function-induct-scrutinee.md §2.3 item 4 still says the lambda case is refused (it's kept, the orchestrator's call, 29 Nov 2026).\n\nDone 29 Nov 2026 (Opus lane, 22:05-23:05): split S2 built in induct.rs. bits, walk, transmissionBits, sumMagnitudes get principles; whole statements pinned in function_induct::a_match_on_several_expressions_is_split and function_equations (walk). No existing principle changed or lost; no existing hash moved (only additions in function-induct-scrutinee-only). Review fixes folded in. Commit 28e1f07a9.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
