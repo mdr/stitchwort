@@ -1,5 +1,5 @@
 {
-  "next": 5156,
+  "next": 5158,
   "tickets": [
     {
       "id": 47,
@@ -29400,6 +29400,38 @@
       ],
       "epic": "test-infra",
       "body": "SW-5139 finding, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5156,
+      "title": "AoC 2018 day 2 into aoc/: part 1 checksum via Map.counts, part 2 via a groupByMulti multimap of templates with Map.findKey, spec, proofs (34 theorems: hasLetterTimesCorrect, part2Sound, part2Complete), 18 tests, input, NOTES-2018.md section, community comparison; built by Matt's AoC 2018 session, pushed as lane/SW-N for review",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "aoc-older",
+      "body": "Requested by the AoC 2018 session for Matt, 29 Nov 2026, as SW-5060 for day 1. Uses SW-5133's Map additions; no dedup (List.unique).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5157,
+      "title": "Std candidates from AoC 2018 day 2's Proofs/Lemmas.sw (~25 generic lemmas: groupByMulti, zip/count, List.set blanks, Distinct): move each that is generic into std with docs, and day 2 uses the std ones",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Filed per CLAUDE.md (generic lemmas proved in aoc/ belong in std). After SW-5156 merges.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
