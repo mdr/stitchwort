@@ -29703,16 +29703,15 @@
     {
       "id": 5170,
       "title": "f.induct gives a recursive call in a match's scrutinee or an if's condition its own induction hypothesis, as Lean's functional induction does; changes settle.induct and Aoc.Year2021.Day16.readPackets.induct on purpose; patch from SW-2877 (~25 lines, kernel-accepted); Fable paper lane decides (Matt, 29 Nov 2026)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5170",
       "labels": [
         "kind:feature",
-        "state:needs-decision",
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.",
+      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.\n\nD3810, Matt, 29 Nov 2026: \"happy to go with Fable's recommendation on this one\": design A from docs/proposals/function-induct-scrutinee.md.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
