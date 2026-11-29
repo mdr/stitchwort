@@ -28471,9 +28471,9 @@
     {
       "id": 5107,
       "title": "Lifting: a match written directly in a declaration's body is invisible to proofs later in the same body (goal shows _); admit body-level matches that refer to nothing pending, as preadmit does for local defs (design note first)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5107",
       "labels": [
         "kind:improvement",
         "impact:medium"
