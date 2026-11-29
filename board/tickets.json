@@ -1,5 +1,5 @@
 {
-  "next": 5168,
+  "next": 5169,
   "tickets": [
     {
       "id": 47,
@@ -28773,10 +28773,10 @@
       "labels": [
         "kind:perf",
         "state:confirmed",
-        "impact:low"
+        "impact:medium"
       ],
       "epic": "performance",
-      "body": "Overmind rolling check, 29 Nov 2026, first cycle since f7fa390b4. Bisect with the bench's allocation counter (cheap: one bench case). If the cause is an intended change (e.g. SW-5107's retry bookkeeping, SW-3356's length pass, SW-1635's output buffer), re-record the baseline with the reason; otherwise fix. Perf-log entry either way.",
+      "body": "Overmind rolling check, 29 Nov 2026, first cycle since f7fa390b4. Bisect with the bench's allocation counter (cheap: one bench case). If the cause is an intended change (e.g. SW-5107's retry bookkeeping, SW-3356's length pass, SW-1635's output buffer), re-record the baseline with the reason; otherwise fix. Perf-log entry either way.\n\n29 Nov 2026, Overmind at 17b3592d2: grown to +15.3% (78,604 -> 90,650). Today's new check-time lints (SW-5134 range, SW-5135 shadow, SW-5141 membership, SW-5131 method section) are likely candidates for the extra 4,000; bisect over today's merges first.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -29162,7 +29162,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.\n\n\nLane notes (Sonnet, 29 Nov): two lints. `membership` (L-MEMBERSHIP, same term): `List.Mem x xs`, `¬List.Mem x xs`, a Set's or Map's `s.contains x = True`, and a Bool-position `s.contains x` / `!s.contains x` on a Set or Map. `membership-list` (L-MEMBERSHIP-LIST, convertible): a Bool-position `xs.contains x` on a list. The checker records which membership shapes were checked against Bool (a `bool_membership` lint fact); `x ∈ c` is a Prop elsewhere. Not fired: a list's `xs.contains x = True` (only equal via List.memContains) and `s.contains x = False` (`x ∉ s` is `Not (… = True)`, another statement); both probed as E-TYPE-MISMATCH. Commit 116a075da. Model result: Sonnet, worked, ~80 min (est. 45).\n\nModel result: Sonnet, needed fixes (membership fires inside the insert-new examples, clashing with that hint and breaking two lints tests: SW-5154), ~25 min (est. 45). Merged 29 Nov 2026; example snapshots accepted by the orchestrator.",
+      "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.\n\n\nLane notes (Sonnet, 29 Nov): two lints. `membership` (L-MEMBERSHIP, same term): `List.Mem x xs`, `¬List.Mem x xs`, a Set's or Map's `s.contains x = True`, and a Bool-position `s.contains x` / `!s.contains x` on a Set or Map. `membership-list` (L-MEMBERSHIP-LIST, convertible): a Bool-position `xs.contains x` on a list. The checker records which membership shapes were checked against Bool (a `bool_membership` lint fact); `x ∈ c` is a Prop elsewhere. Not fired: a list's `xs.contains x = True` (only equal via List.memContains) and `s.contains x = False` (`x ∉ s` is `Not (… = True)`, another statement); both probed as E-TYPE-MISMATCH. Commit 116a075da. Model result: Sonnet, worked, ~80 min (est. 45).\n\nModel result: Sonnet, needed fixes (membership fires inside the insert-new examples, clashing with that hint and breaking two lints tests: SW-5154), ~25 min (est. 45). Merged 29 Nov 2026; example snapshots accepted by the orchestrator.\n\nOvermind samples, 29 Nov 2026: of 10 L-MEMBERSHIP-LIST firings, 5 use contains as a Bool value (compared with ==, or a Bool-valued def or lambda), where x ∈ xs is a decided Prop: same value, different term. Judge whether the hint should stay quiet where a Bool is compared or returned; filed with SW-5168's overlap work.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
@@ -29632,6 +29632,24 @@
       ],
       "epic": "test-infra",
       "body": "SW-5142 finding, 29 Nov 2026; fails on main's binary too.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5168,
+      "title": "Two hints on one span, where one's fix makes the other moot (Overmind's whole-aoc count, 29 Nov 2026: 59 positions): L-SHADOW on a lambda binder L-METHOD-SECTION would remove (31, e.g. Common/Proofs/GridParse.sw:78:22), and L-NAMED-ARGUMENTS on List.range 0 4 that L-RANGE rewrites (28, e.g. Common/Tests/Grid.sw:53:4); stay quiet where the larger rewrite fires, as SW-5154 did for membership",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "syntax-language",
+      "body": "D3806 job 1 on 17b3592d2. Counts: L-NAMED-ARGUMENTS 1063, L-RANGE 479, L-METHOD-SECTION 374, L-MEMBERSHIP 366, L-SHADOW 233, L-MEMBERSHIP-LIST 64, L-OPTION-MAP 29, L-CONJUNCTION-RECORD 8, L-NONEMPTY-BRACKETS 6; 2,622 hints in aoc + rogue.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
