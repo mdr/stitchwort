@@ -29373,9 +29373,9 @@
     {
       "id": 5154,
       "title": "L-MEMBERSHIP fires on the if seen.contains x … insert condition that L-INSERT-NEW rewrites, so two hints suggest different rewrites of one line, and lints::the_hint_lints_fire_where_they_should and …leave_a_users_own_names… fail (insert-new examples); stay quiet where insert-new fires",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5154",
       "labels": [
         "kind:bug",
         "state:confirmed",
