@@ -50,6 +50,7 @@
       {
         "language": "stitchwort",
         "scopes": {
+          "keyword": ["keyword.control.stitchwort"],
           "theorem": ["entity.name.function.theorem.stitchwort"],
           "ability": ["entity.name.type.interface.stitchwort"]
         }

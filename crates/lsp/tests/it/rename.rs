@@ -437,6 +437,50 @@ fn rename_of_an_or_pattern_name_renames_every_binding_and_use() {
     });
 }
 
+/// A local binder is renamed with its uses and nothing else: a comprehension
+/// generator's, a plain lambda's, and one used inside a later generator's
+/// source (SW-5100).
+#[test]
+fn rename_of_a_comprehension_binder_or_a_lambda_parameter_edits_it_and_its_uses() {
+    const LOCALS: &str = "\
+namespace Shop
+
+def bump (xs: List Nat): List Nat := [for x in xs, some y in [x, x + 1] => x + y]
+
+def twice (xs: List Nat): List Nat := xs.map (x => x + x)
+
+def x: Nat := 1
+";
+    big_stack(|| {
+        // (word to rename from, which occurrence, text after renaming)
+        let cases = [
+            (
+                "x in xs",
+                "[for z in xs, some y in [z, z + 1] => z + y]",
+                "xs.map (x => x + x)",
+            ),
+            (
+                "x => x + x",
+                "[for x in xs, some y in [x, x + 1] => x + y]",
+                "xs.map (z => z + z)",
+            ),
+        ];
+        for (from, bump, twice) in cases {
+            let mut c = Client::start_with(
+                json!({}),
+                [("src/shop.sw".to_string(), LOCALS.to_string())].into(),
+            );
+            let reply = c.rename(SHOP_URI, at(LOCALS, from, 0), "z");
+            let edits = &reply["result"]["changes"][SHOP_URI];
+            assert!(edits.is_array(), "{from}: {reply}");
+            let text = applied(LOCALS, edits);
+            assert!(text.contains(bump), "{from}: {text}");
+            assert!(text.contains(twice), "{from}: {text}");
+            assert!(text.contains("def x: Nat := 1"), "{from}: {text}");
+        }
+    });
+}
+
 /// `stitchwort.lintFix`, the command a convertible or proved-equal lint's
 /// code action runs (docs/proposals/lint.md §3.2): the trial passes, so
 /// the answer is the edit, for a client that doesn't take

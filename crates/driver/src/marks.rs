@@ -112,6 +112,7 @@ pub const TOKEN_TYPES: &[&str] = &[
     "variable",
     "theorem",
     "ability",
+    "keyword",
 ];
 
 /// The token modifiers, as bits in this order.
@@ -153,10 +154,12 @@ fn token_type(kind: &str, signature: bool) -> Option<u32> {
 }
 
 /// Every name in the file that resolved to something, and every
-/// declaration, in text order. A name the file's references hold is
+/// declaration, in text order, and the keywords of list comprehensions
+/// (`for`, a generator's `some` and `in`), which only the parser can tell
+/// from a name or an operator. A name the file's references hold is
 /// coloured by what it refers to; a declaration's own name carries the
 /// `declaration` modifier, a library name `defaultLibrary`.
-pub fn semantic_marks(file: &FileAnswers, place: &Place) -> Vec<Mark> {
+pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark> {
     let mut marks = Vec::new();
     let mut push = |range: Range, ty: Option<u32>, modifiers: u32| {
         if let Some(token_type) = ty
@@ -192,6 +195,19 @@ pub fn semantic_marks(file: &FileAnswers, place: &Place) -> Vec<Mark> {
                 item.ty.as_deref().is_some_and(|t| t.contains("->")),
             ),
             DECLARATION,
+        );
+    }
+    let lines = Lines::new(text);
+    for span in crate::comprehension_hover::keyword_spans(text) {
+        let (line, start) = lines.position(span.start);
+        let (_, end) = lines.position(span.end);
+        push(
+            [line, start, line, end],
+            TOKEN_TYPES
+                .iter()
+                .position(|t| *t == "keyword")
+                .map(|i| i as u32),
+            0,
         );
     }
     marks.sort_by_key(|m| (m.line, m.start, std::cmp::Reverse(m.modifiers)));
