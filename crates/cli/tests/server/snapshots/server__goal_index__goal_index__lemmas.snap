@@ -190,7 +190,7 @@ or-pattern-error-alternative goal 1: no lemma
 or-pattern-error-alternative goal 2: theorem alternativesGoal2 (p: Text → Option Bool → Prop) (hn: ∀ (s: Text) => p s None) (s: Text) (o: Option Bool): p s o := ?
 or-pattern-hole-per-alternative goal 1: theorem shortTextGoal1 (text: Text) (same: text = "bb"): text.length = 1 := ?
 param-default-shown goal 1: theorem rangeGoalGoal1 (a: Nat) (b: Nat): range a b = [a, b, 1] := ?
-param-default-shown goal 2: theorem scaledGoalGoal1 (a: Nat): scaled a = a + (a * 2) := ?
+param-default-shown goal 2: theorem scaledGoalGoal1 (a: Nat): scaled a = a + a * 2 := ?
 param-default-shown goal 3: no lemma
 proof-hole goal 1: theorem addZeroGoal1 (n: Nat): n + 0 = n := ?
 proof-tuple-unnamed-fields goal 1: no lemma

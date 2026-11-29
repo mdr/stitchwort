@@ -1866,7 +1866,7 @@ impl<'g> Printer<'g> {
             // `+`, `-`, `*`, `/` and `%` associate left;
             // comparisons don't associate.
             let (left, right) = match prec {
-                Prec::Add => (Prec::Add, Prec::App),
+                Prec::Add => (Prec::Add, Prec::Mul),
                 Prec::Mul => (Prec::Mul, Prec::Neg),
                 Prec::Append => (Prec::Add, Prec::Append),
                 _ => (Prec::Add, Prec::Add),

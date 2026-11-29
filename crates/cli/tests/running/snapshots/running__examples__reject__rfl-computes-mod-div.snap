@@ -7,15 +7,15 @@ expression: output
    │
  5 │ theorem notEqual (a: Nat): 0 + a % 2 + a / 2 = a := byComputing
    │                                                     ─────┬─────  
-   │                                                          ╰─────── `0 + (a % 2) + (a / 2)` and `a` aren't equal
+   │                                                          ╰─────── `0 + a % 2 + a / 2` and `a` aren't equal
    │ 
-   │ Note 1: computing the left side gives `a % 2 + (a / 2)`
+   │ Note 1: computing the left side gives `a % 2 + a / 2`
    │ 
    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
    │ 
    │ Note 3: this statement is false; a counterexample:
    │           a = 2
-   │         `0 + (a % 2) + (a / 2) = a` is false:
+   │         `0 + a % 2 + a / 2 = a` is false:
    │           left:  1
    │           right: 2
 ───╯

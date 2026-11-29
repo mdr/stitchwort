@@ -1746,6 +1746,17 @@ impl Elaborator {
         self.goals.borrow_mut().probe.pending = pending.map(|boxed| *boxed);
     }
 
+    /// Pauses the context probe ([`Elaborator::probe_context`]) while code
+    /// nobody wrote is checked; give the result to
+    /// [`Elaborator::restore_context_probe`].
+    pub(crate) fn take_context_probe(&self) -> Option<(FileId, u32)> {
+        self.goals.borrow_mut().probe.want.take()
+    }
+
+    pub(crate) fn restore_context_probe(&self, want: Option<(FileId, u32)>) {
+        self.goals.borrow_mut().probe.want = want;
+    }
+
     /// The expression at `span`, of type `ty` (checked against it if
     /// `checked`), in `cx`: kept if it is the smallest so far to contain
     /// the probed position. Also called on entry to a check, so that an
