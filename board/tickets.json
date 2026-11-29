@@ -28397,7 +28397,7 @@
     {
       "id": 5100,
       "title": "LSP rename on a lambda or comprehension-bound name returned null in an SW-5087 probe; check with a correct request",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5100",
       "labels": [
@@ -28407,17 +28407,19 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "SW-5087 finding, 29 Nov 2026: textDocument/rename on a generator binder and on a plain lambda parameter (xs.map (x => …)) both returned null. The lane suspects its request, not the server. Reproduce with a known-good rename request first (crates/lsp/tests has rename tests).\n\nLane 29 Nov: not a bug. A rename from a generator binder (x in [for x in xs, ...]) and from a lambda parameter returns edits for the binder and its uses only; test rename_of_a_comprehension_binder_or_a_lambda_parameter_edits_it_and_its_uses. The SW-5087 probe's request was at fault.",
+      "body": "SW-5087 finding, 29 Nov 2026: textDocument/rename on a generator binder and on a plain lambda parameter (xs.map (x => …)) both returned null. The lane suspects its request, not the server. Reproduce with a known-good rename request first (crates/lsp/tests has rename tests).\n\nLane 29 Nov: not a bug. A rename from a generator binder (x in [for x in xs, ...]) and from a lambda parameter returns edits for the binder and its uses only; test rename_of_a_comprehension_binder_or_a_lambda_parameter_edits_it_and_its_uses. The SW-5087 probe's request was at fault.\n\nNot a bug: rename works on comprehension and lambda binders; test added. Model result: Sonnet, worked, ~25 min (est. 35) for both. Merged 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
-        "3bbead979"
+        "3bbead979",
+        "d3580cbcf369fefac675d0c3d62804a2bd1f887a",
+        "3bbead979deb7bd4512433d7a86c0e2114c53460"
       ]
     },
     {
       "id": 5101,
       "title": "Editor: colour a comprehension generator's some from the parser (semantic token) instead of the TextMate regex",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5100",
       "labels": [
@@ -28425,11 +28427,14 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "SW-5087: the grammar colours some after for or a comma and before in on the same line, so f(a, some x in s) is coloured too. A semantic token from the parser would be exact.\n\nLane 29 Nov: the parser did not yet emit keyword tokens for comprehensions. Added a 'keyword' legend type; semantic_marks now marks for, a generator's some and in (token-based, comprehension_hover::keyword_spans, so a some outside a [for ...] is untouched); dropped the some-generator alternative from the TextMate regex. Tests: keywords_of_a_comprehension_only (driver), semantic_tokens_mark_a_comprehensions_keywords_and_only_those (lsp), grammar.test.js updated.",
+      "body": "SW-5087: the grammar colours some after for or a comma and before in on the same line, so f(a, some x in s) is coloured too. A semantic token from the parser would be exact.\n\nLane 29 Nov: the parser did not yet emit keyword tokens for comprehensions. Added a 'keyword' legend type; semantic_marks now marks for, a generator's some and in (token-based, comprehension_hover::keyword_spans, so a some outside a [for ...] is untouched); dropped the some-generator alternative from the TextMate regex. Tests: keywords_of_a_comprehension_only (driver), semantic_tokens_mark_a_comprehensions_keywords_and_only_those (lsp), grammar.test.js updated.\n\nMerged 29 Nov 2026: keyword semantic tokens for for/some/in from tokens; regex some alternative removed. Orchestrator fixed the SW-5087 test that asserted no keyword tokens. Verifier: lsp rename/semantic 13/13 after the fix, driver 1/1, grammar 5/5. Not seen in VS Code.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
-        "3bbead979"
+        "3bbead979",
+        "d3580cbcf369fefac675d0c3d62804a2bd1f887a",
+        "3bbead979deb7bd4512433d7a86c0e2114c53460",
+        "d88d1235fc95d4c58cb7993db358a5cc0e714bfd"
       ]
     },
     {
