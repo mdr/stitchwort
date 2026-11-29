@@ -28592,15 +28592,16 @@
     {
       "id": 5113,
       "title": "Add task load:wait (block until the 5-minute load is under 15, printing it each minute) and use it in the lane brief template: three lanes today built at load 17-28 rather than wait",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5113",
       "labels": [
         "kind:improvement",
-        "impact:medium"
+        "impact:medium",
+        "resolution:done-elsewhere"
       ],
       "epic": "dev-loop-speed",
-      "body": "Agent feedback 29 Nov 2026 (SW-3859, SW-3240, SW-3356 all built over the threshold; one used a stray &). Lanes rule: hold builds while the 5-minute load is above 15. A one-line task removes the temptation; briefs say 'run task load:wait before your first build'.",
+      "body": "Agent feedback 29 Nov 2026 (SW-3859, SW-3240, SW-3356 all built over the threshold; one used a stray &). Lanes rule: hold builds while the 5-minute load is above 15. A one-line task removes the temptation; briefs say 'run task load:wait before your first build'.\n\nAlready exists: task load:wait -- N [CAP] (Taskfile.yml). The gap was the briefs, which said \"wait while load is over 15\" without naming it; orchestrator briefs now say: run nix develop -c task load:wait -- 15 900 before your first build. Not given to DeepSeek.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
