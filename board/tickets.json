@@ -16616,7 +16616,7 @@
     {
       "id": 3501,
       "title": "[DeepSeek] check's end-of-run counts ('N errors', 'N declarations can't be checked') include diagnostics hidden by W-AFTER-SYNTAX-ERROR (SW-3475); count only what is shown, or say how many are hidden",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3501",
       "labels": [
@@ -16626,7 +16626,7 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): End-of-run counts include hidden diagnostics. Size S. Evidence: W-AFTER-SYNTAX-ERROR built in crates/driver/src/project.rs:1828; count code unchecked\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: W-AFTER-SYNTAX-ERROR hides 3 diagnostics but summary says '4 errors: in `Aa.broken`, `Bb.b`, `Bb.c` and 1 more' with 1 shown Expected: count only shown, or say how many hidden Note: Overmind, at 10e6df74a.",
+      "body": "Triage (D3799, 2026-11-29): End-of-run counts include hidden diagnostics. Size S. Evidence: W-AFTER-SYNTAX-ERROR built in crates/driver/src/project.rs:1828; count code unchecked\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: W-AFTER-SYNTAX-ERROR hides 3 diagnostics but summary says '4 errors: in `Aa.broken`, `Bb.b`, `Bb.c` and 1 more' with 1 shown Expected: count only shown, or say how many hidden Note: Overmind, at 10e6df74a.\n\nProgress: summary now counts only shown errors and adds '(N more hidden after a syntax error)'; waiting lines unchanged (what waits still waits). Test: tools::test_json::check_summary_counts_only_the_errors_it_shows_after_a_syntax_error.",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
