@@ -938,31 +938,35 @@ pub fn text_repeat_cost(text: &Value, count: &Value) -> u64 {
 }
 
 /// The steps a text-building native (`++`, `Text.join`, `Text.concat`) is
-/// charged beyond its own: none, or more than any limit when the result
-/// would be longer than a text can hold (`u32::MAX` characters). Charged
-/// before the text is built, as [`text_repeat_cost`] is, so the run ends
-/// with the ordinary out-of-steps error rather than a panic after the
-/// allocation.
-pub fn text_build_cost(s: &Shapes, op: PrimOp, args: &[&Value]) -> u64 {
+/// charged beyond its own: more than any limit when the result would be
+/// longer than a text can hold (`u32::MAX` characters), and with `by_size`
+/// ([`crate::Limits::number_words`], on only in the counterexample search)
+/// a step per eight characters of the result, as a big number's words are
+/// (SW-1897: forty doublings of a text ask for a terabyte, and a search
+/// that tries them mustn't). Charged before the text is built, as
+/// [`text_repeat_cost`] is, so the run ends with the ordinary out-of-steps
+/// error rather than a panic after the allocation.
+pub fn text_build_cost(s: &Shapes, op: PrimOp, args: &[&Value], by_size: bool) -> u64 {
     let PrimOp::Text(t) = op else { return 0 };
     match t {
-        TextNative::TextAppend => append_cost(text_of(args[0]), text_of(args[1])),
+        TextNative::TextAppend => append_cost(text_of(args[0]), text_of(args[1]), by_size),
         TextNative::TextJoin | TextNative::TextConcat => joined_cost(
             items(s, args[0]).map(|part| text_of(part).len() as u64),
             t == TextNative::TextJoin,
+            by_size,
         ),
         _ => 0,
     }
 }
 
 /// [`text_build_cost`] for `a ++ b`.
-fn append_cost(a: &Text, b: &Text) -> u64 {
-    text_length_cost(a.len() as u64 + b.len() as u64)
+fn append_cost(a: &Text, b: &Text, by_size: bool) -> u64 {
+    text_length_cost(a.len() as u64 + b.len() as u64, by_size)
 }
 
 /// [`text_build_cost`] for texts of these lengths joined, with a
 /// one-character separator between each two if `separated`.
-fn joined_cost(lengths: impl Iterator<Item = u64>, separated: bool) -> u64 {
+fn joined_cost(lengths: impl Iterator<Item = u64>, separated: bool, by_size: bool) -> u64 {
     let (mut count, mut total) = (0u64, 0u64);
     for len in lengths {
         count += 1;
@@ -971,14 +975,16 @@ fn joined_cost(lengths: impl Iterator<Item = u64>, separated: bool) -> u64 {
     if separated {
         total = total.saturating_add(count.saturating_sub(1));
     }
-    text_length_cost(total)
+    text_length_cost(total, by_size)
 }
 
-/// [`u64::MAX`] steps for a text of `len` characters too long to hold, else
-/// none.
-pub fn text_length_cost(len: u64) -> u64 {
+/// [`u64::MAX`] steps for a text of `len` characters too long to hold; else
+/// with `by_size` one step per eight characters, else none.
+pub fn text_length_cost(len: u64, by_size: bool) -> u64 {
     if len > crate::text::MAX_LEN as u64 {
         u64::MAX
+    } else if by_size {
+        len.div_ceil(8)
     } else {
         0
     }
@@ -1396,31 +1402,42 @@ mod text_length_tests {
 
     #[test]
     fn text_length_cost_refuses_one_past_the_most_a_text_holds() {
-        assert_eq!(text_length_cost(u64::from(u32::MAX)), 0);
-        assert_eq!(text_length_cost(u64::from(u32::MAX) + 1), u64::MAX);
+        assert_eq!(text_length_cost(u64::from(u32::MAX), false), 0);
+        assert_eq!(text_length_cost(u64::from(u32::MAX) + 1, false), u64::MAX);
     }
 
     #[test]
     fn append_cost_refuses_a_result_over_the_limit() {
         let half = Text::claiming_len(1 << 31);
         let under = Text::claiming_len((1 << 31) - 1);
-        assert_eq!(append_cost(&half, &under), 0);
-        assert_eq!(append_cost(&half, &half), u64::MAX);
+        assert_eq!(append_cost(&half, &under, false), 0);
+        assert_eq!(append_cost(&half, &half, false), u64::MAX);
     }
 
     #[test]
     fn joined_cost_counts_separators() {
         let lens = || [1u64 << 31, (1 << 31) - 2].into_iter();
-        assert_eq!(joined_cost(lens(), false), 0);
+        assert_eq!(joined_cost(lens(), false, false), 0);
         // One separator reaches the limit exactly, two pass it.
-        assert_eq!(joined_cost(lens(), true), 0);
+        assert_eq!(joined_cost(lens(), true, false), 0);
         assert_eq!(
-            joined_cost([1u64 << 31, (1 << 31) - 1].into_iter(), true),
+            joined_cost([1u64 << 31, (1 << 31) - 1].into_iter(), true, false),
             u64::MAX
         );
         assert_eq!(
-            joined_cost([u64::MAX, u64::MAX].into_iter(), false),
+            joined_cost([u64::MAX, u64::MAX].into_iter(), false, false),
             u64::MAX
         );
+    }
+
+    #[test]
+    fn text_building_is_charged_by_size_when_asked() {
+        let a = Text::claiming_len(1 << 20);
+        assert_eq!(append_cost(&a, &a, false), 0);
+        assert_eq!(append_cost(&a, &a, true), 1 << 18);
+        // Even a text far too long to build costs a bounded, huge amount.
+        let half = Text::claiming_len(1 << 31);
+        assert_eq!(append_cost(&half, &half, true), u64::MAX);
+        assert_eq!(joined_cost([9u64].into_iter(), false, true), 2);
     }
 }
