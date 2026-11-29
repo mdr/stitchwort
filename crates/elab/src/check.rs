@@ -7090,6 +7090,12 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
     if let Some(logic) = crate::logic::classify(cx, expr) {
         return crate::logic::check_against(cx, logic, &expected);
     }
+    if let (Expr::App(f, _), Value::Data(d, _)) = (expr, &expected)
+        && matches!(&**f, Expr::Var(n) if n.text.ends_with("singleton"))
+        && is_non_empty_list(cx, *d)
+    {
+        cx.e.note_lint_non_empty_expected(expr.span());
+    }
     match (expr, &expected) {
         (Expr::Unit(_), Value::Sort(_)) => unit_type(cx, &expected),
         // `()` where a proof of the proposition `Unit` is wanted is its one

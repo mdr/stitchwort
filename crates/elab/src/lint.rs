@@ -163,6 +163,9 @@ pub const BOOL_COMPARE: &str = "L-BOOL-COMPARE";
 pub const IS_EMPTY: &str = "L-IS-EMPTY";
 pub const COMPREHENSION: &str = "L-COMPREHENSION";
 pub const METHOD_SECTION: &str = "L-METHOD-SECTION";
+pub const RANGE: &str = "L-RANGE";
+pub const SHADOW: &str = "L-SHADOW";
+pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -405,6 +408,36 @@ pub const LINTS: &[Lint] = &[
         doc: "a call passing two or more `Nat`, `Int` or `Bool` literals positionally reads \
               better with the parameters named: `f (atLeast := 1) (atMost := 3)`",
     },
+    Lint {
+        name: "range",
+        code: RANGE,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write a range"),
+        doc: "a written `List.range a b` is the range `a ..< b`, and `List.range a (b + 1)` \
+              is `a ..= b`",
+    },
+    Lint {
+        name: "shadow",
+        code: SHADOW,
+        level: Level::Hint,
+        class: FixClass::None,
+        looks: "definitions' and theorems' bodies",
+        fix: None,
+        doc: "a lambda parameter, a match or pattern binder or a `let` that hides a local of \
+              the same definition (a parameter, a pattern variable or a `let`) reads as the \
+              same name for two things; give the inner one its own name",
+    },
+    Lint {
+        name: "nonempty-brackets",
+        code: NONEMPTY_BRACKETS,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write brackets"),
+        doc: "`NonEmptyList.singleton x`, where a `NonEmptyList` is expected, is `[x]`",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -541,6 +574,8 @@ pub(crate) struct LintFacts {
     dots: stitchwort_core::collections::HashMap<Span, stitchwort_core::DefId>,
     /// The `if` conditions that are `Bool`s, not propositions.
     bool_conditions: stitchwort_core::collections::HashSet<Span>,
+    /// The calls written where a `NonEmptyList` was already expected.
+    non_empty_expected: stitchwort_core::collections::HashSet<Span>,
 }
 
 impl Elaborator {
@@ -564,6 +599,13 @@ impl Elaborator {
     pub(crate) fn note_lint_dot(&self, field: Span, id: stitchwort_core::DefId) {
         if self.recording_facts() {
             self.goals.borrow_mut().lint_facts.dots.insert(field, id);
+        }
+    }
+
+    /// The call written at `call` was checked against a `NonEmptyList`.
+    pub(crate) fn note_lint_non_empty_expected(&self, call: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.non_empty_expected).insert(call);
         }
     }
 
@@ -602,6 +644,54 @@ impl Elaborator {
             return false;
         };
         self.goals.borrow().lint_facts.dots.get(&field) == Some(&want)
+    }
+
+    /// The arguments of `List.range a b`, if `expr` is a call of the
+    /// library's.
+    fn range_call<'a>(&self, expr: &'a Expr) -> Option<(&'a Expr, &'a Expr)> {
+        let Expr::App(f, end) = expr else {
+            return None;
+        };
+        let Expr::App(head, start) = &**f else {
+            return None;
+        };
+        let Expr::Var(n) = &**head else {
+            return None;
+        };
+        (n.text.ends_with("range") && self.names_library_def(&n.text, "List.range"))
+            .then_some((&**start, &**end))
+    }
+
+    /// `NonEmptyList.singleton x` written where a `NonEmptyList` was
+    /// already expected: there `[x]` builds the same value.
+    fn singleton_call(&self, expr: &Expr) -> Option<Diagnostic> {
+        let Expr::App(f, _) = expr else {
+            return None;
+        };
+        let Expr::Var(n) = &**f else {
+            return None;
+        };
+        if !n.text.ends_with("singleton")
+            || !self.names_library_def(&n.text, "NonEmptyList.singleton")
+            || !(self.goals.borrow().lint_facts.non_empty_expected).contains(&expr.span())
+        {
+            return None;
+        }
+        Some(
+            Diagnostic::hint(
+                NONEMPTY_BRACKETS,
+                "write `NonEmptyList.singleton x` as the list literal `[x]`",
+            )
+            .with_label(
+                expr.span(),
+                "a `NonEmptyList` is expected here, so `[x]` builds one",
+            )
+            .with_note(
+                "a list literal where a `NonEmptyList` is expected is one (D2396); where nothing \
+                 says which list, `[x]` is a `List`, so only a call that is already checked \
+                 against a `NonEmptyList` is flagged; the quick fix \"Write brackets\" does it",
+            ),
+        )
     }
 
     /// `xs.length` or `List.length xs`, with `.length` the library's.
@@ -812,7 +902,7 @@ impl Elaborator {
     /// the style warnings it had, so the new lints wait for the library's
     /// sweep (docs/proposals/lint.md §7, L5). `STITCHWORT_LINTS=0` turns
     /// them off, to measure what they cost.
-    fn lints_on(&self) -> bool {
+    pub(crate) fn lints_on(&self) -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let on =
             *ON.get_or_init(|| stitchwort_core::env_flag::env_flag_or("STITCHWORT_LINTS", true));
@@ -845,6 +935,8 @@ impl Elaborator {
             Default::default();
         // The calls inside a `flatMap` nest already reported.
         let mut covered: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
+        let mut not_ranges: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
+        let mut receivers: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         found.extend(self.statement_lints(site));
         while let Some(expr) = stack.pop() {
             if let Some(code) = clause_lambda_kind(self, expr) {
@@ -857,6 +949,26 @@ impl Elaborator {
                 found.push(comprehension_diagnostic(expr.span(), nest.spread));
             }
             found.extend(self.expression_lints(expr));
+            // `x in List.range a b` is a membership test of the list, which
+            // `x in a ..< b` is not (it is `List.inRange`): not the same term.
+            if let Expr::Binary(BinOp::In(_), _, range) = expr {
+                not_ranges.insert(&**range as *const Expr);
+            }
+            if !not_ranges.contains(&(expr as *const Expr))
+                && let Some((start, end)) = self.range_call(expr)
+            {
+                found.push(range_diagnostic(expr.span(), start, end));
+            }
+            // A receiver is checked after its type is found, but `[x]` written
+            // there would have no type to say it is a `NonEmptyList`.
+            if let Expr::Field(receiver, ..) | Expr::Pipe(receiver, _) = expr {
+                receivers.insert(&**receiver as *const Expr);
+            }
+            if !receivers.contains(&(expr as *const Expr))
+                && let Some(d) = self.singleton_call(expr)
+            {
+                found.push(d);
+            }
             if let Some(d) = self.insert_new(expr, &set_params) {
                 found.push(d);
             }
@@ -1498,6 +1610,36 @@ fn method_section_diagnostic(expr: &Expr) -> Option<Diagnostic> {
              section\" does it",
         ),
     )
+}
+
+/// The start and end of a written `List.range a b`, whatever the name.
+pub fn range_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
+    let Expr::App(f, end) = expr else {
+        return None;
+    };
+    let Expr::App(_, start) = &**f else {
+        return None;
+    };
+    Some((start, end))
+}
+
+/// Whether `end` is `b + 1`, and so `List.range a end` is `a ..= b`.
+pub fn range_through_of(end: &Expr) -> bool {
+    matches!(end, Expr::Binary(BinOp::Add, _, one) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1))
+}
+
+fn range_diagnostic(span: Span, _start: &Expr, end: &Expr) -> Diagnostic {
+    let (call, range) = if range_through_of(end) {
+        ("List.range a (b + 1)", "a ..= b")
+    } else {
+        ("List.range a b", "a ..< b")
+    };
+    Diagnostic::hint(RANGE, format!("write `{call}` as the range `{range}`"))
+        .with_label(span, format!("write `{range}`"))
+        .with_note(
+            "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term \
+         (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it",
+        )
 }
 
 fn comprehension_diagnostic(span: Span, spread: bool) -> Diagnostic {

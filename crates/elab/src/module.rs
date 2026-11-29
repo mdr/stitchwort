@@ -2795,7 +2795,10 @@ impl Elaborator {
             Decl::Test { name, expr, span } => {
                 let result = self.test(name, expr, *span);
                 if result.is_ok() {
-                    let lints = self.lints(&[expr]);
+                    let mut lints = self.lints(&[expr]);
+                    if self.lints_on() {
+                        lints.extend(self.shadowing_expr(expr));
+                    }
                     diagnostics.extend(lints.into_iter().map(|d| (item.position, d)));
                 }
                 result
