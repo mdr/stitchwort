@@ -180,7 +180,7 @@ def settle (x k: Nat): (rounds: Nat) → Nat
     let next := x * k + 1
     if next == x then x else settle next k more
 
-def Board.step (b: Board): Board := { cells = b.cells.map (x => settle x 3 200) }
+def Board.step (b: Board): Board := { cells = b.cells.map (x => settle x (k := 3) (rounds := 200)) }
 
 def Board.after (b: Board): Board := { cells = b.cells.reverse.reverse }
 

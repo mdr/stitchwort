@@ -1,5 +1,5 @@
 {
-  "next": 5121,
+  "next": 5122,
   "tickets": [
     {
       "id": 47,
@@ -28748,6 +28748,23 @@
       ],
       "epic": "elaborator-kernel",
       "body": "SW-1691 finding (29 Nov 2026). Repro: def grow: Nat → List Nat | Zero => [0] | Succ n => (grow n).map (x => x); theorem ∀ (a: Nat) (e: a = 0) (h: grow 200000 = [0]): grow 200000 = [a] := rewrite e then h. Exit 132, no output; fine at 100,000; byComputing on the same statement checks. Crash site (print markers): cx.quote_folded(goal) at the top of hypothesis_as_written. A silent crash is severe (D3800). Also: lldb can't launch processes as agent, so no backtrace.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5121,
+      "title": "Bench: check-nested-apps allocations +10.2% (78,604 → 86,625), over the +10% threshold, somewhere between f7fa390b4 and bcb81a0af (338 commits); steps, visits and peak heap unchanged. Find the commit and decide",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "state:confirmed",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Overmind rolling check, 29 Nov 2026, first cycle since f7fa390b4. Bisect with the bench's allocation counter (cheap: one bench case). If the cause is an intended change (e.g. SW-5107's retry bookkeeping, SW-3356's length pass, SW-1635's output buffer), re-record the baseline with the reason; otherwise fix. Perf-log entry either way.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
