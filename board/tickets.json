@@ -9343,15 +9343,20 @@
     {
       "id": 2546,
       "title": "Native default N6: new defaults, --machine, --native as native-or-fail, help text, bench/compare machine column, docs, guide and tour",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2546",
       "labels": [],
       "epic": "effects-native",
-      "body": "D3448; plan step 6. After N5b passes. 180 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\nAlso: docs/guide/11-running-and-shipping.md:15 still says run --native falls back to the fast runtime (untrue since NO5).\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: native is not the default and there is no --machine flag (crates/cli/Cargo.toml:36-37).\n\nStarted 29 Nov after SW-2544, SW-2545, N5b (227/232, all 5 test-side, fixed in SW-5081/5082). Keeps --native as native-or-fail (D3449). Expected: 60 min.",
+      "body": "D3448; plan step 6. After N5b passes. 180 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\nAlso: docs/guide/11-running-and-shipping.md:15 still says run --native falls back to the fast runtime (untrue since NO5).\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: native is not the default and there is no --machine flag (crates/cli/Cargo.toml:36-37).\n\nStarted 29 Nov after SW-2544, SW-2545, N5b (227/232, all 5 test-side, fixed in SW-5081/5082). Keeps --native as native-or-fail (D3449). Expected: 60 min.\n\nLane: plain run/build take the if-possible path, plain test runs natively; --machine on run/test/build; hidden --native-if-possible removed; --verbose without --native; --profile/--alloc-trace use the machine with a note; NO_NATIVE_FEATURE error text; STITCHWORT_TEST_RUN unset = default (native), machine adds --machine; bench machine columns use --machine; guide/README/testing.md/tour updated. Orchestrator fixup: --machine --profile still profiles. Model result: Sonnet, needed fixes (profile/machine order), 35 min (est. 60 min).",
       "created": "2026-11-09",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "282529153cafa64cd9f49959631209276631e506",
+        "3b9758565d82c2c18005c1cdbd8d8a07a634ca7e",
+        "daa8f90c8d1cd37f7532a8de8e0c28376738ba94",
+        "b4a0fea619d901a0115bf836935b357443674083"
+      ]
     },
     {
       "id": 2558,
