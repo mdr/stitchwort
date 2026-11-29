@@ -1,5 +1,5 @@
 {
-  "next": 5140,
+  "next": 5141,
   "tickets": [
     {
       "id": 47,
@@ -28968,7 +28968,7 @@
     {
       "id": 5132,
       "title": "Hover types print fully qualified names (Map Aoc.Year2018.Day02.Template (NonEmptyList Aoc.Year2018.Day02.BoxId) [ord := (Ord instance of Aoc.Year2018.Day02.Template)]); print each name as the shortest that means it in the file's scope, as goals do (pretty.rs short_name with a NameScope)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5132",
       "labels": [
@@ -28977,10 +28977,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 29 Nov 2026, screenshot of a hover over boxIds.dedup |> groupByMulti .templates in aoc/src/Aoc/Year2018/Day02. Expected: Map Template (NonEmptyList BoxId) [ord := (Ord instance of Template)].\n\nProgress: local and expression types in hover (and inlay hints, which share local_types) are printed through the file's NameScope; the owner in '(Ord instance of T)' is shortened too. Not done: a hover on a declaration or reference's own global type, signature help and completion detail are printed at outline time without a per-file scope (see report); scoping them made Std.Effect.Effects longer than before.",
+      "body": "Matt, 29 Nov 2026, screenshot of a hover over boxIds.dedup |> groupByMulti .templates in aoc/src/Aoc/Year2018/Day02. Expected: Map Template (NonEmptyList BoxId) [ord := (Ord instance of Template)].\n\nProgress: local and expression types in hover (and inlay hints, which share local_types) are printed through the file's NameScope; the owner in '(Ord instance of T)' is shortened too. Not done: a hover on a declaration or reference's own global type, signature help and completion detail are printed at outline time without a per-file scope (see report); scoping them made Std.Effect.Effects longer than before.\n\nModel result: Sonnet, worked, ~30 min of work (est. 35). Merged 29 Nov 2026. Local and expression hover types and inlay hints print through the scoped printer; instance owners shortened. Not covered: hover on a declaration or reference own type, signature help, completion detail (SW-5140). Verifier: at/hover 18/18, lsp 13/13, navigation 26/26, pretty 30/30, example kinds 7/7, server 31/31, hash_stability 15/15.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "9ca10f2ba3eb21d9967aabd5b70ddbf60db714f1",
+        "749df7b8503a21e0171b115659bf503a1ea98a6f"
+      ]
     },
     {
       "id": 5133,
@@ -29097,6 +29100,23 @@
       ],
       "epic": "test-infra",
       "body": "Overmind rolling check, 29 Nov 2026. Both passed at 2354dfc32. named_arguments.rs:541; native tests/it/common/mod.rs:230. Queued for the next free build slot (Opus).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5140,
+      "title": "Hover on a declaration's or reference's own type, signature help and completion detail still print fully qualified names: built from global_type/global_signature/global_header at outline time with no per-file scope; give them the file's scope (SW-5132 follow-up)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "state:confirmed",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "SW-5132 finding (29 Nov 2026). Scoping them at outline time shortened nothing in the file's own defs and lengthened Effect.Effects to Std.Effect.Effects in a hover on List.map; needs a per-file scope where those strings are built. Also: a pretty unit test for owner_name ('Ord instance of Template').",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
