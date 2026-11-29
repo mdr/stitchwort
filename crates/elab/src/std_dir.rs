@@ -57,6 +57,31 @@ pub struct StdText {
 
 static STD: OnceLock<StdText> = OnceLock::new();
 
+/// Where [`locate`] found the library, once it has.
+static STD_ORIGIN: OnceLock<StdOrigin> = OnceLock::new();
+
+/// Which rule of [`locate`] found the library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StdOrigin {
+    /// The environment variable [`STD_DIR_VAR`].
+    Env,
+    /// An installed binary's `../share/stitchwort/std`.
+    Installed,
+    /// A checkout's `crates/elab/src/std` (or the build tree's).
+    Checkout,
+}
+
+impl StdOrigin {
+    /// How `stitchwort version` names it.
+    pub fn how(self) -> &'static str {
+        match self {
+            StdOrigin::Env => STD_DIR_VAR,
+            StdOrigin::Installed => "installed",
+            StdOrigin::Checkout => "checkout",
+        }
+    }
+}
+
 /// The checkout's root as of the build, given by the executable
 /// ([`set_build_tree`]).
 static BUILD_TREE: OnceLock<PathBuf> = OnceLock::new();
@@ -91,7 +116,7 @@ fn load_std_text_inner() -> Result<&'static StdText, String> {
     if let Some(text) = STD.get() {
         return Ok(text);
     }
-    let dir = locate()?;
+    let (dir, origin) = locate()?;
     let text = StdText::read(&dir).map_err(|e| {
         format!(
             "the standard library at {}: {e}. Give its directory with `--std-dir` or \
@@ -102,7 +127,14 @@ fn load_std_text_inner() -> Result<&'static StdText, String> {
     // Another thread may have read it in the meantime; either copy is the
     // one this process uses.
     let _ = STD.set(text);
+    let _ = STD_ORIGIN.set(origin);
     Ok(STD.get().expect("the standard library was just set"))
+}
+
+/// How [`load_std_text`] found the library, or `None` before it has (or when
+/// the CLI's `--std-dir` supplied it, which this crate doesn't see).
+pub fn std_origin() -> Option<StdOrigin> {
+    STD_ORIGIN.get().copied()
 }
 
 /// Reads the standard library from `dir` (the CLI's `--std-dir`). It must
@@ -159,8 +191,9 @@ fn std_dir_from(value: Option<std::ffi::OsString>) -> Option<PathBuf> {
     value.filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
-/// The directory to read, by the rules in the module's documentation.
-fn locate() -> Result<PathBuf, String> {
+/// The directory to read, by the rules in the module's documentation, and
+/// which rule found it.
+fn locate() -> Result<(PathBuf, StdOrigin), String> {
     if cfg!(target_arch = "wasm32") {
         return Err(
             "the standard library wasn't given to this WebAssembly build \
@@ -169,14 +202,14 @@ fn locate() -> Result<PathBuf, String> {
         );
     }
     if let Some(dir) = env_dir() {
-        return Ok(dir);
+        return Ok((dir, StdOrigin::Env));
     }
     let exe = std::env::current_exe().and_then(std::fs::canonicalize).ok();
     let mut tried = Vec::new();
     if let Some(bin) = exe.as_deref().and_then(Path::parent) {
         let dir = bin.join(INSTALLED);
         if dir.join(CORE_ORDER).is_file() {
-            return Ok(dir);
+            return Ok((dir, StdOrigin::Installed));
         }
         tried.push(dir);
     }
@@ -187,13 +220,13 @@ fn locate() -> Result<PathBuf, String> {
             .map(|a| a.join(CHECKOUT))
             .find(|d| d.join(CORE_ORDER).is_file())
         {
-            return Ok(dir);
+            return Ok((dir, StdOrigin::Checkout));
         }
     }
     if let Some(root) = BUILD_TREE.get() {
         let build_tree = root.join(CHECKOUT);
         if build_tree.join(CORE_ORDER).is_file() {
-            return Ok(build_tree);
+            return Ok((build_tree, StdOrigin::Checkout));
         }
         tried.push(build_tree);
     }

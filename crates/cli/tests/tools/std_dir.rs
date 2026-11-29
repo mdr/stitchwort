@@ -390,6 +390,85 @@ fn the_language_server_uses_the_name_index_cache_of_its_workspace() {
     let _ = std::fs::remove_dir_all(&scratch);
 }
 
+/// `stitchwort version` names the library `--std-dir` gave, and fingerprints
+/// its files, so two copies with different contents are told apart. The
+/// `--version` flag still prints one line (SW-5150).
+#[test]
+fn version_reports_the_std_dir_and_fingerprint() {
+    let first = scratch_dir("version-std-a");
+    let second = scratch_dir("version-std-b");
+    let (a, b) = (first.join("std"), second.join("std"));
+    let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std");
+    copy_tree(&checkout, &a);
+    copy_tree(&checkout, &b);
+    let changed = b.join("Nat/Iterate.sw");
+    let text = std::fs::read_to_string(&changed).unwrap();
+    std::fs::write(&changed, format!("{text}\n-- a different library\n")).unwrap();
+
+    let version = |std: &Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .args(["--std-dir", &std.display().to_string(), "version"])
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+        assert!(
+            output.status.success(),
+            "version {}:\n{stdout}\n{}",
+            std.display(),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        stdout
+    };
+    let fingerprint = |out: &str| {
+        let line = out
+            .lines()
+            .find(|line| line.starts_with("std fingerprint: "))
+            .unwrap_or_else(|| panic!("no fingerprint:\n{out}"));
+        let hex = line.strip_prefix("std fingerprint: ").unwrap();
+        assert_eq!(hex.len(), 16, "{out}");
+        assert!(hex.chars().all(|c| c.is_ascii_hexdigit()), "{out}");
+        hex.to_string()
+    };
+    let a_out = version(&a);
+    let b_out = version(&b);
+    assert!(
+        a_out.contains(&format!("std: {} (--std-dir)", a.display())),
+        "{a_out}"
+    );
+    assert!(
+        b_out.contains(&format!("std: {} (--std-dir)", b.display())),
+        "{b_out}"
+    );
+    assert_ne!(fingerprint(&a_out), fingerprint(&b_out), "contents differ");
+
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["--std-dir", &a.display().to_string(), "version", "--json"])
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}");
+    let json: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(json["version"], 1);
+    assert_eq!(json["std"]["path"], a.display().to_string());
+    assert_eq!(json["std"]["found_by"], "--std-dir");
+    assert_eq!(json["std"]["fingerprint"], fingerprint(&a_out));
+
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .arg("--version")
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}");
+    assert_eq!(stdout.lines().count(), 1, "{stdout}");
+    assert!(stdout.starts_with("stitchwort "), "{stdout}");
+
+    let _ = std::fs::remove_dir_all(&first);
+    let _ = std::fs::remove_dir_all(&second);
+}
+
 /// A fault in the library's own source (SW-3859, SW-2074, SW-3261, SW-5104)
 /// is an ordinary error with a code that points at the library file, for
 /// whoever edits the library: never a panic or `E-INTERNAL`. Each case adds
