@@ -28388,7 +28388,7 @@
     {
       "id": 5103,
       "title": "Std: membership, distinctness and sum lemmas for a flatMap over a guarded filterMap (the shape of a two-generator comprehension with a guard)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5103",
       "labels": [
@@ -28396,10 +28396,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "SW-5090 finding, 29 Nov 2026: 2025 Day 2's proof hand-writes membership (listedIffFits, memBlockLength), distinctness and sum for xs.flatMap (a => ys.filterMap (b => if c then Some e else None)); memFlatMapMap needs a map inside. One combined lemma family would shorten it further and serve future comprehensions with a guard on the last generator. The lane judged this more useful than the general membership reading (SW-5091).\n\nStarted 29 Nov 2026: Matt, keep filling slots, comprehension work first.\n\nLane: added List.memFlatMapFilterMapIf, distinctFlatMapFilterMapIf (Filter.sw) and sumByFlatMapFilterMapIf (SortLemmas.sw; Filter.sw can't hold it, the files would need each other). Day 2 Templates.sw 129 -> 103 lines. Commit 16bb5028a.",
+      "body": "SW-5090 finding, 29 Nov 2026: 2025 Day 2's proof hand-writes membership (listedIffFits, memBlockLength), distinctness and sum for xs.flatMap (a => ys.filterMap (b => if c then Some e else None)); memFlatMapMap needs a map inside. One combined lemma family would shorten it further and serve future comprehensions with a guard on the last generator. The lane judged this more useful than the general membership reading (SW-5091).\n\nStarted 29 Nov 2026: Matt, keep filling slots, comprehension work first.\n\nLane: added List.memFlatMapFilterMapIf, distinctFlatMapFilterMapIf (Filter.sw) and sumByFlatMapFilterMapIf (SortLemmas.sw; Filter.sw can't hold it, the files would need each other). Day 2 Templates.sw 129 -> 103 lines. Commit 16bb5028a.\n\nModel result: Sonnet, worked, ~8 min (est. 30 min). Merged 29 Nov 2026. Verifier: hash_stability + unreachable arms 15/15; Day 2 check passes, also --no-cache on a fresh release build; audit:touched 93 passed, 1 known vacuity warning. Templates.sw 129 -> 103 lines.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "5c3aaee1651f611fac896c66054ba00de1d8a71c",
+        "16bb5028a0f292cb849b814a357163aaaf278d71"
+      ]
     },
     {
       "id": 5104,
