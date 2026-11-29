@@ -9244,7 +9244,7 @@
     {
       "id": 2536,
       "title": "Native by default, step 2: N5 (differential suite under --native, fix findings), machine fallback in built executables, Cranelift in the default binary, N6 (native default for run, test, build; --machine)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [],
