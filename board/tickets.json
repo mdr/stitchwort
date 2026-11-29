@@ -7760,7 +7760,7 @@
     {
       "id": 2074,
       "title": "[Sonnet] A std whose core doesn't check makes the CLI panic with 'internal error: the prelude doesn't check' (Session::new); a normal error instead",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3859",
       "labels": [
@@ -7771,10 +7771,13 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1885. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: crates/driver/src/driver.rs:794 now returns a report ('the prelude doesn't check') for a failing library load rather than panicking; check whether Session::new's panic path in the CLI still exists before working on it.\n\nBacklog grooming 27 Nov 2026 (unsure): `Session::new` and `Session::navigable` still `unwrap_or_else(|report|panic!(\"{report}\"))` (crates/driver/src/driver.rs:632, :652); the CLI path returns `Err(report(… \"the prelude doesn't check\"))` (driver.rs:1087). Which one the CLI hits was not determined.\n\nTriage (D3799, 2026-11-29): Unknown which path the CLI hits; needs a broken std to reproduce. Size S. Evidence: crates/driver/src/driver.rs:632,652 Session::new/navigable still panic; CLI path returns a report at :1087\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdB ok.sw` Saw: E-INTERNAL 'Stitchwort panicked … internal error: the prelude doesn't check' Expected: a normal error Note: Overmind, at 10e6df74a. eval and search the same\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.",
+      "body": "From SW-1885. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: crates/driver/src/driver.rs:794 now returns a report ('the prelude doesn't check') for a failing library load rather than panicking; check whether Session::new's panic path in the CLI still exists before working on it.\n\nBacklog grooming 27 Nov 2026 (unsure): `Session::new` and `Session::navigable` still `unwrap_or_else(|report|panic!(\"{report}\"))` (crates/driver/src/driver.rs:632, :652); the CLI path returns `Err(report(… \"the prelude doesn't check\"))` (driver.rs:1087). Which one the CLI hits was not determined.\n\nTriage (D3799, 2026-11-29): Unknown which path the CLI hits; needs a broken std to reproduce. Size S. Evidence: crates/driver/src/driver.rs:632,652 Session::new/navigable still panic; CLI path returns a report at :1087\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdB ok.sw` Saw: E-INTERNAL 'Stitchwort panicked … internal error: the prelude doesn't check' Expected: a normal error Note: Overmind, at 10e6df74a. eval and search the same\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nFixed by SW-3859 (Sonnet, ~12 min, est. 45), merged 29 Nov 2026: a broken std is an ordinary coded error (E-DUPLICATE / E-STD-BROKEN / E-NAMESPACE-CYCLE) naming the std file, exit 1. Verifier: std_dir 9/9, std_library+hash_stability 55/55, example kinds 7/7. Typed-error follow-up: SW-5112.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "f891bb8fc2e1199b67fdead617e2a6e989032efc",
+        "d1f8d16601bf75eaf8e167da3b1c9f7ecfe27411"
+      ]
     },
     {
       "id": 2075,
@@ -15264,8 +15267,8 @@
     },
     {
       "id": 3261,
-      "title": "[Sonnet] Recovery: inside a std file, a theorem whose header fails gives E-USES-FAILED for its dependents; and --std mode reports a broken std theorem as E-INTERNAL 'library file doesn't check' via Option.sw's doc link (SW-1983 findings)",
-      "status": "review",
+      "title": "Recovery: inside a std file, a theorem whose header fails gives E-USES-FAILED for its dependents (the --std E-INTERNAL half was fixed by SW-3859)",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3859",
       "labels": [
@@ -15275,10 +15278,13 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdC --std List/Index.sw` Saw: E-INTERNAL 'internal error: the library file `std/List/Index.sw` doesn't check' plus E-UNKNOWN-NAME Expected: an ordinary error Note: Overmind, at 10e6df74a. Only the --std half; E-USES-FAILED half not probed\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.",
+      "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdC --std List/Index.sw` Saw: E-INTERNAL 'internal error: the library file `std/List/Index.sw` doesn't check' plus E-UNKNOWN-NAME Expected: an ordinary error Note: Overmind, at 10e6df74a. Only the --std half; E-USES-FAILED half not probed\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nSW-3859 (29 Nov 2026) fixed the --std half (now E-STD-BROKEN with the underlying error). The E-USES-FAILED half is not probed yet; state stays confirmed only for the fixed half, so it needs a repro.",
       "created": "2026-11-14",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "f891bb8fc2e1199b67fdead617e2a6e989032efc",
+        "d1f8d16601bf75eaf8e167da3b1c9f7ecfe27411"
+      ]
     },
     {
       "id": 3263,
@@ -19175,7 +19181,7 @@
     {
       "id": 3859,
       "title": "[Sonnet] A duplicate std theorem name panics the checker ('Std.Float.Theory.mulLeLeft is declared twice' as a Rust panic, no [E-...] line), so filtered output looks like a pass: report E-DUPLICATE as for user code (SW-3732); test with a std file declaring a name twice (SW-3844 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3859",
       "labels": [
@@ -19185,10 +19191,13 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: 4060 and 4084 are the same panic (marked duplicates); crates/elab/src/library.rs:206 has a 'declared twice' error for library loads, so check which entry path still panics.\n\nBacklog grooming 27 Nov 2026 (unsure): 4060 and 4084 are closed as duplicates of this. crates/elab/src/library.rs:231 returns an `Err` string \"`X` is declared twice: in `a` and in `b`\" for library loads; whether some entry path (`check --std-dir`, a new std file) still panics was not tried (needs a broken std).\n\nTriage (D3799, 2026-11-29): Duplicate std name panics; needs a std file declaring a name twice. (orchestrator: a crash is at least major, D3800) Size S. Evidence: crates/elab/src/library.rs:231 returns an Err string; entry path that panics unknown; 4060 and 4084 closed as its duplicates\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. the bug is live and now has a repro (panic at driver.rs:671 on a library duplicate) Evidence: REPRODUCED: copy std to a scratch folder, append a second `theorem Nat.leTrans` to core/Division.sw, `stitchwort check --std --std-dir stdcopy core/Division.sw` -> 'thread panicked at crates/driver/src/driver.rs:671:65: internal error: the standard library: `Std.Nat.leTrans` is declared twice: in `core` and in `core`', then [E-INTERNAL] 'Stitchwort panicked', exit 1\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdA --std List/Index.sw` Saw: panic at driver.rs:671 'declared twice', then E-INTERNAL 'Stitchwort panicked' Expected: E-DUPLICATE Note: Overmind, at 10e6df74a.\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: 4060 and 4084 are the same panic (marked duplicates); crates/elab/src/library.rs:206 has a 'declared twice' error for library loads, so check which entry path still panics.\n\nBacklog grooming 27 Nov 2026 (unsure): 4060 and 4084 are closed as duplicates of this. crates/elab/src/library.rs:231 returns an `Err` string \"`X` is declared twice: in `a` and in `b`\" for library loads; whether some entry path (`check --std-dir`, a new std file) still panics was not tried (needs a broken std).\n\nTriage (D3799, 2026-11-29): Duplicate std name panics; needs a std file declaring a name twice. (orchestrator: a crash is at least major, D3800) Size S. Evidence: crates/elab/src/library.rs:231 returns an Err string; entry path that panics unknown; 4060 and 4084 closed as its duplicates\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. the bug is live and now has a repro (panic at driver.rs:671 on a library duplicate) Evidence: REPRODUCED: copy std to a scratch folder, append a second `theorem Nat.leTrans` to core/Division.sw, `stitchwort check --std --std-dir stdcopy core/Division.sw` -> 'thread panicked at crates/driver/src/driver.rs:671:65: internal error: the standard library: `Std.Nat.leTrans` is declared twice: in `core` and in `core`', then [E-INTERNAL] 'Stitchwort panicked', exit 1\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdA --std List/Index.sw` Saw: panic at driver.rs:671 'declared twice', then E-INTERNAL 'Stitchwort panicked' Expected: E-DUPLICATE Note: Overmind, at 10e6df74a.\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nFixed by SW-3859 (Sonnet, ~12 min, est. 45), merged 29 Nov 2026: a broken std is an ordinary coded error (E-DUPLICATE / E-STD-BROKEN / E-NAMESPACE-CYCLE) naming the std file, exit 1. Verifier: std_dir 9/9, std_library+hash_stability 55/55, example kinds 7/7. Typed-error follow-up: SW-5112.",
       "created": "2026-11-17",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "f891bb8fc2e1199b67fdead617e2a6e989032efc",
+        "d1f8d16601bf75eaf8e167da3b1c9f7ecfe27411"
+      ]
     },
     {
       "id": 3860,
@@ -28424,7 +28433,7 @@
     {
       "id": 5104,
       "title": "A cycle between two std files (Filter.sw and SortLemmas.sw needing each other) is reported as an internal error; give it a proper error naming both files",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3859",
       "labels": [
@@ -28434,10 +28443,13 @@
         "sev:major"
       ],
       "epic": "diagnostics",
-      "body": "SW-5103 finding, 29 Nov 2026: adding a sumBy lemma to std/List/Filter.sw that needed SortLemmas.sw (which imports Filter.sw) gave an internal error ('need each other'). An internal error is at least major (D3800). Reproduce by adding an import cycle between two std List files and running check --std.\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.",
+      "body": "SW-5103 finding, 29 Nov 2026: adding a sumBy lemma to std/List/Filter.sw that needed SortLemmas.sw (which imports Filter.sw) gave an internal error ('need each other'). An internal error is at least major (D3800). Reproduce by adding an import cycle between two std List files and running check --std.\n\nFixed on lane/SW-3859: a std fault is an ordinary error (E-DUPLICATE with both lines, E-STD-BROKEN for a core or library file that doesn't check, E-NAMESPACE-CYCLE naming both files); the CLI prints a session-start report as a check error, exit 1. Test: tools::std_dir::a_fault_in_the_std_source_is_an_ordinary_error. 3261's E-USES-FAILED half not probed. Model result: Sonnet, worked, ~15 min.\n\nFixed by SW-3859 (Sonnet, ~12 min, est. 45), merged 29 Nov 2026: a broken std is an ordinary coded error (E-DUPLICATE / E-STD-BROKEN / E-NAMESPACE-CYCLE) naming the std file, exit 1. Verifier: std_dir 9/9, std_library+hash_stability 55/55, example kinds 7/7. Typed-error follow-up: SW-5112.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "f891bb8fc2e1199b67fdead617e2a6e989032efc",
+        "d1f8d16601bf75eaf8e167da3b1c9f7ecfe27411"
+      ]
     },
     {
       "id": 5105,
