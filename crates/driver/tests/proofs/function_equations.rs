@@ -713,7 +713,8 @@ def namedBoth (a: Nat) (b: Nat): Nat :=
     | Succ k, Zero => k
     | _, _ => 1
 
--- Recursive, with a call in an alternative: `f.induct` isn't made.
+-- Recursive, with a call in each alternative: `f.induct` splits `x`
+-- and `k + 1` in turn (SW-5171).
 def walk (k: Nat): List (Option Nat) → Nat
   | Nil => 0
   | Cons x rest =>
@@ -822,8 +823,10 @@ fn a_match_on_several_expressions_is_stated_as_on_their_tuple() {
         assert!(why.contains("types mention what it matches"), "{why}");
         let why = skipped(s, "namedBoth.eq.ifFalse.alt1");
         assert!(why.contains("naming one's equation"), "{why}");
-        let why = skipped(s, "walk.induct");
-        assert!(why.contains("on several expressions"), "{why}");
+        let walk = generated(s, "walk.induct");
+        if walk != WALK {
+            wrong.push(format!("walk.induct:\n  {walk}"));
+        }
         // The same statements as the `match` on the tuple's, but where
         // every pattern is a catch-all.
         let same = [("two", "twoPair", 1..=4), ("three", "threePair", 1..=3)];
@@ -1256,3 +1259,5 @@ fn an_absurd_arm_leaves_the_equations_around_it_numbered_by_their_place() {
         assert!(why.contains("no right side"), "{why}");
     });
 }
+
+const WALK: &str = "(k: Nat) → (motive: List (Option Nat) → Nat → Prop) → (eq1: motive [] 0) → (eq2Alt1: (x: Option Nat) → (rest: List (Option Nat)) → (a: Nat) → (b: Nat) → (x, k + 1) = (Some a, Succ b) → motive rest (walk k rest) → motive [x, ..rest] (a + b + walk k rest)) → (eq2Alt2: (x: Option Nat) → (rest: List (Option Nat)) → (∀ (a b: Nat) => x = Some a → k + 1 ≠ Succ b) → motive rest (walk k rest) → motive [x, ..rest] (walk k rest)) → (x: List (Option Nat)) → motive x (walk k x)";

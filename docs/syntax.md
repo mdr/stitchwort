@@ -1592,6 +1592,14 @@ ignores the motive's last argument.
   a case never lists one statement twice (SW-5170, as Lean's `f.induct`;
   `examples/accept/function-induct-call-in-scrutinee.sw`). A condition or
   scrutinee call under a binder its arguments depend on adds none.
+- **A `match` on several expressions** (`match hexDigitBits char,
+  transmissionBits rest with`, SW-5171) gives each case its equation's
+  premises: an alternative with a pattern takes `isAlt1: (hexDigitBits char,
+  transmissionBits rest) = (Some bits, Some more)` (a `_` there is a variable,
+  `fst` or `snd`), and one of catch-alls takes, for each earlier alternative,
+  `notAlt1: ∀ bits more => hexDigitBits char = Some bits → transmissionBits
+  rest ≠ Some more`; then the `ih` of a call among the expressions, as for one
+  (`examples/accept/function-induct-scrutinee-only.sw`).
 - **An inner call first.** `ack k (ack (Succ k) j)` gives the inner call's
   `ih` and then the outer's. A call under a binder whose arguments don't
   mention it (a thunk of `&&` or `||`) has its `ih` like any other.

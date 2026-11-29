@@ -2,10 +2,10 @@
 -- The call is made before an alternative is chosen, so each case of
 -- `f.induct` has its induction hypothesis, after the premise that says
 -- what it returned (SW-5170): `sizeLength` uses both. A `match` on
--- several expressions (`bits`) isn't split yet, so `bits` has equations
--- but no `bits.induct`, and `stitchwort doc bits` says why under "Not
--- generated" (SW-5171). A proof can still split on the scrutinee, as
--- `countSome` does.
+-- several expressions (`bits`) gives each case its equation's premises
+-- (SW-5171): the catch-all's says that the first alternative didn't match,
+-- which `bitsSome` uses with `ih`. A proof can still split on the
+-- scrutinee, as `countSome` does.
 import Std (Eq, List, Nat, Option, Void)
 
 def count: List Nat → Option Nat
@@ -39,3 +39,11 @@ theorem sizeLength ∀ (xs: List Nat): size xs = Some xs.length := match induct 
   | eq2Some _ rest n some ih =>
     let same: n = rest.length := Option.someInjective (some.flipped.trans ih)
     rewrite same
+
+theorem bitsSome ∀ (xs: List Nat): bits xs ≠ None := match induct (bits xs) with
+  | eq1 => Option.someNotNone []
+  | eq2Alt1 _ _ b more _ _ => Option.someNotNone [b, ..more]
+  | eq2Alt2 x rest notAlt1 ih =>
+    match more: bits rest with
+      | None => Void.impossible (ih more)
+      | Some found => Void.impossible (notAlt1 x found byComputing more)

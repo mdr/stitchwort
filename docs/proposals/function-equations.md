@@ -1435,8 +1435,9 @@ them. Nothing changed in how the `match` is lifted or elaborated.
 - **Left skipped**, each with its reason in `doc`: a `match` on several expressions naming an
   equation (`match h1: a, h2: b`); one whose helper takes variables whose types mention a
   scrutinee (a copy of `s: Fin (g n)` for `match g n, b`: no tuple of non-dependent components
-  states it). `f.induct` of a definition whose case goes through such a `match` isn't made ("a
-  lifted `match` on several expressions isn't split by stage 2a"); none in AoC or std.
+  states it). `f.induct` of a definition whose case goes through such a `match` isn't made, with
+  the equation's reason; none in AoC or std. A `match` on several expressions with equations gets
+  its `f.induct` since SW-5171 (docs/proposals/function-induct-scrutinee.md §3).
 
 ```
 two.eq.ifFalse.alt1 (k) (a) (b) (h1: Decidable.toBool (Nat.decEq k 0) = False) (x) (y)
