@@ -1,5 +1,5 @@
 {
-  "next": 5099,
+  "next": 5100,
   "tickets": [
     {
       "id": 47,
@@ -28298,6 +28298,22 @@
       ],
       "epic": "editor-playground",
       "body": "SW-5095 grooming (editor-docs lane) finding, 29 Nov 2026: a copy of target/release/stitchwort in the scratchpad, run as doc on a probe file, failed with E-INTERNAL std/Stream/Stream.sw doesn't check. The binary may have been copied while a rebuild was under way (rebuilt 13:43), so reproduce with a fresh build first. An internal error is at least major.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5099,
+      "title": "Repro pass: try to reproduce each of the 181 state:needs-repro tickets; confirm with a case or close as fixed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:high"
+      ],
+      "epic": "board-grooming",
+      "body": "Matt, 29 Nov 2026: 'Yes, please groom the suspected bugs as discussed.' DeepSeek via OpenCode, four batches of ~45 in scratch clones, small single-file probes with the main release binary, 60 s timeout each; heavy repros (memory blowups, long hangs, fuzz batches, Overmind-only, editor/browser) skipped and marked. Reproduced → state:confirmed with the case on the ticket; the ticket's own exact repro now behaving correctly → closed resolution:done-elsewhere; a reconstructed probe that doesn't reproduce → stays needs-repro with the probe noted. The 82 needs-decision tickets stay on the backlog (Matt, 29 Nov 2026).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
