@@ -1387,18 +1387,18 @@
     {
       "id": 1184,
       "title": "rewind a_check_cancelled_part_way_rewinds peaks at 9.6 GB in the all tier",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "test",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "resolution:done-elsewhere"
       ],
       "epic": "test-infra",
-      "body": "Full tier 4 Nov 2026 (SW-1175): memguard's peak 10.95 GB, of which this one test 9.6 GB (249 s). Find out whether it's the test's design (many checks kept alive), the allocator keeping freed blocks, or a leak in rewind; it leaves only ~6 GB headroom under the 16 GB cap.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/projects/rewind.rs:431 a_check_cancelled_part_way_rewinds exists and runs in the all tier; only a docs commit (81b2ba19a) mentions the 9.6 GB peak.\n\nTriage (D3799, 2026-11-29): Suspected leak or held checks in rewind; no measurement yet to say which. Size S. Evidence: crates/driver/tests/projects/rewind.rs:431 exists; only docs mention the 9.6 GB peak (81b2ba19a)",
+      "body": "Full tier 4 Nov 2026 (SW-1175): memguard's peak 10.95 GB, of which this one test 9.6 GB (249 s). Find out whether it's the test's design (many checks kept alive), the allocator keeping freed blocks, or a leak in rewind; it leaves only ~6 GB headroom under the 16 GB cap.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/projects/rewind.rs:431 a_check_cancelled_part_way_rewinds exists and runs in the all tier; only a docs commit (81b2ba19a) mentions the 9.6 GB peak.\n\nTriage (D3799, 2026-11-29): Suspected leak or held checks in rewind; no measurement yet to say which. Size S. Evidence: crates/driver/tests/projects/rewind.rs:431 exists; only docs mention the 9.6 GB peak (81b2ba19a)\n\nRepro pass (SW-5099, 2026-11-29): fixed (the ticket's own repro). Command: `cargo nextest run --release --workspace --profile all --run-ignored all -E 'package(stitchwort-driver) & test(a_check_cancelled_part_way_rewinds)' under memguard 10 GB` Saw: PASS in 1063s; memguard peak 1.67 GB (RSS) Expected: no 9.6 GB peak Note: Overmind, at 10e6df74a. Odd: 1063s vs 249s on the ticket (1 test thread; ran past the 10 min limit)",
       "created": "2026-11-04",
       "updated": "2026-11-29",
       "commits": []
@@ -1433,7 +1433,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1181's LSP investigation, 4 Nov 2026. One-off ~60 ms on the first recheck only; low impact. Look at it if editor latency work comes up.\n\nAudit note (22 Nov): Audit 22 Nov: still unconfirmed one-off; no later work touched it.\n\nTriage (D3799, 2026-11-29): One-off 60 ms on the first recheck; unconfirmed. Re-measure before any work. Size S. Evidence: ticket body: one run, never reproduced; audit 22 Nov found no later work",
+      "body": "From SW-1181's LSP investigation, 4 Nov 2026. One-off ~60 ms on the first recheck only; low impact. Look at it if editor latency work comes up.\n\nAudit note (22 Nov): Audit 22 Nov: still unconfirmed one-off; no later work touched it.\n\nTriage (D3799, 2026-11-29): One-off 60 ms on the first recheck; unconfirmed. Re-measure before any work. Size S. Evidence: ticket body: one run, never reproduced; audit 22 Nov found no later work\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
       "created": "2026-11-04",
       "updated": "2026-11-29",
       "commits": []
@@ -1935,7 +1935,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 2 (ranked 4). In Day04 yearChars, 'rewrite betweenToNat low high [char, ..rest] in cases' fails; the same cases as a separate lemma (andShape) checks. Probably splits something stuck in a fold whose generalisation is ill-typed. Message points at 'this match' though the user wrote cases, and doesn't say what it split. Needs a minimal repro; then skip untypeable splits or name the split.\n\nAudit note (22 Nov): Audit 22 Nov: still shows in aoc/src/Aoc/Year2020/Day04/Proofs/Rules.sw:20, which uses `rewrite betweenToNat … then andShape` instead of cases after rewrite; no repro was ever filed; re-test with a minimal case first.\n\nTriage (D3799, 2026-11-29): cases after rewrite gives E-MATCH-MOTIVE; needs a minimal repro, may be fixed Size M. Evidence: aoc/NOTES-2020.md item 2; cases changed by SW-3752 since",
+      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 2 (ranked 4). In Day04 yearChars, 'rewrite betweenToNat low high [char, ..rest] in cases' fails; the same cases as a separate lemma (andShape) checks. Probably splits something stuck in a fold whose generalisation is ill-typed. Message points at 'this match' though the user wrote cases, and doesn't say what it split. Needs a minimal repro; then skip untypeable splits or name the split.\n\nAudit note (22 Nov): Audit 22 Nov: still shows in aoc/src/Aoc/Year2020/Day04/Proofs/Rules.sw:20, which uses `rewrite betweenToNat … then andShape` instead of cases after rewrite; no repro was ever filed; re-test with a minimal case first.\n\nTriage (D3799, 2026-11-29): cases after rewrite gives E-MATCH-MOTIVE; needs a minimal repro, may be fixed Size M. Evidence: aoc/NOTES-2020.md item 2; cases changed by SW-3752 since\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. two minimal rewrite-then-cases shapes check; Day04 shape not rebuilt",
       "created": "2026-11-04",
       "updated": "2026-11-29",
       "commits": []
@@ -1987,7 +1987,7 @@
         "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From SW-1260 (day 4 rewrite onto std lemmas): rewrite h at split failed on Text.take/Text.drop terms plainly written in the hypothesis, because the rewrite search looks at the computed form; worked around with Eq.cong. At least the error could say the term was there before computing.\n\nAudit note (22 Nov): Audit 22 Nov: still true as filed; the rewrite search still reads the computed form (no commit names it); as-written search (SW-1627, goal-as-written) covers goals, not 'at h'.\n\nTriage (D3799, 2026-11-29): Probe of rewrite h at hp with Text.take s 2 in the hypothesis passes; the day-4 case is not reproduced. Needs the original shape or closing. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1270.sw: checked, no error",
+      "body": "From SW-1260 (day 4 rewrite onto std lemmas): rewrite h at split failed on Text.take/Text.drop terms plainly written in the hypothesis, because the rewrite search looks at the computed form; worked around with Eq.cong. At least the error could say the term was there before computing.\n\nAudit note (22 Nov): Audit 22 Nov: still true as filed; the rewrite search still reads the computed form (no commit names it); as-written search (SW-1627, goal-as-written) covers goals, not 'at h'.\n\nTriage (D3799, 2026-11-29): Probe of rewrite h at hp with Text.take s 2 in the hypothesis passes; the day-4 case is not reproduced. Needs the original shape or closing. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1270.sw: checked, no error\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t1270.sw (rewrite h at hp, Text.take in hp)` Saw: checks Expected: rewrite at h finds the written term Note: Overmind, at 10e6df74a. Day-4 shape unknown",
       "created": "2026-11-04",
       "updated": "2026-11-29",
       "commits": []
@@ -2507,12 +2507,12 @@
       "labels": [
         "std",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "parser-proofs",
-      "body": "From SW-1401's Opus review, 5 Nov 2026. Small improvement; check what accepts it today (tests) before tightening.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.withFinalLineBreaks (Parse/Chars.sw:272) still accepts a stray \\r run via the `start.left == finalLineBreaks.length` arm and the ['\\r','\\n'] arm.\n\nTriage (D3799, 2026-11-29): Tighten to \\n and \\r\\n or add a lemma; first check what tests accept today. Size S. Evidence: Parse/Chars.sw:272 withFinalLineBreaks arms accept a stray \\r (code reading, not run)",
+      "body": "From SW-1401's Opus review, 5 Nov 2026. Small improvement; check what accepts it today (tests) before tightening.\n\nAudit note (22 Nov): 22 Nov: still true. Parse.withFinalLineBreaks (Parse/Chars.sw:272) still accepts a stray \\r run via the `start.left == finalLineBreaks.length` arm and the ['\\r','\\n'] arm.\n\nTriage (D3799, 2026-11-29): Tighten to \\n and \\r\\n or add a lemma; first check what tests accept today. Size S. Evidence: Parse/Chars.sw:272 withFinalLineBreaks arms accept a stray \\r (code reading, not run)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check e1419.sw` Saw: theorems that Parse.all \"12\\r\" and \"12\\n\\r\" = Ok 12 check Expected: stray \\r at end of input refused (or a lemma) Note: Overmind, at 10e6df74a.",
       "created": "2026-11-05",
       "updated": "2026-11-29",
       "commits": []
@@ -2600,7 +2600,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1397, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Possible layout cost on real paste of huge text; untested real paste. Size S. Evidence: audit 22 Nov: still open; browser.mjs page.ev has no timeout",
+      "body": "From SW-1397, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Possible layout cost on real paste of huge text; untested real paste. Size S. Evidence: audit 22 Nov: still open; browser.mjs page.ev has no timeout\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
       "created": "2026-11-05",
       "updated": "2026-11-29",
       "commits": []
@@ -3028,7 +3028,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): The ticket's labels field holds a fragment of its title (labels: \"> f } fails inside Parse.nat even with implicits named (day 16)\"); clear it and label elab. | 22 Nov: not rechecked; day 16 was rebuilt since (SW-4568 and SW-4580 touch it), so rerun the repro.\n\nBacklog grooming 27 Nov 2026: Labels field holds a title fragment (as the 22 Nov note says): clear it and set label `elab`. Repro not re-run (needs 2020 day 16 rebuilt; SW-4568 and SW-4580 touched it).\n\nTriage (D3799, 2026-11-29): Rerun on rebuilt 2020 day 16 Size S. Evidence: Labels field holds title fragment (fix to elab); day 16 repro not rerun",
+      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): The ticket's labels field holds a fragment of its title (labels: \"> f } fails inside Parse.nat even with implicits named (day 16)\"); clear it and label elab. | 22 Nov: not rechecked; day 16 was rebuilt since (SW-4568 and SW-4580 touch it), so rerun the repro.\n\nBacklog grooming 27 Nov 2026: Labels field holds a title fragment (as the 22 Nov note says): clear it and set label `elab`. Repro not re-run (needs 2020 day 16 rebuilt; SW-4568 and SW-4580 touched it).\n\nTriage (D3799, 2026-11-29): Rerun on rebuilt 2020 day 16 Size S. Evidence: Labels field holds title fragment (fix to elab); day 16 repro not rerun\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs the old 2020 day 16 proof",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -3651,7 +3651,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-1625, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: not rechecked; runsOneOfFirst still exists (Parse/Runs.sw:922) and rewrite-in changed since (SW-4480, SW-4506); rerun the day 19 repro.\n\nTriage (D3799, 2026-11-29): Rerun the day 19 repro Size S. Evidence: runsOneOfFirst exists Parse/Runs.sw:922; rewrite-in changed since (SW-4480 SW-4506)",
+      "body": "From SW-1625, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov: not rechecked; runsOneOfFirst still exists (Parse/Runs.sw:922) and rewrite-in changed since (SW-4480, SW-4506); rerun the day 19 repro.\n\nTriage (D3799, 2026-11-29): Rerun the day 19 repro Size S. Evidence: runsOneOfFirst exists Parse/Runs.sw:922; rewrite-in changed since (SW-4480 SW-4506)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs the old 2020 day 19 proof",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -3982,7 +3982,7 @@
         "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n\nTriage (D3799, 2026-11-29): Error shows an internal J term; no repro case on the ticket; the printer shows every J alike (code-review-elab-tactics F10). Size M. Evidence: docs/reviews/code-review-elab-tactics.md F10; no probe",
+      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n\nTriage (D3799, 2026-11-29): Error shows an internal J term; no repro case on the ticket; the printer shows every J alike (code-review-elab-tactics F10). Size M. Evidence: docs/reviews/code-review-elab-tactics.md F10; no probe\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no case given for the internal J term",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -4064,12 +4064,12 @@
       "labels": [
         "tactics",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1630 review, 6 Nov 2026 (s4/m5.sw atHyp).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): rewrite at h with a too-large hypothesis still ends in E-RESOURCE per the review; the cited s4/m5.sw atHyp case isn't on the ticket. Size S. Evidence: bounded-readback-remaining.md section 7",
+      "body": "From the SW-1630 review, 6 Nov 2026 (s4/m5.sw atHyp).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): rewrite at h with a too-large hypothesis still ends in E-RESOURCE per the review; the cited s4/m5.sw atHyp case isn't on the ticket. Size S. Evidence: bounded-readback-remaining.md section 7\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check t1691.sw (rewrite e at h, h: grow 200000 = [a])` Saw: E-RESOURCE 'nested too deeply for the elaborator'; same theorem with byComputing and no rewrite checks Expected: rewrite at h copes with a large hypothesis Note: Overmind, at 10e6df74a.",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -4175,7 +4175,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n\nTriage (D3799, 2026-11-29): Generated equation leaves an applied lambda unreduced; re-run the repro Size S. Evidence: SW-4344/4261 reworked generated equations; repro not re-run",
+      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n\nTriage (D3799, 2026-11-29): Generated equation leaves an applied lambda unreduced; re-run the repro Size S. Evidence: SW-4344/4261 reworked generated equations; repro not re-run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw doc f t1704c.sw` Saw: generated equations read f { row = row, column = 0 } …; no unreduced lambda Expected: beta-reduced Note: Overmind, at 10e6df74a. SW-1700's own functions not identified. Aside: g.induct 'not generated' for a number-in-record list pattern",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -4228,7 +4228,7 @@
         "sev:minor"
       ],
       "epic": "proof-search",
-      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n\nTriage (D3799, 2026-11-29): Printing can run past the search deadline; needs a repro on current main. Size S. Evidence: no commit cites SW-1715; deadline covers evaluation only per ticket",
+      "body": "From SW-1708, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1715; search's deadline covers evaluation only per the body; not re-checked.\n\nTriage (D3799, 2026-11-29): Printing can run past the search deadline; needs a repro on current main. Size S. Evidence: no commit cites SW-1715; deadline covers evaluation only per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input known where printing outruns the search deadline",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
@@ -5399,7 +5399,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-core.md (F3, F4, F13). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/core/src/inert.rs:272 group_marks and check.rs:3399 proof_params still exist as described; restore/attempt are in budget.rs:595/737.\n\nTriage (D3799, 2026-11-29): Limits that choose violate D2543; needs a case where it changes an answer Size M. Evidence: inert.rs:272 group_marks and check.rs:3399 proof_params still install empty marks on limit",
+      "body": "From docs/reviews/code-review-core.md (F3, F4, F13). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/core/src/inert.rs:272 group_marks and check.rs:3399 proof_params still exist as described; restore/attempt are in budget.rs:595/737.\n\nTriage (D3799, 2026-11-29): Limits that choose violate D2543; needs a case where it changes an answer Size M. Evidence: inert.rs:272 group_marks and check.rs:3399 proof_params still install empty marks on limit\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. code-reading finding; no input that changes an answer",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5488,7 +5488,7 @@
         "sev:major"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F2). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 5): possibly fold in SW-1898's chain drop.\n\nAudit note (22 Nov): crates/rt/src/value.rs has Drop work lists for Fields, Fun and Delay only; no Array drop. Audit 22 Nov: still true: Value::Array is Rc<Vec<Value>> (crates/rt/src/value.rs:57) and only Fields, Fun and Delay have work-list Drops (value.rs:400-440).\n\nTriage (D3799, 2026-11-29): Value::Array has no work-list drop, so a deep Array Rose chain would overflow the stack; my probe built a 3M chain without a crash (value unused, may have been optimised away), so no reproduction yet. Size M. Evidence: crates/rt/src/value.rs:57,400-440 (Drop only for Fields, Fun, Delay); probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1892.sw ran fine",
+      "body": "From docs/reviews/code-review-rt.md (F2). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 5): possibly fold in SW-1898's chain drop.\n\nAudit note (22 Nov): crates/rt/src/value.rs has Drop work lists for Fields, Fun and Delay only; no Array drop. Audit 22 Nov: still true: Value::Array is Rc<Vec<Value>> (crates/rt/src/value.rs:57) and only Fields, Fun and Delay have work-list Drops (value.rs:400-440).\n\nTriage (D3799, 2026-11-29): Value::Array has no work-list drop, so a deep Array Rose chain would overflow the stack; my probe built a 3M chain without a crash (value unused, may have been optimised away), so no reproduction yet. Size M. Evidence: crates/rt/src/value.rs:57,400-440 (Drop only for Fields, Fun, Delay); probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1892.sw ran fine\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw run t1892.sw (3M-deep Array chain built and dropped twice; also --profile)` Saw: prints 1, 2; no stack overflow Expected: no overflow Note: Overmind, at 10e6df74a. This shape may not drop recursively; by code reading there's still no Array drop work list",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5597,7 +5597,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 1; F2, F4, F9, F10, F15). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: NO_ETA is still thread-local state restored by hand (see value.rs:4912 mention); no commit names SW-1901.\n\nBacklog grooming 27 Nov 2026: The NO_ETA part is done: unify.rs:2890-2900 restores it with a `Drop` guard (487e3ad39, SW-4719). Still open: `auto::decide_from` (auto.rs:1225-1229) sets glue false then true by hand (so a failed decide leaves glue on, and an unglued call re-enabling glue that was off); LeafPath guard; F10, F15.\n\nTriage (D3799, 2026-11-29): Retitle: decide_from glue, LeafPath guard, F10 F15 left Size S. Evidence: NO_ETA done by Drop guard (487e3ad39 SW-4719); auto.rs:1225-1229 decide_from still sets glue by hand\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Put back what's set: auto::decide_from forces glue on (proof_equivalence compares less than it says); NO_ETA thread-local restored by hand (a caught panic leaves eta off for the thread); LeafPath guard; F10, F15). NO_ETA part done Evidence: 487e3ad39 (SW-4719) NO_ETA now restored by a Drop guard (unify.rs:2890-2900)",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 1; F2, F4, F9, F10, F15). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: NO_ETA is still thread-local state restored by hand (see value.rs:4912 mention); no commit names SW-1901.\n\nBacklog grooming 27 Nov 2026: The NO_ETA part is done: unify.rs:2890-2900 restores it with a `Drop` guard (487e3ad39, SW-4719). Still open: `auto::decide_from` (auto.rs:1225-1229) sets glue false then true by hand (so a failed decide leaves glue on, and an unglued call re-enabling glue that was off); LeafPath guard; F10, F15.\n\nTriage (D3799, 2026-11-29): Retitle: decide_from glue, LeafPath guard, F10 F15 left Size S. Evidence: NO_ETA done by Drop guard (487e3ad39 SW-4719); auto.rs:1225-1229 decide_from still sets glue by hand\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Put back what's set: auto::decide_from forces glue on (proof_equivalence compares less than it says); NO_ETA thread-local restored by hand (a caught panic leaves eta off for the thread); LeafPath guard; F10, F15). NO_ETA part done Evidence: 487e3ad39 (SW-4719) NO_ETA now restored by a Drop guard (unify.rs:2890-2900)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. internal (failed decide_from, or a caught panic)",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5616,7 +5616,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 2; F1, F16). 60-90 min. Coordinate with SW-1803 (syntax ids).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; SW-1803 (syntax ids) is its coordination partner.\n\nTriage (D3799, 2026-11-29): Stale dot-call failure replay on re-check; needs regression example Size M. Evidence: No commit names it",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 2; F1, F16). 60-90 min. Coordinate with SW-1803 (syntax ids).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; SW-1803 (syntax ids) is its coordination partner.\n\nTriage (D3799, 2026-11-29): Stale dot-call failure replay on re-check; needs regression example Size M. Evidence: No commit names it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input known giving a stale dot-call table",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5824,7 +5824,7 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 2). F2, F16. 60-90 min.\n\nAnalysis done, merged: docs/proposals/row-settling-order.md (7 min). F2 confirmed by reading (logA in map-callback-effectful-later.sw should fail since SW-1564). Next, this ticket as the fix (Opus, 60-75 min): first run logA and check whether the settled unknown is the enclosing row's; one helper settle_own_empty in rows.rs (own unknown, own postponed comparisons retried first, not in the result type, recorded with settling_empty, type re-evaluated), used by comp_app and settle_let_lambda; settling_empty in pure_first; F16's fresh tails typed. Two examples and a unit test. F8 (SW-1927's retry) before or with it. D2811: unknown callback type falls back to pre-SW-1564 behaviour [rec: yes].\n\nAudit note (22 Nov): Still open: settle_own_empty (docs/proposals/row-settling-order.md) is not in crates/elab/src/rows.rs; only the analysis (7c36772f8) merged. D2811 recorded as rec yes. Audit 22 Nov: still open: no settle_own_empty in crates/elab/src; effects.rs:1677 close_inferred_row and rows::settling_empty (rows.rs:119) are the pieces. D2811 recorded.\n\nTriage (D3799, 2026-11-29): F2 (settling a call's row before retrying its own postponed comparisons) was confirmed by reading only; settle_own_empty not built. Size M. Evidence: docs/proposals/row-settling-order.md; 7c36772f8; no settle_own_empty in crates/elab",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 2). F2, F16. 60-90 min.\n\nAnalysis done, merged: docs/proposals/row-settling-order.md (7 min). F2 confirmed by reading (logA in map-callback-effectful-later.sw should fail since SW-1564). Next, this ticket as the fix (Opus, 60-75 min): first run logA and check whether the settled unknown is the enclosing row's; one helper settle_own_empty in rows.rs (own unknown, own postponed comparisons retried first, not in the result type, recorded with settling_empty, type re-evaluated), used by comp_app and settle_let_lambda; settling_empty in pure_first; F16's fresh tails typed. Two examples and a unit test. F8 (SW-1927's retry) before or with it. D2811: unknown callback type falls back to pre-SW-1564 behaviour [rec: yes].\n\nAudit note (22 Nov): Still open: settle_own_empty (docs/proposals/row-settling-order.md) is not in crates/elab/src/rows.rs; only the analysis (7c36772f8) merged. D2811 recorded as rec yes. Audit 22 Nov: still open: no settle_own_empty in crates/elab/src; effects.rs:1677 close_inferred_row and rows::settling_empty (rows.rs:119) are the pieces. D2811 recorded.\n\nTriage (D3799, 2026-11-29): F2 (settling a call's row before retrying its own postponed comparisons) was confirmed by reading only; settle_own_empty not built. Size M. Evidence: docs/proposals/row-settling-order.md; 7c36772f8; no settle_own_empty in crates/elab\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t1926.sw` Saw: design note's logA checks Expected: fails on main if F2 is reachable that way Note: Overmind, at 10e6df74a. The note says: if logA checks, F2 isn't reachable that way",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -5914,7 +5914,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 7). F3, F20. D2720 [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; library.rs load state unchanged in kind.\n\nTriage (D3799, 2026-11-29): Failed std file stays marked loaded; needs a repro Size S. Evidence: library.rs load state unchanged in kind",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 7). F3, F20. D2720 [rec: yes]. 30-45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; library.rs load state unchanged in kind.\n\nTriage (D3799, 2026-11-29): Failed std file stays marked loaded; needs a repro Size S. Evidence: library.rs load state unchanged in kind\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a long-lived session; the CLI loads once",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -6400,7 +6400,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 7. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Formatter deep input crash; needs a concrete input. Size M. Evidence: SW-1876/1877 stack parts; no commit found",
+      "body": "From docs/proposals/deep-input.md. Stage 7. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Formatter deep input crash; needs a concrete input. Size M. Evidence: SW-1876/1877 stack parts; no commit found\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw fmt on parens, + chains, app nests up to 100k` Saw: clean 'limit on how deeply expressions nest' error, exit 2, no crash Expected: a message, no stack overflow Note: Overmind, at 10e6df74a.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -6419,7 +6419,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 8. With SW-1955's policy. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Silent abort on LSP thread stack overflow; needs a concrete input. Size S. Evidence: cli review F11; no commit found",
+      "body": "From docs/proposals/deep-input.md. Stage 8. With SW-1955's policy. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Silent abort on LSP thread stack overflow; needs a concrete input. Size S. Evidence: cli review F11; no commit found\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -7642,12 +7642,12 @@
       "labels": [
         "audit",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "audit-fuzzing",
-      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Variant runs evict the real results; no reproducing case written yet Size S. Evidence: crates/driver/src/driver.rs:1948 `fn evict` still deletes a test's other cached results (doc at :1773)",
+      "body": "From docs/proposals/mutation-check.md. Finding. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Variant runs evict the real results; no reproducing case written yet Size S. Evidence: crates/driver/src/driver.rs:1948 `fn evict` still deletes a test's other cached results (doc at :1773)\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw test v.sw; edit; sw test; revert; sw test` Saw: after running a variant, the original's test shows 'ran' again ('0 from the cache') Expected: original result still cached Note: Overmind, at 10e6df74a.",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -7766,12 +7766,12 @@
       "labels": [
         "cli",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "From SW-1885. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: crates/driver/src/driver.rs:794 now returns a report ('the prelude doesn't check') for a failing library load rather than panicking; check whether Session::new's panic path in the CLI still exists before working on it.\n\nBacklog grooming 27 Nov 2026 (unsure): `Session::new` and `Session::navigable` still `unwrap_or_else(|report|panic!(\"{report}\"))` (crates/driver/src/driver.rs:632, :652); the CLI path returns `Err(report(… \"the prelude doesn't check\"))` (driver.rs:1087). Which one the CLI hits was not determined.\n\nTriage (D3799, 2026-11-29): Unknown which path the CLI hits; needs a broken std to reproduce. Size S. Evidence: crates/driver/src/driver.rs:632,652 Session::new/navigable still panic; CLI path returns a report at :1087",
+      "body": "From SW-1885. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: crates/driver/src/driver.rs:794 now returns a report ('the prelude doesn't check') for a failing library load rather than panicking; check whether Session::new's panic path in the CLI still exists before working on it.\n\nBacklog grooming 27 Nov 2026 (unsure): `Session::new` and `Session::navigable` still `unwrap_or_else(|report|panic!(\"{report}\"))` (crates/driver/src/driver.rs:632, :652); the CLI path returns `Err(report(… \"the prelude doesn't check\"))` (driver.rs:1087). Which one the CLI hits was not determined.\n\nTriage (D3799, 2026-11-29): Unknown which path the CLI hits; needs a broken std to reproduce. Size S. Evidence: crates/driver/src/driver.rs:632,652 Session::new/navigable still panic; CLI path returns a report at :1087\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdB ok.sw` Saw: E-INTERNAL 'Stitchwort panicked … internal error: the prelude doesn't check' Expected: a normal error Note: Overmind, at 10e6df74a. eval and search the same",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -8069,7 +8069,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/SW-2116-lsp-recovery-round-3.md (lane 3). Only ever causes a null answer that an edit cures. After SW-2118. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: panicked searches are keyed (Url, version, kind) only (crates/lsp/src/lib.rs:1064-1068).\n\nTriage (D3799, 2026-11-29): Memory key too narrow; only causes a null answer an edit cures. Size S. Evidence: crates/lsp/src/lib.rs:1064-1068 panicked searches keyed (Url, version, kind) only",
+      "body": "From docs/reviews/SW-2116-lsp-recovery-round-3.md (lane 3). Only ever causes a null answer that an edit cures. After SW-2118. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: panicked searches are keyed (Url, version, kind) only (crates/lsp/src/lib.rs:1064-1068).\n\nTriage (D3799, 2026-11-29): Memory key too narrow; only causes a null answer an edit cures. Size S. Evidence: crates/lsp/src/lib.rs:1064-1068 panicked searches keyed (Url, version, kind) only\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -9475,7 +9475,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2251 F11 and SW-2255. Scope to ~15 min: first say what happens at depth 4 with a probe. 15 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/unify.rs:1482 BLOCKED_DEPTH is still 3.\n\nTriage (D3799, 2026-11-29): A limit that picks an answer; probe depth 4 first Size S. Evidence: unify.rs:1482 BLOCKED_DEPTH is still 3",
+      "body": "From SW-2251 F11 and SW-2255. Scope to ~15 min: first say what happens at depth 4 with a probe. 15 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/unify.rs:1482 BLOCKED_DEPTH is still 3.\n\nTriage (D3799, 2026-11-29): A limit that picks an answer; probe depth 4 first Size S. Evidence: unify.rs:1482 BLOCKED_DEPTH is still 3\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no probe built for a stale call four deep",
       "created": "2026-11-07",
       "updated": "2026-11-29",
       "commits": []
@@ -10062,7 +10062,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2409. 60 min.\n\nNew data (8 Nov 17:26, main after SW-2409): fuzz:elab CASES=20000 SEED=0x2409 still killed at 16.24 GB after 1684 s; slow-check lines named case 14673 and case 15746 (seed 0x2409), the latter most likely. Repro: task fuzz:elab SEED=0x2409 ONLY=15746 DUMP=1 (and 14673) under dev/memguard --cap-gb 4. Start here.\n\nSlow (>5 s) but passing, seed 0x2437 (10k, 8 Nov 20:09): cases 6334 7161 7790 9155 9159 9387 9609 9730. Soundness 0x2436 (6000/4000) passed in 38 min.\n\nSeed 0x2468 (CASES=15000, 8 Nov 2026 23:40, Speedwell): passed but peaked at 11.45 GB physical footprint (Overmind's 0x2467 10k run peaked at 1.5 GB), so some case nearly ran away. Slow (>5 s) cases: 2714 3657 6250 9750 10017 11541 13339 14042 . Find the one with the peak (run each ONLY=n under dev/memguard --report).\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n01:45: seed 0x2468's peak found: case 12893 alone, filed as SW-2467 (Fin literal 2^128). Remaining here: job 25's soundness spike (seed 0x2439, near 5880-5920 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; later SW-2600/2660 (term sharing) are related.\n\nTriage (D3799, 2026-11-29): Other unbounded walks; start from those fuzz cases Size M. Evidence: fuzz:elab seed 0x2409 cases 14673 15746 killed at 16 GB (ticket data)",
+      "body": "From SW-2409. 60 min.\n\nNew data (8 Nov 17:26, main after SW-2409): fuzz:elab CASES=20000 SEED=0x2409 still killed at 16.24 GB after 1684 s; slow-check lines named case 14673 and case 15746 (seed 0x2409), the latter most likely. Repro: task fuzz:elab SEED=0x2409 ONLY=15746 DUMP=1 (and 14673) under dev/memguard --cap-gb 4. Start here.\n\nSlow (>5 s) but passing, seed 0x2437 (10k, 8 Nov 20:09): cases 6334 7161 7790 9155 9159 9387 9609 9730. Soundness 0x2436 (6000/4000) passed in 38 min.\n\nSeed 0x2468 (CASES=15000, 8 Nov 2026 23:40, Speedwell): passed but peaked at 11.45 GB physical footprint (Overmind's 0x2467 10k run peaked at 1.5 GB), so some case nearly ran away. Slow (>5 s) cases: 2714 3657 6250 9750 10017 11541 13339 14042 . Find the one with the peak (run each ONLY=n under dev/memguard --report).\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n01:45: seed 0x2468's peak found: case 12893 alone, filed as SW-2467 (Fin literal 2^128). Remaining here: job 25's soundness spike (seed 0x2439, near 5880-5920 s).\n\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; later SW-2600/2660 (term sharing) are related.\n\nTriage (D3799, 2026-11-29): Other unbounded walks; start from those fuzz cases Size M. Evidence: fuzz:elab seed 0x2409 cases 14673 15746 killed at 16 GB (ticket data)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `task fuzz:elab SEED=0x2409 CASES=20000 ONLY=15746 / 14673, memguard 10 GB` Saw: both pass in 2.7s and 1.7s, peak 0.23 GB Expected: 16 GB kill per ticket Note: Overmind, at 10e6df74a. Corpus changed since 8 Nov, so different mutants; the audit of other walks isn't probeable. ONLY= runs 0 cases unless CASES=20000 is given",
       "created": "2026-11-08",
       "updated": "2026-11-29",
       "commits": []
@@ -10251,7 +10251,7 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "From Overmind job 25 (8 Nov 2026 22:01, 7aae7269c). No counterexample before the kill. Repro: STITCHWORT_MEM_REPORT=1 task fuzz:soundness MUTANTS=2000 VOID=0 SEED=0x2439 CORPUS=aoc,rogue, sampling memory as it runs (memory should stay flat if nothing accumulates). 60 min.\n\nData (8 Nov 2026 23:04): on Speedwell (macOS), MUTANTS=5000 VOID=3000 SEED=0x2466 peaked at 2.69 GB physical footprint (the mutants test 2.67 GB), 1754 s, 0 findings. Overmind (Linux) reached 11.63 GB RSS by 5920 s with MUTANTS=8000. Not linear in mutants: suspect the allocator not returning memory on Linux, or RSS vs footprint. Measure on Overmind with MUTANTS=2000 and MIMALLOC options first.\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: task fuzz:soundness exists (Taskfile:501) and no commit bounds the memory.\n\nTriage (D3799, 2026-11-29): Title overstates it: the 11.6 GB peak is one slow mutant, not accumulation; left is finding that case Size M. Evidence: ticket's own correction (00:22): job 28 stayed flat at 0.8-1.0 GB, no growth across mutants",
+      "body": "From Overmind job 25 (8 Nov 2026 22:01, 7aae7269c). No counterexample before the kill. Repro: STITCHWORT_MEM_REPORT=1 task fuzz:soundness MUTANTS=2000 VOID=0 SEED=0x2439 CORPUS=aoc,rogue, sampling memory as it runs (memory should stay flat if nothing accumulates). 60 min.\n\nData (8 Nov 2026 23:04): on Speedwell (macOS), MUTANTS=5000 VOID=3000 SEED=0x2466 peaked at 2.69 GB physical footprint (the mutants test 2.67 GB), 1754 s, 0 findings. Overmind (Linux) reached 11.63 GB RSS by 5920 s with MUTANTS=8000. Not linear in mutants: suspect the allocator not returning memory on Linux, or RSS vs footprint. Measure on Overmind with MUTANTS=2000 and MIMALLOC options first.\n\n23:42: seed 0x2468's 11.45 GB peak is not one case: each of its 8 slow cases alone peaks at 0.15-0.73 GB (scratchpad elab-0x2468-peaks.txt). So memory accumulates across a fuzz run (or across parallel cases), as with the soundness fuzzer on Overmind; SW-2418 and SW-2449 are likely one issue: look for per-process caches or retained sessions shared between cases.\n\nCorrection (00:22): the 23:42 \"accumulation\" note was premature. Overmind job 28 (soundness, seed 0x2466, MUTANTS=3000, RSS sampled each minute) stayed flat at 0.8-1.0 GB with transient spikes (max 2.63 GB at minute 20, back to 0.79 at 21); peak 2.69 GB, same as Speedwell. So no growth across mutants: peaks come from single cases. Job 25's 11.65 GB (seed 0x2439) was likely one mutant near 5880-5920 s; seed 0x2468's 11.45 GB (elab) may be a fast case not among the 8 slow ones, or parallel cases peaking together. Next: find the case (bisect by range under memguard --report).\n\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: task fuzz:soundness exists (Taskfile:501) and no commit bounds the memory.\n\nTriage (D3799, 2026-11-29): Title overstates it: the 11.6 GB peak is one slow mutant, not accumulation; left is finding that case Size M. Evidence: ticket's own correction (00:22): job 28 stayed flat at 0.8-1.0 GB, no growth across mutants\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Command: `task fuzz:soundness MUTANTS=2000 VOID=0 SEED=0x2439 CORPUS=aoc,rogue` Saw: stopped unfinished at ~10 min; memguard peak 1.81 GB, no finding Note: Overmind, at 10e6df74a. Ticket's own correction says no accumulation; corpus changed",
       "created": "2026-11-08",
       "updated": "2026-11-29",
       "commits": []
@@ -10993,7 +10993,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-2572's Opus review (F5), 10 Nov. Kernel evaluation, so Opus and a review.\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-2288 added per-layer charges in the memo lookups, not for Succ chains or kept unfoldings.\n\nTriage (D3799, 2026-11-29): Step budget does not bound time here Size M. Evidence: SW-2288 charges memo lookups not Succ chains",
+      "body": "From SW-2572's Opus review (F5), 10 Nov. Kernel evaluation, so Opus and a review.\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-2288 added per-layer charges in the memo lookups, not for Succ chains or kept unfoldings.\n\nTriage (D3799, 2026-11-29): Step budget does not bound time here Size M. Evidence: SW-2288 charges memo lookups not Succ chains\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. performance claim, no pass/fail repro",
       "created": "2026-11-10",
       "updated": "2026-11-29",
       "commits": []
@@ -11080,7 +11080,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Changed non-open .sw outside a project not reloaded. Size S. Evidence: audit 22 Nov: still open",
+      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Changed non-open .sw outside a project not reloaded. Size S. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. language server/playground",
       "created": "2026-11-10",
       "updated": "2026-11-29",
       "commits": []
@@ -11421,12 +11421,12 @@
       "labels": [
         "soundness",
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:severe"
+        "sev:severe",
+        "state:confirmed"
       ],
       "epic": "audit-fuzzing",
-      "body": "Severity 2 (likely hole, unconfirmed), from SW-2659 (docs/reviews/SW-2659-kernel-soundness-audit.md, F1).\n\nThe problem: the salt that should stop 'a cache copied from elsewhere (a committed .stitchwort, a download)' (docs/proposals/check-cache.md §3.1) is read from check/header inside the cache directory (crates/driver/src/check_cache.rs:149-173), so a whole directory that arrives with a project fits. Entries are sealed with plain BLAKE3, no secret. Loaded entries go through admit_trusted_*, which skips type and termination checking. check, test and audit all read the cache by default (crates/cli/src/main.rs:1440-1451, 2690, 2727).\n\nConfirmed: cp -Rp a checked project with its .stitchwort to another folder and check there; the std.* entries keep their modification times, so they were read from the copy, not rebuilt.\nNot confirmed: a forged entry proving False (needs the encoder in crates/elab/src/cache/codec.rs).\n\nFix, one of: (a) seal each entry with a keyed hash whose key is per user and outside any project; (b) audit always checks in full, and check-cache.md says a cache directory is as trusted as the compiler. A trust decision: Matt's.\nAlso (SW-2672 G3, cache/mod.rs:2671-2688): after a replay, the entry's stated hashes are installed without being computed; later entries' dependency checks trust them. Fix: a mode, on in tests and audit, that recomputes and refuses a mismatch. Part of D3475.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/src/check_cache.rs:14 still reads the salt from check/header inside the cache directory.\n\nD3757 (27 Nov 2026), Matt: \"this feels like a theoretical problem we don't have, do nothing for now\". Stays in backlog, not to be raised again unless the situation changes (e.g. projects shared with their .stitchwort, or a published release).\n\nTriage (D3799, 2026-11-29): Unforged hole; D3757 (27 Nov): do nothing for now, not to be raised again unless projects share their .stitchwort Size M. Evidence: crates/driver/src/check_cache.rs:14 still reads the salt from check/header inside the cache dir",
+      "body": "Severity 2 (likely hole, unconfirmed), from SW-2659 (docs/reviews/SW-2659-kernel-soundness-audit.md, F1).\n\nThe problem: the salt that should stop 'a cache copied from elsewhere (a committed .stitchwort, a download)' (docs/proposals/check-cache.md §3.1) is read from check/header inside the cache directory (crates/driver/src/check_cache.rs:149-173), so a whole directory that arrives with a project fits. Entries are sealed with plain BLAKE3, no secret. Loaded entries go through admit_trusted_*, which skips type and termination checking. check, test and audit all read the cache by default (crates/cli/src/main.rs:1440-1451, 2690, 2727).\n\nConfirmed: cp -Rp a checked project with its .stitchwort to another folder and check there; the std.* entries keep their modification times, so they were read from the copy, not rebuilt.\nNot confirmed: a forged entry proving False (needs the encoder in crates/elab/src/cache/codec.rs).\n\nFix, one of: (a) seal each entry with a keyed hash whose key is per user and outside any project; (b) audit always checks in full, and check-cache.md says a cache directory is as trusted as the compiler. A trust decision: Matt's.\nAlso (SW-2672 G3, cache/mod.rs:2671-2688): after a replay, the entry's stated hashes are installed without being computed; later entries' dependency checks trust them. Fix: a mode, on in tests and audit, that recomputes and refuses a mismatch. Part of D3475.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/src/check_cache.rs:14 still reads the salt from check/header inside the cache directory.\n\nD3757 (27 Nov 2026), Matt: \"this feels like a theoretical problem we don't have, do nothing for now\". Stays in backlog, not to be raised again unless the situation changes (e.g. projects shared with their .stitchwort, or a published release).\n\nTriage (D3799, 2026-11-29): Unforged hole; D3757 (27 Nov): do nothing for now, not to be raised again unless projects share their .stitchwort Size M. Evidence: crates/driver/src/check_cache.rs:14 still reads the salt from check/header inside the cache dir\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `check; cp -Rp folder with .stitchwort; check the copy` Saw: copy checks in 0.2s from the copied cache (salt in check/header travels with it) Expected: a copied cache isn't trusted (or documented) Note: Overmind, at 10e6df74a. Only the confirmed half; no forged entry. D3757: do nothing for now",
       "created": "2026-11-10",
       "updated": "2026-11-29",
       "commits": []
@@ -11624,7 +11624,7 @@
         "sev:cosmetic"
       ],
       "epic": "syntax-language",
-      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run (SW-2761 changed decision terms since).\n\nTriage (D3799, 2026-11-29): No case showing internal terms found. Size S. Evidence: probe: byComputing failures on <= show `a ≤ b`, no internal term (run)",
+      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run (SW-2761 changed decision terms since).\n\nTriage (D3799, 2026-11-29): No case showing internal terms found. Size S. Evidence: probe: byComputing failures on <= show `a ≤ b`, no internal term (run)\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (false byComputing on <=)` Saw: messages show a <= 3, b <= a, False; no decTrue.toBool Expected: no internal terms Note: Overmind, at 10e6df74a.",
       "created": "2026-11-10",
       "updated": "2026-11-29",
       "commits": []
@@ -12247,12 +12247,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Unsolved implicits (?3, ?4) printed in an as-written mismatch. Size S. Evidence: body empty; not re-run",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Unsolved implicits (?3, ?4) printed in an as-written mismatch. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t2773.sw` Saw: implicits print as _x/_y with 'not worked out' notes; W-MATCH-NOT-FOUND note 'the goal has a function written as a lambda' still appears Expected: no ?3/?4 and no irrelevant lambda note Note: Overmind, at 10e6df74a. ?n half fixed; irrelevant-note half still there",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -12302,7 +12302,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: same_closure_solved/same_when_solved at crates/core/src/value.rs:5517/5531.\n\nTriage (D3799, 2026-11-29): Exponential over solved-meta chains Size S. Evidence: same_closure_solved value.rs; review B unconfirmed",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: same_closure_solved/same_when_solved at crates/core/src/value.rs:5517/5531.\n\nTriage (D3799, 2026-11-29): Exponential over solved-meta chains Size S. Evidence: same_closure_solved value.rs; review B unconfirmed\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. internal solved-meta chains; unconfirmed",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -12609,12 +12609,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Extra brackets in p * 0 + (q * 0) = 0; no command given. Size S. Evidence: body empty; not re-run",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Extra brackets in p * 0 + (q * 0) = 0; no command given. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2802.sw:1:44` Saw: ⊢ p * 0 + (q * 0) = 0 Expected: p * 0 + q * 0 = 0 Note: Overmind, at 10e6df74a.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -12627,12 +12627,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Cursor on a bar-arm def signature shows a generated type. Size S. Evidence: audit 22 Nov: still open; not rerun",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Cursor on a bar-arm def signature shows a generated type. Size S. Evidence: audit 22 Nov: still open; not rerun\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2803.sw:1:5` Saw: k: Nat ⊢ x (Succ (Succ k)) Expected: no generated type on the signature Note: Overmind, at 10e6df74a.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -13038,12 +13038,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-4333/4336/4339 classified the quote callers, which covers part of the second half; the first half (0.4 s per goal) is unmeasured since.\n\nTriage (D3799, 2026-11-29): E-RESOURCE on written annotations; goal cost Size M. Evidence: SW-4333/4336/4339 classified quote callers; 0.4 s per goal unmeasured",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-4333/4336/4339 classified the quote callers, which covers part of the second half; the first half (0.4 s per goal) is unmeasured since.\n\nTriage (D3799, 2026-11-29): E-RESOURCE on written annotations; goal cost Size M. Evidence: SW-4333/4336/4339 classified quote callers; 0.4 s per goal unmeasured\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (goals ? on countDown 100000 [] = [])` Saw: ~0.4-0.5 s per goal (2 goals 1.1 s, 5 goals 2.6 s), prints 'computes to [] = []'; MkProxy/byComputing annotations check, no E-RESOURCE Expected: goals cheap Note: Overmind, at 10e6df74a. Cost half reproduced; annotation half not",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -13072,12 +13072,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:medium",
-        "sev:major"
+        "sev:major",
+        "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "\nReview (SW-2868): worse than a missing message: a recursive call in a lifted match's scrutinee is a real recursive call, so the user is told the function doesn't call itself (false) and the induction principle lacks a hypothesis.\nSW-2876 lane: make_induct skips with an empty reason (skip(\"\")) when the only recursive calls are in scrutinees; common shape (match f rest with None => …, Some n => Some (n + 1)); readPackets also gets no IH for its scrutinee call. Record a reason at least; giving scrutinee calls hypotheses is a design question. Also consider a debug_assert that no Term::Def(f) call in a generated statement/proof has more than f's parameter count of arguments (catches the SW-2876 class).\n\nAudit note (22 Nov): Audit 22 Nov: f.induct was reworked after filing (SW-4260, 4261, 4262, 4263, 4294, 19-20 Nov: match induct covers inner-match calls); transmissionBits and sumMagnitudes were not re-tried, so re-check before work; may be partly obsolete.\n\nTriage (D3799, 2026-11-29): User told function does not call itself and induction lacks a hypothesis; re-check Size M. Evidence: f.induct reworked SW-4260-4263; transmissionBits/sumMagnitudes not re-tried",
+      "body": "\nReview (SW-2868): worse than a missing message: a recursive call in a lifted match's scrutinee is a real recursive call, so the user is told the function doesn't call itself (false) and the induction principle lacks a hypothesis.\nSW-2876 lane: make_induct skips with an empty reason (skip(\"\")) when the only recursive calls are in scrutinees; common shape (match f rest with None => …, Some n => Some (n + 1)); readPackets also gets no IH for its scrutinee call. Record a reason at least; giving scrutinee calls hypotheses is a design question. Also consider a debug_assert that no Term::Def(f) call in a generated statement/proof has more than f's parameter count of arguments (catches the SW-2876 class).\n\nAudit note (22 Nov): Audit 22 Nov: f.induct was reworked after filing (SW-4260, 4261, 4262, 4263, 4294, 19-20 Nov: match induct covers inner-match calls); transmissionBits and sumMagnitudes were not re-tried, so re-check before work; may be partly obsolete.\n\nTriage (D3799, 2026-11-29): User told function does not call itself and induction lacks a hypothesis; re-check Size M. Evidence: f.induct reworked SW-4260-4263; transmissionBits/sumMagnitudes not re-tried\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw doc Aoc.Year2021.Day16.Spec.transmissionBits; …Day18.sumMagnitudes` Saw: equations only: no .induct and no 'Not generated' reason Expected: induction principle or a recorded reason Note: Overmind, at 10e6df74a.",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -13539,17 +13539,17 @@
     {
       "id": 2950,
       "title": "[Opus] Soundness fuzz 0x2c01 (4f63e10f5): a mutant of Rogue.Proofs.terrainColumns (src/Rogue/Proofs/Bounds.sw, statement+closer mutation) took over 90 s to check and was stopped by the cap; reproducer on Overmind at target/soundness-fuzz/2c01-2894-4-expensive.sw. Find why checking it is so slow (a hang risk for an editor user making the same edit)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Opus",
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:medium",
-        "sev:minor"
+        "sev:minor",
+        "resolution:done-elsewhere"
       ],
       "epic": "audit-fuzzing",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the reproducer was on Overmind.\n\nTriage (D3799, 2026-11-29): A failing check over 90 s is an editor hang risk; copy the file into docs/reviews/repros first Size M. Evidence: reproducer only on Overmind (target/soundness-fuzz/2c01-2894-4-expensive.sw), not in the repo",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the reproducer was on Overmind.\n\nTriage (D3799, 2026-11-29): A failing check over 90 s is an editor hang risk; copy the file into docs/reviews/repros first Size M. Evidence: reproducer only on Overmind (target/soundness-fuzz/2c01-2894-4-expensive.sw), not in the repo\n\nRepro pass (SW-5099, 2026-11-29): fixed (the ticket's own repro). Command: `sw check Rogue.Proofs` Saw: 20.0s total (cold), peak 0.37 GB; E-CASES-BUDGET after 20,000,000 steps Expected: no check over 90s Note: Overmind, at 10e6df74a. Applied to today's Bounds.sw",
       "created": "2026-11-11",
       "updated": "2026-11-29",
       "commits": []
@@ -13613,12 +13613,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Syntax-broken theorem or test gets no verdict. Size M. Evidence: no commit found",
+      "body": "Triage (D3799, 2026-11-29): Syntax-broken theorem or test gets no verdict. Size M. Evidence: no commit found\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw audit; sw test` Saw: audit 'audited 1 theorem … 1 passed (1 error in the project)'; no verdict or failed result for the broken theorem or test Expected: a verdict/failed result Note: Overmind, at 10e6df74a.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -13672,7 +13672,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): VS Code runner test fails on main. Size S. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): VS Code runner test fails on main. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. VS Code tests",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -13829,12 +13829,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): deriving (DecEq) fails silently on a proof-field type with two constructors. Size M. Evidence: names examples file shared-field-update.sw Main.Labelled2 but no command or output",
+      "body": "Triage (D3799, 2026-11-29): deriving (DecEq) fails silently on a proof-field type with two constructors. Size M. Evidence: names examples file shared-field-update.sw Main.Labelled2 but no command or output\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check (a == b on Labelled2)` Saw: only at use: E-INSTANCE-NONE note 'deriving it failed: `LA` has 2 fields, but this pattern has 3' Expected: DecEq derived, or an error at the type Note: Overmind, at 10e6df74a.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -13949,7 +13949,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Warnings carry over to the next declaration's drain. Size S. Evidence: crates/elab/src/decreasing.rs:1507 still raises W-DECREASING-UNFOLD",
+      "body": "Triage (D3799, 2026-11-29): Warnings carry over to the next declaration's drain. Size S. Evidence: crates/elab/src/decreasing.rs:1507 still raises W-DECREASING-UNFOLD\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no input found raising W-DECREASING-UNFOLD this way",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -13978,12 +13978,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).\n\nTriage (D3799, 2026-11-29): Debug assertion fires on three queue tests. Size S. Evidence: named debug unit tests in queue.rs, not run",
+      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).\n\nTriage (D3799, 2026-11-29): Debug assertion fires on three queue tests. Size S. Evidence: named debug unit tests in queue.rs, not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-elab --lib -E 'test(/^queue::/)' (debug)` Saw: 38 run, 3 failed (an_undone_attempt_restores_*): 'an item waits again only on an unknown head' (queue.rs:1467) Expected: pass Note: Overmind, at 10e6df74a.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
       "commits": []
@@ -14209,12 +14209,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Decide keep-or-fix with SW-3070. Size S. Evidence: not run with STITCHWORT_GLUE=0",
+      "body": "Triage (D3799, 2026-11-29): Decide keep-or-fix with SW-3070. Size S. Evidence: not run with STITCHWORT_GLUE=0\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `STITCHWORT_GLUE=0 sw check --no-cache auto-readings.sw` Saw: E-AUTO-STUCK can't decide x ∈ xs at lines 26 and 71; with glue on it checks Expected: same result with gluing off (or decided: wontfix) Note: Overmind, at 10e6df74a.",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14243,12 +14243,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Missing 4.2 note on a failed instance signature. Size S. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): Missing 4.2 note on a failed instance signature. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (instance … : Ord Colr, then a < b)` Saw: 'there's no `Ord` instance for `Colour` here', no note that the instance has errors Expected: §4.2 note Note: Overmind, at 10e6df74a.",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14334,7 +14334,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): let Both reports ?_ ∧ ?_ metas. Size S. Evidence: 2021 D11 Around not run",
+      "body": "Triage (D3799, 2026-11-29): let Both reports ?_ ∧ ?_ metas. Size S. Evidence: 2021 D11 Around not run\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t3086.sw` Saw: checks Expected: ?_ ∧ ?_ no longer reported Note: Overmind, at 10e6df74a. Not 2021 D11's Around",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14368,7 +14368,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Cascade of 'needs the prelude' errors and a panic on check --std of a core file. Size M. Evidence: no commit; std-core authoring only",
+      "body": "Triage (D3799, 2026-11-29): Cascade of 'needs the prelude' errors and a panic on check --std of a core file. Size M. Evidence: no commit; std-core authoring only\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. check --std of a core file now says E-STD-TARGET (no panic); misplaced-reading half not tried",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14702,7 +14702,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] SW-3087 review lows L5-L7 (docs/reviews/SW-3087-review.md): L5 build.rs site can replace the mismatch with a different non-fatal error and its undone unify swallows a fatal error; L6 notes show the fact normalised (x < 3 as x <= 2), show it as written; L7 'made' isn't rolled back with an undone attempt (affects a note)\n\nTriage (D3799, 2026-11-29): L5 may swallow a fatal error; L6 and L7 note quality. Size M. Evidence: filed from SW-3087 review (69526ca73); no later commit",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] SW-3087 review lows L5-L7 (docs/reviews/SW-3087-review.md): L5 build.rs site can replace the mismatch with a different non-fatal error and its undone unify swallows a fatal error; L6 notes show the fact normalised (x < 3 as x <= 2), show it as written; L7 'made' isn't rolled back with an undone attempt (affects a note)\n\nTriage (D3799, 2026-11-29): L5 may swallow a fatal error; L6 and L7 note quality. Size M. Evidence: filed from SW-3087 review (69526ca73); no later commit\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. the review lows name no input",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14752,7 +14752,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Real stack overflow on 2 MiB thread through force Size M. Evidence: No commit named it",
+      "body": "Triage (D3799, 2026-11-29): Real stack overflow on 2 MiB thread through force Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a 2 MiB test thread",
       "created": "2026-11-13",
       "updated": "2026-11-29",
       "commits": []
@@ -14981,7 +14981,7 @@
         "sev:cosmetic"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Hidden valid✝ proofs listed per character. Size S. Evidence: no commit; from SW-3231 finding",
+      "body": "Triage (D3799, 2026-11-29): Hidden valid✝ proofs listed per character. Size S. Evidence: no commit; from SW-3231 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (goal after char-literal arms)` Saw: goal shows c, rest (or other ≠ 'd'); no valid✝ lines Expected: no hidden proof per character Note: Overmind, at 10e6df74a.",
       "created": "2026-11-14",
       "updated": "2026-11-29",
       "commits": []
@@ -14994,12 +14994,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Wrong constructor display and wording for character-list missing cases. Size S. Evidence: no commit; SW-3231 finding",
+      "body": "Triage (D3799, 2026-11-29): Wrong constructor display and wording for character-list missing cases. Size S. Evidence: no commit; SW-3231 finding\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: 'characters other than 'd''; rows '| [MkChar 100 _, .._], Zero => ?' and '[MkChar _ _, .._], Zero' Expected: [_, .._], Zero and list wording Note: Overmind, at 10e6df74a. Quick fix offers MkChar patterns too",
       "created": "2026-11-14",
       "updated": "2026-11-29",
       "commits": []
@@ -15270,12 +15270,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit",
+      "body": "Triage (D3799, 2026-11-29): E-USES-FAILED and E-INTERNAL for broken std theorem; needs a std file repro. Size M. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdC --std List/Index.sw` Saw: E-INTERNAL 'internal error: the library file `std/List/Index.sw` doesn't check' plus E-UNKNOWN-NAME Expected: an ordinary error Note: Overmind, at 10e6df74a. Only the --std half; E-USES-FAILED half not probed",
       "created": "2026-11-14",
       "updated": "2026-11-29",
       "commits": []
@@ -15388,12 +15388,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): No profile rows for text natives. Size S. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): No profile rows for text natives. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw run --profile (20k calls of Text.fromList (Text.toList t))` Saw: only rows Main.spin and (entry) Expected: rows for the text natives Note: Overmind, at 10e6df74a.",
       "created": "2026-11-14",
       "updated": "2026-11-29",
       "commits": []
@@ -15693,12 +15693,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:major"
+        "sev:major",
+        "state:confirmed"
       ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): crates/rt/src/text.rs:335 still asserts len <= u32::MAX (a panic, not a resource error). Audit 22 Nov: crates/rt/src/text.rs:335 asserts len <= u32::MAX (panic).\n\nTriage (D3799, 2026-11-29): Texts over 2^32-1 characters hit an assert (panic) in crates/rt/src/text.rs:335; the panic needs a 4 GB text to run, so not reproduced. Size S. Evidence: crates/rt/src/text.rs:332-338",
+      "body": "\n\nAudit note (22 Nov): crates/rt/src/text.rs:335 still asserts len <= u32::MAX (a panic, not a resource error). Audit 22 Nov: crates/rt/src/text.rs:335 asserts len <= u32::MAX (panic).\n\nTriage (D3799, 2026-11-29): Texts over 2^32-1 characters hit an assert (panic) in crates/rt/src/text.rs:335; the panic needs a 4 GB text to run, so not reproduced. Size S. Evidence: crates/rt/src/text.rs:332-338\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw run t3356.sw (double \"a\" 32 times with ++)` Saw: panic at crates/rt/src/text.rs:119 'a text of 4294967296 characters, more than a text can hold', 'failed to initiate panic', core dumped; peak 7.11 GB Expected: a clean resource error before allocating Note: Overmind, at 10e6df74a.",
       "created": "2026-11-15",
       "updated": "2026-11-29",
       "commits": []
@@ -15873,7 +15873,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw",
+      "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a holed arm's equations can't be inspected while the goal is open",
       "created": "2026-11-15",
       "updated": "2026-11-29",
       "commits": []
@@ -16150,7 +16150,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the triage of SW-965 (SW-2015). Workaround in the day: a pure helper. Fix options: calls with only pure arguments get the empty effect, or a std lemma. Related: SW-553 (an unannotated lambda in an {IO} body makes List.map run at {IO}) and SW-1564 (done). Repro: aoc/NOTES-2021.md Day 11 section (2493 on). Re-test first.\n\nTriage (D3799, 2026-11-29): Re-test first Size M. Evidence: Repro aoc/NOTES-2021.md Day 11",
+      "body": "From the triage of SW-965 (SW-2015). Workaround in the day: a pure helper. Fix options: calls with only pure arguments get the empty effect, or a std lemma. Related: SW-553 (an unannotated lambda in an {IO} body makes List.map run at {IO}) and SW-1564 (done). Repro: aoc/NOTES-2021.md Day 11 section (2493 on). Re-test first.\n\nTriage (D3799, 2026-11-29): Re-test first Size M. Evidence: Repro aoc/NOTES-2021.md Day 11\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check t3422b.sw (Result.okInjective after a pure map in {Fail})` Saw: checks Expected: okInjective fits Note: Overmind, at 10e6df74a. Not 2021 day 11's code",
       "created": "2026-11-15",
       "updated": "2026-11-29",
       "commits": []
@@ -16202,7 +16202,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the triage of SW-995 (SW-2015). docs/syntax.md (dot notation) says a nickname's functions are found where the value's type mentions the nickname; a record field declared with the nickname should count. Re-test with 2024 day 15's Cell and Warehouse first, then fix.\n\nTriage (D3799, 2026-11-29): Re-test with 2024 day 15 Cell and Warehouse Size S. Evidence: No commit named it",
+      "body": "From the triage of SW-995 (SW-2015). docs/syntax.md (dot notation) says a nickname's functions are found where the value's type mentions the nickname; a record field declared with the nickname should count. Re-test with 2024 day 15's Cell and Warehouse first, then fix.\n\nTriage (D3799, 2026-11-29): Re-test with 2024 day 15 Cell and Warehouse Size S. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (record field typed with a nickname; .widen)` Saw: checks Expected: dot call found Note: Overmind, at 10e6df74a. Not 2024 day 15's own types",
       "created": "2026-11-15",
       "updated": "2026-11-29",
       "commits": []
@@ -16612,12 +16612,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): End-of-run counts include hidden diagnostics. Size S. Evidence: W-AFTER-SYNTAX-ERROR built in crates/driver/src/project.rs:1828; count code unchecked",
+      "body": "Triage (D3799, 2026-11-29): End-of-run counts include hidden diagnostics. Size S. Evidence: W-AFTER-SYNTAX-ERROR built in crates/driver/src/project.rs:1828; count code unchecked\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: W-AFTER-SYNTAX-ERROR hides 3 diagnostics but summary says '4 errors: in `Aa.broken`, `Bb.b`, `Bb.c` and 1 more' with 1 shown Expected: count only shown, or say how many hidden Note: Overmind, at 10e6df74a.",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17154,7 +17154,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): search_at treats any ? in text as placeholder Size S. Evidence: SW-3577 finding",
+      "body": "Triage (D3799, 2026-11-29): search_at treats any ? in text as placeholder Size S. Evidence: SW-3577 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw search --at, with and without '?' in a Text literal` Saw: same 2 closing, 6 applicable, 2 rewrites Expected: ? in text not treated as a placeholder Note: Overmind, at 10e6df74a. Names with ? no longer parse",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17467,7 +17467,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Triage (D3799, 2026-11-29): Code read; failing test not yet written. Size S. Evidence: crates/fmt/src/check.rs:28 same_text accepts any two tokens that both contain a newline (read, not run)",
+      "body": "Triage (D3799, 2026-11-29): Code read; failing test not yet written. Size S. Evidence: crates/fmt/src/check.rs:28 same_text accepts any two tokens that both contain a newline (read, not run)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust unit test; same_tokens code unchanged",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17496,12 +17496,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): rewrite repeatedly rollback leaves lambda_warnings; follow-on error Size S. Evidence: SW-3615 review L2,L3",
+      "body": "Triage (D3799, 2026-11-29): rewrite repeatedly rollback leaves lambda_warnings; follow-on error Size S. Evidence: SW-3615 review L2,L3\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check (rewrite repeatedly [bad], bad failed)` Saw: follow-on E-REWRITE-REPEATEDLY-RULE '`rewrite` needs a proof of an equation' Expected: no follow-on error Note: Overmind, at 10e6df74a. lambda_warnings rollback not probed",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17682,7 +17682,7 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Formatter follow-ups, item 1 appears fixed; retitle to the rest Size S. Evidence: fmt on aoc/src/Aoc/Year2024/Day04/Proofs/Part2.sw now runs through with no error (item 1 seems fixed); items 2-4 unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Formatter after SW-3648: (1) stitchwort fmt fails on aoc/src/Aoc/Year2024/Day04/Proofs/Part2.sw once 'then byComputing' is gone ('this step isn't lined up with the steps above it', a calc step := rewrite with 7+ rules on indented lines, no then): failing-first test; (2) long bare rewrite rule lists lay out poorly (List/Index.sw mapMap2 split over lines); (3) sweep Words.sw and book/src/02-cases.sw, drop the Words.sw pin rows; (4) rewrites with >3 rules from joined chains: review against D3656). item 1 fixed; remaining items are improvements, not a repro-less bug Evidence: fmt on aoc/src/Aoc/Year2024/Day04/Proofs/Part2.sw runs through with no error (first-pass probe), so item 1 is fixed; items 2-4 unchecked",
+      "body": "Triage (D3799, 2026-11-29): Formatter follow-ups, item 1 appears fixed; retitle to the rest Size S. Evidence: fmt on aoc/src/Aoc/Year2024/Day04/Proofs/Part2.sw now runs through with no error (item 1 seems fixed); items 2-4 unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] Formatter after SW-3648: (1) stitchwort fmt fails on aoc/src/Aoc/Year2024/Day04/Proofs/Part2.sw once 'then byComputing' is gone ('this step isn't lined up with the steps above it', a calc step := rewrite with 7+ rules on indented lines, no then): failing-first test; (2) long bare rewrite rule lists lay out poorly (List/Index.sw mapMap2 split over lines); (3) sweep Words.sw and book/src/02-cases.sw, drop the Words.sw pin rows; (4) rewrites with >3 rules from joined chains: review against D3656). item 1 fixed; remaining items are improvements, not a repro-less bug Evidence: fmt on aoc/src/Aoc/Year2024/Day04/Proofs/Part2.sw runs through with no error (first-pass probe), so item 1 is fixed; items 2-4 unchecked\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. current Part2.sw formats cleanly; items 2-4 are layout judgement and chores",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17732,7 +17732,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Tuple pattern read as Pair Size M. Evidence: No commit named it",
+      "body": "Triage (D3799, 2026-11-29): Tuple pattern read as Pair Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. found no case with the column type unknown during the scan",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17818,7 +17818,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Completion may offer field accessors as importable; check validity first. Size S. Evidence: audit 22 Nov: still open; question whether such an import is valid",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Completion may offer field accessors as importable; check validity first. Size S. Evidence: audit 22 Nov: still open; question whether such an import is valid\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. editor completion",
       "created": "2026-11-16",
       "updated": "2026-11-29",
       "commits": []
@@ -17948,7 +17948,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Examples recheck std Parse without cache. Size S. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): Examples recheck std Parse without cache. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check reads-then-finds-split.sw twice, then a Parse file` Saw: 11.4s cold, then 0.28s; scratch Parse file 0.19s Expected: std Parse replayed Note: Overmind, at 10e6df74a. The examples test harness's cache use not probed",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -18075,17 +18075,17 @@
     {
       "id": 3756,
       "title": "[Opus] Implicits under a small Prop definition: pass _ _ g with g: Holds 3 small fails because the small definition unfolds before types are compared; compare written forms first (SW-3754 §6, SW-3650 item 2)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "resolution:done-elsewhere"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Compare written forms first Size M. Evidence: Toy deleted; no commit named it",
+      "body": "Triage (D3799, 2026-11-29): Compare written forms first Size M. Evidence: Toy deleted; no commit named it\n\nRepro pass (SW-5099, 2026-11-29): fixed (the ticket's own repro). Command: `sw check t3756.sw` Saw: 'pass _ _ g' with g: Holds 3 small checks Expected: accepted Note: Overmind, at 10e6df74a. The readsInPeek half not probed",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -18382,7 +18382,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): Default arm variable name refers to pre-split variable, W-MATCH-NOT-FOUND Size S. Evidence: SW-3752 finding",
+      "body": "Triage (D3799, 2026-11-29): Default arm variable name refers to pre-split variable, W-MATCH-NOT-FOUND Size S. Evidence: SW-3752 finding\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw check (match e: x with | 0 => … | x => …)` Saw: default arm lists new x, old as x✝; no W-MATCH-NOT-FOUND Expected: name means the new variable Note: Overmind, at 10e6df74a.",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -18720,7 +18720,7 @@
         "sev:minor"
       ],
       "epic": "floats",
-      "body": "Triage (D3799, 2026-11-29): suspected stale rule: a Float may no longer always be a plain number in plain mode; check Size S. Evidence: crates/core/src/reference.rs:219 compact_or_lazy unchanged",
+      "body": "Triage (D3799, 2026-11-29): suspected stale rule: a Float may no longer always be a plain number in plain mode; check Size S. Evidence: crates/core/src/reference.rs:219 compact_or_lazy unchanged\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. internal to the reference evaluator",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -18851,7 +18851,7 @@
         "sev:minor"
       ],
       "epic": "parser-proofs",
-      "body": "Triage (D3799, 2026-11-29): Check whether arrowsFrom leaves a trailing comment on a last-leaf ->; add a test either way. Size S. Evidence: crates/fmt tidy.rs; no commit cites SW-3822",
+      "body": "Triage (D3799, 2026-11-29): Check whether arrowsFrom leaves a trailing comment on a last-leaf ->; add a test either way. Size S. Evidence: crates/fmt tidy.rs; no commit cites SW-3822\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. last-leaf -> is a parse error to fmt; internal to tidy.rs",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -19067,7 +19067,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): E-NOT-A-FUNCTION on mutual row-polymorphic functions Size M. Evidence: tools/fmt/src/Syntax/Traverse.sw to repro",
+      "body": "Triage (D3799, 2026-11-29): E-NOT-A-FUNCTION on mutual row-polymorphic functions Size M. Evidence: tools/fmt/src/Syntax/Traverse.sw to repro\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. 3 attempts; small mutual {e} walks check",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -19177,12 +19177,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:confirmed",
         "impact:low",
-        "sev:major"
+        "sev:major",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: 4060 and 4084 are the same panic (marked duplicates); crates/elab/src/library.rs:206 has a 'declared twice' error for library loads, so check which entry path still panics.\n\nBacklog grooming 27 Nov 2026 (unsure): 4060 and 4084 are closed as duplicates of this. crates/elab/src/library.rs:231 returns an `Err` string \"`X` is declared twice: in `a` and in `b`\" for library loads; whether some entry path (`check --std-dir`, a new std file) still panics was not tried (needs a broken std).\n\nTriage (D3799, 2026-11-29): Duplicate std name panics; needs a std file declaring a name twice. (orchestrator: a crash is at least major, D3800) Size S. Evidence: crates/elab/src/library.rs:231 returns an Err string; entry path that panics unknown; 4060 and 4084 closed as its duplicates\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. the bug is live and now has a repro (panic at driver.rs:671 on a library duplicate) Evidence: REPRODUCED: copy std to a scratch folder, append a second `theorem Nat.leTrans` to core/Division.sw, `stitchwort check --std --std-dir stdcopy core/Division.sw` -> 'thread panicked at crates/driver/src/driver.rs:671:65: internal error: the standard library: `Std.Nat.leTrans` is declared twice: in `core` and in `core`', then [E-INTERNAL] 'Stitchwort panicked', exit 1",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: 4060 and 4084 are the same panic (marked duplicates); crates/elab/src/library.rs:206 has a 'declared twice' error for library loads, so check which entry path still panics.\n\nBacklog grooming 27 Nov 2026 (unsure): 4060 and 4084 are closed as duplicates of this. crates/elab/src/library.rs:231 returns an `Err` string \"`X` is declared twice: in `a` and in `b`\" for library loads; whether some entry path (`check --std-dir`, a new std file) still panics was not tried (needs a broken std).\n\nTriage (D3799, 2026-11-29): Duplicate std name panics; needs a std file declaring a name twice. (orchestrator: a crash is at least major, D3800) Size S. Evidence: crates/elab/src/library.rs:231 returns an Err string; entry path that panics unknown; 4060 and 4084 closed as its duplicates\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. the bug is live and now has a repro (panic at driver.rs:671 on a library duplicate) Evidence: REPRODUCED: copy std to a scratch folder, append a second `theorem Nat.leTrans` to core/Division.sw, `stitchwort check --std --std-dir stdcopy core/Division.sw` -> 'thread panicked at crates/driver/src/driver.rs:671:65: internal error: the standard library: `Std.Nat.leTrans` is declared twice: in `core` and in `core`', then [E-INTERNAL] 'Stitchwort panicked', exit 1\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache --std-dir stdA --std List/Index.sw` Saw: panic at driver.rs:671 'declared twice', then E-INTERNAL 'Stitchwort panicked' Expected: E-DUPLICATE Note: Overmind, at 10e6df74a.",
       "created": "2026-11-17",
       "updated": "2026-11-29",
       "commits": []
@@ -19853,12 +19853,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:cosmetic"
+        "sev:cosmetic",
+        "state:confirmed"
       ],
       "epic": "parser-proofs",
-      "body": "Triage (D3799, 2026-11-29): Rewrite with comment after operator puts the rule and rfl oddly; needs the exact input from SW-3999. Size S. Evidence: probe groom/probes-parser-proofs/c8.sw: 'rewrite <- -- c' lines kept as written, no repro",
+      "body": "Triage (D3799, 2026-11-29): Rewrite with comment after operator puts the rule and rfl oddly; needs the exact input from SW-3999. Size S. Evidence: probe groom/probes-parser-proofs/c8.sw: 'rewrite <- -- c' lines kept as written, no repro\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw fmt r4001.sw` Saw: ':= rewrite <- -- c' then '    c then rfl' on the next line at 4 Expected: compare with other comment-after-operator layouts Note: Overmind, at 10e6df74a. Layout still happens; whether it's a bug is undecided",
       "created": "2026-11-18",
       "updated": "2026-11-29",
       "commits": []
@@ -19960,7 +19960,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Three elaborator findings; item 3 overlaps SW-3579. Size M. Evidence: no commit; ticket says repro each\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. item 1 still live (message now carries a hint), items 2-3 unchecked: stays needs-repro Evidence: item 1 reproduced: project with `import Probe.Types (Lexeme.within)` gives [E-PARSE] expected a name to import, but found `Lexeme.within`, plus a Note suggesting `import Probe.Types.Lexeme (within)`; items 2 and 3 not reproduced here; item 3 overlaps SW-3579",
+      "body": "Triage (D3799, 2026-11-29): Three elaborator findings; item 3 overlaps SW-3579. Size M. Evidence: no commit; ticket says repro each\n\nGrooming pass 2 (SW-5095, 2026-11-29): kept. item 1 still live (message now carries a hint), items 2-3 unchecked: stays needs-repro Evidence: item 1 reproduced: project with `import Probe.Types (Lexeme.within)` gives [E-PARSE] expected a name to import, but found `Lexeme.within`, plus a Note suggesting `import Probe.Types.Lexeme (within)`; items 2 and 3 not reproduced here; item 3 overlaps SW-3579\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. item 1's error now has a note giving the right import form; items 2-3 not rebuilt",
       "created": "2026-11-18",
       "updated": "2026-11-29",
       "commits": []
@@ -20082,7 +20082,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): Coverage demands an explicit never arm; repro and file or fix. Size S. Evidence: no commit",
+      "body": "Triage (D3799, 2026-11-29): Coverage demands an explicit never arm; repro and file or fix. Size S. Evidence: no commit\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a slice-1 coverage context",
       "created": "2026-11-18",
       "updated": "2026-11-29",
       "commits": []
@@ -20282,7 +20282,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): False 'unreachable' warning on arms coverage needs. Size S. Evidence: no commit; says reproduce first",
+      "body": "Triage (D3799, 2026-11-29): False 'unreachable' warning on arms coverage needs. Size S. Evidence: no commit; says reproduce first\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. only known case is in tools/fmt",
       "created": "2026-11-19",
       "updated": "2026-11-29",
       "commits": []
@@ -20778,7 +20778,7 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-4250.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Or-pattern hover attribution by name only; no repro. Size M. Evidence: audit 22 Nov: still open",
+      "body": "From SW-4250.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Or-pattern hover attribution by name only; no repro. Size M. Evidence: audit 22 Nov: still open\n\nRepro pass (SW-5099, 2026-11-29): needs-env. Note: Overmind, at 10e6df74a. LSP hover",
       "created": "2026-11-19",
       "updated": "2026-11-29",
       "commits": []
@@ -20791,12 +20791,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Non-tail lifted match on grandchild gets no f.induct Size M. Evidence: repro g4 in docs/reviews/SW-4261-induct-g1-review.md not run",
+      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Non-tail lifted match on grandchild gets no f.induct Size M. Evidence: repro g4 in docs/reviews/SW-4261-induct-g1-review.md not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw doc g4 t4298.sw` Saw: g4.induct not generated: E-TERMINATION 's isn't seen as smaller than xs' Expected: g4.induct generated Note: Overmind, at 10e6df74a.",
       "created": "2026-11-19",
       "updated": "2026-11-29",
       "commits": []
@@ -20933,7 +20933,7 @@
         "sev:cosmetic"
       ],
       "epic": "parser-proofs",
-      "body": "Triage (D3799, 2026-11-29): Rust fmt breaks a long 'theorem ... match induct' header mid-argument; needs the original input. Size S. Evidence: probe attempt groom/probes-parser-proofs/c6.sw failed on parse; no repro",
+      "body": "Triage (D3799, 2026-11-29): Rust fmt breaks a long 'theorem ... match induct' header mid-argument; needs the original input. Size S. Evidence: probe attempt groom/probes-parser-proofs/c6.sw failed on parse; no repro\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw fmt on long 'theorem … := match induct (…) with' headers` Saw: breaks before 'match', not mid-argument Expected: break before match Note: Overmind, at 10e6df74a. Original input not on the ticket",
       "created": "2026-11-20",
       "updated": "2026-11-29",
       "commits": []
@@ -21257,7 +21257,7 @@
         "sev:cosmetic"
       ],
       "epic": "parser-proofs",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: the glued-spacing half (byWalking[x], [x]then) was done in SW-4459 (2c21a8cd3), Rust now spaces them; only the facts-before-arrow bracket question remains.\n\nTriage (D3799, 2026-11-29): Part done: left is whether Rust dropping brackets before -> while self-hosted keeps them is outside every slice; record it. Size S. Evidence: 2c21a8cd3 (SW-4459) spaced glued tokens; facts-before-arrow brackets half unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] fmt twin: Rust drops brackets around facts before -> ({Fail} arithmetic [x] -> Nat) while the self-hosted pass keeps them (facts level 0); and glued spacing (byWalking[x], [x]then) Rust keeps but the tree can't say: confirm whether outside every slice and record (SW-4427 findings)). glued-spacing half done Evidence: 2c21a8cd3 (SW-4459) spaced the glued tokens (byWalking[x], [x]then); the bracket half unchecked (my probe of that spelling failed to parse, so no result)",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: the glued-spacing half (byWalking[x], [x]then) was done in SW-4459 (2c21a8cd3), Rust now spaces them; only the facts-before-arrow bracket question remains.\n\nTriage (D3799, 2026-11-29): Part done: left is whether Rust dropping brackets before -> while self-hosted keeps them is outside every slice; record it. Size S. Evidence: 2c21a8cd3 (SW-4459) spaced glued tokens; facts-before-arrow brackets half unchecked\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: [Sonnet] fmt twin: Rust drops brackets around facts before -> ({Fail} arithmetic [x] -> Nat) while the self-hosted pass keeps them (facts level 0); and glued spacing (byWalking[x], [x]then) Rust keeps but the tree can't say: confirm whether outside every slice and record (SW-4427 findings)). glued-spacing half done Evidence: 2c21a8cd3 (SW-4459) spaced the glued tokens (byWalking[x], [x]then); the bracket half unchecked (my probe of that spelling failed to parse, so no result)\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. a record/decision item",
       "created": "2026-11-20",
       "updated": "2026-11-29",
       "commits": []
@@ -21584,7 +21584,7 @@
         "sev:minor"
       ],
       "epic": "parser-proofs",
-      "body": "Triage (D3799, 2026-11-29): Batch mode stops at text-blocks.before.sw and falls back to per-file; not run here. Size S. Evidence: dev/fmt-twin batch mode; no commit cites SW-4502",
+      "body": "Triage (D3799, 2026-11-29): Batch mode stops at text-blocks.before.sw and falls back to per-file; not run here. Size S. Evidence: dev/fmt-twin batch mode; no commit cites SW-4502\n\nRepro pass (SW-5099, 2026-11-29): skipped-heavy. Saw: needs tools/fmt built over all goldens Note: Overmind, at 10e6df74a. Excluded: whole-project tools/ check",
       "created": "2026-11-21",
       "updated": "2026-11-29",
       "commits": []
@@ -21729,12 +21729,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "proof-automation",
-      "body": "Triage (D3799, 2026-11-29): AndSides fallback silent in module not naming Std Size S. Evidence: crates/elab/src/auto.rs:727,748 Std.Bool.andLeft loaded only if named",
+      "body": "Triage (D3799, 2026-11-29): AndSides fallback silent in module not naming Std Size S. Evidence: crates/elab/src/auto.rs:727,748 Std.Bool.andLeft loaded only if named\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check --no-cache (auto-long-conjunction.sw minus import)` Saw: with no Std.* lemma named in code: E-AUTO-STUCK on g.fine; with a theorem naming Std.byDecision kept, usesIt checks Expected: fallback works whatever the module names Note: Overmind, at 10e6df74a. import Std (Nat) alone doesn't fix it",
       "created": "2026-11-21",
       "updated": "2026-11-29",
       "commits": []
@@ -22078,7 +22078,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Needs a test Size S. Evidence: Session::load never clears broken_tests per ticket",
+      "body": "Triage (D3799, 2026-11-29): Needs a test Size S. Evidence: Session::load never clears broken_tests per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. needs a Rust test of the Session API",
       "created": "2026-11-22",
       "updated": "2026-11-29",
       "commits": []
@@ -22112,7 +22112,7 @@
         "sev:minor"
       ],
       "epic": "dev-loop-speed",
-      "body": "Triage (D3799, 2026-11-29): Snippet loses paren; file table index. Size S. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): Snippet loses paren; file table index. Size S. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. internal debug env, no input named",
       "created": "2026-11-22",
       "updated": "2026-11-29",
       "commits": []
@@ -22358,7 +22358,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Postpone stuck casts with unknown ends Size S. Evidence: Needs reproducer per ticket",
+      "body": "Triage (D3799, 2026-11-29): Postpone stuck casts with unknown ends Size S. Evidence: Needs reproducer per ticket\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. ticket says a reproducer is needed; none found",
       "created": "2026-11-23",
       "updated": "2026-11-29",
       "commits": []
@@ -22441,7 +22441,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Find a repro or show none Size M. Evidence: No commit named it",
+      "body": "Triage (D3799, 2026-11-29): Find a repro or show none Size M. Evidence: No commit named it\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. no repro found, none disproved, in the time box",
       "created": "2026-11-23",
       "updated": "2026-11-29",
       "commits": []
@@ -24842,12 +24842,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Rerun count 2000000 byComputing Size M. Evidence: SW-4881 (40d58c113) moved reads onto the machine stack after filing",
+      "body": "Triage (D3799, 2026-11-29): Rerun count 2000000 byComputing Size M. Evidence: SW-4881 (40d58c113) moved reads onto the machine stack after filing\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t4896.sw` Saw: E-RESOURCE 'it recursed more deeply than allowed' while unfolding count, 2.1s Expected: accepted, like 1000000 Note: Overmind, at 10e6df74a.",
       "created": "2026-11-26",
       "updated": "2026-11-29",
       "commits": []
@@ -25046,7 +25046,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Triage (D3799, 2026-11-29): Release test binary stack overflow in worktree. Size M. Evidence: none",
+      "body": "Triage (D3799, 2026-11-29): Release test binary stack overflow in worktree. Size M. Evidence: none\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `STITCHWORT_DIFFERENTIAL_ONLY=fin-pattern-numbers.sw, release differential test` Saw: PASS 24s; CARGO_PROFILE_RELEASE_INCREMENTAL=true Expected: no stack overflow in any build Note: Overmind, at 10e6df74a. Main checkout without kache, not a lane's kache build",
       "created": "2026-11-27",
       "updated": "2026-11-29",
       "commits": []
@@ -26627,12 +26627,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "From SW-4997. Reproduce first.\n\nTriage (D3799, 2026-11-29): axioms on a std name. Size S. Evidence: crates/cli/src/main.rs:4248 looks up in the project only; ticket says reproduce first",
+      "body": "From SW-4997. Reproduce first.\n\nTriage (D3799, 2026-11-29): axioms on a std name. Size S. Evidence: crates/cli/src/main.rs:4248 looks up in the project only; ticket says reproduce first\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw axioms Std.Stream.ext (in a project)` Saw: error: there's no definition `Std.Stream.ext` (same for Std.List.mapMap) Expected: axioms resolves library names Note: Overmind, at 10e6df74a.",
       "created": "2026-11-28",
       "updated": "2026-11-29",
       "commits": []
@@ -27150,7 +27150,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "docs/reviews/SW-5017-core-review.md\n\nTriage (D3799, 2026-11-29): Fable's three findings, not run. Size S. Evidence: only mention is 75a80efac (filing); lines not re-read",
+      "body": "docs/reviews/SW-5017-core-review.md\n\nTriage (D3799, 2026-11-29): Fable's three findings, not run. Size S. Evidence: only mention is 75a80efac (filing); lines not re-read\n\nRepro pass (SW-5099, 2026-11-29): could-not-write. Note: Overmind, at 10e6df74a. F1 needs a compiler bug to reach; F2/F3 internal",
       "created": "2026-11-28",
       "updated": "2026-11-29",
       "commits": []
@@ -28014,7 +28014,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).\n\nTriage (D3799, 2026-11-29): Lint fix emits unparsable text. Size S. Evidence: found by SW-5070, not rerun here",
+      "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).\n\nTriage (D3799, 2026-11-29): Lint fix emits unparsable text. Size S. Evidence: found by SW-5070, not rerun here\n\nRepro pass (SW-5099, 2026-11-29): not-reproduced. Command: `sw lint --fix=match-lambda` Saw: record field and nested lambdas: 3 fixes, 0 refused; output checks Expected: fix emits parsable text Note: Overmind, at 10e6df74a. Not SW-5070's aoc sites",
       "created": "2026-11-28",
       "updated": "2026-11-29",
       "commits": []
@@ -28282,12 +28282,12 @@
       "where": "",
       "labels": [
         "kind:bug",
-        "state:needs-repro",
         "impact:low",
-        "sev:minor"
+        "sev:minor",
+        "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "SW-5086 finding: on examples/reject/comprehension-guard-first.sw and -missing-result.sw together with a parsing reject, dev tree --spans exited 1 though it reported 0 spans not parsed. Unclear whether the exit is for the parse errors (intended) or the span check.",
+      "body": "SW-5086 finding: on examples/reject/comprehension-guard-first.sw and -missing-result.sw together with a parsing reject, dev tree --spans exited 1 though it reported 0 spans not parsed. Unclear whether the exit is for the parse errors (intended) or the span check.\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw dev tree --spans <file>` Saw: '0 not parsed … 15 spans checked, 0 not a node or a token', exit 1 Expected: exit 0, or say why Note: Overmind, at 10e6df74a. Each file alone exits 1",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

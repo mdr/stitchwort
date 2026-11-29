@@ -46,7 +46,7 @@ function main(argv) {
   const dry = argv.includes('--dry-run');
   const pi = argv.indexOf('--probes');
   const dir = pi >= 0 ? argv[pi + 1] : null;
-  const file = argv.find((a, i) => !a.startsWith('--') && i !== pi + 1);
+  const file = argv.find((a, i) => !a.startsWith('--') && (pi < 0 || i !== pi + 1));
   if (!file) throw new lib.BoardError('usage: board/apply-repro.js ROWS.jsonl [--probes DIR] [--dry-run]');
   const rows = fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim()).map((l, i) => {
     try { return JSON.parse(l); } catch (e) { throw new lib.BoardError(`line ${i + 1}: ${e.message}`); }
