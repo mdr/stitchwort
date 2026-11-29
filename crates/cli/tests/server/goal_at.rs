@@ -442,3 +442,63 @@ theorem same (t: Text): Doc.Str t = Doc.Str t := ?
     assert_eq!(code, 0, "{out}{err}");
     assert!(out.contains("⊢ Doc.Str t = Doc.Str t"), "{out}");
 }
+
+/// A product on the right of a sum is not bracketed (`*` binds tighter),
+/// while operands that need them keep theirs: a right-nested same-level
+/// operator, a sum under a product, mixed `/` and `*` (SW-2802).
+#[test]
+fn goal_at_brackets_only_where_needed() {
+    let dir = folder("brackets");
+    let shapes = [
+        "p * 0 + q * 0 = 0",
+        "p + q * r = 0",
+        "p - q * r = 0",
+        "p - (q - r) = 0",
+        "p - q - r = 0",
+        "p + (q + r) = 0",
+        "p * (q + r) = 0",
+        "(p + q) * r = 0",
+        "p * (q * r) = 0",
+        "p / (q * r) = 0",
+        "p - (q + r) = 0",
+        "p + (q - r) = 0",
+    ];
+    let mut file = String::from("import Std (Nat)\n\n");
+    for (i, shape) in shapes.iter().enumerate() {
+        file.push_str(&format!("theorem t{i} (p q r: Nat): {shape} := ?\n"));
+    }
+    std::fs::write(dir.join("b.sw"), &file).unwrap();
+    for (i, shape) in shapes.iter().enumerate() {
+        let line = i + 3;
+        let column = file.lines().nth(line - 1).unwrap().len() - 1;
+        let (code, out, err) = goal(&dir, &["--at", &format!("b.sw:{line}:{column}")]);
+        assert_eq!(code, 0, "{shape}: {out}{err}");
+        assert!(out.contains(&format!("⊢ {shape}\n")), "{shape}: {out}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The cursor on the signature of a def written with bar arms is on no
+/// goal: the type the equations compiler checks its rows against is
+/// generated, and was shown there (SW-2803).
+#[test]
+fn goal_at_on_a_signature_of_a_def_with_arms_shows_no_generated_type() {
+    let dir = folder("signature");
+    let file = "\
+import Std (Nat)
+
+def half: Nat → Nat
+  | 0 => 0
+  | 1 => 0
+  | Succ (Succ k) => Succ (half k)
+";
+    std::fs::write(dir.join("h.sw"), file).unwrap();
+    let (code, out, err) = goal(&dir, &["--at", "h.sw:3:5"]);
+    assert_eq!(code, 2, "{out}{err}");
+    assert!(err.contains("no goal at h.sw:3:5"), "{err}");
+    // The arms still answer.
+    let (code, out, err) = goal(&dir, &["--at", "h.sw:6:5"]);
+    assert_eq!(code, 0, "{out}{err}");
+    assert!(out.contains("in `half`, arm, `| Succ (Succ k)`"), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

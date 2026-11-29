@@ -2,7 +2,7 @@
 source: crates/cli/tests/examples.rs
 expression: output
 ---
-[E-ALGEBRA] Error: `algebra` can't prove `(a + b) * (a + b) = a * a + (b * b)`
+[E-ALGEBRA] Error: `algebra` can't prove `(a + b) * (a + b) = a * a + b * b`
    ╭─[ reject/ring-int-square.sw:5:72 ]
    │
  5 │ theorem square (a: Int) (b: Int): (a + b) * (a + b) = a * a + b * b := algebra
@@ -18,7 +18,7 @@ expression: output
    │ Note 4: this statement is false; a counterexample:
    │           a = 1
    │           b = 1
-   │         `(a + b) * (a + b) = a * a + (b * b)` is false:
+   │         `(a + b) * (a + b) = a * a + b * b` is false:
    │           left:  4
    │           right: 2
 ───╯

@@ -17,7 +17,7 @@ expression: output
  13 │ theorem scaledGoal ∀ (a: Nat): scaled a = a + a * 2 := ?
     │                                                        ┬  
     │                                                        ╰── a: Nat
-    │                                                            ⊢ scaled a = a + (a * 2)
+    │                                                            ⊢ scaled a = a + a * 2
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ goals/param-default-shown.sw:15:59 ]
@@ -45,7 +45,7 @@ expression: output
     │                                                 ─────┬─────  
     │                                                      ╰─────── `scaled a` and `a` aren't equal
     │ 
-    │ Note 1: computing the left side gives `a + (a * 2)`
+    │ Note 1: computing the left side gives `a + a * 2`
     │ 
     │ Note 2: (see the note above: "`byComputing` proves `a =…")
     │ 

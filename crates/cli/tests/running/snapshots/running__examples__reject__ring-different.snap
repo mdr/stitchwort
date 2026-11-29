@@ -2,7 +2,7 @@
 source: crates/cli/tests/examples.rs
 expression: output
 ---
-[E-ALGEBRA] Error: `algebra` can't prove `b * m * p + b = b * m * p + (2 * b)`
+[E-ALGEBRA] Error: `algebra` can't prove `b * m * p + b = b * m * p + 2 * b`
    ╭─[ reject/ring-different.sw:5:80 ]
    │
  5 │ theorem extra (b: Nat) (m: Nat) (p: Nat): b * m * p + b = b * m * p + 2 * b := algebra
@@ -19,7 +19,7 @@ expression: output
    │           b = 1
    │           m = 0
    │           p = 0
-   │         `b * m * p + b = b * m * p + (2 * b)` is false:
+   │         `b * m * p + b = b * m * p + 2 * b` is false:
    │           left:  1
    │           right: 2
 ───╯

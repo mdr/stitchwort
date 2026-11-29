@@ -54,13 +54,13 @@ expression: json
           "type": "Nat"
         }
       ],
-      "lemma": "theorem scaledGoalGoal1 (a: Nat): scaled a = a + (a * 2) := ?",
-      "target": "scaled a = a + (a * 2)"
+      "lemma": "theorem scaledGoalGoal1 (a: Nat): scaled a = a + a * 2 := ?",
+      "target": "scaled a = a + a * 2"
     },
     "labels": [
       {
         "file": 0,
-        "message": "a: Nat\n⊢ scaled a = a + (a * 2)",
+        "message": "a: Nat\n⊢ scaled a = a + a * 2",
         "range": [
           12,
           55,
@@ -151,7 +151,7 @@ expression: json
     ],
     "message": "`byComputing` can't prove this",
     "notes": [
-      "computing the left side gives `a + (a * 2)`",
+      "computing the left side gives `a + a * 2`",
       "`byComputing` proves `a = b` only when both sides compute to the same value",
       "this statement is false; a counterexample:\n  a = 1\n`scaled a = a` is false:\n  left:  3\n  right: 1"
     ],

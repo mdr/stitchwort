@@ -2854,6 +2854,10 @@ impl Elaborator {
             end: span.end,
         };
         let nav = self.present.nav.take();
+        // The synthetic match is written nowhere, so a cursor probe
+        // (`goal --at`) must not stop at it: its probe variable has the
+        // span of the signature's name.
+        let context_probe = self.take_context_probe();
         let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
         let branch_errors = self.attempt.branch_errors.borrow().len();
         *self.decl.arm_probe.borrow_mut() = ProbeState {
@@ -2952,6 +2956,7 @@ impl Elaborator {
             }
         })();
         self.present.nav = nav;
+        self.restore_context_probe(context_probe);
         self.attempt
             .lambda_warnings
             .borrow_mut()
