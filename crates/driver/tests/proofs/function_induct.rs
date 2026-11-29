@@ -509,6 +509,39 @@ def generic (d: a): List (Option a) → a
     });
 }
 
+/// A definition that calls itself only in a lifted `match`'s scrutinee, of
+/// one expression or of several, gets no `f.induct` yet, and says why
+/// rather than passing for one that doesn't call itself (SW-2877).
+#[test]
+fn calls_only_in_a_scrutinee_are_recorded() {
+    let source = "
+import Std (List, Nat, Option)
+
+def count: List Nat → Option Nat
+  | [] => None
+  | [x, ..rest] =>
+    match count rest with
+      | None => Some x
+      | Some n => Some (n + 1)
+
+def bits: List Nat → Option (List Nat)
+  | [] => Some []
+  | [x, ..rest] =>
+    match List.head [x], bits rest with
+      | Some b, Some more => Some [b, ..more]
+      | _, _ => None
+";
+    with_source(source.to_string(), |session| {
+        for name in ["count.induct", "bits.induct"] {
+            let why = skipped(session, name);
+            assert!(
+                why.contains("only in a `match`'s scrutinee"),
+                "{name}: {why}"
+            );
+        }
+    });
+}
+
 /// Using them: a theorem by each, the motive written out; a note for a
 /// definition that isn't recursive, and the name reserved.
 #[test]
