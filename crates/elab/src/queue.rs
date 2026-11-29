@@ -3163,12 +3163,14 @@ mod tests {
         let log = Log::default();
         let (blocker, needs) = unknown(&cx);
         let (other, other_needs) = unknown(&cx);
+        // Never solved: a check waits again only on a head still unknown.
+        let (_, later) = unknown(&cx);
         let mut older = probe("older", &log, anything());
         make(&mut older);
         push(&cx, older, needs);
         let mut again = probe("again", &log, anything());
         make(&mut again);
-        *again.then.borrow_mut() = Some(other_needs.clone());
+        *again.then.borrow_mut() = Some(later);
         push(&cx, again, other_needs);
         let before = mirrors(&e);
         let attempt = Snapshot::take(&cx);
@@ -3181,6 +3183,7 @@ mod tests {
         e.attempt.store.solve_meta(blocker, ty(1));
         e.attempt.store.solve_meta(other, ty(1));
         assert!(e.resume_from(0).unwrap());
+        assert!(done(&e, 0) && waiting(&e, 1));
         let inside = mirrors(&e);
         attempt.restore(&mut cx);
         [before, inside, mirrors(&e)]
