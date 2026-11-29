@@ -24024,7 +24024,7 @@
       "title": "Native broad run (N5b) findings: test harness only, no runner disagreement. out-of-frames tests (build::a_program_out_of_frames_reports_as_run_does, run_reference::running_out_of_resources_is_reported_alike) assume one frame limit but D3450 gives native 16M; build::the_roguelike_plays_as_it_does_under_run checks for the machine but the switch adds --native",
       "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-5081",
       "labels": [],
       "epic": "effects-native",
       "body": "From the N5b broad run, 29 Nov 2026 on 7a2c5899a: STITCHWORT_TEST_RUN=native over binary(running), effect_differential and machine_native: 232 run, 227 passed. Log: scratchpad n5b.log. Expected: 25 min.",
