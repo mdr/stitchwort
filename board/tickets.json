@@ -24205,7 +24205,7 @@
     {
       "id": 5093,
       "title": "Board: warn on board add without kind:/impact: labels (D3799 vocabulary); page filters for the triage axes",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5093",
       "labels": [
@@ -24213,10 +24213,13 @@
         "impact:medium"
       ],
       "epic": "board-grooming",
-      "body": "D3799, Matt, 29 Nov 2026. Vocabulary in board/README.md, Triage labels. Warn (not refuse) when a new ticket lacks kind: or impact:, and when a label uses a known prefix with an unknown value. Page: filter by each axis. Sonnet, 25 min.\n\nLane: LABEL_VOCAB in lib.js, warnings on add/edit (stderr), page filters kind/state/impact/sev, README line, tests added.",
+      "body": "D3799, Matt, 29 Nov 2026. Vocabulary in board/README.md, Triage labels. Warn (not refuse) when a new ticket lacks kind: or impact:, and when a label uses a known prefix with an unknown value. Page: filter by each axis. Sonnet, 25 min.\n\nLane: LABEL_VOCAB in lib.js, warnings on add/edit (stderr), page filters kind/state/impact/sev, README line, tests added.\n\nModel result: Sonnet, worked, ~2 min (est. 25 min). Merged 29 Nov 2026; board tests 35/35 on main. Page filters not checked in a browser.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "1a0cea153118146cb39387e83948650c2f647f2d",
+        "d84210b83e155392b17633704ec21d9271ed9fac"
+      ]
     },
     {
       "id": 5094,
