@@ -24864,9 +24864,9 @@
     {
       "id": 4896,
       "title": "[Opus] 'theorem t: count 2000000 = 2000000 := byComputing' (count (Succ n) = Succ (count n)) ends E-RESOURCE 'recursed too deeply' at 739 MB, while the false count 6000000 = 3000000 forces 3x the links without hitting depth; 1M is accepted. The success path recurses somewhere the failure path doesn't (SW-4887 finding). Find the recursion (likely conversion's success walk or readback) and move it onto the machine's loop or a heap stack, results and steps unchanged",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-4896",
       "labels": [
         "kind:bug",
         "impact:low",
