@@ -102,3 +102,13 @@ try: write a range
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
+[L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
+    ╭─[ accept/lint-range.sw:26:24 ]
+    │
+ 26 │ def fixed: List Nat := List.range 0 4
+    │                        ───────┬──────  
+    │                               ╰──────── write `a ..< b`
+    │ 
+    │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
+────╯
+try: write a range

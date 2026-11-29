@@ -218,8 +218,11 @@ impl Elaborator {
     ) {
         match expr {
             Expr::Lam(names, body, _) => {
-                let names: Vec<&Name> = names.iter().collect();
-                let inner = self.bind(scopes, scope, &names, "lambda", found);
+                // A lambda `L-METHOD-SECTION` rewrites loses its binder, so
+                // hiding a local with it is moot.
+                let section = crate::lint::method_section_of(expr).is_some();
+                let names: Vec<(&Name, bool)> = names.iter().map(|n| (n, section)).collect();
+                let inner = self.bind_exempt(scopes, scope, &names, "lambda", found);
                 out.push(Work::Expr(body, inner));
             }
             Expr::TypedLam(name, _, ty, body, _) => {
