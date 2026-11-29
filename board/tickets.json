@@ -1,5 +1,5 @@
 {
-  "next": 5122,
+  "next": 5123,
   "tickets": [
     {
       "id": 47,
@@ -28765,6 +28765,22 @@
       ],
       "epic": "performance",
       "body": "Overmind rolling check, 29 Nov 2026, first cycle since f7fa390b4. Bisect with the bench's allocation counter (cheap: one bench case). If the cause is an intended change (e.g. SW-5107's retry bookkeeping, SW-3356's length pass, SW-1635's output buffer), re-record the baseline with the reason; otherwise fix. Perf-log entry either way.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5122,
+      "title": "A false byComputing theorem that runs out of frames is computed twice (strict attempt, then lazy): count 6000000 = 3000000 costs 5-10 s and 2.7 GB; stop retrying lazily once the strict attempt ran out of frames, or say why both are needed; reword same_unglued's doc now both sides fall back",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-4896 findings 2 and 3 (29 Nov 2026). Careful: the lazy route is what accepts deep true theorems, so the change is only for the elaborator's false-case path; any change to what's accepted is out.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
