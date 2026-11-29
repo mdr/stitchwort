@@ -28642,7 +28642,7 @@
     {
       "id": 5115,
       "title": "Two goal_index snapshots are stale on main (arm-as-written-text, forall-printed): re-recording adds 'Allow forall-arrow on …' code actions; find which change added them and re-record",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5115",
       "labels": [
@@ -28651,10 +28651,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "SW-2802 finding (29 Nov 2026): server__goal_index__goal_index__arm-as-written-text.snap and __forall-printed.snap differ from what the tests write now. Check whether the goal_index tests fail on main or skip these.\n\nConfirmed 29 Nov 2026 on main after the SW-2802 batch: goal_index::goal_examples_in_the_index fails on arm-as-written-text only.\n\nFixed: nav.rs filters FixKind::Allow from the index. goal_index + 5 lsp code-action tests pass. Model result: sonnet, worked, ~25 min (est. 20).",
+      "body": "SW-2802 finding (29 Nov 2026): server__goal_index__goal_index__arm-as-written-text.snap and __forall-printed.snap differ from what the tests write now. Check whether the goal_index tests fail on main or skip these.\n\nConfirmed 29 Nov 2026 on main after the SW-2802 batch: goal_index::goal_examples_in_the_index fails on arm-as-written-text only.\n\nFixed: nav.rs filters FixKind::Allow from the index. goal_index + 5 lsp code-action tests pass. Model result: sonnet, worked, ~25 min (est. 20).\n\nModel result: Sonnet, worked, ~13 min (est. 20). Not stale: SW-5067 made Allow fixes leak into check --index; nav.rs now leaves them out, as documented. Merged 29 Nov 2026. Verifier: goal_index + lsp code actions 12/12, driver fixes 29/29.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "9fff6e6196695fe0c5fef88c23e6e51a9ea93356",
+        "1975df98d377e13a6db0a431fae4f7f1489b3aa7"
+      ]
     },
     {
       "id": 5116,
