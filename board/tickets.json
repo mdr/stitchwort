@@ -28151,11 +28151,13 @@
       "where": ".claude/worktrees/SW-5089",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 4 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet for the lint (40 min), DeepSeek for the sweep (30 min). Hash snapshots unchanged (same term).\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nLane (Sonnet): lint comprehension done, commit 2fbdd19cc. Fires only where a same-term rewrite exists; --fix=comprehension (hint, not fixed unasked). Day 6 dry run: 1 site, same-term trial passed. Sweep (DeepSeek) still to do.",
+      "body": "Stage 4 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet for the lint (40 min), DeepSeek for the sweep (30 min). Hash snapshots unchanged (same term).\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nLane (Sonnet): lint comprehension done, commit 2fbdd19cc. Fires only where a same-term rewrite exists; --fix=comprehension (hint, not fixed unasked). Day 6 dry run: 1 site, same-term trial passed. Sweep (DeepSeek) still to do.\n\nLint part: Model result: Sonnet, needed fixes (example snapshot recorded before the example was formatted; re-recorded in review), 25 min (est. 40 min). Merged 29 Nov 2026. Verifier: hash_stability 14/14, lints 11/11, guide 1/1; accepted examples failed on the stale snapshot, fixed. The AoC/rogue sweep (DeepSeek) is still to do, so the ticket stays in doing.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
-        "2fbdd19cc"
+        "2fbdd19cc",
+        "3d5f79749689935f723532082d6886747e58b08a",
+        "2fbdd19ccfbd6d312d0108fbbad248f8b878f153"
       ]
     },
     {
