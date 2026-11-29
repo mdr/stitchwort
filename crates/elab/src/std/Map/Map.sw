@@ -414,7 +414,6 @@ theorem Map.findKeySome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool)
     (found: m.findKey p = Some key):
     ∃ (value: v) => m.get key = Some value ∧ p key value = True :=
   match c: m.find p with
-    | None => (Option.noneNotSome key found).impossible
     | Some (key2, value) =>
       let same: key2 = key := Option.someInjective found
       (value, rewrite same at Map.findSome m p key2 value c)
@@ -424,29 +423,20 @@ theorem Map.findValueSome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Boo
     (found: m.findValue p = Some value):
     ∃ (key: k) => m.get key = Some value ∧ p key value = True :=
   match c: m.find p with
-    | None => (Option.noneNotSome value found).impossible
     | Some (key, value2) =>
       let same: value2 = value := Option.someInjective found
       (key, rewrite same at Map.findSome m p key value2 c)
 
 --| `findKey` finds nothing exactly when no entry passes the test.
 theorem Map.findKeyNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findKey p = None ↔ m.any p = False := {
-  forward = none =>
-    (Map.findNone m p).forward
-      (match c: m.find p with
-        | None => byComputing
-        | Some e => (Option.noneNotSome e.fst none.flipped).impossible),
+  forward = none => (Map.findNone m p).forward (match c: m.find p with | None => byComputing),
   backward = no => rewrite (Map.findNone m p).backward no then byComputing
 }
 
 --| `findValue` finds nothing exactly when no entry passes the test.
 theorem Map.findValueNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findValue p = None ↔ m.any p = False :=
   {
-    forward = none =>
-      (Map.findNone m p).forward
-        (match c: m.find p with
-          | None => byComputing
-          | Some e => (Option.noneNotSome e.snd none.flipped).impossible),
+    forward = none => (Map.findNone m p).forward (match c: m.find p with | None => byComputing),
     backward = no => rewrite (Map.findNone m p).backward no then byComputing
   }
 
