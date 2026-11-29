@@ -28159,12 +28159,12 @@
     {
       "id": 5090,
       "title": "Comprehensions 5, pilot and docs: 2025 Day 2 from Each to a comprehension with its proof; feature-tour page; Each docs reworded",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5090",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 5 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 45 min. Report proof lines before/after and whether the membership reading (§5.5) would have helped.",
+      "body": "Stage 5 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 45 min. Report proof lines before/after and whether the membership reading (§5.5) would have helped.\n\nD3801, Matt, 29 Nov 2026: yes.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
