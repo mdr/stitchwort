@@ -28642,7 +28642,7 @@
     {
       "id": 5115,
       "title": "Two goal_index snapshots are stale on main (arm-as-written-text, forall-printed): re-recording adds 'Allow forall-arrow on …' code actions; find which change added them and re-record",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5115",
       "labels": [
@@ -28651,7 +28651,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "SW-2802 finding (29 Nov 2026): server__goal_index__goal_index__arm-as-written-text.snap and __forall-printed.snap differ from what the tests write now. Check whether the goal_index tests fail on main or skip these.\n\nConfirmed 29 Nov 2026 on main after the SW-2802 batch: goal_index::goal_examples_in_the_index fails on arm-as-written-text only.",
+      "body": "SW-2802 finding (29 Nov 2026): server__goal_index__goal_index__arm-as-written-text.snap and __forall-printed.snap differ from what the tests write now. Check whether the goal_index tests fail on main or skip these.\n\nConfirmed 29 Nov 2026 on main after the SW-2802 batch: goal_index::goal_examples_in_the_index fails on arm-as-written-text only.\n\nFixed: nav.rs filters FixKind::Allow from the index. goal_index + 5 lsp code-action tests pass. Model result: sonnet, worked, ~25 min (est. 20).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

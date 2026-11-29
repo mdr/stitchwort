@@ -720,7 +720,11 @@ pub fn index_data_of(
             ));
         }
         let fixes = match d.labels.first() {
-            Some(first) if user(first.span.file) => fixes_of(sources, d),
+            // "Allow `lint` on …" is the editor's alone.
+            Some(first) if user(first.span.file) => fixes_of(sources, d)
+                .into_iter()
+                .filter(|f| f.kind != crate::fixes::FixKind::Allow)
+                .collect(),
             _ => Vec::new(),
         };
         diags.push(IndexDiagnostic {
