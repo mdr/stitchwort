@@ -1,5 +1,5 @@
 {
-  "next": 5111,
+  "next": 5112,
   "tickets": [
     {
       "id": 47,
@@ -28480,10 +28480,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-4990 (29 Nov 2026, Opus diagnosis): lift::draft (crates/elab/src/lift.rs) replaces a body-level match with a placeholder until Elaborator::lift runs after the whole body; preadmit (crates/elab/src/local.rs) admits only local defs and their matches on a retry. Option A: let preadmit also admit body-level matches with no pending references, looked up by span on the retry. Caveats: helper numbering owner.%matchN per batch must carry over (as signature_matches does); hashes may move for declarations that today only succeed on a retry. Estimated 1-2 h Opus after a note in docs/proposals/. Repros: scratchpad SW-4990/S1-S3.sw (S1 inline in SW-4990's body). SW-4990 shipped the error note and the readable display (option B).",
+      "body": "From SW-4990 (29 Nov 2026, Opus diagnosis): lift::draft (crates/elab/src/lift.rs) replaces a body-level match with a placeholder until Elaborator::lift runs after the whole body; preadmit (crates/elab/src/local.rs) admits only local defs and their matches on a retry. Option A: let preadmit also admit body-level matches with no pending references, looked up by span on the retry. Caveats: helper numbering owner.%matchN per batch must carry over (as signature_matches does); hashes may move for declarations that today only succeed on a retry. Estimated 1-2 h Opus after a note in docs/proposals/. Repros: scratchpad SW-4990/S1-S3.sw (S1 inline in SW-4990's body). SW-4990 shipped the error note and the readable display (option B).\n\nDesign note docs/proposals/body-match-lifting.md merged 29 Nov 2026 (Opus, ~6 min). D3802 (option A: admit closed body-level matches early, as local defs are) decided as the orchestrator call: only more programs check, no term changes; hash risk 0 (at most 1) in std/aoc/rogue/tools per the note. Implementation continues on this ticket.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "e37fb5d9b9279874db656e3aaf69f1e86971fb3b",
+        "c2672f63791c8b1caca6f09a5d6ef95e2f99fb59"
+      ]
     },
     {
       "id": 5108,
@@ -28533,6 +28536,24 @@
       ],
       "epic": "effects-native",
       "body": "From SW-3356 (29 Nov 2026): the length guards charge u64::MAX steps (the Text.repeat trick), so the message names the step limit, which is misleading. Repro: doubling \"a\" 32 times with ++ (scratch probe in SW-3356's report) prints E-RESOURCE 'more evaluation steps than allowed'. readLine and the JS backend weren't covered.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5111,
+      "title": "A capitalised name after let (let T: Nat → Type := match …) is read as a constructor pattern and gives E-UNKNOWN-NAME for T; the error should say so",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-5107 finding (29 Nov 2026), seen on the release binary while probing body-level matches.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
