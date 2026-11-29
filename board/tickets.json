@@ -15688,9 +15688,9 @@
     {
       "id": 3356,
       "title": "[Sonnet] Texts over 2^32-1 characters (IO.readAll, Files.read, ++, concat, join) give a clean resource error checked before allocating, not an internal-error panic (SW-3337 review 3)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3356",
       "labels": [
         "kind:bug",
         "impact:low",
