@@ -1,5 +1,5 @@
 {
-  "next": 5159,
+  "next": 5163,
   "tickets": [
     {
       "id": 47,
@@ -29463,6 +29463,70 @@
       ],
       "epic": "test-infra",
       "body": "SW-5153 recommendation, 29 Nov 2026: this snapshot broke twice today as std gained lemmas (SW-5128, SW-5153).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5159,
+      "title": "byComputing on a call stuck on a variable through a nest of calls is quadratic before the 'stuck on m' note: 1.7 s at 2,000 deep, 8.8 s at 5,000, over 60 s at 20,000 (grow m (n+1) = same (grow m n)); profile and fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5160,
+      "title": "if h: on zeros 50000 = [] stops with E-RESOURCE 'recursed more deeply than allowed' from a guarded walk before deciding; a 50,000-element list should be decidable; find the walk (SW-5127 probe)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5161,
+      "title": "Value-deep walks with no cap left from the SW-5127 audit: auto::size, cases::ctor_vars, closing::smaller_vars, omega Quoter::quote, ring::read_nat, pretty elide_agreeing size/go and list_pieces, check prop_mark; loop or guard each, with a probe through if h:, cases and the lemma search",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5162,
+      "title": "Recursion audit noise: capped walks (~15, plus within and js_to_string) get // Depth: comments and leave the allowlist; text-only false positives (check eval/quote/conv calling the free function, value drop, pretty defaulted) are recognised",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
