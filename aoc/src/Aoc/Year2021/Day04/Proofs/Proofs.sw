@@ -107,9 +107,9 @@ theorem playFrom ∀ (playing: List Board) (rest drawn: List Nat):
         (drawn ++ [number])
         (List.filter playing (board => Succ (List.length drawn) ≤ turnOf board))
         later
-        = List.flatMap (List.rangeFrom (List.length later) (Succ (List.length drawn))) (turn =>
-          List.map (List.filter playing (board => turnOf board == turn)) (board =>
-            board.score (drawn ++ [number, ..later]) turn)) :=
+        = [ for turn in List.rangeFrom (List.length later) (Succ (List.length drawn)),
+                board in List.filter playing (board => turnOf board == turn) =>
+            board.score (drawn ++ [number, ..later]) turn ] :=
         rewrite List.appendAssoc drawn [number] later,
             List.lengthSnoc drawn number at playFrom playing later (drawn ++ [number])
       rewrite wonNow, stillPlaying, afterNow, List.mapCong _ _ _ (scoreAt drawn number later)
@@ -126,9 +126,9 @@ theorem winningScoresPlay ∀ (game: Game): winningScores game = play [] game.bo
   let everyBoard: List.filter game.boards (board => 0 ≤ board.winningTurn game.draws) = game.boards :=
     List.filterAll _ game.boards (board inBoards => byComputing)
   calc winningScores game
-    _ = List.flatMap (List.range 0 (List.length game.draws)) (turn =>
-        List.map (List.filter game.boards (board => board.winningTurn game.draws == turn)) (board =>
-          board.score game.draws turn)) := rewrite onTurn game.draws _ game.boards
+    _ = [ for turn in List.range 0 (List.length game.draws),
+              board in List.filter game.boards (board => board.winningTurn game.draws == turn) =>
+          board.score game.draws turn ] := rewrite onTurn game.draws _ game.boards
     _ = play [] (List.filter game.boards (board => 0 ≤ board.winningTurn game.draws)) game.draws :=
       Eq.flipped (playFrom game.boards game.draws [])
     _ = play [] game.boards game.draws := rewrite everyBoard

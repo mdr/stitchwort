@@ -45,11 +45,10 @@ def City.contains (city: City) (position: Position): Bool := position.within cit
 
 --| Every pair of two antennas with the same frequency, both ways round.
 def City.antennaPairs (city: City): List (Position, Position) :=
-  city.antennas
-    |> .flatMap (antenna =>
-      city.antennas
-        |> .filter (other => antenna.frequency == other.frequency && antenna.position != other.position)
-        |> .map (other => (antenna.position, other.position)))
+  [ for antenna in city.antennas,
+        other in (city.antennas
+          |> .filter (other => antenna.frequency == other.frequency && antenna.position != other.position)) =>
+    (antenna.position, other.position) ]
 
 --| The distinct positions on the map among `positions`.
 def City.locations (city: City) (positions: List Position): Set Position := positions.filter city.contains |> .toSet

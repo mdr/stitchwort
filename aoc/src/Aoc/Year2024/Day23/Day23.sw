@@ -78,11 +78,9 @@ def Links.neighbours (links: Links) (computer: Computer): Set Computer := links.
 --| The parties of `first`, one of its neighbours, and a neighbour of both.
 def Links.setsWith (links: Links) (first: Computer): List Party :=
   let firstNeighbours := links.neighbours first
-  firstNeighbours.toList.flatMap (second =>
-    links.neighbours second
-      |> .intersect firstNeighbours
-      |> .toList
-      |> .map (third => { members = [first, second, third].toSet }))
+  [ for second in firstNeighbours.toList,
+        third in (links.neighbours second |> .intersect firstNeighbours |> .toList) =>
+    { members = [first, second, third].toSet } ]
 
 --| Every set of three different computers, each connected to the other two.
 def Links.setsOfThree (links: Links): Set Party :=

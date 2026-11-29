@@ -50,7 +50,7 @@ test "a cube is # or ." := not (parsed ".#.\n.x#\n###\n").isOk
 --| Every cube with coordinates from -2 to 4, in three dimensions.
 def box: List Cube :=
   let range := (0 ..= 6).map (n => n.toInt - 2)
-  range.flatMap (x => range.flatMap (y => range.map (z => ({ coordinates = [x, y, z] }: Cube))))
+  [for x in range, y in range, z in range => ({ coordinates = [x, y, z] }: Cube)]
 
 test "the spec's cycle agrees with the program's around the example, twice" :=
   (parsed example).map (slice =>

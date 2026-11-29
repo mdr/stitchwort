@@ -55,7 +55,7 @@ def within1: List Int → List (List Int)
   | [] => [[]]
   | [coordinate, ..rest] =>
     let others := within1 rest
-    [coordinate - 1, coordinate, coordinate + 1].flatMap (here => others.map (more => [here, ..more]))
+    [for here in [coordinate - 1, coordinate, coordinate + 1], more in others => [here, ..more]]
 
 --| The cubes within 1 of this one in every coordinate, other than itself:
 --| 26 in three dimensions, 80 in four.

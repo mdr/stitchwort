@@ -36,7 +36,7 @@ def distinctPositions (lab: Lab) (steps: Nat): Nat := (route lab (Some lab.start
 def onMap (lab: Lab) (position: Position): Bool := position.row < lab.height && position.column < lab.width
 
 def positions (lab: Lab): List Position :=
-  List.range 0 lab.height |> .flatMap (row => List.range 0 lab.width |> .map (column => ({ row, column }: Position)))
+  [for row in List.range 0 lab.height, column in List.range 0 lab.width => ({ row, column }: Position)]
 
 --| "All of the possible positions for such an obstruction": a new one, on the
 --| map, not "at the guard's starting position", where "the guard will get

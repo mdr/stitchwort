@@ -58,7 +58,7 @@ def Part1 (start: Layout) (answer: Nat): Prop :=
 --| a step of at most one row and at most one column, either way, that
 --| moves.
 def directions: List Offset :=
-  [-1, 0, 1].flatMap (rows => [-1, 0, 1].map (columns => ({ rows, columns }: Offset)))
+  [for rows in [-1, 0, 1], columns in [-1, 0, 1] => ({ rows, columns }: Offset)]
     |> .filter (step => step != Offset.zero)
 
 --| The cell `distance` steps from `at` in `direction`, with its position,

@@ -79,8 +79,7 @@ test "example, the sets with a t" :=
 --| The spec's sets of three, by brute force over every three computers.
 def specSetsOfThree (network: Network): Set Party :=
   let names := computers network |> .toSet |> .toList
-  names
-    |> .flatMap (one => names.flatMap (two => names.map (three => { members = [one, two, three].toSet })))
+  [for one in names, two in names, three in names => { members = [one, two, three].toSet }]
     |> .toSet
     |> .filter (party =>
       party.size == 3

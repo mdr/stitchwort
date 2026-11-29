@@ -192,8 +192,7 @@ theorem otherOfTouching ∀ (r c a b: Nat)
 
 --| The rows and columns `around` takes the positions from.
 def aroundBlock (r c: Nat): List Position :=
-  List.range (r - 1) (r + 1 + 1)
-    |> .flatMap (row => List.range (c - 1) (c + 1 + 1) |> .map (column => ({ row, column }: Position)))
+  [for row in List.range (r - 1) (r + 1 + 1), column in List.range (c - 1) (c + 1 + 1) => ({ row, column }: Position)]
 
 --| The positions around are touching...
 theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): touching at other = True :=

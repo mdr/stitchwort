@@ -184,8 +184,8 @@ def seaMonster: Image := {
 
 --| Where the rough pixels are, as `[row, column]`, counting from the top
 --| left: a `List Nat` rather than a `Position`, which has no order for a `Set`.
-def Image.roughAt (image: Image): List (List Nat) := image.rows.withIndex.flatMap (((row, pixels)) =>
-  pixels.withIndex.filterMap (match some | (column, Rough) => [row, column]))
+def Image.roughAt (image: Image): List (List Nat) :=
+  [for (row, pixels) in image.rows.withIndex, some (column, Rough) in pixels.withIndex => [row, column]]
 
 --| `at` moved down and right by `by`.
 def shift (by at: List Nat): List Nat := List.zipWith by at (a b => a + b)
@@ -199,8 +199,9 @@ def Image.monsterStarts (image monster: Image): List (List Nat) :=
   let monsterHeight := monster.rows.length
   let monsterWidth := monster.rows.headOr [] |> .length
   let starts :=
-    List.range 0 (height + 1 - monsterHeight)
-      |> .flatMap (row => List.range 0 (width + 1 - monsterWidth) |> .map (column => [row, column]))
+    [ for row in List.range 0 (height + 1 - monsterHeight),
+          column in List.range 0 (width + 1 - monsterWidth) =>
+      [row, column] ]
   starts.filter (start => monster.roughAt.all (at => rough.contains (shift start at)))
 
 --| The rough pixels of `image` that are part of a copy of `monster`, as

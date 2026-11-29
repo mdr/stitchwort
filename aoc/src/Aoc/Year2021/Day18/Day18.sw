@@ -112,7 +112,7 @@ def solvePart1: List Number → Option Nat
 
 --| Every ordered pair of numbers on different lines.
 def orderedPairs (numbers: List Number): List (Number, Number) :=
-  numbers.withIndex |> .flatMap (((i, x)) => numbers.withIndex |> .filterMap (match some | (j, y) if i != j => (x, y)))
+  [for (i, x) in numbers.withIndex, some (j, y) in numbers.withIndex, if i != j => (x, y)]
 
 --| The magnitude of each pair's sum, or `None` if a sum runs out of steps.
 def sumMagnitudes: List (Number, Number) → Option (List Nat)

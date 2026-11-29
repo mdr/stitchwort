@@ -94,7 +94,7 @@ def countPairs (polymer: List Char): PairCounts := addAll Map.empty (pairsOf pol
 
 --| A step on the counts: each pair's count goes to each pair it becomes.
 def stepCounts (table: Map ElementPair Char) (counts: PairCounts): PairCounts :=
-  addAll Map.empty (counts.toList.flatMap (entry => entry.fst.becomes table |> .map (next => (next, entry.snd))))
+  addAll Map.empty ([for entry in counts.toList, next in entry.fst.becomes table => (next, entry.snd)])
 
 --| How many times `element` occurs in a polymer that starts with `first` and
 --| has the pair counts `counts`: once for the first element, if it is that,

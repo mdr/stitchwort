@@ -76,7 +76,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
   let rough := image.roughAt.toSet
   let rows := image.rows.length + 1 - monster.rows.length
   let columns := (image.rows.headOr [] |> .length) + 1 - (monster.rows.headOr [] |> .length)
-  let starts := List.range 0 rows |> .flatMap (row => List.range 0 columns |> .map (column => [row, column]))
+  let starts := [for row in List.range 0 rows, column in List.range 0 columns => [row, column]]
   let isMonster := (start: List Nat) => monster.roughAt.all (at => rough.contains (shift start at))
   {
     forward = member =>
