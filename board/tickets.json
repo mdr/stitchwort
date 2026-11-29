@@ -28948,7 +28948,7 @@
     {
       "id": 5131,
       "title": "Lint hint L-METHOD-SECTION: a lambda whose parameter is used once, as the receiver at the head of a dot chain, is a method section: (entry => entry.fst.commonLetters) -> .fst.commonLetters, (l => l.split ',') -> (.split ',')",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5131",
       "labels": [
@@ -28956,7 +28956,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked, 29 Nov 2026. Method sections: docs/syntax.md 'Method sections'. Fix like L-MATCH-LAMBDA's.",
+      "body": "Matt asked, 29 Nov 2026. Method sections: docs/syntax.md 'Method sections'. Fix like L-MATCH-LAMBDA's.\n\nLane: L-METHOD-SECTION (hint, convertible) implemented in elab/lint.rs, fix in driver/fixes.rs, examples lint-method-section(-not-firing), snapshots, docs/syntax.md. 13 lints:: tests pass; clippy clean.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

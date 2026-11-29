@@ -421,6 +421,7 @@ fn lint_edits(
         INSERT_NEW => insert_new(text, from, to).map(|e| vec![e]),
         NAMED_ARGUMENTS => named_arguments(text, from, to, data?),
         stitchwort_elab::lint::COMPREHENSION => comprehension(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::METHOD_SECTION => method_section(text, from, to).map(|e| vec![e]),
         _ => clause_lambda(text, code, from, to).map(|e| vec![e]),
     }
 }
@@ -606,6 +607,62 @@ fn named_arguments(text: &str, from: usize, to: usize, data: &str) -> Option<Vec
         });
     }
     (!edits.is_empty()).then_some(edits)
+}
+
+/// The method section for the lambda `x => x.f.g args` at `from..to` that
+/// `method-section` reported: the lambda without `x =>`, and with the `x`
+/// before the first `.` left out. The brackets around the lambda go if the
+/// section is an argument that takes none (a call's last argument, with
+/// nothing after it but a closing bracket or a comma), and come if a section
+/// with arguments is written without any. `None` if the text there isn't
+/// such a lambda (it has changed since), or runs over several lines.
+fn method_section(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    let written = text.get(from..to)?;
+    if written.contains('\n') {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let Expr::Lam(names, _, _) = &expr else {
+        return None;
+    };
+    let (_, more) = stitchwort_elab::lint::method_section_of(&expr)?;
+    let param = &names.first()?.text;
+    let body = written.strip_prefix(param.as_str())?.trim_start();
+    let body = body.strip_prefix("=>")?.trim_start();
+    let section = body.strip_prefix(param.as_str())?;
+    if !section.starts_with('.') {
+        return None;
+    }
+    let before = text[..from].trim_end_matches(' ');
+    let after = text[to..].trim_start_matches(' ');
+    let bracketed = before.ends_with('(') && after.starts_with(')');
+    let (start, end, new_text) = if bracketed && !more {
+        let open = before.len() - 1;
+        let close = to + (text[to..].len() - after.len()) + 1;
+        let argument = text[..open]
+            .strip_suffix(' ')
+            .is_some_and(|b| b.ends_with(|c: char| c.is_alphanumeric() || c == '_' || c == ')'));
+        let closed = text[close..]
+            .trim_start_matches(' ')
+            .starts_with([')', ']', ',', '\n'])
+            || text[close..].trim_start_matches(' ').is_empty();
+        if argument && closed {
+            (open, close, section.to_string())
+        } else {
+            (from, to, section.to_string())
+        }
+    } else if !bracketed && more {
+        (from, to, format!("({section})"))
+    } else {
+        (from, to, section.to_string())
+    };
+    Some(Edit {
+        range: span(text, start, end),
+        new_text,
+    })
 }
 
 /// The clause lambda for the lambda at `from..to` that a clause-lambda lint

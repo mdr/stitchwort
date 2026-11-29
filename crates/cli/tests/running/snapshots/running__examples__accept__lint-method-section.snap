@@ -1,0 +1,74 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.name`
+    ╭─[ accept/lint-method-section.sw:11:59 ]
+    │
+ 11 │ def names (people: List Person): List Text := people.map (p => p.name)
+    │                                                           ─────┬─────  
+    │                                                                ╰─────── write `.name`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.name.length`
+    ╭─[ accept/lint-method-section.sw:13:60 ]
+    │
+ 13 │ def lengths (people: List Person): List Nat := people.map (p => p.name.length)
+    │                                                            ─────────┬────────  
+    │                                                                     ╰────────── write `.name.length`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.startsWith …`
+    ╭─[ accept/lint-method-section.sw:15:56 ]
+    │
+ 15 │ def starts (lines: List Text): List Bool := lines.map (l => l.startsWith "a")
+    │                                                        ──────────┬──────────  
+    │                                                                  ╰──────────── write `.startsWith`, then the rest of the body as written
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.age …`
+    ╭─[ accept/lint-method-section.sw:17:65 ]
+    │
+ 17 │ def adults (people: List Person): List Person := people.filter (p => p.age < 18)
+    │                                                                 ───────┬───────  
+    │                                                                        ╰───────── write `.age`, then the rest of the body as written
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.name …`
+    ╭─[ accept/lint-method-section.sw:19:79 ]
+    │
+ 19 │ def named (people: List Person) (wanted: Text): List Person := people.filter (p => p.name == wanted)
+    │                                                                               ──────────┬──────────  
+    │                                                                                         ╰──────────── write `.name`, then the rest of the body as written
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.age …`
+    ╭─[ accept/lint-method-section.sw:21:58 ]
+    │
+ 21 │ def older (people: List Person): List Nat := people.map (p => p.age + 1)
+    │                                                          ───────┬──────  
+    │                                                                 ╰──────── write `.age`, then the rest of the body as written
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.fst`
+    ╭─[ accept/lint-method-section.sw:23:54 ]
+    │
+ 23 │ def pairs (xs: List (Nat, Nat)): List Nat := xs.map (e => e.fst)
+    │                                                      ─────┬────  
+    │                                                           ╰────── write `.fst`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section

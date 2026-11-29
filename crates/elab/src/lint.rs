@@ -162,6 +162,7 @@ pub const OPTION_MAP: &str = "L-OPTION-MAP";
 pub const BOOL_COMPARE: &str = "L-BOOL-COMPARE";
 pub const IS_EMPTY: &str = "L-IS-EMPTY";
 pub const COMPREHENSION: &str = "L-COMPREHENSION";
+pub const METHOD_SECTION: &str = "L-METHOD-SECTION";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -352,6 +353,16 @@ pub const LINTS: &[Lint] = &[
         doc: "a `flatMap` whose lambda's body is a `map`, `flatMap` or `filterMap` over a \
               lambda is `[for p in xs, q in ys => e]`, with `if c` for a guard and `some p` \
               for a `match some`",
+    },
+    Lint {
+        name: "method-section",
+        code: METHOD_SECTION,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write a method section"),
+        doc: "a lambda that only calls a dot chain on its parameter, `x => x.f.g args`, is the \
+              method section `.f.g args`",
     },
     Lint {
         name: "allow-unused",
@@ -635,6 +646,11 @@ impl Elaborator {
                     && let Some(what) = self.list_conversion(&n.text)
                 {
                     found.push(to_set_diagnostic(what, n.span));
+                }
+            }
+            Expr::Lam(..) => {
+                if let Some(d) = method_section_diagnostic(expr) {
+                    found.push(d);
                 }
             }
             Expr::Match { .. } => {
@@ -1379,6 +1395,109 @@ fn clause_lambda_diagnostic(code: &'static str, span: Span) -> Diagnostic {
         _ => Diagnostic::warning(code, message),
     };
     d.with_label(span, label).with_note(note)
+}
+
+/// The method section a lambda `x => x.f.g args` is: its fields, `["f",
+/// "g"]`, and whether arguments or an operator and its right operand follow
+/// them (so the section needs brackets as an argument). The lambda has one
+/// parameter, its body starts with a dot chain on that parameter (`x.f.g`,
+/// with arguments, or the left operand of an operator, which a section at the
+/// start of an expression takes whole), and the parameter is used nowhere
+/// else. `x => f x` is eta, and `x => x` is the identity: neither is a
+/// section.
+pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
+    let Expr::Lam(names, body, _) = expr else {
+        return None;
+    };
+    let [param] = names.as_slice() else {
+        return None;
+    };
+    if param.text == "_" || param.text.starts_with('%') {
+        return None;
+    }
+    // The leftmost operand: past the operators, then the arguments.
+    let mut operand: &Expr = body;
+    let mut more = false;
+    while let Expr::Binary(
+        BinOp::EqEq
+        | BinOp::Ne(_)
+        | BinOp::And
+        | BinOp::Or
+        | BinOp::Lt
+        | BinOp::Le
+        | BinOp::Append
+        | BinOp::Add
+        | BinOp::Sub
+        | BinOp::Mul
+        | BinOp::Div
+        | BinOp::Mod
+        | BinOp::In(_),
+        l,
+        _,
+    )
+    | Expr::Pipe(l, _) = operand
+    {
+        more = true;
+        operand = l;
+    }
+    while let Expr::App(f, _) = operand {
+        more = true;
+        operand = f;
+    }
+    let mut fields = Vec::new();
+    while let Expr::Field(receiver, field, _) = operand {
+        fields.push(field.text.as_str());
+        operand = receiver;
+    }
+    let Expr::Var(head) = operand else {
+        return None;
+    };
+    // A comparison is stored with its operands turned round (`a > b` is
+    // `b < a`), which puts its first written operand elsewhere.
+    if fields.is_empty() || head.text != param.text || head.span.start != body.span().start {
+        return None;
+    }
+    let uses = free_names_of(body)
+        .iter()
+        .filter(|r| {
+            let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+            n.text.split('.').next() == Some(param.text.as_str())
+        })
+        .count();
+    if uses != 1 {
+        return None;
+    }
+    fields.reverse();
+    Some((fields, more))
+}
+
+fn method_section_diagnostic(expr: &Expr) -> Option<Diagnostic> {
+    let (fields, more) = method_section_of(expr)?;
+    let rest = if more { " …" } else { "" };
+    let section = format!(".{}{rest}", fields.join("."));
+    Some(
+        Diagnostic::hint(
+            METHOD_SECTION,
+            format!("write this lambda as a method section: `{section}`"),
+        )
+        .with_label(
+            expr.span(),
+            if more {
+                format!(
+                    "write `{}`, then the rest of the body as written",
+                    section.trim_end_matches(" …")
+                )
+            } else {
+                format!("write `{section}`")
+            },
+        )
+        .with_note(
+            "a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver \
+             left out; as an argument it takes no arguments, so a section with some is \
+             bracketed (docs/syntax.md, \"Method sections\"); the quick fix \"Write a method \
+             section\" does it",
+        ),
+    )
 }
 
 fn comprehension_diagnostic(span: Span, spread: bool) -> Diagnostic {
