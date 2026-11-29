@@ -25,12 +25,14 @@
       "where": "",
       "labels": [
         "language",
-        "namespaces"
+        "namespaces",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Problem: helpers (AoC's twice*/window* lemmas, the prelude's Text.splitCons/splitChars) join their namespace; only their own file should see them (Matt, 20 Oct 2026). There's no `private` today: docs/proposals/multi-file.md:498 ('Visibility of declarations: everything'), :1390 (later list), namespaces.md §8 table.\n\nFirst step: a short design note (docs/proposals/), with the sketch: `private` before def/theorem/type; the name resolves only in its file; two files of one namespace may each have a private `helper` (the full name gets a file-unique part, as Lean does); bodies stay visible to the checker so a public function using a private helper still unfolds in other files' proofs (hides the name, not the definition; unlike Idris `export`); naming it from another file is E-PRIVATE 'private to file X'. Precedents: Lean private, Agda private blocks, Rust, Scala/TS. Design review gate applies.\n\nDone when: the note is reviewed, then `private` is built with accept/reject examples (including the same private name in two files) and the AoC/prelude helpers are marked.\n\nHistory: Matt, 20 Oct 2026.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no `private` keyword in crates/syntax; SW-2008 (commit 0f898a63f) added @[internal], which only hides helpers from listings (docs/proposals/private-helpers.md); real file-private declarations remain open.\n\nBacklog grooming 27 Nov 2026: Add that SW-4762 / D3736 (proof-private local definitions, E-PROOF-PRIVATE) and @[internal] (SW-2008) now exist; file-private `private def` is still absent (no `private` in crates/syntax). Design note first remains right.\n",
+      "body": "Problem: helpers (AoC's twice*/window* lemmas, the prelude's Text.splitCons/splitChars) join their namespace; only their own file should see them (Matt, 20 Oct 2026). There's no `private` today: docs/proposals/multi-file.md:498 ('Visibility of declarations: everything'), :1390 (later list), namespaces.md §8 table.\n\nFirst step: a short design note (docs/proposals/), with the sketch: `private` before def/theorem/type; the name resolves only in its file; two files of one namespace may each have a private `helper` (the full name gets a file-unique part, as Lean does); bodies stay visible to the checker so a public function using a private helper still unfolds in other files' proofs (hides the name, not the definition; unlike Idris `export`); naming it from another file is E-PRIVATE 'private to file X'. Precedents: Lean private, Agda private blocks, Rust, Scala/TS. Design review gate applies.\n\nDone when: the note is reviewed, then `private` is built with accept/reject examples (including the same private name in two files) and the AoC/prelude helpers are marked.\n\nHistory: Matt, 20 Oct 2026.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no `private` keyword in crates/syntax; SW-2008 (commit 0f898a63f) added @[internal], which only hides helpers from listings (docs/proposals/private-helpers.md); real file-private declarations remain open.\n\nBacklog grooming 27 Nov 2026: Add that SW-4762 / D3736 (proof-private local definitions, E-PROOF-PRIVATE) and @[internal] (SW-2008) now exist; file-private `private def` is still absent (no `private` in crates/syntax). Design note first remains right.\n\nTriage (D3799, 2026-11-29): File-private declarations still absent; design note first. Size L. Evidence: no `private` in crates/syntax; @[internal] (SW-2008) and E-PROOF-PRIVATE (SW-4762) are different",
       "created": "2026-10-20",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -196,11 +198,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit or ticket mentions it; the body is empty, so what to check is whether { value = \"x\" } is still needed at every id with a microtype (SW-380 microtypes stage 1 merged, cb312b0e3). Not re-run.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit or ticket mentions it; the body is empty, so what to check is whether { value = \"x\" } is still needed at every id with a microtype (SW-380 microtypes stage 1 merged, cb312b0e3). Not re-run.\n\nTriage (D3799, 2026-11-29): Unverified friction from the private app port; check whether { value = \"x\" } is still needed. Size M. Evidence: body empty; not re-run (SW-380 microtypes merged)",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -268,24 +273,29 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "syntax-language",
-      "body": "The problem: functions with default arguments (docs/proposals/signature-defaults.md) are exported to JavaScript with positional parameters, so a JS caller cannot omit defaults or name arguments.\n\nThe change: generate an options-object entry point for exported defaults (D1355).\n\nWhat it should do: from JS, `f({ x: 1 })` works with the declared defaults, positional calls still work, and the generated TypeScript types show the optional fields.\n\nAudit note (22 Nov): Audit 22 Nov: still true: docs/syntax.md:614 says an `export def` with a default is E-EXPORT ('JS callers will get an options object').\n",
+      "body": "The problem: functions with default arguments (docs/proposals/signature-defaults.md) are exported to JavaScript with positional parameters, so a JS caller cannot omit defaults or name arguments.\n\nThe change: generate an options-object entry point for exported defaults (D1355).\n\nWhat it should do: from JS, `f({ x: 1 })` works with the declared defaults, positional calls still work, and the generated TypeScript types show the optional fields.\n\nAudit note (22 Nov): Audit 22 Nov: still true: docs/syntax.md:614 says an `export def` with a default is E-EXPORT ('JS callers will get an options object').\n\nTriage (D3799, 2026-11-29): Options-object export still missing. Size M. Evidence: docs/syntax.md:633 says an export def with a default is E-EXPORT",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
       "id": 623,
       "title": "Signature defaults, stage 3: constructor calls use field defaults",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "syntax-language",
-      "body": "The problem: fields can't have default values at construction: every constructor call must write every field.\n\nThe change: constructor calls use the defaults declared on the fields (D1346, docs/proposals/signature-defaults.md stage 3).\n\nWhat it should do: `T (a := 1)` fills missing fields from their declared defaults, the same rules as functions, and hashes of existing code don't change.\n\nAudit note (22 Nov): Audit 22 Nov: partly true: docs/syntax.md:545 documents field defaults for records and named construction; 1662 records that a constructor applied by position doesn't fill a default. Check against 1662 before starting.\n",
+      "body": "The problem: fields can't have default values at construction: every constructor call must write every field.\n\nThe change: constructor calls use the defaults declared on the fields (D1346, docs/proposals/signature-defaults.md stage 3).\n\nWhat it should do: `T (a := 1)` fills missing fields from their declared defaults, the same rules as functions, and hashes of existing code don't change.\n\nAudit note (22 Nov): Audit 22 Nov: partly true: docs/syntax.md:545 documents field defaults for records and named construction; 1662 records that a constructor applied by position doesn't fill a default. Check against 1662 before starting.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (bb2523a72 (SW-401)): Constructor calls by name already fill field defaults; the positional gap is SW-1662. Evidence: examples/accept/field-defaults.sw; probe `def m2: Mk := Mark (id := \"m\")` with size defaulted checks; docs/syntax.md:545",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -294,11 +304,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: the follow-ups still stand as listed; stage 1 merged (4ba3485b8) and docs/syntax.md:610 documents it. Not re-run item by item. Earlier title, kept for its detail: Signature defaults stage 1 follow-ups: spec text (bare f equals the required-params lambda only by eta, rule 3 kept; lambda-making calls keep their annotation so hashes differ); text literals count as simple (no let) incl. field defaults; hover on a call says which defaults it used; x |> r.g unreduced application; single-let binding on the lambda path; defaults in decreasing recursive calls; passed_args aware of defaults; retype_total helper alignment for effect-generic defs; lifted local f.go called from outside has no defaults\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: the follow-ups still stand as listed; stage 1 merged (4ba3485b8) and docs/syntax.md:610 documents it. Not re-run item by item. Earlier title, kept for its detail: Signature defaults stage 1 follow-ups: spec text (bare f equals the required-params lambda only by eta, rule 3 kept; lambda-making calls keep their annotation so hashes differ); text literals count as simple (no let) incl. field defaults; hover on a call says which defaults it used; x |> r.g unreduced application; single-let binding on the lambda path; defaults in decreasing recursive calls; passed_args aware of defaults; retype_total helper alignment for effect-generic defs; lifted local f.go called from outside has no defaults\n\nTriage (D3799, 2026-11-29): Several small loose ends, not re-run item by item. Size M. Evidence: docs/syntax.md:610 documents stage 1; the follow-up list is unchanged",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -307,11 +320,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "The problem: `Unit` is a proposition (type Unit: Prop = | Trivial, core/Logic.sw:12), which misleads readers from Scala/Kotlin where Unit is the data type with one value. The data unit type has no name, only `()` (Builtin.UnitType, core/Effect.sw:94). `True` is taken by Bool's constructor. About 113 uses in std + examples (D1367, to consider).\n\nThe change: rename the proposition to `Truth` (proof `Trivial`); alternatives `Top` or the symbol `⊤`. Name the data type `Unit`. Hashes change; that is fine (migration cost does not count).\n\nWhat it should do: `Unit` means the one-value data type everywhere in docs and std; the proposition has its own name; a sweep of std/examples/aoc compiles and audits clean. Needs Matt's choice of name.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/std/core/Logic.sw:12 has `type Unit: Prop = | Trivial`. A rename is Matt's call (language) and changes hashes; docs/syntax.md's prelude list still names Unit.\n",
+      "body": "The problem: `Unit` is a proposition (type Unit: Prop = | Trivial, core/Logic.sw:12), which misleads readers from Scala/Kotlin where Unit is the data type with one value. The data unit type has no name, only `()` (Builtin.UnitType, core/Effect.sw:94). `True` is taken by Bool's constructor. About 113 uses in std + examples (D1367, to consider).\n\nThe change: rename the proposition to `Truth` (proof `Trivial`); alternatives `Top` or the symbol `⊤`. Name the data type `Unit`. Hashes change; that is fine (migration cost does not count).\n\nWhat it should do: `Unit` means the one-value data type everywhere in docs and std; the proposition has its own name; a sweep of std/examples/aoc compiles and audits clean. Needs Matt's choice of name.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/std/core/Logic.sw:12 has `type Unit: Prop = | Trivial`. A rename is Matt's call (language) and changes hashes; docs/syntax.md's prelude list still names Unit.\n\nTriage (D3799, 2026-11-29): Decision: name for the proposition (Truth/Top/⊤); changes hashes. Size M. Evidence: crates/elab/src/std/core/Logic.sw:12 `type Unit: Prop = | Trivial`",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -320,11 +337,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit or ticket mentions it; the design question stands (a bare `(n)` argument is still E-DEFAULT-POSITIONAL, crates/driver/tests/elaboration/signature_defaults.rs:140-158).\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit or ticket mentions it; the design question stands (a bare `(n)` argument is still E-DEFAULT-POSITIONAL, crates/driver/tests/elaboration/signature_defaults.rs:140-158).\n\nTriage (D3799, 2026-11-29): Decision: whether named-argument punning (recordings) should exist. Size S. Evidence: probe: `k (a) (a)` with a defaulted parameter is E-DEFAULT-POSITIONAL (run)",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -527,12 +548,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "decision"
+        "decision",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Day 12 needed a lemma connecting Bool != and ==; day 19 tripped on != meaning a proposition in statements but a Bool elsewhere. Changes hashes. Rec: yes.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; D1438 is a Consider with 'Rec: yes' from Oct. Bool-as-proposition (D3486, stages 3-7 merged) has since changed how != reads as a test fact (2739 still lists the unreadable Bool != print), so check whether it still matters before deciding.\n",
+      "body": "Day 12 needed a lemma connecting Bool != and ==; day 19 tripped on != meaning a proposition in statements but a Bool elsewhere. Changes hashes. Rec: yes.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; D1438 is a Consider with 'Rec: yes' from Oct. Bool-as-proposition (D3486, stages 3-7 merged) has since changed how != reads as a test fact (2739 still lists the unreadable Bool != print), so check whether it still matters before deciding.\n\nTriage (D3799, 2026-11-29): Decision: recheck D1438 after Bool-as-proposition (D3486); may be moot. Size S. Evidence: no commit; != is now documented as a proposition in statements (docs/syntax.md:1759)",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -570,12 +594,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "SW-788 allows (let x := e; body) wherever a lambda is a whole expression except after |>, where pipe_chain (crates/syntax/src/parser.rs) calls lambda_ahead/lambda explicitly. 'xs |> let y := 1; List.map (x => x + y)' is E-PARSE 'expected an expression, but found let'. Decide whether it should work; low priority, brackets work.\n\nAudit note (22 Nov): Audit 22 Nov: still true: pipe_chain (crates/syntax/src/parser.rs:4067) handles the stages; no commit touches it. Low priority, brackets work.\n",
+      "body": "SW-788 allows (let x := e; body) wherever a lambda is a whole expression except after |>, where pipe_chain (crates/syntax/src/parser.rs) calls lambda_ahead/lambda explicitly. 'xs |> let y := 1; List.map (x => x + y)' is E-PARSE 'expected an expression, but found let'. Decide whether it should work; low priority, brackets work.\n\nAudit note (22 Nov): Audit 22 Nov: still true: pipe_chain (crates/syntax/src/parser.rs:4067) handles the stages; no commit touches it. Low priority, brackets work.\n\nTriage (D3799, 2026-11-29): Decide whether let may be a |> stage; brackets work. Size S. Evidence: probe: `[1] |> let y := 1; List.length` is E-PARSE 'found let' (run)",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1047,12 +1074,15 @@
       "where": "",
       "labels": [
         "design",
-        "decision"
+        "decision",
+        "kind:feature",
+        "state:needs-decision",
+        "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n",
+      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1879,12 +1909,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "language"
+        "language",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1305: when b used a's proof (SW-226), a ∧ b can't be written; the branch gets nothing. A dependent pair (Σ (h: a), b h) or giving the branch both facts separately would fix it.\n\nAudit note (22 Nov): Audit 22 Nov: no commit or ticket mentions it; a dependent conjunction is still not a form. Not re-run.\n",
+      "body": "From SW-1305: when b used a's proof (SW-226), a ∧ b can't be written; the branch gets nothing. A dependent pair (Σ (h: a), b h) or giving the branch both facts separately would fix it.\n\nAudit note (22 Nov): Audit 22 Nov: no commit or ticket mentions it; a dependent conjunction is still not a form. Not re-run.\n\nTriage (D3799, 2026-11-29): Still a documented limitation; needs a dependent conjunction. Size M. Evidence: docs/syntax.md:2194 states the limit: where b used a's fact the branch doesn't get the conjunction",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1973,12 +2005,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1356 (docs/proposals/ranges.md §13), D2405-D2413 approved by Matt 5 Nov 2026. Runs after the previous ranges step.\n\nAlso covers SW-1556 (duplicate, closed; SW-1598).\n\nAudit note (22 Nov): Audit 22 Nov: still true: no Int.range in crates/elab/src/std; docs/proposals/ranges.md:580 lists it as step 4; ranges steps 1-3 merged (ba89fe0c8, 64af7072a, c69ceaf9e). The body says it also covers SW-1556 (closed).\n",
+      "body": "From SW-1356 (docs/proposals/ranges.md §13), D2405-D2413 approved by Matt 5 Nov 2026. Runs after the previous ranges step.\n\nAlso covers SW-1556 (duplicate, closed; SW-1598).\n\nAudit note (22 Nov): Audit 22 Nov: still true: no Int.range in crates/elab/src/std; docs/proposals/ranges.md:580 lists it as step 4; ranges steps 1-3 merged (ba89fe0c8, 64af7072a, c69ceaf9e). The body says it also covers SW-1556 (closed).\n\nTriage (D3799, 2026-11-29): Step 4 still open. Size M. Evidence: no Int.range in crates/elab/src/std; ranges.md step 4",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1988,12 +2022,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1356 (docs/proposals/ranges.md §13), D2405-D2413 approved by Matt 5 Nov 2026. Runs after the previous ranges step.\n\nAudit note (22 Nov): Audit 22 Nov: still optional and open: depends on 1360; steps 1-3 of ranges merged, no sweep commit.\n",
+      "body": "From SW-1356 (docs/proposals/ranges.md §13), D2405-D2413 approved by Matt 5 Nov 2026. Runs after the previous ranges step.\n\nAudit note (22 Nov): Audit 22 Nov: still optional and open: depends on 1360; steps 1-3 of ranges merged, no sweep commit.\n\nTriage (D3799, 2026-11-29): Optional sweep to range syntax. Size L. Evidence: depends on 1360; no sweep commit",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2018,12 +2054,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions it. Small improvement; not re-run.\n",
+      "body": "From SW-1346, 5 Nov 2026. Small improvement (Matt: 'a fan of doing small improvements').\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions it. Small improvement; not re-run.\n\nTriage (D3799, 2026-11-29): Small test-helper improvement. Size S. Evidence: no commit mentions it",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2048,12 +2086,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1350's Opus review, 5 Nov 2026. Pre-existing on main; results correct, only duplicated work. Likely: building the decision rewrites the inner middle in terms of the outer variable and drops the second binding. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it. Correct results, duplicated work only; not re-run.\n",
+      "body": "From SW-1350's Opus review, 5 Nov 2026. Pre-existing on main; results correct, only duplicated work. Likely: building the decision rewrites the inner middle in terms of the outer variable and drops the second binding. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it. Correct results, duplicated work only; not re-run.\n\nTriage (D3799, 2026-11-29): Duplicated work only, results correct. Size S. Evidence: no commit touches it; repro files in a past scratchpad",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2127,12 +2167,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "diagnostics"
+        "diagnostics",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/check.rs:7549 W-RANGE-IN-BRACKETS still says 'the range inside the brackets' without quoting its text.\n",
+      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/check.rs:7549 W-RANGE-IN-BRACKETS still says 'the range inside the brackets' without quoting its text.\n\nTriage (D3799, 2026-11-29): Message still doesn't quote the range. Size S. Evidence: crates/elab/src/check.rs:7892 W-RANGE-IN-BRACKETS message unchanged",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2142,12 +2184,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:feature",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: no section syntax for ranges in docs/proposals/ranges.md or the parser; 'if wanted'.\n",
+      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: no section syntax for ranges in docs/proposals/ranges.md or the parser; 'if wanted'.\n\nTriage (D3799, 2026-11-29): 'If wanted': decide whether range sections should exist. Size S. Evidence: no range sections in parser or ranges.md",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2207,11 +2252,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; ranges step 3 (c69ceaf9e) did the O(1) Bool test for a range in place only, as described.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; ranges step 3 (c69ceaf9e) did the O(1) Bool test for a range in place only, as described.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: step 3 (c69ceaf9e) covers in-place ranges only",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2757,12 +2805,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "diagnostics"
+        "diagnostics",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): Audit 22 Nov: still true: W-LAMBDA-SHADOW (crates/elab/src/check.rs:9825) only looks at a first parameter that is a function in scope, not a local the body uses. SW-3536 (open) is about it being noisy.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): Audit 22 Nov: still true: W-LAMBDA-SHADOW (crates/elab/src/check.rs:9825) only looks at a first parameter that is a function in scope, not a local the body uses. SW-3536 (open) is about it being noisy.\n\nTriage (D3799, 2026-11-29): Still true; SW-3536 is the noise side. Size M. Evidence: crates/elab/src/check.rs:10184 W-LAMBDA-SHADOW checks only a function in scope",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2866,12 +2916,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; no grep hit for a type-annotation line start in crates/syntax. Not re-run.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; no grep hit for a type-annotation line start in crates/syntax. Not re-run.\n\nTriage (D3799, 2026-11-29): Still not accepted. Size S. Evidence: probe: a line starting `: List Nat` after an expression is E-PARSE 'expected the end of the declaration' (run)",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3434,12 +3486,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "language"
+        "language",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "D2508 (Matt, 6 Nov 2026): Array stays behind an import (import Std (Array)), like Map, Set and Vec; .toArray works without it. 'we may want to revisit this in the future, but require an import for now.'\n\nAudit note (22 Nov): Audit 22 Nov: Keep: Matt's D2508 'revisit in the future'; docs/syntax.md still lists Map, Set, Vec, Array as needing an import.\n",
+      "body": "D2508 (Matt, 6 Nov 2026): Array stays behind an import (import Std (Array)), like Map, Set and Vec; .toArray works without it. 'we may want to revisit this in the future, but require an import for now.'\n\nAudit note (22 Nov): Audit 22 Nov: Keep: Matt's D2508 'revisit in the future'; docs/syntax.md still lists Map, Set, Vec, Array as needing an import.\n\nTriage (D3799, 2026-11-29): Matt's D2508 'revisit'; needs his call. Size S. Evidence: docs/syntax.md:453-455 Array and Map/Set/Vec still need import",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3449,12 +3504,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1632, 6 Nov 2026. Opus (D2506).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-1632 brace syntax merged; the ticket's case (f Meeting { e | … } not refused) not re-run.\n",
+      "body": "From SW-1632, 6 Nov 2026. Opus (D2506).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-1632 brace syntax merged; the ticket's case (f Meeting { e | … } not refused) not re-run.\n\nTriage (D3799, 2026-11-29): Repro on the ticket not yet run. Size S. Evidence: probe was inconclusive (E-AMBIGUOUS on the type/constructor name); not run as titled",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3464,12 +3523,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n",
+      "body": "From the SW-1632 Opus review, 6 Nov 2026; same on main.\n\nAudit note (22 Nov): Audit 22 Nov: still plausible: examples/accept/field-defaults.sw covers named construction; no example covers a positional constructor call with a defaulted field. Not re-run.\n\nTriage (D3799, 2026-11-29): Positional constructor call doesn't fill a default. Size S. Evidence: probe: `type Mk = | Mark (id: Text) (size: Nat := 3)`; `Mark \"m\"` is E-CANNOT-INFER 'missing 1 argument(s)'; `Mark (id := \"m\")` checks (run)",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3479,12 +3542,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "errors"
+        "errors",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-1632, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run. Overlaps SW-3674 (merged: braces after a constructor in a pattern are labelled), which covers the pattern half only.\n",
+      "body": "From SW-1632, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run. Overlaps SW-3674 (merged: braces after a constructor in a pattern are labelled), which covers the pattern half only.\n\nTriage (D3799, 2026-11-29): Brace-syntax notes still missing. Size S. Evidence: probe: `| Some { name, .. }` on Option Nat is E-NOT-A-RECORD with no declaration-style note (run)",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4771,12 +4836,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 1; F1, F8). D2670 [rec: yes]. 90 min.\n\nConfirmed by the Opus review (docs/reviews/code-review-syntax-opus.md, F2, F12, high): also the namespace-line fallback re-lexes the whole file and fails, so the file drops out of its project and its importers fail. D2690 is the same question as D2670.\n\nFrom docs/proposals/parse-recovery.md: this is lane 2 (Opus, 90 min): an error-recording lexer (error token, tab read as a space), absorbs SW-1918's F11; also the language server's declaration regions (lsp/src/lib.rs:1548-1552) and docs.rs lex strictly; update parse_module_recovering's doc (parser.rs:73-82). After SW-1916 and SW-1982. D2784 (unclosed \"\"\" ends at the next column-0 keyword).\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: SW-3185 (0f0126608) made a declaration that doesn't lex an Error root over its raw text, so the file keeps a lossless tree. The error-recording lexer, the namespace-line fallback and the failed import (SW-1986) are still open; recheck against docs/proposals/syntax-error-recovery.md.\n\nBacklog grooming 27 Nov 2026: The headline symptom is fixed: at 6024c0de2 a file with a tab, an unclosed `\"`, `café` or a BOM in one declaration still reports the other declarations (`unknown name` for `def c` is reported with 2 errors / 1 error). Remaining: the error-recording lexer in the tree, the namespace-line fallback, LSP declaration regions (lsp/src/lib.rs) and docs.rs lexing strictly, and parse_module_recovering's doc. Reword the title to these. (SW-3185 did the Error-root part.)\n",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 1; F1, F8). D2670 [rec: yes]. 90 min.\n\nConfirmed by the Opus review (docs/reviews/code-review-syntax-opus.md, F2, F12, high): also the namespace-line fallback re-lexes the whole file and fails, so the file drops out of its project and its importers fail. D2690 is the same question as D2670.\n\nFrom docs/proposals/parse-recovery.md: this is lane 2 (Opus, 90 min): an error-recording lexer (error token, tab read as a space), absorbs SW-1918's F11; also the language server's declaration regions (lsp/src/lib.rs:1548-1552) and docs.rs lex strictly; update parse_module_recovering's doc (parser.rs:73-82). After SW-1916 and SW-1982. D2784 (unclosed \"\"\" ends at the next column-0 keyword).\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: partly done: SW-3185 (0f0126608) made a declaration that doesn't lex an Error root over its raw text, so the file keeps a lossless tree. The error-recording lexer, the namespace-line fallback and the failed import (SW-1986) are still open; recheck against docs/proposals/syntax-error-recovery.md.\n\nBacklog grooming 27 Nov 2026: The headline symptom is fixed: at 6024c0de2 a file with a tab, an unclosed `\"`, `café` or a BOM in one declaration still reports the other declarations (`unknown name` for `def c` is reported with 2 errors / 1 error). Remaining: the error-recording lexer in the tree, the namespace-line fallback, LSP declaration regions (lsp/src/lib.rs) and docs.rs lexing strictly, and parse_module_recovering's doc. Reword the title to these. (SW-3185 did the Error-root part.)\n\nTriage (D3799, 2026-11-29): Retitle to the remaining lexer-recovery parts. Size M. Evidence: symptom fixed at 6024c0de2 (other declarations still reported); remaining: error-recording lexer in tree, namespace-line fallback, LSP regions, docs.rs, parse_module_recovering doc",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4786,12 +4853,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 2; F2). 45 min.\n\nWidened by the Opus review (docs/reviews/code-review-syntax-opus.md, F3, F4, F14): also long comparison chains and exists with many typed parameters recurse after parsing; drop test per boxed variant.\n\nFrom docs/proposals/deep-input.md (stage 3): also build comparison chains in a loop and make Expr's child list exhaustive.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/syntax/src/ast.rs:618 has an iterative Drop for Expr only; no Drop for Pattern.\n",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 2; F2). 45 min.\n\nWidened by the Opus review (docs/reviews/code-review-syntax-opus.md, F3, F4, F14): also long comparison chains and exists with many typed parameters recurse after parsing; drop test per boxed variant.\n\nFrom docs/proposals/deep-input.md (stage 3): also build comparison chains in a loop and make Expr's child list exhaustive.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/syntax/src/ast.rs:618 has an iterative Drop for Expr only; no Drop for Pattern.\n\nTriage (D3799, 2026-11-29): Parse guard works; the iterative Drop for Pattern is unproven. Size M. Evidence: probe: 100,000 nested tuple pattern gives E-RESOURCE 'nested too deeply' (no crash) (run); ast.rs:674 Drop for Expr only",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4801,12 +4872,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 3; F3, F7). 60 min. Findings go to tickets.\n\nThe Opus review adds (F7): half the cases are token soup that almost always contains a tab, so never reach the parser; check span invariants; run each case on a thread; it should find SW-1916's panic before that lands.\n\nFrom docs/proposals/deep-input.md: the deep generators move to SW-1965.\n\nFrom SW-1916: the fuzz generator makes no \"\"\" texts, so it couldn't have found SW-1916's panic; add them.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches the parser fuzz test's generators; SW-3278 and SW-3285 (merged) fixed fuzz-found bugs without widening it as listed. Not re-run.\n\nTriage (D3799, 2026-11-29): Still open. Size M. Evidence: no commit widens the parser fuzz generators",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4816,12 +4889,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 4; F4, F5). 60 min.\n\nThe Opus review agrees (F9, F10): per-token depth table, push and reverse, own-span comparison.\n\nAudit note (22 Nov): Audit 22 Nov: still true: continues_bracket and bracket_depth are still in crates/syntax/src/parser.rs:639-709; equivalence::shape is still used by fmt (crates/fmt/src/same_program.rs:40), see 3225.\n",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 4; F4, F5). 60 min.\n\nThe Opus review agrees (F9, F10): per-token depth table, push and reverse, own-span comparison.\n\nAudit note (22 Nov): Audit 22 Nov: still true: continues_bracket and bracket_depth are still in crates/syntax/src/parser.rs:639-709; equivalence::shape is still used by fmt (crates/fmt/src/same_program.rs:40), see 3225.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: continues_bracket/bracket_depth still in crates/syntax/src/parser.rs; shape in fmt same_program.rs:40",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4851,12 +4926,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 6; F11). 90 min. Also the 1 Nov review's open item.\n\nThe Opus review: DeepSeek can do steps 1-2 (tests, patterns) mechanically, after the recursion and quadratic lanes.\n\nAudit note (22 Nov): Audit 22 Nov: SW-3316 T3 (commit f5f328c97) moved entry points and failed-name scanning out (crates/syntax/src/parser/entry.rs, failed_names.rs) and the tests to parser/tests.rs; parser.rs is 5,259 lines. Remaining: cursor/layout, expression, pattern, block modules. Earlier title, kept for its detail: [Sonnet] Split parser.rs (8,876 lines, 3,620 tests): cursor/layout, expression, pattern, block modules; tests to crates/syntax/tests/; schedule alone\n\nBacklog grooming 27 Nov 2026: parser.rs is 5,259 lines (unchanged); fine. Leave. (listed only so nobody counts it stale)\n",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 6; F11). 90 min. Also the 1 Nov review's open item.\n\nThe Opus review: DeepSeek can do steps 1-2 (tests, patterns) mechanically, after the recursion and quadratic lanes.\n\nAudit note (22 Nov): Audit 22 Nov: SW-3316 T3 (commit f5f328c97) moved entry points and failed-name scanning out (crates/syntax/src/parser/entry.rs, failed_names.rs) and the tests to parser/tests.rs; parser.rs is 5,259 lines. Remaining: cursor/layout, expression, pattern, block modules. Earlier title, kept for its detail: [Sonnet] Split parser.rs (8,876 lines, 3,620 tests): cursor/layout, expression, pattern, block modules; tests to crates/syntax/tests/; schedule alone\n\nBacklog grooming 27 Nov 2026: parser.rs is 5,259 lines (unchanged); fine. Leave. (listed only so nobody counts it stale)\n\nTriage (D3799, 2026-11-29): Kept live; a schedule-alone split. Size L. Evidence: parser.rs still 5,259 lines; groomed 27 Nov: leave",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4881,12 +4958,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 9; F13). 30 min. With the node-id work (SW-1803).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; the node-id work (SW-1803) is not on the board as done. Not re-run.\n",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 9; F13). 30 min. With the node-id work (SW-1803).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; the node-id work (SW-1803) is not on the board as done. Not re-run.\n\nTriage (D3799, 2026-11-29): Waits on node-id work. Size M. Evidence: no commit; SW-1803 not done",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6053,12 +6132,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From docs/proposals/parse-recovery.md. After SW-1983. 60 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nParked (Matt, 15 Nov 2026: \"The error robustness work is a less high priority track for me right now\"): later.\n\nBaseline for when error robustness resumes (Overmind job 2a, 15 Nov, 57 of 515 examples/accept files in random order, 2,508 one-line breaks, build 29a45c479): 4.7% of breaks give false errors (R1 3.9%, R6 4.3%, whole-declaration 5.2%). Top codes: E-UNKNOWN-NAME 68, E-INSTANCE-NONE 24, E-ABILITY 13, E-TYPE-MISMATCH 7, E-CANNOT-INFER 4. Worst files: pattern-guard-equations.sw, interfaces-heads.sw, abilities.sw. Data on Overmind: chain/job2a/*.json. The earlier 11-16% came from two ability-heavy files.\n\nAudit note (22 Nov): Audit 22 Nov: S1 (SW-1983, 07a74fc21) merged; S2 is open and Matt parked the error robustness track (15 Nov). Keep.\n",
+      "body": "From docs/proposals/parse-recovery.md. After SW-1983. 60 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nParked (Matt, 15 Nov 2026: \"The error robustness work is a less high priority track for me right now\"): later.\n\nBaseline for when error robustness resumes (Overmind job 2a, 15 Nov, 57 of 515 examples/accept files in random order, 2,508 one-line breaks, build 29a45c479): 4.7% of breaks give false errors (R1 3.9%, R6 4.3%, whole-declaration 5.2%). Top codes: E-UNKNOWN-NAME 68, E-INSTANCE-NONE 24, E-ABILITY 13, E-TYPE-MISMATCH 7, E-CANNOT-INFER 4. Worst files: pattern-guard-equations.sw, interfaces-heads.sw, abilities.sw. Data on Overmind: chain/job2a/*.json. The earlier 11-16% came from two ability-heavy files.\n\nAudit note (22 Nov): Audit 22 Nov: S1 (SW-1983, 07a74fc21) merged; S2 is open and Matt parked the error robustness track (15 Nov). Keep.\n\nTriage (D3799, 2026-11-29): Parked track, still wanted. Size L. Evidence: S1 merged (07a74fc21); S2 open; Matt parked error robustness 15 Nov",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6068,12 +6149,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:test",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From docs/proposals/parse-recovery.md. After SW-1984. 60 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nParked (Matt, 15 Nov 2026: \"The error robustness work is a less high priority track for me right now\"): later.\n\nAudit note (22 Nov): Audit 22 Nov: depends on 1984; parked with it (Matt, 15 Nov).\n",
+      "body": "From docs/proposals/parse-recovery.md. After SW-1984. 60 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nParked (Matt, 15 Nov 2026: \"The error robustness work is a less high priority track for me right now\"): later.\n\nAudit note (22 Nov): Audit 22 Nov: depends on 1984; parked with it (Matt, 15 Nov).\n\nTriage (D3799, 2026-11-29): Waits on S2. Size M. Evidence: depends on SW-1984",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6083,12 +6167,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From docs/proposals/parse-recovery.md. Lane 6, optional, after SW-1873. 45 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: optional lane 6 after 1873; the same failed-import work as 1873's second half, so schedule together.\n\nBacklog grooming 27 Nov 2026: A bad `import Std (` followed by a good declaration now reports only the import error and still checks the rest (t5 repro), so the user-visible half is done; what is left is whether the tree records the failed import. Narrow or close after checking parse_tree.\n",
+      "body": "From docs/proposals/parse-recovery.md. Lane 6, optional, after SW-1873. 45 min.\n\nD2670, D2691, D2780-D2785: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: optional lane 6 after 1873; the same failed-import work as 1873's second half, so schedule together.\n\nBacklog grooming 27 Nov 2026: A bad `import Std (` followed by a good declaration now reports only the import error and still checks the rest (t5 repro), so the user-visible half is done; what is left is whether the tree records the failed import. Narrow or close after checking parse_tree.\n\nTriage (D3799, 2026-11-29): Narrow to recording the failed import in the tree, or fold into SW-1873. Size S. Evidence: groomed 27 Nov: bad import no longer hides the rest; tree recording of failed import unchecked",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7207,12 +7293,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From docs/reviews/SW-2080-merges-7-nov.md. D2970 [rec: yes]. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/syntax/src/lexer.rs:1514 already refuses text-direction characters in code, but nothing warns about them inside comments and text literals.\n",
+      "body": "From docs/reviews/SW-2080-merges-7-nov.md. D2970 [rec: yes]. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open: crates/syntax/src/lexer.rs:1514 already refuses text-direction characters in code, but nothing warns about them inside comments and text literals.\n\nTriage (D3799, 2026-11-29): Comments and text literals still not covered. Size S. Evidence: crates/syntax/src/lexer.rs:1561 refuses text-direction characters in code only",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9535,11 +9623,15 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2455's ports. Check whether .. patterns are planned (docs/syntax.md); file a design question if not. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: no doc mention of a `Node Red ..` rest-of-fields pattern found; the ticket's own first step (check whether .. patterns are planned, file a design question if not) has not been done. SW-1663 covers the brace form `{ name, .. }`.\n",
+      "body": "From SW-2455's ports. Check whether .. patterns are planned (docs/syntax.md); file a design question if not. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: no doc mention of a `Node Red ..` rest-of-fields pattern found; the ticket's own first step (check whether .. patterns are planned, file a design question if not) has not been done. SW-1663 covers the brace form `{ name, .. }`.\n\nTriage (D3799, 2026-11-29): Decision: should positional rest-of-fields patterns exist? Size M. Evidence: probe: `| Node 1 ..` is E-PARSE 'expected a pattern, found ..' (run)",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10591,11 +10683,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-2761 (f1216be8c) removed some Bool-form machinery since, so recheck before work.\n",
+      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-2761 (f1216be8c) removed some Bool-form machinery since, so recheck before work.\n\nTriage (D3799, 2026-11-29): ASCII vs Unicode inconsistency in the goal printer. Size S. Evidence: probe: h: (a <= b) = False prints `(a <= b) = False` while h: (a <= b) = True prints `a ≤ b` (run)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10604,11 +10701,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run (SW-2761 changed decision terms since).\n",
+      "body": "From SW-2692 (10 Nov 2026), docs/proposals/bool-and-prop.md.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run (SW-2761 changed decision terms since).\n\nTriage (D3799, 2026-11-29): No case showing internal terms found. Size S. Evidence: probe: byComputing failures on <= show `a ≤ b`, no internal term (run)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10672,11 +10774,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2690 (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; sweep note from SW-2690.\n",
+      "body": "From SW-2690 (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; sweep note from SW-2690.\n\nTriage (D3799, 2026-11-29): Sweep note from SW-2690. Size S. Evidence: no commit",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10819,14 +10924,16 @@
     {
       "id": 2717,
       "title": "match h with | () (no right side) for an impossible inductive-family hypothesis is a parse error",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\n\nAudit note (22 Nov): Audit 22 Nov: still true as of docs/reviews/SW-2707-software-foundations-port.md:375 (`match h with | ()` is E-PARSE); no commit touches it.\n",
+      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\n\nAudit note (22 Nov): Audit 22 Nov: still true as of docs/reviews/SW-2707-software-foundations-port.md:375 (`match h with | ()` is E-PARSE); no commit touches it.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (285892064 (SW-2984)): Impossible-case patterns now parse and close the hypothesis. Evidence: probe: `theorem t2 (h: Ev 1): False := match h with | ()` checks, also with | () on its own line (run); examples/accept/absurd-match-arms.sw",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10835,11 +10942,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\nMatt, 11 Nov 2026: not wanted at this stage (parked).\n\nAudit note (22 Nov): Audit 22 Nov: Matt, 11 Nov 2026: not wanted at this stage (parked); the ticket already says so. Keep as an idea.\n",
+      "body": "From SW-2707 (Software Foundations port, 10 Nov 2026); docs/reviews/SW-2707-software-foundations-port.md §11.\nMatt, 11 Nov 2026: not wanted at this stage (parked).\n\nAudit note (22 Nov): Audit 22 Nov: Matt, 11 Nov 2026: not wanted at this stage (parked); the ticket already says so. Keep as an idea.\n\nTriage (D3799, 2026-11-29): Parked idea. Size M. Evidence: Matt 11 Nov: not wanted at this stage",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10878,11 +10988,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2735 (10 Nov 2026). After SW-2734.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; stage 6 sweeps merged since, but this note (rewrite h with a ∧ on Bools) is a message, not re-run.\n",
+      "body": "From SW-2735 (10 Nov 2026). After SW-2734.\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; stage 6 sweeps merged since, but this note (rewrite h with a ∧ on Bools) is a message, not re-run.\n\nTriage (D3799, 2026-11-29): Note still missing. Size S. Evidence: probe: `rewrite h` with h: a ∧ b is E-REWRITE-RULE 'isn't an equation' with no hint to h.left (run)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10904,24 +11017,29 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2734 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: examples/accept/bool-compare-is-leq.sw exists; no commit names SW-2738; not re-run.\n",
+      "body": "From SW-2734 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: examples/accept/bool-compare-is-leq.sw exists; no commit names SW-2738; not re-run.\n\nTriage (D3799, 2026-11-29): Unverified; may have changed with SW-2761. Size M. Evidence: examples/accept/bool-compare-is-leq.sw exists; not re-run",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
       "id": 2739,
       "title": "Bool != prints as (x.decEq y).not.toBool: print it readably",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2734 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: no example or snapshot shows `(x.decEq y).not.toBool`; the printer may have changed since SW-2761 (f1216be8c). Recheck before work, close if it prints readably.\n",
+      "body": "From SW-2734 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: no example or snapshot shows `(x.decEq y).not.toBool`; the printer may have changed since SW-2761 (f1216be8c). Recheck before work, close if it prints readably.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (f1216be8c (SW-2761)): Readable now; the Bool-form machinery was removed. Evidence: probes: Bool != prints `(x != y) = True` / `x ≠ y`; no `.decEq … .toBool` form in goals or notes (run)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10930,11 +11048,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2734 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: stage 6 sweeps merged since (SW-3060, SW-3079, SW-3092, SW-3102); recheck whether guide 10-proofs prose still writes h: (a ∧ b) = True.\n",
+      "body": "From SW-2734 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: stage 6 sweeps merged since (SW-3060, SW-3079, SW-3092, SW-3102); recheck whether guide 10-proofs prose still writes h: (a ∧ b) = True.\n\nTriage (D3799, 2026-11-29): Guide prose unchanged; std facts not rechecked. Size S. Evidence: docs/guide/10-proofs.md:373 still writes `(a ∧ b) = True`",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10943,11 +11064,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2733 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; stage 6 sweeps changed the same sites since; not re-run.\n",
+      "body": "From SW-2733 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; stage 6 sweeps changed the same sites since; not re-run.\n\nTriage (D3799, 2026-11-29): Naming in swept proofs. Size S. Evidence: no commit",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10956,11 +11080,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-2733 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: Decidable.toBool is still used by name (crates/elab has 12 mentions, 16 std/aoc/games files on 22 Nov); stage 2/4 not done.\n",
+      "body": "From SW-2733 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: Decidable.toBool is still used by name (crates/elab has 12 mentions, 16 std/aoc/games files on 22 Nov); stage 2/4 not done.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: Decidable.toBool still used in 11 sw files and read by name in 5 crates/elab files",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10969,11 +11096,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run (SW-2761 changed decision terms).\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run (SW-2761 changed decision terms).\n\nTriage (D3799, 2026-11-29): Goal printer item. Size S. Evidence: no commit; not re-run",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11404,11 +11534,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-4136 (goal NS…) is the nearest later change.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; SW-4136 (goal NS…) is the nearest later change.\n\nTriage (D3799, 2026-11-29): Check what index does with goals under open-goals warn. Size S. Evidence: no commit; SW-4136 nearest",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11430,11 +11565,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Keep: a question for Matt (D3503, 11 Nov), parked.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Keep: a question for Matt (D3503, 11 Nov), parked.\n\nTriage (D3799, 2026-11-29): Decision: should importing a type stop bringing its constructors? Size M. Evidence: D3503 Matt's question, parked",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11500,11 +11639,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: docs/proposals/using-unfinished-proofs.md §8 lists the stages; no commit for stage 4. Open.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: docs/proposals/using-unfinished-proofs.md §8 lists the stages; no commit for stage 4. Open.\n\nTriage (D3799, 2026-11-29): Editor marks stage open. Size M. Evidence: using-unfinished-proofs.md §8 stage 4; no commit",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11513,11 +11655,15 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: stage 5 per the same note; no commit. Open, after 2807.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: stage 5 per the same note; no commit. Open, after 2807.\n\nTriage (D3799, 2026-11-29): Waits on SW-2807. Size M. Evidence: stage 5; after stage 4 (SW-2807)",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11526,11 +11672,15 @@
       "status": "backlog",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-2809",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "state:needs-decision",
+        "impact:medium"
+      ],
       "epic": "syntax-language",
-      "body": "\nFable review F1 (high): under a false goal, an erased proof-typed assumption can give a mistyped value (h: Nat = Bool := ?; h ▸ 0 runs as 0 at Bool) or reach panic! 'impossible branch' (value.rs:2312, pick False ?). Check rt, native and JS on both, turn the panic into a diagnostic naming the goal, and bring the result to Matt before shipping (D3507). F7: rt lower.rs:130, js lib.rs:1001, js run.rs:152 say 'hasn't been checked successfully' for a data-typed assumption: name the open goal. (docs/reviews/SW-2804-assumptions-review.md)\nParked (Matt, 11 Nov 2026): D3516 (what a run does at a cast or Array.getLt bound whose proof relies on a goal; rec: run-time bound check, stop at casts, JS load-time fix, warning names unchecked goals, mark passes relying on goals) goes on the backlog undecided. Work stays on lane/SW-2809 (ab1b7dcb8, 7eb0b39e9); Opus review docs/reviews/SW-2809-running-with-goals-review.md.\n\nD3683 (Matt, 18 Nov 2026): worktree removed to free 1.6 GB of build output; the branch is kept. To pick this up again (after D3516 is decided): (1) branch lane/SW-2809, local and pushed to origin, tip 7eb0b39e9 (work commit ab1b7dcb8, about 760 lines in 27 files: runtimes, JS, web, docs); (2) Opus review docs/reviews/SW-2809-running-with-goals-review.md; (3) Fable review of the design docs/reviews/SW-2804-assumptions-review.md (F1: a false goal behind an erased proof can give a mistyped value or the 'impossible branch' panic at value.rs:2312; F7: messages at rt lower.rs:130, js lib.rs:1001, js run.rs:152 should name the open goal); (4) design docs/proposals/using-unfinished-proofs.md, decisions D3504-D3507, open D3516 (what a run does at a cast or Array.getLt bound relying on a goal). Restart with 'git worktree add .claude/worktrees/SW-2809 lane/SW-2809' (or worktree:new, then merge the branch), merge main first: it is a week behind.\n\nAudit note (22 Nov): Audit 22 Nov: Matt (D3683, 15 Nov): the worktree was removed for disk, the branch and Opus review (docs/reviews, ef8b26be4) are kept with a resume note; SW-2861 and SW-2862 are the review's follow-ups. Earlier title, kept for its detail: Running with open goals (D3507): run/build/test run programs with open goals, warning line, value-? reached at run time stops naming the goal; test under warn runs tests instead of skipping (replaces SW-2793's skip); check what the runtime does with a false proof the program uses (bound, termination, cast) and report to Matt before shipping if it isn't a clear error (docs/proposals/using-unfinished-proofs.md; D3504-D3507)\n\nSW-5017 (D3777) merged the runtime part for data ?s. What's left on lane/SW-2809 is the proof-gap side, gated by D3516 (SW-5024).",
+      "body": "\nFable review F1 (high): under a false goal, an erased proof-typed assumption can give a mistyped value (h: Nat = Bool := ?; h ▸ 0 runs as 0 at Bool) or reach panic! 'impossible branch' (value.rs:2312, pick False ?). Check rt, native and JS on both, turn the panic into a diagnostic naming the goal, and bring the result to Matt before shipping (D3507). F7: rt lower.rs:130, js lib.rs:1001, js run.rs:152 say 'hasn't been checked successfully' for a data-typed assumption: name the open goal. (docs/reviews/SW-2804-assumptions-review.md)\nParked (Matt, 11 Nov 2026): D3516 (what a run does at a cast or Array.getLt bound whose proof relies on a goal; rec: run-time bound check, stop at casts, JS load-time fix, warning names unchecked goals, mark passes relying on goals) goes on the backlog undecided. Work stays on lane/SW-2809 (ab1b7dcb8, 7eb0b39e9); Opus review docs/reviews/SW-2809-running-with-goals-review.md.\n\nD3683 (Matt, 18 Nov 2026): worktree removed to free 1.6 GB of build output; the branch is kept. To pick this up again (after D3516 is decided): (1) branch lane/SW-2809, local and pushed to origin, tip 7eb0b39e9 (work commit ab1b7dcb8, about 760 lines in 27 files: runtimes, JS, web, docs); (2) Opus review docs/reviews/SW-2809-running-with-goals-review.md; (3) Fable review of the design docs/reviews/SW-2804-assumptions-review.md (F1: a false goal behind an erased proof can give a mistyped value or the 'impossible branch' panic at value.rs:2312; F7: messages at rt lower.rs:130, js lib.rs:1001, js run.rs:152 should name the open goal); (4) design docs/proposals/using-unfinished-proofs.md, decisions D3504-D3507, open D3516 (what a run does at a cast or Array.getLt bound relying on a goal). Restart with 'git worktree add .claude/worktrees/SW-2809 lane/SW-2809' (or worktree:new, then merge the branch), merge main first: it is a week behind.\n\nAudit note (22 Nov): Audit 22 Nov: Matt (D3683, 15 Nov): the worktree was removed for disk, the branch and Opus review (docs/reviews, ef8b26be4) are kept with a resume note; SW-2861 and SW-2862 are the review's follow-ups. Earlier title, kept for its detail: Running with open goals (D3507): run/build/test run programs with open goals, warning line, value-? reached at run time stops naming the goal; test under warn runs tests instead of skipping (replaces SW-2793's skip); check what the runtime does with a false proof the program uses (bound, termination, cast) and report to Matt before shipping if it isn't a clear error (docs/proposals/using-unfinished-proofs.md; D3504-D3507)\n\nSW-5017 (D3777) merged the runtime part for data ?s. What's left on lane/SW-2809 is the proof-gap side, gated by D3516 (SW-5024).\n\nTriage (D3799, 2026-11-29): Part done: retitle to the proof-gap half; decision D3516. Size M. Evidence: SW-5017 (829d0a8f4) merged the data-? half; branch lane/SW-2809 holds the proof-gap half, gated by D3516 (see SW-5024)",
       "created": "2026-11-11",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12742,11 +12892,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Reader accepts a proof of P for a test fact. Size M. Evidence: no commit",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12755,11 +12908,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Std function to name an auto-found decision. Size M. Evidence: no Decidable.find in std",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12836,11 +12992,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Reader item; no commit. Size M. Evidence: not re-run",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12849,11 +13008,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Pattern/constructor form for a not-fact. Size S. Evidence: Bool.notOfFalse still in std",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12862,11 +13024,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Gluing-off reading. Size M. Evidence: AoC site not run",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12907,11 +13074,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Decide keep-or-fix with SW-3070. Size S. Evidence: not run with STITCHWORT_GLUE=0",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12975,11 +13147,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Some == facts read wrongly. Size M. Evidence: sites in 2020 D07, 2021 D12, D03/D05/D19 not run",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12988,11 +13165,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Reader unfolds one level too far. Size M. Evidence: 2020 D21 Part1 not run",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13001,11 +13183,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): let Both reports ?_ ∧ ?_ metas. Size S. Evidence: 2021 D11 Around not run",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13045,11 +13232,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Reading keyed on < itself. Size M. Evidence: no commit",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13058,11 +13248,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Reading for (f x).not and .any over a cons-unfolded list. Size M. Evidence: no commit",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13100,11 +13293,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Wrong equation with STITCHWORT_GLUE=0. Size S. Evidence: guard examples/accept/readings-witness-bound.sw passes glued only; not run",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13168,11 +13366,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] Reader boundary: ([x, ..xs] == []) = False reads as False ≠ True while [1] == [2] reads as [1] = [2]: the computes-to-a-constructor check (reading.rs ~918) only sees a literal constructor one step in; make it consistent; and E-NO-READING should print the test as written, not the unfolded decision; and remove the new step's repeated unfold (SW-3093 review N1, N7, N5)\n",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] Reader boundary: ([x, ..xs] == []) = False reads as False ≠ True while [1] == [2] reads as [1] = [2]: the computes-to-a-constructor check (reading.rs ~918) only sees a literal constructor one step in; make it consistent; and E-NO-READING should print the test as written, not the unfolded decision; and remove the new step's repeated unfold (SW-3093 review N1, N7, N5)\n\nTriage (D3799, 2026-11-29): Reader boundary and message. Size S. Evidence: no commit",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13238,11 +13439,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] Reader edge cases from SW-3102: tuple (a, b) == (c, d) reads as the componentwise ∧, not the pair equation (Graph/Search.sw 611, 614, 877, 880); list == inside List/Lemmas.sw gives the unfolded decEq shape; .read on h: leq d n = b with b generalised then matched False fails 'True ≠ True' (Nat/Arith.sw:151); c.read on Nat.equal (Succ m) … fails in Float/Theory.sw:230 though it works at Float.sw:217\n",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] Reader edge cases from SW-3102: tuple (a, b) == (c, d) reads as the componentwise ∧, not the pair equation (Graph/Search.sw 611, 614, 877, 880); list == inside List/Lemmas.sw gives the unfolded decEq shape; .read on h: leq d n = b with b generalised then matched False fails 'True ≠ True' (Nat/Arith.sw:151); c.read on Nat.equal (Succ m) … fails in Float/Theory.sw:230 though it works at Float.sw:217\n\nTriage (D3799, 2026-11-29): Reader edge cases from SW-3102. Size M. Evidence: no commit",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13353,11 +13557,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: its last item (accept examples with unexpected warnings pass silently) is also ticket 3039. Earlier title, kept for its detail: [Sonnet] SW-2658 follow-ups: run the trial check before offering 'Move ∀ variables before the colon' (route through the checker thread like RenameJob); W-THEOREM-FORALL also for std (library files load without the driver's text, so only W-ARROW-FORALL is enforced there); the arrow fix should merge a chain into one ∀ group; accept examples with unexpected warnings pass silently (make them fail unless expected)\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: its last item (accept examples with unexpected warnings pass silently) is also ticket 3039. Earlier title, kept for its detail: [Sonnet] SW-2658 follow-ups: run the trial check before offering 'Move ∀ variables before the colon' (route through the checker thread like RenameJob); W-THEOREM-FORALL also for std (library files load without the driver's text, so only W-ARROW-FORALL is enforced there); the arrow fix should merge a chain into one ∀ group; accept examples with unexpected warnings pass silently (make them fail unless expected)\n\nTriage (D3799, 2026-11-29): Follow-ups to SW-2658. Size M. Evidence: no commit",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13477,11 +13684,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Waits on S2; parked track. Size L. Evidence: S2 (SW-1984) open",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13490,11 +13701,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Waits on S3; parked track. Size L. Evidence: after S3",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13516,11 +13731,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: still true: crates/fmt/src/same_program.rs:40 compares with equivalence::shape (a {:#?} dump). Same cost as SW-3147 (performance epic) and SW-3612; the three could be one lane.\n\nBacklog grooming 27 Nov 2026: SW-3612 closed as a duplicate of this card: Of 3225 (same `same_program.rs`/`equivalence::shape` debug-dump comparison; audit says one lane). Keep 3225.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: still true: crates/fmt/src/same_program.rs:40 compares with equivalence::shape (a {:#?} dump). Same cost as SW-3147 (performance epic) and SW-3612; the three could be one lane.\n\nBacklog grooming 27 Nov 2026: SW-3612 closed as a duplicate of this card: Of 3225 (same `same_program.rs`/`equivalence::shape` debug-dump comparison; audit says one lane). Keep 3225.\n\nTriage (D3799, 2026-11-29): Still true. Size M. Evidence: crates/fmt/src/same_program.rs:40 still compares equivalence::shape; SW-3612 closed as its duplicate",
       "created": "2026-11-14",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13643,11 +13861,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Stack per nesting level. Size S. Evidence: no commit; sizes not re-measured",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13656,11 +13877,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nBacklog grooming 27 Nov 2026: Line reference stale: the function is now in crates/syntax/src/parser/failed_names.rs:14; the padding is still there (line 30, `\" \".repeat(range.start)`).\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: Line reference stale: the function is now in crates/syntax/src/parser/failed_names.rs:14; the padding is still there (line 30, `\" \".repeat(range.start)`).\n\nTriage (D3799, 2026-11-29): Padding copy still there. Size S. Evidence: crates/syntax/src/parser/failed_names.rs:30 `\" \".repeat(range.start)` still there",
       "created": "2026-11-14",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13771,11 +13995,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Design multi-argument ability operations; message meanwhile. Size M. Evidence: not re-run",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13969,11 +14196,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Custom patterns; paper. Size L. Evidence: someday idea",
       "created": "2026-11-14",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14202,11 +14432,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Opus paper] Operators on more types than numbers (e.g. path / \"x\"): design note. Backlog per D3607 (Matt, 15 Nov 2026: \"It would be cool to support operators on different types of numbers, but that's a change for the backlog.\")\n",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Opus paper] Operators on more types than numbers (e.g. path / \"x\"): design note. Backlog per D3607 (Matt, 15 Nov 2026: \"It would be cool to support operators on different types of numbers, but that's a change for the backlog.\")\n\nTriage (D3799, 2026-11-29): Design note on operators on more types. Size L. Evidence: D3607 backlog",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14417,11 +14650,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"",
+      "body": "D3614 (Matt, 15 Nov 2026): \"yes, to combine is only pure library code. And then let's just put on the backlog the idea that we could do a more general mechanism. Maybe it's macros\"\n\nTriage (D3799, 2026-11-29): Library-level derivation mechanism. Size L. Evidence: D3614 backlog",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14446,11 +14682,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): No any-one-character text pattern. Size M. Evidence: probe: `| [c] ++ rest` on Text is E-TEXT-PATTERN (run)",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14498,11 +14737,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Idea, later. Size M. Evidence: only mention is f50ed902c (filing); D3615 says revisit later",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15031,11 +15273,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Waits on L5. Size S. Evidence: depends on SW-3498 (L5, still backlog)",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15140,11 +15386,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Trial of record propositions in tools/fmt. Size M. Evidence: no commit; L1-L4 done (SW-3516..3519)",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15153,11 +15402,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Idea, later. Size M. Evidence: D3632: not now",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15208,11 +15460,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): W-LAMBDA-SHADOW noise in proofs. Size S. Evidence: no commit",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15346,11 +15601,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Design first. Size M. Evidence: no split-h action in crates/lsp/src",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15375,11 +15633,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] fmt layout: a lambda whose parameter is a tuple pattern, as the last argument of a long line, splits the pattern across lines: 'List.sumByCongMem … (((key,\\n      value)) member =>' (Map.sw:914) and 'input.lines.withIndex.map (((index,\\n  line)) =>' (Parse/Chars.sw:314). Better: break before the lambda (or keep a short name-only tuple pattern whole); also the doubled brackets around a tuple parameter look redundant. Since SW-3518's fill rule\n",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] fmt layout: a lambda whose parameter is a tuple pattern, as the last argument of a long line, splits the pattern across lines: 'List.sumByCongMem … (((key,\\n      value)) member =>' (Map.sw:914) and 'input.lines.withIndex.map (((index,\\n  line)) =>' (Parse/Chars.sw:314). Better: break before the lambda (or keep a short name-only tuple pattern whole); also the doubled brackets around a tuple parameter look redundant. Since SW-3518's fill rule\n\nTriage (D3799, 2026-11-29): Layout of tuple-pattern lambdas; not re-run. Size S. Evidence: only mention is 35bcc429a (filing)",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15420,11 +15681,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Succ n = 0 not closed by an absurd pattern. Size S. Evidence: probe: `theorem t1 (n: Nat) (h: Succ n = 0): False := match h with | ()` is E-NOT-EMPTY (run)",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15433,11 +15699,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Parked rename. Size M. Evidence: D3653: later",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15554,11 +15823,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: its queue condition is met (SW-3589 merged). Per D3658, recheck the value over calc / typed let before starting. Earlier title, kept for its detail: [Opus] Syntax: checked 'show P from t' (and 'show P' as a block line): checks P is the goal up to computation, changes nothing else; sugar over ascription, no kernel change; guide, syntax.md, proving guide. D3658 (Matt, 16 Nov 2026): 'sounds like a worthwhile thing to consider ... I don't know if I want to put it off for a week, but maybe we can queue it after some other work and see if it still holds up' — so: queued after SW-3589 (state, don't chain) merges; before starting, recheck that it still adds something beyond calc/typed let and bring a one-line confirm if not. docs/research/readable-proofs.md R8\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: its queue condition is met (SW-3589 merged). Per D3658, recheck the value over calc / typed let before starting. Earlier title, kept for its detail: [Opus] Syntax: checked 'show P from t' (and 'show P' as a block line): checks P is the goal up to computation, changes nothing else; sugar over ascription, no kernel change; guide, syntax.md, proving guide. D3658 (Matt, 16 Nov 2026): 'sounds like a worthwhile thing to consider ... I don't know if I want to put it off for a week, but maybe we can queue it after some other work and see if it still holds up' — so: queued after SW-3589 (state, don't chain) merges; before starting, recheck that it still adds something beyond calc/typed let and bring a one-line confirm if not. docs/research/readable-proofs.md R8\n\nTriage (D3799, 2026-11-29): D3658: recheck value over calc/typed let first. Size M. Evidence: no `show P from t` in docs/syntax.md; SW-3589 merged",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15567,11 +15839,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Rename still open. Size M. Evidence: crates/elab/src/omega.rs, ring.rs exist; no E-BY-COMPUTING in crates/elab/src; 23 example files match omega-/ring-/-rfl",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15650,11 +15925,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Parked. Size M. Evidence: D3659: not now",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15840,11 +16118,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Code read; failing test not yet written. Size S. Evidence: crates/fmt/src/check.rs:28 same_text accepts any two tokens that both contain a newline (read, not run)",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16158,11 +16441,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Rule must be decided; repro on ticket. Size S. Evidence: not run",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16673,11 +16961,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [DeepSeek] fmt: a calc whose only step has no ':= proof' (the E-CALC-STEP reject shape), with a trailing comment glued onto the statement line, formats so the step can't be re-read ('expected a step _ = e on the next line, indented past calc'); formatter refuses. Minimal 4 lines: 'theorem bad (n: Nat) (m: Nat): n + m = m + n-- c' / ' :=' / '  calc n + m' / '    _ = m + n'. Fuzz seed 0x1024 plain case 4466; SW-3571 family\n",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [DeepSeek] fmt: a calc whose only step has no ':= proof' (the E-CALC-STEP reject shape), with a trailing comment glued onto the statement line, formats so the step can't be re-read ('expected a step _ = e on the next line, indented past calc'); formatter refuses. Minimal 4 lines: 'theorem bad (n: Nat) (m: Nat): n + m = m + n-- c' / ' :=' / '  calc n + m' / '    _ = m + n'. Fuzz seed 0x1024 plain case 4466; SW-3571 family\n\nTriage (D3799, 2026-11-29): Formatter makes unparsable output for this reject shape. Size S. Evidence: probe: `stitchwort fmt -` on the 4-line input gives 'formatter bug … the output doesn't parse: expected a step' (run)",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16861,11 +17154,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Design question: how to derive arithmetic for unboxed unit records. Size M. Evidence: no commit",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17020,11 +17317,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: checked 22 Nov: crates/syntax/src/lexer.rs:68 still says `x |> f a` is `f a x`, and crates/syntax/src/ast.rs:137 says `f a b x`; docs/syntax.md (Pipe forward) says f x a. Fix both comments.\n\nBacklog grooming 27 Nov 2026: Still true, but the wrong comment is at crates/syntax/src/lexer.rs:68 (`x|> f a` is `f a x`); the audit's ast.rs:137 reference is not about pipes (that line now reads about bracketed applications). One-line fix at lexer.rs only.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: checked 22 Nov: crates/syntax/src/lexer.rs:68 still says `x |> f a` is `f a x`, and crates/syntax/src/ast.rs:137 says `f a b x`; docs/syntax.md (Pipe forward) says f x a. Fix both comments.\n\nBacklog grooming 27 Nov 2026: Still true, but the wrong comment is at crates/syntax/src/lexer.rs:68 (`x|> f a` is `f a x`); the audit's ast.rs:137 reference is not about pipes (that line now reads about bracketed applications). One-line fix at lexer.rs only.\n\nTriage (D3799, 2026-11-29): Doc comment still wrong. Size S. Evidence: crates/syntax/src/lexer.rs:68 `x |> f a` is `f a x`",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17318,11 +17618,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Still true. Size M. Evidence: docs/syntax.md:246 lists the unhandled shapes",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17532,11 +17835,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Dev-tool flag still missing. Size M. Evidence: no print-terms flag in cli or elab (only STITCHWORT_TRACE_GUARDS)",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18253,11 +18559,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:medium",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Trailing comment before closing bracket misparses. Size S. Evidence: probe: `def x3: Nat := List.length [\\n  1 -- c\\n  ]` is E-PARSE 'expected an expression, found ]' (run)",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18415,12 +18726,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "bug"
+        "bug",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "\n\nAudit note (22 Nov): Needs Matt: which literal syntax is intended (1_000 as a number or as a call) is a language decision; the fix lexer/formatter work follows his answer. Lexer and syntax changes are Opus work under CLAUDE.md.\n\nBacklog grooming 27 Nov 2026: At 6024c0de2 the Rust formatter also rewrites `1_000` to `1 _000` (same tokens; the compiler gives E-NOT-A-FUNCTION on `def x: Nat := 1_000`), so \"Rust keeps `1_000`\" is stale. Still a language decision for Matt (underscore digit separators or not).\n",
+      "body": "\n\nAudit note (22 Nov): Needs Matt: which literal syntax is intended (1_000 as a number or as a call) is a language decision; the fix lexer/formatter work follows his answer. Lexer and syntax changes are Opus work under CLAUDE.md.\n\nBacklog grooming 27 Nov 2026: At 6024c0de2 the Rust formatter also rewrites `1_000` to `1 _000` (same tokens; the compiler gives E-NOT-A-FUNCTION on `def x: Nat := 1_000`), so \"Rust keeps `1_000`\" is stale. Still a language decision for Matt (underscore digit separators or not).\n\nTriage (D3799, 2026-11-29): Decision: digit separators and hex literals or not. Size M. Evidence: probes: `def x1: Nat := 1_000` and `0xFF` are E-NOT-A-FUNCTION (run)",
       "created": "2026-11-19",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18622,11 +18936,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-4262.",
+      "body": "From SW-4262.\n\nTriage (D3799, 2026-11-29): Layout in self-hosted fmt. Size S. Evidence: not run",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -24298,11 +24617,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.",
+      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.\n\nTriage (D3799, 2026-11-29): Reproduce first, as the ticket says. Size M. Evidence: repro only in git history (docs/proposals/streams/src/Probe/Walk.sw)",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -24311,11 +24635,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.",
+      "body": "Repro in docs/proposals/streams/src/Probe/Walk.sw's history (SW-4988 report). Reproduce first.\n\nTriage (D3799, 2026-11-29): Reproduce first. Size M. Evidence: repro only in git history",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -24624,11 +24953,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-5005: a lemma needing it went through a helper.",
+      "body": "From SW-5005: a lemma needing it went through a helper.\n\nTriage (D3799, 2026-11-29): Name a constructor's implicit index in a pattern. Size M. Evidence: no commit",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -24824,11 +25156,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "From SW-5017; D question when D3516 is taken up (rec there: keep refusing until D3516 is decided).",
+      "body": "From SW-5017; D question when D3516 is taken up (rec there: keep refusing until D3516 is decided).\n\nTriage (D3799, 2026-11-29): Decision D3516; same remaining half as SW-2809. Size S. Evidence: waits on D3516; run/eval still refuse",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -24902,11 +25238,16 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "docs/reviews/SW-5017-core-review.md",
+      "body": "docs/reviews/SW-5017-core-review.md\n\nTriage (D3799, 2026-11-29): Fable's three findings, not run. Size S. Evidence: only mention is 75a80efac (filing); lines not re-read",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25264,11 +25605,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Implicit parameters in a type header. Size M. Evidence: no commit; D3782",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25277,11 +25621,16 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "syntax-language",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Self-hosted fmt layout. Size S. Evidence: not run (SoundParts in Doc/Joins.sw)",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25633,11 +25982,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "Found by SW-5068 (L3). term_diff::convertible from SW-5066. option-map's fix is always refused until this lands; to-set only works in case-free bodies.",
+      "body": "Found by SW-5068 (L3). term_diff::convertible from SW-5066. option-map's fix is always refused until this lands; to-set only works in case-free bodies.\n\nTriage (D3799, 2026-11-29): Lint fixes refused inside matches. Size M. Evidence: term_diff::convertible limitation per ticket",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25646,11 +25998,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "syntax-language",
-      "body": "Found by SW-5069: today any 3-deep .left/.right chain in a theorem fires.",
+      "body": "Found by SW-5069: today any 3-deep .left/.right chain in a theorem fires.\n\nTriage (D3799, 2026-11-29): Lint threshold. Size S. Evidence: no commit",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25706,11 +26061,16 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "syntax-language",
-      "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).",
+      "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).\n\nTriage (D3799, 2026-11-29): Lint fix emits unparsable text. Size S. Evidence: found by SW-5070, not rerun here",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
