@@ -4316,6 +4316,16 @@ fn variable_receiver<'a>(bound: &Bound<'a>, x: &str, explicit: usize) -> Option<
 /// constructor pattern binds, applied to some explicit arguments
 /// (`(rest ()).map f`), or `(e: T)`. Anything else is `None`.
 fn expr_receiver<'a>(bound: &Bound<'a>, e: &'a Expr) -> Option<Receiver<'a>> {
+    receiver_within(bound, e, MAX_RECEIVER_FIELDS)
+}
+
+/// How many `.field`s of a receiver are followed. A chain is read in a loop,
+/// so its length is not bounded by the parser's nesting limit, and a longer
+/// one is as unknown as any form not understood.
+const MAX_RECEIVER_FIELDS: usize = 64;
+
+/// [`expr_receiver`], following at most `room` more fields.
+fn receiver_within<'a>(bound: &Bound<'a>, e: &'a Expr, room: usize) -> Option<Receiver<'a>> {
     let (mut head, mut explicit) = (e, 0);
     loop {
         head = match head {
@@ -4348,8 +4358,10 @@ fn expr_receiver<'a>(bound: &Bound<'a>, e: &'a Expr) -> Option<Receiver<'a>> {
             // A name that isn't local, as `(make n).value`.
             _ => Some(Receiver::Call(n, explicit)),
         },
+        // Depth: `room` falls by one for each field, so at most
+        // `MAX_RECEIVER_FIELDS` levels.
         Expr::Field(inner, field, _) => Some(Receiver::Dot(
-            Box::new(expr_receiver(bound, inner)?),
+            Box::new(receiver_within(bound, inner, room.checked_sub(1)?)?),
             &field.text,
             explicit,
         )),
