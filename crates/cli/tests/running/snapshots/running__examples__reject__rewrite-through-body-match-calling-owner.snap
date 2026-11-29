@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REWRITE-NOTHING] Error: `rewrite` found no `g 0` in the goal
+    ╭─[ reject/rewrite-through-body-match-calling-owner.sw:10:30 ]
+    │
+ 10 │   let ok: f 0 = 0 := rewrite h 0
+    │                              ─┬─  
+    │                               ╰─── looking for `g 0`
+    │ 
+    │ Note 1: to replace the right side by the left, write `rewrite <- …`
+    │ 
+    │ Note 2: goal: `(match …) 0 = 0`
+    │ 
+    │ Note 3: `(match …)` is a `match` in this declaration's body; it calls `r`, so it's defined together with `r` and doesn't compute while `r` is checked: a fact about it needs `r` finished, as a top-level theorem
+────╯

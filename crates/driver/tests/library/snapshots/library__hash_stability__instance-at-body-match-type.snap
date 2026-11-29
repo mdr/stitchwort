@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.width 9e77a2c136b7d3bbe931f1200b2c14b7694f47f2b724c20be6ab5177b6597971
+Main.width.%match1 b49f0bac24b04077e913288ff6d78513ef971f994515c7f2145490633d12a35e

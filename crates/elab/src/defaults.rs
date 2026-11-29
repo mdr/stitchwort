@@ -1451,6 +1451,7 @@ fn local_helper(
         cx.e.decl
             .preadmitted
             .borrow()
+            .locals
             .get(key)
             .map(|r| (r.id, r.captures.clone()));
     let helper = match found {

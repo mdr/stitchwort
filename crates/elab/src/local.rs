@@ -28,7 +28,8 @@ use stitchwort_syntax::ast::{Decl, LocalDef};
 
 use crate::Elaborator;
 use crate::check::{Ctx, Result, check_type};
-use crate::lift::{Draft, LocalDraft, spine, within};
+use crate::lift::{Draft, LocalDraft, PreadmittedMatch, spine, within};
+use stitchwort_syntax::Span;
 
 /// Elaborates `defs`, then `k` with their names in scope.
 pub(crate) fn around<T>(
@@ -213,6 +214,7 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
             .decl
             .preadmitted
             .borrow()
+            .locals
             .get(&keys[i])
             .map(|r| (r.id, r.captures.clone()));
         match found {
@@ -321,6 +323,7 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
                 whole,
                 tailrec,
             }),
+            in_body: false,
             update: None,
             motive_later: false,
             columns: None,
@@ -471,6 +474,7 @@ pub(crate) fn draft(
             whole: span,
             tailrec: false,
         }),
+        in_body: false,
         update: None,
         motive_later: false,
         columns: None,
@@ -481,11 +485,10 @@ pub(crate) fn draft(
 impl Elaborator {
     /// After an attempt at `owner`'s body failed: admits the local
     /// definitions it elaborated that don't refer to the owner (or to
-    /// anything else not final), with the `match`es inside them, so the next
-    /// attempt can use them as final definitions. Whether any were, and the
-    /// names of those that weren't because they call the owner (or
-    /// something else not final).
-    pub(crate) fn preadmit(&mut self, owner: &str) -> Result<(bool, Vec<String>)> {
+    /// anything else not final), with the `match`es inside them, and the
+    /// body's own `match`es that don't either, so the next attempt can use
+    /// them as final definitions. What was admitted, and what wasn't.
+    pub(crate) fn preadmit(&mut self, owner: &str) -> Result<Preadmission> {
         // Auto arguments found so far fill in what they can; one that can't
         // be proved is the failure being reported, or unrelated.
         if let Err(d) = self.solve_obligations()
@@ -500,17 +503,24 @@ impl Elaborator {
             .map(|(i, d)| (d.meta, i))
             .collect();
         let frozen = |m: usize| self.attempt.store.meta_frozen(m);
-        // A candidate: a local definition, or a `match` inside one; finished
-        // except for frozen metavariables; referring to nothing pending.
+        // A candidate: a local definition, a `match` inside one, or one of
+        // the body's own `match`es not admitted already; finished except for
+        // frozen metavariables; referring to nothing pending.
+        let early = self.decl.preadmitted.borrow().numbered();
         let mut candidate = Vec::new();
         let mut pending = Vec::new();
         let mut refers: Vec<Vec<usize>> = Vec::new();
+        // The body's own `match`es: not in a local definition, its type
+        // included (elaborated before the definition's name is its owner).
+        let mut top = Vec::new();
         for d in &drafts {
             let inside = drafts
                 .iter()
                 .any(|o| o.local.as_ref().is_some_and(|l| within(l.whole, d.span)));
+            top.push(d.in_body && !inside);
+            let again = early.iter().any(|(_, span, _)| *span == d.span);
             let n = d.env.len();
-            let mut ok = d.local.is_some() || inside;
+            let mut ok = d.local.is_some() || inside || (d.in_body && !again);
             let mut waits = false;
             let mut calls = Vec::new();
             for t in [&d.body, &d.goal] {
@@ -582,26 +592,98 @@ impl Elaborator {
             .zip(&pending)
             .filter_map(|(d, p)| d.local.as_ref().filter(|_| *p).map(|l| l.name.clone()))
             .collect();
-        let chosen: Vec<Draft> = drafts
-            .into_iter()
-            .zip(&candidate)
-            .filter_map(|(d, ok)| ok.then_some(d))
-            .collect();
-        let keys: Vec<Option<String>> = chosen
-            .iter()
-            .map(|d| d.local.as_ref().map(|l| l.key.clone()))
-            .collect();
-        if keys.iter().all(Option::is_none) {
-            return Ok((false, waiting));
-        }
-        let (_, resolved) = self.resolve_batch(owner, chosen, false)?;
-        for (key, r) in keys.into_iter().zip(resolved) {
-            if let Some(key) = key {
-                self.decl.preadmitted.borrow_mut().insert(key, r);
+        // The body's own `match`es left, numbered after or among the chosen.
+        let mut left = MatchesLeft::default();
+        let mut others = early;
+        for (i, d) in drafts.iter().enumerate() {
+            // One admitted already, met since in another context and so
+            // drafted afresh, is ranked once, by the number it was given.
+            if candidate[i] || !top[i] || others.iter().any(|(_, span, _)| *span == d.span) {
+                continue;
+            }
+            others.push((owner.to_string(), d.span, None));
+            if pending[i] || refers[i].iter().any(|&j| pending[j]) {
+                left.call_owner = true;
+            } else {
+                left.unfinished = true;
             }
         }
-        Ok((true, waiting))
+        let (chosen, top): (Vec<Draft>, Vec<bool>) = drafts
+            .into_iter()
+            .zip(top)
+            .zip(&candidate)
+            .filter_map(|(d, ok)| ok.then_some(d))
+            .unzip();
+        // What each chosen draft is kept by: a local definition by its key,
+        // one of the body's `match`es by its span.
+        let kept: Vec<Option<std::result::Result<String, Span>>> = chosen
+            .iter()
+            .zip(&top)
+            .map(|(d, &top)| match &d.local {
+                Some(l) => Some(Ok(l.key.clone())),
+                None if top => Some(Err(d.span)),
+                None => None,
+            })
+            .collect();
+        let admitted = kept.iter().any(Option::is_some);
+        if !admitted {
+            return Ok(Preadmission {
+                admitted,
+                waiting,
+                left,
+            });
+        }
+        let (_, resolved) = self.resolve_batch(owner, chosen, false, &others)?;
+        let mut preadmitted = self.decl.preadmitted.borrow_mut();
+        for (kept, r) in kept.into_iter().zip(resolved) {
+            match kept {
+                Some(Ok(key)) => {
+                    preadmitted.locals.insert(key, r);
+                }
+                Some(Err(span)) => {
+                    let number = r
+                        .key
+                        .rsplit_once("%match")
+                        .and_then(|(_, n)| n.parse().ok())
+                        .expect("a `match`'s key ends in its number");
+                    preadmitted.matches.push(PreadmittedMatch {
+                        owner: owner.to_string(),
+                        span,
+                        number,
+                        resolved: r,
+                    });
+                }
+                None => {}
+            }
+        }
+        Ok(Preadmission {
+            admitted,
+            waiting,
+            left,
+        })
     }
+}
+
+/// What [`Elaborator::preadmit`] did.
+pub(crate) struct Preadmission {
+    /// Whether anything was admitted.
+    pub admitted: bool,
+    /// The local definitions that weren't because they call the owner (or
+    /// something else not final), by name.
+    pub waiting: Vec<String>,
+    pub left: MatchesLeft,
+}
+
+/// Why the body's own `match`es that weren't admitted early weren't: the
+/// note an error showing one gets ([`crate::lift::draft_note`]).
+#[derive(Default, Clone, Copy)]
+pub(crate) struct MatchesLeft {
+    /// Some call the owner (or something else not final), directly or
+    /// through a local definition.
+    pub call_owner: bool,
+    /// Some weren't finished when the body failed: their type or contents
+    /// were still to be worked out.
+    pub unfinished: bool,
 }
 
 /// `d`, with a note if it mentions a local definition that isn't final

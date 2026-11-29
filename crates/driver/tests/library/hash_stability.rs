@@ -635,6 +635,45 @@ fn matches_in_a_type_and_its_body_are_numbered_together() {
     );
 }
 
+/// A body whose first attempt fails at a `rewrite` through its second
+/// `match`: that one is admitted early, before the first (which calls the
+/// owner) and the third, yet the three are numbered in source order, as if
+/// lifted together (docs/proposals/body-match-lifting.md, SW-5107).
+#[test]
+fn matches_admitted_early_keep_source_order() {
+    let text = "def r (g: Nat → Nat) (h: ∀ (n: Nat) => g n = n) (n: Nat): Nat :=
+  let a: Nat := match n with
+    | Zero => Zero
+    | Succ m => r g h m
+  let f: Nat → Nat := match
+    | Zero => Zero
+    | Succ m => g (Succ m)
+  let ok: f 1 = 1 := rewrite h 1
+  let c: Nat → Nat := match
+    | Zero => 1
+    | Succ _ => 2
+  a + c n
+";
+    let found = own_lines(text);
+    let mut paths: Vec<&str> = found
+        .lines()
+        .map(|l| l.split_once(' ').expect("a path and a hash").0)
+        .collect();
+    // Declared in that order: the owner, then the `match` admitted early.
+    assert_eq!(paths[..2], ["Main.r", "Main.r.%match2"], "{found}");
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "Main.r",
+            "Main.r.%match1",
+            "Main.r.%match2",
+            "Main.r.%match3"
+        ],
+        "{found}"
+    );
+}
+
 /// The accepted example projects: their declarations' hashes, as for the
 /// files.
 #[test]

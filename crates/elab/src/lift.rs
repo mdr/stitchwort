@@ -86,6 +86,10 @@ pub(crate) struct Draft {
     pub order: Vec<usize>,
     /// For a local definition, what it is; `None` for a `match`.
     pub local: Option<LocalDraft>,
+    /// Whether it is a `match` of the owner's own body, elaborated while no
+    /// local definition was: one that may be admitted early on its own
+    /// (`Elaborator::preadmit`).
+    pub in_body: bool,
     /// For the `match` of a record update, what it updates, so a call of
     /// the helper is shown as the update.
     pub update: Option<UpdateDraft>,
@@ -159,6 +163,60 @@ type Parts = (Term, Term, Vec<(Term, Icit)>);
 pub(crate) struct Resolved {
     pub id: DefId,
     pub captures: Vec<(usize, Icit, Name)>,
+    /// Its key (`owner.go`, `owner.%match2`).
+    pub key: String,
+}
+
+/// What was admitted after an attempt at a declaration's body failed, for
+/// the next attempts (`Elaborator::preadmit`): local definitions, by key,
+/// and `match`es of the body itself (not inside a local definition), by
+/// where they are, since a `match` has no name.
+#[derive(Default)]
+pub(crate) struct Preadmitted {
+    pub locals: HashMap<String, Resolved>,
+    pub matches: Vec<PreadmittedMatch>,
+}
+
+/// A `match` of a declaration's body admitted early.
+pub(crate) struct PreadmittedMatch {
+    /// The declaration's key, which the `match` is numbered under.
+    pub owner: String,
+    pub span: Span,
+    /// Its number under `owner` (`owner.%match2`), kept by the `match`es
+    /// numbered after it ([`keys`]).
+    pub number: usize,
+    pub resolved: Resolved,
+}
+
+impl Preadmitted {
+    pub(crate) fn len(&self) -> usize {
+        self.locals.len() + self.matches.len()
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.locals.clear();
+        self.matches.clear();
+    }
+
+    /// The `match` admitted early at `span` in `owner`'s body, if any.
+    fn find(&self, owner: &str, span: Span) -> Option<&PreadmittedMatch> {
+        self.matches
+            .iter()
+            .find(|m| m.span == span && m.owner == owner)
+    }
+
+    /// The spans of the `match`es admitted early, with their prefixes and
+    /// numbers, for [`keys`].
+    pub(crate) fn numbered(&self) -> Vec<(String, Span, Option<usize>)> {
+        self.matches
+            .iter()
+            .map(|m| (m.owner.clone(), m.span, Some(m.number)))
+            .collect()
+    }
 }
 
 /// Records a helper whose body `body` of type `goal` was elaborated in `cx`,
@@ -189,6 +247,9 @@ pub(crate) fn draft_with(
     motive_later: bool,
     columns: Option<(Vec<usize>, Vec<Option<usize>>)>,
 ) -> Result<Term> {
+    if let Some(call) = admitted_match(cx, base, &extra, goal, span)? {
+        return Ok(call);
+    }
     let goal = cx.quote_folded(goal)?;
     let meta = cx.metas().new_meta(span);
     cx.metas().freeze_meta(meta);
@@ -210,11 +271,67 @@ pub(crate) fn draft_with(
         lets: cx.lets.clone(),
         order: cx.order.clone(),
         local: None,
+        in_body: cx.e.decl.owner.borrow().len() == 1,
         update: None,
         motive_later,
         columns,
     });
     Ok(call)
+}
+
+/// The call of the `match` at `span` of the owner's own body, in the
+/// context's first `base` variables, if an earlier attempt at the body
+/// admitted it (`Elaborator::preadmit`) and it is met again where its
+/// helper fits: each variable it captures is the same variable here, and
+/// its type at them is `goal`. Otherwise `None`, and it is drafted as on
+/// the first attempt: a `match` met in another context than before (an
+/// elaboration tried another way), or inside a local definition, whose
+/// `match`es are admitted with it.
+fn admitted_match(
+    cx: &Ctx,
+    base: usize,
+    extra: &[Term],
+    goal: &Value,
+    span: Span,
+) -> Result<Option<Term>> {
+    let owner = cx.e.decl.owner.borrow();
+    let [owner] = owner.as_slice() else {
+        return Ok(None);
+    };
+    let preadmitted = cx.e.decl.preadmitted.borrow();
+    let Some(m) = preadmitted.find(owner, span) else {
+        return Ok(None);
+    };
+    if cx.level() != base + extra.len() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let mut term = Term::Def(m.resolved.id);
+    let mut ty = kernel::def_ty(&g, m.resolved.id)?;
+    for (level, icit, x) in &m.resolved.captures {
+        let level = *level;
+        if level >= cx.level() || cx.names[level] != *x {
+            return Ok(None);
+        }
+        let arg = if level < base {
+            // A variable a case split has replaced isn't one any more.
+            if !is_var(&cx.env[level], level) && cx.lets.get(level).is_none_or(Option::is_none) {
+                return Ok(None);
+            }
+            Term::Var(base - 1 - level)
+        } else {
+            extra[level - base].clone()
+        };
+        term = Term::app_icit(term, arg, *icit);
+        let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+            return Ok(None);
+        };
+        ty = cod.apply(&g, cx.env[level].clone())?;
+    }
+    if !cx.conv_now(&ty, goal)? {
+        return Ok(None);
+    }
+    Ok(Some(term))
 }
 
 /// The variables a helper's frozen metavariable, created in `env`, is
@@ -332,23 +449,42 @@ pub(crate) fn is_match_draft(e: &Elaborator, m: usize) -> bool {
         .is_ok_and(|drafts| drafts.iter().any(|d| d.meta == m && d.local.is_none()))
 }
 
-/// `d`, the error a declaration's body is reported with, with a note if it
-/// shows a `match` of the same body ([`DRAFT_SHOWN`]): nothing in the body
-/// computes through one until the body is done and the `match` is lifted,
-/// but a local definition is admitted early when the body fails, and
-/// computes in the next attempt (`Elaborator::preadmit`).
-pub(crate) fn draft_note(d: Diagnostic) -> Diagnostic {
+/// `d`, the error the body of the declaration `owner` is reported with,
+/// with a note if it shows a `match` of the same body ([`DRAFT_SHOWN`]):
+/// the body computes through one only once it is admitted, early when the
+/// body fails (`Elaborator::preadmit`) or with the body, and one shown is
+/// one that couldn't be admitted early, for the reasons `left` gives.
+pub(crate) fn draft_note(
+    d: Diagnostic,
+    left: crate::local::MatchesLeft,
+    owner: &stitchwort_syntax::ast::Name,
+) -> Diagnostic {
     let shows = d.message.contains(DRAFT_SHOWN)
         || d.labels.iter().any(|l| l.message.contains(DRAFT_SHOWN))
         || d.notes.iter().any(|n| n.contains(DRAFT_SHOWN));
     if !shows {
         return d;
     }
-    d.with_note(
-        "`(match …)` is a `match` in this declaration's body, which a proof in the same body \
-         can't compute with yet; name it with a local `def`, as in \
-         `def f (n: Nat): Nat := match n with …`, and use `f`",
-    )
+    let owner = &owner.text;
+    let calls = format!(
+        "it calls `{owner}`, so it's defined together with `{owner}` and doesn't compute while \
+         `{owner}` is checked: a fact about it needs `{owner}` finished, as a top-level theorem"
+    );
+    let unfinished = "it wasn't finished when the body failed (its type, or something in it, \
+                      was still to be worked out): writing its type, as in \
+                      `let f: Nat → Nat := match …`, may help";
+    let why = match (left.call_owner, left.unfinished) {
+        (true, false) => calls,
+        (false, true) => unfinished.to_string(),
+        (true, true) => format!("either {calls}; or {unfinished}"),
+        (false, false) => format!(
+            "the rest of the body computes with it only once it's finished and calls nothing \
+             unfinished, such as `{owner}`"
+        ),
+    };
+    d.with_note(format!(
+        "`(match …)` is a `match` in this declaration's body; {why}"
+    ))
 }
 
 /// The draft whose body `span` is in, if any: the smallest whose source (a
@@ -818,7 +954,19 @@ fn match_prefixes(owner: &str, drafts: &[Draft]) -> Vec<Option<String>> {
 /// numbered in source order within its prefix ([`match_prefixes`]), after
 /// the `before[prefix]` numbered under it in an earlier batch: the owner's
 /// type's, for its body (§2.4).
-fn keys(owner: &str, drafts: &[Draft], before: Option<&HashMap<String, usize>>) -> Vec<String> {
+///
+/// `others` are the `match`es of the same body in another batch, by prefix
+/// and span: those admitted early, with the number they were given, and
+/// those to be lifted later, with none yet. They are ranked with the
+/// batch's own, so that the numbers come out as if every `match` of the
+/// body had been lifted together. A number already given is never given
+/// again, even if a `match` the earlier batch didn't see comes before it.
+fn keys(
+    owner: &str,
+    drafts: &[Draft],
+    before: Option<&HashMap<String, usize>>,
+    others: &[(String, Span, Option<usize>)],
+) -> Vec<String> {
     let mut out = vec![String::new(); drafts.len()];
     let mut matches: HashMap<String, Vec<usize>> = HashMap::default();
     for (i, (d, prefix)) in drafts.iter().zip(match_prefixes(owner, drafts)).enumerate() {
@@ -830,11 +978,36 @@ fn keys(owner: &str, drafts: &[Draft], before: Option<&HashMap<String, usize>>) 
                 .push(i),
         }
     }
-    for (prefix, mut members) in matches {
+    for (prefix, members) in matches {
         let base = before.and_then(|b| b.get(&prefix)).copied().unwrap_or(0);
-        members.sort_by_key(|&i| (drafts[i].span.start, std::cmp::Reverse(drafts[i].span.end)));
-        for (n, i) in members.into_iter().enumerate() {
-            out[i] = format!("{prefix}.%match{}", base + n + 1);
+        // `Ok(i)` is the batch's draft `i`; `Err(n)` another batch's.
+        let mut ranked: Vec<(Span, std::result::Result<usize, Option<usize>>)> = members
+            .into_iter()
+            .map(|i| (drafts[i].span, Ok(i)))
+            .chain(
+                (others.iter())
+                    .filter(|(p, ..)| *p == prefix)
+                    .map(|&(_, span, n)| (span, Err(n))),
+            )
+            .collect();
+        ranked.sort_by_key(|(span, _)| (span.start, std::cmp::Reverse(span.end)));
+        let given: HashSet<usize> = ranked
+            .iter()
+            .filter_map(|(_, r)| r.err().flatten())
+            .collect();
+        let mut n = base;
+        for (_, r) in ranked {
+            n += 1;
+            match r {
+                Err(Some(m)) => n = n.max(m),
+                Err(None) => {}
+                Ok(i) => {
+                    while given.contains(&n) {
+                        n += 1;
+                    }
+                    out[i] = format!("{prefix}.%match{n}");
+                }
+            }
         }
     }
     out
@@ -871,7 +1044,8 @@ impl Elaborator {
         // the assumption, which lifts like any other term.
         self.assume_goals();
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
-        Ok(self.resolve_batch(owner, drafts, join)?.0)
+        let early = self.decl.preadmitted.borrow().numbered();
+        Ok(self.resolve_batch(owner, drafts, join, &early)?.0)
     }
 
     /// The motive checks left for lifting ([`Draft::motive_later`]), now
@@ -907,7 +1081,7 @@ impl Elaborator {
         for prefix in match_prefixes(owner, &drafts).into_iter().flatten() {
             *counts.entry(prefix).or_default() += 1;
         }
-        self.resolve_batch(owner, drafts, false)?;
+        self.resolve_batch(owner, drafts, false, &[])?;
         self.decl
             .signature_matches
             .insert(owner.to_string(), counts);
@@ -915,15 +1089,22 @@ impl Elaborator {
     }
 
     /// Resolves `drafts` together (see the module's documentation): the
-    /// helpers to admit with the owner, and what each draft became.
+    /// helpers to admit with the owner, and what each draft became. The
+    /// `match`es are numbered among `others` too ([`keys`]).
     pub(crate) fn resolve_batch(
         &mut self,
         owner: &str,
         drafts: Vec<Draft>,
         join: bool,
+        others: &[(String, Span, Option<usize>)],
     ) -> Result<Batch> {
         self.decl.arounds.borrow_mut().clear();
-        let keys = keys(owner, &drafts, self.decl.signature_matches.get(owner));
+        let keys = keys(
+            owner,
+            &drafts,
+            self.decl.signature_matches.get(owner),
+            others,
+        );
         let index: HashMap<usize, usize> = drafts
             .iter()
             .enumerate()
@@ -1089,6 +1270,7 @@ impl Elaborator {
                 let d = &drafts[i];
                 resolved[i] = Some(Resolved {
                     id,
+                    key: keys[i].clone(),
                     captures: ordered[i]
                         .iter()
                         .map(|&l| (l, d.kinds[l], d.names[l].clone()))
