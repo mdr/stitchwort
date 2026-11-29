@@ -6,6 +6,7 @@ import Std (List, Nat)
 
 type Set = | Items (items: List Nat)
 
+@[allow "membership-list"]
 def Set.contains (set: Set) (key: Nat): Bool := set.items.contains key
 
 def Set.insert (set: Set) (key: Nat): Set := Items [key, ..set.items]
