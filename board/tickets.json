@@ -28117,12 +28117,12 @@
     {
       "id": 5087,
       "title": "Comprehensions 2, editor: hover on for shows the flatMap/map calls; LSP semantic tokens for for/in/some (no sugar printing in goals, D3796)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5087",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 2 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), reduced by D3796 (goals show the calls). After stage 1. Sonnet, 25 min.\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.",
+      "body": "Stage 2 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), reduced by D3796 (goals show the calls). After stage 1. Sonnet, 25 min.\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nStage 2 (editor): hover on `for` shows the calls (crates/driver/src/comprehension_hover.rs, token-based, source-level expansion not the kernel term printer); grammar colours generator `some`; for/in/if were already keywords. Binder hover, definition, hole context work; rename returned null even for a plain lambda parameter in my probe (unchecked).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
