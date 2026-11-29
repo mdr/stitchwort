@@ -9,12 +9,15 @@
       "where": "",
       "labels": [
         "playground",
-        "tooling"
+        "tooling",
+        "kind:test",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "`web/test.sh` (docs/testing.md, \"Browser tests\") runs the playground tests in headless Chrome only, locally; they are not in `nix flake check` because Chrome isn't in the Nix build sandbox and one test waits out the real 15 s timeout. Firefox and Safari are untested. The goal is a public static site (see the playground notes), so other browsers will be used.\n\nFirst step: decide (a) a manual cross-browser checklist run before a public release, (b) Firefox via WebDriver BiDi/Playwright in the same script, (c) leave as is. Safari can only be tested on a Mac.\n\nDone when: the decision is recorded in docs/testing.md, plus the script/checklist if (a) or (b).\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: docs/testing.md:318 says only Chrome is tested.\n",
+      "body": "`web/test.sh` (docs/testing.md, \"Browser tests\") runs the playground tests in headless Chrome only, locally; they are not in `nix flake check` because Chrome isn't in the Nix build sandbox and one test waits out the real 15 s timeout. Firefox and Safari are untested. The goal is a public static site (see the playground notes), so other browsers will be used.\n\nFirst step: decide (a) a manual cross-browser checklist run before a public release, (b) Firefox via WebDriver BiDi/Playwright in the same script, (c) leave as is. Safari can only be tested on a Mac.\n\nDone when: the decision is recorded in docs/testing.md, plus the script/checklist if (a) or (b).\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: docs/testing.md:318 says only Chrome is tested.\n\nTriage (D3799, 2026-11-29): Decision: manual cross-browser checklist, Firefox via the same script, or Chrome-only as final. Size S. Evidence: docs/testing.md:228 says browser tests run in headless Chrome only",
       "created": "2026-10-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1330,12 +1333,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "state:needs-repro",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1181's LSP investigation, 4 Nov 2026. One-off ~60 ms on the first recheck only; low impact. Look at it if editor latency work comes up.\n\nAudit note (22 Nov): Audit 22 Nov: still unconfirmed one-off; no later work touched it.\n",
+      "body": "From SW-1181's LSP investigation, 4 Nov 2026. One-off ~60 ms on the first recheck only; low impact. Look at it if editor latency work comes up.\n\nAudit note (22 Nov): Audit 22 Nov: still unconfirmed one-off; no later work touched it.\n\nTriage (D3799, 2026-11-29): One-off 60 ms on the first recheck; unconfirmed. Re-measure before any work. Size S. Evidence: ticket body: one run, never reproduced; audit 22 Nov found no later work",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1517,12 +1523,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n",
+      "body": "D2315 (Matt, 4 Nov 2026): yes, after the @[tailrec] lane.\n\nAudit note (22 Nov): Audit 22 Nov: no hint exists (nothing in crates/lsp or crates/driver says 'runs as a loop'); D2315 was answered yes by Matt and @[tailrec] has landed (crates/elab/src/attributes.rs), so this is ready to schedule.\n\nTriage (D3799, 2026-11-29): D2315 answered yes and @[tailrec] has landed, so ready to schedule. Size M. Evidence: grep 'runs as a loop' finds no editor hint (only attributes.rs:100 docs, tests)",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1626,12 +1634,14 @@
       "where": "",
       "labels": [
         "lsp",
-        "performance"
+        "performance",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Editor latency in a folder without a cache. Size M. Evidence: ticket: ~9 s per code action without .stitchwort/cache; no commit since",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1658,12 +1668,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "playground"
+        "playground",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1116, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: IndexDiagnostic.goal exists (crates/driver/src/nav.rs:173) but the web adapter's goals_field (crates/web/src/lib.rs:780) sends strings only.\n",
+      "body": "Found by SW-1116, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: IndexDiagnostic.goal exists (crates/driver/src/nav.rs:173) but the web adapter's goals_field (crates/web/src/lib.rs:780) sends strings only.\n\nTriage (D3799, 2026-11-29): Playground gets structured goals. Size S. Evidence: crates/web/src/lib.rs:844 goals_field still sends strings; IndexDiagnostic.goal at crates/driver/src/nav.rs:173",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1674,12 +1686,14 @@
       "where": "",
       "labels": [
         "lsp",
-        "performance"
+        "performance",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1116, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "Found by SW-1116, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Keep context probe in LiveFile to avoid per-request re-check. Size M. Evidence: audit 22 Nov: still open, no commit",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1689,12 +1703,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1116, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true; the context answer exposes only a single `checked` flag (crates/driver/src/at.rs:704).\n",
+      "body": "Found by SW-1116, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true; the context answer exposes only a single `checked` flag (crates/driver/src/at.rs:704).\n\nTriage (D3799, 2026-11-29): Finer inferred-vs-checked record; wanted by case-split work. Size M. Evidence: crates/driver/src/at.rs: context answer has a single checked flag",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1755,12 +1771,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1250, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true; the analysis exists (crates/core/src/inert.rs, tests in crates/driver/tests/elaboration/inert_params.rs) but nothing in crates/driver, lsp or cli uses it for hover or doc.\n",
+      "body": "Found by SW-1250, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true; the analysis exists (crates/core/src/inert.rs, tests in crates/driver/tests/elaboration/inert_params.rs) but nothing in crates/driver, lsp or cli uses it for hover or doc.\n\nTriage (D3799, 2026-11-29): Show ignored proof parameters in doc and hover. Size M. Evidence: crates/core/src/inert.rs exists; nothing in driver/lsp/cli uses it for hover or doc (audit 22 Nov)",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2276,12 +2294,14 @@
       "where": "",
       "labels": [
         "playground",
-        "perf"
+        "perf",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2374,12 +2394,14 @@
       "where": "",
       "labels": [
         "elab",
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n",
+      "body": "From 2020 day 8 (SW-1416), 5 Nov 2026; see aoc/NOTES-2020.md Day 8.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): Guide note or message about the proof's if h: vs the program's, and the compiled Decidable.elim in the goal. Size S. Evidence: audit 22 Nov: no commit; not retested",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2438,12 +2460,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "playground"
+        "playground",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1397, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-1397, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Possible layout cost on real paste of huge text; untested real paste. Size S. Evidence: audit 22 Nov: still open; browser.mjs page.ev has no timeout",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2598,12 +2624,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tooling"
+        "tooling",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From 2020 day 12 (SW-1483), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n",
+      "body": "From 2020 day 12 (SW-1483), 5 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc should list T.ext; implicit-record change is D2422 follow-up. Size S. Evidence: docs/syntax.md:559 documents T.ext as generated, but doc has no entry for it (audit 22 Nov; my probe was inconclusive: the scratch binary is older than std)",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2662,12 +2690,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tools"
+        "tools",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "docs-tutorials",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nTriage (D3799, 2026-11-29): doc lists f.eq.ifTrue without premise and 'no declaration named'. Needs a reproducing project file. Size S. Evidence: audit 22 Nov: not retested; no commit",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2677,12 +2709,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "editor"
+        "editor",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Case split for header parameters and split-and-fill. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2692,12 +2726,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "editor"
+        "editor",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1492 (day 13) or SW-1119.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Record types for unused pattern binders in hover and inlay hints. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2878,12 +2914,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/proving-guide.md has no \"rewrite h at h in h\" idiom.\n\nBacklog grooming 27 Nov 2026: \"rewrite h at h in h\": `in` after rewrite is now `then` (`rewrite h in …` gives E-PARSE \"write `then`, not `in`\"). Idiom to document is `rewrite <- p at h then …`; docs/proving-guide.md:991 has a related `at h` example but not this idiom.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1535 (2020 day 16).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/proving-guide.md has no \"rewrite h at h in h\" idiom.\n\nBacklog grooming 27 Nov 2026: \"rewrite h at h in h\": `in` after rewrite is now `then` (`rewrite h in …` gives E-PARSE \"write `then`, not `in`\"). Idiom to document is `rewrite <- p at h then …`; docs/proving-guide.md:991 has a related `at h` example but not this idiom.\n\nTriage (D3799, 2026-11-29): Part done: left is the idiom as `rewrite <- p at h then ...` (the `in` spelling is gone). Size S. Evidence: docs/proving-guide.md:1026 has a related `at h` example, not the idiom",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3297,16 +3335,17 @@
     {
       "id": 1616,
       "title": "Docs disagree: docs/guide/03-data.md says record literals guess nothing from field names; docs/syntax.md describes the field-name fallback rule; reconcile (SW-1613)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "resolution:done-elsewhere"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1613, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit reconciles docs/guide/03-data.md:113-116 with docs/syntax.md:516-520; not re-read in full today.\n",
+      "body": "From SW-1613, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit reconciles docs/guide/03-data.md:113-116 with docs/syntax.md:516-520; not re-read in full today.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (15b6b5af7): Guide now agrees with syntax.md. Evidence: docs/guide/03-data.md:~113 now says 'Only when nothing says it does the compiler look at the field names: the one record type in scope with exactly those fields'; git log -S finds 15b6b5af7",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3660,12 +3699,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "runtime"
+        "runtime",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1639, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/rt/src/prims.rs:880 still cites docs/proposals/arrays.md section 6.1.\n",
+      "body": "From SW-1639, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/rt/src/prims.rs:880 still cites docs/proposals/arrays.md section 6.1.\n\nTriage (D3799, 2026-11-29): Point the note at the guide's Array section. Size S. Evidence: crates/rt/src/prims.rs:879 cites docs/proposals/arrays.md section 6.1",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3690,12 +3731,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "editor"
+        "editor",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1666, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-1666, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Rank or filter noisy light-bulb suggestions on a bare ?. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3752,12 +3795,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "cli"
+        "cli",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1121, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-1121, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Consistent file naming between project and file mode. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3846,12 +3891,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "cli"
+        "cli",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-1682, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): stitchwort test on a project returns nothing if one namespace fails; per-run startup cost. Needs a repro. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4166,12 +4215,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1798.\n\nAudit note (22 Nov): Audit 22 Nov: still true for the text paths: members_at_text (crates/driver/src/at.rs:1009-1020) still calls self.load per request; the wasm kept-session part is unmeasured.\n",
+      "body": "From SW-1798.\n\nAudit note (22 Nov): Audit 22 Nov: still true for the text paths: members_at_text (crates/driver/src/at.rs:1009-1020) still calls self.load per request; the wasm kept-session part is unmeasured.\n\nTriage (D3799, 2026-11-29): Text-only search paths reload std per request; wasm kept session unmeasured. Size M. Evidence: crates/driver/src/at.rs:1009-1020 members_at_text still calls self.load (audit 22 Nov)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4320,12 +4371,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding 4, 5). Two small fixes. Expected: 30 min.\n\nFrom docs/reviews/code-review-core.md (F10): Machine::reset should also clear glue and erasure's active flag (confirmed).\n\nFrom docs/reviews/code-review-elab-tactics.md (F3): the caught-panic case is already live (search.rs:1402); see SW-1820, D2701.\n\nFrom docs/proposals/lsp-failure-policy.md: mostly absorbed by SW-1820 (finding 8) and SW-1979.\n\nAudit note (22 Nov): Overlap (audit 22 Nov): the Machine::reset part is also in SW-1979; do both in one Opus lane. search_worker is at crates/lsp/src/lib.rs:1221.\n",
+      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding 4, 5). Two small fixes. Expected: 30 min.\n\nFrom docs/reviews/code-review-core.md (F10): Machine::reset should also clear glue and erasure's active flag (confirmed).\n\nFrom docs/reviews/code-review-elab-tactics.md (F3): the caught-panic case is already live (search.rs:1402); see SW-1820, D2701.\n\nFrom docs/proposals/lsp-failure-policy.md: mostly absorbed by SW-1820 (finding 8) and SW-1979.\n\nAudit note (22 Nov): Overlap (audit 22 Nov): the Machine::reset part is also in SW-1979; do both in one Opus lane. search_worker is at crates/lsp/src/lib.rs:1221.\n\nTriage (D3799, 2026-11-29): Machine::reset leaves glue/erasure; harmless today. Not run. Size M. Evidence: docs/reviews/SW-1808-kept-search-session.md findings 4,5; overlaps SW-1979 (do together)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4335,12 +4390,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:test",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding test proposal). Waiting on D2583 (rec: yes). Expected: 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-1808's review (docs/reviews/SW-1808-kept-search-session.md, finding test proposal). Waiting on D2583 (rec: yes). Expected: 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Randomised kept-session test. Waits on D2583 (rec yes); answer not found. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4760,12 +4818,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 1). Absorbs SW-1817 and the guide half of SW-1815. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/guide/06-namespaces-and-library.md:316 still says \"Under --js every operation runs as written, on the list\".\n",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 1). Absorbs SW-1817 and the guide half of SW-1815. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/guide/06-namespaces-and-library.md:316 still says \"Under --js every operation runs as written, on the list\".\n\nTriage (D3799, 2026-11-29): Guide, std Array doc and tour page claims about arrays under --js; native is now the default. Size S. Evidence: docs/guide/06-namespaces-and-library.md:329 still says 'Under --js every operation runs as written, on the list'",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4775,12 +4835,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 2). Needs one profiled run of 5-20 s (D2636). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; chapter 11 not re-read today.\n",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 2). Needs one profiled run of 5-20 s (D2636). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; chapter 11 not re-read today.\n\nTriage (D3799, 2026-11-29): Requote chapter 11's profile after one profiled day-11 run. Size S. Evidence: audit 22 Nov: chapter 11 not re-read",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4805,12 +4867,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 5). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: @[tailrec] is in docs/syntax.md:733 and :757 but not in docs/guide or web/guide.\n",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 5). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: @[tailrec] is in docs/syntax.md:733 and :757 but not in docs/guide or web/guide.\n\nTriage (D3799, 2026-11-29): Guide section plus tour page. Size S. Evidence: @[tailrec] is in docs/syntax.md:733,757 but in neither docs/guide nor web/guide (grep)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4820,12 +4884,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 6). Overlaps SW-1643 (stage 2' docs): run as part of it or right after. D2635. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: \"record eta\" is not in docs/guide, docs/syntax.md or web/guide, though examples/accept/records.sw:59 uses it.\n\nBacklog grooming 27 Nov 2026: Part done: docs/syntax.md:16 now documents \"Record eta\" (with the `Pt.eta … := byComputing` example and the one-constructor caveat). Remaining: the guide chapter and a tour page (not in docs/guide or web/guide), and the 'until stage 2' note at examples/accept/records.sw:57-61. \"a record equals … by rfl\" → `byComputing`.\n",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 6). Overlaps SW-1643 (stage 2' docs): run as part of it or right after. D2635. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: \"record eta\" is not in docs/guide, docs/syntax.md or web/guide, though examples/accept/records.sw:59 uses it.\n\nBacklog grooming 27 Nov 2026: Part done: docs/syntax.md:16 now documents \"Record eta\" (with the `Pt.eta … := byComputing` example and the one-constructor caveat). Remaining: the guide chapter and a tour page (not in docs/guide or web/guide), and the 'until stage 2' note at examples/accept/records.sw:57-61. \"a record equals … by rfl\" → `byComputing`.\n\nTriage (D3799, 2026-11-29): Part done: left is the guide chapter, a tour page and the 'until stage 2' note. Size S. Evidence: docs/syntax.md:16 documents Record eta; docs/guide and web/guide have none; examples/accept/records.sw:57-61 still has the stage-2 note",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4835,12 +4901,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 9). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: web/guide (45 files) has no holes or live-goals page.\n",
+      "body": "From SW-1850's audit (docs/reviews/SW-1850-guide-accuracy.md §6, ticket 9). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: web/guide (45 files) has no holes or live-goals page.\n\nTriage (D3799, 2026-11-29): Tour page for holes and live goals. Size S. Evidence: web/guide has 45 files, none on holes or live goals (ls)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5026,12 +5094,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "syntax"
+        "syntax",
+        "kind:docs",
+        "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 8; F12). D2671 [rec: yes]. 90 min. After SW-1878.\n\nAudit note (22 Nov): Audit 22 Nov: no commit or doc named grammar chapter; still open. Its 'After SW-1878' condition is not met (1878 only partly done).\n",
+      "body": "From the syntax code review (docs/reviews/code-review-syntax.md, tickets to file, 8; F12). D2671 [rec: yes]. 90 min. After SW-1878.\n\nAudit note (22 Nov): Audit 22 Nov: no commit or doc named grammar chapter; still open. Its 'After SW-1878' condition is not met (1878 only partly done).\n\nTriage (D3799, 2026-11-29): Grammar chapter; its dependency not met. Size L. Evidence: no grammar chapter in docs/ (ls); SW-1878 only partly done",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5448,12 +5518,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "driver"
+        "driver",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-driver.md (lane D). L5-L7. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From docs/reviews/code-review-driver.md (lane D). L5-L7. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Stale doc-link warnings and cancel-watching left on after a panic; no repro written. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5568,12 +5642,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 8). F4, F19. 45-60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 8). F4, F19. 45-60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Expression types recorded and discarded per std expression in library loads. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5806,12 +5882,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane C). D2733 [rec: yes]. 60-90 min.\n\nFrom docs/proposals/lsp-failure-policy.md: stages 4 (reread stitchwort.yaml; unreadable projects shown in the editor, D2744) and 5 (unload closed projects, D2733), after SW-1948, one after the other.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/lsp/src/lib.rs:3430 comments that rereading a changed stitchwort.yaml (SW-1950) 'should be' done, but no code does it.\n",
+      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane C). D2733 [rec: yes]. 60-90 min.\n\nFrom docs/proposals/lsp-failure-policy.md: stages 4 (reread stitchwort.yaml; unreadable projects shown in the editor, D2744) and 5 (unload closed projects, D2733), after SW-1948, one after the other.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/lsp/src/lib.rs:3430 comments that rereading a changed stitchwort.yaml (SW-1950) 'should be' done, but no code does it.\n\nTriage (D3799, 2026-11-29): LSP rereads stitchwort.yaml on change; drop sessions of closed projects. Size M. Evidence: crates/lsp/src/lib.rs:3884 comment says rereading stitchwort.yaml 'should be' done; no code does",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5874,12 +5952,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane H). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From docs/reviews/code-review-cli-lsp-web-fmt.md (lane H). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Small fixes listed in the review. Size M. Evidence: docs/reviews/code-review-cli-lsp-web-fmt.md lane H",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6208,12 +6288,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n",
+      "body": "From docs/proposals/lsp-failure-policy.md. Stage 2. D2701, D2743. Absorbs the rest of SW-1821, tactics review F3, driver review L7. 45 min.\n\nFrom docs/reviews/record-eta-as-merged.md: the NO_ETA panic leak is also SW-1901; do them as one.\n\nAudit note (22 Nov): Audit 22 Nov: line numbers moved: the per-candidate catch_unwind is now crates/elab/src/search.rs:1512, NO_ETA is set/reset at crates/elab/src/unify.rs:2707-2709 (static at :2280), still without a guard.\n\nBacklog grooming 27 Nov 2026: Per-candidate catch and NO_ETA lines moved again (`search.rs`, `unify.rs`); the ticket should name the symbols, not line numbers. Overlaps SW-1821 (already noted by the audit) and SW-1901: do as one lane.\n\nTriage (D3799, 2026-11-29): Panic hygiene: panic between set and reset leaves eta off for good. Panic rule gives major; hypothetical today. Do as one lane with SW-1821 and SW-1901. Size M. Evidence: search.rs per-candidate catch_unwind and unify.rs NO_ETA set/reset still unguarded (audit 22 Nov)",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6223,12 +6307,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/lsp-failure-policy.md. Stage 7, after SW-1948. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the playground gives up after 3 restarts (web/editor/src/editor-entry.js:248) while the language server's budget is 5 (crates/lsp/src/lib.rs:1149).\n",
+      "body": "From docs/proposals/lsp-failure-policy.md. Stage 7, after SW-1948. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the playground gives up after 3 restarts (web/editor/src/editor-entry.js:248) while the language server's budget is 5 (crates/lsp/src/lib.rs:1149).\n\nTriage (D3799, 2026-11-29): Same restart budget and notice wording as the server. Size S. Evidence: web/editor/src/editor-entry.js:318 gives up after 3 restarts; crates/lsp/src/lib.rs budget is 5",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6550,12 +6636,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "web"
+        "web",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/long-chains.md (stage 1). Needs a wasm build and headless browser: Matt's OK. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; needs a wasm build and headless browser.\n",
+      "body": "From docs/proposals/long-chains.md (stage 1). Needs a wasm build and headless browser: Matt's OK. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; needs a wasm build and headless browser.\n\nTriage (D3799, 2026-11-29): Measure chain limits and fix four stale notes. Size M. Evidence: audit 22 Nov: needs wasm build and headless browser (Matt's OK)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7293,12 +7381,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1820 (SW-1808 review finding 6). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests, never from crates/lsp/src.\n",
+      "body": "From SW-1820 (SW-1808 review finding 6). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests, never from crates/lsp/src.\n\nTriage (D3799, 2026-11-29): A cancelled search runs to its end; wire cancellation. Size M. Evidence: Session::cancellable (crates/driver/src/rewind.rs:87) is called only from driver tests; crates/lsp/src has only a 'cancellable': false literal",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7420,12 +7510,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/SW-2080-merges-7-nov.md (S1-S4). Before or with SW-2067 (both touch keep_search_worker). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: queue_search still at crates/lsp/src/lib.rs:1951; follow-ups unchecked in detail.\n",
+      "body": "From docs/reviews/SW-2080-merges-7-nov.md (S1-S4). Before or with SW-2067 (both touch keep_search_worker). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: queue_search still at crates/lsp/src/lib.rs:1951; follow-ups unchecked in detail.\n\nTriage (D3799, 2026-11-29): Search-panic test and two small tidy-ups. Size M. Evidence: audit 22 Nov: queue_search still at lsp/lib.rs:1951",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7604,12 +7696,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2091. After SW-2104 (same file). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has a search supervisor per worker (:496) and no searches-off flag.\n",
+      "body": "From SW-2091. After SW-2104 (same file). 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has a search supervisor per worker (:496) and no searches-off flag.\n\nTriage (D3799, 2026-11-29): Stopped supervisor still drains the shared queue; answers null. Not run. Size S. Evidence: audit 22 Nov: no searches-off flag in crates/lsp/src/lib.rs",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7619,12 +7715,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From docs/reviews/SW-2116-lsp-recovery-round-3.md (lane 3). Only ever causes a null answer that an edit cures. After SW-2118. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: panicked searches are keyed (Url, version, kind) only (crates/lsp/src/lib.rs:1064-1068).\n",
+      "body": "From docs/reviews/SW-2116-lsp-recovery-round-3.md (lane 3). Only ever causes a null answer that an edit cures. After SW-2118. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: panicked searches are keyed (Url, version, kind) only (crates/lsp/src/lib.rs:1064-1068).\n\nTriage (D3799, 2026-11-29): Memory key too narrow; only causes a null answer an edit cures. Size S. Evidence: crates/lsp/src/lib.rs:1064-1068 panicked searches keyed (Url, version, kind) only",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7664,12 +7764,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "driver"
+        "driver",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2090. Harmless (the shared flag stays set) but wasted work on every cancelled edit. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: the full rewinds are now at crates/driver/src/project.rs:291 and :610 (ticket cited :166, which moved).\n",
+      "body": "From SW-2090. Harmless (the shared flag stays set) but wasted work on every cancelled edit. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: the full rewinds are now at crates/driver/src/project.rs:291 and :610 (ticket cited :166, which moved).\n\nTriage (D3799, 2026-11-29): Skip the recheck when the budget is cancelled. Size S. Evidence: full rewinds now at crates/driver/src/project.rs:291 and :610",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8559,12 +8661,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/reviews/SW-2213-guide-coverage.md, lane C. After SW-2189 (renames). Chapter 7 already uses set.popMin before the guide introduces it. 40 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/guide/06 has no insertIn/containsIn/removeIn/popMin text (07-recursion.md:152 uses set.popMin); web/guide/14-map-set.sw covers Map.counts.\n",
+      "body": "From docs/reviews/SW-2213-guide-coverage.md, lane C. After SW-2189 (renames). Chapter 7 already uses set.popMin before the guide introduces it. 40 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/guide/06 has no insertIn/containsIn/removeIn/popMin text (07-recursion.md:152 uses set.popMin); web/guide/14-map-set.sw covers Map.counts.\n\nTriage (D3799, 2026-11-29): Map/Set section of chapter 6. Size S. Evidence: docs/guide/06 has no insertIn/containsIn/popMin text (grep); 07-recursion.md:152 uses set.popMin first",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8574,12 +8678,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/reviews/SW-2213-guide-coverage.md, lane E. 75 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: web/guide has no tour page for cases, counterexamples or multi-line text.\n",
+      "body": "From docs/reviews/SW-2213-guide-coverage.md, lane E. 75 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: web/guide has no tour page for cases, counterexamples or multi-line text.\n\nTriage (D3799, 2026-11-29): Tour pages for cases, counterexamples, multi-line text. Size M. Evidence: no counterexample or multi-line text tour page in web/guide (grep)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8589,12 +8695,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:bug",
+        "state:needs-decision",
+        "impact:low",
+        "sev:major"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L1. Waits on D3220. 90 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\nD3220 parked — Matt, 7 Nov 2026: \"Let's put it on the backlog, because I need to go and remind myself exactly what our translated example is.\" Don't start until he answers.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: D3220 is parked by Matt; the project is now at examples/projects/accept/trip-journal (Trip/Merge.sw).\n",
+      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L1. Waits on D3220. 90 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\nD3220 parked — Matt, 7 Nov 2026: \"Let's put it on the backlog, because I need to go and remind myself exactly what our translated example is.\" Don't start until he answers.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: D3220 is parked by Matt; the project is now at examples/projects/accept/trip-journal (Trip/Merge.sw).\n\nTriage (D3799, 2026-11-29): Merge bugs in an example project (stop relink, lost pin). D3220 parked by Matt 7 Nov. Size M. Evidence: examples/projects/accept/trip-journal; repros in docs/reviews/SW-2219-trip-journal.md, not run",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8604,12 +8714,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "refactor"
+        "refactor",
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L2, after SW-2222. Keep the Float sums of unknowns under binders (SW-1744's shape). 60 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2222; project at examples/projects/accept/trip-journal.\n\nBacklog grooming 27 Nov 2026: \"lemmas become rfl\" → `byComputing` (SW-3564). Waits on SW-2222/D3220 as before.\n",
+      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L2, after SW-2222. Keep the Float sums of unknowns under binders (SW-1744's shape). 60 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2222; project at examples/projects/accept/trip-journal.\n\nBacklog grooming 27 Nov 2026: \"lemmas become rfl\" → `byComputing` (SW-3564). Waits on SW-2222/D3220 as before.\n\nTriage (D3799, 2026-11-29): Style refresh; 'lemmas become rfl' now byComputing. Size M. Evidence: waits behind SW-2222 (D3220)",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8619,12 +8732,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "refactor"
+        "refactor",
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L3, after SW-2223. 75 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2223; project at examples/projects/accept/trip-journal.\n",
+      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L3, after SW-2223. 75 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2223; project at examples/projects/accept/trip-journal.\n\nTriage (D3799, 2026-11-29): Style refresh 2. Size M. Evidence: waits behind SW-2223",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8634,12 +8750,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L4, after SW-2222. 60 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2222; project at examples/projects/accept/trip-journal.\n",
+      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L4, after SW-2222. 60 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2222; project at examples/projects/accept/trip-journal.\n\nTriage (D3799, 2026-11-29): Missing kept theorems and README fixes. Size M. Evidence: waits behind SW-2222",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8649,12 +8768,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L5, after SW-2222; waits on D3220. 90 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\nD3220 parked — Matt, 7 Nov 2026: \"Let's put it on the backlog, because I need to go and remind myself exactly what our translated example is.\" Don't start until he answers.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits on D3220 (Matt); project at examples/projects/accept/trip-journal.\n",
+      "body": "From docs/reviews/SW-2219-trip-journal.md, lane L5, after SW-2222; waits on D3220. 90 min. Tests: the project's check, test and audit Trip; the_trip_journal_checks; hash_stability::projects.\n\nD3220 parked — Matt, 7 Nov 2026: \"Let's put it on the backlog, because I need to go and remind myself exactly what our translated example is.\" Don't start until he answers.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits on D3220 (Matt); project at examples/projects/accept/trip-journal.\n\nTriage (D3799, 2026-11-29): Headline idempotence theorem for merge. Size L. Evidence: waits behind SW-2222 and D3220",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8732,12 +8854,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/proposals/audit-proved-instances.md stage 4, after SW-2231. Could fold into SW-2225. 30 min.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2222; SW-3920 and SW-3928 changed the witness rule, so recount the warnings first.\n",
+      "body": "From docs/proposals/audit-proved-instances.md stage 4, after SW-2231. Could fold into SW-2225. 30 min.\n\n7 Nov: waits with SW-2222 (D3220 parked by Matt).\n\n7 Nov: backlog, deprioritised. Matt, 7 Nov 2026: \"let's deprioritize Stitchwort audit work. I think it's not obviously high priority. Keep it on the backlog.\"\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits behind SW-2222; SW-3920 and SW-3928 changed the witness rule, so recount the warnings first.\n\nTriage (D3799, 2026-11-29): Recount the warnings first. Size S. Evidence: waits behind SW-2222; Matt 7 Nov deprioritised audit work; SW-3920/3928 changed the witness rule",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10399,12 +10524,14 @@
       "where": "",
       "labels": [
         "editor",
-        "refactoring"
+        "refactoring",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "docs/proposals/refactoring.md §3.3 (SW-2626). D3467. Needs R3 (SW-2629). Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "docs/proposals/refactoring.md §3.3 (SW-2626). D3467. Needs R3 (SW-2629). Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Rename oracle tests over examples and projects. Size M. Evidence: rename command exists; no rename oracle test (grep crates/*/tests)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10414,12 +10541,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "editor"
+        "editor",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1980's lane (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: window/showMessageRequest is used only for the rename refusal (crates/lsp/src/lib.rs:136); the Restart Server command exists (editors/vscode/extension.js:148) but the recovery notices don't offer it.\n",
+      "body": "From SW-1980's lane (10 Nov 2026). Est. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: window/showMessageRequest is used only for the rename refusal (crates/lsp/src/lib.rs:136); the Restart Server command exists (editors/vscode/extension.js:148) but the recovery notices don't offer it.\n\nTriage (D3799, 2026-11-29): Offer Restart Server on recovery notices. Size S. Evidence: showMessageRequest used only for rename refusal (crates/lsp/src/lib.rs:161); Restart command in editors/vscode/extension.js",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10429,12 +10558,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "editor"
+        "editor",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-1980's lane (10 Nov 2026). Low priority. Est. 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Changed non-open .sw outside a project not reloaded. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10445,12 +10578,14 @@
       "where": "",
       "labels": [
         "editor",
-        "refactoring"
+        "refactoring",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-2627 (10 Nov 2026). The field case matters for R7 (field renames); the rest for find references. Est. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Reference gaps: named arguments, constructor fields in types, doc links; matters for field rename. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10525,12 +10660,14 @@
       "where": "",
       "labels": [
         "editor",
-        "refactoring"
+        "refactoring",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2629 (10 Nov 2026). Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/rename.rs has no lone-file (LiveFile) trial.\n",
+      "body": "From SW-2629 (10 Nov 2026). Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/rename.rs has no lone-file (LiveFile) trial.\n\nTriage (D3799, 2026-11-29): Rename for a lone file. Size M. Evidence: grep LiveFile crates/lsp/src/rename.rs: no match",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10541,12 +10678,14 @@
       "where": "",
       "labels": [
         "editor",
-        "refactoring"
+        "refactoring",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-2629 (10 Nov 2026): a rename in AoC Day 2 in the playground took ~130 s. SW-2634 (rewind only dependants) is the main speed fix. Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has workDoneProgress only for the proof search (:131, :1974), not rename.\n",
+      "body": "From SW-2629 (10 Nov 2026): a rename in AoC Day 2 in the playground took ~130 s. SW-2634 (rewind only dependants) is the main speed fix. Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/lsp/src/lib.rs has workDoneProgress only for the proof search (:131, :1974), not rename.\n\nTriage (D3799, 2026-11-29): Rename progress; make rename's browser test cheaper. Size M. Evidence: workDoneProgress only for proof search (lsp/lib.rs:131,1974)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10618,12 +10757,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/tutorial has parts 1 and 2 only.\n\nBacklog grooming 27 Nov 2026: \"(ring)\" → `algebra`; \"match induct\" check against the current spelling before briefing. Still true: docs/tutorial has parts 1 and 2 only.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/tutorial has parts 1 and 2 only.\n\nBacklog grooming 27 Nov 2026: \"(ring)\" → `algebra`; \"match induct\" check against the current spelling before briefing. Still true: docs/tutorial has parts 1 and 2 only.\n\nTriage (D3799, 2026-11-29): Tutorial part 3; check 'match induct' spelling, (ring) is now algebra. Size L. Evidence: docs/tutorial has only 01-proving-programs.sw and 02-specs.sw",
       "created": "2026-11-10",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10680,11 +10821,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "From SW-2634 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-2634 (10 Nov 2026).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Skip dependants whose signatures are unchanged in a trial. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10693,11 +10837,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "editor-playground",
-      "body": "From SW-2648 (10 Nov 2026). Rare; untested.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-2648 (10 Nov 2026). Rare; untested.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): SameStatement refusal; no repro. Size S. Evidence: audit 22 Nov: rare, untested",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10706,11 +10855,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "From SW-2648 (10 Nov 2026). Only if SW-2655's sweep needs it.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-2648 (10 Nov 2026). Only if SW-2655's sweep needs it.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Only if SW-2655's sweep needs it. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10890,11 +11042,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "From SW-2655 (10 Nov 2026). Est. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-2655 (10 Nov 2026). Est. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Name the re-proved theorem in a trial refusal. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11019,11 +11174,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
       "epic": "docs-tutorials",
-      "body": "D3479 (Matt, 10 Nov 2026). After the D3480 note so examples match. Sonnet. Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/proving-guide.md has no \"where a fact lives\" rule (D3479).\n",
+      "body": "D3479 (Matt, 10 Nov 2026). After the D3480 note so examples match. Sonnet. Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: docs/proving-guide.md has no \"where a fact lives\" rule (D3479).\n\nTriage (D3799, 2026-11-29): D3479 rule with four cases. Size S. Evidence: docs/proving-guide.md has no 'where a fact lives' rule (grep)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11609,11 +11767,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "editor-playground",
-      "body": "Bring forward: readable-proofs.md rec 2 (goal --steps shows every state of a proof in one query).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "Bring forward: readable-proofs.md rec 2 (goal --steps shows every state of a proof in one query).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Goal --steps and step commands. Size L. Evidence: docs/proposals/goal-at-any-point.md stage 4; still open",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11622,11 +11783,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): cases/omega detail in goals. Size M. Evidence: stage 5; still open",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11635,11 +11799,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Goals after an error in probe runs. Size M. Evidence: stage 6; still open",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11746,11 +11913,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): goalAt returns null off the hole. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11772,11 +11942,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: the FILE:LINE[:COL] split is written twice (crates/cli/src/main.rs:3699 and :3824, both rsplit_once(':')).\n\nBacklog grooming 27 Nov 2026: Line numbers moved: the two `rsplit_once(':')` sites are `crates/cli/src/main.rs:3982` and `:4107`.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: the FILE:LINE[:COL] split is written twice (crates/cli/src/main.rs:3699 and :3824, both rsplit_once(':')).\n\nBacklog grooming 27 Nov 2026: Line numbers moved: the two `rsplit_once(':')` sites are `crates/cli/src/main.rs:3982` and `:4107`.\n\nTriage (D3799, 2026-11-29): Share FILE:LINE:COL parsing. Size S. Evidence: two rsplit_once(':') sites at crates/cli/src/main.rs:3982 and :4107 (27 Nov grooming)",
       "created": "2026-11-11",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11803,11 +11976,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: LSP source loaders set open_goals: Default::default() (crates/lsp/src/source.rs:221, :275).\n\nBacklog grooming 27 Nov 2026: Line numbers moved: `open_goals: Default::default()` at `crates/lsp/src/source.rs:233` and `:287`.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: LSP source loaders set open_goals: Default::default() (crates/lsp/src/source.rs:221, :275).\n\nBacklog grooming 27 Nov 2026: Line numbers moved: `open_goals: Default::default()` at `crates/lsp/src/source.rs:233` and `:287`.\n\nTriage (D3799, 2026-11-29): Decide when a problems panel needs open-goals. Size S. Evidence: crates/lsp/src/source.rs:233,:287 open_goals: Default::default()",
       "created": "2026-11-11",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11880,11 +12057,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Cursor on a bar-arm def signature shows a generated type. Size S. Evidence: audit 22 Nov: still open; not rerun",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12420,11 +12602,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split offered for pair-typed variables. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12447,14 +12632,16 @@
     {
       "id": 2891,
       "title": "[Opus] Proving with Stitchwort: outline of a new Stitchwort-native proving tutorial (same arc as SF LF chapters 1-4 and on), teaching the editor (VS Code and playground) as part of the method (D3520)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "docs-tutorials",
-      "body": "D3520 (Matt, 11 Nov 2026): 'having a new native Stitchwork tutorial would be useful that is just focused on purely ... communicating the same general ideas but in a very Stitchwork-specific way. I would like it to teach the reader about the capabilities of the editor as well. So I guess the two targets would be they're running it in VS Code or they're running it in the playground on the web, and that they can do stuff like case split ... start the new book.' Written fresh (not SF prose); sf/ stays the faithful port. Paper lane: outline first, for Matt to review before chapters. Expected: 60 min.\n\nProgress (Opus lane, 11 Nov 2026): outline written, docs/proposals/proving-with-stitchwort-outline.md (commit 74ce2fa15 on lane/SW-2891). 16 chapters in 3 parts; editor-action matrix verified by reading code; gaps G1-G10; 8 decisions for Matt. Paper only; ran the release binary twice on a scratch file (inductive props, inversion, | () forms). Moved to review.\n\n16 Nov triage: outline on main (docs/proposals/proving-with-stitchwort-outline.md); its 8 decisions not yet brought to Matt; parked in backlog until the proving book is scheduled.\n\nAudit note (22 Nov): 22 Nov 2026: outline is on main (74ce2fa15); its 8 decisions are still not answered by Matt.\n",
+      "body": "D3520 (Matt, 11 Nov 2026): 'having a new native Stitchwork tutorial would be useful that is just focused on purely ... communicating the same general ideas but in a very Stitchwork-specific way. I would like it to teach the reader about the capabilities of the editor as well. So I guess the two targets would be they're running it in VS Code or they're running it in the playground on the web, and that they can do stuff like case split ... start the new book.' Written fresh (not SF prose); sf/ stays the faithful port. Paper lane: outline first, for Matt to review before chapters. Expected: 60 min.\n\nProgress (Opus lane, 11 Nov 2026): outline written, docs/proposals/proving-with-stitchwort-outline.md (commit 74ce2fa15 on lane/SW-2891). 16 chapters in 3 parts; editor-action matrix verified by reading code; gaps G1-G10; 8 decisions for Matt. Paper only; ran the release binary twice on a scratch file (inductive props, inversion, | () forms). Moved to review.\n\n16 Nov triage: outline on main (docs/proposals/proving-with-stitchwort-outline.md); its 8 decisions not yet brought to Matt; parked in backlog until the proving book is scheduled.\n\nAudit note (22 Nov): 22 Nov 2026: outline is on main (74ce2fa15); its 8 decisions are still not answered by Matt.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (74ce2fa15): The ticket's deliverable, the outline, is merged. Its 8 decisions for Matt and gaps G1-G10 (own tickets SW-2895..2900) remain; raise the decisions when the book is scheduled. Evidence: docs/proposals/proving-with-stitchwort-outline.md on main (commit 74ce2fa15); board note 16 Nov",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": [
         "74ce2fa15"
       ]
@@ -12465,11 +12652,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split actions for indexed-family hypotheses and ∨ ∧ ∃. Size M. Evidence: outline gap G4",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12494,11 +12684,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: outline gap G7 (proving-with-stitchwort-outline.md:597); no task exists.\n\nBacklog grooming 27 Nov 2026: Title uses old words: \"tries byComputing, cases, arithmetic, algebra and search on every ? …\" (was rfl, omega, ring).\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: outline gap G7 (proving-with-stitchwort-outline.md:597); no task exists.\n\nBacklog grooming 27 Nov 2026: Title uses old words: \"tries byComputing, cases, arithmetic, algebra and search on every ? …\" (was rfl, omega, ring).\n\nTriage (D3799, 2026-11-29): Task trying byComputing, cases, arithmetic, algebra, search on every ?. Size S. Evidence: outline gap G7; no such task in Taskfile.yml",
       "created": "2026-11-11",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12507,11 +12700,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: outline gap G8; nothing built.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: outline gap G8; nothing built.\n\nTriage (D3799, 2026-11-29): Packaged install of binary and extension. Size L. Evidence: outline gap G8; nothing built",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12520,11 +12716,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: outline gap G9; nothing built.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: outline gap G9; nothing built.\n\nTriage (D3799, 2026-11-29): HTML rendering of book chapters. Size M. Evidence: outline gap G9; nothing built",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12598,11 +12797,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): pick() waits for the first check. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12611,11 +12813,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): DUMP helper logs didChange. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12752,11 +12957,15 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "state:needs-repro",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Back to backlog (audit 22 Nov): nothing running.\n",
+      "body": "\n\nAudit note (22 Nov): Back to backlog (audit 22 Nov): nothing running.\n\nTriage (D3799, 2026-11-29): 123 s browser test to profile. Size M. Evidence: back in backlog 22 Nov",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12778,11 +12987,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "D3528 (Matt, 12 Nov 2026): 'Let's skip chapter 3 for now; we may come back to it later.' Not started; wait for Matt to raise it again.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: D3528 deferred it; book/src has chapters 0 to 2 only.\n",
+      "body": "D3528 (Matt, 12 Nov 2026): 'Let's skip chapter 3 for now; we may come back to it later.' Not started; wait for Matt to raise it again.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: D3528 deferred it; book/src has chapters 0 to 2 only.\n\nTriage (D3799, 2026-11-29): Wait for Matt to raise it again. Size L. Evidence: book/src has only chapters 0 to 2; D3528 deferred chapter 3",
       "created": "2026-11-12",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13285,11 +13498,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13298,11 +13514,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: check_cache Store::read returns Option<Vec<u8>> (crates/driver/src/check_cache.rs:217, :449).\n\nBacklog grooming 27 Nov 2026: `Store::read` returning `Option<Vec<u8>>` is now at `crates/driver/src/check_cache.rs:220` (and `:362`); still true.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: check_cache Store::read returns Option<Vec<u8>> (crates/driver/src/check_cache.rs:217, :449).\n\nBacklog grooming 27 Nov 2026: `Store::read` returning `Option<Vec<u8>>` is now at `crates/driver/src/check_cache.rs:220` (and `:362`); still true.\n\nTriage (D3799, 2026-11-29): Borrow or Rc instead of cloning up to 2.5 MB. Size S. Evidence: crates/driver/src/check_cache.rs:220 and :362 read returns Option<Vec<u8>>",
       "created": "2026-11-13",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13684,11 +13903,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: no 'add .read' fix exists in the driver or lsp sources.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: no 'add .read' fix exists in the driver or lsp sources.\n\nTriage (D3799, 2026-11-29): Quick fix from a structured mismatch field. Size S. Evidence: no 'add .read' fix in driver or lsp (audit 22 Nov)",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13729,11 +13951,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground re-check design (needs design). Size L. Evidence: docs/reviews/SW-3071-profile.md options 2-3; still open",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14111,11 +14336,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Show 'still checking X' in the server. Size S. Evidence: audit 22 Nov: still open",
       "created": "2026-11-14",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14356,11 +14584,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still stale at docs/guide/08-abilities.md:363 (\"A handler still can't go around partial code\").\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still stale at docs/guide/08-abilities.md:363 (\"A handler still can't go around partial code\").\n\nTriage (D3799, 2026-11-29): Stale claim; fix text. Size S. Evidence: docs/guide/08-abilities.md:377 still says 'A handler still can't go around partial code'",
       "created": "2026-11-14",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14385,11 +14616,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Document AlwaysTree route. Size S. Evidence: no Effect.AlwaysTree in docs/proving-guide.md (grep)",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14565,11 +14799,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Two note edits. Size S. Evidence: docs/proposals/text-patterns.md:472,509 still call stage 5 optional/measured first",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14753,11 +14990,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-3374 (f5342ac04) put facts in the goal index only; the LSP goal panel, goal --at JSON and search_at/at.rs still ignore them (no 'facts' use in crates/lsp/src/lib.rs, crates/driver/src/at.rs, crates/cli/src/main.rs).\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-3374 (f5342ac04) put facts in the goal index only; the LSP goal panel, goal --at JSON and search_at/at.rs still ignore them (no 'facts' use in crates/lsp/src/lib.rs, crates/driver/src/at.rs, crates/cli/src/main.rs).\n\nTriage (D3799, 2026-11-29): Facts in goal panel and goal --at JSON. Size S. Evidence: no 'facts' use in crates/lsp/src/lib.rs or cli main.rs; at.rs:154 has a facts field (check it is the catch-all one before starting)",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14927,11 +15167,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Lemma for a goal in a Text prefix arm. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15125,11 +15368,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Two doc fixes. Size S. Evidence: games/rogue/NOTES.md:118 still claims Rust resolves from expected type; docs/proposals/namespaces.md:1091 §4.9 still uses Decidable's Yes",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15214,14 +15460,16 @@
     {
       "id": 3410,
       "title": "[Sonnet] float.md: Dafny now documents IEEE fp32/fp64 on master (unreleased as of v4.11.0); revisit the comparison (SW-3389 finding). Later sweep batches: use curl + pdftotext (nix poppler-utils) for sources WebFetch can't read (Rocq SSReflect pages, F* prims.fst, ACL2, MLton)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Closed by triage (D3799, 2026-11-29), done-elsewhere (46337bed0): The Dafny comparison is revised; only a tip for later sweeps (curl + pdftotext) remains, which is no work item. Evidence: docs/proposals/float.md:371 already says 'corrected 15 Nov 2026: the reference manual on master documents fp32 and fp64 ... unreleased as of v4.11.0'",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15741,11 +15989,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Guide section on proving parsers; check how much byWalking text already covers it. Size S. Evidence: docs/proving-guide.md:448,1253 cover Gives/ReadsIn via byWalking; no section on Runs/RunsFrom/Declines",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15793,14 +16044,16 @@
     {
       "id": 3515,
       "title": "[Sonnet] Proving guide: pattern let (let Witness x (Both a b) := lemma …, docs/syntax.md:2491-2513) and .left/.right projections are documented but unused in the toy (0 uses vs 286 one-arm matches; friction 27 partly stale); add a guide paragraph (SW-3514)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Toy counts (0 uses vs 286 one-arm matches) are gone with tools/toyfmt (SW-4607). Re-derive with tools/fmt or std; the guide paragraph on pattern `let` and `.left/.right` is still wanted.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: Toy counts (0 uses vs 286 one-arm matches) are gone with tools/toyfmt (SW-4607). Re-derive with tools/fmt or std; the guide paragraph on pattern `let` and `.left/.right` is still wanted.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (aa3235eda): Paragraph exists in the guide. Evidence: docs/proving-guide.md:85 and :106 now document .left/.right and 'a pattern let with _s' (proof tuples L1, SW-3516)",
       "created": "2026-11-16",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16742,11 +16995,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Split omits arms ruled out by hypotheses; make web-guide pin test cheaper. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16891,11 +17147,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Completion may offer field accessors as importable; check validity first. Size S. Evidence: audit 22 Nov: still open; question whether such an import is valid",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16933,11 +17194,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Code action requests repeat a full search. Size M. Evidence: audit 22 Nov: expand tests ~50 s each",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16959,11 +17223,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still missing from the index: check-cache-across-updates, fmt-consolidation-statements, fmt-list-functions-via-std, guard-refinement, lane-checks-for-new-examples, match-induct-friction, partial-unfold, premise-filled-by-computing, proof-match-likewise(-prior-art), queued-placeholders-take-lets, self-hosted-fmt-s1/s2-sketch, walk-runs.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: still missing from the index: check-cache-across-updates, fmt-consolidation-statements, fmt-list-functions-via-std, guard-refinement, lane-checks-for-new-examples, match-induct-friction, partial-unfold, premise-filled-by-computing, proof-match-likewise(-prior-art), queued-placeholders-take-lets, self-hosted-fmt-s1/s2-sketch, walk-runs.\n\nTriage (D3799, 2026-11-29): Index every proposal. Size S. Evidence: docs/proposals/README.md lacks guard-refinement, walk-runs, check-cache-across-updates (grep)",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17469,11 +17736,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: examples/reject/match-refines-goal-once.sw and match-written-argument-not-refined.sw exist in neither examples/reject nor examples/accept; look up the new names with git log --follow.\n\nBacklog grooming 27 Nov 2026: New names (from `git show -M --name-status 3341e71ec`): `examples/reject/match-written-argument-not-refined.sw` → `examples/accept/match-written-argument-transported.sw` (equation-lemmas.md:841); `examples/reject/match-refines-goal-once.sw` → `examples/accept/match-refines-goal-again.sw` (aoc/NOTES-2024.md:5068). Both are now accept examples, so the prose \"is the failure\" at NOTES-2024.md:5068 and \"Reject test:\" at equation-lemmas.md:841 also need rewording.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: examples/reject/match-refines-goal-once.sw and match-written-argument-not-refined.sw exist in neither examples/reject nor examples/accept; look up the new names with git log --follow.\n\nBacklog grooming 27 Nov 2026: New names (from `git show -M --name-status 3341e71ec`): `examples/reject/match-written-argument-not-refined.sw` → `examples/accept/match-written-argument-transported.sw` (equation-lemmas.md:841); `examples/reject/match-refines-goal-once.sw` → `examples/accept/match-refines-goal-again.sw` (aoc/NOTES-2024.md:5068). Both are now accept examples, so the prose \"is the failure\" at NOTES-2024.md:5068 and \"Reject test:\" at equation-lemmas.md:841 also need rewording.\n\nTriage (D3799, 2026-11-29): Point at examples/accept/match-written-argument-transported.sw and the other new name (see ticket note). Size S. Evidence: docs/proposals/equation-lemmas.md:841 and aoc/NOTES-2024.md:5068 still name the reject paths",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18462,11 +18732,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "\n\nBacklog grooming 27 Nov 2026 (closed as a duplicate): The 'at' variable gotcha is also in SW-3984's body (SW-3969 and SW-4056 lines). Keep 3929 (focused, DeepSeek-sized); strike those two lines from 3984.\n\nCorrection (27 Nov): reopened. The grooming note above wrongly closed this card; keep it (it is the focused card) and strike the at-variable lines (SW-3969, SW-4056) from SW-3984.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026 (closed as a duplicate): The 'at' variable gotcha is also in SW-3984's body (SW-3969 and SW-4056 lines). Keep 3929 (focused, DeepSeek-sized); strike those two lines from 3984.\n\nCorrection (27 Nov): reopened. The grooming note above wrongly closed this card; keep it (it is the focused card) and strike the at-variable lines (SW-3969, SW-4056) from SW-3984.\n\nTriage (D3799, 2026-11-29): Bracket a variable named at in rewrite ... then. Size S. Evidence: docs/proving-guide.md has no 'at' variable note (grep)",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18488,11 +18761,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Std file conventions. Size S. Evidence: no namespace-line note in std README or workflow.md (grep)",
       "created": "2026-11-18",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18627,11 +18903,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
       "epic": "docs-tutorials",
-      "body": "Also (SW-3963): a full cases blew the 64-case budget on an if over a list; pull the Bool out as a parameter (pickItems).\n\nAlso (SW-3967): proving guide: a Bool test (a && b && c) = True reads as nested ∧ (use Both / let-tuples); an effect inside a constructor argument nests binds on the left so givesThen can't peel them (bind it in a let); a guard in a theorem's match doesn't refine; when to use givesThen vs ReadsAt (a peek coupled to a bump needs ReadsAt).\n\nAlso (SW-3970): state lemmas about named functions and pass facts as parameters; Doc.concat of stuck parts blocks rewrite (join with concatCong); a match can rewrite the goal before a later rewrite of the same Bool.\n\nAlso (SW-3968): split parser code so each function does one bind; lazy &&/|| over effects appears as if in the goal (write f (effect1) (effect2) with a pure f); higher-order inference needs [p := ...] hints; Parse.run needs let x := p(); x for lemmas to apply; check Syntax does not include sub-namespaces such as Syntax.ParseWalk.\n\nAlso (SW-3969): a match with an unreachable arm discharges an if whose Bool rewrite can't replace (E-REWRITE-MOTIVE); 'at' can't be a variable in a theorem (rewrite ... at), and the parse error points elsewhere (worth a diagnostics ticket).\n\nAlso (SW-4000): Some (x, effect) desugars to a nested bind, so givesDone needs [holds := ...] [x := ...] hints or a split parser (8 min).\n\nAlso (SW-3971): a match refining a hypothesis doesn't refine explicit arguments written in the arm (use a helper theorem over a variable); implicit list arguments through Doc.concat's inner match must be written out; run stitchwort fmt just before commit, not before scripted edits.\n\nAlso (SW-4004): bind associativity doesn't compute once stuck, so nest runsMap to follow the source's lets; runsBind/runsLook need the continuation written out after a peek or at (~10 times); lanes check their diff with git diff main...HEAD (three dots).\n\nAlso (SW-4006): which hole form prints goals (?name mostly gave unknown name; one hole at a time worked, 5 min); name Bool guards used in matches as a def, since a match doesn't replace a guard spelled with == or a projection (15 min).\n\nAlso (SW-4011): rewrite takes only proofs, not a definition's name (unfold by computing or a let with the computed type; 10 min).\n\nAlso (SW-4008): an effect inside a let value or tuple destructure is fine for the walk; only effects in if conditions, lazy &&/|| and match guards need splitting (10 min of needless splits); import Fmt (..) can collide with Syntax names (plainPattern).\n\nAlso (SW-4009): [a, ..effectful()] elaborates as nested binds, so let-bind the effect first; a match on Tok checks 81 cases (one hit 250M steps), prefer == guards; run fmt on touched files then git add before committing (the hook refuses).\n\nAlso (SW-4013): write witness theorems for lemmas with narrow hypotheses so the audit doesn't warn of vacuity.\n\nAlso (SW-4010): parenthesise rewrite inside tuples ((a, rewrite same, b) reads 'same, b' as rules; 5 min); test is a keyword, not an equation name; don't pipe git commit through tail, the hook's refusal is hidden.\n\nAlso (SW-4027): a nested match over ~20 cases elaborates exponentially (split it into runs); a check that hits timeout exits 0 with no output, which reads as a pass; a named match equation already rewrites hypotheses in scope.\n\nAlso (SW-4019): in statements write (x == y) = False, not (x != y) = True; a def over a type is : Type, not Prop; Parse.readsAtThen's continuation argument order needs a doc example.\n\nAlso (SW-4022): a match on a term that appears in hypotheses silently refines them, so later lemma calls naming it fail; split into helper lemmas with explicit hypotheses.\n\nAlso (SW-4020): import a clashing name explicitly (import Syntax.ParseCarries (Carried)); checks are cached by content (first check slow, later ~1 s).\n\nAlso (SW-4021): proving over a tuple-let over a stuck if (state a lemma about the stuck if/tuple, let _ fill the rest); && and ++ are right-associative.\n\nAlso (SW-4025): stitchwort run refuses while any theorem in the namespace fails and prints every open goal first; a note on probing (or a --quiet-goals flag, SW-3988).\n\nAlso (SW-4034): run check under timeout 240 when a mismatch may make it unfold for minutes.\n\nAlso (SW-4024): when two ReadsAt types differ at runPure/foldComp, run goal --at and give [p := ...] as the program writes it (15 min lost); Fmt's Unit shadows Std.Unit under import Fmt (..).\n\nAlso (SW-4039): where probe namespaces go, and that a clean check prints nothing that shows it ran; annotate numeric literals in unannotated let ... if (stays _ and rewrite misses).\n\nAlso (SW-4048): Lays/Puts ignore modes; a reading of blank lines through them needs the blank's break forced visibly (worth a line in Lays.sw's header).\n\nAlso (SW-4056): common spellings near the top: then is reserved (no .then method), rewrite h at name (not in), Eq .flipped (not .symm).\n\nAlso (SW-4049): x && True is stuck on x; after match on Bools byComputing finishes; Doc.concat needs concatTell; an index of the solid-text lemmas (solidSpaces, wordFilled).\n\nAlso (SW-4043): stitchwort goal takes a namespace (without one it runs the whole project); run needs main(): {IO} ().\n\nAlso (SW-4040): bind the hypothesis with let before a match that refines it, and use _ for arguments inside the arm (10 min).\n\nAlso (SW-4050): Prop defs with overlapping clauses stay stuck on a variable; put the catch-all last and earlier clauses constructor-complete; a how-to-patch-a-big-file note (Edit needs unique strings).\n\nAlso (SW-4062): there is no audit --std; audit std lemmas by full name (or --std-dir).\n\nAlso (SW-4061): develop lemmas in a scratch module importing only small modules (big imports re-check for minutes); after an && chain, confirm the edit landed; ascribe ((x != y): Bool) where a Bool is meant.\n\nAlso (SW-4066): std checks read from source with check --std-dir / STITCHWORT_STD_DIR (no rebuild needed except the hash test); audit a list of std names via xargs (zsh doesn't word-split $names); FileLexProofs.sw:296 W-REWRITE-THEN-COMPUTING one-line fixup.\n\nAlso (SW-4051): git grep -n -A N 'pattern' -- '*.sw' for .sw searches; stitchwort goal takes no namespace.\n\nAlso (SW-4057): briefs should give tools/fmt/src/ once, and say ../../target/release/stitchwort is the worktree's own binary (build if missing).\n\nAlso (SW-4031): the dev shell's sed is GNU (sed -i, not sed -i ''); size read-back lanes one step each.\n\nAlso (SW-4068): a dotted name (Note.unreturned) can't go in an import list; import the module.\n\nAlso (SW-4074): a comment on BlockAt saying its LineKind quantifier is inhabited (fullAnyLine) and read once (Parser.sw:678); briefs: walk records are type ...Of constructors (outsideOf, frameOf, ladderOf); std is crates/elab/src/std.\n\nAlso (SW-4070): eval needs a project file arg, join lets with ;, annotate Decl; compute expensive data once and write it out with one byComputing equation; brief pre-check for existing facts before scoping.\n\nAlso (SW-4078): board history command or timestamps on tickets; put the scope paragraph in a new ticket's body; say whether a worktree's check cache is warm.\n\nAlso (SW-4069): format every touched file before commit; keep a known-broken-namespaces note so lanes don't spend time checking the base.\n\nAlso (SW-4058): methods can't be imported by name (use (..)); HearProofs/StandsProofs checks take 1-2 min, run them in the background.\n\nAlso (SW-4075), proving guide: a record update's field doesn't compute through a match closing over the whole record (write helpers over the fields, as edgeOf); trueOrFalse plus an equation-taking helper avoids refinement mismatches.\n\nAlso (SW-4079): methods can't be imported by name (syntax.md import section); board show --body; NOTES: where driver-level tests live (import cycle Syntax.*Proofs <-> Fmt).\n\nAlso (SW-4071): proving guide: generalise with equations instead of big rewrites (E-RESOURCE); briefs: say when a named item isn't on the lane's branch yet.\n\nAlso (SW-4087): stitchwort search checks the whole project (grep crates/elab/src/std for names); proving guide: a tuple-let step, prove a plain-if copy equal first.\n\nAlso (SW-4076): give Doc.concat's list explicitly to *Concat lemmas; print start and stop time together at each date check.\n\nAlso (SW-4041): match a record on its plain pattern with a within hypothesis rather than destructuring all fields; don't rewrite over a computed printed1 of a literal tree (state the split, calc); a file-to-namespace map (MeaningProofs declares Fmt.Proofs).\n\nAlso (SW-4090): proving guide: pass a mutual member as a hypothesis (a def naming its type) and fill it with a lambda at the call site, to keep a big ∃ out of a mutual block; how check caching works for imported modules.\n\nAlso (SW-4086): check takes a namespace, not a file path; briefs: std sources are crates/elab/src/std (List lemmas mapMap, mapAppend).\n\nAlso (SW-4088): run formatWithin1 ad hoc with stitchwort eval tools/fmt/src/Fmt/Tests/Driver1.sw 'formatWithin1 \"...\"' from tools/fmt; scope open-goal tickets before estimating.\n\nAlso (SW-4089): briefs for goals: check whether the statement needs within1 (slice-1-only predicates end | _ => False); proving guide: && and ++ associativity; first check under StandsProofs/SettleOutputProofs takes ~2 min, run it in the background.\n\nAlso (SW-4099): proving guide E-REWRITE: rewrite with an equation whose left side the goal already computed past applies nothing silently; use a transport lemma.\n\nAlso (SW-4107): proving guide perf: pass explicit arguments to cancellation lemmas (appendCancel _ _ _ _ unified against a big equation ran 2e9 steps); rewrite at h fails once h has partly computed, use Eq.cong; briefs: say where a part's definitions may live (import cycles).\n\nAlso (SW-4077): stitchwort goal takes no namespace (use check NS for one namespace's goals); E-RESOURCE bisection tip.\n\nAlso (SW-4110): E-RESOURCE on destructuring printedTokens1 for a concrete Definition: keep decl abstract until after; E-MATCH-MOTIVE 'one scrutinee is part of another' example; and OneLineParts' doc for closersBareOneLine1 still says closersBareOfStands is open (fix after SW-4109).\n\nAlso (SW-4109): proving guide: && is right-associative (rewrite Bool.andFalse); Doc.Proofs.closesText (Prop) vs the Bool one under (..); a documented 'errors only' vs 'goals too' check one-liner.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: An omnibus of about 60 \"Also (SW-N)\" findings, too big for one lane. Split by topic (Parse proofs; rewrite/match refinement gotchas; tooling and briefs; proving-guide perf) or tell the lane to take only the Parse items. Several lines are stale: \"stitchwort goal takes no namespace\" contradicts SW-4043 (\"goal takes a namespace\") in the same body; \"toy\" and Toy++ references are deleted (SW-4607, D3715); the 'at' lines belong to 3929; \"rewrite h at name (not in)\" now reads `then`, not `in` (SW-3564). Parse-proof items overlap SW-3508 (guide section on proving parsers): decide which owns them.\n\nBacklog grooming 27 Nov 2026: the at-variable gotcha lines (SW-3969, SW-4056) are covered by SW-3929; skip them here.\n",
+      "body": "Also (SW-3963): a full cases blew the 64-case budget on an if over a list; pull the Bool out as a parameter (pickItems).\n\nAlso (SW-3967): proving guide: a Bool test (a && b && c) = True reads as nested ∧ (use Both / let-tuples); an effect inside a constructor argument nests binds on the left so givesThen can't peel them (bind it in a let); a guard in a theorem's match doesn't refine; when to use givesThen vs ReadsAt (a peek coupled to a bump needs ReadsAt).\n\nAlso (SW-3970): state lemmas about named functions and pass facts as parameters; Doc.concat of stuck parts blocks rewrite (join with concatCong); a match can rewrite the goal before a later rewrite of the same Bool.\n\nAlso (SW-3968): split parser code so each function does one bind; lazy &&/|| over effects appears as if in the goal (write f (effect1) (effect2) with a pure f); higher-order inference needs [p := ...] hints; Parse.run needs let x := p(); x for lemmas to apply; check Syntax does not include sub-namespaces such as Syntax.ParseWalk.\n\nAlso (SW-3969): a match with an unreachable arm discharges an if whose Bool rewrite can't replace (E-REWRITE-MOTIVE); 'at' can't be a variable in a theorem (rewrite ... at), and the parse error points elsewhere (worth a diagnostics ticket).\n\nAlso (SW-4000): Some (x, effect) desugars to a nested bind, so givesDone needs [holds := ...] [x := ...] hints or a split parser (8 min).\n\nAlso (SW-3971): a match refining a hypothesis doesn't refine explicit arguments written in the arm (use a helper theorem over a variable); implicit list arguments through Doc.concat's inner match must be written out; run stitchwort fmt just before commit, not before scripted edits.\n\nAlso (SW-4004): bind associativity doesn't compute once stuck, so nest runsMap to follow the source's lets; runsBind/runsLook need the continuation written out after a peek or at (~10 times); lanes check their diff with git diff main...HEAD (three dots).\n\nAlso (SW-4006): which hole form prints goals (?name mostly gave unknown name; one hole at a time worked, 5 min); name Bool guards used in matches as a def, since a match doesn't replace a guard spelled with == or a projection (15 min).\n\nAlso (SW-4011): rewrite takes only proofs, not a definition's name (unfold by computing or a let with the computed type; 10 min).\n\nAlso (SW-4008): an effect inside a let value or tuple destructure is fine for the walk; only effects in if conditions, lazy &&/|| and match guards need splitting (10 min of needless splits); import Fmt (..) can collide with Syntax names (plainPattern).\n\nAlso (SW-4009): [a, ..effectful()] elaborates as nested binds, so let-bind the effect first; a match on Tok checks 81 cases (one hit 250M steps), prefer == guards; run fmt on touched files then git add before committing (the hook refuses).\n\nAlso (SW-4013): write witness theorems for lemmas with narrow hypotheses so the audit doesn't warn of vacuity.\n\nAlso (SW-4010): parenthesise rewrite inside tuples ((a, rewrite same, b) reads 'same, b' as rules; 5 min); test is a keyword, not an equation name; don't pipe git commit through tail, the hook's refusal is hidden.\n\nAlso (SW-4027): a nested match over ~20 cases elaborates exponentially (split it into runs); a check that hits timeout exits 0 with no output, which reads as a pass; a named match equation already rewrites hypotheses in scope.\n\nAlso (SW-4019): in statements write (x == y) = False, not (x != y) = True; a def over a type is : Type, not Prop; Parse.readsAtThen's continuation argument order needs a doc example.\n\nAlso (SW-4022): a match on a term that appears in hypotheses silently refines them, so later lemma calls naming it fail; split into helper lemmas with explicit hypotheses.\n\nAlso (SW-4020): import a clashing name explicitly (import Syntax.ParseCarries (Carried)); checks are cached by content (first check slow, later ~1 s).\n\nAlso (SW-4021): proving over a tuple-let over a stuck if (state a lemma about the stuck if/tuple, let _ fill the rest); && and ++ are right-associative.\n\nAlso (SW-4025): stitchwort run refuses while any theorem in the namespace fails and prints every open goal first; a note on probing (or a --quiet-goals flag, SW-3988).\n\nAlso (SW-4034): run check under timeout 240 when a mismatch may make it unfold for minutes.\n\nAlso (SW-4024): when two ReadsAt types differ at runPure/foldComp, run goal --at and give [p := ...] as the program writes it (15 min lost); Fmt's Unit shadows Std.Unit under import Fmt (..).\n\nAlso (SW-4039): where probe namespaces go, and that a clean check prints nothing that shows it ran; annotate numeric literals in unannotated let ... if (stays _ and rewrite misses).\n\nAlso (SW-4048): Lays/Puts ignore modes; a reading of blank lines through them needs the blank's break forced visibly (worth a line in Lays.sw's header).\n\nAlso (SW-4056): common spellings near the top: then is reserved (no .then method), rewrite h at name (not in), Eq .flipped (not .symm).\n\nAlso (SW-4049): x && True is stuck on x; after match on Bools byComputing finishes; Doc.concat needs concatTell; an index of the solid-text lemmas (solidSpaces, wordFilled).\n\nAlso (SW-4043): stitchwort goal takes a namespace (without one it runs the whole project); run needs main(): {IO} ().\n\nAlso (SW-4040): bind the hypothesis with let before a match that refines it, and use _ for arguments inside the arm (10 min).\n\nAlso (SW-4050): Prop defs with overlapping clauses stay stuck on a variable; put the catch-all last and earlier clauses constructor-complete; a how-to-patch-a-big-file note (Edit needs unique strings).\n\nAlso (SW-4062): there is no audit --std; audit std lemmas by full name (or --std-dir).\n\nAlso (SW-4061): develop lemmas in a scratch module importing only small modules (big imports re-check for minutes); after an && chain, confirm the edit landed; ascribe ((x != y): Bool) where a Bool is meant.\n\nAlso (SW-4066): std checks read from source with check --std-dir / STITCHWORT_STD_DIR (no rebuild needed except the hash test); audit a list of std names via xargs (zsh doesn't word-split $names); FileLexProofs.sw:296 W-REWRITE-THEN-COMPUTING one-line fixup.\n\nAlso (SW-4051): git grep -n -A N 'pattern' -- '*.sw' for .sw searches; stitchwort goal takes no namespace.\n\nAlso (SW-4057): briefs should give tools/fmt/src/ once, and say ../../target/release/stitchwort is the worktree's own binary (build if missing).\n\nAlso (SW-4031): the dev shell's sed is GNU (sed -i, not sed -i ''); size read-back lanes one step each.\n\nAlso (SW-4068): a dotted name (Note.unreturned) can't go in an import list; import the module.\n\nAlso (SW-4074): a comment on BlockAt saying its LineKind quantifier is inhabited (fullAnyLine) and read once (Parser.sw:678); briefs: walk records are type ...Of constructors (outsideOf, frameOf, ladderOf); std is crates/elab/src/std.\n\nAlso (SW-4070): eval needs a project file arg, join lets with ;, annotate Decl; compute expensive data once and write it out with one byComputing equation; brief pre-check for existing facts before scoping.\n\nAlso (SW-4078): board history command or timestamps on tickets; put the scope paragraph in a new ticket's body; say whether a worktree's check cache is warm.\n\nAlso (SW-4069): format every touched file before commit; keep a known-broken-namespaces note so lanes don't spend time checking the base.\n\nAlso (SW-4058): methods can't be imported by name (use (..)); HearProofs/StandsProofs checks take 1-2 min, run them in the background.\n\nAlso (SW-4075), proving guide: a record update's field doesn't compute through a match closing over the whole record (write helpers over the fields, as edgeOf); trueOrFalse plus an equation-taking helper avoids refinement mismatches.\n\nAlso (SW-4079): methods can't be imported by name (syntax.md import section); board show --body; NOTES: where driver-level tests live (import cycle Syntax.*Proofs <-> Fmt).\n\nAlso (SW-4071): proving guide: generalise with equations instead of big rewrites (E-RESOURCE); briefs: say when a named item isn't on the lane's branch yet.\n\nAlso (SW-4087): stitchwort search checks the whole project (grep crates/elab/src/std for names); proving guide: a tuple-let step, prove a plain-if copy equal first.\n\nAlso (SW-4076): give Doc.concat's list explicitly to *Concat lemmas; print start and stop time together at each date check.\n\nAlso (SW-4041): match a record on its plain pattern with a within hypothesis rather than destructuring all fields; don't rewrite over a computed printed1 of a literal tree (state the split, calc); a file-to-namespace map (MeaningProofs declares Fmt.Proofs).\n\nAlso (SW-4090): proving guide: pass a mutual member as a hypothesis (a def naming its type) and fill it with a lambda at the call site, to keep a big ∃ out of a mutual block; how check caching works for imported modules.\n\nAlso (SW-4086): check takes a namespace, not a file path; briefs: std sources are crates/elab/src/std (List lemmas mapMap, mapAppend).\n\nAlso (SW-4088): run formatWithin1 ad hoc with stitchwort eval tools/fmt/src/Fmt/Tests/Driver1.sw 'formatWithin1 \"...\"' from tools/fmt; scope open-goal tickets before estimating.\n\nAlso (SW-4089): briefs for goals: check whether the statement needs within1 (slice-1-only predicates end | _ => False); proving guide: && and ++ associativity; first check under StandsProofs/SettleOutputProofs takes ~2 min, run it in the background.\n\nAlso (SW-4099): proving guide E-REWRITE: rewrite with an equation whose left side the goal already computed past applies nothing silently; use a transport lemma.\n\nAlso (SW-4107): proving guide perf: pass explicit arguments to cancellation lemmas (appendCancel _ _ _ _ unified against a big equation ran 2e9 steps); rewrite at h fails once h has partly computed, use Eq.cong; briefs: say where a part's definitions may live (import cycles).\n\nAlso (SW-4077): stitchwort goal takes no namespace (use check NS for one namespace's goals); E-RESOURCE bisection tip.\n\nAlso (SW-4110): E-RESOURCE on destructuring printedTokens1 for a concrete Definition: keep decl abstract until after; E-MATCH-MOTIVE 'one scrutinee is part of another' example; and OneLineParts' doc for closersBareOneLine1 still says closersBareOfStands is open (fix after SW-4109).\n\nAlso (SW-4109): proving guide: && is right-associative (rewrite Bool.andFalse); Doc.Proofs.closesText (Prop) vs the Bool one under (..); a documented 'errors only' vs 'goals too' check one-liner.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: An omnibus of about 60 \"Also (SW-N)\" findings, too big for one lane. Split by topic (Parse proofs; rewrite/match refinement gotchas; tooling and briefs; proving-guide perf) or tell the lane to take only the Parse items. Several lines are stale: \"stitchwort goal takes no namespace\" contradicts SW-4043 (\"goal takes a namespace\") in the same body; \"toy\" and Toy++ references are deleted (SW-4607, D3715); the 'at' lines belong to 3929; \"rewrite h at name (not in)\" now reads `then`, not `in` (SW-3564). Parse-proof items overlap SW-3508 (guide section on proving parsers): decide which owns them.\n\nBacklog grooming 27 Nov 2026: the at-variable gotcha lines (SW-3969, SW-4056) are covered by SW-3929; skip them here.\n\nTriage (D3799, 2026-11-29): Collected Parse-proof guidance; strike the at-variable lines (SW-3929). Size L. Evidence: ticket body 11k chars of findings; guide has none of RunsFrom",
       "created": "2026-11-18",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19101,11 +19380,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Keep computed definitions out of unified equations. Size S. Evidence: no body; not found in guide (not searched in depth)",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19281,11 +19563,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "Est. 10 min.",
+      "body": "Est. 10 min.\n\nTriage (D3799, 2026-11-29): byComputing through hidden matches paragraph. Size S. Evidence: no body",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19580,11 +19865,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "editor-playground",
-      "body": "From SW-4250.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "From SW-4250.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Or-pattern hover attribution by name only; no repro. Size M. Evidence: audit 22 Nov: still open",
       "created": "2026-11-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20774,11 +21064,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "\n\nBacklog grooming 27 Nov 2026: SW-4814 (8cb7b0ea4, done 22-26 Nov) now loads the core from the check cache on an exact hit (CLI, editor). New text: \"Measure the playground's cost of the core after SW-4814: does the bundle carry the core's check-cache entry (`docs/proposals/core-cache.md` line 87, 'not measured'), and what does a check pay in WebAssembly?\" Else close if the bundle path was covered by SW-4814's review (`docs/reviews/SW-4814-core-from-cache.md`; I did not find a web change in its stat).\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: SW-4814 (8cb7b0ea4, done 22-26 Nov) now loads the core from the check cache on an exact hit (CLI, editor). New text: \"Measure the playground's cost of the core after SW-4814: does the bundle carry the core's check-cache entry (`docs/proposals/core-cache.md` line 87, 'not measured'), and what does a check pay in WebAssembly?\" Else close if the bundle path was covered by SW-4814's review (`docs/reviews/SW-4814-core-from-cache.md`; I did not find a web change in its stat).\n\nTriage (D3799, 2026-11-29): Measure the playground cost after SW-4814 (reword as in 27 Nov note). Size M. Evidence: docs/proposals/core-cache.md:87 'not measured'; SW-4814 loads core from cache",
       "created": "2026-11-22",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20787,11 +21080,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
+      ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Suspected stale state across rewinds; severe if a result changes. Size M. Evidence: no body; audit of state surviving rewind",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -23567,11 +23865,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "editor-playground",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Hover can look up a replaced target after other redraws. Size M. Evidence: SW-4894 covered only refreshMarks",
       "created": "2026-11-26",
-      "updated": "2026-11-26",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25309,11 +25612,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "SW-4993: computing at 0 on every call made a stream probe quadratic (20,000 values in 31 s); passing at fixed it.",
+      "body": "SW-4993: computing at 0 on every call made a stream probe quadratic (20,000 values in 31 s); passing at fixed it.\n\nTriage (D3799, 2026-11-29): Guide line on eager default arguments. Size S. Evidence: SW-4993",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25359,11 +25665,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "SW-4997 lost a minute to it.",
+      "body": "SW-4997 lost a minute to it.\n\nTriage (D3799, 2026-11-29): Imports inside std files. Size S. Evidence: docs/syntax.md:471 covers E-IMPORT-CLASH but not std files",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -26005,11 +26314,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "From SW-4989.",
+      "body": "From SW-4989.\n\nTriage (D3799, 2026-11-29): Fix note on partial application with a later receiver. Size S. Evidence: docs/proposals/namespaces.md §4.8; W-RECEIVER-NOT-FIRST in crates",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -26596,11 +26908,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "editor-playground",
-      "body": "Found by SW-5066.",
+      "body": "Found by SW-5066.\n\nTriage (D3799, 2026-11-29): A --stdin spelling or filename option may be wanted; check SW-5066 first, else close as exists. Size S. Evidence: fmt_command already treats `-` as standard input and output (crates/cli/src/main.rs:5762 doc comment; probe `printf ... | sw fmt -` printed formatted text)",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -26609,11 +26924,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "Working friction from SW-5065 and SW-5066.",
+      "body": "Working friction from SW-5065 and SW-5066.\n\nTriage (D3799, 2026-11-29): Three doc lines. Size S. Evidence: docs/testing.md:357 describes fmt:twin; no --exe or load-path text found",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -26654,11 +26972,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "docs-tutorials",
-      "body": "Working friction from SW-5068, SW-5069, SW-5067.",
+      "body": "Working friction from SW-5068, SW-5069, SW-5067.\n\nTriage (D3799, 2026-11-29): Lint doc notes. Size S. Evidence: SW-5068/5069/5067 friction",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
