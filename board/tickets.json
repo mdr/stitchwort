@@ -29476,9 +29476,9 @@
     {
       "id": 5157,
       "title": "Std candidates from AoC 2018 day 2's Proofs/Lemmas.sw (~25 generic lemmas: groupByMulti, zip/count, List.set blanks, Distinct): move each that is generic into std with docs, and day 2 uses the std ones",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5157",
       "labels": [
         "kind:improvement",
         "impact:medium"
