@@ -45,6 +45,12 @@ def List.nonEmpty: (xs: List a) → Option (NonEmptyList a)
   | [] => None
   | [x, ..rest] => Some { head = x, tail = rest }
 
+--| The elements of an optional non-empty list: none for `None`
+--| ([`NonEmptyList.orEmptyNonEmpty`] and [`List.nonEmptyOrEmpty`] say it undoes [`List.nonEmpty`]).
+def NonEmptyList.orEmpty (group: Option (NonEmptyList a)): List a := match group with
+  | None => []
+  | Some g => g.toList
+
 --| The number of elements, at least one ([`NonEmptyList.lengthPos`]): the length of `toList` ([`NonEmptyList.lengthToList`]).
 def NonEmptyList.length (xs: NonEmptyList a): Nat := Succ (List.length xs.tail)
 

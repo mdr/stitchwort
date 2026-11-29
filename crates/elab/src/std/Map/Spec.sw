@@ -1184,6 +1184,10 @@ def Map.Spec.sameKey [auto ord: Ord k] (a b: k): Bool := Ord.compare a b |> matc
 theorem Map.Spec.sameKeySound ∀ [auto ord: Ord k] (a b: k) (h: Map.Spec.sameKey a b = True): a = b :=
   match e: Ord.compare a b with | Equal => ord.equal a b e
 
+--| A key is the same as itself.
+theorem Map.Spec.sameKeySelf ∀ [auto ord: Ord k] (key: k): Map.Spec.sameKey key key = True :=
+  rewrite Ord.compareSelf key
+
 theorem Map.Spec.sameKeyDecide ∀ [auto ord: Ord k] (a b: k): Map.Spec.sameKey a b = (b == a) :=
   match e: Ord.compare a b with
     | Less =>

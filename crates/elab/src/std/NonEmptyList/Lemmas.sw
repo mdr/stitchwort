@@ -50,6 +50,16 @@ theorem List.nonEmptyToNonEmpty ∀ (xs: List a)
 theorem List.toListOfNonEmpty ∀ (xs: List a) (ys: NonEmptyList a) (made: List.nonEmpty xs = Some ys): ys.toList = xs :=
   match xs, ys with | [x, ..rest], ordered => rewrite <- Option.someInjective made
 
+--| `orEmpty` of what `nonEmpty` gives is the list again.
+theorem NonEmptyList.orEmptyNonEmpty ∀ (xs: List a): NonEmptyList.orEmpty (List.nonEmpty xs) = xs := match xs with
+  | [] | [_, .._] => byComputing
+
+--| `nonEmpty` of the elements `orEmpty` gives is the optional list again.
+theorem List.nonEmptyOrEmpty ∀ (group: Option (NonEmptyList a)): List.nonEmpty (NonEmptyList.orEmpty group) = group :=
+  match group with
+    | None => byComputing
+    | Some { head, tail } => byComputing
+
 --| The `List` twins.
 
 theorem NonEmptyList.countToList ∀ (xs: NonEmptyList a) (p: a → Bool): xs.count p = List.count xs.toList p :=

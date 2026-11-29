@@ -842,3 +842,120 @@ theorem List.stripPrefixByRelated ∀ (same: a → a → Bool) (r: a → a → P
           match List.stripPrefixByRelated same r sound more ps h with
             | Witness taken (Both split related) =>
               Witness [x, ..taken] (Both (rewrite split) (Both (sound p x holds) related))
+
+--| Mapping `Some` over two lists gives equal lists only if they were equal.
+theorem List.mapSomeInjective ∀ (u v: List c) (same: u.map Some = v.map Some): u = v := match u, v with
+  | [], [] => byComputing
+  | [x, ..u1], [y, ..v1] =>
+    List.consEqOfEq x y u1 v1
+      (Option.someInjective (Eq.cong (.headOr None) same))
+      (List.mapSomeInjective u1 v1 (List.consTailEq _ _ _ _ same))
+
+--| `somes` undoes mapping `Some`.
+theorem List.somesMapSome ∀ (u: List c): (u.map Some).somes = u := match u with
+  | [] => byComputing
+  | [x, ..rest] => rewrite List.somesMapSome rest
+
+-- Comparing two lists position by position: where they differ (`zip` and `count`), and
+-- a list's elements with one position blanked out (`set` of `None` in `map Some`).
+
+--| A list compared with itself differs nowhere.
+theorem List.zipCountNeSelf ∀ [auto eq: DecEq c] (u: List c): (List.zip u u).count (pair => pair.fst != pair.snd) = 0 :=
+  match u with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite List.countCons (List.zip rest rest) (MkPair x x) (pair => pair.fst != pair.snd),
+          DecEq.neSelf x,
+          List.zipCountNeSelf rest
+
+--| A list compared with itself has all its elements in common.
+theorem List.zipFilterEqSelf ∀ [auto eq: DecEq c] (u: List c):
+    ((List.zip u u).filter (pair => pair.fst == pair.snd)).map .fst = u :=
+  match u with
+    | [] => byComputing
+    | [x, ..rest] => rewrite DecEq.refl x, List.zipFilterEqSelf rest
+
+--| Two lists of one length that differ nowhere are the same.
+theorem List.eqOfZipCountNeZero ∀ [auto eq: DecEq c] (u v: List c)
+    (lengths: u.length = v.length)
+    (none: (List.zip u v).count (pair => pair.fst != pair.snd) = 0):
+    u = v :=
+  match u, v with
+    | [], [] => byComputing
+    | [], [_, .._] => (arithmetic: Void).impossible
+    | [_, .._], [] => (arithmetic: Void).impossible
+    | [x, ..u1], [y, ..v1] =>
+      let counted := rewrite List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd) at none
+      match e: ((x != y): Bool) with
+        | True => (arithmetic: Void).impossible
+        | False =>
+          List.consEqOfEq x y u1 v1 (DecEq.neFalse x y e) (List.eqOfZipCountNeZero u1 v1 (arithmetic) (arithmetic))
+
+--| A list's elements with one position blanked out show where the blank is:
+--| two such lists are equal only with the blank at the same position.
+theorem List.setNoneMapSomeSamePosition ∀ (u v: List c) (i j: Nat)
+    (inU: i < u.length)
+    (same: (u.map Some).set i None = (v.map Some).set j None):
+    i = j :=
+  match u, v, i, j with
+    | [x, .._], [y, .._], Zero, Zero => byComputing
+    | [x, .._], [y, .._], Zero, Succ _ => (Option.noneNotSome y (Eq.cong (.headOr None) same)).impossible
+    | [x, .._], [y, .._], Succ _, Zero => (Option.noneNotSome x (Eq.cong (.headOr None) same).flipped).impossible
+    | [x, ..u1], [y, ..v1], Succ i1, Succ j1 =>
+      Eq.cong Succ (List.setNoneMapSomeSamePosition u1 v1 i1 j1 (arithmetic) (List.consTailEq _ _ _ _ same))
+    | [x, .._], [], Zero, _ => (List.consNotNil _ _ same).impossible
+
+--| Two lists that are the same once position `i` is blanked out in both are
+--| equal, or differ at that one position and have the elements left in
+--| common. By induction on `i`: before the blank the heads are equal, and at
+--| the blank the tails are ([`List.mapSomeInjective`]), so only the heads can differ.
+theorem List.setNoneMapSomeSame ∀ [auto eq: DecEq c] (u v: List c) (i: Nat)
+    (inU: i < u.length)
+    (same: (u.map Some).set i None = (v.map Some).set i None):
+    u = v
+      ∨ (List.zip u v).count (pair => pair.fst != pair.snd) = 1
+        ∧ ((List.zip u v).filter (pair => pair.fst == pair.snd)).map .fst = ((u.map Some).set i None).somes :=
+  match u, v, i with
+    | [x, ..u1], [y, ..v1], Zero =>
+      let rest: u1 = v1 := List.mapSomeInjective u1 v1 (List.consTailEq _ _ _ _ same)
+      let counts := List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd)
+      match e: x == y with
+        | True => Inl (rewrite DecEq.sound e, rest)
+        | False => Inr (
+          (rewrite rest then rewrite rest, List.zipCountNeSelf v1 at counts then counts),
+          (rewrite rest, List.zipFilterEqSelf v1, List.somesMapSome v1)
+        )
+    | [x, ..u1], [y, ..v1], Succ i1 =>
+      let first: x = y := Option.someInjective (Eq.cong (.headOr None) same)
+      rewrite first then
+        match List.setNoneMapSomeSame u1 v1 i1 (arithmetic) (List.consTailEq _ _ _ _ same) with
+          | Inl rest => Inl (rewrite rest)
+          | Inr (counted, common) => Inr (
+            (rewrite List.countCons (List.zip u1 v1) (MkPair y y) (pair => pair.fst != pair.snd),
+                DecEq.neSelf y,
+                counted),
+            (rewrite DecEq.refl y, common)
+          )
+    | [x, .._], [], Zero => (List.consNotNil _ _ same).impossible
+
+--| Two lists of one length that differ at exactly one position are the same
+--| once that position is blanked out. By induction on the lists: the blank
+--| goes at the first pair that differs, after which nothing differs
+--| ([`List.eqOfZipCountNeZero`]).
+theorem List.setNoneMapSomeOfOneApart ∀ [auto eq: DecEq c] (u v: List c)
+    (lengths: u.length = v.length)
+    (one: (List.zip u v).count (pair => pair.fst != pair.snd) = 1):
+    ∃ (i: Nat) => i < u.length ∧ (u.map Some).set i None = (v.map Some).set i None :=
+  match u, v with
+    | [], [] => (arithmetic: Void).impossible
+    | [], [_, .._] => (arithmetic: Void).impossible
+    | [_, .._], [] => (arithmetic: Void).impossible
+    | [x, ..u1], [y, ..v1] =>
+      let counted := rewrite List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd) at one
+      match e: ((x != y): Bool) with
+        | True =>
+          let rest: u1 = v1 := List.eqOfZipCountNeZero u1 v1 (arithmetic) (arithmetic)
+          (0, arithmetic, rewrite rest)
+        | False =>
+          let (i1, below, blanked) := List.setNoneMapSomeOfOneApart u1 v1 (arithmetic) (arithmetic)
+          (Succ i1, arithmetic, List.consEqOfEq (Some x) (Some y) _ _ (rewrite DecEq.neFalse x y e) blanked)
