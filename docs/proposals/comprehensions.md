@@ -688,7 +688,7 @@ and `List.grid height width`, which would cover about half the sites
 
 ### Questions for Matt
 
-**D3793: Add list comprehensions, as sugar the compiler turns into
+**D3793 (Matt, 29 Nov 2026: yes): Add list comprehensions, as sugar the compiler turns into
 `flatMap`/`map`/`filterMap` (not built on `Each`)?** [rec: yes]
 *Problem:* a list built from two or more lists is a nest of lambdas and
 brackets today, about 39 places, many in specs; `Each.collect` was meant
