@@ -29072,9 +29072,9 @@
     {
       "id": 5137,
       "title": "stitchwort lint by namespace name reports 0 hints where the same day by file path reports 8 (Day20, with --no-cache)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5151",
       "labels": [
         "kind:bug",
         "state:needs-repro",
@@ -29131,9 +29131,9 @@
     {
       "id": 5140,
       "title": "Hover on a declaration's or reference's own type, signature help and completion detail still print fully qualified names: built from global_type/global_signature/global_header at outline time with no per-file scope; give them the file's scope (SW-5132 follow-up)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5140",
       "labels": [
         "kind:improvement",
         "state:confirmed",
@@ -29322,9 +29322,9 @@
     {
       "id": 5151,
       "title": "Lint on a project file needs its namespace, not its path (E-FILE-MODE), and a namespace that doesn't exist reports '0 hints' with E-NAMESPACE-UNKNOWN on one easily missed line; make an unknown namespace an error with a nonzero exit, and say in the lint report which hints come from dependencies",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5151",
       "labels": [
         "kind:improvement",
         "state:confirmed",
