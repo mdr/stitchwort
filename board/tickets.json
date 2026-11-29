@@ -29072,7 +29072,7 @@
     {
       "id": 5137,
       "title": "stitchwort lint by namespace name reports 0 hints where the same day by file path reports 8 (Day20, with --no-cache)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5151",
       "labels": [
@@ -29082,7 +29082,7 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "SW-5131 finding (29 Nov 2026): lint aoc Aoc.Year20xx.Day20 printed '0 hints'; lint by Day20.sw path printed 8 L-METHOD-SECTION hints.\n\nLane SW-5151, 29 Nov: not reproduced. lint of 2020 Day20 gives 11 hints (8 L-METHOD-SECTION) by namespace and by path, with and without cache; 2024 Day20 by path is E-FILE-MODE (needs Aoc.Common). Most likely cause: an unknown namespace (the ticket's own name was Aoc.Year20xx.Day20), which printed E-NAMESPACE-UNKNOWN and then 'lints: 0 hints'. Fixed by SW-5151: no count after that error.",
+      "body": "SW-5131 finding (29 Nov 2026): lint aoc Aoc.Year20xx.Day20 printed '0 hints'; lint by Day20.sw path printed 8 L-METHOD-SECTION hints.\n\nLane SW-5151, 29 Nov: not reproduced. lint of 2020 Day20 gives 11 hints (8 L-METHOD-SECTION) by namespace and by path, with and without cache; 2024 Day20 by path is E-FILE-MODE (needs Aoc.Common). Most likely cause: an unknown namespace (the ticket's own name was Aoc.Year20xx.Day20), which printed E-NAMESPACE-UNKNOWN and then 'lints: 0 hints'. Fixed by SW-5151: no count after that error.\n\nNot reproduced (SW-5151 lane): namespace and path give the same count; likely a wrong namespace name, whose misleading 0-hint line SW-5151 replaced. Closed 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -29322,7 +29322,7 @@
     {
       "id": 5151,
       "title": "Lint on a project file needs its namespace, not its path (E-FILE-MODE), and a namespace that doesn't exist reports '0 hints' with E-NAMESPACE-UNKNOWN on one easily missed line; make an unknown namespace an error with a nonzero exit, and say in the lint report which hints come from dependencies",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5151",
       "labels": [
@@ -29331,10 +29331,13 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "SW-5141 and SW-5134 friction, 29 Nov 2026: two lanes counted wrong because of it (SW-5134 counted 4 shadows where there are ~180). Related to SW-5137.\n\nLane SW-5151: unknown ns already exited 1 with a did-you-mean; the gap was the misleading 'lints: 0 hints' after it (and after E-FILE-MODE), no did-you-mean for a missing prefix, and dependency hints counted in the named namespace (Day09: 22 hints all in Aoc.Common). Done: lint says 'not counted' after such errors; names it ends like; dependency lints left out and counted ('N more lints in what they use'). 4 CLI tests in tools/project.rs.",
+      "body": "SW-5141 and SW-5134 friction, 29 Nov 2026: two lanes counted wrong because of it (SW-5134 counted 4 shadows where there are ~180). Related to SW-5137.\n\nLane SW-5151: unknown ns already exited 1 with a did-you-mean; the gap was the misleading 'lints: 0 hints' after it (and after E-FILE-MODE), no did-you-mean for a missing prefix, and dependency hints counted in the named namespace (Day09: 22 hints all in Aoc.Common). Done: lint says 'not counted' after such errors; names it ends like; dependency lints left out and counted ('N more lints in what they use'). 4 CLI tests in tools/project.rs.\n\nModel result: Sonnet, worked, ~8 min (est. 40). Merged 29 Nov 2026. Orchestrator call: dependency lints counted, not shown, and no longer fail a lint of named namespaces. Verifier: tools lint/namespace 38/38, lint_fix 13/13.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "55d48e0ae8b73de308a06b8b685acce891edba30",
+        "014b49249d32d60a87c90f1ab258de286b9e9bb8"
+      ]
     },
     {
       "id": 5152,
