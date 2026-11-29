@@ -1936,7 +1936,7 @@ pub unsafe extern "C" fn sw_prim(
         let (shapes, op) = shapes_and_op(context, op);
         crate::call_counts::hit_op(number, op, false);
         let refs: Vec<&Value> = (0..n as usize).map(|i| &**args.add(i)).collect();
-        if !charge_prim(&mut *context.cast_mut(), op, &refs) {
+        if !charge_prim(&mut *context.cast_mut(), shapes, op, &refs) {
             return;
         }
         let v = crate::prims::eval(shapes, op, &refs);
@@ -1954,11 +1954,16 @@ pub unsafe extern "C" fn sw_prim(
 ///
 /// The steps in the context must be current: compiled code writes them out
 /// before a call that can charge (and reads them back after).
-fn charge_prim(context: &mut Context, op: PrimOp, args: &[&Value]) -> bool {
+fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Value]) -> bool {
     use crate::natives::{ArrayNative, TextNative};
     let cost = match op {
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
         PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
+        PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat)
+            if crate::prims::text_build_cost(shapes, op, args) > 0 =>
+        {
+            u64::MAX
+        }
         _ if context.number_words != 0 => crate::prims::number_cost(op, args),
         _ => return true,
     };
@@ -2583,7 +2588,7 @@ pub unsafe extern "C" fn sw_apply_prepare(
                         let refs: Vec<&Value> = all.iter().collect();
                         // SAFETY: the caller's contract; `run` is a
                         // separate object from the context.
-                        if !charge_prim(unsafe { &mut *context }, op, &refs) {
+                        if !charge_prim(unsafe { &mut *context }, &program.shapes, op, &refs) {
                             // The error is in the context; the values this
                             // call owns are dropped as it returns.
                             return;

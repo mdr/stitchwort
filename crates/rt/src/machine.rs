@@ -661,6 +661,18 @@ impl State {
                         self.regs.truncate(at);
                         return Err(e);
                     }
+                    if let PrimOp::Text(
+                        TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat,
+                    ) = op
+                    {
+                        let refs: SmallVec<[&Value; 4]> = self.regs[at..].iter().collect();
+                        let cost = prims::text_build_cost(&program.shapes, *op, &refs);
+                        drop(refs);
+                        if let Err(e) = self.charge(cost) {
+                            self.regs.truncate(at);
+                            return Err(e);
+                        }
+                    }
                     if self.limits.number_words {
                         let refs: SmallVec<[&Value; 4]> = self.regs[at..].iter().collect();
                         let cost = self.number_cost(*op, &refs);
@@ -1320,6 +1332,19 @@ fn run(program: &Program, image: &Image, st: &mut State, mut pending: Pending) -
                     if let PrimOp::Text(TextNative::TextRepeat) = op {
                         save!();
                         st.charge(prims::text_repeat_cost(&reg!(o[0]), &reg!(o[1])))?;
+                    }
+                    if let PrimOp::Text(
+                        TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat,
+                    ) = op
+                    {
+                        let refs: SmallVec<[&Value; 4]> =
+                            o.iter().map(|r| &st.regs[base + *r as usize]).collect();
+                        let cost = prims::text_build_cost(s, op, &refs);
+                        drop(refs);
+                        if cost > 0 {
+                            save!();
+                            st.charge(cost)?;
+                        }
                     }
                     if st.limits.number_words {
                         let refs: SmallVec<[&Value; 4]> =
