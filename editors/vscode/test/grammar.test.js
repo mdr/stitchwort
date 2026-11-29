@@ -92,3 +92,13 @@ test('byFacts is a keyword, with or without brackets', () => {
   assert.deepStrictEqual(keywords('byFacts'), ['byFacts']);
   assert.deepStrictEqual(keywords('xbyFacts'), []);
 });
+
+test('a comprehension\'s for, in, if and generator some are keywords', () => {
+  const trimmed = (text) => keywords(text).map((k) => k.trim());
+  assert.deepStrictEqual(
+    trimmed('[for x in xs, some y in ys, if x < 2 => x]'),
+    ['for', 'in', 'some', 'in', 'if'],
+  );
+  assert.deepStrictEqual(trimmed('[for some x in xs => x]'), ['for', 'some', 'in']);
+  assert.deepStrictEqual(trimmed('f(a, some b)'), []);
+});

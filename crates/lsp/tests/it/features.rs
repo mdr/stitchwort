@@ -2588,3 +2588,65 @@ fn a_hole_inside_an_expression_is_not_split() {
         }
     });
 }
+
+const COMPREHENSION: &str = "namespace Demo\n\ndef pairs (xs: List Nat) (ys: List (Option Nat)): List (Nat, Nat) :=\n  [for x in xs, some (Some y) in ys, if x < y => (x, y)]\n";
+
+#[test]
+fn hover_on_the_for_of_a_comprehension_shows_the_calls() {
+    big_stack(|| {
+        let mut s = Session::open(COMPREHENSION);
+        let hover = hover_at(&mut s, COMPREHENSION, "for");
+        let shown = hover["contents"]["value"].as_str().unwrap_or_default();
+        assert!(shown.contains("Std.List.flatMap (xs) (x =>"), "{hover}");
+        assert!(
+            shown.contains("Std.List.filterMap (ys) (match some | (Some y) =>"),
+            "{hover}"
+        );
+        assert!(shown.contains("A list comprehension"), "{hover}");
+    });
+}
+
+#[test]
+fn semantic_tokens_colour_the_names_a_comprehension_binds() {
+    big_stack(|| {
+        let mut s = Session::open(COMPREHENSION);
+        let capabilities = s.request("initialize", json!({"capabilities": {}}));
+        let legend =
+            capabilities["capabilities"]["semanticTokensProvider"]["legend"]["tokenTypes"].clone();
+        let tokens = s.request(
+            "textDocument/semanticTokens/full",
+            json!({"textDocument": {"uri": URI}}),
+        );
+        assert!(s.diagnostics.is_empty(), "{:?}", s.diagnostics);
+        let lines: Vec<&str> = COMPREHENSION.lines().collect();
+        let (mut line, mut start) = (0u64, 0u64);
+        let mut on_comprehension = Vec::new();
+        for t in tokens["data"].as_array().unwrap().chunks(5) {
+            let t: Vec<u64> = t.iter().map(|v| v.as_u64().unwrap()).collect();
+            line += t[0];
+            start = if t[0] == 0 { start + t[1] } else { t[1] };
+            if line == 3 {
+                let name = &lines[3][start as usize..(start + t[2]) as usize];
+                on_comprehension.push((
+                    name.to_string(),
+                    legend[t[3] as usize].as_str().unwrap().to_string(),
+                ));
+            }
+        }
+
+        assert!(
+            on_comprehension.iter().any(|(n, _)| n == "xs"),
+            "{on_comprehension:?}"
+        );
+        assert!(
+            on_comprehension.iter().any(|(n, _)| n == "x"),
+            "{on_comprehension:?}"
+        );
+        assert!(
+            !on_comprehension
+                .iter()
+                .any(|(n, _)| n == "for" || n == "in" || n == "if"),
+            "{on_comprehension:?}"
+        );
+    });
+}

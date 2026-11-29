@@ -11,6 +11,7 @@ pub mod binder_sweep;
 pub mod cache_tools;
 pub mod check_cache;
 pub mod completion;
+pub mod comprehension_hover;
 pub mod counterexample;
 pub mod declhash;
 pub mod doc;
