@@ -57,6 +57,7 @@ mod library;
 mod library_tests;
 mod lift;
 pub mod lint;
+pub mod lint_comprehension;
 mod literal_facts;
 mod local;
 mod logic;
