@@ -80,11 +80,11 @@ enum ColorArg {
     Never,
 }
 
-/// How `--color` was given; see [`report`].
 /// Why this run couldn't reserve the native stack (SW-605), when
 /// `--native-if-possible` found out.
 static NATIVE_STACK_REFUSED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
+/// How `--color` was given; see [`report`].
 static COLOR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 /// Whether diagnostics on stderr are coloured: `--color`, then `NO_COLOR`
