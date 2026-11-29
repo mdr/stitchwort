@@ -11,7 +11,7 @@
 
 All of them print the same output and fail the same way, which the repository's tests check on every example program: the reference evaluator is the oracle, and the others are compared with it. `stitchwort test` runs the tests as native code too, and `--machine` and `--reference` choose the other two.
 
-Native code is compiled for each run, which takes milliseconds for a small program, so a very short program may start a little slower than on the machine; a long one runs several times faster.
+Native code is compiled on the first run, which takes milliseconds for a small program and seconds for a large one, and kept in the project's cache (`.stitchwort/cache/native-code`, beside the checked code), so running the program again compiles nothing until it changes. A very short program may still start a little slower than on the machine; a long one runs several times faster. `--no-cache` compiles everything afresh.
 
 If native code can't take a program, a plain `stitchwort run` doesn't stop: it runs the whole program on the machine and says so once, with the reason, on standard error (`warning: running on the machine, not as native code: …`; `--verbose` says more). The same happens when the host won't give native code the large stack it reserves, or when `stitchwort` was built without the `native` feature. `--native` asks for native code and nothing else: if the program or the host can't do it, the run stops with an error and never quietly runs something else. `--verbose` works with or without it, and says on standard error what compiled and what didn't.
 

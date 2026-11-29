@@ -111,6 +111,7 @@ pub fn compile_object(
         dump,
         &mut audit,
         true,
+        None,
     )?;
 
     let limits = limits.for_native(max_frame);

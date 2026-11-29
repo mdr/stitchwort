@@ -42,6 +42,19 @@ const SETUP: usize = 16;
 
 /// A bound on the stack one call of the compiled `func` uses, in bytes.
 pub fn frame_bound(func: &Function, compiled: &CompiledCode) -> usize {
+    frame_bound_at(
+        func,
+        compiled
+            .buffer
+            .frame_layout()
+            .map(|layout| layout.frame_to_fp_offset),
+    )
+}
+
+/// [`frame_bound`] given only what it reads of the compiled code: its frame
+/// layout's `frame_to_fp_offset`, if it has a layout. Code from the native
+/// code cache (`code_cache`) keeps just that.
+pub fn frame_bound_at(func: &Function, frame_to_fp_offset: Option<u32>) -> usize {
     // What a tail call grows the frame by: its callee's stack arguments
     // beyond the ones this body was given. Arguments are words; at least 4
     // of a callee's go in registers (aarch64 has 8, x86-64 fewer but more
@@ -67,8 +80,8 @@ pub fn frame_bound(func: &Function, compiled: &CompiledCode) -> usize {
         .max()
         .unwrap_or(0);
     // 16 for alignment.
-    match compiled.buffer.frame_layout() {
-        Some(layout) => SETUP + layout.frame_to_fp_offset as usize + arguments + 16,
+    match frame_to_fp_offset {
+        Some(offset) => SETUP + offset as usize + arguments + 16,
         None => fallback_bound(func) + arguments,
     }
 }

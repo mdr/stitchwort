@@ -984,3 +984,35 @@ fn sigint_keeps_the_output_so_far_native() {
 fn sigint_keeps_the_output_so_far_machine() {
     a_signal_keeps_the_output_so_far(&["--machine"], nix::sys::signal::Signal::SIGINT);
 }
+
+/// SW-5130: native code is kept in the cache directory (`native-code`,
+/// `stitchwort_native::code_cache`), so a second run of an unchanged
+/// program compiles none of it, and runs as the first did.
+#[test]
+fn a_second_native_run_compiles_nothing() {
+    if !cfg!(feature = "native") {
+        return;
+    }
+    let path = source_file(
+        "native-cache.sw",
+        "import Std (IO, List, Nat)\n\
+         def square (n: Nat): Nat := n * n\n\
+         def main () : {IO} () := IO.print (Nat.toText (List.sum ((List.range 0 10).map square)))\n",
+    );
+    let run_verbose = || {
+        let output = common::cli_with("run", &["--native", "--verbose"])
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .output()
+            .expect("run stitchwort");
+        assert!(output.status.success(), "{}", stderr(&output));
+        (stdout(&output).to_string(), stderr(&output).to_string())
+    };
+    let (first, _) = run_verbose();
+    let (second, notes) = run_verbose();
+    assert_eq!((first.as_str(), second.as_str()), ("285\n", "285\n"));
+    assert!(
+        notes.contains("; 0 functions compiled, "),
+        "the second run compiled something: {notes}"
+    );
+}
