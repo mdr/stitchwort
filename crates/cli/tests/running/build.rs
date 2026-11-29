@@ -1421,6 +1421,86 @@ fn a_failed_layout_probe_fails_the_build() {
     assert_eq!(text(&started.stdout), "");
 }
 
+/// With no promise of native code (`--native-if-possible`, the runner a
+/// plain `run` and `build` get once native code is the default), a refusal
+/// (here the layout probe's, forced by its hook) runs the whole program on
+/// the machine, or builds the machine's executable, with one warning naming
+/// why; `--native` keeps the error and never falls back (D3449, SW-2545).
+#[cfg(feature = "native")]
+#[test]
+fn a_native_refusal_falls_back_to_the_machine_unless_native_was_asked_for() {
+    let dir = work_dir("native-fallback");
+    std::fs::write(
+        dir.join("hello.sw"),
+        "import Std (IO)\n\ndef main(): {IO} () := IO.print \"hello\"\n",
+    )
+    .expect("write the source");
+    let probe = stitchwort_rt::native_abi::PROBE_FAILS;
+    let why = format!("the layout of values isn't as native code expects: forced by {probe}");
+    let with_probe_failing = |args: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.current_dir(&dir).args(args).env(probe, "1");
+        run_with_input(command, b"")
+    };
+    let warning = format!(
+        "warning: running on the machine, not as native code: {why} (--verbose says more)\n"
+    );
+    let ran = with_probe_failing(&[
+        "run",
+        "--native-if-possible",
+        "--cache-dir",
+        CACHE,
+        "hello.sw",
+    ]);
+    assert_eq!(ran.status.code(), Some(0), "{}", text(&ran.stderr));
+    assert_eq!(text(&ran.stdout), "hello\n");
+    assert_eq!(text(&ran.stderr), warning);
+    // Without a refusal it runs natively and says nothing.
+    let quiet = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .current_dir(&dir)
+        .args([
+            "run",
+            "--native-if-possible",
+            "--cache-dir",
+            CACHE,
+            "hello.sw",
+        ])
+        .output()
+        .expect("run");
+    assert_eq!(
+        (text(&quiet.stdout), text(&quiet.stderr)),
+        ("hello\n".into(), String::new())
+    );
+    // `--native` never falls back.
+    let ran = with_probe_failing(&["run", "--native", "--cache-dir", CACHE, "hello.sw"]);
+    assert_eq!(ran.status.code(), Some(1));
+    assert_eq!(text(&ran.stdout), "");
+    assert!(!text(&ran.stderr).contains("running on the machine"));
+    if !have_cc() {
+        return;
+    }
+    let built = with_probe_failing(&[
+        "build",
+        "hello.sw",
+        "--native-if-possible",
+        "--cache-dir",
+        CACHE,
+    ]);
+    assert_eq!(built.status.code(), Some(0), "{}", text(&built.stderr));
+    assert_eq!(
+        text(&built.stderr),
+        format!(
+            "warning: building the machine's executable, not native code: {why} (--verbose says more)\n"
+        )
+    );
+    let started = run_executable(&dir.join("hello"), b"");
+    assert_eq!(text(&started.stdout), "hello\n");
+    std::fs::remove_file(dir.join("hello")).expect("remove it");
+    let built = with_probe_failing(&["build", "hello.sw", "--native", "--cache-dir", CACHE]);
+    assert_eq!(built.status.code(), Some(1));
+    assert!(!dir.join("hello").exists(), "an executable was written");
+}
+
 /// The self-hosted formatter's project (`tools/fmt`).
 const FMT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/fmt");
 
