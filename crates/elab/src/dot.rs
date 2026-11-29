@@ -2112,8 +2112,10 @@ fn annotation_type(cx: &Ctx, ty: &Expr) -> Result<Option<Ty>> {
 
 /// The result type of the call `expr` (`f x`, `x.f`, `x.f y`), when it can be
 /// read off the function's type without elaborating the call: only its head
-/// matters, for finding a namespace. `None` if it can't (a lambda, a local
-/// function, a result that's still a function, or too deep a chain).
+/// matters, for finding a namespace. The function is a definition, a dot
+/// call, or a variable (a parameter or `let`, `keys x`). `None` if it can't
+/// (a lambda, a local definition, a result that's still a function or that
+/// performs, for a variable, or too deep a chain).
 fn call_result(cx: &Ctx, expr: &Expr, depth: usize) -> Result<Option<Ty>> {
     if depth == 0 {
         return Ok(None);
@@ -2127,6 +2129,40 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize) -> Result<Option<Ty>> {
         head = f;
     }
     let mut receiver = None;
+    // `(keys x).map f` must be found to call `List.map`: otherwise its row,
+    // in a pure context, isn't settled as the empty one, and a `let` bound
+    // to it is a computation, used through `runPure`, which a proof can't
+    // see through (SW-5146).
+    if let Expr::Var(name) = head
+        && cx.local(&name.text)?.is_none()
+        && let Some(at) = cx.lookup(&name.text)
+    {
+        let g = cx.g();
+        let mut ty = cx.types[at].clone();
+        let mut level = cx.level();
+        let mut left = explicit;
+        loop {
+            match force(&g, ty)? {
+                Value::Pi(_, icit, _, cod, _) => {
+                    if !icit.is_implicit() {
+                        if left == 0 {
+                            return Ok(None);
+                        }
+                        left -= 1;
+                    }
+                    ty = cod.apply(&g, Value::var(level))?;
+                    level += 1;
+                }
+                other if left == 0 && explicit > 0 => {
+                    return Ok(match crate::effects::comp_parts_at(cx, level, &other)? {
+                        Some(_) => None,
+                        None => Some(Ty::Value(other)),
+                    });
+                }
+                _ => return Ok(None),
+            }
+        }
+    }
     let id = match head {
         Expr::Field(inner, f, _) if helper(cx, inner, f).is_none() => {
             explicit += 1;
