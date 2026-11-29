@@ -29679,7 +29679,7 @@
     {
       "id": 5169,
       "title": "A call on a computed receiver ((if c then xs else ys).map f, a match) in a pure context keeps an unknown effect row, so an untyped let bound to it becomes a computation used through runPure, which proofs can't see through; settle a still-unknown row as empty in check::infer_inner after infer_value, as pure_first does (SW-5146's general fix; moves one hash: effect-rows-uses.sw 'a pure use on a computed receiver', an unsettled row dropped)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5169",
       "labels": [
@@ -29689,7 +29689,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "SW-5146 follow-up, 29 Nov 2026. Patch at the orchestrator scratchpad general-fix-5146.patch. Orchestrator's call: take the general fix and its one moved hash (D2303: migration cost doesn't count). Opus (elaborator, effects).",
+      "body": "SW-5146 follow-up, 29 Nov 2026. Patch at the orchestrator scratchpad general-fix-5146.patch. Orchestrator's call: take the general fix and its one moved hash (D2303: migration cost doesn't count). Opus (elaborator, effects).\n\nDone (Opus lane, 29 Nov 2026), commit f4a3a40e4. Repro: examples/accept/let-map-over-call-result.sw gains if and match receivers (calc step, byComputing step, statement let, ++ operand): 4 errors on main, checks after. Fix: check::infer_inner settles a still-unknown bare row as empty after infer_value. One hash moves as expected (effect-rows-uses 'a pure use on a computed receiver', 404c3cd6 -> 13fdbd13): the == no longer lambda-binds its right operand; both call List.map [Nat] [Empty] [Total] [Nat], equal by one beta step. Prelude and projects hashes unchanged. dot.rs narrow fix kept: without it, (keys x).map halve in a pure context is E-TYPE-MISMATCH instead of E-ABILITY; new examples/reject/ability-in-map-over-call-result.sw pins it. Tests: hash_stability (15), examples::soundness, sweeps EXAMPLES=calc,effect-rows,dot,let-map,ability-in-map (16), elaboration dot_prefix/empty_row_kernel/pipe_forms/ability_errors/row|effect (26), recursion audit, check Aoc.Year2018.Day02.Proofs: all pass.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
