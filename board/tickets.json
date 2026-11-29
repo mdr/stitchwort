@@ -28948,7 +28948,7 @@
     {
       "id": 5131,
       "title": "Lint hint L-METHOD-SECTION: a lambda whose parameter is used once, as the receiver at the head of a dot chain, is a method section: (entry => entry.fst.commonLetters) -> .fst.commonLetters, (l => l.split ',') -> (.split ',')",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5131",
       "labels": [
@@ -28956,10 +28956,14 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked, 29 Nov 2026. Method sections: docs/syntax.md 'Method sections'. Fix like L-MATCH-LAMBDA's.\n\nLane: L-METHOD-SECTION (hint, convertible) implemented in elab/lint.rs, fix in driver/fixes.rs, examples lint-method-section(-not-firing), snapshots, docs/syntax.md. 13 lints:: tests pass; clippy clean.",
+      "body": "Matt asked, 29 Nov 2026. Method sections: docs/syntax.md 'Method sections'. Fix like L-MATCH-LAMBDA's.\n\nLane: L-METHOD-SECTION (hint, convertible) implemented in elab/lint.rs, fix in driver/fixes.rs, examples lint-method-section(-not-firing), snapshots, docs/syntax.md. 13 lints:: tests pass; clippy clean.\n\nModel result: Sonnet, needed fixes (missed 7 rejected-example snapshots gaining the hint, two lint-list messages and the new examples hash snapshots; it ran only the named examples), ~25 min of work (est. 40). Merged 29 Nov 2026; snapshots accepted by the orchestrator after reading each. Verifier: lints 13/13, server 6/6, then examples and hash_stability 4/4. Finding SW-5137.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "01b8a4f47fb888df61f053ec4af0d86883592745",
+        "23d94bcc1c1798a4fa9b54e47aa6a7fe7ca58121",
+        "7ddcc1ac8525f5f5808b786ab2da0e33257b2e31"
+      ]
     },
     {
       "id": 5132,
