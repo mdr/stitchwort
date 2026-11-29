@@ -12607,7 +12607,7 @@
     {
       "id": 2802,
       "title": "Goal printer adds unneeded brackets: p * 0 + (q * 0) = 0 (SW-2780)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2802",
       "labels": [
@@ -12617,15 +12617,18 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Extra brackets in p * 0 + (q * 0) = 0; no command given. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2802.sw:1:44` Saw: ⊢ p * 0 + (q * 0) = 0 Expected: p * 0 + q * 0 = 0 Note: Overmind, at 10e6df74a.\n\nFixed in 694f18678: Add's right operand printed at Mul precedence (crates/core/src/pretty.rs); 4 example snapshots and 2 goal_index snapshots drop redundant brackets. Test goal_at_brackets_only_where_needed.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Extra brackets in p * 0 + (q * 0) = 0; no command given. Size S. Evidence: body empty; not re-run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2802.sw:1:44` Saw: ⊢ p * 0 + (q * 0) = 0 Expected: p * 0 + q * 0 = 0 Note: Overmind, at 10e6df74a.\n\nFixed in 694f18678: Add's right operand printed at Mul precedence (crates/core/src/pretty.rs); 4 example snapshots and 2 goal_index snapshots drop redundant brackets. Test goal_at_brackets_only_where_needed.\n\nFixed by SW-2802 (Sonnet, ~15 min, est. 40), merged 29 Nov 2026. Verifier: goal_at 13/13 and core 60/60; goal_index fails only on arm-as-written-text, stale on main before this batch (SW-5115).",
       "created": "2026-11-11",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "fae17578bc2541f9ed88e043de0aee33f4c63679",
+        "694f18678c61a7e29bfee75184d4b292b2044b50"
+      ]
     },
     {
       "id": 2803,
       "title": "A def written with bar arms (def half: Nat -> Nat, then arms): cursor on the signature shows expected x (Succ (Succ k)), a generated type (SW-2780; predates it)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2802",
       "labels": [
@@ -12635,10 +12638,13 @@
         "state:confirmed"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Cursor on a bar-arm def signature shows a generated type. Size S. Evidence: audit 22 Nov: still open; not rerun\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2803.sw:1:5` Saw: k: Nat ⊢ x (Succ (Succ k)) Expected: no generated type on the signature Note: Overmind, at 10e6df74a.\n\nFixed in 694f18678 with SW-2802: the equations compiler's probe_row_in (nav off) answered the cursor probe at the signature name; it pauses the probe. Test goal_at_on_a_signature_of_a_def_with_arms_shows_no_generated_type.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Cursor on a bar-arm def signature shows a generated type. Size S. Evidence: audit 22 Nov: still open; not rerun\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw goal --at t2803.sw:1:5` Saw: k: Nat ⊢ x (Succ (Succ k)) Expected: no generated type on the signature Note: Overmind, at 10e6df74a.\n\nFixed in 694f18678 with SW-2802: the equations compiler's probe_row_in (nav off) answered the cursor probe at the signature name; it pauses the probe. Test goal_at_on_a_signature_of_a_def_with_arms_shows_no_generated_type.\n\nFixed by SW-2802 (Sonnet, ~15 min, est. 40), merged 29 Nov 2026. Verifier: goal_at 13/13 and core 60/60; goal_index fails only on arm-as-written-text, stale on main before this batch (SW-5115).",
       "created": "2026-11-11",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "fae17578bc2541f9ed88e043de0aee33f4c63679",
+        "694f18678c61a7e29bfee75184d4b292b2044b50"
+      ]
     },
     {
       "id": 2807,
@@ -16622,7 +16628,7 @@
     {
       "id": 3501,
       "title": "[DeepSeek] check's end-of-run counts ('N errors', 'N declarations can't be checked') include diagnostics hidden by W-AFTER-SYNTAX-ERROR (SW-3475); count only what is shown, or say how many are hidden",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3501",
       "labels": [
@@ -16632,10 +16638,13 @@
         "state:confirmed"
       ],
       "epic": "diagnostics",
-      "body": "Triage (D3799, 2026-11-29): End-of-run counts include hidden diagnostics. Size S. Evidence: W-AFTER-SYNTAX-ERROR built in crates/driver/src/project.rs:1828; count code unchecked\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: W-AFTER-SYNTAX-ERROR hides 3 diagnostics but summary says '4 errors: in `Aa.broken`, `Bb.b`, `Bb.c` and 1 more' with 1 shown Expected: count only shown, or say how many hidden Note: Overmind, at 10e6df74a.\n\nProgress: summary now counts only shown errors and adds '(N more hidden after a syntax error)'; waiting lines unchanged (what waits still waits). Test: tools::test_json::check_summary_counts_only_the_errors_it_shows_after_a_syntax_error.",
+      "body": "Triage (D3799, 2026-11-29): End-of-run counts include hidden diagnostics. Size S. Evidence: W-AFTER-SYNTAX-ERROR built in crates/driver/src/project.rs:1828; count code unchecked\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check` Saw: W-AFTER-SYNTAX-ERROR hides 3 diagnostics but summary says '4 errors: in `Aa.broken`, `Bb.b`, `Bb.c` and 1 more' with 1 shown Expected: count only shown, or say how many hidden Note: Overmind, at 10e6df74a.\n\nProgress: summary now counts only shown errors and adds '(N more hidden after a syntax error)'; waiting lines unchanged (what waits still waits). Test: tools::test_json::check_summary_counts_only_the_errors_it_shows_after_a_syntax_error.\n\nModel result: Sonnet, worked, ~18 min (est. 30). Merged 29 Nov 2026. Waiting-declarations line left as is (they really wait). Verifier: test_json 31/31, example kinds 7/7.",
       "created": "2026-11-16",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "08a9faed81453370b9655f5f51e5be32d64f7740",
+        "e50c82aa0224722eae3510d49b690e2d794c600e"
+      ]
     },
     {
       "id": 3502,
@@ -28642,7 +28651,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "SW-2802 finding (29 Nov 2026): server__goal_index__goal_index__arm-as-written-text.snap and __forall-printed.snap differ from what the tests write now. Check whether the goal_index tests fail on main or skip these.",
+      "body": "SW-2802 finding (29 Nov 2026): server__goal_index__goal_index__arm-as-written-text.snap and __forall-printed.snap differ from what the tests write now. Check whether the goal_index tests fail on main or skip these.\n\nConfirmed 29 Nov 2026 on main after the SW-2802 batch: goal_index::goal_examples_in_the_index fails on arm-as-written-text only.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
