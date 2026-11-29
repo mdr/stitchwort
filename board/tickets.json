@@ -29136,7 +29136,7 @@
     {
       "id": 5141,
       "title": "Lint hint L-MEMBERSHIP: write ∈ / ∉ for the longer forms: List.Mem x xs -> x ∈ xs and a Set/Map's s.contains x = True -> x ∈ s in statements (same term); in tests, if s.contains x -> if x ∈ s and !s.contains x or … = False -> x ∉ s (check each elaborates to the same term or classify the fix as convertible); decide whether a list's xs.contains x = True in a statement (equivalent only by List.memContains) should fire",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5141",
       "labels": [
@@ -29144,7 +29144,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.",
+      "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.\n\n\nLane notes (Sonnet, 29 Nov): two lints. `membership` (L-MEMBERSHIP, same term): `List.Mem x xs`, `¬List.Mem x xs`, a Set's or Map's `s.contains x = True`, and a Bool-position `s.contains x` / `!s.contains x` on a Set or Map. `membership-list` (L-MEMBERSHIP-LIST, convertible): a Bool-position `xs.contains x` on a list. The checker records which membership shapes were checked against Bool (a `bool_membership` lint fact); `x ∈ c` is a Prop elsewhere. Not fired: a list's `xs.contains x = True` (only equal via List.memContains) and `s.contains x = False` (`x ∉ s` is `Not (… = True)`, another statement); both probed as E-TYPE-MISMATCH. Commit 116a075da. Model result: Sonnet, worked, ~80 min (est. 45).\n",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
