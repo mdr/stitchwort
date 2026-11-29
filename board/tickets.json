@@ -217,11 +217,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "PARKED (D1373, 26 Oct): fix kept as tag parked/sw-597-update-helpers (da92a677; worktree deleted 1 Nov, D2115): one shared T.%update.f helper per field set, nested for independent fields, fallback to simultaneous match for dependent ones; makes restated updates equal so alignWith/update lemmas apply in proof bodies. Contradicts D1091's 'no updater functions'. Revisit only if a proof gets stuck. Also on the branch: better E-UNKNOWN-NAME for missing update lemmas.\n\nAudit note (22 Nov): Audit 22 Nov: still parked (fix kept at tag parked/sw-597-update-helpers per the body; no merge commit mentions SW-597); nothing in the code changed it.\n",
+      "body": "PARKED (D1373, 26 Oct): fix kept as tag parked/sw-597-update-helpers (da92a677; worktree deleted 1 Nov, D2115): one shared T.%update.f helper per field set, nested for independent fields, fallback to simultaneous match for dependent ones; makes restated updates equal so alignWith/update lemmas apply in proof bodies. Contradicts D1091's 'no updater functions'. Revisit only if a proof gets stuck. Also on the branch: better E-UNKNOWN-NAME for missing update lemmas.\n\nAudit note (22 Nov): Audit 22 Nov: still parked (fix kept at tag parked/sw-597-update-helpers per the body; no merge commit mentions SW-597); nothing in the code changed it.\n\nTriage (D3799, 2026-11-29): Parked fix needs Matt to decide whether updater helpers are wanted; revisit only if a proof gets stuck Size L. Evidence: tag parked/sw-597-update-helpers; D1373 parked, contradicts D1091",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -243,11 +247,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: body is empty and no commit mentions SW-608. Item (1) overlaps SW-3435 (cases uses equations; name the facts it adds); SW-3344/SW-3752 (merged 15 and 17 Nov) changed cases since, so each of items 1-7 should be re-run before work; a re-run is the first step.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: body is empty and no commit mentions SW-608. Item (1) overlaps SW-3435 (cases uses equations; name the facts it adds); SW-3344/SW-3752 (merged 15 and 17 Nov) changed cases since, so each of items 1-7 should be re-run before work; a re-run is the first step.\n\nTriage (D3799, 2026-11-29): Seven cases follow-ups, several possibly fixed since; first step is re-running each Size L. Evidence: re-run items 1-7 first; SW-3344/3752/3435 changed cases",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -334,11 +341,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "The problem: `auto` proving `x` is a member of a literal list with 1000 elements takes about 22 s; with 100 elements, 0.21 s. Growth is roughly quadratic (found by the auto-depth lane, 26 Oct).\n\nThe change: only if a program needs it: make the membership search linear (a decision procedure for List.Mem on literals).\n\nWhat it should do: 1000 elements in under about 1 s. Leave in backlog until a real program needs huge literal lists.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-649 and auto's membership search is unchanged as far as grep shows; the ~22 s figure is old (26 Oct) and not re-measured here. Still 'only if a program needs it'.\n",
+      "body": "The problem: `auto` proving `x` is a member of a literal list with 1000 elements takes about 22 s; with 100 elements, 0.21 s. Growth is roughly quadratic (found by the auto-depth lane, 26 Oct).\n\nThe change: only if a program needs it: make the membership search linear (a decision procedure for List.Mem on literals).\n\nWhat it should do: 1000 elements in under about 1 s. Leave in backlog until a real program needs huge literal lists.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-649 and auto's membership search is unchanged as far as grep shows; the ~22 s figure is old (26 Oct) and not re-measured here. Still 'only if a program needs it'.\n\nTriage (D3799, 2026-11-29): Leave until a real program needs it Size M. Evidence: ticket body measured 22 s for 1000 elements",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -347,11 +357,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: waits on proof-reification stage R3 (docs/proposals/README.md lists it); no R3 commit found, so still true.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: waits on proof-reification stage R3 (docs/proposals/README.md lists it); no R3 commit found, so still true.\n\nTriage (D3799, 2026-11-29): Waits on proof-reification stage R3 (no ticket yet) Size S. Evidence: docs/proposals/README.md: proof-reification R3 not built (open SW-660)",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -454,12 +468,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "decision"
+        "decision",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "h: a < b proves b - a ≠ 0 in one module but not another, depending on imports. Rec: keep import-dependent; E-AUTO-STUCK suggests importing/using omega.\n\nAudit note (22 Nov): Audit 22 Nov: records D1430 with a recommendation, no answer found; keep for Matt.\n",
+      "body": "h: a < b proves b - a ≠ 0 in one module but not another, depending on imports. Rec: keep import-dependent; E-AUTO-STUCK suggests importing/using omega.\n\nAudit note (22 Nov): Audit 22 Nov: records D1430 with a recommendation, no answer found; keep for Matt.\n\nTriage (D3799, 2026-11-29): Matt decides import-dependent omega vs always loading it (rec: keep import-dependent) Size S. Evidence: no answer for D1430 found in docs",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -469,12 +486,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "decision"
+        "decision",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Only turns today's failures into successes. Rec: yes.\n\nAudit note (22 Nov): Audit 22 Nov: records D1432 with a recommendation, no answer found; keep for Matt.\n",
+      "body": "Only turns today's failures into successes. Rec: yes.\n\nAudit note (22 Nov): Audit 22 Nov: records D1432 with a recommendation, no answer found; keep for Matt.\n\nTriage (D3799, 2026-11-29): Matt decides D1432 (folded search fills rule unknowns; rec yes) Size M. Evidence: docs/proposals/goal-as-written.md:212,618 says D1432 still open",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -671,12 +691,14 @@
       "where": "",
       "labels": [
         "elab",
-        "research"
+        "research",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From the proof-automation research register (docs/research/proof-automation.md §5.1, ticket T1, decision D2000), redone from full texts 30 Oct 2026.\n\nIdea: a congruence-closure step inside `cases`, as in Lean 4's `grind` and every SMT solver, using only the facts already in scope. Equations in scope are grouped into classes of equal terms, closed under \"equal arguments give equal results\". Two different constructors in one class makes the branch impossible; both sides of the goal in one class proves it. Stage 2 would apply each local ∀ hypothesis once to the matching facts. Probes that fail on main today (register §5.1): (1) `xs = Cons 1 Nil` and `xs = Nil` both in scope; (2) `f a = c` from `a = b` and `f b = c`; (3) `(y: Nat) → lookup = Some y → y < 5` with `lookup = Some y0`, goal `y0 < 5`.\n\nAssumptions of D2000 in full: (A1) comparing class members by their computed form, as `cases` compares atoms now, is enough, without full conversion inside the closure; (A2) the classes at one `cases` node are small (tens of terms), so the step costs little when it fails; (A3) congruence steps written with `J`, with `Bool.uniqueEq` or `DecEq.uniqueEq` equating proof arguments, type-check for the dependent calls the target proofs contain.\n\nD2000 (Matt, 30 Oct 2026): NOT prioritised yet. First gather evidence that it would simplify EXISTING proofs. Before any design: survey std, examples, aoc and games/rogue proofs for steps that chain equations by hand (Eq.trans/Eq.sym/Eq.cong chains, rewrite sequences, matches that only exist to rule out a constructor clash, manual instantiation of a ∀ hypothesis) and that a congruence-closure step in `cases` would make unnecessary; count them, list file:line, and rewrite a few by hand-simulating the step to show the saving. Also cross-check against the cases follow-ups in SW-608. Prioritise only if the survey shows real savings.\n30 Oct (survey lane): rebased, read §5.1/D2000, cases.rs closers, proving-guide; starting grep survey of std/examples/aoc/rogue.\n30 Oct (survey lane): probes on main: cases fails p2 (even x = True, even x = False ⊢ Void), p3 (o = Some 3, o = None, Option var), p4/p8 injectivity via shared term, p6/p9/p11/p12/p14; passes Nat trans (omega) and h ⊢ h. Writing a leaf classifier for Eq.trans/sym/cong chains next.\n30 Oct (survey lane): trial edits (reverted) replacing steps by today's cases: 8 already close (Day06 x5, Day24 settleMore, rogue Loop:24, Rules:24); 12 fail today (Day06 stepTurns, Day16 Moves x3, Day13 Cramer, rogue Loop:20, Day15 sameBox x2, Day17 comboUnique, Day23 x3). Hand-simulating CC on the failures next.\n30 Oct (survey lane): 32 sites tried in situ (reverted): 16 already close with today's cases, 16 fail; hand-simulated CC closes 14 of the 16 (3 only with disequality, 1 only with stage 2), 2 unclear. Line savings ~0 per site. Writing docs/research/congruence-closure-evidence.md.\n\nEVIDENCE (30 Oct, branch worktree-agent-a1fb65a24d4a7ede6, 99e85ba2, docs/research/congruence-closure-evidence.md): Congruence closure would close steps today's cases can't, but it saves almost no lines. Candidates (multi-step, all-local leaves; lenient classifier): (a) Eq chains 64 + 11 with And projections; (b) rewrite <locals> in rfl/<local>/at 88/22/19; (c) clash from 2+ local equations 63 (39 are one std Map/Set/Ord shape); (d) local ∀ instantiated 14; (e) helper lemmas 1 (rogue someNotNone, which today's cases already does). 32 sites tried in place (reverted): 16 already close with today's cases, 16 fail. Hand simulation of the 16: 6 close by stage 1 at the root, 4 at the first open case only, 3 only with disequalities, 1 only with stage 2, 2 unclear. Estimate: about 150 sites, about 0 lines each (each step becomes `cases` on the same line, about 30 chars); 4 lines saved in 21 sampled cases; about 10-30 lines across about 70k proof lines. Separately, 389 one-hypothesis clash arms are already closable by today's cases and were never converted. The friction notes have no complaint about chaining local equations; their Eq.trans uses are workarounds through library lemmas, which CC over local facts doesn't reach. Recommendation: DEFER. The evidence that sites exist is moderate (hand simulation, not an implementation). The evidence that line savings are negligible is strong. There is no evidence either way on ease of writing.\n\nD2060 (Matt, 30 Oct 2026): DEFERRED to backlog. Evidence: docs/research/congruence-closure-evidence.md. If revisited, start with the narrower check: two local hypotheses `t = C1` and `t = C2` about the same term with different constructors close the branch (39 of about 75 chain sites), not full congruence closure.\n\nNote (moved from the where field, board audit 5 Nov 2026): deferred (D2060); evidence in docs/research/congruence-closure-evidence.md\n\nAudit note (22 Nov): Audit 22 Nov: SW-904 itself merged (a30fa64d1, evidence survey, D2060 deferred); this is the deferred follow-up, evidence in docs/research/congruence-closure-evidence.md.\n",
+      "body": "From the proof-automation research register (docs/research/proof-automation.md §5.1, ticket T1, decision D2000), redone from full texts 30 Oct 2026.\n\nIdea: a congruence-closure step inside `cases`, as in Lean 4's `grind` and every SMT solver, using only the facts already in scope. Equations in scope are grouped into classes of equal terms, closed under \"equal arguments give equal results\". Two different constructors in one class makes the branch impossible; both sides of the goal in one class proves it. Stage 2 would apply each local ∀ hypothesis once to the matching facts. Probes that fail on main today (register §5.1): (1) `xs = Cons 1 Nil` and `xs = Nil` both in scope; (2) `f a = c` from `a = b` and `f b = c`; (3) `(y: Nat) → lookup = Some y → y < 5` with `lookup = Some y0`, goal `y0 < 5`.\n\nAssumptions of D2000 in full: (A1) comparing class members by their computed form, as `cases` compares atoms now, is enough, without full conversion inside the closure; (A2) the classes at one `cases` node are small (tens of terms), so the step costs little when it fails; (A3) congruence steps written with `J`, with `Bool.uniqueEq` or `DecEq.uniqueEq` equating proof arguments, type-check for the dependent calls the target proofs contain.\n\nD2000 (Matt, 30 Oct 2026): NOT prioritised yet. First gather evidence that it would simplify EXISTING proofs. Before any design: survey std, examples, aoc and games/rogue proofs for steps that chain equations by hand (Eq.trans/Eq.sym/Eq.cong chains, rewrite sequences, matches that only exist to rule out a constructor clash, manual instantiation of a ∀ hypothesis) and that a congruence-closure step in `cases` would make unnecessary; count them, list file:line, and rewrite a few by hand-simulating the step to show the saving. Also cross-check against the cases follow-ups in SW-608. Prioritise only if the survey shows real savings.\n30 Oct (survey lane): rebased, read §5.1/D2000, cases.rs closers, proving-guide; starting grep survey of std/examples/aoc/rogue.\n30 Oct (survey lane): probes on main: cases fails p2 (even x = True, even x = False ⊢ Void), p3 (o = Some 3, o = None, Option var), p4/p8 injectivity via shared term, p6/p9/p11/p12/p14; passes Nat trans (omega) and h ⊢ h. Writing a leaf classifier for Eq.trans/sym/cong chains next.\n30 Oct (survey lane): trial edits (reverted) replacing steps by today's cases: 8 already close (Day06 x5, Day24 settleMore, rogue Loop:24, Rules:24); 12 fail today (Day06 stepTurns, Day16 Moves x3, Day13 Cramer, rogue Loop:20, Day15 sameBox x2, Day17 comboUnique, Day23 x3). Hand-simulating CC on the failures next.\n30 Oct (survey lane): 32 sites tried in situ (reverted): 16 already close with today's cases, 16 fail; hand-simulated CC closes 14 of the 16 (3 only with disequality, 1 only with stage 2), 2 unclear. Line savings ~0 per site. Writing docs/research/congruence-closure-evidence.md.\n\nEVIDENCE (30 Oct, branch worktree-agent-a1fb65a24d4a7ede6, 99e85ba2, docs/research/congruence-closure-evidence.md): Congruence closure would close steps today's cases can't, but it saves almost no lines. Candidates (multi-step, all-local leaves; lenient classifier): (a) Eq chains 64 + 11 with And projections; (b) rewrite <locals> in rfl/<local>/at 88/22/19; (c) clash from 2+ local equations 63 (39 are one std Map/Set/Ord shape); (d) local ∀ instantiated 14; (e) helper lemmas 1 (rogue someNotNone, which today's cases already does). 32 sites tried in place (reverted): 16 already close with today's cases, 16 fail. Hand simulation of the 16: 6 close by stage 1 at the root, 4 at the first open case only, 3 only with disequalities, 1 only with stage 2, 2 unclear. Estimate: about 150 sites, about 0 lines each (each step becomes `cases` on the same line, about 30 chars); 4 lines saved in 21 sampled cases; about 10-30 lines across about 70k proof lines. Separately, 389 one-hypothesis clash arms are already closable by today's cases and were never converted. The friction notes have no complaint about chaining local equations; their Eq.trans uses are workarounds through library lemmas, which CC over local facts doesn't reach. Recommendation: DEFER. The evidence that sites exist is moderate (hand simulation, not an implementation). The evidence that line savings are negligible is strong. There is no evidence either way on ease of writing.\n\nD2060 (Matt, 30 Oct 2026): DEFERRED to backlog. Evidence: docs/research/congruence-closure-evidence.md. If revisited, start with the narrower check: two local hypotheses `t = C1` and `t = C2` about the same term with different constructors close the branch (39 of about 75 chain sites), not full congruence closure.\n\nNote (moved from the where field, board audit 5 Nov 2026): deferred (D2060); evidence in docs/research/congruence-closure-evidence.md\n\nAudit note (22 Nov): Audit 22 Nov: SW-904 itself merged (a30fa64d1, evidence survey, D2060 deferred); this is the deferred follow-up, evidence in docs/research/congruence-closure-evidence.md.\n\nTriage (D3799, 2026-11-29): Deferred by Matt on evidence of ~0 line savings; narrower t=C1,t=C2 clash check is the start if revisited Size L. Evidence: D2060 deferred 30 Oct; docs/research/congruence-closure-evidence.md",
       "created": "2026-10-30",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": [
         "99e85ba2",
         "e86c8d6f"
@@ -753,12 +775,14 @@
       "where": "",
       "labels": [
         "elab",
-        "tactics"
+        "tactics",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Seen by the SW-975 lane (1 Nov 2026): after the panic fix, the 74-line day 16 repro (scratchpad cases-panic-repro.sw; in-repo: flip 'if more' in Day16 readGroups) ends with E-CASES-BUDGET (more than 64 cases) after about 100 s on a release build, because cases keeps splitting on Nat.divStep's internals. Should give up fast, or not split inside library arithmetic.\n\nFrom SW-994 (merged, backlog review 4 Nov 2026): the same problem in Float. Found by SW-989: `cases` on Std.Float.Theory.magUnitsLeReflect's premise uses about 1.2 GB and a few seconds, and a smaller step budget per check did not stop it. search --at's lane tests skip the lemma to stay under the 3 GB tier cap.\n\nAudit note (22 Nov): Audit 22 Nov: cases still has a step budget per try (SW-3846, 17 Nov: 20M steps) but nothing in the log says it stops splitting inside Nat.divStep or Float.Theory; SW-2162 (cold std) also cites it. Still true until re-measured.\n",
+      "body": "Seen by the SW-975 lane (1 Nov 2026): after the panic fix, the 74-line day 16 repro (scratchpad cases-panic-repro.sw; in-repo: flip 'if more' in Day16 readGroups) ends with E-CASES-BUDGET (more than 64 cases) after about 100 s on a release build, because cases keeps splitting on Nat.divStep's internals. Should give up fast, or not split inside library arithmetic.\n\nFrom SW-994 (merged, backlog review 4 Nov 2026): the same problem in Float. Found by SW-989: `cases` on Std.Float.Theory.magUnitsLeReflect's premise uses about 1.2 GB and a few seconds, and a smaller step budget per check did not stop it. search --at's lane tests skip the lemma to stay under the 3 GB tier cap.\n\nAudit note (22 Nov): Audit 22 Nov: cases still has a step budget per try (SW-3846, 17 Nov: 20M steps) but nothing in the log says it stops splitting inside Nat.divStep or Float.Theory; SW-2162 (cold std) also cites it. Still true until re-measured.\n\nTriage (D3799, 2026-11-29): cases takes ~100 s or 1.2 GB before giving up; still unmeasured since Size M. Evidence: SW-3846 budget exists but nothing stops splits inside Nat.divStep/Float.Theory",
       "created": "2026-11-01",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -845,12 +869,14 @@
       "where": "",
       "labels": [
         "elaborator",
-        "std"
+        "std",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1015 (1 Nov 2026): the trip journal needed seven small Decidable instances (decAll, decSorted) because auto can't search under a binder; a generic std List.All decider wouldn't be found. Small design question. Also open: records whose field types depend on earlier fields get no derived decision; several AoC NOTES still describe the old if-in-proof error.\n\nAudit note (22 Nov): Audit 22 Nov: std now has a hand-written List.decSorted instance (Sort.sw:158, SW-1273) but auto still doesn't search for decisions taking a function argument; examples/projects/accept/trip-journal/src/Trip/Model.sw:123 still defines its own decAll.\n",
+      "body": "From SW-1015 (1 Nov 2026): the trip journal needed seven small Decidable instances (decAll, decSorted) because auto can't search under a binder; a generic std List.All decider wouldn't be found. Small design question. Also open: records whose field types depend on earlier fields get no derived decision; several AoC NOTES still describe the old if-in-proof error.\n\nAudit note (22 Nov): Audit 22 Nov: std now has a hand-written List.decSorted instance (Sort.sw:158, SW-1273) but auto still doesn't search for decisions taking a function argument; examples/projects/accept/trip-journal/src/Trip/Model.sw:123 still defines its own decAll.\n\nTriage (D3799, 2026-11-29): auto cannot search decisions taking a function argument Size M. Evidence: trip-journal Model.sw:123 still defines own decAll; std Sort.sw:158 has hand instance",
       "created": "2026-11-01",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1025,12 +1051,14 @@
       "where": "",
       "labels": [
         "elaborator",
-        "proof"
+        "proof",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1071's rebase (2 Nov 2026): explode.induct (made before, on the reshaped explode) is now skipped with a reason; AoC f.induct 99 -> 98. Nothing in AoC uses it.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1075; SW-1071/1069 note says nothing in AoC uses it; f.induct has been reworked since (SW-4261/4262/4263, 19 Nov) so check explode.induct's skip reason first.\n",
+      "body": "From SW-1071's rebase (2 Nov 2026): explode.induct (made before, on the reshaped explode) is now skipped with a reason; AoC f.induct 99 -> 98. Nothing in AoC uses it.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1075; SW-1071/1069 note says nothing in AoC uses it; f.induct has been reworked since (SW-4261/4262/4263, 19 Nov) so check explode.induct's skip reason first.\n\nTriage (D3799, 2026-11-29): Per-leaf equations still skip f.induct; nothing in AoC uses it Size M. Evidence: f.induct reworked SW-4261-4263; explode.induct skip reason not re-checked",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1562,12 +1590,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-1235, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: aoc/src/Aoc/Common/Grid.sw:170 documents `let nonZero := grid.widthNonZero` as the workaround, and facts.rs only opens records of proofs (is_record_of_proofs), not a record's proof field beside data fields.\n",
+      "body": "Found by SW-1235, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: aoc/src/Aoc/Common/Grid.sw:170 documents `let nonZero := grid.widthNonZero` as the workaround, and facts.rs only opens records of proofs (is_record_of_proofs), not a record's proof field beside data fields.\n\nTriage (D3799, 2026-11-29): auto ignores proof fields beside data fields of records Size M. Evidence: aoc/src/Aoc/Common/Grid.sw:170 documents nonZero workaround",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1577,12 +1607,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "counterexamples"
+        "counterexamples",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "Found by SW-1235, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1247; counterexample.rs / counterexample/ unchanged on this point as far as grep shows (SW-1261 lists a related audit question).\n",
+      "body": "Found by SW-1235, 4 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1247; counterexample.rs / counterexample/ unchanged on this point as far as grep shows (SW-1261 lists a related audit question).\n\nTriage (D3799, 2026-11-29): Counterexample generator cannot build non-equation proof fields Size M. Evidence: counterexample code unchanged on this point",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1653,12 +1685,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "bug"
+        "bug",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 2 (ranked 4). In Day04 yearChars, 'rewrite betweenToNat low high [char, ..rest] in cases' fails; the same cases as a separate lemma (andShape) checks. Probably splits something stuck in a fold whose generalisation is ill-typed. Message points at 'this match' though the user wrote cases, and doesn't say what it split. Needs a minimal repro; then skip untypeable splits or name the split.\n\nAudit note (22 Nov): Audit 22 Nov: still shows in aoc/src/Aoc/Year2020/Day04/Proofs/Rules.sw:20, which uses `rewrite betweenToNat … then andShape` instead of cases after rewrite; no repro was ever filed; re-test with a minimal case first.\n",
+      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 2 (ranked 4). In Day04 yearChars, 'rewrite betweenToNat low high [char, ..rest] in cases' fails; the same cases as a separate lemma (andShape) checks. Probably splits something stuck in a fold whose generalisation is ill-typed. Message points at 'this match' though the user wrote cases, and doesn't say what it split. Needs a minimal repro; then skip untypeable splits or name the split.\n\nAudit note (22 Nov): Audit 22 Nov: still shows in aoc/src/Aoc/Year2020/Day04/Proofs/Rules.sw:20, which uses `rewrite betweenToNat … then andShape` instead of cases after rewrite; no repro was ever filed; re-test with a minimal case first.\n\nTriage (D3799, 2026-11-29): cases after rewrite gives E-MATCH-MOTIVE; needs a minimal repro, may be fixed Size M. Evidence: aoc/NOTES-2020.md item 2; cases changed by SW-3752 since",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1668,12 +1704,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 7 (ranked 5). codeEq (a b: Key): (a.code == b.code) = (a == b) := cases split a, then four List.decEq comparisons, before b; splitting b first closes all 64 cases by computing. Prefer splitting variables over stuck terms. Workaround used: Finite.check plus DecEq.sound.\n\nAudit note (22 Nov): Audit 22 Nov: absorbs SW-2719 (same request, seen again in the SF port, docs/reviews/SW-2707-software-foundations-port.md §11).\n",
+      "body": "From AoC 2020 day 4 (SW-1249), aoc/NOTES-2020.md item 7 (ranked 5). codeEq (a b: Key): (a.code == b.code) = (a == b) := cases split a, then four List.decEq comparisons, before b; splitting b first closes all 64 cases by computing. Prefer splitting variables over stuck terms. Workaround used: Finite.check plus DecEq.sound.\n\nAudit note (22 Nov): Audit 22 Nov: absorbs SW-2719 (same request, seen again in the SF port, docs/reviews/SW-2707-software-foundations-port.md §11).\n\nTriage (D3799, 2026-11-29): cases splits stuck comparisons before the second variable (E-CASES-BUDGET) Size M. Evidence: absorbs SW-2719; SW-3752 added arithmetic first but split order over stuck terms not re-run",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2113,12 +2151,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1359's Opus review, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1415; auto's range-fact reading is still gated as the ticket says as far as grep shows (SW-1359 area); small.\n",
+      "body": "From SW-1359's Opus review, 5 Nov 2026. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1415; auto's range-fact reading is still gated as the ticket says as far as grep shows (SW-1359 area); small.\n\nTriage (D3799, 2026-11-29): auto's range facts need omega loaded Size S. Evidence: no commit mentions SW-1415",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2531,12 +2571,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1507, 6 Nov 2026: andLeLeft needed a helper proved by Nat.mulComm. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: still true: omega.rs:3461 documents x * y and y * x as two atoms related by Nat.mulComm.\n",
+      "body": "From SW-1507, 6 Nov 2026: andLeLeft needed a helper proved by Nat.mulComm. Small improvement.\n\nAudit note (22 Nov): Audit 22 Nov: still true: omega.rs:3461 documents x * y and y * x as two atoms related by Nat.mulComm.\n\nTriage (D3799, 2026-11-29): Normalise commuted products Size S. Evidence: omega.rs:3461 documents x*y and y*x as two atoms",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3507,12 +3549,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "errors"
+        "errors",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From the SW-1650 review.\n\nAudit note (22 Nov): Audit 22 Nov: the note 'split by match first' no longer appears anywhere in crates/elab (grep); omega's budget failure now reads 'budget exhausted: … nothing is claimed about the goal' (omega.rs:3936). The ask (suggest listing a natAbs lemma instead) is still not met; edit the title to the budget note if kept.\n\nBacklog grooming 27 Nov 2026: The note 'split by match first' no longer exists (grep over crates finds nothing). New title: \"omega: when the natAbs split budget runs out ('budget exhausted: … nothing is claimed about the goal', omega.rs ~3936), suggest listing a natAbs lemma\".\n",
+      "body": "From the SW-1650 review.\n\nAudit note (22 Nov): Audit 22 Nov: the note 'split by match first' no longer appears anywhere in crates/elab (grep); omega's budget failure now reads 'budget exhausted: … nothing is claimed about the goal' (omega.rs:3936). The ask (suggest listing a natAbs lemma instead) is still not met; edit the title to the budget note if kept.\n\nBacklog grooming 27 Nov 2026: The note 'split by match first' no longer exists (grep over crates finds nothing). New title: \"omega: when the natAbs split budget runs out ('budget exhausted: … nothing is claimed about the goal', omega.rs ~3936), suggest listing a natAbs lemma\".\n\nTriage (D3799, 2026-11-29): Suggest a natAbs lemma when the split budget runs out Size S. Evidence: old note gone; omega.rs:3936 budget message; ask unmet",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3522,12 +3566,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From the SW-1650 review, 6 Nov 2026. Also Int.toNat and Int max/min the same way.\n\nAudit note (22 Nov): Audit 22 Nov: still true: natAbs is handled by the Int.natAbsDichotomy split (omega.rs:2699, 2965, 3311); no t ≤ |t| facts added before splitting.\n",
+      "body": "From the SW-1650 review, 6 Nov 2026. Also Int.toNat and Int max/min the same way.\n\nAudit note (22 Nov): Audit 22 Nov: still true: natAbs is handled by the Int.natAbsDichotomy split (omega.rs:2699, 2965, 3311); no t ≤ |t| facts added before splitting.\n\nTriage (D3799, 2026-11-29): t Size M. Evidence: omega.rs:2699 natAbsDichotomy; no t<=",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3627,12 +3673,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n",
+      "body": "From SW-1700, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1704; generated equations went through large changes (SW-4344, 4261) so re-run the repro (x => (x.decEq 0).toBool) cell.column = True before work.\n\nTriage (D3799, 2026-11-29): Generated equation leaves an applied lambda unreduced; re-run the repro Size S. Evidence: SW-4344/4261 reworked generated equations; repro not re-run",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5211,12 +5261,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F1, F2, F16). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 4): after SW-1886.\n\nAudit note (22 Nov): Audit 22 Nov: still true: ring.rs and omega.rs have only a fixed depth cap (omega.rs:1549 depth > 16; ring.rs:953 stack: 128 * 1024) and omega's internal() is still turned into a failure (omega.rs:822); SW-1941/1942 are the same review's siblings.\n\nBacklog grooming 27 Nov 2026: Two halves. (a) The \"internal error becomes not proved\" part is still true (omega.rs ~822). (b) The stack-overflow part is probably addressed by SW-4856 and SW-4878 (deep-input work, per git log) and by the per-attempt `Limits{stack}` budget. A 30,000-term left-nested sum with `arithmetic []` gives a clean `E-RESOURCE: the program is nested too deeply for the type checker`, with no crash. I did not test the language server or ring. Re-test the deep-sum repro, then trim the card to part (a).\n\nTriage (D3799, 2026-11-29): Deep stuck sum can overflow the stack and kill the language server; needs a deep-input probe Size M. Evidence: omega.rs:822 internal() turned into failure; ring.rs:953 fixed stack cap",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5226,12 +5280,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F11, F12). 45 min. F11 low confidence: run first.\n\nAudit note (22 Nov): Audit 22 Nov: from docs/reviews/code-review-elab-tactics.md (F11, F12); no commit mentions SW-1938; counterexample code unchanged in the sense of the review.\n",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F11, F12). 45 min. F11 low confidence: run first.\n\nAudit note (22 Nov): Audit 22 Nov: from docs/reviews/code-review-elab-tactics.md (F11, F12); no commit mentions SW-1938; counterexample code unchanged in the sense of the review.\n\nTriage (D3799, 2026-11-29): Counterexample search key inputs and lower checker once Size M. Evidence: F11 low confidence per ticket",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5259,12 +5315,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F10). With SW-1680. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1940; SW-1680 (the ticket it goes with) is not in the open list. Printer still shows every J alike as far as grep shows.\n\nTriage (D3799, 2026-11-29): Compiler-made J terms print alike Size M. Evidence: no commit mentions SW-1940",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5274,12 +5332,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F7). After bounded readback 6a and 6b (SW-1839, SW-1840). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: bounded readback 6a/6b (SW-1839, SW-1840) and the later partial-unfold work (SW-4419, SW-4430, SW-4444) added more abstraction/transport sites (matching.rs motive_checks_now, rewrite/under.rs), so the need is larger; still a design note to write.\n",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F7). After bounded readback 6a and 6b (SW-1839, SW-1840). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: bounded readback 6a/6b (SW-1839, SW-1840) and the later partial-unfold work (SW-4419, SW-4430, SW-4444) added more abstraction/transport sites (matching.rs motive_checks_now, rewrite/under.rs), so the need is larger; still a design note to write.\n\nTriage (D3799, 2026-11-29): Design note for one shared abstraction-and-transport module Size M. Evidence: more sites since: matching.rs motive_checks_now, rewrite/under.rs",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5289,12 +5349,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n",
+      "body": "From docs/reviews/code-review-elab-tactics.md (F9, F17). Smaller. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1942; omega.rs is now 4,328 lines, so the split is still due.\n\nTriage (D3799, 2026-11-29): Split omega.rs and check its output like the kernel Size L. Evidence: omega.rs is now 4,328 lines",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6210,12 +6272,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/proposals/decreasing-with-hypothesis.md. Stage 3. D2871. 30 min.\n\nD2870 — Matt, 7 Nov 2026: \"just proceed with D2870 as planned.\" D2871, D2872 yes (orchestrator's call). Order: 2029, 2030, then 2032; 2031 any time.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2031; docs/guide has decreasing pages (SW-2215 done) but the 'function returning a record that carries its own decrease' example was not found; 'any time' per D2871.\n",
+      "body": "From docs/proposals/decreasing-with-hypothesis.md. Stage 3. D2871. 30 min.\n\nD2870 — Matt, 7 Nov 2026: \"just proceed with D2870 as planned.\" D2871, D2872 yes (orchestrator's call). Order: 2029, 2030, then 2032; 2031 any time.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2031; docs/guide has decreasing pages (SW-2215 done) but the 'function returning a record that carries its own decrease' example was not found; 'any time' per D2871.\n\nTriage (D3799, 2026-11-29): Guide example for decreasing with a hypothesis Size S. Evidence: no guide example found in docs/guide for a record carrying its decrease",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6225,12 +6289,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/proposals/decreasing-with-hypothesis.md. Stage 4, after SW-2030. D2872. Targeted check and test, snap:hashes, hash_stability, audit:touched. 60 min.\n\nD2870 — Matt, 7 Nov 2026: \"just proceed with D2870 as planned.\" D2871, D2872 yes (orchestrator's call). Order: 2029, 2030, then 2032; 2031 any time.\n\nAudit note (22 Nov): Audit 22 Nov: still true for 2021 day 16: readGroups still guards with `if shorter: after.length < reader.length … else None` (Day16.sw:121-125), a run-time test; 2024 day 23 now passes [decreasing := …] explicitly (Day23.sw:111), so that part is done in part.\n",
+      "body": "From docs/proposals/decreasing-with-hypothesis.md. Stage 4, after SW-2030. D2872. Targeted check and test, snap:hashes, hash_stability, audit:touched. 60 min.\n\nD2870 — Matt, 7 Nov 2026: \"just proceed with D2870 as planned.\" D2871, D2872 yes (orchestrator's call). Order: 2029, 2030, then 2032; 2031 any time.\n\nAudit note (22 Nov): Audit 22 Nov: still true for 2021 day 16: readGroups still guards with `if shorter: after.length < reader.length … else None` (Day16.sw:121-125), a run-time test; 2024 day 23 now passes [decreasing := …] explicitly (Day23.sw:111), so that part is done in part.\n\nTriage (D3799, 2026-11-29): Move days off decreasing workarounds Size M. Evidence: aoc/src/Aoc/Year2021/Day16/Day16.sw:126,169 still `if shorter:` guards",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6240,12 +6306,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 1. D2860-D2864. Can start now. task test:one -- rewrite, parser tests, snap:hashes NAME=rewrite-within, hash_stability, guide example check. Absorbs SW-758's occurrence item. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: E-REWRITE-WITHIN appears nowhere in crates/ or docs/guide; the design note (docs/proposals/rewrite-occurrence.md) is merged; still to build.\n",
+      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 1. D2860-D2864. Can start now. task test:one -- rewrite, parser tests, snap:hashes NAME=rewrite-within, hash_stability, guide example check. Absorbs SW-758's occurrence item. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: E-REWRITE-WITHIN appears nowhere in crates/ or docs/guide; the design note (docs/proposals/rewrite-occurrence.md) is merged; still to build.\n\nTriage (D3799, 2026-11-29): rewrite within designed (D2860-D2864), unbuilt Size M. Evidence: E-REWRITE-WITHIN only in docs/proposals/rewrite-occurrence.md",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6255,12 +6323,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "errors"
+        "errors",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 2, after SW-1839 (builds on its E-REFL note). D2862. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2034; builds on SW-1839's E-REFL note; not built.\n",
+      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 2, after SW-1839 (builds on its E-REFL note). D2862. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2034; builds on SW-1839's E-REFL note; not built.\n\nTriage (D3799, 2026-11-29): Rewrite notes when it replaced too much or too little Size M. Evidence: no commit mentions SW-2034",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6270,12 +6340,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 3, after SW-2033. Those two days' tests only. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: waits on SW-2033 (not built), so still true.\n",
+      "body": "From docs/proposals/rewrite-occurrence.md. Ticket 3, after SW-2033. Those two days' tests only. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: waits on SW-2033 (not built), so still true.\n\nTriage (D3799, 2026-11-29): Convert hand-written J to rewrite within Size S. Evidence: waits on SW-2033 (not built)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6880,12 +6953,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/proposals/match-call-field.md. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: rewrite.rs:2639 keys a projection as Key::Other(\"projection\"), not Key::Proj.\n",
+      "body": "From docs/proposals/match-call-field.md. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: rewrite.rs:2639 keys a projection as Key::Other(\"projection\"), not Key::Proj.\n\nTriage (D3799, 2026-11-29): Key projections by field Size S. Evidence: crates/elab/src/rewrite.rs:2735 Key::Other(\"projection\")",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7374,12 +7449,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/SW-2145-decreasing-plain-if.md. Absorbs SW-2146 (the hash snapshot already lists f.eq.*/f.induct). After SW-2164. 45 min.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): write the syntax.md sentence against stage 2's text, not SW-2145's.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2165; SW-2215 (tour page text) is done; the missing tests F9 and the syntax.md sentence were not found, so still open.\n",
+      "body": "From docs/reviews/SW-2145-decreasing-plain-if.md. Absorbs SW-2146 (the hash snapshot already lists f.eq.*/f.induct). After SW-2164. 45 min.\n\n7 Nov (docs/reviews/SW-2213-guide-coverage.md): write the syntax.md sentence against stage 2's text, not SW-2145's.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2165; SW-2215 (tour page text) is done; the missing tests F9 and the syntax.md sentence were not found, so still open.\n\nTriage (D3799, 2026-11-29): Decreasing stage 1 missing tests and doc fixes Size M. Evidence: no commit mentions SW-2165",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7859,12 +7936,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "core"
+        "core",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-2030 (and SW-2029's report). After SW-2164. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2209; it is the base for SW-2252; 2021 day 12 still the case (SW-3424 is the related bug).\n",
+      "body": "From SW-2030 (and SW-2029's report). After SW-2164. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2209; it is the base for SW-2252; 2021 day 12 still the case (SW-3424 is the related bug).\n\nTriage (D3799, 2026-11-29): Show ifs/matches inside callbacks through congruence lemmas Size L. Evidence: 2021 day 12 still uses depth bound; base for SW-2252",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7874,12 +7953,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "diagnostics"
+        "diagnostics",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-2030. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2210; not re-checked.\n",
+      "body": "From SW-2030. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2210; not re-checked.\n\nTriage (D3799, 2026-11-29): Small decreasing findings, s shown as s-dagger etc.; re-check each Size M. Evidence: not re-checked",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8024,12 +8105,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "core"
+        "core",
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:major"
       ],
       "epic": "proof-automation",
-      "body": "From SW-2164. Repro:\ndef weird2 (n: Nat) (i: Nat): Nat\n    decreasing n - i\n:=\n  if h: i + 1 ≤ n then\n    (if big: (if i + 2 ≤ n then weird2 n (i + 2) else 0) < 100 then 1 else 0) + weird2 n (i + 1)\n  else 0\nRefuse it cleanly as the unnamed case is (or support it). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: the guard is still there: decreasing.rs:2442-2443 (ordinary_used && (f == p.elim || …)); no commit mentions SW-2230.\n\nBacklog grooming 27 Nov 2026: Still reproduces, so the card is right. Output of `check` on the card's repro: `[E-DECREASING] internal error: the definitions decreasing generates for weird2 were refused … E-TYPE-MISMATCH: expected Decidable ((if _: i + 2 ≤ n then r2 n (i + 2) else 0) < 100), but this has type Decidable (y < 100)`. It fails safe. Add that message to the card as the symptom, and say it is a clean refusal that is mislabelled as a compiler bug.\n",
+      "body": "From SW-2164. Repro:\ndef weird2 (n: Nat) (i: Nat): Nat\n    decreasing n - i\n:=\n  if h: i + 1 ≤ n then\n    (if big: (if i + 2 ≤ n then weird2 n (i + 2) else 0) < 100 then 1 else 0) + weird2 n (i + 1)\n  else 0\nRefuse it cleanly as the unnamed case is (or support it). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: the guard is still there: decreasing.rs:2442-2443 (ordinary_used && (f == p.elim || …)); no commit mentions SW-2230.\n\nBacklog grooming 27 Nov 2026: Still reproduces, so the card is right. Output of `check` on the card's repro: `[E-DECREASING] internal error: the definitions decreasing generates for weird2 were refused … E-TYPE-MISMATCH: expected Decidable ((if _: i + 2 ≤ n then r2 n (i + 2) else 0) < 100), but this has type Decidable (y < 100)`. It fails safe. Add that message to the card as the symptom, and say it is a clean refusal that is mislabelled as a compiler bug.\n\nTriage (D3799, 2026-11-29): Internal compiler error on a named-if condition with recursive call Size M. Evidence: probed 29 Nov on release binary: E-DECREASING internal error 'definitions decreasing generates were refused' (expected Decidable (if _: ...<100) got Decidable (y<100)) for the ticket's weird2",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8174,12 +8259,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "core"
+        "core",
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From SW-2220/SW-2221 (SW-2208 F8). Check against SW-2209's design first. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2252; twin() is at decreasing/plain.rs:800; depends on SW-2209's design.\n",
+      "body": "From SW-2220/SW-2221 (SW-2208 F8). Check against SW-2209's design first. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2252; twin() is at decreasing/plain.rs:800; depends on SW-2209's design.\n\nTriage (D3799, 2026-11-29): Avoid unused twin and %same for helpers called under a lambda Size S. Evidence: depends on SW-2209 design",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8354,12 +8442,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "core"
+        "core",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/SW-2281-decreasing-stage2-fixes.md. Step 1 (~15 min): R2, R3, R4, R5. Step 2 (~20 min): R1. Test: decreasing_twins, decreasing examples.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2283 and docs/reviews/SW-2281-decreasing-stage2-fixes.md lists R1-R5; still open.\n",
+      "body": "From docs/reviews/SW-2281-decreasing-stage2-fixes.md. Step 1 (~15 min): R2, R3, R4, R5. Step 2 (~20 min): R1. Test: decreasing_twins, decreasing examples.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2283 and docs/reviews/SW-2281-decreasing-stage2-fixes.md lists R1-R5; still open.\n\nTriage (D3799, 2026-11-29): Twins for retried helpers, debug asserts, a theorem Size M. Evidence: docs/reviews/SW-2281-decreasing-stage2-fixes.md R1-R5",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10198,11 +10288,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "D3481 (Matt, 10 Nov 2026): no propext; this later. Design first (Opus). Est. 2 h design.\n\nD3640 (Matt, 16 Nov 2026): this is stage 3 of the simp plan (docs/proposals/simp-revisited.md §2.2, §5), shared by rewrite and simp.\n\nAudit note (22 Nov): Audit 22 Nov: D3481; simp-revisited.md (SW-3522, D3638-D3640) decided ↔ rules go through congruence lemmas and propext stays out for now (D3640); this ticket is the later revisit; keep.\n",
+      "body": "D3481 (Matt, 10 Nov 2026): no propext; this later. Design first (Opus). Est. 2 h design.\n\nD3640 (Matt, 16 Nov 2026): this is stage 3 of the simp plan (docs/proposals/simp-revisited.md §2.2, §5), shared by rewrite and simp.\n\nAudit note (22 Nov): Audit 22 Nov: D3481; simp-revisited.md (SW-3522, D3638-D3640) decided ↔ rules go through congruence lemmas and propext stays out for now (D3640); this ticket is the later revisit; keep.\n\nTriage (D3799, 2026-11-29): Generalised rewriting waits on earlier simp stages Size L. Evidence: D3481, D3640 stage 3 of simp plan (docs/proposals/simp-revisited.md)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10346,11 +10440,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "From SW-2697 (10 Nov 2026). Wait for SW-2704 stage 4 (crossing) before hand-writing.\n\nAudit note (22 Nov): Audit 22 Nov: waits on the D3488 crossing / SW-2704 stage 4 per its body; no commit mentions SW-2729; not re-counted.\n",
+      "body": "From SW-2697 (10 Nov 2026). Wait for SW-2704 stage 4 (crossing) before hand-writing.\n\nAudit note (22 Nov): Audit 22 Nov: waits on the D3488 crossing / SW-2704 stage 4 per its body; no commit mentions SW-2729; not re-counted.\n\nTriage (D3799, 2026-11-29): ~80 impossible arms cases cannot close Size L. Evidence: waits on SW-2704 stage 4 (D3488 crossing)",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11001,11 +11099,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: the review is docs/reviews/SW-2761-decidable-stage3-review.md; carry.rs exists (carry.rs:231 elim_helper); focused examples not found.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: the review is docs/reviews/SW-2761-decidable-stage3-review.md; carry.rs exists (carry.rs:231 elim_helper); focused examples not found.\n\nTriage (D3799, 2026-11-29): Decidable stage 3 examples Size M. Evidence: carry.rs:262 exists, no focused examples",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11014,11 +11115,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: elim_helper is at crates/elab/src/carry.rs:231 and core/src/pretty.rs:3664.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: elim_helper is at crates/elab/src/carry.rs:231 and core/src/pretty.rs:3664.\n\nTriage (D3799, 2026-11-29): One elim_helper in core with a pinning test Size S. Evidence: carry.rs:262 and core/src/pretty.rs:3809 both define elim_helper",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11027,11 +11131,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2815; printer unchanged on this as far as grep shows.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2815; printer unchanged on this as far as grep shows.\n\nTriage (D3799, 2026-11-29): Printer shows elim helper as if only for the decision's own test Size S. Evidence: no commit mentions SW-2815",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11040,11 +11147,16 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: omega.rs:950 still calls carry::as_if; no check that the branch ignores the proof was found.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: omega.rs:950 still calls carry::as_if; no check that the branch ignores the proof was found.\n\nTriage (D3799, 2026-11-29): omega as_if passes Refl without checking the branch ignores it; kernel still checks Size S. Evidence: omega.rs:950 as_if, no ignore-proof check",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11053,11 +11165,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2817; matching.rs still decides carrying per use as the review says.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2817; matching.rs still decides carrying per use as the review says.\n\nTriage (D3799, 2026-11-29): Per-occurrence carry decision in matching.rs Size M. Evidence: matching.rs still decides carrying per use",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11066,11 +11181,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: motive_checks_now is still called three times in matching.rs:958-983; no timing wrapper found.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: motive_checks_now is still called three times in matching.rs:958-983; no timing wrapper found.\n\nTriage (D3799, 2026-11-29): Time motive_checks_now on cases-heavy proofs Size S. Evidence: matching.rs:958-983 untimed",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11079,11 +11197,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2821; SW-4344 (20 Nov) changed how guard facts read ((a && b) = True) but not or/not conditions.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2821; SW-4344 (20 Nov) changed how guard facts read ((a && b) = True) but not or/not conditions.\n\nTriage (D3799, 2026-11-29): Make f.eq hypotheses for or/not conditions readable Size M. Evidence: SW-4344 did not cover or/not conditions",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11092,11 +11213,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: a paper/measure ticket for decidable-record.md stage 5; no commit mentions SW-2824.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: a paper/measure ticket for decidable-record.md stage 5; no commit mentions SW-2824.\n\nTriage (D3799, 2026-11-29): Measure Nat natives and the 3,000-element checking curve Size M. Evidence: paper plus probes, decidable-record.md stage 5",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11105,11 +11229,16 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-2812's reproducer (std Parse/Runs.sw:1045) not re-run; rewrite.rs decides_other (rewrite.rs:2123) is still the place; no commit mentions SW-2829.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-2812's reproducer (std Parse/Runs.sw:1045) not re-run; rewrite.rs decides_other (rewrite.rs:2123) is still the place; no commit mentions SW-2829.\n\nTriage (D3799, 2026-11-29): Carried rewrite motive passes the check then fails with confusing E-TYPE-MISMATCH Size M. Evidence: reproducer std Parse/Runs.sw:1045 not re-run",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11118,11 +11247,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: decides_other still at rewrite.rs:2123; no commit mentions SW-2830.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: decides_other still at rewrite.rs:2123; no commit mentions SW-2830.\n\nTriage (D3799, 2026-11-29): Better error when carrying a decision's proofs fails Size S. Evidence: rewrite.rs decides_other unchanged",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11131,11 +11263,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: Bool.uniqueEq (core/Decidable.sw:281) is separate from Decidable.uniqueEq (:248) and Int/Safe.sw:43 uses Bool.uniqueEq; Float natives were reworked in SW-638/639 (done 19 Nov), so the pin note may be stale.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still true: Bool.uniqueEq (core/Decidable.sw:281) is separate from Decidable.uniqueEq (:248) and Int/Safe.sw:43 uses Bool.uniqueEq; Float natives were reworked in SW-638/639 (done 19 Nov), so the pin note may be stale.\n\nTriage (D3799, 2026-11-29): Unify the two uniqueEq lemmas, native pin update Size S. Evidence: std/core/Decidable.sw:241 Bool.uniqueEq separate; used in Int/Safe.sw:43, Float.sw:69",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11144,11 +11279,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Fin.ofNatCheckDec still exists (std/Fin/Fin.sw:83), so the helpers it would remove are still there.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: Fin.ofNatCheckDec still exists (std/Fin/Fin.sw:83), so the helpers it would remove are still there.\n\nTriage (D3799, 2026-11-29): Generalise by eta on d.holds vs d.sound Size M. Evidence: Fin.ofNatCheckDec still at std/Fin/Fin.sw:83",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11209,11 +11347,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: USED_UNFINISHED is still a thread-local (goals.rs:1226); no commit mentions SW-2859.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: USED_UNFINISHED is still a thread-local (goals.rs:1226); no commit mentions SW-2859.\n\nTriage (D3799, 2026-11-29): Waiting-on-goals follow-ups Size M. Evidence: goals.rs:1226 USED_UNFINISHED thread-local",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11222,11 +11363,15 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: a design option from SW-2809's review (option e); no commit mentions SW-2861.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: a design option from SW-2809's review (option e); no commit mentions SW-2861.\n\nTriage (D3799, 2026-11-29): Matt decides whether to check erased proofs at run time via companion decide functions Size L. Evidence: option (e) of SW-2809's review, no decision found",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11235,11 +11380,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2862 (SW-2809's follow-ups); items not checked individually.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2862 (SW-2809's follow-ups); items not checked individually.\n\nTriage (D3799, 2026-11-29): Running-with-goals follow-ups Size M. Evidence: items not individually checked",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11300,11 +11448,16 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
+      ],
       "epic": "proof-automation",
-      "body": "\nReview (SW-2868): worse than a missing message: a recursive call in a lifted match's scrutinee is a real recursive call, so the user is told the function doesn't call itself (false) and the induction principle lacks a hypothesis.\nSW-2876 lane: make_induct skips with an empty reason (skip(\"\")) when the only recursive calls are in scrutinees; common shape (match f rest with None => …, Some n => Some (n + 1)); readPackets also gets no IH for its scrutinee call. Record a reason at least; giving scrutinee calls hypotheses is a design question. Also consider a debug_assert that no Term::Def(f) call in a generated statement/proof has more than f's parameter count of arguments (catches the SW-2876 class).\n\nAudit note (22 Nov): Audit 22 Nov: f.induct was reworked after filing (SW-4260, 4261, 4262, 4263, 4294, 19-20 Nov: match induct covers inner-match calls); transmissionBits and sumMagnitudes were not re-tried, so re-check before work; may be partly obsolete.\n",
+      "body": "\nReview (SW-2868): worse than a missing message: a recursive call in a lifted match's scrutinee is a real recursive call, so the user is told the function doesn't call itself (false) and the induction principle lacks a hypothesis.\nSW-2876 lane: make_induct skips with an empty reason (skip(\"\")) when the only recursive calls are in scrutinees; common shape (match f rest with None => …, Some n => Some (n + 1)); readPackets also gets no IH for its scrutinee call. Record a reason at least; giving scrutinee calls hypotheses is a design question. Also consider a debug_assert that no Term::Def(f) call in a generated statement/proof has more than f's parameter count of arguments (catches the SW-2876 class).\n\nAudit note (22 Nov): Audit 22 Nov: f.induct was reworked after filing (SW-4260, 4261, 4262, 4263, 4294, 19-20 Nov: match induct covers inner-match calls); transmissionBits and sumMagnitudes were not re-tried, so re-check before work; may be partly obsolete.\n\nTriage (D3799, 2026-11-29): User told function does not call itself and induction lacks a hypothesis; re-check Size M. Evidence: f.induct reworked SW-4260-4263; transmissionBits/sumMagnitudes not re-tried",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11313,11 +11466,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: alt_refute still at equations/induct.rs:2188; SW-4261/4294 changed guarded arms; the follow-ups listed are not all re-checked.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: alt_refute still at equations/induct.rs:2188; SW-4261/4294 changed guarded arms; the follow-ups listed are not all re-checked.\n\nTriage (D3799, 2026-11-29): f.induct nested-splitting follow-ups Size M. Evidence: equations/induct.rs alt_refute still last equation only",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11339,11 +11495,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: unmark is still at equations.rs:5817; no commit mentions SW-2881.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: unmark is still at equations.rs:5817; no commit mentions SW-2881.\n\nTriage (D3799, 2026-11-29): f.induct mark debug asserts Size S. Evidence: equations.rs:5817 unmark unchanged",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11436,11 +11595,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: absorbs SW-2718 (same request, from the Software Foundations port review, docs/reviews/SW-2707-software-foundations-port.md §11).\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: absorbs SW-2718 (same request, from the Software Foundations port review, docs/reviews/SW-2707-software-foundations-port.md §11).\n\nTriage (D3799, 2026-11-29): cases inverts a hypothesis of an inductive family Size L. Evidence: absorbs SW-2718; cases still says nothing to split on",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11795,11 +11957,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): cases on an unknown goal runs and prints it Size S. Evidence: no repro written beyond title",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12237,11 +12404,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): auto reads a rule's conclusion for xs.all (x => ...) Size M. Evidence: SW-3059 review follow-up",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12250,11 +12420,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): cases builds every hypothesis part at every node Size M. Evidence: profile first",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12276,11 +12449,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): auto 64-fact limit counts facts that read nothing Size S. Evidence: SW-3059 L3/L4",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12424,11 +12600,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): cases does not close b.seats <= capacity from all-hypothesis Size M. Evidence: with SW-3073",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12622,11 +12801,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Sweep tool theorem-binder shapes Size M. Evidence: SW-2688 finding 1",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12760,11 +12942,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] SW-3124 review lows: (1) auto's take_apart now runs the reading lookup three times per test-fact hypothesis (hypothesis_reads, then hypothesis_quantifier_reads does both readings again): compute the quantifier reading only when the step reading was a cons step (D3447, results unchanged; perf-log entry); (2) examples/accept/auto-readings.sw afterMatch warns W-UNREACHABLE on its [] arm: reshape so the accepted example has no warning\n",
+      "body": "\n\nAudit note (22 Nov): Earlier title, kept for its detail: [Sonnet] SW-3124 review lows: (1) auto's take_apart now runs the reading lookup three times per test-fact hypothesis (hypothesis_reads, then hypothesis_quantifier_reads does both readings again): compute the quantifier reading only when the step reading was a cons step (D3447, results unchanged; perf-log entry); (2) examples/accept/auto-readings.sw afterMatch warns W-UNREACHABLE on its [] arm: reshape so the accepted example has no warning\n\nTriage (D3799, 2026-11-29): auto take_apart repeats reading lookup; afterMatch warns Size S. Evidence: examples/accept/auto-readings.sw:70 afterMatch still there",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13642,11 +13827,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Hole-body guarded arm equations lack guard hypothesis; check Size S. Evidence: SW-3288 finding; goals/text-patterns-prefix.sw",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13897,16 +14087,17 @@
     {
       "id": 3424,
       "title": "[Opus] BUG: a lambda in a recursive call's argument inside sumBy's callback becomes an unknown x in the termination goal (⊢ List.length x < List.length xs) (SW-967 item 2, 2021 day 12)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "bug"
+        "bug",
+        "resolution:done-elsewhere"
       ],
       "epic": "proof-automation",
-      "body": "From the triage of SW-967 (SW-2015). 3-line repro in aoc/NOTES-2021.md Day 12 section (2762 on). A let is as opaque. Workaround in the day: a top-level helper. Fix: keep the argument in the termination goal. Re-test first: decreasing was reworked (SW-2029 to SW-2032, SW-2208, SW-2220); close if it now checks.",
+      "body": "From the triage of SW-967 (SW-2015). 3-line repro in aoc/NOTES-2021.md Day 12 section (2762 on). A let is as opaque. Workaround in the day: a top-level helper. Fix: keep the argument in the termination goal. Re-test first: decreasing was reworked (SW-2029 to SW-2032, SW-2208, SW-2220); close if it now checks.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (SW-2030 (decreasing through callbacks; exact commit not bisected)): decreasing reworked since filing (SW-2029 to SW-2032, SW-2208, SW-2220) Evidence: probed 29 Nov on the release binary: the NOTES repro (sumBy callback with filter) now shows the goal (xs.filter (c => c == other)).length < xs.length, no unknown x",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13976,12 +14167,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proof"
+        "proof",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From the triage (SW-2015). 2021 day 10 and 12 proofs spent many lines on appendAssoc chains and hand-written injectivity/disjointness lemmas. Check whether record eta, rewrite or search now make these cheap; if not, write a short design note (a ++ normal form for omega-style closing, or auto-generated T.%inj / disjoint lemmas for derived types) with a recommendation.",
+      "body": "From the triage (SW-2015). 2021 day 10 and 12 proofs spent many lines on appendAssoc chains and hand-written injectivity/disjointness lemmas. Check whether record eta, rewrite or search now make these cheap; if not, write a short design note (a ++ normal form for omega-style closing, or auto-generated T.%inj / disjoint lemmas for derived types) with a recommendation.\n\nTriage (D3799, 2026-11-29): Check whether ++ normaliser and generated injectivity lemmas are still wanted; write a note Size M. Evidence: no commit mentions SW-3433",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13990,11 +14183,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "Also from SW-3344's review: if a copied hypothesis's type mentioned the used fact itself the motive would be ill-typed (unreachable today: facts can't be named); state the rule in a comment, or abstract the fact as Lean's subst does (verify against its source first).",
+      "body": "Also from SW-3344's review: if a copied hypothesis's type mentioned the used fact itself the motive would be ill-typed (unreachable today: facts can't be named); state the rule in a comment, or abstract the fact as Lean's subst does (verify against its source first).\n\nTriage (D3799, 2026-11-29): cases uses user-written equations and names its facts Size M. Evidence: overlaps SW-608 item 1",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14019,12 +14215,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "aoc"
+        "aoc",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Both halves of SW-954 item 1 still fail; day 6's `oneTimer` still uses `Succ (Succ (… above))` (aoc/src/Aoc/Year2021/Day06/Proofs/Proofs.sw:97-117). SW-1550 and SW-3335 fixed neighbouring things (Int comparisons as atoms; catch-all facts for `byDecision`/`auto`).\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item4.sw\n\n```stitchwort\nimport Std (Bool, Nat)\n\ntheorem oneTimerCases ∀ (x: Nat) (bounded: x ≤ 8):\n    Bool.toNat (x == 0) + Bool.toNat (x == 1) + Bool.toNat (x == 2) + Bool.toNat (x == 3)\n      + Bool.toNat (x == 4) + Bool.toNat (x == 5) + Bool.toNat (x == 6) + Bool.toNat (x == 7)\n      + Bool.toNat (x == 8) = 1 :=\n  cases\n\ntheorem oneTimerWild ∀ (x: Nat) (bounded: x ≤ 8):\n    Bool.toNat (x == 0) + Bool.toNat (x == 1) + Bool.toNat (x == 2) + Bool.toNat (x == 3)\n      + Bool.toNat (x == 4) + Bool.toNat (x == 5) + Bool.toNat (x == 6) + Bool.toNat (x == 7)\n      + Bool.toNat (x == 8) = 1 :=\n  match x with\n    | 0 => rfl\n    | 1 => rfl\n    | 2 => rfl\n    | 3 => rfl\n    | 4 => rfl\n    | 5 => rfl\n    | 6 => rfl\n    | 7 => rfl\n    | 8 => rfl\n    | _ => omega\n```\n\n- `oneTimerCases`: `E-CASES-BUDGET`, \"it split on 9: `(x.decEq 0).holds`, `x.equal 1`, …\"; the first open case has `x.equal 3 = True, x.equal 4 = True, …` together (two `Yes` splits that exclude each other). Fix: after a `Yes` split of `x.decEq k` substitute `x = k`, so the later splits compute (or give `cases` the congruence step of SW-904).\n- `oneTimerWild`: `E-OMEGA`, \"facts: `x ≤ 8` (bounded)\", model `x = 0`. The `_` arm's `x ≠ 0 … x ≠ 8` marks (SW-3335) aren't visible to `omega`, as docs/syntax.md says (\"the facts aren't hypotheses with names\"). A smaller repro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item4c.sw (`wildOmega` fails; `wildLet`, which adds `let n0: x ≠ 0 := byDecision` per literal, checks). Fix: have `omega` read the arm's catch-all marks as facts (`x ≠ k`), so the wildcard needs no `Succ`×9 pattern or `byDecision` lets.\n",
+      "body": "From the SW-3429 retest (main binary, 15 Nov 2026). Both halves of SW-954 item 1 still fail; day 6's `oneTimer` still uses `Succ (Succ (… above))` (aoc/src/Aoc/Year2021/Day06/Proofs/Proofs.sw:97-117). SW-1550 and SW-3335 fixed neighbouring things (Int comparisons as atoms; catch-all facts for `byDecision`/`auto`).\n\nRepro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item4.sw\n\n```stitchwort\nimport Std (Bool, Nat)\n\ntheorem oneTimerCases ∀ (x: Nat) (bounded: x ≤ 8):\n    Bool.toNat (x == 0) + Bool.toNat (x == 1) + Bool.toNat (x == 2) + Bool.toNat (x == 3)\n      + Bool.toNat (x == 4) + Bool.toNat (x == 5) + Bool.toNat (x == 6) + Bool.toNat (x == 7)\n      + Bool.toNat (x == 8) = 1 :=\n  cases\n\ntheorem oneTimerWild ∀ (x: Nat) (bounded: x ≤ 8):\n    Bool.toNat (x == 0) + Bool.toNat (x == 1) + Bool.toNat (x == 2) + Bool.toNat (x == 3)\n      + Bool.toNat (x == 4) + Bool.toNat (x == 5) + Bool.toNat (x == 6) + Bool.toNat (x == 7)\n      + Bool.toNat (x == 8) = 1 :=\n  match x with\n    | 0 => rfl\n    | 1 => rfl\n    | 2 => rfl\n    | 3 => rfl\n    | 4 => rfl\n    | 5 => rfl\n    | 6 => rfl\n    | 7 => rfl\n    | 8 => rfl\n    | _ => omega\n```\n\n- `oneTimerCases`: `E-CASES-BUDGET`, \"it split on 9: `(x.decEq 0).holds`, `x.equal 1`, …\"; the first open case has `x.equal 3 = True, x.equal 4 = True, …` together (two `Yes` splits that exclude each other). Fix: after a `Yes` split of `x.decEq k` substitute `x = k`, so the later splits compute (or give `cases` the congruence step of SW-904).\n- `oneTimerWild`: `E-OMEGA`, \"facts: `x ≤ 8` (bounded)\", model `x = 0`. The `_` arm's `x ≠ 0 … x ≠ 8` marks (SW-3335) aren't visible to `omega`, as docs/syntax.md says (\"the facts aren't hypotheses with names\"). A smaller repro: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/sw3429/item4c.sw (`wildOmega` fails; `wildLet`, which adds `let n0: x ≠ 0 := byDecision` per literal, checks). Fix: have `omega` read the arm's catch-all marks as facts (`x ≠ k`), so the wildcard needs no `Succ`×9 pattern or `byDecision` lets.\n\nTriage (D3799, 2026-11-29): cases cannot close x <= 8 as 0..8 Size M. Evidence: aoc Day06 Proofs.sw:97-117 still Succ chains per ticket",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14046,11 +14244,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Three proof friction items; re-derive repros Size M. Evidence: SW-3418 friction, toy deleted SW-4607",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14059,11 +14260,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.",
+      "body": "Group 5 (Matt, 17 Nov 2026: 'OK'): 5b (3448, 3457) now on DeepSeek; 5a (3440 Opus, 3476/3454 Sonnet) during real-formatter stages 1-2, before stage 3; 3443 as an Opus design note during stages 1-2; 3415 before the CLI stage.\n\nTriage (D3799, 2026-11-29): Equations for definitions that perform abilities Size L. Evidence: ticket body: design note stage 1a",
       "created": "2026-11-15",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14124,11 +14328,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nThe cases part is fixed in SW-3752 (82c053f4b): the second try puts hypotheses first, runs arithmetic before each split and has 256 cases (examples/accept/cases-hypotheses-first.sw). Still open: the `_` for a Doc argument under List.map.\n",
+      "body": "\n\nThe cases part is fixed in SW-3752 (82c053f4b): the second try puts hypotheses first, runs arithmetic before each split and has 256 cases (examples/accept/cases-hypotheses-first.sw). Still open: the `_` for a Doc argument under List.map.\n\nTriage (D3799, 2026-11-29): underscore for a Doc argument under List.map lambda fails Size S. Evidence: cases half fixed in SW-3752 (82c053f4b); the Doc underscore half open",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14137,11 +14344,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nThe cases part (split a hypothesis: invert lexemeStart … = Some WordLexeme) is fixed in SW-3752 (82c053f4b; examples/accept/cases-hypotheses-first.sw). Still open: pacedThen/readsThen inference, the one-line match swallowing arms, and the test:one scoping.\n",
+      "body": "\n\nThe cases part (split a hypothesis: invert lexemeStart … = Some WordLexeme) is fixed in SW-3752 (82c053f4b; examples/accept/cases-hypotheses-first.sw). Still open: pacedThen/readsThen inference, the one-line match swallowing arms, and the test:one scoping.\n\nTriage (D3799, 2026-11-29): pacedThen inference, one-line match swallowing arms, test:one scoping Size M. Evidence: cases part fixed in SW-3752; rest open",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14150,11 +14360,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): Match on token rewrites every hypothesis; re-derive repros Size M. Evidence: toy files deleted SW-4607, D3672 experiment built SW-3758",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14163,11 +14378,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): E-MATCH-MOTIVE on let-bound proof as second scrutinee Size M. Evidence: repro in deleted tools/toyfmt NOTES; SW-3761 targets it",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14608,11 +14828,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Hover shows a rewrite repeatedly chain Size M. Evidence: filed SW-3563 a2cb347f2 'someday'",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14708,11 +14931,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no `--as-lemma` option in crates/cli yet.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no `--as-lemma` option in crates/cli yet.\n\nTriage (D3799, 2026-11-29): goal --at --as-lemma Size S. Evidence: no --as-lemma in crates/cli",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14734,11 +14960,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): search_at treats any ? in text as placeholder Size S. Evidence: SW-3577 finding",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14791,11 +15022,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): goal --at cannot answer in std files Size S. Evidence: found by SW-3586",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14804,11 +15040,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): check --only batch may leave named theorems unchecked Size S. Evidence: SW-3586 'seemed to leave the other theorems unchecked'",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14817,11 +15058,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: The title cites \"Toy chainTree\"; the toy formatter was deleted (SW-4607). Re-title: \"Warning for facts listed in arithmetic [..] that it doesn't use\". Re-derive the repro from tools/fmt or std.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nBacklog grooming 27 Nov 2026: The title cites \"Toy chainTree\"; the toy formatter was deleted (SW-4607). Re-title: \"Warning for facts listed in arithmetic [..] that it doesn't use\". Re-derive the repro from tools/fmt or std.\n\nTriage (D3799, 2026-11-29): Warn on unused facts in arithmetic list Size S. Evidence: title cites deleted toy chainTree, re-title",
       "created": "2026-11-16",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14843,11 +15087,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Premise selection exploration in search --at Size M. Evidence: D3660 exploration, no commit",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14856,11 +15103,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Rename tests; split the 8-minute test Size S. Evidence: crates/driver/tests/library/search_at.rs:768 and tests/search_at_aoc.rs:653 still",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14869,11 +15119,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-3718 (the last W-PROOF-CHAIN nests in AoC) and SW-3623 (a tool to convert nests) overlap this; if SW-3623 is built the batching here is mostly mechanical.\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: SW-3718 (the last W-PROOF-CHAIN nests in AoC) and SW-3623 (a tool to convert nests) overlap this; if SW-3623 is built the batching here is mostly mechanical.\n\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): Convert Eq.trans nests to calc, opportunistic Size L. Evidence: D3656 convert when touched",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14882,11 +15135,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): h.flipped on rewrite should pass expected type Size S. Evidence: probed 29 Nov on release binary: (rewrite p then rfl).flipped gives E-REWRITE-NO-GOAL; Eq.flipped works",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14908,11 +15166,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): rewrite f needs Matt's D1433 Size S. Evidence: docs/proposals/goal-as-written.md:212 D1433 still open",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14966,11 +15228,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Tool/code action turning Eq.trans nest into calc Size M. Evidence: SW-3611 filed, no W-PROOF-CHAIN code action seen",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15018,11 +15283,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): rewrite repeatedly rollback leaves lambda_warnings; follow-on error Size S. Evidence: SW-3615 review L2,L3",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15031,11 +15301,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "SW-3659 (16 Nov): roll out selectively, not as a sweep: convert only where it shortens the proof and the rules are cheap (hypotheses, fully applied lemmas); open arithmetic lemmas keep their arguments (orMod 3 -> 17 ms). Bits sample 2.9x on its proofs, ReadsChars 1.1x but longer. Patch dev/patches/SW-3659-std-samples.patch.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "SW-3659 (16 Nov): roll out selectively, not as a sweep: convert only where it shortens the proof and the rules are cheap (hypotheses, fully applied lemmas); open arithmetic lemmas keep their arguments (orMod 3 -> 17 ms). Bits sample 2.9x on its proofs, ReadsChars 1.1x but longer. Patch dev/patches/SW-3659-std-samples.patch.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): rewrite repeatedly rollout where it shortens proofs Size L. Evidence: selective rollout per SW-3659",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15092,11 +15365,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Other byComputing tries may set failed_mentioned and change blame Size S. Evidence: SW-3629 fixed one place",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15147,11 +15425,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): Matt reconsiders rewrite spelling (option B) Size M. Evidence: D3666 reconsider later",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15173,11 +15455,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Formatter follow-ups, item 1 appears fixed; retitle to the rest Size S. Evidence: fmt on aoc/src/Aoc/Year2024/Day04/Proofs/Part2.sw now runs through with no error (item 1 seems fixed); items 2-4 unchecked",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15407,11 +15694,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "D3672 (Matt, 17 Nov 2026): adopt 'in an arm, the scrutinee is the pattern, for everything' as an experiment we may back out of. Built as SW-3758, SW-3759, checkpoint SW-3760, then SW-3761, SW-3762.\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): match refines goal if in one place not another definition Size M. Evidence: toy repro deleted SW-4607; SW-3754 proposal",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15527,11 +15819,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Match refinement S3 Size M. Evidence: D3672 experiment S3; no commit",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15540,11 +15835,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "Matt's stop signal: 'exploding complexity in the code ... how complex is this to implement and maintain'. Until this checkpoint passes, std, aoc and the toy don't rely on the new behaviour (no sweep), so backing out is a revert.\n\nS1+S2 numbers from SW-3758: elab +325/-14, two pieces each used once (with_hidden_equation in matching.rs, Ctx::refined_again in check.rs), hashes unchanged, steps flat, no internal errors; open cost: failing arms checked 3x (nested unnamed matches could compound).\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "Matt's stop signal: 'exploding complexity in the code ... how complex is this to implement and maintain'. Until this checkpoint passes, std, aoc and the toy don't rely on the new behaviour (no sweep), so backing out is a revert.\n\nS1+S2 numbers from SW-3758: elab +325/-14, two pieces each used once (with_hidden_equation in matching.rs, Ctx::refined_again in check.rs), hashes unchanged, steps flat, no internal errors; open cost: failing arms checked 3x (nested unnamed matches could compound).\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): D3672 checkpoint review Size M. Evidence: waits on SW-3759",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15553,11 +15852,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Match refinement S4+S6 Size M. Evidence: after checkpoint SW-3760",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15566,11 +15869,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Match refinement S5 messages Size M. Evidence: after checkpoint SW-3760",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15738,11 +16045,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Default arm variable name refers to pre-split variable, W-MATCH-NOT-FOUND Size S. Evidence: SW-3752 finding",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15983,11 +16295,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): cases misses from toy theorems Size M. Evidence: toy repros deleted; re-derive",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16100,11 +16415,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Guide note on h.read on x != 0 Size S. Evidence: no .read note in guide found",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16139,11 +16457,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Proving guide counterexamples on sketches Size S. Evidence: docs/proving-guide.md:286 has counterexample advice but not for every sketch statement",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16152,11 +16473,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Proving guide slices and arm lemmas Size S. Evidence: proving-guide.md has no slices section found",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16165,11 +16489,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "SW-3830 hit it too: arithmetic rejects goals once a hypothesis mentioning pow2 1074 * bound is in scope, even when not passed to it.\n\nSW-3844 hit it again: the error points at the goal, not the hypothesis with Nat.pow 2 2097 that caused it.",
+      "body": "SW-3830 hit it too: arithmetic rejects goals once a hypothesis mentioning pow2 1074 * bound is in scope, even when not passed to it.\n\nSW-3844 hit it again: the error points at the goal, not the hypothesis with Nat.pow 2 2097 that caused it.\n\nTriage (D3799, 2026-11-29): arithmetic rejects when any fact holds a huge number Size M. Evidence: omega.rs:3518 message still names no fact",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16243,11 +16570,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Guide note on quadratic traps Size S. Evidence: no guide line on fuel or nested interpolation traps",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16256,11 +16586,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): check --counterexamples none found yet note printed one Size M. Evidence: SW-3825 findings 4,5",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16360,11 +16695,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Charge cases comparisons to step counter Size M. Evidence: matching::same uncounted",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16404,11 +16742,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nBacklog grooming 27 Nov 2026: `check --std` already prints \"checked N standard library files\" (crates/cli/src/main.rs:2285). Only the declaration and theorem counts are missing. The second half (k * x with k near 2^53 gives E-RESOURCE) is not re-checked.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: `check --std` already prints \"checked N standard library files\" (crates/cli/src/main.rs:2285). Only the declaration and theorem counts are missing. The second half (k * x with k near 2^53 gives E-RESOURCE) is not re-checked.\n\nTriage (D3799, 2026-11-29): check --std print declaration and theorem counts Size S. Evidence: crates/cli/src/main.rs:2546 prints file count only",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16482,11 +16823,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Rewrite cannot see through folded closed constants Size M. Evidence: no commit mentions it",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17524,11 +17868,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "Matt, 19 Nov 2026: 'please have on our backlog investigations into or actually doing some of the improvements that we found that would make Stitchwort more competitive with Lean and Rocq on these type of proofs.' Source: docs/reviews/SW-4222-lean-rocq-comparison.md §6.\n\nSW-4242 (closer.md): a default lemma set closes about nothing in slice 1 (1 proof of 50, no shorter); recommends not now.\n",
+      "body": "Matt, 19 Nov 2026: 'please have on our backlog investigations into or actually doing some of the improvements that we found that would make Stitchwort more competitive with Lean and Rocq on these type of proofs.' Source: docs/reviews/SW-4222-lean-rocq-comparison.md §6.\n\nSW-4242 (closer.md): a default lemma set closes about nothing in slice 1 (1 proof of 50, no shorter); recommends not now.\n\nTriage (D3799, 2026-11-29): Closer with a default lemma set; SW-4242 advises against for now Size L. Evidence: SW-4242 (closer.md) found a default lemma set closes 1 of 50 and recommends not now",
       "created": "2026-11-19",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17550,11 +17897,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "From SW-4245.",
+      "body": "From SW-4245.\n\nTriage (D3799, 2026-11-29): Inference for followsThen/givesAfter0 p in two cases Size M. Evidence: from SW-4245",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17602,11 +17952,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "From docs/reviews/SW-4262-induct-g2-review.md.",
+      "body": "From docs/reviews/SW-4262-induct-g2-review.md.\n\nTriage (D3799, 2026-11-29): f.induct refuses if h: in a decreasing alternative Size M. Evidence: SW-4262 review N1",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17631,11 +17984,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "From SW-4263; design notes on its ticket.",
+      "body": "From SW-4263; design notes on its ticket.\n\nTriage (D3799, 2026-11-29): match induct fill-in action and or-pattern folding Size M. Evidence: SW-4263 follow-ups",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17683,11 +18039,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "From the SW-4261 review (SW-4294).",
+      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Non-tail lifted match on grandchild gets no f.induct Size M. Evidence: repro g4 in docs/reviews/SW-4261-induct-g1-review.md not run",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17696,11 +18057,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "From the SW-4261 review (SW-4294).",
+      "body": "From the SW-4261 review (SW-4294).\n\nTriage (D3799, 2026-11-29): Overlapped arm with lifted match body gets no f.eq2 Size M. Evidence: repro g5 in same review not run",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17735,11 +18101,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "From SW-4300.",
+      "body": "From SW-4300.\n\nTriage (D3799, 2026-11-29): Unifier cannot solve an implicit step reducing to pure value Size L. Evidence: from SW-4300",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17748,11 +18117,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\nFrom docs/proposals/match-induct-friction.md §3; repro ih-display.sw.\n\n\nLane note (Sonnet, 20 Nov): cause in the proposal not confirmed. quote_folded at induct_match.rs:377-379 changes nothing (tried, ih display identical). The goal display (goals.rs, quote_shown) writes a call that steps at once by its one step; hasItem [leaf, ..behind] steps at once, so it shows as !isComma leaf whatever the motive term holds. No code change made; stopped for a decision.\n\nOrchestrator 20 Nov ~04:20: lane found the proposal's cause wrong. induct_match.rs already keeps hasItem behind folded; the ih premise displays unfolded because goals print hypotheses with value::quote_shown (goals.rs 826/871), which writes a call that steps at once as its one step (Readback::Shown; deliberate: if True then … shows its branch). Options: print ih premises as written (quote_as_written_shown; moves many goal snapshots), or flag the ih binding to print as written; or leave it (note §3.3 C). Goal display is user-visible: Matt's call, raise with D3699. Parked in backlog.\n",
+      "body": "\nFrom docs/proposals/match-induct-friction.md §3; repro ih-display.sw.\n\n\nLane note (Sonnet, 20 Nov): cause in the proposal not confirmed. quote_folded at induct_match.rs:377-379 changes nothing (tried, ih display identical). The goal display (goals.rs, quote_shown) writes a call that steps at once by its one step; hasItem [leaf, ..behind] steps at once, so it shows as !isComma leaf whatever the motive term holds. No code change made; stopped for a decision.\n\nOrchestrator 20 Nov ~04:20: lane found the proposal's cause wrong. induct_match.rs already keeps hasItem behind folded; the ih premise displays unfolded because goals print hypotheses with value::quote_shown (goals.rs 826/871), which writes a call that steps at once as its one step (Readback::Shown; deliberate: if True then … shows its branch). Options: print ih premises as written (quote_as_written_shown; moves many goal snapshots), or flag the ih binding to print as written; or leave it (note §3.3 C). Goal display is user-visible: Matt's call, raise with D3699. Parked in backlog.\n\nTriage (D3799, 2026-11-29): Matt decides how the induction-hypothesis goal should display Size S. Evidence: board SW-4327 parked: cause is the goal display rule, Matt's call (a1c076a20, 82da6f59c)",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17774,11 +18147,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nBacklog grooming 27 Nov 2026: SW-1444 closed as a duplicate of this card: Same gap as SW-4364: uniqueness for `&&` or `∧` of decidable equations, so the branch equation can be generated. Keep SW-4364, which has the fuller text; SW-1444's own body says \"Maybe\".\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: SW-1444 closed as a duplicate of this card: Same gap as SW-4364: uniqueness for `&&` or `∧` of decidable equations, so the branch equation can be generated. Keep SW-4364, which has the fuller text; SW-1444's own body says \"Maybe\".\n\nTriage (D3799, 2026-11-29): Uniqueness for && guards so f.induct is not skipped Size M. Evidence: absorbed SW-1444; nothing in repo needs it",
       "created": "2026-11-20",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17813,11 +18189,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Std walk index for lazy-loaded walk lemmas Size L. Evidence: design §3.11",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17826,11 +18205,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): expand-walk text prints source syntax Size M. Evidence: SW-4354 follow-up 3",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17839,11 +18221,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Resolve unfold to a definition Size S. Evidence: crates/elab/src/walk/mod.rs:1249 still resolves unfold by name suffix",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17852,11 +18237,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk time and memory Size M. Evidence: SW-4354 follow-ups 5,6",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17865,11 +18253,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Guards using their proof cannot be refined Size M. Evidence: guard-refinement.md section 5.4 claim wrong",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17878,11 +18269,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Optional warning when guard falls back Size S. Evidence: W-GUARD-NOT-REFINED absent from repo",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17943,11 +18337,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Guard refinement tests and tidy Size M. Evidence: SW-4402 follow-ups",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17969,11 +18366,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Retry unfolded refined split after as-written attempt Size M. Evidence: measure first",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17982,11 +18382,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk queue guard example; expand-walk overwrites file silently Size S. Evidence: SW-4240 follow-up",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17995,11 +18398,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Metric outcome and search order Size S. Evidence: STITCHWORT_MATCH_METRICS",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18034,11 +18440,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk registration overlap and hook skipped files Size S. Evidence: SW-4426 overlapping decision",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18060,11 +18469,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Remove remaining [j := ..] pairs Size M. Evidence: 13 [j := ..] pairs kept by SW-4419",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18073,11 +18485,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Partial unfold follow-ups Size M. Evidence: SW-4430 follow-ups",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18086,11 +18501,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk then lines depend on generated names Size M. Evidence: SW-4399 renamed items1",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18099,11 +18517,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Retry failures after partial unfold Size L. Evidence: no retries after partial unfold",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18138,11 +18559,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk bracket term with forall left Size M. Evidence: SW-4421 gap 2",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18151,11 +18575,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk unfold of f that matches on its argument Size L. Evidence: SW-4421 gaps 3-4",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18164,11 +18591,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk lemmas missing for peekAt etc Size L. Evidence: SW-4421, 17 proofs",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18190,11 +18620,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Convert nine formatter proofs that now walk Size M. Evidence: SW-4466 follow-ups",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18203,11 +18636,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk bind step rebuilt from printed-back goal Size L. Evidence: SW-4481 body",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18216,11 +18652,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk gaps from W4b Size L. Evidence: SW-4477 W4b gaps, 29 and 14 proofs",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18229,11 +18668,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n",
+      "body": "\n\nNote 22 Nov: the toy formatter (tools/toyfmt, Toy++) and tools/fmt-sketch were deleted (SW-4607, D3715). Toy files, repros and counts named here are in git history before 22 Nov (e.g. git show fe499e963^:tools/toyfmt/...); re-derive a repro from tools/fmt, std or an example before working this.\n\nTriage (D3799, 2026-11-29): Tuples of finished parts as one cases Size M. Evidence: toy part deleted SW-4607",
       "created": "2026-11-21",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18242,11 +18684,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Parse error for bare proof word argument should suggest brackets Size S. Evidence: SW-4489 finding 11",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18255,11 +18702,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Postponed unification note Size M. Evidence: paper design note",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18268,11 +18718,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Plain cases uses x = C substitution Size M. Evidence: changes proof terms of 6 example files; term lane",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18281,11 +18734,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): cases x then t follow-ups Size M. Evidence: SW-4474 follow-ups",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18376,11 +18832,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Share record proof-field evaluation Size S. Evidence: crates/elab/src/cases.rs:1593 goal_parts still beside facts.rs record evaluation; commit f7a8a2fc6 only filed it",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18402,11 +18861,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): expand-walk read-back of if/match and True post Size S. Evidence: SW-4495",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18428,11 +18890,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): AndSides fallback silent in module not naming Std Size S. Evidence: crates/elab/src/auto.rs:727,748 Std.Bool.andLeft loaded only if named",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18441,11 +18908,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): byFacts cannot use ∧ conclusions Size M. Evidence: byFacts ignores And/record conclusions per ticket",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18454,11 +18924,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Failing byFacts slow with many facts Size M. Evidence: 25.6 s with 16 facts on 2021 day 12",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18467,11 +18940,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Walk dead branches Size M. Evidence: SW-4522 walk-runs option E",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18493,11 +18969,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): expand-walk output does not check Size M. Evidence: SW-4512 nest_implicits",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18506,11 +18987,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Reassociate bind in walk Size L. Evidence: 28k-48k steps each",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18519,11 +19003,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): cases name an expression, large enums Size M. Evidence: SW-4521",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18558,11 +19045,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "proof-automation",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): cases splits generate large terms Size L. Evidence: 2,497 nodes vs 136 by hand",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -23361,11 +23851,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "proof-automation",
-      "body": "From SW-5010.",
+      "body": "From SW-5010.\n\nTriage (D3799, 2026-11-29): Rewrite counts copies inside stuck calls Size M. Evidence: from SW-5010",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
