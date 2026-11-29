@@ -346,6 +346,11 @@ pub fn hover_at(
         }
         return Some(hover_of(&r));
     }
+    if let Some(shown) =
+        text.and_then(|t| crate::comprehension_hover::hover_for(t, line, character))
+    {
+        return Some(shown);
+    }
     // A `?` itself: its goal, as the Goals panel shows it.
     let at = (line, character);
     let goal = goals_of(file)
