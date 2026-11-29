@@ -35,14 +35,14 @@ theorem doubleFour: double 4 = 9 := byComputing
    │                                     ─────┬─────
    │                                          ╰─────── `double 4` and `9` aren't equal
    │
-   │ Note 1: computing the left side gives `8`
-   │
-   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-   │
-   │ Note 3: this statement is false:
+   │ Note 1: this statement is false:
    │         `double 4 = 9` is false:
    │           left:  8
    │           right: 9
+   │
+   │ Note 2: computing the left side gives `8`
+   │
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯
 1 error: in `doubleFour`
 ```
@@ -256,18 +256,18 @@ theorem roomForOne ∀ (x y: Nat) (before: x ≤ y) (limit: y ≤ 10): x + 1 ≤
    │                                                                                ─────┬────
    │                                                                                     ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
    │
-   │ Note 1: facts: `x ≤ y` (before), `y ≤ 10` (limit)
-   │
-   │ Note 2: atoms: `x`, `y`
-   │
-   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): x = 10, y = 10
-   │
-   │ Note 4: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = 10
    │           y = 10
    │         `x ≤ y` holds
    │         `y ≤ 10` holds
    │         `x + 1 ≤ 10` is false
+   │
+   │ Note 2: facts: `x ≤ y` (before), `y ≤ 10` (limit)
+   │
+   │ Note 3: atoms: `x`, `y`
+   │
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): x = 10, y = 10
 ───╯
 1 error: in `roomForOne`
 ```
@@ -297,25 +297,25 @@ theorem squareOfSum ∀ (a b: Int): (a + b) * (a + b) = a * a + b * b := algebra
 
 <!-- output: check errors/ring.sw -->
 ```
-[E-ALGEBRA] Error: `algebra` can't prove `(a + b) * (a + b) = a * a + (b * b)`
+[E-ALGEBRA] Error: `algebra` can't prove `(a + b) * (a + b) = a * a + b * b`
    ╭─[ errors/ring.sw:1:72 ]
    │
  1 │ theorem squareOfSum ∀ (a b: Int): (a + b) * (a + b) = a * a + b * b := algebra
    │                                                                        ───┬───
    │                                                                           ╰───── the two sides are different polynomials
    │
-   │ Note 1: left:  a * a + 2 * a * b + b * b
-   │
-   │ Note 2: right: a * a + b * b
-   │
-   │ Note 3: the left side has `2 * a * b` more
-   │
-   │ Note 4: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = 1
    │           b = 1
-   │         `(a + b) * (a + b) = a * a + (b * b)` is false:
+   │         `(a + b) * (a + b) = a * a + b * b` is false:
    │           left:  4
    │           right: 2
+   │
+   │ Note 2: left:  a * a + 2 * a * b + b * b
+   │
+   │ Note 3: right: a * a + b * b
+   │
+   │ Note 4: the left side has `2 * a * b` more
 ───╯
 1 error: in `squareOfSum`
 ```
@@ -414,19 +414,19 @@ theorem atMostTwo ∀ (a: Bool) (n: Nat) (h: (a ∧ n ≤ 3) = True): n ≤ 2 :=
    │                                                                          ──┬──
    │                                                                            ╰──── this `cases`
    │
-   │ Note 1: h: n ≤ 3
-   │
-   │ Note 2: goal: False = True
-   │
-   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
-   │
-   │ Note 4: 2 other cases were closed (1 by computation, 1 by contradiction)
-   │
-   │ Note 5: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = True
    │           n = 3
    │         `(a && n <= 3) = True` holds
    │         `n ≤ 2` is false
+   │
+   │ Note 2: h: n ≤ 3
+   │
+   │ Note 3: goal: False = True
+   │
+   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │
+   │ Note 5: 2 other cases were closed (1 by computation, 1 by contradiction)
 ───╯
 1 error: in `atMostTwo`
 ```
