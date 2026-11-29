@@ -13083,9 +13083,9 @@
     {
       "id": 2877,
       "title": "f.induct: transmissionBits (2021 Day16) and sumMagnitudes (Day18) get none and no recorded reason: the recursive call is only in a several-expression match's scrutinee, so the generator decides they aren't recursive; record a reason, and consider splitting several-expression lifted matches (SW-2868)",
-      "status": "backlog",
-      "agent": "Sonnet",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-2877",
       "labels": [
         "kind:bug",
         "impact:medium",
