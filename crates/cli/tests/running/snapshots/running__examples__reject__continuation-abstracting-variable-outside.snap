@@ -2,6 +2,26 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.offset`
+    ╭─[ reject/continuation-abstracting-variable-outside.sw:19:40 ]
+    │
+ 19 │   Parse.followsMap [alike := SameNat] (m => m.offset) (m => m.offset) Parse.followsMark (m n alike => alike.right.left)
+    │                                        ──────┬──────  
+    │                                              ╰──────── write `.offset`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.offset`
+    ╭─[ reject/continuation-abstracting-variable-outside.sw:19:56 ]
+    │
+ 19 │   Parse.followsMap [alike := SameNat] (m => m.offset) (m => m.offset) Parse.followsMark (m n alike => alike.right.left)
+    │                                                        ──────┬──────  
+    │                                                              ╰──────── write `.offset`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/continuation-abstracting-variable-outside.sw:24:73 ]
     │

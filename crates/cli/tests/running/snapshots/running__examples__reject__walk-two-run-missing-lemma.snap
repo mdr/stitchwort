@@ -2,6 +2,26 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.offset`
+    ╭─[ reject/walk-two-run-missing-lemma.sw:13:40 ]
+    │
+ 13 │   Parse.followsMap [alike := SameNat] (m => m.offset) (m => m.offset) Parse.followsMark (m n alike => alike.right.left)
+    │                                        ──────┬──────  
+    │                                              ╰──────── write `.offset`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
+[L-METHOD-SECTION] Hint: write this lambda as a method section: `.offset`
+    ╭─[ reject/walk-two-run-missing-lemma.sw:13:56 ]
+    │
+ 13 │   Parse.followsMap [alike := SameNat] (m => m.offset) (m => m.offset) Parse.followsMark (m n alike => alike.right.left)
+    │                                                        ──────┬──────  
+    │                                                              ╰──────── write `.offset`
+    │ 
+    │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
+────╯
+try: write a method section
 [E-WALK] Error: the walk stops: it has no lemma for this pair of calls of `here`, one in each run
     ╭─[ reject/walk-two-run-missing-lemma.sw:20:100 ]
     │
