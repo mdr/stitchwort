@@ -28873,7 +28873,7 @@
     {
       "id": 5127,
       "title": "Audit the recursion allowlist for walks that recurse as deep as a value (not the program text): value.rs still lists unfold_once, stuck_on_variable, visit, quick, bound_fields, field_type; matches_at_once was one (SW-5120)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5127",
       "labels": [
