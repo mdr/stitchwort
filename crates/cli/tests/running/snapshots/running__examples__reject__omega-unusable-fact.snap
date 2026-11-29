@@ -9,17 +9,17 @@ expression: output
    │                                                                ───────┬──────  
    │                                                                       ╰──────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
    │ 
-   │ Note 1: facts: none in scope
-   │ 
-   │ Note 2: atoms: `x`
-   │ 
-   │ Note 3: `arithmetic` couldn't use listed fact `h`: `x ∈ xs` isn't an arithmetic fact it reads
-   │ 
-   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): x = 1
-   │ 
-   │ Note 5: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = 1
    │           xs = [1]
    │         `x ∈ xs` holds
    │         `x ≤ 0` is false
+   │ 
+   │ Note 2: facts: none in scope
+   │ 
+   │ Note 3: atoms: `x`
+   │ 
+   │ Note 4: `arithmetic` couldn't use listed fact `h`: `x ∈ xs` isn't an arithmetic fact it reads
+   │ 
+   │ Note 5: an integer model of the arithmetic abstraction (it may not be a real counterexample): x = 1
 ───╯

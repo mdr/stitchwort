@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -9,14 +9,14 @@ expression: output
     │   ─────┬─────  
     │        ╰─────── `applyAt (J (y e => y) (x => x) (fnEq n u)) 3` and `applyAt (J (y e => y) (x => x) (fnEq n u)) 4` aren't equal
     │ 
-    │ Note 1: computing both sides gives `3` and `4`
-    │ 
-    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           n = 0
     │         `¬Void` holds
     │         `applyAt (J (y e => y) (x => x) (fnEq n u)) 3 = applyAt (J (y e => y) (x => x) (fnEq n u)) 4` is false:
     │           left:  3
     │           right: 4
+    │ 
+    │ Note 2: computing both sides gives `3` and `4`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯

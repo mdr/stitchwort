@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -9,15 +9,15 @@ expression: output
    │                                                             ─────┬─────  
    │                                                                  ╰─────── `x.ieeeEq x` and `True` aren't equal
    │ 
-   │ Note 1: computing the left side gives `(x.bits.equal 9221120237041090560).not && (x.bits.equal x.bits || (x.bits.equal 0 || x.bits.equal 9223372036854775808) && (x.bits.equal 0 || x.bits.equal 9223372036854775808))`
-   │ 
-   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = Float.nan
    │         `x.ieeeEq x` is false:
    │           left:  False
    │           right: True
+   │ 
+   │ Note 2: computing the left side gives `(x.bits.equal 9221120237041090560).not && (x.bits.equal x.bits || (x.bits.equal 0 || x.bits.equal 9223372036854775808) && (x.bits.equal 0 || x.bits.equal 9223372036854775808))`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/counterexample-library-types.sw:10:50 ]
@@ -26,11 +26,11 @@ expression: output
     │                                                  ─────┬─────  
     │                                                       ╰─────── `i.toNat <= 3` and `True` aren't equal
     │ 
-    │ Note 1: (see the note above: "`byComputing` proves `a =…")
-    │ 
-    │ Note 2: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           i = 4
     │         `i.toNat < 4` is false
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/counterexample-library-types.sw:12:54 ]
@@ -39,13 +39,13 @@ expression: output
     │                                                      ─────┬─────  
     │                                                           ╰─────── `v.head` and `0` aren't equal
     │ 
-    │ Note 1: (see the note above: "`byComputing` proves `a =…")
-    │ 
-    │ Note 2: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           v = Vec.fromList [1, 0, 0]
     │         `v.head = 0` is false:
     │           left:  1
     │           right: 0
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/counterexample-library-types.sw:14:54 ]
@@ -54,13 +54,13 @@ expression: output
     │                                                      ─────┬─────  
     │                                                           ╰─────── `m.size` and `0` aren't equal
     │ 
-    │ Note 1: (see the note above: "`byComputing` proves `a =…")
-    │ 
-    │ Note 2: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           m = Map.fromList [(0, 0)]
     │         `m.size = 0` is false:
     │           left:  1
     │           right: 0
+    │ 
+    │ Note 2: (see the note above: "`byComputing` proves `a =…")
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/counterexample-library-types.sw:16:50 ]
@@ -69,13 +69,13 @@ expression: output
     │                                                  ─────┬─────  
     │                                                       ╰─────── `s.size` and `0` aren't equal
     │ 
-    │ Note 1: computing the left side gives `s.items.size`
-    │ 
-    │ Note 2: (see the note above: "`byComputing` proves `a =…")
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           s = { items = Map.fromList [(0, ())] }
     │         `s.size = 0` is false:
     │           left:  1
     │           right: 0
+    │ 
+    │ Note 2: computing the left side gives `s.items.size`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯

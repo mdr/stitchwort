@@ -9,14 +9,14 @@ expression: output
    │                                                     ─────┬────  
    │                                                          ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
    │ 
-   │ Note 1: facts: none in scope
-   │ 
-   │ Note 2: atoms: `Nat.max a b`, `a`, `b`
-   │ 
-   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): Nat.max a b = 1, a = 0, b = 1
-   │ 
-   │ Note 4: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = 0
    │           b = 1
    │         `a.max b ≤ a` is false
+   │ 
+   │ Note 2: facts: none in scope
+   │ 
+   │ Note 3: atoms: `Nat.max a b`, `a`, `b`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): Nat.max a b = 1, a = 0, b = 1
 ───╯

@@ -9,13 +9,13 @@ expression: output
    │                                                                                        ─────┬────  
    │                                                                                             ╰────── unsupported structure: this goal isn't linear arithmetic on `Nat` or `Int`
    │ 
-   │ Note 1: `arithmetic` proves `a <= b`, `a < b` and `a = b` between `Nat`s or `Int`s built from `+`, `-`, numbers, multiplication, division and remainder by a number, `Nat.toInt`, `Int.natAbs`, `Nat.max` and `Nat.min`, `Void`, and `Not`, `Or`, `&&`, `||`, `not` and `… = True`/`False` around comparisons
-   │ 
-   │ Note 2: for any other goal, `arithmetic` looks for facts that contradict each other, and found none
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           seat = 0
    │           rest = []
    │         `seat < 5` holds
    │         `seat + 1 ∈ rest` is false
+   │ 
+   │ Note 2: `arithmetic` proves `a <= b`, `a < b` and `a = b` between `Nat`s or `Int`s built from `+`, `-`, numbers, multiplication, division and remainder by a number, `Nat.toInt`, `Int.natAbs`, `Nat.max` and `Nat.min`, `Void`, and `Not`, `Or`, `&&`, `||`, `not` and `… = True`/`False` around comparisons
+   │ 
+   │ Note 3: for any other goal, `arithmetic` looks for facts that contradict each other, and found none
 ───╯

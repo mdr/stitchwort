@@ -1396,7 +1396,7 @@ fn left_open(
     // Where the two sides first differ, as `byComputing` would say.
     let g = cx.g();
     if let Ok(Value::Eq(_, a, b)) = force(&g, goal.clone())
-        && let Some(note) = cx.first_difference_note(&a, &b)
+        && let Some(note) = cx.first_difference_inside_note(&a, &b)
     {
         error = error.with_note(note);
     }
@@ -1738,6 +1738,13 @@ fn definition_named(cx: &mut Ctx, proof: &Expr) -> Result<Option<DefId>> {
     let Term::Def(d) = term.strip_loc() else {
         return Ok(None);
     };
+    // A declaration that failed stands in for its statement, which says
+    // nothing of what it computes to: what the rule needs is its own error.
+    if cx.e.is_error_stand_in(*d)
+        && let Expr::Var(name) = proof
+    {
+        return Err(crate::module::failed_name(name));
+    }
     let g = cx.g();
     let def = g.def(*d);
     // An instance has no arm equations of its own, and its methods are

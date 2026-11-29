@@ -9,14 +9,14 @@ expression: output
    │                                                      ─────┬─────  
    │                                                           ╰─────── `a - b + b` and `a` aren't equal
    │ 
-   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 2: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = 0
    │           b = 1
    │         `a - b + b = a` is false:
    │           left:  1
    │           right: 0
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯
 [E-REFL] Error: `byComputing` can't prove this
    ╭─[ reject/counterexample-sub-add.sw:7:70 ]

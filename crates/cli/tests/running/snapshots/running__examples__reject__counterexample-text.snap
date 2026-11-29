@@ -9,16 +9,16 @@ expression: output
    │                                                                                     ─────┬─────  
    │                                                                                          ╰─────── `Text.fromList t.toList.reverse` and `t` aren't equal
    │ 
-   │ Note 1: computing the left side gives `MkText (t.toList.reverseOnto [])`
-   │ 
-   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           t = "ab"
    │         `Text.fromList t.toList.reverse = t` is false:
    │           left:  "ba"
    │           right: "ab"
    │           first difference at [0]: 'b' vs 'a'
+   │ 
+   │ Note 2: computing the left side gives `MkText (t.toList.reverseOnto [])`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯
 [E-REFL] Error: `byComputing` can't prove this
    ╭─[ reject/counterexample-text.sw:9:52 ]
@@ -27,9 +27,9 @@ expression: output
    │                                                    ─────┬─────  
    │                                                         ╰─────── `c.toNat <= 127` and `True` aren't equal
    │ 
-   │ Note 1: (see the note above: "`byComputing` proves `a =…")
-   │ 
-   │ Note 2: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           c = '\u{80}'
    │         `c.toNat < 128` is false
+   │ 
+   │ Note 2: (see the note above: "`byComputing` proves `a =…")
 ───╯

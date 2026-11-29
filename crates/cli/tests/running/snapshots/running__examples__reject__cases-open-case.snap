@@ -1,6 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
-assertion_line: 700
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-CASES] Error: `cases` couldn't close the case it reached by the splits a = True, (n <= 2) = False
@@ -10,17 +9,17 @@ expression: output
    │                                                                               ──┬──  
    │                                                                                 ╰──── this `cases`
    │ 
-   │ Note 1: h: n ≤ 3
-   │ 
-   │ Note 2: goal: False = True
-   │ 
-   │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
-   │ 
-   │ Note 4: 2 other cases were closed (1 by computation, 1 by contradiction)
-   │ 
-   │ Note 5: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = True
    │           n = 3
    │         `(a && n <= 3) = True` holds
    │         `n ≤ 2` is false
+   │ 
+   │ Note 2: h: n ≤ 3
+   │ 
+   │ Note 3: goal: False = True
+   │ 
+   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 5: 2 other cases were closed (1 by computation, 1 by contradiction)
 ───╯

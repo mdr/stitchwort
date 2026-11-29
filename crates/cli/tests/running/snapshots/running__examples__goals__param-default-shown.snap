@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [GOAL] Goal: in `rangeGoal`
@@ -26,17 +26,17 @@ expression: output
     │                                                           ─────┬─────  
     │                                                                ╰─────── `range a b` and `[a, b, 2]` aren't equal
     │ 
-    │ Note 1: computing the left side gives `[a, b, 1]`
-    │ 
-    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           a = 0
     │           b = 0
     │         `range a b = [a, b, 2]` is false:
     │           left:  [0, 0, 1]
     │           right: [0, 0, 2]
     │           first difference at [2]: 1 vs 2
+    │ 
+    │ Note 2: computing the left side gives `[a, b, 1]`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ goals/param-default-shown.sw:17:49 ]
@@ -45,15 +45,15 @@ expression: output
     │                                                 ─────┬─────  
     │                                                      ╰─────── `scaled a` and `a` aren't equal
     │ 
-    │ Note 1: computing the left side gives `a + a * 2`
-    │ 
-    │ Note 2: (see the note above: "`byComputing` proves `a =…")
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           a = 1
     │         `scaled a = a` is false:
     │           left:  3
     │           right: 1
+    │ 
+    │ Note 2: computing the left side gives `a + a * 2`
+    │ 
+    │ Note 3: (see the note above: "`byComputing` proves `a =…")
 ────╯
 [GOAL] Goal: in `outer`
     ╭─[ goals/param-default-shown.sw:22:52 ]

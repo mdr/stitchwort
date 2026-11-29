@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -9,13 +9,13 @@ expression: output
    │                                           ─────┬─────  
    │                                                ╰─────── `wrap n` and `n` aren't equal
    │ 
-   │ Note 1: computing the left side gives `if n ≤ 18446744073709551615 then n else 0`
-   │ 
-   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           n = 18446744073709551616
    │         `wrap n = n` is false:
    │           left:  0
    │           right: 18446744073709551616
+   │ 
+   │ Note 2: computing the left side gives `if n ≤ 18446744073709551615 then n else 0`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯

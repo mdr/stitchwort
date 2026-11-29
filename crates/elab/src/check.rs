@@ -1347,6 +1347,16 @@ impl<'e> Ctx<'e> {
         self.first_difference(a, b).map(difference_note)
     }
 
+    /// [`Self::first_difference_note`], but nothing when the parts that
+    /// differ are the whole sides, which the message has shown already.
+    pub fn first_difference_inside_note(&self, a: &Value, b: &Value) -> Option<String> {
+        let found = self.first_difference(a, b)?;
+        if found.left == self.show(a) && found.right == self.show(b) {
+            return None;
+        }
+        Some(difference_note(found))
+    }
+
     /// Where what `a` and `b` compute to first differ, when that is below
     /// their outermost layer and printed apart. Error path only.
     fn first_difference(&self, a: &Value, b: &Value) -> Option<pretty::Difference> {

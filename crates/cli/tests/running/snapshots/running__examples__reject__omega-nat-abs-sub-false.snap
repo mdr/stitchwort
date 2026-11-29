@@ -9,18 +9,18 @@ expression: output
    │                                                                  ─────┬────  
    │                                                                       ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
    │ 
-   │ Note 1: facts: `0 ≤ x - y` (case), `((x - y).natAbs).toInt = x - y` (case), `0 ≤ x` (case), `x.natAbs.toInt = x` (case)
-   │ 
-   │ Note 2: atoms: `(x - y).natAbs`, `x.natAbs`, `x`, `y`
-   │ 
-   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): (x - y).natAbs = 1, x.natAbs = 0, x = 0, y = -1
-   │ 
-   │ Note 4: in the case `0 ≤ x ∧ x.natAbs.toInt = x` of the disjunction from `Int.natAbsDichotomy x`
-   │ 
-   │ Note 5: in the case `0 ≤ x - y ∧ (x - y).natAbs.toInt = x - y` of the disjunction from `Int.natAbsDichotomy (x - y)`
-   │ 
-   │ Note 6: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = 0
    │           y = 1
    │         `(x - y).natAbs ≤ x.natAbs` is false
+   │ 
+   │ Note 2: facts: `0 ≤ x - y` (case), `((x - y).natAbs).toInt = x - y` (case), `0 ≤ x` (case), `x.natAbs.toInt = x` (case)
+   │ 
+   │ Note 3: atoms: `(x - y).natAbs`, `x.natAbs`, `x`, `y`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): (x - y).natAbs = 1, x.natAbs = 0, x = 0, y = -1
+   │ 
+   │ Note 5: in the case `0 ≤ x ∧ x.natAbs.toInt = x` of the disjunction from `Int.natAbsDichotomy x`
+   │ 
+   │ Note 6: in the case `0 ≤ x - y ∧ (x - y).natAbs.toInt = x - y` of the disjunction from `Int.natAbsDichotomy (x - y)`
 ───╯

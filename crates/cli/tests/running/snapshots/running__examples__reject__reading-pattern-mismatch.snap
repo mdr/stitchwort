@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-NO-READING] Error: this test fact can't be taken apart with `Both`
@@ -9,15 +9,15 @@ expression: output
    │       ────┬───  
    │           ╰───── `a || b` reads as `a ∨ b` (`Bool.orReads`)
    │ 
-   │ Note 1: this pattern matches an `And`, and `a ∨ b` isn't one
-   │ 
-   │ Note 2: a test fact can always be matched by a name, and `.read` gives the proposition
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = False
    │           b = True
    │         `(a || b) = True` holds
    │         `a` is false:
    │           left:  False
    │           right: True
+   │ 
+   │ Note 2: this pattern matches an `And`, and `a ∨ b` isn't one
+   │ 
+   │ Note 3: a test fact can always be matched by a name, and `.read` gives the proposition
 ───╯

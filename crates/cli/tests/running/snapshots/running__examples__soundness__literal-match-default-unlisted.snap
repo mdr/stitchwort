@@ -9,11 +9,11 @@ expression: output
     │                ─────┬─────  
     │                     ╰─────── `kind n` and `0` aren't equal
     │ 
-    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
-    │ 
-    │ Note 2: number patterns only test values: an arm with a variable or `_` where the others have numbers knows only that `n` is none of those numbers, not what it is. To use the shape of `n`, match on `Zero` and `Succ` instead
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           n = 7
     │         `n = 3 ∨ kind n = 0` is false
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 3: number patterns only test values: an arm with a variable or `_` where the others have numbers knows only that `n` is none of those numbers, not what it is. To use the shape of `n`, match on `Zero` and `Succ` instead
 ────╯

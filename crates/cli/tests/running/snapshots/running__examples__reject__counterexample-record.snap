@@ -9,14 +9,14 @@ expression: output
    │                                                         ─────┬─────  
    │                                                              ╰─────── `swap point` and `point` aren't equal
    │ 
-   │ Note 1: computing the left side gives `{ x = point.y, y = point.x }`
-   │ 
-   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           point = { x = 0, y = 1 }
    │         `swap point = point` is false:
    │           left:  { x = 1, y = 0 }
    │           right: { x = 0, y = 1 }
    │           first difference at .x: 1 vs 0
+   │ 
+   │ Note 2: computing the left side gives `{ x = point.y, y = point.x }`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯

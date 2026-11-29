@@ -9,16 +9,16 @@ expression: output
    │                                                                        ───┬───  
    │                                                                           ╰───── the two sides are different polynomials
    │ 
-   │ Note 1: left:  a * a + 2 * a * b + b * b
-   │ 
-   │ Note 2: right: a * a + b * b
-   │ 
-   │ Note 3: the left side has `2 * a * b` more
-   │ 
-   │ Note 4: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = 1
    │           b = 1
    │         `(a + b) * (a + b) = a * a + b * b` is false:
    │           left:  4
    │           right: 2
+   │ 
+   │ Note 2: left:  a * a + 2 * a * b + b * b
+   │ 
+   │ Note 3: right: a * a + b * b
+   │ 
+   │ Note 4: the left side has `2 * a * b` more
 ───╯

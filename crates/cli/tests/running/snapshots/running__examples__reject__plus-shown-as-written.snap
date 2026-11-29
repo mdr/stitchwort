@@ -9,13 +9,13 @@ expression: output
    │                                                    ─────┬─────  
    │                                                         ╰─────── `x + 3` and `Succ (x + 1)` aren't equal
    │ 
-   │ Note 1: computing the right side gives `x + 2`
-   │ 
-   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = 0
    │         `x + 3 = Succ (x + 1)` is false:
    │           left:  3
    │           right: 2
+   │ 
+   │ Note 2: computing the right side gives `x + 2`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯

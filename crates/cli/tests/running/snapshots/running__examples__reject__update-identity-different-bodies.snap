@@ -9,15 +9,15 @@ expression: output
     │                                                                  ─────┬─────  
     │                                                                       ╰─────── `setRef c x` and `setId c x` aren't equal
     │ 
-    │ Note 1: computing both sides gives `{ c | ref = x }` and `{ c | id = x }`
-    │ 
-    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           c = Dot 0 0
     │           x = 1
     │         `setRef c x = setId c x` is false:
     │           left:  Dot 1 0
     │           right: Dot 0 1
     │           first difference at .Dot.ref: 1 vs 0
+    │ 
+    │ Note 2: computing both sides gives `{ c | ref = x }` and `{ c | id = x }`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯

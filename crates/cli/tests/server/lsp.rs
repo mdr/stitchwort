@@ -810,7 +810,7 @@ fn a_false_theorem_gets_a_counterexample_note() {
     assert_eq!(codes(&found), ["E-REFL"], "{found:?}");
     let message = found[0]["message"].as_str().unwrap();
     assert!(
-        message.contains("Note 2: this statement is false; a counterexample:\n  a = 0\n  b = 1"),
+        message.contains("Note 1: this statement is false; a counterexample:\n  a = 0\n  b = 1"),
         "{message}"
     );
     client.shutdown();

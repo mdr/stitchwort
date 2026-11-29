@@ -9,13 +9,13 @@ expression: output
     │                                                    ─────┬─────  
     │                                                         ╰─────── `(f x, f y)` and `(g x, g x)` aren't equal
     │ 
-    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
-    │ 
-    │ Note 2: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           x = 0
     │           y = 1
     │         `(f x, f y) = (g x, g x)` is false:
     │           left:  (0, 1)
     │           right: (0, 0)
     │           first difference at .1: 1 vs 0
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯

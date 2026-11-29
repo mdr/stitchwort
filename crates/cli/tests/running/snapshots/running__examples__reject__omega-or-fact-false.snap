@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/running/examples.rs
+source: crates/cli/tests/examples.rs
 expression: output
 ---
 [E-ARITHMETIC] Error: `arithmetic` can't prove `probe.x + probe.dx < left`
@@ -9,17 +9,7 @@ expression: output
     │                                                                                                                                     ─────┬────  
     │                                                                                                                                          ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
     │ 
-    │ Note 1: facts: `probe.x < left` (case), `¬(right < probe.x + probe.dx)` (case)
-    │ 
-    │ Note 2: atoms: `probe.x`, `probe.dx`, `left`, `right`
-    │ 
-    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): probe.x = -1, probe.dx = 1, left = 0, right = 0
-    │ 
-    │ Note 4: in the case `(right < (step probe).x) = False` of the disjunction from case
-    │ 
-    │ Note 5: in the case `short left probe` of the disjunction from h
-    │ 
-    │ Note 6: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           left = 0
     │           right = 0
     │           probe = { x = -1, dx = 1 }
@@ -27,4 +17,14 @@ expression: output
     │         `past left right (step probe)` is false:
     │           left:  False
     │           right: True
+    │ 
+    │ Note 2: facts: `probe.x < left` (case), `¬(right < probe.x + probe.dx)` (case)
+    │ 
+    │ Note 3: atoms: `probe.x`, `probe.dx`, `left`, `right`
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): probe.x = -1, probe.dx = 1, left = 0, right = 0
+    │ 
+    │ Note 5: in the case `(right < (step probe).x) = False` of the disjunction from case
+    │ 
+    │ Note 6: in the case `short left probe` of the disjunction from h
 ────╯
