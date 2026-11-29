@@ -72,7 +72,7 @@ pub(crate) fn check_member(
     check(cx, &expr, expected)
 }
 
-fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
+pub(crate) fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
     Ok(matches!(force(&cx.g(), ty.clone())?,
         Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::Bool, d)))
 }

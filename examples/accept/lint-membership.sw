@@ -1,0 +1,38 @@
+-- expect-warning: L-MEMBERSHIP
+-- Membership written the long way is `x ∈ c`: `List.Mem x xs` (and `¬ List.Mem
+-- x xs`, `x ∉ xs`), a set's or a map's `s.contains x = True`, and a `Bool`
+-- test `s.contains x` on a set or a map (and `!s.contains x`). The lint
+-- `membership` (a hint) says so, and its fix writes it, as the same term. An
+-- operand that binds more loosely than `∈`, and the whole where a tighter
+-- operator is next to it, get brackets.
+import Std (List, Nat, Bool, Set, Map, Text, Option)
+
+theorem inList ∀ (x: Nat) (xs: List Nat) (h: List.Mem x xs): List.Mem x xs := h
+
+theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
+
+theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h
+
+theorem notInSet ∀ (x: Nat) (s: Set Nat) (h: !(s.contains x = True)): !(s.contains x = True) := h
+
+theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.contains k = True := h
+
+theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
+
+def seenSet (x: Nat) (s: Set Nat): Bool := s.contains x
+
+def freshSet (x: Nat) (s: Set Nat): Bool := !s.contains x
+
+def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
+
+def branch (x: Nat) (s: Set Nat): Nat := if s.contains x then 1 else 0
+
+def keep (s: Set Nat) (xs: List Nat): List Nat := xs.filter (x => s.contains x)
+
+def keys (m: Map Nat Text) (xs: List Nat): List Nat := xs.filter (x => !m.contains x)
+
+def called (x: Nat) (s: Set Nat): Bool := Set.contains s x
+
+def shifted (x: Nat) (s: Set Nat): Bool := s.contains (x + 1)
+
+def optional (x: Nat) (s: Set Nat): Option Bool := Some (s.contains x)

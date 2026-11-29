@@ -426,6 +426,9 @@ fn lint_edits(
         stitchwort_elab::lint::NONEMPTY_BRACKETS => {
             nonempty_brackets(text, from, to).map(|e| vec![e])
         }
+        stitchwort_elab::lint::MEMBERSHIP | stitchwort_elab::lint::MEMBERSHIP_LIST => {
+            membership_edit(text, from, to).map(|e| vec![e])
+        }
         _ => clause_lambda(text, code, from, to).map(|e| vec![e]),
     }
 }
@@ -708,6 +711,59 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     Some(Edit {
         range: span(text, from, to),
         new_text,
+    })
+}
+
+/// `x ∈ c`, or `x ∉ c` for a negation, for the membership written the long
+/// way at `from..to` (`List.Mem x xs`, `c.contains x`, `c.contains x =
+/// True`, each possibly under `!`). Operands that bind more loosely than the
+/// operator, and the whole where an operator next to it binds tighter, get
+/// brackets. `None` if the text there isn't one (it has changed since), or
+/// runs over several lines.
+fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_syntax::ast::Expr;
+    let to = through_brackets(text, from, to)?;
+    let written = text.get(from..to)?;
+    if written.contains('\n') {
+        return None;
+    }
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let m = stitchwort_elab::lint::membership_parts(&expr)?;
+    let operand = |e: &Expr| -> Option<String> {
+        let (a, b) = (e.span().start as usize, e.span().end as usize);
+        let b = through_brackets(written, a, b)?;
+        let t = written.get(a..b)?;
+        Some(if loose_in_range(e) {
+            format!("({t})")
+        } else {
+            t.to_string()
+        })
+    };
+    let op = if m.negated { "∉" } else { "∈" };
+    let membership = format!("{} {op} {}", operand(m.elem)?, operand(m.container)?);
+    let before = text[..from].trim_end_matches(' ');
+    let after = text[to..].trim_start_matches(' ');
+    let tight_before =
+        !(before.ends_with("=>") || before.ends_with("->") || before.ends_with(":="))
+            && ["=", "<", ">", "+", "-", "*", "/", "%", "|>", "≠", "≤", "≥"]
+                .iter()
+                .any(|op| before.ends_with(op));
+    let tight_after =
+        !(after.starts_with("->") || after.starts_with("<->") || after.starts_with("||"))
+            && [
+                "=", "<", ">", "+", "-", "*", "/", "%", "|>", "!=", "≠", "≤", "≥",
+            ]
+            .iter()
+            .any(|op| after.starts_with(op));
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: if tight_before || tight_after {
+            format!("({membership})")
+        } else {
+            membership
+        },
     })
 }
 
