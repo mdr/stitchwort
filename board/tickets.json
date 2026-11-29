@@ -29373,7 +29373,7 @@
     {
       "id": 5154,
       "title": "L-MEMBERSHIP fires on the if seen.contains x … insert condition that L-INSERT-NEW rewrites, so two hints suggest different rewrites of one line, and lints::the_hint_lints_fire_where_they_should and …leave_a_users_own_names… fail (insert-new examples); stay quiet where insert-new fires",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5154",
       "labels": [
@@ -29383,7 +29383,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From the SW-5141 merge verifier, 29 Nov 2026. Also re-record running__examples__accept__lint-insert-new.snap after the fix (it should be unchanged).",
+      "body": "From the SW-5141 merge verifier, 29 Nov 2026. Also re-record running__examples__accept__lint-insert-new.snap after the fix (it should be unchanged).\n\nFix: insert_new's If condition is added to membership's seen set (lint.rs), so membership skips it. Also lint-insert-new-other-uses and lint-insert-new-not-firing allow membership/membership-list (they hold real contains calls in shapes insert-new leaves alone). No snapshot changes. lints:: 15/15 pass.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
