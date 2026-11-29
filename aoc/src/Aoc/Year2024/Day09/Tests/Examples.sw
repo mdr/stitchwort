@@ -24,7 +24,7 @@ def picture (disk: Disk): Text :=
 def movePictures (disk: Disk): List Text :=
   List.range 0 (disk.blocks.length + 1)
     |> .map (moves => picture { blocks = compactOneAtATime moves disk.blocks })
-    |> .dedup
+    |> .dedupAdjacent
 
 --| Both parts agree with the spec.
 def agrees (input: Text): Result Bool Text :=
@@ -50,7 +50,7 @@ test "example, part 2's moves" :=
     [9, 8, 7, 6, 5, 4, 3, 2, 1, 0].scanLeft diskMap.blocks (disk id => disk.moveWholeFile id)
       |> .map picture
       |> .toList
-      |> .dedup)
+      |> .dedupAdjacent)
     == Ok ["00...111...2...333.44.5555.6666.777.888899", "0099.111...2...333.44.5555.6666.777.8888..",
       "0099.1117772...333.44.5555.6666.....8888..", "0099.111777244.333....5555.6666.....8888..",
       "00992111777.44.333....5555.6666.....8888.."]

@@ -1,5 +1,5 @@
 --| Sorting: merge sort (`List.sortWith`, `List.sortBy`, `List.sort`,
---| `List.sortOn`), `List.dedup`, `List.removeFirst` and the small `Nat` helpers
+--| `List.sortOn`), `List.dedupAdjacent`, `List.removeFirst` and the small `Nat` helpers
 --| that go with them, with their unit tests and the congruence lemmas that
 --| `decreasing` and `rewrite` look up by name. The other lemmas are in
 --| List/SortLemmas.sw, so a program that only sorts checks none of them.
@@ -292,19 +292,32 @@ test "List.sortOnMap" :=
   List.map (List.sortOn [MkPair 3 "c", MkPair 1 "a"] (p => p.fst)) (p => p.fst) == List.sort [3, 1]
 
 --| Drops each element equal to the one just before it (Rust's `Vec::dedup`),
---| so on a sorted list it drops every repeat: `[1, 1, 2, 3, 3].dedup` is
---| `[1, 2, 3]`. `List.sort` then `List.dedup` lists the different values in
---| order. It keeps the list's elements ([`List.memDedupIntro`],
---| [`List.memDedupElim`]) and keeps a sorted list sorted ([`List.sortedDedup`]).
-def List.dedup [auto eq: DecEq a]: (xs: List a) → List a
+--| and nothing else: `[1, 1, 2, 3, 3].dedupAdjacent` is `[1, 2, 3]`, but
+--| `[1, 1, 2, 1].dedupAdjacent` is `[1, 2, 1]`, because the last `1` is not
+--| next to a `1`. It removes every repeat only from a sorted list, where equal
+--| elements sit together: `List.sort` then `List.dedupAdjacent` lists the
+--| different values in order. For a list that isn't sorted, and to keep the
+--| first of each value in the original order, use `List.unique` (an `Ord`
+--| element type, O(n log n); `List.uniqueDecEq` for one with only `==`).
+--| `dedupAdjacent` keeps the list's elements ([`List.memDedupAdjacentIntro`],
+--| [`List.memDedupAdjacentElim`]) and keeps a sorted list sorted
+--| ([`List.sortedDedupAdjacent`]).
+def List.dedupAdjacent [auto eq: DecEq a]: (xs: List a) → List a
   | [] => []
-  | [x, ..xs] => [x, ..List.dedupAfter x xs]
+  | [x, ..xs] => [x, ..List.dedupAdjacentAfter x xs]
 
---| `List.dedup` after `previous`: the elements not equal to the one before.
+--| `List.dedupAdjacent` after `previous`: drops each element equal to the one
+--| before it (the first is compared with `previous`), and keeps the rest.
+--| `List.dedupAdjacentAfter 1 [1, 2, 2, 1]` is `[2, 1]`.
 @[noReceiver]
-def List.dedupAfter [auto eq: DecEq a] (previous: a): (xs: List a) → List a
+def List.dedupAdjacentAfter [auto eq: DecEq a] (previous: a): (xs: List a) → List a
   | [] => []
-  | [x, ..xs] => if x == previous then List.dedupAfter previous xs else [x, ..List.dedupAfter x xs]
+  | [x, ..xs] => if x == previous then List.dedupAdjacentAfter previous xs else [x, ..List.dedupAdjacentAfter x xs]
 
-test "List.dedup" := [1, 1, 2, 3, 3, 3].dedup == [1, 2, 3] ∧ [2, 1, 2].dedup == [2, 1, 2] ∧ ([]: List Nat).dedup == []
-test "List.dedup after sorting" := [3, 1, 3, 2, 1].sort.dedup == [1, 2, 3]
+test "List.dedupAdjacent" :=
+  [1, 1, 2, 3, 3, 3].dedupAdjacent == [1, 2, 3]
+    ∧ [2, 1, 2].dedupAdjacent == [2, 1, 2]
+    ∧ [1, 1, 2, 1].dedupAdjacent == [1, 2, 1]
+    ∧ ([]: List Nat).dedupAdjacent == []
+test "List.dedupAdjacentAfter" := List.dedupAdjacentAfter 1 [1, 2, 2, 1] == [2, 1]
+test "List.dedupAdjacent after sorting" := [3, 1, 3, 2, 1].sort.dedupAdjacent == [1, 2, 3]

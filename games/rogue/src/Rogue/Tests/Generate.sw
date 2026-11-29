@@ -72,7 +72,8 @@ test "the terrain is drawn at the size of the screen" := plans.all (plan =>
   plan.level.terrain.length == levelRows ∧ plan.level.terrain.all (row => row.length == levelColumns))
 test "the start is floor and the goal is stairs, but not on the deepest level" := plans.all (plan =>
   ¬isWall plan.level plan.level.start ∧ isStairs plan.level plan.level.goal == (plan.level.depth < deepest))
-test "different seeds make different levels" := (seeds.map (seed => (planned seed 1).level.entrance)).dedup.length > 30
+test "different seeds make different levels" :=
+  (seeds.map (seed => (planned seed 1).level.entrance)).dedupAdjacent.length > 30
 
 -- Monsters and items are placed where they may stand
 
@@ -81,8 +82,8 @@ def arrived (plan: Plan): State := startingState plan
 test "no monster is placed in a wall or on the player" := plans.all (plan =>
   let state := arrived plan
   state.monsters.all (monster => ¬isWall state.level monster.position ∧ monster.position ≠ state.player))
-test "no two monsters share a cell" :=
-  plans.all (plan => (arrived plan).monsters.map .position |> .dedup |> .length == (arrived plan).monsters.length)
+test "no two monsters share a cell" := plans.all (plan =>
+  (arrived plan).monsters.map .position |> .dedupAdjacent |> .length == (arrived plan).monsters.length)
 test "no item is placed in a wall, on the player, or on the stairs" := plans.all (plan =>
   let state := arrived plan
   state.items.all (item =>

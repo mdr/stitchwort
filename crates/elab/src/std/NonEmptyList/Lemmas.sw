@@ -231,7 +231,8 @@ theorem NonEmptyList.takeToList ∀ (xs: NonEmptyList a) (count: Nat): xs.take c
 theorem NonEmptyList.dropToList ∀ (xs: NonEmptyList a) (count: Nat): xs.drop count = List.drop xs.toList count :=
   byComputing
 
-theorem NonEmptyList.dedupToList ∀ [auto eq: DecEq a] (xs: NonEmptyList a): xs.dedup.toList = List.dedup xs.toList :=
+theorem NonEmptyList.dedupAdjacentToList ∀ [auto eq: DecEq a] (xs: NonEmptyList a):
+    xs.dedupAdjacent.toList = List.dedupAdjacent xs.toList :=
   byComputing
 
 theorem NonEmptyList.withIndexToList ∀ (xs: NonEmptyList a): xs.withIndex.toList = List.withIndex xs.toList :=

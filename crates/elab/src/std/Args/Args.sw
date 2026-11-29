@@ -260,7 +260,7 @@ def Args.Info.isOption (info: Args.Info): Bool := match info.kind with
 --| and `h`. A program's tests assert this is empty.
 def Args.problems (spec: Args.Spec a): List Text :=
   let names := (spec.items.filter .isOption).map .long
-  let twice := names.filter (name => (names.filter (other => other == name)).length > 1) |> .dedup
+  let twice := names.filter (name => (names.filter (other => other == name)).length > 1) |> .dedupAdjacent
   let positionals := (spec.items.filter (info => !info.isOption)).length
   twice.map (name => "the option --${name} is used twice")
     ++ (if positionals > 1 then ["more than one positional spec"] else [])

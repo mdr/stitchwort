@@ -3578,7 +3578,12 @@ const MEANING_TABLE: &[(&str, &[&str], &[&str])] = &[
     ("List", &["each", "foreach", "for_each"], &["forEach"]),
     ("List", &["first", "car"], &["head"]),
     ("List", &["reversed"], &["reverse"]),
-    ("List", &["uniq", "nub", "distinct"], &["dedup", "unique"]),
+    ("List", &["uniq", "nub", "distinct"], &["unique"]),
+    // `List.dedup` was renamed (SW-5138): it drops only adjacent repeats, which
+    // people took for all of them.
+    ("List", &["dedup"], &["unique", "dedupAdjacent"]),
+    ("List", &["dedupAfter"], &["dedupAdjacentAfter"]),
+    ("NonEmptyList", &["dedup"], &["dedupAdjacent"]),
     ("List", &["max"], &["maximum"]),
     ("List", &["min"], &["minimum"]),
     ("List", &["exists", "some"], &["any"]),
@@ -3642,7 +3647,7 @@ pub fn meaning_suggestions(key: &str, member: &str, exists: impl Fn(&str) -> boo
     found
 }
 
-fn or_list(items: &[String]) -> String {
+pub fn or_list(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),
