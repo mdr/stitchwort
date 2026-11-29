@@ -1622,8 +1622,20 @@ fn fmt_answers_for_a_folder_of_files_under_run_and_built() {
                     command.args(args).current_dir(&folder);
                     run_with_input(command, b"")
                 }
+                // On the machine: a plain `run` compiles the formatter's
+                // native code again on every call (about 20 s each), and the
+                // `native` executable above already covers native code.
                 None => {
-                    let mut all = vec!["run", "--cache-dir", CACHE, "--project", FMT, target, "--"];
+                    let mut all = vec![
+                        "run",
+                        "--machine",
+                        "--cache-dir",
+                        CACHE,
+                        "--project",
+                        FMT,
+                        target,
+                        "--",
+                    ];
                     all.extend(args);
                     stitchwort(&folder, &all, b"")
                 }

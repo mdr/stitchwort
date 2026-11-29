@@ -274,7 +274,7 @@ fn without_theorems_nothing_is_checked() {
 fn theorems_are_ranked_for_filter_map_map_and_add() {
     let (_, report) = json(&["List.filterMap", "--theorems", "30"]);
     let theorems = shown(&report);
-    // 8 rewrites named after it, in search's order, then the other
+    // 9 rewrites named after it, in search's order, then the other
     // theorems named after it, then the rest (the digit lemma).
     let rewrites: Vec<&str> = theorems
         .iter()
@@ -287,6 +287,7 @@ fn theorems_are_ranked_for_filter_map_map_and_add() {
             "Std.List.filterMapSome",
             "Std.List.filterMapMap",
             "Std.List.filterMapAppend",
+            "Std.List.filterMapIf",
             "Std.List.filterMapAll",
             "Std.List.filterMapCong",
             "Std.List.filterMapCongMem",

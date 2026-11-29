@@ -758,6 +758,9 @@ define(info$Main$dLocated, [
   ["At", [["path", TEXT], ["x", CHAR], ["inside", list(CHAR)]]],
 ]);
 
+const $Std$dVoid$dabsurd = () => {
+  throw new Error("unreachable");
+};
 const $Std$dNat$dleq = (m, n) => ({ tag: m <= n ? "True" : "False" });
 const $Std$dPair$dfst = (v2) => {
   switch (v2.tag) {
@@ -902,7 +905,7 @@ const $Std$dText$dtoNat = (t) => {
   }
   return { tag: "Some", value: BigInt(t) };
 };
-const $Std$dText$dsplit = (t, s) => listOf(t.split(encodeChar(s)));
+const $Std$dText$dsplitList = (t, s) => listOf(t.split(encodeChar(s)));
 const $Std$dText$djoin = (ts, s) => {
   const parts = [];
   for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
@@ -930,6 +933,31 @@ const $Std$dText$ddrop = (t, n) => {
   return t.slice(i);
 };
 const $Std$dText$dcontains = (t, needle) => ({ tag: t.includes(needle) ? "True" : "False" });
+const $Std$dNonEmptyList$dhead = (v1) => {
+  const v2 = v1.head;
+  const v3 = v1.tail;
+  return v2;
+};
+const $Std$dNonEmptyList$dtail = (v1) => {
+  const v2 = v1.head;
+  const v3 = v1.tail;
+  return v3;
+};
+const $Std$dNonEmptyList$dtoList = (v1) => ({ tag: "Cons", head: $Std$dNonEmptyList$dhead(v1), tail: $Std$dNonEmptyList$dtail(v1) });
+const $Std$dList$dtoNonEmpty = (v1) => {
+  switch (v1.tag) {
+    case "Nil": {
+      return $Std$dVoid$dabsurd();
+    }
+    case "Cons": {
+      const v3 = v1.head;
+      const v4 = v1.tail;
+      return { head: v3, tail: v4 };
+    }
+  }
+  throw new Error("unreachable");
+};
+const $Std$dText$dsplit = (v0, v1) => $Std$dList$dtoNonEmpty($Std$dText$dsplitList(v0, v1));
 const $Main$dlen = $Std$dText$dlength;
 const $Main$dchars = $Std$dText$dtoList;
 const $Main$dfromChars = $Std$dText$dfromList;
@@ -940,7 +968,7 @@ const $Main$dcharOf = $Std$dChar$dfromNat;
 const $Main$dsame = $Std$dText$ddecEq;
 const $Main$dorder = $Std$dText$dcompare;
 const $Main$djoin = $Std$dText$dappend;
-const $Main$dsplit = (v0, v1) => $Std$dText$dsplit(v1, v0);
+const $Main$dsplit = (v0, v1) => $Std$dNonEmptyList$dtoList($Std$dText$dsplit(v1, v0));
 const $Main$djoinOn = (v0, v1) => $Std$dText$djoin(v1, v0);
 const $Main$dtrim = $Std$dText$dtrim;
 const $Main$dtoNat = $Std$dText$dtoNat;
@@ -1084,20 +1112,7 @@ const $Main$dmapList = (v2, v3) => {
 const $Main$dlengths = (v0) => $Main$dmapList($Std$dText$dlength, v0);
 const $Main$dtexts = (v0) => $Main$dmapList(((v1) => textOfChars(v1)), v0);
 const $Main$dprefixAll = (v0) => $Main$dmapList((($s0) => (($p1) => $Std$dText$dappend($s0, $p1)))("pre"), v0);
-const $Main$dfirstOfList = (v0) => {
-  switch (v0.tag) {
-    case "Nil": {
-      return "none";
-    }
-    case "Cons": {
-      const v1 = v0.head;
-      const v2 = v0.tail;
-      return v1;
-    }
-  }
-  throw new Error("unreachable");
-};
-const $Main$dfirstField = (v0, v1) => $Main$dfirstOfList($Std$dText$dsplit(v1, v0));
+const $Main$dfirstField = (v0, v1) => $Std$dNonEmptyList$dhead($Std$dText$dsplit(v1, v0));
 const $Main$dleadingChar = (v0) => {
   const v1 = charsOfText(v0);
   switch (v1.tag) {

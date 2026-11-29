@@ -28888,7 +28888,7 @@
     {
       "id": 5128,
       "title": "Quick-tier reds at 2354dfc32 (Overmind): a negative after + lost its brackets (-5 + -5, pretty.rs, from SW-2802); search and doc-ranking snapshots moved by new std lemmas; extraction dictionary.js line moved; fmt build test now times out at 300 s (157 s before)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5128",
       "labels": [
@@ -28898,7 +28898,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Overmind rolling check, 29 Nov 2026, first quick-tier test run since f7fa390b4: 1,811 tests, 7 failed, 1 timed out.\n1. stitchwort-core::it pretty::brackets_a_negative_where_an_argument_needs_it: left '-5 + -5', right '-5 + (-5)' (pretty.rs:338). Likely 694f18678 (SW-2802).\n4-5. stitchwort-cli::server search::what_closes_a_goal and …_in_a_project: matched 86 -> 87, a line 792 -> 804; project one flips truncated false -> true and adds '51 declarations match…'. Likely new std lemmas (SW-5088/SW-5103).\n6. stitchwort-cli::tools doc::theorems_are_ranked_for_filter_map_map_and_add: extra Std.List.filterMapIf (doc.rs:284). Likely 3aa1e7242 (SW-5088).\n7. stitchwort-cli::extraction extract::generated_code_is_stable: dictionary.js, const $Std$dMap$dkeys line 1733 -> 1730, same text.\n8. TIMEOUT 300 s: stitchwort-cli::running build::fmt_answers_for_a_folder_of_files_under_run_and_built (157 s at f7fa390b4). Possibly daa8f90c8 (SW-2546 native by default).\n(2 is SW-5125; 3 fixed by SW-1874.)",
+      "body": "Overmind rolling check, 29 Nov 2026, first quick-tier test run since f7fa390b4: 1,811 tests, 7 failed, 1 timed out.\n1. stitchwort-core::it pretty::brackets_a_negative_where_an_argument_needs_it: left '-5 + -5', right '-5 + (-5)' (pretty.rs:338). Likely 694f18678 (SW-2802).\n4-5. stitchwort-cli::server search::what_closes_a_goal and …_in_a_project: matched 86 -> 87, a line 792 -> 804; project one flips truncated false -> true and adds '51 declarations match…'. Likely new std lemmas (SW-5088/SW-5103).\n6. stitchwort-cli::tools doc::theorems_are_ranked_for_filter_map_map_and_add: extra Std.List.filterMapIf (doc.rs:284). Likely 3aa1e7242 (SW-5088).\n7. stitchwort-cli::extraction extract::generated_code_is_stable: dictionary.js, const $Std$dMap$dkeys line 1733 -> 1730, same text.\n8. TIMEOUT 300 s: stitchwort-cli::running build::fmt_answers_for_a_folder_of_files_under_run_and_built (157 s at f7fa390b4). Possibly daa8f90c8 (SW-2546 native by default).\n(2 is SW-5125; 3 fixed by SW-1874.)\n\nLane (Opus), 29 Nov: commit 3a276ae93. 1: printer brackets a negative right of + and - (product still bare); pretty::, goal_at::, goal_index:: pass. 4-5: one more match (SW-5088/5103 lemmas; Nat.compareLeq 12 lines down), project one crosses 50; re-recorded. 6: filterMapIf is a filterMap rewrite; added. 7: dictionary.js and microtypes.js moves are SW-4989's narrower dot-call links (Map.keys no longer waits for Map.map); text.js and results.js had real changes from SW-5031 (Text.split returns NonEmptyList), hidden behind the first failure; re-recorded all four. 8: plain run compiles fmt natively on every call (about 20 s warm, run --machine 0.9 s); test runner now --machine: 214 s to 42 s. Finding: native run has no code cache.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

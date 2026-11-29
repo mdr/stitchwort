@@ -1731,10 +1731,10 @@ const $Std$dMap$dempty = (v2) => $Std$dMap$dofRaw(v2, $Std$dMap$dRaw$dempty(v2))
 const $Std$dMap$dfromList = (v2, v3) => $Std$dMap$dofRaw(v2, $Std$dMap$dRaw$dfromListFast(v2, v3));
 const $Std$dMap$dtoList = $Std$dMap$dRaw$dtoList;
 const $Std$dMap$dget = (v2, v3, v4) => $Std$dMap$dTree$dget(v2, v4, v3);
+const $Std$dMap$dkeys = (v2, v3) => $Std$dList$dmap$e($Std$dMap$dRaw$dtoList(v2, v3), $Std$dPair$dfst);
 const $Std$dMap$dfoldLeft = (v2, v4, v5, v6) => $Std$dMap$dRaw$dfoldLeft(v2, v6, v5, v4);
 const $Std$dMap$dinsertWith = (v2, v3, v4, v5, v6) => $Std$dMap$dTree$dinsertWith(v2, v6, v4, v5, v3);
 const $Std$dMap$dmap = (v2, v4, v5) => $Std$dMap$dRaw$dmap(v2, v5, v4);
-const $Std$dMap$dkeys = (v2, v3) => $Std$dList$dmap$e($Std$dMap$dRaw$dtoList(v2, v3), $Std$dPair$dfst);
 const $Std$dMap$dliftBinaryRaw = (v4, v5, v7, v8) => (v5)(v7)(v8);
 const $Std$dMap$dliftBinary = $Std$dMap$dliftBinaryRaw;
 const $Std$dMap$dunion = (v2, v3, v4) => $Std$dMap$dliftBinaryRaw(v2, (($p3) => ($p4) => $Std$dMap$dRaw$dunion(v2, $p3, $p4)), v3, v4);
