@@ -29012,17 +29012,16 @@
     },
     {
       "id": 5135,
-      "title": "Lint hint L-SHADOW (D3803, rule proposed, awaiting Matt): a lambda parameter, match binder or inner let that hides a parameter, pattern variable or let of the same definition; not a sequential 'let x = … x …' rebinding, not rewrite … at h then, not hiding top-level names (W-LAMBDA-SHADOW's job, SW-3536)",
+      "title": "Lint hint L-SHADOW (D3803): a lambda parameter, match binder or let that hides a local of the same definition (parameter, pattern variable or let); the only exception is rewrite … at h then, which rebinds by design; hiding top-level names stays W-LAMBDA-SHADOW (SW-3536)",
       "status": "backlog",
       "agent": "",
       "where": "",
       "labels": [
         "kind:improvement",
-        "state:needs-decision",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).",
+      "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nD3803, Matt, 29 Nov 2026: yes to the simpler rule, no let-rebinding exception (\"Yes, please.\" after the count: about ten real let x = … x … rebindings, nearly all in tools/fmt, e.g. let leaf := { leaf | … }). The hint only reports; the lane applies no fixes in tools/fmt (Matt: leave the self-hosted formatter alone). Queued after SW-5131 and SW-5134 (same file, lint.rs).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
