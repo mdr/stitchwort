@@ -1000,8 +1000,18 @@ pub fn unknown_namespace(project: &str, name: &str, known: &BTreeSet<String>) ->
         .map(|k| (stitchwort_elab::edit_distance(name, k), k))
         .filter(|(distance, _)| *distance <= 2)
         .min();
+    // A namespace written without its leading parts (`Day09` for
+    // `Aoc.Year2025.Day09`).
+    let ends_like: Vec<&String> = known
+        .iter()
+        .filter(|k| k.strip_suffix(name).is_some_and(|rest| rest.ends_with('.')))
+        .take(3)
+        .collect();
     if let Some((_, near)) = nearest {
         d = d.with_note(format!("did you mean `{near}`?"));
+    } else if !ends_like.is_empty() {
+        let names: Vec<String> = ends_like.iter().map(|k| format!("`{k}`")).collect();
+        d = d.with_note(format!("did you mean {}?", names.join(" or ")));
     }
     d
 }

@@ -119,10 +119,17 @@ fn lint_mode() -> bool {
     LINT_MODE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Lint diagnostics of namespaces a `lint` run didn't name (what they use),
+/// which `load_project_counting` leaves out of the report and counts here.
+static DEPENDENCY_LINTS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// What the lints among `reported` add to a check's result: whether they
 /// fail it (one at level `error`, or in `stitchwort lint` one at
-/// `warning`), and the line saying how many there are, if any.
-fn lint_summary(reported: &[Diagnostic]) -> (bool, Option<String>) {
+/// `warning`), and the line saying how many there are, if any. `counted` is
+/// false when the check stopped before it got to the lints (an unknown
+/// namespace, a project file named by path): `lint` then says so instead of
+/// counting none.
+fn lint_summary(reported: &[Diagnostic], counted: bool) -> (bool, Option<String>) {
     let lints = || reported.iter().filter(|d| stitchwort_cli::lint::is_lint(d));
     let count = |severity: Severity| lints().filter(|d| d.severity == severity).count();
     let (errors, warnings, hints) = (
@@ -132,13 +139,25 @@ fn lint_summary(reported: &[Diagnostic]) -> (bool, Option<String>) {
     );
     let plural = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
     if lint_mode() {
+        if !counted {
+            let line = "lints: not counted, the check stopped at the errors above".to_string();
+            return (true, Some(line));
+        }
         let failed = errors + warnings > 0;
-        let line = format!(
+        let mut line = format!(
             "lints: {}, {}, {}",
             plural(errors, "error"),
             plural(warnings, "warning"),
             plural(hints, "hint")
         );
+        let used = DEPENDENCY_LINTS.load(std::sync::atomic::Ordering::Relaxed);
+        if used > 0 {
+            line.push_str(&format!(
+                "; {} more {} in what they use, not shown (lint those namespaces to see them)",
+                used,
+                if used == 1 { "lint" } else { "lints" }
+            ));
+        }
         (failed, Some(line))
     } else {
         let line = (hints > 0).then(|| {
@@ -2377,6 +2396,32 @@ fn locate_project(flag: Option<&Path>, what: &str, example: &str) -> Option<Proj
     })
 }
 
+/// In `stitchwort lint` of named namespaces, takes the lints of the
+/// namespaces they use (and not named) out of `reported`, and counts them in
+/// [`DEPENDENCY_LINTS`]: they are not what was asked for, and a count of the
+/// named ones must not include them.
+fn leave_out_dependency_lints(session: &Session, target: &Target, reported: &mut Vec<Diagnostic>) {
+    let Target::Namespaces(named) = target else {
+        return;
+    };
+    let named_file = |d: &Diagnostic| {
+        let Some(span) = d.primary_span() else {
+            return true;
+        };
+        let text = &session.sources.get(span.file).text;
+        match parse_namespace_line(span.file, text, STACK) {
+            Ok(Some(line)) => named.contains(&line.path.text),
+            _ => true,
+        }
+    };
+    let before = reported.len();
+    reported.retain(|d| !stitchwort_cli::lint::is_lint(d) || named_file(d));
+    DEPENDENCY_LINTS.fetch_add(
+        before - reported.len(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
 /// Loads the namespaces `target` needs; reports what's wrong, or the
 /// warnings, and keeps what it reported in `reported`.
 fn load_project_into(
@@ -2411,6 +2456,9 @@ fn load_project_counting(
     match session.load_project_for(files, &project.name, target, load) {
         Ok(loaded) => {
             reported.extend(std::mem::take(&mut session.warnings));
+            if lint_mode() {
+                leave_out_dependency_lints(session, target, reported);
+            }
             if open_goals == stitchwort_cli::project::OpenGoals::Warn {
                 for d in reported.iter_mut().filter(|d| d.severity == Severity::Goal) {
                     d.severity = Severity::Warning;
@@ -2713,7 +2761,7 @@ fn check(
                 report_stopped_early_diagnostic(diagnostic);
                 stopped = true;
             }
-            let (lint_failed, lint_line) = lint_summary(&reported);
+            let (lint_failed, lint_line) = lint_summary(&reported, loaded);
             ok &= loaded && goals == 0 && !lint_failed;
             if loaded && goals == 0 {
                 eprintln!("checked {path}");
@@ -2866,7 +2914,7 @@ fn check(
     {
         inputs.record(&**store);
     }
-    let (lint_failed, lint_line) = lint_summary(&reported);
+    let (lint_failed, lint_line) = lint_summary(&reported, checked.is_some());
     let mut ok = checked.is_some() && goals == 0;
     if let (true, Some((count, theorems))) = (ok, checked) {
         let plural = if count == 1 { "" } else { "s" };
