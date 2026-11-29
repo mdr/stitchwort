@@ -28150,18 +28150,19 @@
     {
       "id": 5089,
       "title": "Comprehensions 4, lint: comprehension lint with same-term fix, then sweep aoc/ and games/rogue",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5089",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 4 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet for the lint (40 min), DeepSeek for the sweep (30 min). Hash snapshots unchanged (same term).\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nLane (Sonnet): lint comprehension done, commit 2fbdd19cc. Fires only where a same-term rewrite exists; --fix=comprehension (hint, not fixed unasked). Day 6 dry run: 1 site, same-term trial passed. Sweep (DeepSeek) still to do.\n\nLint part: Model result: Sonnet, needed fixes (example snapshot recorded before the example was formatted; re-recorded in review), 25 min (est. 40 min). Merged 29 Nov 2026. Verifier: hash_stability 14/14, lints 11/11, guide 1/1; accepted examples failed on the stale snapshot, fixed. The AoC/rogue sweep (DeepSeek) is still to do, so the ticket stays in doing.",
+      "body": "Stage 4 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet for the lint (40 min), DeepSeek for the sweep (30 min). Hash snapshots unchanged (same term).\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nLane (Sonnet): lint comprehension done, commit 2fbdd19cc. Fires only where a same-term rewrite exists; --fix=comprehension (hint, not fixed unasked). Day 6 dry run: 1 site, same-term trial passed. Sweep (DeepSeek) still to do.\n\nLint part: Model result: Sonnet, needed fixes (example snapshot recorded before the example was formatted; re-recorded in review), 25 min (est. 40 min). Merged 29 Nov 2026. Verifier: hash_stability 14/14, lints 11/11, guide 1/1; accepted examples failed on the stale snapshot, fixed. The AoC/rogue sweep (DeepSeek) is still to do, so the ticket stays in doing.\n\nSweep: Model result: DeepSeek, worked, ~17 min (est. 30 min). 29 same-term rewrites in 24 files, 0 refused; every changed namespace checked by the run; verifier hash_stability 14/14 and Rogue.Tests pass. Merged 29 Nov 2026. Overmind rolling check to cover whole-AoC.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
         "2fbdd19cc",
         "3d5f79749689935f723532082d6886747e58b08a",
-        "2fbdd19ccfbd6d312d0108fbbad248f8b878f153"
+        "2fbdd19ccfbd6d312d0108fbbad248f8b878f153",
+        "0efe4876a2dbcd0774608ff130d5cad47bca3471"
       ]
     },
     {
