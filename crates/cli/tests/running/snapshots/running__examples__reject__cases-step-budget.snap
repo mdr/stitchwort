@@ -12,20 +12,6 @@ expression: output
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
-    ╭─[ reject/cases-step-budget.sw:24:3 ]
-    │
- 24 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
-    │   ───────┬───┬──┬  
-    │          ╰───────── name the literal arguments
-    │              │  │  
-    │              ╰───── `from` (argument 1)
-    │                 │  
-    │                 ╰── `until` (argument 2)
-    │ 
-    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
-────╯
-try: name the literal arguments
 [L-RANGE] Hint: write `List.range a b` as the range `a ..< b`
     ╭─[ reject/cases-step-budget.sw:24:35 ]
     │
@@ -36,20 +22,6 @@ try: name the literal arguments
     │ Note: `a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, "Ranges"); the quick fix "Write a range" does it
 ────╯
 try: write a range
-[L-NAMED-ARGUMENTS] Hint: this call passes 2 literals by position
-    ╭─[ reject/cases-step-budget.sw:24:35 ]
-    │
- 24 │   List.range 0 20 |> .map (row => List.range 0 66 |> .map (column => cellAt map { row, column }))
-    │                                   ───────┬───┬──┬  
-    │                                          ╰───────── name the literal arguments
-    │                                              │  │  
-    │                                              ╰───── `from` (argument 1)
-    │                                                 │  
-    │                                                 ╰── `until` (argument 2)
-    │ 
-    │ Note: a bare number or boolean says nothing at the call: `f (atLeast := 1) (atMost := 3)` is the same call, the same term
-────╯
-try: name the literal arguments
 [E-CASES-BUDGET] Error: `cases` took more than 20,000,000 evaluation steps without closing every case
     ╭─[ reject/cases-step-budget.sw:26:102 ]
     │
