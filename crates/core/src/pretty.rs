@@ -1872,7 +1872,18 @@ impl<'g> Printer<'g> {
                 _ => (Prec::Add, Prec::Add),
             };
             let lhs = self.print(names, lhs, left);
-            let rhs = self.print(names, rhs, right);
+            // A product needs no brackets on the right of a sum, but a
+            // negative does: `a + (-5)`, `a - (-x)`, not `a - -x`.
+            let rhs = if prec == Prec::Add {
+                let (text, own) = self.go(names, rhs);
+                if own < right || own == Prec::Neg {
+                    format!("({text})")
+                } else {
+                    text
+                }
+            } else {
+                self.print(names, rhs, right)
+            };
             return Some((format!("{lhs} {op} {rhs}"), prec));
         }
         if self.g.env.registry().is_def(Builtin::Not, *id)
