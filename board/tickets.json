@@ -28734,7 +28734,7 @@
     {
       "id": 5120,
       "title": "Reading back a 200,000-deep nested List.map (quote_folded) overflows the stack with no guard: check exits 132 (SIGILL) with no output; should be E-RESOURCE",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5120",
       "labels": [
@@ -28744,7 +28744,7 @@
         "sev:severe"
       ],
       "epic": "elaborator-kernel",
-      "body": "SW-1691 finding (29 Nov 2026). Repro: def grow: Nat → List Nat | Zero => [0] | Succ n => (grow n).map (x => x); theorem ∀ (a: Nat) (e: a = 0) (h: grow 200000 = [0]): grow 200000 = [a] := rewrite e then h. Exit 132, no output; fine at 100,000; byComputing on the same statement checks. Crash site (print markers): cx.quote_folded(goal) at the top of hypothesis_as_written. A silent crash is severe (D3800). Also: lldb can't launch processes as agent, so no backtrace.",
+      "body": "SW-1691 finding (29 Nov 2026). Repro: def grow: Nat → List Nat | Zero => [0] | Succ n => (grow n).map (x => x); theorem ∀ (a: Nat) (e: a = 0) (h: grow 200000 = [0]): grow 200000 = [a] := rewrite e then h. Exit 132, no output; fine at 100,000; byComputing on the same statement checks. Crash site (print markers): cx.quote_folded(goal) at the top of hypothesis_as_written. A silent crash is severe (D3800). Also: lldb can't launch processes as agent, so no backtrace.\n\nLane (Opus, 29 Nov): reproduced (main binary: 200,000 exit 132, 100,000 checks). Cause: value::matches_at_once recursed once per call looked through (List.map of List.map ..., 384 B/level, unguarded; print markers showed the crash inside quote_folded_at_most's first visit). Fix: iterative, same forces in the same order (3377003fc). One function serves every folded read-back (check, editor goals, unify, rewrite repeatedly). Tests: core glue::calls_matched_through_nest_deeper_than_the_stack, accept/rewrite-deep-nested-calls.sw + hash snapshot, both failing before; all soundness examples pass. 200k and 400k now check.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
