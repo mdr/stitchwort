@@ -29185,7 +29185,7 @@
     {
       "id": 5144,
       "title": "Adjacent-only dedup used where every repeat should go: Args.problems reports a name used twice but not adjacently twice; roguelike tests 'different seeds make different levels', 'no two monsters share a cell' (Generate.sw), monster positions distinct (Turn.sw) and PlayThrough.sw are weakened the same way; move each to .unique (or uniqueDecEq) and add a test with the repeats apart",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5144",
       "labels": [
@@ -29195,7 +29195,7 @@
         "sev:minor"
       ],
       "epic": "std-library",
-      "body": "SW-5138 finding (29 Nov 2026), the same mistake as AoC 2018 day 2 (D3804). After SW-5138 they read .dedupAdjacent.",
+      "body": "SW-5138 finding (29 Nov 2026), the same mistake as AoC 2018 day 2 (D3804). After SW-5138 they read .dedupAdjacent.\n\nDone on lane/SW-5144: Args.problems .unique (test reproduced twice-reported before); Generate/Turn tests .unique; PlayThrough kept (run-length collapse of level labels, adjacent-only is intended). Prelude snapshot: only Std.Args.problems moved.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
