@@ -1,5 +1,5 @@
 {
-  "next": 5081,
+  "next": 5083,
   "tickets": [
     {
       "id": 47,
@@ -9309,15 +9309,18 @@
     {
       "id": 2544,
       "title": "Native default C: native feature on by default in crates/cli and stitchwort-bin; dev/features-check asserts the web build has no Cranelift",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2544",
       "labels": [],
       "epic": "effects-native",
-      "body": "D3448; plan step 3. 60 min.\n\nAudit note (22 Nov): crates/cli/Cargo.toml:36-37 still says native is off by default.\n\nStarted 29 Nov (Matt: 'let's work towards making native the default'). Expected: 25 min.",
+      "body": "D3448; plan step 3. 60 min.\n\nAudit note (22 Nov): crates/cli/Cargo.toml:36-37 still says native is off by default.\n\nStarted 29 Nov (Matt: 'let's work towards making native the default'). Expected: 25 min.\n\nLane: native is a default CLI feature; stitchwort-native-bin aliases stitchwort-bin; features-check asserts web has no cranelift and shipped bin has native. Stripped release binary 28.0 MB without native, 30.7 MB with (+2.7 MB). Left for SW-2546: the 'built without native code ... task build' error wording (main.rs 1945, 3308, 3862; build.rs:111). nix flake check not run (flake changed). Model result: Sonnet, worked, 9 min (est. 25 min).",
       "created": "2026-11-09",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "ee214d9dad1ffd843ad4055b3302f093ae14f8b6",
+        "67681460e977eb3c11b600e422ff57934d4d92c5"
+      ]
     },
     {
       "id": 2545,
@@ -24014,6 +24017,32 @@
       "body": "Found by SW-5070: 11 of 38 aoc sites refused cleanly and were hand-fixed (e.g. forward = x => match x with … became forward = match | …).",
       "created": "2026-11-28",
       "updated": "2026-11-28",
+      "commits": []
+    },
+    {
+      "id": 5081,
+      "title": "Native broad run (N5b) findings: test harness only, no runner disagreement. out-of-frames tests (build::a_program_out_of_frames_reports_as_run_does, run_reference::running_out_of_resources_is_reported_alike) assume one frame limit but D3450 gives native 16M; build::the_roguelike_plays_as_it_does_under_run checks for the machine but the switch adds --native",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "From the N5b broad run, 29 Nov 2026 on 7a2c5899a: STITCHWORT_TEST_RUN=native over binary(running), effect_differential and machine_native: 232 run, 227 passed. Log: scratchpad n5b.log. Expected: 25 min.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5082,
+      "title": "Lint warnings on stderr break two build tests: build::native_set_nat_runs_as_it_does_under_run (L-TO-SET in its fixture) and build::fmt_answers_for_a_folder_of_files_under_run_and_built (L-BOOL-COMPARE etc. from tools/fmt); fail on main without the native switch",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "Found by the N5b broad run, 29 Nov 2026; reproduced without STITCHWORT_TEST_RUN. A regression from the lint work (SW-5069/SW-5070 era). tools/fmt must not be edited (Matt).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
       "commits": []
     }
   ]
