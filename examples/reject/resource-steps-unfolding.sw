@@ -1,11 +1,17 @@
 -- expect-error: E-RESOURCE
--- A proof by computation on a large literal: `count 3000000` recurses three
--- million calls deep, past the checker's limit. The error names the
--- theorem and the definition it was unfolding.
+-- A proof by computation on a large literal: `isEven 3000000` recurses
+-- three million calls deep, each waiting for the one inside it to say
+-- `True` or `False` before `flip` can take it apart, past the checker's
+-- limit however it computes. The error names the theorem and the
+-- definition it was unfolding.
 import Std (Eq, Nat)
 
-def count: Nat → Nat
-  | Zero => Zero
-  | Succ n => Succ (count n)
+def flip: Bool → Bool
+  | True => False
+  | False => True
 
-theorem countBig: count 3000000 = 3000000 := byComputing
+def isEven: Nat → Bool
+  | Zero => True
+  | Succ n => flip (isEven n)
+
+theorem evenBig: isEven 3000000 = True := byComputing

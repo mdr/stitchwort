@@ -24877,7 +24877,7 @@
     {
       "id": 4896,
       "title": "[Opus] 'theorem t: count 2000000 = 2000000 := byComputing' (count (Succ n) = Succ (count n)) ends E-RESOURCE 'recursed too deeply' at 739 MB, while the false count 6000000 = 3000000 forces 3x the links without hitting depth; 1M is accepted. The success path recurses somewhere the failure path doesn't (SW-4887 finding). Find the recursion (likely conversion's success walk or readback) and move it onto the machine's loop or a heap stack, results and steps unchanged",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-4896",
       "labels": [
@@ -24887,7 +24887,7 @@
         "state:confirmed"
       ],
       "epic": "elaborator-kernel",
-      "body": "Triage (D3799, 2026-11-29): Rerun count 2000000 byComputing Size M. Evidence: SW-4881 (40d58c113) moved reads onto the machine stack after filing\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t4896.sw` Saw: E-RESOURCE 'it recursed more deeply than allowed' while unfolding count, 2.1s Expected: accepted, like 1000000 Note: Overmind, at 10e6df74a.",
+      "body": "Triage (D3799, 2026-11-29): Rerun count 2000000 byComputing Size M. Evidence: SW-4881 (40d58c113) moved reads onto the machine stack after filing\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `sw check t4896.sw` Saw: E-RESOURCE 'it recursed more deeply than allowed' while unfolding count, 2.1s Expected: accepted, like 1000000 Note: Overmind, at 10e6df74a.\n\nLane (Opus, 29 Nov): reproduced at ff93acead: 2M E-RESOURCE 3.5 s 771 MB; 1M accepted 1.0 s 386 MB; false 6M=3M E-REFL 10.5 s 2.7 GB. Cause: not a recursive walk. The elaborator accepts 2M: rfl_against_equation tries same_unglued as an aside (strict eval runs out of the 2,000,000-frame limit, taken as 'no'), then glued unification compares lazily and succeeds. The kernel's admit_group checks a Refl body against its type evaluated unglued only (SW-3930), with no glued fallback, so the strict eval of count 2000000 (one pending frame per Succ field) hits the frame limit and is the operation's E-RESOURCE. The false case is refused by the elaborator and never reaches the kernel. Fix is a kernel change (glued fallback in admit_group when the unglued eval runs out of frames), beyond the brief's iterative-walk scope: stopped for a decision. It would also flip examples/reject/resource-steps-unfolding.sw (count 3000000, expects E-RESOURCE). docs/core.md 'Kept types are glued' says unglued and glued accept the same; under limits they don't.\n\nFix (orchestrator's go-ahead, 29 Nov): admit_group tries the unglued evaluation of a Refl body's type through Budget::unless_out_of_frames (an attempt whose steps are charged back to the check); running out of frames falls back to the glued type, anything else is the check's error as before. 2M now accepted (2.7 s, 963 MB); 10M too (10.6 s, 4.3 GB). resource-steps-unfolding.sw now uses isEven/flip 3M (deep on both routes, still E-RESOURCE); proving-guide and check_early's SLOW use it too. docs/core.md corrected. New example accept/by-computing-deep-count.sw + its hash snapshot (no existing hash moved).",
       "created": "2026-11-26",
       "updated": "2026-11-29",
       "commits": []

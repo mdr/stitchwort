@@ -82,11 +82,12 @@ fn a_check_stopped_by_a_resource_limit_says_where_and_exits_three() {
     );
 }
 
-/// A check that takes long enough to signal: `count 3000000` runs past the
+/// A check that takes long enough to signal: `isEven 3000000` runs past the
 /// recursion limit, which takes seconds even in a debug build.
 const SLOW: &str = "import Std (Eq, Nat)\n\n\
-                    def count: Nat → Nat\n  | Zero => Zero\n  | Succ n => Succ (count n)\n\n\
-                    theorem countBig: count 3000000 = 3000000 := byComputing\n";
+                    def flip: Bool → Bool\n  | True => False\n  | False => True\n\n\
+                    def isEven: Nat → Bool\n  | Zero => True\n  | Succ n => flip (isEven n)\n\n\
+                    theorem evenBig: isEven 3000000 = True := byComputing\n";
 
 #[cfg(unix)]
 #[test]

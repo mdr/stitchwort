@@ -1908,6 +1908,56 @@ fn a_closed_statement_proved_by_a_general_lemma_is_never_computed() {
     );
 }
 
+/// `count (Succ k) = Succ (count k)`.
+fn define_count(p: &mut Prelude) -> stitchwort_core::DefId {
+    let nat = p.nat;
+    let (nat_ty, zero) = (p.nat_ty(), p.num(0));
+    let id = declare(&mut p.g, "count", arrow(nat_ty.clone(), nat_ty));
+    let body = lam(
+        "n",
+        case(
+            0,
+            nat,
+            vec![
+                (vec![], zero),
+                (
+                    vec!["k"],
+                    Term::ctor(nat, 1, vec![app(Term::Def(id), [v(0)])]),
+                ),
+            ],
+        ),
+    );
+    stitchwort_core::check::define_def(&mut p.g, id, &body).expect("count");
+    id
+}
+
+/// SW-4896: `Refl` against `count 3000 = 3000` with 1,000 frames allowed.
+/// Computed strictly, `count 3000` keeps a frame per `Succ` and runs out,
+/// so the kernel compares it glued, a `Succ` at a time, which needs none.
+/// The fallback accepts nothing more: the false `count 3000 = 2999` is
+/// still refused, and too few steps are still `E-RESOURCE`.
+#[test]
+fn a_refl_body_too_deep_to_compute_strictly_is_checked_glued() {
+    let mut p = Prelude::new();
+    stitchwort_core::native::register_nat(&mut p.g, p.nat).expect("Nat");
+    let count = define_count(&mut p);
+    let lit = |n: u32| Term::Nat(Rc::new(n.into()));
+    let mut by_refl = |name: &str, n: u32, m: u32, work: u64| {
+        let saved = p.g.machine.budget.start(Limits {
+            work,
+            frames: 1_000,
+            ..Limits::default()
+        });
+        let statement = eq(None, app(Term::Def(count), [lit(n)]), lit(m));
+        let verdict = define(&mut p.g, name, statement, Term::Refl).map(|_| ());
+        p.g.machine.budget.restore(saved);
+        verdict
+    };
+    assert_eq!(by_refl("deep", 3000, 3000, 1_000_000), Ok(()));
+    assert_eq!(by_refl("wrong", 3000, 2999, 1_000_000), Err("E-REFL"));
+    assert_eq!(by_refl("costly", 3000, 3000, 2_000), Err("E-RESOURCE"));
+}
+
 #[test]
 fn same_call_different_arguments_with_equal_results_are_still_equal() {
     let mut p = Prelude::new();
