@@ -1820,11 +1820,11 @@ pub struct Membership<'a> {
     pub inner: [*const Expr; 3],
 }
 
-pub fn strip_brackets(e: &Expr) -> &Expr {
-    match e {
-        Expr::Bracketed(inner, _) => strip_brackets(inner),
-        _ => e,
+pub fn strip_brackets(mut e: &Expr) -> &Expr {
+    while let Expr::Bracketed(inner, _) = e {
+        e = inner;
     }
+    e
 }
 
 /// The call `List.Mem x xs`, `c.contains x` or `contains c x`: its form,

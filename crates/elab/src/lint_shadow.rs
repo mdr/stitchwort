@@ -335,13 +335,14 @@ impl Elaborator {
 /// call starts from (`seen.insertNew x`, `f a b`, `(seen.insert x)`). An arm
 /// binding that name, as in `| Some seen`, replaces the variable by its
 /// successor on purpose and is not a shadow.
-fn head_variable(expr: &Expr) -> Option<&str> {
-    match expr {
-        Expr::Var(n) => Some(&n.text),
-        Expr::App(f, _) => head_variable(f),
-        Expr::Bracketed(e, _) => head_variable(e),
-        Expr::Field(e, ..) => head_variable(e),
-        _ => None,
+fn head_variable(mut expr: &Expr) -> Option<&str> {
+    loop {
+        expr = match expr {
+            Expr::Var(n) => return Some(&n.text),
+            Expr::App(f, _) => f,
+            Expr::Bracketed(e, _) | Expr::Field(e, ..) => e,
+            _ => return None,
+        };
     }
 }
 

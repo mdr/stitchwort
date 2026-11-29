@@ -5,8 +5,10 @@
 //! that looks inside a value must see the same as without gluing.
 
 use crate::common::*;
-use stitchwort_core::value::{Value, apply, conv, eval, force, quote, quote_folded};
-use stitchwort_core::{DefId, Kernel, Term};
+use stitchwort_core::value::{
+    Elim, Value, apply, conv, eval, force, quote, quote_folded, stuck_on_variable, unfold_once,
+};
+use stitchwort_core::{DefId, Icit, Kernel, Term};
 
 /// The prelude, with `double n = n + n` written as recursion (so it isn't
 /// a native), `isZero : Nat -> Bool`-like `isZero n = case n of Zero -> 1;
@@ -497,6 +499,56 @@ fn calls_matched_through_nest_deeper_than_the_stack() {
             let written = quote_folded(&g.ev(), 0, &on).unwrap();
             g.machine.glue.set(false);
             assert!(!mentions(&written, d.is_zero), "{written:?}");
+        })
+        .unwrap()
+        .join();
+    assert!(ran.is_ok());
+}
+
+/// SW-5127: the variable a call is stuck on is found through the calls it
+/// is stuck on, and those nest as deeply as the value: `isZero (isZero (…
+/// m))` 40,000 deep is stuck on `m`, on a 4 MB thread, where the recursive
+/// search this replaced ran into the machine's stack guard on the way down
+/// and answered `None`, so the error lost its note.
+#[test]
+fn stuck_on_a_variable_through_nest_deeper_than_the_stack() {
+    let ran = std::thread::Builder::new()
+        .stack_size(4 * 1024 * 1024)
+        .spawn(|| {
+            let d = defs();
+            let g = &d.p.g;
+            let mut term = v(0);
+            for _ in 0..40_000 {
+                term = app(Term::Def(d.is_zero), [term]);
+            }
+            let on = eval(&g.ev(), &[Value::var(0)], &term).unwrap();
+            assert_eq!(stuck_on_variable(&g.ev(), &on), Some(0));
+        })
+        .unwrap()
+        .join();
+    assert!(ran.is_ok());
+}
+
+/// SW-5127: a field of a field of … a glued call is unfolded one step as
+/// the call's step with each field taken in turn, the fields in a loop: on
+/// a 2 MB thread, 5,000 fields of `isZero m` give `isZero m`'s step with
+/// the 5,000 fields, where the recursion this replaced overflowed (and
+/// copied the spine at every level).
+#[test]
+fn a_call_with_fields_deeper_than_the_stack_unfolds_once() {
+    let ran = std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            let d = defs();
+            let g = &d.p.g;
+            let mut spine = vec![Elim::App(Value::var(0), Icit::Explicit)];
+            spine.extend((0..5_000).map(|_| Elim::Proj(d.p.nat, 0)));
+            let step = unfold_once(&g.ev(), d.is_zero, spine.into()).unwrap();
+            let Value::Neutral(_, spine) = &step else {
+                panic!("a stuck step: {step:?}");
+            };
+            let fields = spine.iter().filter(|e| matches!(e, Elim::Proj(..))).count();
+            assert_eq!(fields, 5_000);
         })
         .unwrap()
         .join();

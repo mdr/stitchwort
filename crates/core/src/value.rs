@@ -1376,17 +1376,36 @@ fn enter_run<'a>(
 /// Glued call `id spine` unfolded one step: its case tree run, the calls in
 /// what it returns kept as calls rather than forced.
 pub fn unfold_once(g: &Ev, id: DefId, spine: Spine) -> Result<Value> {
-    // A field of a call: that field of the call's step.
-    if let Some(&Elim::Proj(d, i)) = spine.last() {
-        let base = unfold_once(g, id, spine[..spine.len() - 1].iter().cloned().collect())?;
-        return match base {
-            call @ Value::Call(..) => Ok(project_call(d, i, call)),
-            other => Ok(project(d, i, force(g, other)?)),
-        };
-    }
+    // A field of a call: that field of the call's step, the fields taken one
+    // by one, innermost first. A chain of fields is as long as a type
+    // computed by recursion makes it (`(mk m n).fst.fst…`, SW-5127), too
+    // long for the native stack.
+    let call = spine
+        .iter()
+        .rposition(|e| !matches!(e, Elim::Proj(..)))
+        .map_or(0, |i| i + 1);
+    let fields: Vec<(DataId, usize)> = spine[call..]
+        .iter()
+        .map(|e| match e {
+            Elim::Proj(d, i) => (*d, *i),
+            _ => unreachable!("only projections end the spine"),
+        })
+        .collect();
+    let spine = if fields.is_empty() {
+        spine
+    } else {
+        spine[..call].iter().cloned().collect()
+    };
     let mut stack = Stack::default();
     let start = unfold_now(g, &mut stack, id, spine, false)?;
-    run_on(g, start, stack)
+    let mut value = run_on(g, start, stack)?;
+    for (d, i) in fields {
+        value = match value {
+            call @ Value::Call(..) => project_call(d, i, call),
+            other => project(d, i, force(g, other)?),
+        };
+    }
+    Ok(value)
 }
 
 /// Whether glued call spine `spine` is a field of a call ([`project_call`]):
@@ -5468,6 +5487,8 @@ fn visit(
         Value::Ctor(d, 1, args)
             if mode.unfolds() && Some(d) == g.env.builtins().nat && has_call_base(g, &args) =>
         {
+            // Depth: one. `succ_unglued` forces every call under the `Succ`s,
+            // so what it gives has no call base and doesn't come back here.
             visit(
                 g,
                 level,
@@ -6629,37 +6650,41 @@ pub fn opens_by_tree(g: &Ev, value: &Value) -> bool {
 /// one (`if beats m m then …` is stuck on `m`). `None` for anything else (a
 /// value that computes, a call stuck on an opaque one, a bare variable). Error path only; it runs in the machine's budget.
 pub fn stuck_on_variable(g: &Ev, value: &Value) -> Option<usize> {
-    let value = force(g, value.clone()).ok()?;
-    let Value::Neutral(Head::Def(id), spine) = &value else {
-        return None;
-    };
-    let def = g.def(*id);
-    let body = body_seen(g, *id)?;
-    if spine.len() != def.arity
-        || def.arity == 0
-        || folds(g, *id)
-        || def.lift_leaf
-        || g.env.builtins().native(*id).is_some()
-        || g.env.builtins().float_bound(*id)
-    {
-        return None;
-    }
-    let mut args = Vec::with_capacity(spine.len());
-    for elim in spine.iter() {
-        match elim {
-            Elim::App(v, _) => args.push(v.clone()),
-            Elim::J { .. } | Elim::Proj(..) => return None,
+    // Calls stuck on calls nest as deeply as the value (`same (same (… m))`
+    // 200,000 deep, SW-5127), so the chain is followed in a loop rather than
+    // on the native stack.
+    let mut value = value.clone();
+    loop {
+        let forced = force(g, value).ok()?;
+        let Value::Neutral(Head::Def(id), spine) = &forced else {
+            return None;
+        };
+        let def = g.def(*id);
+        let body = body_seen(g, *id)?;
+        if spine.len() != def.arity
+            || def.arity == 0
+            || folds(g, *id)
+            || def.lift_leaf
+            || g.env.builtins().native(*id).is_some()
+            || g.env.builtins().float_bound(*id)
+        {
+            return None;
         }
-    }
-    let tree = Term::peel_lams_rc(body, def.arity);
-    match walk_tree(g, tree, args, eta_held(g, *id)).ok()? {
-        TreeEnd::Stuck(_, _, Value::Neutral(Head::Var(level, _, _), _)) => Some(level),
-        // An `if` or a `match` on a call (`if beats m m then …`) waits for
-        // whatever that call waits for.
-        TreeEnd::Stuck(_, _, scrutinee @ Value::Neutral(Head::Def(_), _)) => {
-            stuck_on_variable(g, &scrutinee)
+        let mut args = Vec::with_capacity(spine.len());
+        for elim in spine.iter() {
+            match elim {
+                Elim::App(v, _) => args.push(v.clone()),
+                Elim::J { .. } | Elim::Proj(..) => return None,
+            }
         }
-        _ => None,
+        let tree = Term::peel_lams_rc(body, def.arity);
+        value = match walk_tree(g, tree, args, eta_held(g, *id)).ok()? {
+            TreeEnd::Stuck(_, _, Value::Neutral(Head::Var(level, _, _), _)) => return Some(level),
+            // An `if` or a `match` on a call (`if beats m m then …`) waits
+            // for whatever that call waits for.
+            TreeEnd::Stuck(_, _, scrutinee @ Value::Neutral(Head::Def(_), _)) => scrutinee,
+            _ => return None,
+        };
     }
 }
 
