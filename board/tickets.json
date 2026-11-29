@@ -589,11 +589,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\n31 Oct 2026: rt aoc_agrees and every_aoc_main_lowers are now full tier only (7e7f986e). The daily tier still lowers and runs every AoC main on the real input (cli aoc_answers, `stitchwort run` uses the machine). D2076 (Matt, 31 Oct): do nothing on this for now.\n\n\nAudit note (22 Nov): D2076 (Matt, 31 Oct 2026): do nothing for now. Kept.\n",
+      "body": "\n\n31 Oct 2026: rt aoc_agrees and every_aoc_main_lowers are now full tier only (7e7f986e). The daily tier still lowers and runs every AoC main on the real input (cli aoc_answers, `stitchwort run` uses the machine). D2076 (Matt, 31 Oct): do nothing on this for now.\n\n\nAudit note (22 Nov): D2076 (Matt, 31 Oct 2026): do nothing for now. Kept.\n\nTriage (D3799, 2026-11-29): Decision stands (do nothing for now); revisit only if the all tier's AoC lowering time hurts. Size M. Evidence: D2076 (Matt, 31 Oct): do nothing for now; rt aoc_agrees/every_aoc_main_lowers still all-tier only (docs/testing.md:93)",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1138,12 +1142,15 @@
       "where": "",
       "labels": [
         "tooling",
-        "decision"
+        "decision",
+        "kind:cleanup",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: Taskfile.yml:448 says kache is for lane checkouts only (D2200); main builds with plain cargo.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: Taskfile.yml:448 says kache is for lane checkouts only (D2200); main builds with plain cargo.\n\nTriage (D3799, 2026-11-29): Needs Matt: let main build through kache after a trial, given the stale-artifact bug (SW-2936). Size S. Evidence: Taskfile.yml/CLAUDE.md: main checkout still plain cargo (D2200)",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1185,12 +1192,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "test"
+        "test",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-1122: cargo miri test -p stitchwort-rt --lib native_abi::tests (and hole_tests), nightly from the flake's rust-overlay (scratchpad miri.nix has the expression); ~40 s once built; keep out of the merge tier. Pending Matt (D2253).\n\nD2253 (Matt, 3 Nov): yes; backlog. Out of the merge tier (by hand, or the daily tier).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no test:miri task in Taskfile.yml; D2253 said yes, backlog.\n",
+      "body": "From SW-1122: cargo miri test -p stitchwort-rt --lib native_abi::tests (and hole_tests), nightly from the flake's rust-overlay (scratchpad miri.nix has the expression); ~40 s once built; keep out of the merge tier. Pending Matt (D2253).\n\nD2253 (Matt, 3 Nov): yes; backlog. Out of the merge tier (by hand, or the daily tier).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no test:miri task in Taskfile.yml; D2253 said yes, backlog.\n\nTriage (D3799, 2026-11-29): Miri on native ABI tests still not set up. Size M. Evidence: no miri in Taskfile.yml or flake.nix",
       "created": "2026-11-03",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1200,12 +1209,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "build"
+        "build",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "D2254 (Matt, 3 Nov): not now. A runtime-only change (rt, js, host) currently invalidates every check-cache entry along with test results. Revisit if cache misses after merges hurt (on 3 Nov the AoC cache held entries for 11 compiler builds, 574 MB).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: D2254 said not now. SW-4409/SW-4410 (20 Nov) now reuse check-cache entries across builds when the kernel side is unchanged, which lowers the pain this was filed for.\n",
+      "body": "D2254 (Matt, 3 Nov): not now. A runtime-only change (rt, js, host) currently invalidates every check-cache entry along with test results. Revisit if cache misses after merges hurt (on 3 Nov the AoC cache held entries for 11 compiler builds, 574 MB).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: D2254 said not now. SW-4409/SW-4410 (20 Nov) now reuse check-cache entries across builds when the kernel side is unchanged, which lowers the pain this was filed for.\n\nTriage (D3799, 2026-11-29): Check-cache entries are now reused across builds (SW-4410), so the pain is lower; keep low. Size M. Evidence: crates/driver/build.rs: evaluation_fingerprint (SW-1329) narrows the test cache key only; D2254 not now",
       "created": "2026-11-03",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1285,12 +1296,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "test"
+        "test",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Full tier 4 Nov 2026 (SW-1175): memguard's peak 10.95 GB, of which this one test 9.6 GB (249 s). Find out whether it's the test's design (many checks kept alive), the allocator keeping freed blocks, or a leak in rewind; it leaves only ~6 GB headroom under the 16 GB cap.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/projects/rewind.rs:431 a_check_cancelled_part_way_rewinds exists and runs in the all tier; only a docs commit (81b2ba19a) mentions the 9.6 GB peak.\n",
+      "body": "Full tier 4 Nov 2026 (SW-1175): memguard's peak 10.95 GB, of which this one test 9.6 GB (249 s). Find out whether it's the test's design (many checks kept alive), the allocator keeping freed blocks, or a leak in rewind; it leaves only ~6 GB headroom under the 16 GB cap.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/projects/rewind.rs:431 a_check_cancelled_part_way_rewinds exists and runs in the all tier; only a docs commit (81b2ba19a) mentions the 9.6 GB peak.\n\nTriage (D3799, 2026-11-29): Suspected leak or held checks in rewind; no measurement yet to say which. Size S. Evidence: crates/driver/tests/projects/rewind.rs:431 exists; only docs mention the 9.6 GB peak (81b2ba19a)",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1626,12 +1641,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Found by SW-1224, 4 Nov 2026.\n\nFrom SW-1094 (merged, backlog review 4 Nov 2026): `a_newer_edit_cancels_the_check_running` once took 298 s and 8.4 GB under load (31 Oct, SW-921, D2214); after SW-1104 it measured 107 s / 1.8 GB on a quiet machine (342 s was contention). SW-1104's lane already narrowed the lsp group, so the 267-347 s figures above are probably from before it: re-measure first. If it still holds GBs or minutes, find whether that is inherent or held longer than needed.\n11 Nov 2026 18:05: a_newer_edit_cancels_the_check_running failed ('the stale check should have been cancelled') after 241 s at load ~58 during the SW-1920 verifier; passed alone in 6.5 s at 18:12.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: the three tests exist (crates/cli/tests/server/lsp.rs:540, :975, :1331); SW-1224 fixed a race in a_newer_edit_cancels_the_check_running (df424a7fa), not the slowness under load.\n",
+      "body": "Found by SW-1224, 4 Nov 2026.\n\nFrom SW-1094 (merged, backlog review 4 Nov 2026): `a_newer_edit_cancels_the_check_running` once took 298 s and 8.4 GB under load (31 Oct, SW-921, D2214); after SW-1104 it measured 107 s / 1.8 GB on a quiet machine (342 s was contention). SW-1104's lane already narrowed the lsp group, so the 267-347 s figures above are probably from before it: re-measure first. If it still holds GBs or minutes, find whether that is inherent or held longer than needed.\n11 Nov 2026 18:05: a_newer_edit_cancels_the_check_running failed ('the stale check should have been cancelled') after 241 s at load ~58 during the SW-1920 verifier; passed alone in 6.5 s at 18:12.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: the three tests exist (crates/cli/tests/server/lsp.rs:540, :975, :1331); SW-1224 fixed a race in a_newer_edit_cancels_the_check_running (df424a7fa), not the slowness under load.\n\nTriage (D3799, 2026-11-29): Re-measure on an idle machine first; figures may predate SW-1104. Size M. Evidence: crates/cli/tests/server/lsp.rs:540,:975,:1331 still exist; SW-1224 fixed a race not the load slowness",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1988,12 +2005,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tooling"
+        "tooling",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "D2384 (Matt, 5 Nov): re-record, and put the investigation on the backlog. A re-record on main was stopped at 25 min (Matt: not now); it ran while lanes were building, and the bench checks every example and runs its tests. Run it on a quiet machine. Rises listed in the SW-1227 daily log: scratchpad sw1227-daily/daily.log.\n\nFrom SW-76 (closed as duplicate): compare native, JS and interpreter too.\n\nAudit note (22 Nov): 22 Nov 2026: check-number-table/wide steps were re-pinned in SW-2166, and SW-1792 re-recorded times (under load, SW-1806 folded in); what remains is a quiet-machine re-record and finding the merges behind the rises.\n",
+      "body": "D2384 (Matt, 5 Nov): re-record, and put the investigation on the backlog. A re-record on main was stopped at 25 min (Matt: not now); it ran while lanes were building, and the bench checks every example and runs its tests. Run it on a quiet machine. Rises listed in the SW-1227 daily log: scratchpad sw1227-daily/daily.log.\n\nFrom SW-76 (closed as duplicate): compare native, JS and interpreter too.\n\nAudit note (22 Nov): 22 Nov 2026: check-number-table/wide steps were re-pinned in SW-2166, and SW-1792 re-recorded times (under load, SW-1806 folded in); what remains is a quiet-machine re-record and finding the merges behind the rises.\n\nTriage (D3799, 2026-11-29): Part done: left is a quiet-machine re-record and finding the merges behind the 10-27% rises. Size M. Evidence: SW-2166 re-pinned check-number steps; SW-1792 re-recorded times under load",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2153,12 +2172,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "D2424 (Matt, 5 Nov 2026): 2-4 minutes is okay for now; backlog it to explore optimising the merge tier. Times from the batch verifiers' 2-test-merge.log files: 223, 202, 192, 183, 152, 190, 130, 151, 217, 143, 185, 165 s (tests only; build and test:features excluded).\n\nAlso (5 Nov afternoon): the verifier's first step, task test:inventory, takes 4 min under load (batches 25, 27, 28; 33 s when quieter) — the largest part of a post-merge check after the merge tier. Look at why (does it build or list every profile?) and whether the selector can use the last inventory when it's recent.\n\nAudit note (22 Nov): 22 Nov 2026 audit: test:merge was renamed test:quick (SW-3080, 367fb7a52); the verifier is now about 90 s of named tests (D3545), so the 90 s budget no longer measures one command; the inventory-time question (dev/test-inventory) may still hold.\n",
+      "body": "D2424 (Matt, 5 Nov 2026): 2-4 minutes is okay for now; backlog it to explore optimising the merge tier. Times from the batch verifiers' 2-test-merge.log files: 223, 202, 192, 183, 152, 190, 130, 151, 217, 143, 185, 165 s (tests only; build and test:features excluded).\n\nAlso (5 Nov afternoon): the verifier's first step, task test:inventory, takes 4 min under load (batches 25, 27, 28; 33 s when quieter) — the largest part of a post-merge check after the merge tier. Look at why (does it build or list every profile?) and whether the selector can use the last inventory when it's recent.\n\nAudit note (22 Nov): 22 Nov 2026 audit: test:merge was renamed test:quick (SW-3080, 367fb7a52); the verifier is now about 90 s of named tests (D3545), so the 90 s budget no longer measures one command; the inventory-time question (dev/test-inventory) may still hold.\n\nTriage (D3799, 2026-11-29): Time quick tier idle and trim; may be superseded by test:affected selection (unsure how much). Size M. Evidence: SW-1386 note ed9d085fe on inventory time; budget since reshaped by test:affected and the verifier",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2703,12 +2724,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tools"
+        "tools",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Filed overnight 6 Nov 2026 from SW-1502 (day 14) or SW-1494.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: the Test command (crates/cli/src/main.rs:483) has no per-test time limit; SW-1960 added a 5-10 minute kill for the nextest tiers only.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1502 (day 14) or SW-1494.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: the Test command (crates/cli/src/main.rs:483) has no per-test time limit; SW-1960 added a 5-10 minute kill for the nextest tiers only.\n\nTriage (D3799, 2026-11-29): A hang in a test still isn't a failure. Size M. Evidence: grep of crates/cli/src/main.rs: no per-test time limit in stitchwort test",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2750,12 +2773,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Found in batch 75, 6 Nov 2026: search_at_on_real_2021_goals failed on the stale entry; orchestrator removed it. Small.\n\nAudit note (22 Nov): 22 Nov 2026: commit 561a4f8df only dropped the stale entry; the new real goal is still to find.\n",
+      "body": "Found in batch 75, 6 Nov 2026: search_at_on_real_2021_goals failed on the stale entry; orchestrator removed it. Small.\n\nAudit note (22 Nov): 22 Nov 2026: commit 561a4f8df only dropped the stale entry; the new real goal is still to find.\n\nTriage (D3799, 2026-11-29): Part done: left is a new real goal with an inaccessible name. Size S. Evidence: 561a4f8df dropped the stale entry only",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2800,12 +2825,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tools"
+        "tools",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Filed overnight 6 Nov 2026 from SW-1519 (2020 day 15).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stitchwort test has no slow marker or skip-slow flag.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1519 (2020 day 15).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: stitchwort test has no slow marker or skip-slow flag.\n\nTriage (D3799, 2026-11-29): Mark a slow test so the default run skips it. Size S. Evidence: no slow-mark in stitchwort test (main.rs)",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2883,12 +2910,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-1513, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: guide checks are only reachable through the whole guide:: suite; SW-3781 and SW-4508 are related follow-ups.\n",
+      "body": "From SW-1513, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: guide checks are only reachable through the whole guide:: suite; SW-3781 and SW-4508 are related follow-ups.\n\nTriage (D3799, 2026-11-29): Guide test still minutes; share one session or cache. Size M. Evidence: crates/cli/tests/tools/guide.rs; related SW-3781, SW-4508",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3058,12 +3087,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From SW-1582, 6 Nov 2026.\n\nClosed by SW-1991 when it lands (D2791).\n\nAudit note (22 Nov): 22 Nov 2026: SW-1991 (pins for the runtimes) is still open, so this stays.\n",
+      "body": "From SW-1582, 6 Nov 2026.\n\nClosed by SW-1991 when it lands (D2791).\n\nAudit note (22 Nov): 22 Nov 2026: SW-1991 (pins for the runtimes) is still open, so this stays.\n\nTriage (D3799, 2026-11-29): Blocked on SW-1991 (backend trust pins for the runtimes), which closes it per D2791. Size M. Evidence: SW-1991 still backlog",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3594,12 +3626,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tooling"
+        "tooling",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "From SW-1640, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026 (unsure): Could not reproduce \"wrong conjunct\": `test \"x\" := (3 + 4 == 8) ∧ (3 + 4 == 7)` reports left 7, right 8, in `3 + 4 == 8` (correct), and a three-way ∧ with the middle false reports `2 + 2 == 5` (correct). The original SW-1640 shape (equal sides) may be more specific; ask for it or close.\n",
+      "body": "From SW-1640, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it; not re-tested today.\n\nBacklog grooming 27 Nov 2026 (unsure): Could not reproduce \"wrong conjunct\": `test \"x\" := (3 + 4 == 8) ∧ (3 + 4 == 7)` reports left 7, right 8, in `3 + 4 == 8` (correct), and a three-way ∧ with the middle false reports `2 + 2 == 5` (correct). The original SW-1640 shape (equal sides) may be more specific; ask for it or close.\n\nTriage (D3799, 2026-11-29): Need SW-1640's equal-sides shape to reproduce. Size S. Evidence: grooming 27 Nov could not reproduce wrong conjunct for 3+4==8 / 3-way forms",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3855,12 +3891,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-1701, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/cli/tests/extraction/extract.rs:242 generated_code_is_stable exists; no commit changed how it reports stale snapshots.\n",
+      "body": "From SW-1701, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/cli/tests/extraction/extract.rs:242 generated_code_is_stable exists; no commit changed how it reports stale snapshots.\n\nTriage (D3799, 2026-11-29): Report every stale snapshot, not the first. Size S. Evidence: no change found to generated_code_is_stable's first-stale stop",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3889,12 +3927,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-1702, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/proofs/conv_shortcut.rs:10 still says shortcuts only answer \"equal\"; SW-3660 (5d34e654d) touched the file but not that comment. Absorbs SW-2289 and SW-2854.\n",
+      "body": "From SW-1702, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/proofs/conv_shortcut.rs:10 still says shortcuts only answer \"equal\"; SW-3660 (5d34e654d) touched the file but not that comment. Absorbs SW-2289 and SW-2854.\n\nTriage (D3799, 2026-11-29): Absorbs SW-2289 and SW-2854; memory of the as-written examples and the stale comment remain. Size S. Evidence: crates/driver/tests/proofs/conv_shortcut.rs:10 comment still stale (audit 22 Nov)",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3904,12 +3944,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-1707, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/rt/tests/it/lower.rs:102 only skips errors starting with \"unsupported\".\n",
+      "body": "From SW-1707, 6 Nov 2026.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/rt/tests/it/lower.rs:102 only skips errors starting with \"unsupported\".\n\nTriage (D3799, 2026-11-29): Make a missing native \"unsupported\" or lint it. Size S. Evidence: rt harness unchanged since filing",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3981,12 +4023,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From the SW-1716 profile, fix 12. See docs/reviews/SW-1716-dev-loop-profile.md §6.\n\n7 Nov: not run overnight (the quiet window went to SW-1742). Needs a quiet machine; pair with SW-1802.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: kache is still used for lanes (SW-2936, 3c422b354 fixed stale stores); no quiet-machine measurement is recorded.\n\nBacklog grooming 27 Nov 2026 (unsure): Kache measurement on a quiet machine; kache is still used for lanes and the Taskfile still carries the 1.0.0 workarounds (Taskfile.yml:40-41). Valid but pair with SW-2947. The registry's nixpkgs has kache 2.0.1 but I could not evaluate the project's pinned version (the eval was interrupted), so SW-2947 may be a one-line flake bump.\n",
+      "body": "From the SW-1716 profile, fix 12. See docs/reviews/SW-1716-dev-loop-profile.md §6.\n\n7 Nov: not run overnight (the quiet window went to SW-1742). Needs a quiet machine; pair with SW-1802.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: kache is still used for lanes (SW-2936, 3c422b354 fixed stale stores); no quiet-machine measurement is recorded.\n\nBacklog grooming 27 Nov 2026 (unsure): Kache measurement on a quiet machine; kache is still used for lanes and the Taskfile still carries the 1.0.0 workarounds (Taskfile.yml:40-41). Valid but pair with SW-2947. The registry's nixpkgs has kache 2.0.1 but I could not evaluate the project's pinned version (the eval was interrupted), so SW-2947 may be a one-line flake bump.\n\nTriage (D3799, 2026-11-29): Pair with SW-2947. Size S. Evidence: no quiet-machine measurement recorded; kache still used for lanes",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4088,12 +4132,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "test"
+        "test",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Waiting on Matt's D2556. Run nothing else alongside.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits on D2556 and a quiet machine; the daily tier is now the broad tier, so compare against the last broad run.\n\nBacklog grooming 27 Nov 2026 (unsure): Waits on D2556 and a quiet machine, comparing with \"the last broad run before 6 Nov\"; three weeks and the whole cache/parallel work later that baseline means nothing. Probably close-obsolete; I could not find the D2556 answer.\n",
+      "body": "Waiting on Matt's D2556. Run nothing else alongside.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: waits on D2556 and a quiet machine; the daily tier is now the broad tier, so compare against the last broad run.\n\nBacklog grooming 27 Nov 2026 (unsure): Waits on D2556 and a quiet machine, comparing with \"the last broad run before 6 Nov\"; three weeks and the whole cache/parallel work later that baseline means nothing. Probably close-obsolete; I could not find the D2556 answer.\n\nTriage (D3799, 2026-11-29): Needs a quiet machine; value falls as tiers change. Size S. Evidence: D2556 savings measure never run",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4103,12 +4149,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "Orchestrator's own edit once Matt answers D2574/D2576. Proposed stop-mine text is in the 7 Nov overnight plan (dev/overnight-2026-11-06.md).\n\nAudit note (22 Nov): 22 Nov 2026: dev/stop-mine exists (SW-1774) and docs/workflow.md:492 describes it; CLAUDE.md's lane rules still do not mention it, nor rm on a variable path. test:areas is gone (Taskfile has test:affected). SW-3786 is folded into this one.\n\nBacklog grooming 27 Nov 2026: Half done: CLAUDE.md now has the orchestrator rule (\"never signals processes by binary name or path ... select by process tree\", pointing to docs/workflow.md \"Stopping a lane's own test runs\", which documents `dev/stop-mine`, workflow.md:562). Remaining: a lane-side line in CLAUDE.md \"Lane agents\" (and .claude/agents/*.md, where grep finds no `stop-mine` or `pkill`) saying use `dev/stop-mine`, never pkill/killall, plus the rm-on-a-variable-path line (D2574). SW-3786 is done (stop-mine).\n",
+      "body": "Orchestrator's own edit once Matt answers D2574/D2576. Proposed stop-mine text is in the 7 Nov overnight plan (dev/overnight-2026-11-06.md).\n\nAudit note (22 Nov): 22 Nov 2026: dev/stop-mine exists (SW-1774) and docs/workflow.md:492 describes it; CLAUDE.md's lane rules still do not mention it, nor rm on a variable path. test:areas is gone (Taskfile has test:affected). SW-3786 is folded into this one.\n\nBacklog grooming 27 Nov 2026: Half done: CLAUDE.md now has the orchestrator rule (\"never signals processes by binary name or path ... select by process tree\", pointing to docs/workflow.md \"Stopping a lane's own test runs\", which documents `dev/stop-mine`, workflow.md:562). Remaining: a lane-side line in CLAUDE.md \"Lane agents\" (and .claude/agents/*.md, where grep finds no `stop-mine` or `pkill`) saying use `dev/stop-mine`, never pkill/killall, plus the rm-on-a-variable-path line (D2574). SW-3786 is done (stop-mine).\n\nTriage (D3799, 2026-11-29): Add the lane rule; D2574/D2576 answers probably given by now (unsure). Size S. Evidence: dev/stop-mine exists and docs/workflow.md:564 describes it; CLAUDE.md lane rules do not say use it",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5230,12 +5278,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n",
+      "body": "From docs/reviews/code-review-elab-checking.md (tickets to file, 3; F3). D2651 [rec: yes]. 30-45 min.\n\nFrom docs/reviews/code-review-tests.md (T13): correction: the daily tier runs builtins:: in the debug profile, so queue.rs's checks run once a day, but only on std. Fix still worth doing.\n\nAudit note (22 Nov): Audit 22 Nov: still open: no invariants feature in crates/elab/Cargo.toml.\n\nTriage (D3799, 2026-11-29): queue.rs debug_asserts never run in release tiers. Size M. Evidence: no invariants feature in crates/elab/Cargo.toml",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5381,12 +5431,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "driver"
+        "driver",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-driver.md (lane C). L2. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/reviews/code-review-driver.md (lane C). L2. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Std cache full marker survives std-only edit. Size S. Evidence: no change found",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5852,27 +5904,30 @@
       "agent": "",
       "where": "",
       "labels": [
-        "test-infra"
+        "test-infra",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 2. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; value::eta_fields is still at crates/core/src/value.rs:2448.\n",
+      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 2. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; value::eta_fields is still at crates/core/src/value.rs:2448.\n\nTriage (D3799, 2026-11-29): Use growth check. Size S. Evidence: crates/driver/tests/proofs/eta_fields.rs still wall-clock",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
       "id": 1961,
       "title": "[Sonnet] check --steps: evaluation steps per namespace from check, after confirming they're deterministic (no time-limited search inside check)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "test-infra"
+        "test-infra",
+        "resolution:done-elsewhere"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 4. 60-90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no check --steps flag in crates/cli/src/main.rs.\n",
+      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 4. 60-90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no check --steps flag in crates/cli/src/main.rs.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (e7ac83337): Per-namespace/declaration steps from check exist and are used as a pinned baseline. Evidence: check --timings[=all] prints per-declaration steps; crates/cli/tests/tools/step_counts.rs relies on its determinism (86a57c5d3)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5882,12 +5937,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "test-infra"
+        "test-infra",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 5. D2762, after gate:corpus has run on a few lanes. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no per-day step baseline file exists.\n",
+      "body": "From docs/proposals/kernel-merge-gate.md. Ticket 5. D2762, after gate:corpus has run on a few lanes. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no per-day step baseline file exists.\n\nTriage (D3799, 2026-11-29): Part done: left is a per-day baseline file across AoC days. Size S. Evidence: only one theorem pinned: crates/cli/tests/tools/step_counts.rs (runsNotes, ceiling 2.9M)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5912,12 +5969,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "robustness"
+        "robustness",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 1. Absorbs SW-1875's deep generators. D2754 tier [rec: subset in merge tier under 5 s, full daily]. 75 min.\n\nFrom docs/reviews/code-review-tests.md: one test per shape and consumer (nextest isolates each pair, the selector sees them), not child processes in one test; include a \"\"\"/${…} shape (SW-1916).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no deep-input corpus test; docs/proposals/deep-input.md stage 1 is unbuilt.\n",
+      "body": "From docs/proposals/deep-input.md. Stage 1. Absorbs SW-1875's deep generators. D2754 tier [rec: subset in merge tier under 5 s, full daily]. 75 min.\n\nFrom docs/reviews/code-review-tests.md: one test per shape and consumer (nextest isolates each pair, the selector sees them), not child processes in one test; include a \"\"\"/${…} shape (SW-1916).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no deep-input corpus test; docs/proposals/deep-input.md stage 1 is unbuilt.\n\nTriage (D3799, 2026-11-29): Table of deep shapes through every consumer. Size L. Evidence: no deep-input corpus test in crates/*/tests (grep)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5947,12 +6006,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "robustness"
+        "robustness",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 6; with SW-1895. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/proposals/deep-input.md. Stage 6; with SW-1895. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Stack overflow on deep input in runtime compile; needs a concrete deep program. Size M. Evidence: ticket from deep-input note; no commit found",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5962,12 +6025,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "robustness"
+        "robustness",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 7. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/proposals/deep-input.md. Stage 7. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Formatter deep input crash; needs a concrete input. Size M. Evidence: SW-1876/1877 stack parts; no commit found",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5977,12 +6044,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "robustness"
+        "robustness",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/deep-input.md. Stage 8. With SW-1955's policy. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/proposals/deep-input.md. Stage 8. With SW-1955's policy. 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Silent abort on LSP thread stack overflow; needs a concrete input. Size S. Evidence: cli review F11; no commit found",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6294,12 +6365,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "cache"
+        "cache",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/proposals/check-cache-trust.md (ticket 4). D2802 [rec: yes]. 75 min. Also fix check-cache.md's stale 'the gates still run the kernel' (untrue since SW-1751).\n\nD2800-D2802, D2680: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: check has no --verify-cache (crates/cli/src/main.rs:509 is the test command's); SW-2954 (24b542447) made the test-side one fail when it compares nothing; SW-4407 was closed as a duplicate of this.\n",
+      "body": "From docs/proposals/check-cache-trust.md (ticket 4). D2802 [rec: yes]. 75 min. Also fix check-cache.md's stale 'the gates still run the kernel' (untrue since SW-1751).\n\nD2800-D2802, D2680: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: check has no --verify-cache (crates/cli/src/main.rs:509 is the test command's); SW-2954 (24b542447) made the test-side one fail when it compares nothing; SW-4407 was closed as a duplicate of this.\n\nTriage (D3799, 2026-11-29): Check aoc/rogue from source and compare caches. Size M. Evidence: --verify-cache is test-only (SW-5085 follow-up, 5deed0986)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6926,12 +6999,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 3). After D2910. Needs Matt's OK to run the changed daily tests by name (D2913). 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; daily is now the broad tier.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 3). After D2910. Needs Matt's OK to run the changed daily tests by name (D2913). 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; daily is now the broad tier.\n\nTriage (D3799, 2026-11-29): Broad tier overlaps; re-measure first. Size M. Evidence: tiers reshaped since; unverified",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6941,12 +7016,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 4). D2913. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; search_at_aoc and search_at_bench still exist.\n\nTriage (D3799, 2026-11-29): Deterministic search tests via a candidate budget. Size M. Evidence: search_at_aoc timer-based",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6956,12 +7033,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 5). 40 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 5). 40 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Fixed stripes and failure naming. Size M. Evidence: par_map_with_at_most unchanged (grep)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6971,12 +7050,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 6). After SW-1915 and D2912. Supersedes SW-1963. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 6). After SW-1915 and D2912. Supersedes SW-1963. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): AoC answers tests with shared library cache. Size M. Evidence: unverified",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6986,12 +7067,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 7). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 7). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Test the timed search once. Size S. Evidence: .cargo/config.toml turns timer off for tests",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7001,12 +7084,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 8). Pairs with SW-1959. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 8). Pairs with SW-1959. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Growth tests instead. Size M. Evidence: no_effect.rs uses wall-clock bounds",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7016,12 +7101,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 9). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/projects/rewind.rs:616 repeated_edits_of_an_early_namespace_rewind_exactly exists.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 9). 30 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: crates/driver/tests/projects/rewind.rs:616 repeated_edits_of_an_early_namespace_rewind_exactly exists.\n\nTriage (D3799, 2026-11-29): Measure first. Size S. Evidence: rewind repeated_edits measure",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7031,12 +7118,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/code-review-tests.md (§9 lane 10). 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n",
+      "body": "From docs/reviews/code-review-tests.md (§9 lane 10). 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it.\n\nTriage (D3799, 2026-11-29): Measure share of accept/extract. Size S. Evidence: unverified",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7828,12 +7917,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "bench"
+        "bench",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/cold-std-check.md. Replaces SW-2120. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/proposals/cold-std-check.md. Replaces SW-2120. 60 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Stage 1 measure; use startupWorkers on. Size S. Evidence: docs/proposals/cold-std-check.md; SW-4760 changed cold editor cost",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7843,12 +7934,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "lsp"
+        "lsp",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/cold-std-check.md; can start beside SW-2160. lsp features search/completion and memory tests, cold and warm, against SW-2144's 30 s. 40 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nBacklog grooming 27 Nov 2026: Note SW-4760 (23832f559) changes the cold-editor cost this stage tries to halve; re-measure with startupWorkers on before building (stage 1, SW-2160, is the place).\n",
+      "body": "From docs/proposals/cold-std-check.md; can start beside SW-2160. lsp features search/completion and memory tests, cold and warm, against SW-2144's 30 s. 40 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nBacklog grooming 27 Nov 2026: Note SW-4760 (23832f559) changes the cold-editor cost this stage tries to halve; re-measure with startupWorkers on before building (stage 1, SW-2160, is the place).\n\nTriage (D3799, 2026-11-29): Re-measure before building. Size M. Evidence: SW-2160 first; SW-4760 (23832f559) changes baseline",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7858,12 +7951,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From docs/proposals/cold-std-check.md, after SW-2160. Opus if the cause is in the elaborator. hash_stability prelude, snap:hashes, pinned_hashes, std_library. May replace SW-985. 60-90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/proposals/cold-std-check.md, after SW-2160. Opus if the cause is in the elaborator. hash_stability prelude, snap:hashes, pinned_hashes, std_library. May replace SW-985. 60-90 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Waits on SW-2160 measurement. Size M. Evidence: from stage 1's table",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8093,12 +8188,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/research/std-lemma-libraries.md, T2. D3161 yes (orchestrator's call). 75 min.\n\n7 Nov: start from SW-2195's scripts (scratchpad o2/), which found every duplicate pair in seconds.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no duplicate-statement test found. Overlaps SW-2185 (a command for the same idea) but they differ (test vs command).\n",
+      "body": "From docs/research/std-lemma-libraries.md, T2. D3161 yes (orchestrator's call). 75 min.\n\n7 Nov: start from SW-2195's scripts (scratchpad o2/), which found every duplicate pair in seconds.\n\nAudit note (22 Nov): 22 Nov: not rechecked; no duplicate-statement test found. Overlaps SW-2185 (a command for the same idea) but they differ (test vs command).\n\nTriage (D3799, 2026-11-29): Overlaps SW-2185. Size M. Evidence: no duplicate-statement test found (audit 22 Nov)",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8752,12 +8849,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From Overmind job 8 (7 Nov, 0fa08fe74): daily tier 67 min, 2264 tests, 12 failed. Real: web build (wasm32 overflow, fixed on main), fmt_repo (docs/repros, fixed on main), float_paths x2 (followed the web build), baseline (already re-pinned by SW-2166). Load-only: the 8 LSP tests listed in the report. Slowest: web every_aoc_day 1046 s, aoc_answers whole cache 912 s, search_at_on_aoc_goals 803 s. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the daily tier it names is now the broad tier.\n\nBacklog grooming 27 Nov 2026: SW-2414 closed as a duplicate of this card: Same pattern as SW-2248 (LSP server tests fail under load on Overmind, \"no diagnostics … at version 1\" or timeouts); keep SW-2248. The one real-looking failure (a_code_action_at_a_goal_offers_what_closes_it) still needs checking by itself. Related timing cards: SW-1242, SW-2676.\n",
+      "body": "From Overmind job 8 (7 Nov, 0fa08fe74): daily tier 67 min, 2264 tests, 12 failed. Real: web build (wasm32 overflow, fixed on main), fmt_repo (docs/repros, fixed on main), float_paths x2 (followed the web build), baseline (already re-pinned by SW-2166). Load-only: the 8 LSP tests listed in the report. Slowest: web every_aoc_day 1046 s, aoc_answers whole cache 912 s, search_at_on_aoc_goals 803 s. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the daily tier it names is now the broad tier.\n\nBacklog grooming 27 Nov 2026: SW-2414 closed as a duplicate of this card: Same pattern as SW-2248 (LSP server tests fail under load on Overmind, \"no diagnostics … at version 1\" or timeouts); keep SW-2248. The one real-looking failure (a_code_action_at_a_goal_offers_what_closes_it) still needs checking by itself. Related timing cards: SW-1242, SW-2676.\n\nTriage (D3799, 2026-11-29): LSP test timeouts under load. Size M. Evidence: Overmind tiers paused",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -8942,12 +9041,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From docs/reviews/SW-2274-std-always-glued.md. Backlog (orchestrator's call: test strategy, reversible). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From docs/reviews/SW-2274-std-always-glued.md. Backlog (orchestrator's call: test strategy, reversible). 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nTriage (D3799, 2026-11-29): Opt-in unglued std load test. Size S. Evidence: unverified",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9374,12 +9475,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "test-infra"
+        "test-infra",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "Daily tier report target/tier-report/daily-20261108-121833.md (and the rerun). 45 min.\n\nDaily tier 9 Nov 00:01 peaked at 9.49 GB under the guard (cap raised to 22 for that run): under 16 now; recheck at the next daily tier and close if it stays under.\n\n\nAudit note (22 Nov): 22 Nov 2026: the daily tier is now the broad tier (SW-3080); recheck its peak at the next broad run and close if it stays under 16 GB.\n",
+      "body": "Daily tier report target/tier-report/daily-20261108-121833.md (and the rerun). 45 min.\n\nDaily tier 9 Nov 00:01 peaked at 9.49 GB under the guard (cap raised to 22 for that run): under 16 now; recheck at the next daily tier and close if it stays under.\n\n\nAudit note (22 Nov): 22 Nov 2026: the daily tier is now the broad tier (SW-3080); recheck its peak at the next broad run and close if it stays under 16 GB.\n\nTriage (D3799, 2026-11-29): Broad tier memguard kill; re-measure. Size M. Evidence: tiers reshaped; unverified now",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9438,12 +9541,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "test-infra"
+        "test-infra",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-2405. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: bench/native/bench.sh:22 still builds micro_call.sw; no commit names this ticket.\n",
+      "body": "From SW-2405. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: bench/native/bench.sh:22 still builds micro_call.sw; no commit names this ticket.\n\nTriage (D3799, 2026-11-29): Audit deep recursion tests. Size S. Evidence: unverified",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9483,12 +9588,14 @@
       "agent": "Sonnet",
       "where": "",
       "labels": [
-        "test-infra"
+        "test-infra",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-2413 (Overmind, 8 Nov 2026). Test on Overmind. 45 min + one full tier.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; the all tier is paused (Matt, 12 Nov).\n",
+      "body": "From SW-2413 (Overmind, 8 Nov 2026). Test on Overmind. 45 min + one full tier.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; the all tier is paused (Matt, 12 Nov).\n\nTriage (D3799, 2026-11-29): Run proofs differential alone. Size S. Evidence: all tier paused on Overmind",
       "created": "2026-11-08",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10211,11 +10318,16 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:blocked",
+        "impact:medium",
+        "sev:major"
+      ],
       "epic": "test-infra",
-      "body": "Overmind job 51, 9 Nov 16:44-17:21, near the 11.6 GB cap. Cores in systemd-coredump on Overmind (PIDs 886309-895875). Failing tests: goal_index x4, guide quotes, named_arguments literals hashes, rewind examples, run_js and run_reference examples, check_cache x2, import_order. Logs on Overmind j51/. Find the fault address vs the stack mapping first. Tricky bug: Opus. 120 min.\n\nOvermind job 52: NOT a stack overflow (sp ~57 KB into a 64 MB host::stack, far from the guard). Two cores: NULL deref at names_and_proofs+1471 (mov (%r15),%rdx), identical pc/sp in two processes. One core: memcpy from an unmapped address while QuickHasher hashes a &str key of HashMap<&str, Vec<Option<module::Receiver>>> in names_and_proofs <- decl_refs <- LibraryIndex::build. So a dangling/corrupt &str or pointer: use-after-free, lifetime or unsafe bug, or a thread race in LibraryIndex::build. Crashing processes were fresh `check --index - <small file> --no-cache`. 9 GB memory pressure alone didn't reproduce it (56 runs); job 51 had load 10-14. Start: read names_and_proofs/decl_refs for unsafe and borrowed &str; ASan; CPU-hog loop. Cores on Overmind j52/.\n\nOvermind job 53: 4552 runs of check --index - --no-cache (import.sw, missing-cases-several.sw), 4 in parallel under stress-ng --cpu 12 (load 15-16), same binary as the cores: 0 crashes. Neither CPU contention nor memory pressure alone reproduces it. Job 51 differed: CLI started by test binaries from temp dirs, std found via the checkout (no STITCHWORT_STD_DIR), many files, near the memguard cap. Next for the lane: ASan build of the full-tier binaries, or reading what names_and_proofs calls for unsafe/shared state.\n\nOvermind job 54 (3c92cf18d, 3 threads, never near the memory cap): one more core, pid 946881, in rewind::emptying_the_caches_changes_nothing_for_the_examples: frame #0 Vec<module::Work>::from_iter over &[ast::Name] with the typed_binds closure <- names_and_proofs <- free_names_of <- nav::Walk::module <- walk_for_navigation <- elaborate_module <- Session::start_in, in a par_map_with_at_most worker thread. So memory pressure is NOT needed; the common point is names_and_proofs (typed_binds). Job 51's crashing tests passed this time.\n\n\nLane (Opus, 9 Nov 22:56-23:06, est. 120 min): no bug found in Stitchwort's code; best lead is a Linux kernel bug. The crash path (CLI main -> host::stack::run_on thread -> LibraryIndex::build -> decl_refs -> names_and_proofs) is safe Rust over a freshly parsed, self-owning AST (ast::Name owns its String). The CLI has no other live thread then (main is in pthread_join; the other spawns in elab/core are test-only), and no native code has run yet. The only unsafe code or FFI on the path is host::stack (reviewed: sound, also under musl's TLS-on-supplied-stack), musl and mimalloc v3.3.2 (libmimalloc-sys 0.1.49 builds v3 by default).\nLead: Linux 7.0 to 7.1.8 and 7.2-rc1 to rc6 have a bug in page-table reclaim (CONFIG_PT_RECLAIM, def_bool y, used on MADV_DONTNEED): zap_pte_range flushes the wrong address when it frees an empty PTE table, so a CPU can keep a stale paging-structure-cache entry to a freed table. Writes get lost, pages read back as zero, pointers go bad, in a single thread too. It's worst on AMD (EFER.TCE) and on Intel with INVPCID and KPTI off. Introduced by 4c640eb4181c (v7.0); fixed by torvalds/linux 478a1c3abebf \"mm: fix incorrect flush address in direct page table reclaim\" (5 Aug 2026; in v7.2-rc7, v7.2, and stable v7.1.9 and later; v7.0.14 is still unfixed). Ref: BurntSushi/ripgrep#3494, the same symptoms in musl builds. mimalloc v3 purges freed memory with MADV_DONTNEED 1 s after it's freed (prim/unix/prim.c _mi_prim_decommit; purge_delay 1000), and LibraryIndex::build runs just after a second of parsing churn. That fits: no memory pressure needed, Linux only, never on Speedwell (macOS), wrong results as well as crashes.\nTo confirm on Overmind: uname -r; zcat /proc/config.gz | grep PT_RECLAIM; cat /sys/devices/system/cpu/vulnerabilities/meltdown; lscpu | grep 'Vendor ID'. If the kernel is in the affected range: as a diagnostic, rerun job 51's failing tests with MIMALLOC_PURGE_DELAY=-1 exported (stops mimalloc's MADV_DONTNEED). The fix is a kernel of 7.1.9 or later, 7.2 or later, or the 6.18 LTS (Matt's host config). No code change, no regression test (a kernel bug).\n\nOrchestrator, 23:10: asked Overmind for uname/config/CPU (lane done in 10 min, no code change). Waiting on its answer before going further.\n\nOvermind, 23:12: kernel 6.18.60 (before the 7.0 regression), CONFIG_PT_RECLAIM=y, Intel, PTI on. So the kernel lead is dead. Next (lanes mode, Opus): a Linux ASan build of the CLI and test binaries for job 51's failing set; or that set with mimalloc swapped for the system allocator, to see whether the crashes follow mimalloc. Parked overnight (orchestrator's call): the remaining causes are mimalloc, musl or the compiler, and that needs Overmind time we've given to the night checks.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no commit resolves the SIGSEGV (seven commits mention it, all notes or tests); Opus work.\n",
+      "body": "Overmind job 51, 9 Nov 16:44-17:21, near the 11.6 GB cap. Cores in systemd-coredump on Overmind (PIDs 886309-895875). Failing tests: goal_index x4, guide quotes, named_arguments literals hashes, rewind examples, run_js and run_reference examples, check_cache x2, import_order. Logs on Overmind j51/. Find the fault address vs the stack mapping first. Tricky bug: Opus. 120 min.\n\nOvermind job 52: NOT a stack overflow (sp ~57 KB into a 64 MB host::stack, far from the guard). Two cores: NULL deref at names_and_proofs+1471 (mov (%r15),%rdx), identical pc/sp in two processes. One core: memcpy from an unmapped address while QuickHasher hashes a &str key of HashMap<&str, Vec<Option<module::Receiver>>> in names_and_proofs <- decl_refs <- LibraryIndex::build. So a dangling/corrupt &str or pointer: use-after-free, lifetime or unsafe bug, or a thread race in LibraryIndex::build. Crashing processes were fresh `check --index - <small file> --no-cache`. 9 GB memory pressure alone didn't reproduce it (56 runs); job 51 had load 10-14. Start: read names_and_proofs/decl_refs for unsafe and borrowed &str; ASan; CPU-hog loop. Cores on Overmind j52/.\n\nOvermind job 53: 4552 runs of check --index - --no-cache (import.sw, missing-cases-several.sw), 4 in parallel under stress-ng --cpu 12 (load 15-16), same binary as the cores: 0 crashes. Neither CPU contention nor memory pressure alone reproduces it. Job 51 differed: CLI started by test binaries from temp dirs, std found via the checkout (no STITCHWORT_STD_DIR), many files, near the memguard cap. Next for the lane: ASan build of the full-tier binaries, or reading what names_and_proofs calls for unsafe/shared state.\n\nOvermind job 54 (3c92cf18d, 3 threads, never near the memory cap): one more core, pid 946881, in rewind::emptying_the_caches_changes_nothing_for_the_examples: frame #0 Vec<module::Work>::from_iter over &[ast::Name] with the typed_binds closure <- names_and_proofs <- free_names_of <- nav::Walk::module <- walk_for_navigation <- elaborate_module <- Session::start_in, in a par_map_with_at_most worker thread. So memory pressure is NOT needed; the common point is names_and_proofs (typed_binds). Job 51's crashing tests passed this time.\n\n\nLane (Opus, 9 Nov 22:56-23:06, est. 120 min): no bug found in Stitchwort's code; best lead is a Linux kernel bug. The crash path (CLI main -> host::stack::run_on thread -> LibraryIndex::build -> decl_refs -> names_and_proofs) is safe Rust over a freshly parsed, self-owning AST (ast::Name owns its String). The CLI has no other live thread then (main is in pthread_join; the other spawns in elab/core are test-only), and no native code has run yet. The only unsafe code or FFI on the path is host::stack (reviewed: sound, also under musl's TLS-on-supplied-stack), musl and mimalloc v3.3.2 (libmimalloc-sys 0.1.49 builds v3 by default).\nLead: Linux 7.0 to 7.1.8 and 7.2-rc1 to rc6 have a bug in page-table reclaim (CONFIG_PT_RECLAIM, def_bool y, used on MADV_DONTNEED): zap_pte_range flushes the wrong address when it frees an empty PTE table, so a CPU can keep a stale paging-structure-cache entry to a freed table. Writes get lost, pages read back as zero, pointers go bad, in a single thread too. It's worst on AMD (EFER.TCE) and on Intel with INVPCID and KPTI off. Introduced by 4c640eb4181c (v7.0); fixed by torvalds/linux 478a1c3abebf \"mm: fix incorrect flush address in direct page table reclaim\" (5 Aug 2026; in v7.2-rc7, v7.2, and stable v7.1.9 and later; v7.0.14 is still unfixed). Ref: BurntSushi/ripgrep#3494, the same symptoms in musl builds. mimalloc v3 purges freed memory with MADV_DONTNEED 1 s after it's freed (prim/unix/prim.c _mi_prim_decommit; purge_delay 1000), and LibraryIndex::build runs just after a second of parsing churn. That fits: no memory pressure needed, Linux only, never on Speedwell (macOS), wrong results as well as crashes.\nTo confirm on Overmind: uname -r; zcat /proc/config.gz | grep PT_RECLAIM; cat /sys/devices/system/cpu/vulnerabilities/meltdown; lscpu | grep 'Vendor ID'. If the kernel is in the affected range: as a diagnostic, rerun job 51's failing tests with MIMALLOC_PURGE_DELAY=-1 exported (stops mimalloc's MADV_DONTNEED). The fix is a kernel of 7.1.9 or later, 7.2 or later, or the 6.18 LTS (Matt's host config). No code change, no regression test (a kernel bug).\n\nOrchestrator, 23:10: asked Overmind for uname/config/CPU (lane done in 10 min, no code change). Waiting on its answer before going further.\n\nOvermind, 23:12: kernel 6.18.60 (before the 7.0 regression), CONFIG_PT_RECLAIM=y, Intel, PTI on. So the kernel lead is dead. Next (lanes mode, Opus): a Linux ASan build of the CLI and test binaries for job 51's failing set; or that set with mimalloc swapped for the system allocator, to see whether the crashes follow mimalloc. Parked overnight (orchestrator's call): the remaining causes are mimalloc, musl or the compiler, and that needs Overmind time we've given to the night checks.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no commit resolves the SIGSEGV (seven commits mention it, all notes or tests); Opus work.\n\nTriage (D3799, 2026-11-29): Waits on SW-5034 (memtest, Matt's call): hardware may explain these SIGSEGVs too; reopen if they recur after. Size L. Evidence: SW-5034: Overmind bit flip in a cached test binary gave 20 SIGSEGVs; kernel lead dead (6.18.60)",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10638,11 +10750,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "From SW-2665 (10 Nov 2026). Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the rewind tests exist.\n",
+      "body": "From SW-2665 (10 Nov 2026). Est. 45 min.\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; the rewind tests exist.\n\nTriage (D3799, 2026-11-29): rewind tests fail under load; pass alone. Size S. Evidence: unverified",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10856,11 +10971,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "From SW-2690 (10 Nov 2026). Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit adds a compare-hash-lists command; still open.\n",
+      "body": "From SW-2690 (10 Nov 2026). Est. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit adds a compare-hash-lists command; still open.\n\nTriage (D3799, 2026-11-29): Std sweep compares downstream hash lists itself. Size M. Evidence: none",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11066,14 +11184,16 @@
     {
       "id": 2725,
       "title": "std sweep reads downstream projects' hash lists and runs the ProofsOnly comparison itself",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:duplicate"
+      ],
       "epic": "test-infra",
-      "body": "From SW-2698 (10 Nov 2026).\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n",
+      "body": "From SW-2698 (10 Nov 2026).\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit or ticket addresses it.\n\nClosed by triage (D3799, 2026-11-29), duplicate (SW-2700): Duplicate of SW-2700. Evidence: same: std sweep reads downstream projects' hash lists and runs the ProofsOnly comparison",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11309,11 +11429,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: task examples:scan exists (Taskfile.yml:576); the 17 mismatches were not recounted today.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: task examples:scan exists (Taskfile.yml:576); the 17 mismatches were not recounted today.\n\nTriage (D3799, 2026-11-29): 17 expect headers mismatch. Size S. Evidence: dev/examples-scan exists; unverified count",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11387,11 +11510,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: the test is at crates/core/tests/it/kernel.rs:1941; not rerun in debug.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open: the test is at crates/core/tests/it/kernel.rs:1941; not rerun in debug.\n\nTriage (D3799, 2026-11-29): Debug-only failure on main. Size S. Evidence: named test, not run",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11536,11 +11664,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; epic moved to test-infra.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; epic moved to test-infra.\n\nTriage (D3799, 2026-11-29): Debug-only stack guard in nesting tests. Size S. Evidence: none",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11583,11 +11714,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; epic moved to test-infra.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; epic moved to test-infra.\n\nTriage (D3799, 2026-11-29): Measure debug std tests. Size S. Evidence: none",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11596,11 +11730,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): 76 s test; give a small project. Size S. Evidence: none",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11696,11 +11833,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: dev/briefs/design.md:5 and :34 still forbid stitchwort runs and the board tool.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: dev/briefs/design.md:5 and :34 still forbid stitchwort runs and the board tool.\n\nTriage (D3799, 2026-11-29): Briefs and design.md disagree. Size S. Evidence: dev/briefs/design.md:5,:34 still forbid stitchwort runs and board tool (audit)",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12015,11 +12155,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; SW-2811 changed test:affected (95907dbaa) but not this.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true as filed; SW-2811 changed test:affected (95907dbaa) but not this.\n\nTriage (D3799, 2026-11-29): Split lane-search profile rules. Size M. Evidence: dev/test-affected.toml",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12044,11 +12187,15 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "state:needs-decision",
+        "impact:medium"
+      ],
       "epic": "dev-loop-speed",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no std cache shared between folders; the carried-over cache (SW-4409) helps across builds, not across folders.\n\nBacklog grooming 27 Nov 2026: Premise changed: the editor now fills a cold cache with parallel workers by default (23832f559 SW-4760, D3739; first diagnostics on tools/fmt 133 s to 33-55 s) and the playground has its own std cache (d20fecb9e). Reword to \"a shared std cache across folders/worktrees (the folder-per-project cost that remains for the CLI)\" and re-measure the 12-14 s.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: no std cache shared between folders; the carried-over cache (SW-4409) helps across builds, not across folders.\n\nBacklog grooming 27 Nov 2026: Premise changed: the editor now fills a cold cache with parallel workers by default (23832f559 SW-4760, D3739; first diagnostics on tools/fmt 133 s to 33-55 s) and the playground has its own std cache (d20fecb9e). Reword to \"a shared std cache across folders/worktrees (the folder-per-project cost that remains for the CLI)\" and re-measure the 12-14 s.\n\nTriage (D3799, 2026-11-29): Needs Matt: user-level cache policy (CLI writing outside the folder). Size M. Evidence: SW-4760, d20fecb9e changed premise",
       "created": "2026-11-11",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12255,11 +12402,16 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: SW-4546 (2a82a859a) gave the differential sweep a depth guard (ResourceError::Depth); the reference evaluator outside that sweep looks unchanged; recheck.\n\nBacklog grooming 27 Nov 2026 (unsure): SW-4546 (differential sweep depth guard) and SW-4856 \"Assert a stack guard runs inside an operation\" touched this area since filing; I did not confirm whether the reference evaluator is guarded outside an operation.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: SW-4546 (2a82a859a) gave the differential sweep a depth guard (ResourceError::Depth); the reference evaluator outside that sweep looks unchanged; recheck.\n\nBacklog grooming 27 Nov 2026 (unsure): SW-4546 (differential sweep depth guard) and SW-4856 \"Assert a stack guard runs inside an operation\" touched this area since filing; I did not confirm whether the reference evaluator is guarded outside an operation.\n\nTriage (D3799, 2026-11-29): Reference evaluator unguarded outside an operation; recheck at depth 300. Size M. Evidence: SW-4546 (2a82a859a) guarded the differential sweep only; SW-4856 related",
       "created": "2026-11-11",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12584,11 +12736,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: kache comes from nixpkgs (flake.nix:448) and Taskfile.yml:40-41 still set the two workarounds.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: kache comes from nixpkgs (flake.nix:448) and Taskfile.yml:40-41 still set the two workarounds.\n\nTriage (D3799, 2026-11-29): Bump kache and drop workarounds. Size S. Evidence: Taskfile.yml:36-41 still carries KACHE_* workarounds; kache from nixpkgs flake.nix:445",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12636,11 +12791,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-measured today.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026 audit: No commit addresses it; not re-measured today.\n\nTriage (D3799, 2026-11-29): Audit aoc step does not use warm cache. Size S. Evidence: unverified",
       "created": "2026-11-12",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12662,11 +12820,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Syntax-broken theorem or test gets no verdict. Size M. Evidence: no commit found",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12711,11 +12874,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): VS Code runner test fails on main. Size S. Evidence: none",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12756,11 +12924,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): SW-2962 follow-up. Size S. Evidence: SW-4624 may have changed; re-measure",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12769,11 +12940,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nBacklog grooming 27 Nov 2026: SW-4624 (0c321929f) made the example sweeps keep one session per thread, and SW-4704 (7280bddd0) moved the all-examples cache test out of check_cache:: into examples_wide.rs. Whether the check_cache examples sweep still checks the library from source per run is unchecked; re-measure first. (Same for SW-3025, SW-3021, SW-3023: SW-2962 follow-ups that SW-4624 may have changed.)\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: SW-4624 (0c321929f) made the example sweeps keep one session per thread, and SW-4704 (7280bddd0) moved the all-examples cache test out of check_cache:: into examples_wide.rs. Whether the check_cache examples sweep still checks the library from source per run is unchecked; re-measure first. (Same for SW-3025, SW-3021, SW-3023: SW-2962 follow-ups that SW-4624 may have changed.)\n\nTriage (D3799, 2026-11-29): Re-measure first. Size S. Evidence: SW-4624 (0c321929f), SW-4704 moved sweep",
       "created": "2026-11-12",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12782,11 +12956,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Re-measure first. Size S. Evidence: SW-4624 may have changed",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12795,11 +12972,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): SW-2962 follow-up 4. Size S. Evidence: bench all tier",
       "created": "2026-11-12",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12808,11 +12988,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Re-measure first. Size S. Evidence: SW-4624 may have changed",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12821,11 +13004,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): SW-2962 follow-up 7. Size S. Evidence: Overmind all tier paused",
       "created": "2026-11-12",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12834,11 +13020,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): SW-2962 follow-up 8. Size S. Evidence: none",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12894,11 +13083,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov: still true: crates/cli/tests/running/examples.rs:336-356 only checks a declared expect-warning; an undeclared warning passes.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov: still true: crates/cli/tests/running/examples.rs:336-356 only checks a declared expect-warning; an undeclared warning passes.\n\nTriage (D3799, 2026-11-29): A new warning anywhere passes unnoticed; SW-5015 duplicates this. Size S. Evidence: crates/cli/tests/running/examples.rs:336-356 checks only declared expect-warning (audit 22 Nov)",
       "created": "2026-11-12",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12977,11 +13169,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Small-stack std check guard. Size S. Evidence: none",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12990,11 +13185,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).",
+      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).\n\nTriage (D3799, 2026-11-29): Debug assertion fires on three queue tests. Size S. Evidence: named debug unit tests in queue.rs, not run",
       "created": "2026-11-12",
-      "updated": "2026-11-12",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13003,11 +13203,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Debug-build tier for std tests and elab units. Size S. Evidence: none",
       "created": "2026-11-12",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13048,11 +13251,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3107 closed as a duplicate of this card: Same failure as SW-3056: std_library::the_standard_library_passes_its_own_tests in a debug build runs out of stack in Float.ieeeLeTotal / ieeeNotLtLe (its Float.sw:555/562 are those two). Keep SW-3056 and fold in the other two tests (auto_reads_at_most_64_test_facts, builtins::…release_build).\n\nBacklog grooming 27 Nov 2026: Float.ieeeLeTotal and ieeeNotLtLe are now at crates/elab/src/std/Float/Float.sw:651 and :661 (not std/Float/Float.sw:565/572). The W-MATCH-NOT-FOUND warning no longer appears: `check --std --warnings Float/Float.sw` gives \"0 library warning(s)\". Only the debug-build stack overflow is untested here. Also absorbs SW-3107.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: SW-3107 closed as a duplicate of this card: Same failure as SW-3056: std_library::the_standard_library_passes_its_own_tests in a debug build runs out of stack in Float.ieeeLeTotal / ieeeNotLtLe (its Float.sw:555/562 are those two). Keep SW-3056 and fold in the other two tests (auto_reads_at_most_64_test_facts, builtins::…release_build).\n\nBacklog grooming 27 Nov 2026: Float.ieeeLeTotal and ieeeNotLtLe are now at crates/elab/src/std/Float/Float.sw:651 and :661 (not std/Float/Float.sw:565/572). The W-MATCH-NOT-FOUND warning no longer appears: `check --std --warnings Float/Float.sw` gives \"0 library warning(s)\". Only the debug-build stack overflow is untested here. Also absorbs SW-3107.\n\nTriage (D3799, 2026-11-29): Debug std test stack overflow. Size M. Evidence: Float.ieeeLeTotal now at Float.sw:651; grooming 27 Nov: debug overflow untested; absorbs SW-3107",
       "created": "2026-11-12",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13235,11 +13443,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:cosmetic"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Missing 4.2 note on a failed instance signature. Size S. Evidence: none",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13560,11 +13773,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: docs/testing.md:162 documents task test:example; docs/workflow.md \"Writing a brief\" does not yet.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: docs/testing.md:162 documents task test:example; docs/workflow.md \"Writing a brief\" does not yet.\n\nTriage (D3799, 2026-11-29): Brief template fix. Size S. Evidence: docs/workflow.md Writing a brief unchecked",
       "created": "2026-11-13",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13589,11 +13805,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Pin churn task. Size S. Evidence: none",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13602,11 +13821,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nBacklog grooming 27 Nov 2026: `stitchwort trial` now exists (crates/cli/src/trial_cmd.rs) with `--std-before` (\"goes with --std-dir\"), reshaped by SW-4778/SW-4781. Re-read it before a lane starts: the `--std-before` part is done; a per-file/namespace mode and taking pins with the baseline are unchecked.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: `stitchwort trial` now exists (crates/cli/src/trial_cmd.rs) with `--std-before` (\"goes with --std-dir\"), reshaped by SW-4778/SW-4781. Re-read it before a lane starts: the `--std-before` part is done; a per-file/namespace mode and taking pins with the baseline are unchecked.\n\nTriage (D3799, 2026-11-29): Part done: left is per-file mode and pins with the baseline. Size M. Evidence: trial_cmd.rs has --std-before (SW-4778/4781)",
       "created": "2026-11-13",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13644,11 +13866,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Run stress.html cases in browser tests. Size S. Evidence: none",
       "created": "2026-11-13",
-      "updated": "2026-11-13",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -13852,11 +14077,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Rust incremental ICEs on Overmind. Size M. Evidence: flake.nix incremental setting unverified",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14110,11 +14340,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Guard and docs disagree on Std.Parse step count. Size S. Evidence: none",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14314,11 +14547,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): No profile rows for text natives. Size S. Evidence: none",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14541,11 +14779,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Share session in 9 programs. Size S. Evidence: none",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15526,11 +15767,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Count theorems task. Size S. Evidence: no proof:count in Taskfile.yml",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15610,11 +15854,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Guide test debug build cap. Size S. Evidence: none",
       "created": "2026-11-16",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16444,11 +16691,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Move to broad tier. Size S. Evidence: crates/cli/tests/tools/warning_pins.rs exists",
       "created": "2026-11-16",
-      "updated": "2026-11-16",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -16754,11 +17004,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Examples recheck std Parse without cache. Size S. Evidence: none",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17067,11 +17322,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): derive-wide example. Size S. Evidence: none",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17195,11 +17453,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Per-file guide filter. Size S. Evidence: none",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17512,14 +17773,16 @@
     {
       "id": 3813,
       "title": "[DeepSeek] The WebAssembly gate test passes silently when web/pkg is missing or stale; make the skip visible (print a line, or mark it skipped), and document STITCHWORT_REQUIRE_WASM=1 in docs/testing.md (SW-639, SW-3804)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: STITCHWORT_REQUIRE_WASM=1 is already documented (docs/testing.md:306); what remains is the visible skip.\n\nBacklog grooming 27 Nov 2026: The skip is no longer silent: float_paths.rs prints (`eprintln!`) \"web/pkg … the WebAssembly kernel's path is left out. Rebuild it with web/build.sh…\", and STITCHWORT_REQUIRE_WASM=1 is documented (docs/testing.md:335). What remains: nextest hides stderr of a passing test, so a lane still sees a green pass. Make the card say so (print under --no-capture only, or mark skipped).\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: STITCHWORT_REQUIRE_WASM=1 is already documented (docs/testing.md:306); what remains is the visible skip.\n\nBacklog grooming 27 Nov 2026: The skip is no longer silent: float_paths.rs prints (`eprintln!`) \"web/pkg … the WebAssembly kernel's path is left out. Rebuild it with web/build.sh…\", and STITCHWORT_REQUIRE_WASM=1 is documented (docs/testing.md:335). What remains: nextest hides stderr of a passing test, so a lane still sees a green pass. Make the card say so (print under --no-capture only, or mark skipped).\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (3f8ed5814): Both asks are in place. Evidence: crates/cli/tests/running/float_paths.rs:300 prints a skip line; docs/testing.md:377 documents STITCHWORT_REQUIRE_WASM=1",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17573,11 +17836,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Let SW point at main's binary. Size S. Evidence: Taskfile.yml fmt:twin uses {{.SW}}",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17692,11 +17958,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Part done: left is the foreground-run note. Size S. Evidence: proving-guide.md:1525 mentions --std-dir; foreground rule absent",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17705,11 +17974,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:major"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Reference plain mode memory exhaustion on big literals. Size M. Evidence: none",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17857,11 +18131,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --std --warnings (crates/cli/src/main.rs:383, SW-3603) prints them on request; the default on success still hides them.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --std --warnings (crates/cli/src/main.rs:383, SW-3603) prints them on request; the default on success still hides them.\n\nTriage (D3799, 2026-11-29): check --std success hides warnings. Size S. Evidence: none",
       "created": "2026-11-17",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -17902,11 +18179,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Differential oracle quadratic pairs. Size S. Evidence: none",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18035,11 +18315,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --only exists (docs/guide/01-getting-started.md:170, docs/guide/10-proofs.md:1313); docs/proving-guide.md and docs/testing.md do not mention it, nor what the check cache keeps per theorem.\n\nBacklog grooming 27 Nov 2026: docs/proving-guide.md:328-340 now documents `check --only` and its two limits. What remains: docs/testing.md doesn't mention it (its `--only` at :224 is for `test --std`), and what the cache keeps per theorem.\n",
+      "body": "\n\nAudit note (22 Nov): 22 Nov 2026: check --only exists (docs/guide/01-getting-started.md:170, docs/guide/10-proofs.md:1313); docs/proving-guide.md and docs/testing.md do not mention it, nor what the check cache keeps per theorem.\n\nBacklog grooming 27 Nov 2026: docs/proving-guide.md:328-340 now documents `check --only` and its two limits. What remains: docs/testing.md doesn't mention it (its `--only` at :224 is for `test --std`), and what the cache keeps per theorem.\n\nTriage (D3799, 2026-11-29): Part done: left is what the cache keeps per theorem. Size S. Evidence: docs/proving-guide.md:363-372 now covers check --only",
       "created": "2026-11-17",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18108,11 +18391,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Board results --epic. Size S. Evidence: no results command in board/ (grep)",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18231,11 +18517,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Shared EXAMPLES helper. Size M. Evidence: none",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18364,11 +18653,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Cap session-per-worker sweeps. Size S. Evidence: none",
       "created": "2026-11-18",
-      "updated": "2026-11-18",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18850,14 +19142,16 @@
     {
       "id": 4104,
       "title": "[Sonnet] stitchwort eval: evaluate a file's named definition, or document inline let-bound trees with annotations (SW-4077 lost 4 min)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:done-elsewhere"
+      ],
       "epic": "dev-loop-speed",
-      "body": "\n\nBacklog grooming 27 Nov 2026: `stitchwort eval FILE EXPR` already evaluates a file's definition and is in docs/guide/01-getting-started.md:69. Repro: a file with `def three: Nat := 1 + 2`, `stitchwort eval t.sw three` prints `3: Nat`. Remaining is only the second half (a way to inspect inline let-bound trees with annotations), which is unclear; ask what SW-4077 lost 4 minutes on, or close.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: `stitchwort eval FILE EXPR` already evaluates a file's definition and is in docs/guide/01-getting-started.md:69. Repro: a file with `def three: Nat := 1 + 2`, `stitchwort eval t.sw three` prints `3: Nat`. Remaining is only the second half (a way to inspect inline let-bound trees with annotations), which is unclear; ask what SW-4077 lost 4 minutes on, or close.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (docs/guide/01-getting-started.md:69): Remaining half is unclear; refile if still wanted. Evidence: stitchwort eval FILE EXPR evaluates a file's named definition (grooming 27 Nov reproduced)",
       "created": "2026-11-19",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18953,11 +19247,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "test-infra",
-      "body": "From SW-4120. Until then, test Fmt.Tests reports 59 known failures from Fmt.Tests.MustAccept1.\n\nAudit note (22 Nov): Still open: tools/fmt/src/Fmt/Tests/MustAccept1.sw (489 lines) still has failing must-accept tests.\n",
+      "body": "From SW-4120. Until then, test Fmt.Tests reports 59 known failures from Fmt.Tests.MustAccept1.\n\nAudit note (22 Nov): Still open: tools/fmt/src/Fmt/Tests/MustAccept1.sw (489 lines) still has failing must-accept tests.\n\nTriage (D3799, 2026-11-29): MustAccept1's 59 known failures keep runs red. Size M. Evidence: no expected-fail mark in the runner",
       "created": "2026-11-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19023,11 +19320,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "From SW-4195's checkpoint, friction 3 (SW-3965, SW-4053, SW-4013, SW-4045, SW-4088, SW-4079, SW-4062). Orchestrator process: a line in 'Writing a brief' in docs/workflow.md, and a small task that checks each backticked name in a brief file against the branch.",
+      "body": "From SW-4195's checkpoint, friction 3 (SW-3965, SW-4053, SW-4013, SW-4045, SW-4088, SW-4079, SW-4062). Orchestrator process: a line in 'Writing a brief' in docs/workflow.md, and a small task that checks each backticked name in a brief file against the branch.\n\nTriage (D3799, 2026-11-29): Brief checklist for proof lanes. Size S. Evidence: none",
       "created": "2026-11-19",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19064,11 +19364,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "Est. 15 min.\n\nBacklog grooming 27 Nov 2026 (unsure): Two probes (a doc-commented def and a `--|`-commented theorem, with `uses --unused --dead`) report the declaration's own line, not one off. The card's allAppendLeft case may need its original shape (multi-line header, attributes).\n",
+      "body": "Est. 15 min.\n\nBacklog grooming 27 Nov 2026 (unsure): Two probes (a doc-commented def and a `--|`-commented theorem, with `uses --unused --dead`) report the declaration's own line, not one off. The card's allAppendLeft case may need its original shape (multi-line header, attributes).\n\nTriage (D3799, 2026-11-29): --unused --dead line off by one. Size S. Evidence: none",
       "created": "2026-11-19",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19077,11 +19382,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "From lane friction.",
+      "body": "From lane friction.\n\nTriage (D3799, 2026-11-29): Idea: stitchwort delete. Size M. Evidence: none",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19256,11 +19564,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "dev-loop-speed",
-      "body": "From SW-4261.",
+      "body": "From SW-4261.\n\nTriage (D3799, 2026-11-29): doc NAME loads whole project. Size M. Evidence: none",
       "created": "2026-11-19",
-      "updated": "2026-11-19",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19579,11 +19890,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "dev-loop-speed",
-      "body": "\n\nBacklog grooming 27 Nov 2026 (unsure): Looks partly addressed: keys no longer hold std's text (557094bfa) and namespaces key on dependencies' interface digests (36ee7bdc0, SW-4707), but the test comment at crates/cli/tests/server/check_cache.rs:1437 and docs/proposals/interface-digest-cache.md:64 say every entry's stamp still holds the library's index of names. Re-read the card against interface-digest-cache.md before scheduling.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026 (unsure): Looks partly addressed: keys no longer hold std's text (557094bfa) and namespaces key on dependencies' interface digests (36ee7bdc0, SW-4707), but the test comment at crates/cli/tests/server/check_cache.rs:1437 and docs/proposals/interface-digest-cache.md:64 say every entry's stamp still holds the library's index of names. Re-read the card against interface-digest-cache.md before scheduling.\n\nTriage (D3799, 2026-11-29): Part done: re-read against interface-digest-cache.md. Size M. Evidence: 557094bfa, 36ee7bdc0 (SW-4707) partly address; stamp still holds name index",
       "created": "2026-11-20",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19608,11 +19922,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "\n\nBacklog grooming 27 Nov 2026 (unsure): Carried-over cache follow-ups. SW-4837 (25 Nov) is current; 4411 (stage 3, \"after stage 2\") and 4423/4424 predate the interface-digest keys (SW-4707) and core-from-cache (SW-4814); I did not trace whether stage 2 landed. Worth one read by whoever owns the cache.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026 (unsure): Carried-over cache follow-ups. SW-4837 (25 Nov) is current; 4411 (stage 3, \"after stage 2\") and 4423/4424 predate the interface-digest keys (SW-4707) and core-from-cache (SW-4814); I did not trace whether stage 2 landed. Worth one read by whoever owns the cache.\n\nTriage (D3799, 2026-11-29): Stage 3 follow-up. Size M. Evidence: SW-4410 stage 2 merged (b44fc7c32)",
       "created": "2026-11-20",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19669,11 +19986,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Cache test follow-ups. Size S. Evidence: none",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -19682,11 +20002,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Carried cache follow-ups. Size S. Evidence: none",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20008,11 +20331,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): test:example unmatched name fails silently. Size S. Evidence: none",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20034,11 +20362,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "\n\nBacklog grooming 27 Nov 2026: Still open (no `--timings-json` in crates/cli/src), but `check --timings` now exists with `STITCHWORT_STEP_PHASES=1` (9267f1654, SW-4610; tables buffered and padding capped, 3c4d9d26c). Say the JSON form should reuse that table's data.\n",
+      "body": "\n\nBacklog grooming 27 Nov 2026: Still open (no `--timings-json` in crates/cli/src), but `check --timings` now exists with `STITCHWORT_STEP_PHASES=1` (9267f1654, SW-4610; tables buffered and padding capped, 3c4d9d26c). Say the JSON form should reuse that table's data.\n\nTriage (D3799, 2026-11-29): Machine-readable timings. Size S. Evidence: no timings-json in crates/cli/src/main.rs",
       "created": "2026-11-21",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20080,11 +20411,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Name guide tests in docs/workflow.md. Size S. Evidence: none",
       "created": "2026-11-21",
-      "updated": "2026-11-21",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20394,11 +20728,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Decide cold --only dependency semantics. Size M. Evidence: none",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20407,11 +20745,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Measure library share in CLI no-cache runs. Size S. Evidence: none",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20493,11 +20834,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Move sweeps to par_map_sessions. Size M. Evidence: none",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -20506,11 +20850,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "dev-loop-speed",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Snippet loses paren; file table index. Size S. Evidence: none",
       "created": "2026-11-22",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -23430,11 +23779,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
+      ],
       "epic": "test-infra",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Release test binary stack overflow in worktree. Size M. Evidence: none",
       "created": "2026-11-27",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25154,11 +25508,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "From SW-5003: the namespace now takes over 170 s.\n\nOrchestrator, 28 Nov: on main after the merge the whole Stream namespace ran 24 of 24 in 19.8 s (STITCHWORT_JOBS=3, load ~5), not 170+ s as the lane saw. Reproduce the slowness before shrinking anything.",
+      "body": "From SW-5003: the namespace now takes over 170 s.\n\nOrchestrator, 28 Nov: on main after the merge the whole Stream namespace ran 24 of 24 in 19.8 s (STITCHWORT_JOBS=3, load ~5), not 170+ s as the lane saw. Reproduce the slowness before shrinking anything.\n\nTriage (D3799, 2026-11-29): Shrink slow Stream tests. Size S. Evidence: none",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25167,11 +25524,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5003: std stream perf tests 10-100x slower than programs.",
+      "body": "From SW-5003: std stream perf tests 10-100x slower than programs.\n\nTriage (D3799, 2026-11-29): test --std on fast runtime. Size M. Evidence: none",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25256,14 +25616,16 @@
     {
       "id": 5015,
       "title": "Accepted examples ignore warnings they don't expect, so an accepted example can't guard against a stray warning; say so in docs/testing.md or make unexpected warnings fail (expect-warning:)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "resolution:duplicate"
+      ],
       "epic": "test-infra",
-      "body": "From SW-5010 friction (cost ~6 min).",
+      "body": "From SW-5010 friction (cost ~6 min).\n\nClosed by triage (D3799, 2026-11-29), duplicate (SW-3039): Duplicate of SW-3039. Evidence: same ask: accepted examples ignore unexpected warnings",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25272,11 +25634,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5010 friction.",
+      "body": "From SW-5010 friction.\n\nTriage (D3799, 2026-11-29): Profiling note. Size S. Evidence: none",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25387,11 +25752,14 @@
       "status": "backlog",
       "agent": "Opus",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5017.",
+      "body": "From SW-5017.\n\nTriage (D3799, 2026-11-29): Run any-? tests on fast runtime. Size M. Evidence: none",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25417,11 +25785,14 @@
       "status": "backlog",
       "agent": "DeepSeek",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "test-infra",
-      "body": "From SW-5017.",
+      "body": "From SW-5017.\n\nTriage (D3799, 2026-11-29): Stale comment. Size S. Evidence: crates/js/src/run.rs:62 says 70 to 72 are taken; 73 and 74 now exist",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -25568,11 +25939,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "state:needs-decision",
+        "impact:medium"
+      ],
       "epic": "test-infra",
-      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.",
+      "body": "Overmind's analysis, 28 Nov; evidence in Overmind's scratchpad segv/. Possibly related: two mold 'undefined symbol anon…llvm' link errors on 27 Nov.\n\nTriage (D3799, 2026-11-29): Needs Matt: run a memtest on Overmind. Size S. Evidence: ticket body: memtest is Matt's call",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
