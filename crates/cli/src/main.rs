@@ -3500,32 +3500,38 @@ fn test(
     };
     // Whatever checks runs, also when a declaration has errors: a test that
     // uses one fails, saying so (D3523).
-    let run_tests = |session: &Session, cache: &Cache, file: Option<&str>| {
-        let in_file = |span: stitchwort_syntax::Span| {
-            file.is_none_or(|name| session.sources.get(span.file).name.as_str() == name)
-        };
-        let keep = |test: &stitchwort_elab::TestDecl| {
-            output.only.is_none_or(|n| n == test.name) && in_file(test.span)
-        };
-        let results = if reference {
-            session.run_tests_where(cache, keep)
-        } else {
-            #[cfg(feature = "native")]
-            let results = match native {
-                Some(verbose) => {
-                    let native = NativeTestCompiler { verbose };
-                    session.run_tests_native_where(cache, keep, &native)
-                }
-                None => session.run_tests_fast_where(cache, keep),
-            };
+    let run_tests =
+        |session: &Session, cache: &Cache, file: Option<&str>, native_code: Option<PathBuf>| {
             #[cfg(not(feature = "native"))]
-            let results = session.run_tests_fast_where(cache, keep);
-            results
+            let _ = &native_code;
+            let in_file = |span: stitchwort_syntax::Span| {
+                file.is_none_or(|name| session.sources.get(span.file).name.as_str() == name)
+            };
+            let keep = |test: &stitchwort_elab::TestDecl| {
+                output.only.is_none_or(|n| n == test.name) && in_file(test.span)
+            };
+            let results = if reference {
+                session.run_tests_where(cache, keep)
+            } else {
+                #[cfg(feature = "native")]
+                let results = match native {
+                    Some(verbose) => {
+                        let native = NativeTestCompiler {
+                            verbose,
+                            cache: native_code,
+                        };
+                        session.run_tests_native_where(cache, keep, &native)
+                    }
+                    None => session.run_tests_fast_where(cache, keep),
+                };
+                #[cfg(not(feature = "native"))]
+                let results = session.run_tests_fast_where(cache, keep);
+                results
+            };
+            session.with_broken_tests_where(results, |test| {
+                output.only.is_none_or(|n| n == test.name) && in_file(test.span)
+            })
         };
-        session.with_broken_tests_where(results, |test| {
-            output.only.is_none_or(|n| n == test.name) && in_file(test.span)
-        })
-    };
     // A file target that is a source file of a project is tested in the
     // project (SW-3390); a file on its own stays file mode.
     let mut project_file = None;
@@ -3560,8 +3566,9 @@ fn test(
             if !loaded && !something_checked(&session) {
                 return ExitCode::FAILURE;
             }
+            let native_code = native_code_path(cache, Path::new("."));
             let cache = test_cache(cache, Path::new("."));
-            let results = run_tests(&session, &cache, None);
+            let results = run_tests(&session, &cache, None, native_code);
             let errors = session.errors().has.len().max(usize::from(!loaded));
             let code = output.print(&session, &results, false, output.only.is_some(), errors);
             let code = if verified(&cache) {
@@ -3629,8 +3636,9 @@ fn test(
             if !loaded && !something_checked(&session) {
                 return ExitCode::FAILURE;
             }
+            let native_code = native_code_path(cache, &project.dir);
             let cache = test_cache(cache, &project.dir);
-            let results = run_tests(&session, &cache, file.as_deref());
+            let results = run_tests(&session, &cache, file.as_deref(), native_code);
             let errors = session.errors().has.len().max(usize::from(!loaded));
             let code = output.print(
                 &session,
@@ -3715,6 +3723,8 @@ fn something_checked(session: &Session) -> bool {
 #[cfg(feature = "native")]
 struct NativeTestCompiler {
     verbose: bool,
+    /// Where the tests' native code is kept between runs (`native_code_path`).
+    cache: Option<PathBuf>,
 }
 
 #[cfg(feature = "native")]
@@ -3726,12 +3736,16 @@ impl stitchwort_driver::test_run::NativeTests for NativeTestCompiler {
         limits: stitchwort_rt::Limits,
     ) -> Result<stitchwort_driver::test_run::NativeTestCode, Vec<String>> {
         let image = stitchwort_rt::code::compile(program);
-        let islands = stitchwort_native::n1::compile_roots(
+        let mut cache = open_native_cache(self.cache.as_deref());
+        let islands = stitchwort_native::n1::compile_cached(
             program,
             image,
             roots,
             stitchwort_native::n1::Options::default(),
-        )?;
+            cache.as_mut(),
+        );
+        save_native_cache(cache.as_ref());
+        let islands = islands?;
         let limits = limits.for_native(islands.max_frame);
         let stack = stitchwort_native::n1::stack_for(
             limits.frames as u64,
@@ -3740,8 +3754,16 @@ impl stitchwort_driver::test_run::NativeTests for NativeTestCompiler {
         )?;
         // The thread's stack is the cap (`main`), so whatever this sizes fits.
         debug_assert!(stack <= stitchwort_host::NATIVE_STACK);
+        let from_cache = if islands.functions == stitchwort_native::n1::Functions::default() {
+            String::new()
+        } else {
+            format!(
+                "; {} functions compiled, {} from the cache",
+                islands.functions.compiled, islands.functions.cached
+            )
+        };
         let summary = format!(
-            "native: compiled {} test(s), {} bodies (frames of at most {} bytes, in {:.1} ms)",
+            "native: compiled {} test(s), {} bodies (frames of at most {} bytes, in {:.1} ms{from_cache})",
             roots.len(),
             islands.bodies,
             islands.max_frame,
@@ -6120,13 +6142,47 @@ enum Runner {
 /// Where `run` keeps native code between runs (`stitchwort_native::code_cache`):
 /// `native-code` in the cache directory `load_main` used, unless
 /// `--no-cache`.
-fn native_code_cache(target: &str, project: Option<&Path>, cache: &CacheArgs) -> Option<PathBuf> {
+pub(crate) fn native_code_cache(
+    target: &str,
+    project: Option<&Path>,
+    cache: &CacheArgs,
+) -> Option<PathBuf> {
     let base = if is_file_target(target) {
         PathBuf::from(".")
     } else {
         locate_project(project, "run", "run hello.sw")?.dir
     };
-    cache_dir(cache, &base).map(|dir| dir.join("native-code"))
+    native_code_path(cache, &base)
+}
+
+/// The native code cache file for the project (or folder) at `base`, as
+/// `run`, `build --native` and `test --native` all share it; `None` under
+/// `--no-cache`.
+pub(crate) fn native_code_path(cache: &CacheArgs, base: &Path) -> Option<PathBuf> {
+    cache_dir(cache, base).map(|dir| dir.join("native-code"))
+}
+
+/// The native code cache in `path` for this build of the compiler. A file
+/// that can't be read, or is another build's, gives an empty cache.
+#[cfg(feature = "native")]
+pub(crate) fn open_native_cache(
+    path: Option<&Path>,
+) -> Option<stitchwort_native::code_cache::CodeCache> {
+    path.map(|path| {
+        stitchwort_native::code_cache::CodeCache::open(
+            path.to_path_buf(),
+            stitchwort_driver::driver::FINGERPRINT,
+        )
+    })
+}
+
+/// Writes `cache` back. A cache that can't be written costs the next run
+/// the compiling.
+#[cfg(feature = "native")]
+pub(crate) fn save_native_cache(cache: Option<&stitchwort_native::code_cache::CodeCache>) {
+    if let Some(cache) = cache {
+        let _ = cache.save();
+    }
 }
 
 fn run_main(
@@ -6345,18 +6401,10 @@ fn compile_native(
         count_bodies: false,
         pc_map: false,
     };
-    let mut cache = cache.map(|path| {
-        stitchwort_native::code_cache::CodeCache::open(
-            path.to_path_buf(),
-            stitchwort_driver::driver::FINGERPRINT,
-        )
-    });
+    let mut cache = open_native_cache(cache);
     let compiled =
         stitchwort_native::n1::compile_cached(&program, image, &[], options, cache.as_mut());
-    if let Some(cache) = &cache {
-        // A cache that can't be written costs the next run the compiling.
-        let _ = cache.save();
-    }
+    save_native_cache(cache.as_ref());
     let compiled = compiled.and_then(|islands| {
         let limits = limits.for_native(islands.max_frame);
         let stack = stitchwort_native::n1::stack_for(

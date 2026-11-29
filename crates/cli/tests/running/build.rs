@@ -1082,6 +1082,47 @@ def main(): {IO} () :=
     assert_eq!(text(&plain.stdout), "504678\n");
 }
 
+/// `build --native` keeps native code in the cache directory, as `run` does
+/// (SW-5142): a second build of the same program compiles no function, and
+/// the executable is the same.
+#[cfg(feature = "native")]
+#[test]
+fn a_second_native_build_compiles_nothing() {
+    if !have_cc() {
+        return;
+    }
+    let dir = work_dir("native-build-cache");
+    std::fs::write(dir.join("micro_call.sw"), native_bench("micro_call.sw")).expect("write");
+    let cache = dir.join("cache");
+    let cache = cache.to_str().expect("a path");
+    let build_verbose = |out: &str| {
+        let output = stitchwort(
+            &dir,
+            &[
+                "build",
+                "micro_call.sw",
+                "--native",
+                "--verbose",
+                "--cache-dir",
+                cache,
+                "-o",
+                out,
+            ],
+            b"",
+        );
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        text(&output.stderr)
+    };
+    let first = build_verbose("first");
+    let second = build_verbose("second");
+    assert!(!first.contains("; 0 functions compiled"), "{first}");
+    assert!(second.contains("; 0 functions compiled, "), "{second}");
+    assert_eq!(
+        text(&run_executable(&dir.join("first"), b"").stdout),
+        text(&run_executable(&dir.join("second"), b"").stdout)
+    );
+}
+
 /// `--verbose` says how many bodies were compiled: every one `main`
 /// reaches, effects included since stage N4 and the entry since stage NO4
 /// of docs/proposals/native-only.md.
