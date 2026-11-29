@@ -1,5 +1,5 @@
 {
-  "next": 5110,
+  "next": 5111,
   "tickets": [
     {
       "id": 47,
@@ -28439,15 +28439,16 @@
     {
       "id": 5105,
       "title": "Apply the comprehension lint's new spread fix across AoC and the roguelike (2024 Day 8, 2020 Day 20 and any other flatMap-of-flatMap nests)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5105",
       "labels": [
         "kind:cleanup",
-        "impact:low"
+        "impact:low",
+        "resolution:obsolete"
       ],
       "epic": "syntax-language",
-      "body": "After SW-5092 (29 Nov 2026) the lint also offers [for a in xs, b in ys => ..body] for a nest of two or more flatMaps whose last body is an arbitrary list. Same-term fixes only (lint --fix=comprehension refuses a hash move). DeepSeek sweep as in SW-5089; check each changed namespace (namespace targets, not files; a day's Proofs/Spec/Tests are separate namespaces).",
+      "body": "After SW-5092 (29 Nov 2026) the lint also offers [for a in xs, b in ys => ..body] for a nest of two or more flatMaps whose last body is an arbitrary list. Same-term fixes only (lint --fix=comprehension refuses a hash move). DeepSeek sweep as in SW-5089; check each changed namespace (namespace targets, not files; a day's Proofs/Spec/Tests are separate namespaces).\n\nModel result: DeepSeek, worked (process), ~26 min (est. 30). The spread lint finds 0 fixes in all 101 flatMap files of aoc/ and games/rogue: no list flatMap-of-flatMap nests are left after SW-5089. The two sites in comprehensions.md §4.7 (2024 Day08, 2020 Day20) are single flatMaps; DeepSeek rewrote them by hand (same-term), but the orchestrator dropped that: they read no better than the pipe, and the lint leaves single flatMaps alone on purpose. Nothing merged.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -28514,6 +28515,24 @@
       ],
       "epic": "elaborator-kernel",
       "body": "SW-4931 finding (29 Nov 2026): codomain_is_value's leak made later instance solving slower (obligation list 51 -> 774). List the call sites, find one that leaks with a concrete input, switch to Snapshot where it's a pure question.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5110,
+      "title": "A text too long to hold (Text.repeat, ++, join, concat) ends the run with 'it took more evaluation steps than allowed': give it its own message ('a text of N characters, more than a text can hold'); also guard IO.readLine of one line over 4 GB and check the JS backend",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-3356 (29 Nov 2026): the length guards charge u64::MAX steps (the Text.repeat trick), so the message names the step limit, which is misleading. Repro: doubling \"a\" 32 times with ++ (scratch probe in SW-3356's report) prints E-RESOURCE 'more evaluation steps than allowed'. readLine and the JS backend weren't covered.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
