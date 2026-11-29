@@ -564,3 +564,36 @@ test('the server serves documents and refuses the rest', async () => {
     child.kill();
   }
 });
+
+test('LABEL_VOCAB and labelWarnings: unknown values and missing kind/impact', () => {
+  assert.deepEqual(lib.LABEL_VOCAB.impact, ['high', 'medium', 'low']);
+  assert.deepEqual(lib.labelWarnings(['kind:bug', 'impact:low', 'sev:minor', 'state:blocked', 'resolution:duplicate', 'other', 'x:y'], true), []);
+  assert.equal(lib.labelWarnings(['impact:huge']).length, 1);
+  assert.equal(lib.labelWarnings(['kind:bug']).length, 0);
+  assert.equal(lib.labelWarnings(['kind:bug'], true).length, 1);
+  assert.equal(lib.labelWarnings([], true).length, 2);
+});
+
+test('add warns on stderr only; stdout stays the id', () => {
+  const f = tmpFile();
+  const r = cli(f, 'add', 'x', '--label', 'kind:bugg');
+  assert.equal(r.code, 0);
+  assert.equal(r.out, 'SW-1');
+  assert.match(r.err, /unknown label kind:bugg/);
+  assert.match(r.err, /no impact: label/);
+  assert.doesNotMatch(r.err, /no kind: label/);
+  const ok = cli(f, 'add', 'y', '--label', 'kind:bug', '--label', 'impact:low');
+  assert.equal(ok.err, '');
+  assert.equal(ok.out, 'SW-2');
+});
+
+test('edit warns on an unknown label value but still applies it', () => {
+  const f = tmpFile();
+  cli(f, 'add', 'x', '--label', 'kind:bug', '--label', 'impact:low');
+  const r = cli(f, 'edit', '1', '--add-label', 'sev:awful');
+  assert.equal(r.code, 0);
+  assert.equal(r.out, 'SW-1 updated');
+  assert.match(r.err, /unknown label sev:awful/);
+  assert.ok(lib.load(f).tickets[0].labels.includes('sev:awful'));
+  assert.equal(cli(f, 'edit', '1', '--title', 'z').err, '');
+});

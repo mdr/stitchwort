@@ -77,7 +77,7 @@ function snapshot() {
   } catch (e) {
     if (!(e instanceof lib.BoardError)) throw e; // a broken epics.json must not take the board down
   }
-  return { next: d.next, tickets: d.tickets, statuses: lib.STATUSES, agents: lib.AGENTS.filter(Boolean), epics };
+  return { next: d.next, tickets: d.tickets, statuses: lib.STATUSES, agents: lib.AGENTS.filter(Boolean), labelVocab: lib.LABEL_VOCAB, epics };
 }
 
 function send(res, code, obj) {

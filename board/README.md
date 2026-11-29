@@ -107,6 +107,14 @@ triaged; bugs also get a `sev:`; `state:` only when it applies. They are
 ordinary labels, so `board list --label impact:high` and the page's label
 filter work on them.
 
+The vocabulary lives in one place, `LABEL_VOCAB` in `board/lib.js`, read by
+the CLI and the page. `board add` and `board edit` warn on stderr (never
+refuse; the exit code and stdout are unchanged) when a `kind:`, `state:`,
+`impact:`, `sev:` or `resolution:` label has an unknown value, and `board
+add` also warns when the new ticket has no `kind:` or no `impact:` label. The
+page has a filter for each of kind, state, impact and sev, which combine with
+the other filters.
+
 | Axis | Value | Means |
 |---|---|---|
 | `kind:` | `bug` | the code does something it shouldn't (wrong output, crash, bad message, unsound) |
