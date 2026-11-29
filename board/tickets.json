@@ -7760,9 +7760,9 @@
     {
       "id": 2074,
       "title": "[Sonnet] A std whose core doesn't check makes the CLI panic with 'internal error: the prelude doesn't check' (Session::new); a normal error instead",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3859",
       "labels": [
         "cli",
         "kind:bug",
@@ -15265,9 +15265,9 @@
     {
       "id": 3261,
       "title": "[Sonnet] Recovery: inside a std file, a theorem whose header fails gives E-USES-FAILED for its dependents; and --std mode reports a broken std theorem as E-INTERNAL 'library file doesn't check' via Option.sw's doc link (SW-1983 findings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3859",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -19172,9 +19172,9 @@
     {
       "id": 3859,
       "title": "[Sonnet] A duplicate std theorem name panics the checker ('Std.Float.Theory.mulLeLeft is declared twice' as a Rust panic, no [E-...] line), so filtered output looks like a pass: report E-DUPLICATE as for user code (SW-3732); test with a std file declaring a name twice (SW-3844 finding)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3859",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -28414,9 +28414,9 @@
     {
       "id": 5104,
       "title": "A cycle between two std files (Filter.sw and SortLemmas.sw needing each other) is reported as an internal error; give it a proper error naming both files",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3859",
       "labels": [
         "kind:bug",
         "state:needs-repro",
