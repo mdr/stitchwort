@@ -644,9 +644,10 @@ enum Command {
         /// as native code
         #[arg(long, conflicts_with_all = ["reference", "native"])]
         machine: bool,
-        /// Run the tests as native code, compiled together (the default;
-        /// a test that can't run natively runs on the machine, with the same
-        /// outcome). Fails in a build without the `native` feature
+        /// Native code is already the default: run the tests as native code,
+        /// compiled together. This only makes that explicit; a test that
+        /// can't run natively still runs on the machine, with the same
+        /// outcome. Fails in a build without the `native` feature
         #[arg(long, conflicts_with = "reference")]
         native: bool,
         /// Say on standard error what ran natively, and why anything didn't
@@ -701,10 +702,9 @@ enum Command {
         /// Run on the machine (the bytecode runtime) instead of native code
         #[arg(long, conflicts_with_all = ["js", "reference", "native"])]
         machine: bool,
-        /// Run the whole program as native code, or stop with an error if
-        /// it, or this host, can't (without this, a program native code
-        /// refuses runs on the machine, with a warning). Fails in a build
-        /// without the `native` feature
+        /// Native code is already the default. With this, don't fall back to
+        /// the machine: stop with an error if the program, or this host,
+        /// can't run natively. Fails in a build without the `native` feature
         #[arg(long, conflicts_with_all = ["js", "reference", "machine", "profile"])]
         native: bool,
         /// Say on standard error what ran natively, and why anything didn't
@@ -1153,11 +1153,10 @@ enum Command {
         /// and refer to it from the module
         #[arg(long, requires = "js")]
         source_map: bool,
-        /// Compile `main` and every function it reaches to native code in
-        /// the executable, or fail if any can't be: the executable has no
-        /// machine to fall back to. Without this, a program native code
-        /// refuses is built as the machine's executable, with a warning.
-        /// Fails in a build without the `native` feature
+        /// Native code is already the default. With this, don't fall back to
+        /// the machine: fail if `main` or a function it reaches can't be
+        /// compiled to native code. Fails in a build without the `native`
+        /// feature
         #[arg(long, conflicts_with_all = ["js", "machine"])]
         native: bool,
         /// Build the machine's executable instead of native code
