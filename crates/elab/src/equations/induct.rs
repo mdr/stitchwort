@@ -68,6 +68,16 @@
 //! variable for an alternative that overlaps an earlier one) is proved
 //! where the value there and `p` differ in a constructor.
 //!
+//! **A `match` on several expressions** (`match e1, e2 with`, SW-5171) is
+//! split one expression at a time, as if they were the fields of one value:
+//! below each constructor, the next expression or field the first agreeing
+//! alternative has a constructor at. Its case takes its equation's premises
+//! unchanged (SW-1074): an alternative with a pattern, `(e1, e2) = (p1,
+//! p2)`, built by one `J` per expression split from their equations `ek =
+//! vk`; one of catch-alls, `(vars) → e1 = p1 → e2 ≠ p2` for each earlier
+//! alternative, proved from the equation of an expression whose value
+//! differs from its pattern in a constructor.
+//!
 //! An overlap hypothesis is proved at each leaf of the later arm: where
 //! the values there and the earlier pattern differ in a constructor, by a
 //! hidden definition that tells them apart (`%apartN`); where the earlier
@@ -83,13 +93,12 @@
 //! differ in a constructor); a
 //! recursive call whose arguments depend on a binder it is under (a lambda
 //! passed to `List.map`, §5.1), or inside a lifted `match` that isn't in
-//! tail position on an indexed family; a lifted `match` on several
-//! expressions, or whose
+//! tail position on an indexed family; a lifted `match` whose
 //! patterns aren't constructors, variables and number literals up to 64,
 //! or on an indexed type; a definition whose only recursive calls are in a
 //! split's scrutinee or condition, under a binder their arguments depend
-//! on (such a premise adds no hypothesis, as before SW-5170, rather than
-//! refuse a principle made then). Mutual groups get none (D2181).
+//! on (such a premise adds no hypothesis, rather than refuse a principle
+//! whose other cases are stated). Mutual groups get none (D2181).
 
 use super::*;
 use stitchwort_core::Ev;
@@ -1053,8 +1062,9 @@ impl Elaborator {
                 // (Lean's `f.induct` too). It is in the split's premise, a
                 // binder after the row's, at the depth of the binders
                 // before it. A premise whose calls can't be stated (one
-                // under a binder it depends on) adds none, as before
-                // SW-5170, so that no principle made then is lost (D3688).
+                // under a binder it depends on) adds none rather than refuse
+                // the principle: the case then asks for less than the rule
+                // gives, which is weaker but never false (D3688).
                 let mut ihs = Vec::new();
                 for (j, (_, _, ty)) in binders.iter().enumerate().skip(tk) {
                     let mut found = Vec::new();
@@ -1068,15 +1078,15 @@ impl Elaborator {
                     }
                     let by = depth - j;
                     for ih in found {
-                        let k = ih.under.len();
+                        let nu = ih.under.len();
                         let under = (ih.under.into_iter().enumerate())
                             .map(|(i, (x, icit, ty))| Ok((x, icit, ty.shift(g, by, i)?)))
                             .collect::<R<Vec<_>>>()?;
                         let args = (ih.args.into_iter())
-                            .map(|(a, icit)| Ok((a.shift(g, by, k)?, icit)))
+                            .map(|(a, icit)| Ok((a.shift(g, by, nu)?, icit)))
                             .collect::<R<Vec<_>>>()?;
                         let proof = match ih.proof {
-                            Some(p) => Some(p.shift(g, by, k)?),
+                            Some(p) => Some(p.shift(g, by, nu)?),
                             None => None,
                         };
                         ihs.push(Ih { under, args, proof });
@@ -1592,35 +1602,47 @@ impl Elaborator {
                 cols,
                 ..
             } => {
-                let &[col] = cols.as_slice() else {
-                    return skip("a lifted `match` on several expressions isn't split by stage 2a");
-                };
                 let depth = *depth;
                 let Term::Def(h) = head else {
                     return skip("its `match` isn't a call of a lifted `match`'s helper here");
                 };
                 let g = &self.ev();
-                // The scrutinee's type, the helper's parameter's.
+                let several = cols.len() > 1;
+                // Each scrutinee's type, the helper's parameter's.
                 let (hb, _) = split_pis(g.def(*h).ty(), Some(args.len()));
-                let at: Vec<(Term, usize)> = args[..col]
-                    .iter()
-                    .map(|(a, _)| (a.clone(), depth))
-                    .collect();
-                let col_ty = instantiate(g, &hb[col].ty, col, &at, depth)?;
-                let col_ty = normal_at(g, depth, &col_ty)?;
-                let Term::Data(data, data_args) = col_ty.strip_loc() else {
-                    return skip("a lifted `match`'s scrutinee isn't of a data type");
-                };
-                let data = *data;
-                let decl = g.data(data);
-                if !decl.indices().is_empty() {
-                    return skip("a lifted `match` on an indexed family isn't split by stage 2a");
+                let mut col_tys = Vec::new();
+                for &col in cols {
+                    let at: Vec<(Term, usize)> = args[..col]
+                        .iter()
+                        .map(|(a, _)| (a.clone(), depth))
+                        .collect();
+                    let col_ty = instantiate(g, &hb[col].ty, col, &at, depth)?;
+                    col_tys.push(normal_at(g, depth, &col_ty)?);
+                }
+                // On one expression it is split first, so it must be data; on
+                // several, an expression is split only where a pattern has a
+                // constructor in its column.
+                let mut first_split = None;
+                if !several {
+                    let Term::Data(data, data_args) = col_tys[0].strip_loc() else {
+                        return skip("a lifted `match`'s scrutinee isn't of a data type");
+                    };
+                    if !g.data(*data).indices().is_empty() {
+                        return skip(
+                            "a lifted `match` on an indexed family isn't split by stage 2a",
+                        );
+                    }
+                    let data_args: Vec<Term> = data_args.iter().map(|a| (**a).clone()).collect();
+                    first_split = Some((*data, data_args));
                 }
                 // Each alternative's pattern, from its equation `e = pattern`
-                // (the binder `hyp`, after the pattern's variables and before
-                // the hypotheses that the earlier alternatives didn't match),
-                // or none for a catch-all, which has only those hypotheses.
+                // (`(e1, e2, …) = (p1, p2, …)` on several), the binder `hyp`
+                // after the pattern's variables and before the hypotheses that
+                // the earlier alternatives didn't match; or none for a
+                // catch-all, which has only those hypotheses. A pattern is
+                // stored as one on a tuple of the columns, `ROOT`.
                 let nat = g.env.builtins().nat;
+                let pair = if several { Some(tuple_parts(g)?) } else { None };
                 let mut alts: Vec<Alt> = Vec::new();
                 for (choice, group) in &ways {
                     let case = group[0].1;
@@ -1641,6 +1663,7 @@ impl Elaborator {
                             after,
                             pat: None,
                             eq: None,
+                            order: Vec::new(),
                         });
                         continue;
                     };
@@ -1652,15 +1675,33 @@ impl Elaborator {
                     }
                     let (_, _, eq_ty) = &case.binders[h];
                     let vars = h - depth;
-                    let pat = match eq_ty.strip_loc() {
-                        Term::Eq(_, _, pat) => {
-                            let mut seen = 0;
-                            parse_pat(pat, vars, nat, &mut seen).filter(|_| seen == vars)
-                        }
+                    let whole = match eq_ty.strip_loc() {
+                        Term::Eq(_, _, whole) => Some(&**whole),
                         _ => None,
                     };
-                    let Some(pat @ Pat::Node { .. }) = pat else {
-                        if matches!(eq_ty.strip_loc(), Term::Eq(_, _, p) if big_literal(p)) {
+                    let parts = match (whole, pair) {
+                        (Some(whole), Some(pair)) => untuple(pair, whole, cols.len()),
+                        (Some(whole), None) => Some(vec![whole.clone()]),
+                        (None, _) => None,
+                    };
+                    // The variables are bound left to right, except that on
+                    // several expressions a catch-all's may come elsewhere.
+                    let mut seen = Vec::new();
+                    let pats = parts
+                        .and_then(|ps| {
+                            (ps.iter())
+                                .map(|p| parse_pat(p, vars, nat, &mut seen))
+                                .collect::<Option<Vec<_>>>()
+                        })
+                        .filter(|_| {
+                            seen.len() == vars
+                                && (several || seen.iter().enumerate().all(|(i, &v)| i == v))
+                        });
+                    let ok = pats
+                        .as_ref()
+                        .is_some_and(|ps| several || matches!(ps.as_slice(), [Pat::Node { .. }]));
+                    let Some(pats) = pats.filter(|_| ok) else {
+                        if whole.is_some_and(big_literal) {
                             return skip(format!(
                                 "a lifted `match`'s alternative has a number literal above \
                                  {LITERAL_LIMIT}, which stage 2a would split one `Succ` at a time"
@@ -1672,15 +1713,18 @@ impl Elaborator {
                              splits on",
                         );
                     };
-                    let Pat::Node {
-                        data: pd,
-                        ctor: c,
-                        fields: pf,
-                    } = &pat
-                    else {
-                        unreachable!("matched as a constructor above")
-                    };
-                    if *pd != data || decl.ctors()[*c].fields.len() != pf.len() {
+                    if let (
+                        Some((data, _)),
+                        [
+                            Pat::Node {
+                                data: pd,
+                                ctor: c,
+                                fields: pf,
+                            },
+                        ],
+                    ) = (&first_split, pats.as_slice())
+                        && (pd != data || g.data(*data).ctors()[*c].fields.len() != pf.len())
+                    {
                         return skip(
                             "a lifted `match`'s alternative isn't of its scrutinee's type, or \
                              isn't applied to the fields of that type's constructor",
@@ -1690,8 +1734,13 @@ impl Elaborator {
                         choice: *choice,
                         group: group.clone(),
                         after,
-                        pat: Some(pat),
+                        pat: Some(Pat::Node {
+                            data: ROOT,
+                            ctor: 0,
+                            fields: pats,
+                        }),
                         eq: Some(h),
+                        order: seen,
                     });
                 }
                 alts.sort_by_key(|a| a.choice);
@@ -1700,10 +1749,35 @@ impl Elaborator {
                 if rd != depth {
                     return skip("a lifted `match` is below a split of its own");
                 }
-                let e = args[col].0.clone();
-                let data_args: Vec<Term> = data_args.iter().map(|a| (**a).clone()).collect();
-                let ctors = decl.ctors().len();
+                let scruts: Vec<Term> = cols.iter().map(|&c| args[c].0.clone()).collect();
                 let gl = goal(self, rd)?;
+                let mut x = AltSplit {
+                    d,
+                    lay,
+                    sp,
+                    id,
+                    level,
+                    depth,
+                    scruts: &scruts,
+                    col_tys: &col_tys,
+                    goal: &gl,
+                    alts: &alts,
+                    subs: vec![None; alts.len()],
+                };
+                let root = Open {
+                    data: ROOT,
+                    ctor: 0,
+                    args: Vec::new(),
+                    args_at: depth,
+                    kids: vec![None; cols.len()],
+                    fields: Vec::new(),
+                    eq: depth,
+                    parent: None,
+                };
+                let Some((data, data_args)) = first_split else {
+                    return self.alt_descend(&mut x, splits, &mut vec![root], depth);
+                };
+                let ctors = self.kernel.data(data).ctors().len();
                 let split = match splits.get(&data) {
                     Some(s) => *s,
                     None => {
@@ -1717,32 +1791,22 @@ impl Elaborator {
                     out = Term::app_icit(out, a, Icit::Implicit);
                 }
                 out = Term::app(out, gl.clone());
-                out = Term::app(out, e.clone());
-                let mut x = AltSplit {
-                    d,
-                    lay,
-                    sp,
-                    id,
-                    level,
-                    depth,
-                    data,
-                    data_args: &data_args,
-                    scrut: &e,
-                    goal: &gl,
-                    alts: &alts,
-                    subs: vec![None; alts.len()],
-                };
+                out = Term::app(out, scruts[0].clone());
                 for c in 0..ctors {
                     // The proofs of the alternatives on this constructor
                     // first, so the hidden lemmas are numbered in the
                     // alternatives' order.
                     for (a, alt) in alts.iter().enumerate() {
-                        if matches!(&alt.pat, Some(Pat::Node { ctor, .. }) if *ctor == c) {
+                        let on_c = |p: &Pat| matches!(p, Pat::Node { ctor, .. } if *ctor == c);
+                        if matches!(&alt.pat, Some(Pat::Node { fields, .. }) if on_c(&fields[0])) {
                             self.alt_sub(&mut x, a, splits)?;
                         }
                     }
                     let m = self.kernel.data(data).ctors()[c].fields.len();
-                    let mut nodes = vec![Open::new(data, c, m, data_args.clone(), None, depth)];
+                    let column =
+                        Open::new(data, c, m, data_args.clone(), Some((0, 0, None)), depth);
+                    let mut nodes = vec![root.clone(), column];
+                    nodes[0].kids[0] = Some(1);
                     let body = self.alt_descend(&mut x, splits, &mut nodes, depth + m + 1)?;
                     out = Term::app(out, lams(&self.field_names(data, c), body));
                 }
@@ -2110,43 +2174,61 @@ impl Elaborator {
             return self.alt_leaf(x, splits, a, nodes, cur);
         };
         let g = &self.ev();
-        let node = nodes[ni].clone();
-        let decl = g.data(node.data);
-        // A later field whose type mentions this one: splitting the field
-        // would need the later field's type rewritten by the split, which
-        // stage 2a's lemma doesn't do.
-        let fields = &decl.ctors()[node.ctor].fields;
-        if let Some(j) = (k + 1..fields.len()).find(|&j| fields[j].1.mentions(j - 1 - k)) {
-            return skip(format!(
-                "a later field `{}` of the constructor has a type that depends on the nested \
-                 field `{}`, which stage 2a doesn't split",
-                fields[j].0, fields[k].0
-            ));
-        }
-        // The field's type here.
-        let np = decl.params().len();
-        let mut vals: Vec<(Term, usize)> = node
-            .args
-            .iter()
-            .map(|a| (a.clone(), node.args_at))
-            .collect();
-        for j in 0..k {
-            vals.push((Term::Var(cur - 1 - node.fields[j]), cur));
-        }
-        let fty = instantiate(g, &fields[k].1, np + k, &vals, cur)?;
-        let fty = normal_at(g, cur, &fty)?;
+        // The field's type here; for the root, a column's: the expression it
+        // matches, at `depth`.
+        let (fty, target, level) = if ni == 0 {
+            let target = x.scruts[k].shift(g, cur - x.depth, 0)?;
+            (x.col_tys[k].shift(g, cur - x.depth, 0)?, target, None)
+        } else {
+            let node = nodes[ni].clone();
+            let decl = g.data(node.data);
+            // A later field whose type mentions this one: splitting the field
+            // would need the later field's type rewritten by the split, which
+            // stage 2a's lemma doesn't do.
+            let fields = &decl.ctors()[node.ctor].fields;
+            if let Some(j) = (k + 1..fields.len()).find(|&j| fields[j].1.mentions(j - 1 - k)) {
+                return skip(format!(
+                    "a later field `{}` of the constructor has a type that depends on the \
+                     nested field `{}`, which stage 2a doesn't split",
+                    fields[j].0, fields[k].0
+                ));
+            }
+            let np = decl.params().len();
+            let mut vals: Vec<(Term, usize)> = node
+                .args
+                .iter()
+                .map(|a| (a.clone(), node.args_at))
+                .collect();
+            for j in 0..k {
+                vals.push((Term::Var(cur - 1 - node.fields[j]), cur));
+            }
+            let fty = instantiate(g, &fields[k].1, np + k, &vals, cur)?;
+            let field = node.fields[k];
+            (
+                normal_at(g, cur, &fty)?,
+                Term::Var(cur - 1 - field),
+                Some(field),
+            )
+        };
         let Term::Data(fd, fargs) = fty.strip_loc() else {
-            return skip("a nested pattern's field isn't of a data type");
+            return skip(if ni == 0 {
+                "a lifted `match`'s scrutinee isn't of a data type"
+            } else {
+                "a nested pattern's field isn't of a data type"
+            });
         };
         let fd = *fd;
         if fd != pd {
             return skip("a nested pattern isn't of its field's type");
         }
         if !g.data(fd).indices().is_empty() {
-            return skip("a nested pattern on an indexed family isn't split by stage 2a");
+            return skip(if ni == 0 {
+                "a lifted `match` on an indexed family isn't split by stage 2a"
+            } else {
+                "a nested pattern on an indexed family isn't split by stage 2a"
+            });
         }
         let fargs: Vec<Term> = fargs.iter().map(|a| (**a).clone()).collect();
-        let field = node.fields[k];
         let goal = x.goal.shift(g, cur - x.depth, 0)?;
         let split = match splits.get(&fd) {
             Some(s) => *s,
@@ -2161,10 +2243,10 @@ impl Elaborator {
             out = Term::app_icit(out, a, Icit::Implicit);
         }
         out = Term::app(out, goal);
-        out = Term::app(out, Term::Var(cur - 1 - field));
+        out = Term::app(out, target);
         for c in 0..self.kernel.data(fd).ctors().len() {
             let m = self.kernel.data(fd).ctors()[c].fields.len();
-            let open = Open::new(fd, c, m, fargs.clone(), Some((ni, k, field)), cur);
+            let open = Open::new(fd, c, m, fargs.clone(), Some((ni, k, level)), cur);
             nodes.push(open);
             nodes[ni].kids[k] = Some(nodes.len() - 1);
             let body = self.alt_descend(x, splits, nodes, cur + m + 1);
@@ -2194,12 +2276,32 @@ impl Elaborator {
         let alt = &alts[a];
         let depth = x.depth;
         let g = &self.ev();
-        let (root, proof) = node_proof(g, x.scrut, depth, nodes, 0, cur)?;
+        // Each column's value here and its equation `e = value`.
+        let mut cols: Vec<(Term, Term)> = Vec::new();
+        for (k, e) in x.scruts.iter().enumerate() {
+            cols.push(match nodes[0].kids[k] {
+                Some(c) => node_proof(g, x.scruts, depth, nodes, c, cur)?,
+                None => (e.shift(g, cur - depth, 0)?, Term::Refl),
+            });
+        }
+        let proof = match cols.as_slice() {
+            [(_, proof)] => proof.clone(),
+            _ => tuple_proof(g, x, &cols, cur)?,
+        };
         // The pattern's variables, each the value here and the node it is,
         // if a split made it one.
         let mut vs: Vec<(Term, Option<usize>)> = Vec::new();
         if let Some(p) = &alt.pat {
-            values(nodes, 0, p, cur, &mut vs)?;
+            let mut found = Vec::new();
+            values(nodes, 0, p, cur, &cols, &mut found)?;
+            if found.len() != alt.order.len() {
+                return skip("a lifted `match`'s alternative's variables aren't its pattern's");
+            }
+            let mut placed = vec![None; found.len()];
+            for (v, &at) in found.into_iter().zip(&alt.order) {
+                placed[at] = Some(v);
+            }
+            vs = placed.into_iter().flatten().collect();
         }
         let from = alt.eq.map_or(depth, |h| h + 1);
         if alt.eq.is_some_and(|h| h - depth != vs.len()) {
@@ -2222,22 +2324,25 @@ impl Elaborator {
         let mut lets: Vec<(Name, Term, Term)> = Vec::new();
         for j in 0..nh {
             let level = from + j;
-            let (name, _, ty) = &alt.group[0].1.binders[level];
+            let binders = &alt.group[0].1.binders;
+            let (name, _, ty) = &binders[level];
             let g = &self.ev();
-            let here = remap(g, ty, level, cur + j, &|l| at(g, l, j).ok())?.ok_or_else(|| {
-                Stop::Skip("an alternative's hypothesis couldn't be moved".into())
-            })?;
-            let value = self.alt_refute(
-                x,
-                splits,
-                a,
-                ty,
-                &here,
-                (j, cur),
-                nodes,
-                &vs,
-                (&root, &proof),
-            )?;
+            // On several expressions an overlap hypothesis's equations on
+            // the variables are untyped, and one whose variable is replaced
+            // by a constructor's value here (`[]`) would have a type the
+            // kernel can't infer.
+            let mut typed = ty.clone();
+            if x.scruts.len() > 1 {
+                for (l, (_, _, var_ty)) in binders.iter().enumerate().skip(depth).take(vs.len()) {
+                    let var_ty = var_ty.shift(g, level - l, 0)?;
+                    typed = typed_equations(g, &typed, &Term::Var(level - 1 - l), &var_ty, 0)?;
+                }
+            }
+            let here =
+                remap(g, &typed, level, cur + j, &|l| at(g, l, j).ok())?.ok_or_else(|| {
+                    Stop::Skip("an alternative's hypothesis couldn't be moved".into())
+                })?;
+            let value = self.alt_refute(x, splits, a, ty, &here, (j, cur), nodes, &vs, &cols)?;
             lets.push((name.clone(), here, value));
         }
         let g = &self.ev();
@@ -2274,55 +2379,87 @@ impl Elaborator {
         (j, cur): (usize, usize),
         nodes: &[Open],
         vs: &[(Term, Option<usize>)],
-        (root, proof): (&Term, &Term),
+        cols: &[(Term, Term)],
     ) -> R<Term> {
         let alt = &x.alts[a];
         let g = &self.ev();
-        let (Some((nv, lhs, _)), Some((_, _, pattern))) = (hyp_parts(g, ty), hyp_parts(g, here))
-        else {
+        let (Some((nv, eqs)), Some((_, patterns))) = (hyp_parts(g, ty), hyp_parts(g, here)) else {
             return skip("an alternative's hypothesis isn't `v = pattern → Void`");
         };
-        // Which value the hypothesis is about: one of the variables (by its
-        // level in the hypothesis's own context), or the scrutinee.
-        let own = alt.eq.map_or(x.depth, |h| h + 1) + j + nv;
-        let var = match lhs.strip_loc() {
-            Term::Var(ix) if *ix < own => (own - 1 - ix).checked_sub(x.depth),
-            _ => None,
+        let neq = eqs.len();
+        if patterns.len() != neq {
+            return skip("an alternative's hypothesis isn't `v = pattern → Void`");
         }
-        .filter(|&i| i < vs.len());
-        let (mine, data, args, transport) = match var {
-            Some(i) => {
-                let Some(c) = vs[i].1 else {
-                    return skip(
-                        "an alternative's hypothesis is about a variable that no split takes \
-                         apart, which stage 2a's proof doesn't establish",
-                    );
-                };
+        // The first equation, from the last, whose value here differs from
+        // its pattern in a constructor: about one of the variables (by its
+        // level in the hypothesis's own context), or about a scrutinee.
+        let mut found = None;
+        let mut why = None;
+        for i in (0..neq).rev() {
+            let (lhs, _) = &eqs[i];
+            let own = alt.eq.map_or(x.depth, |h| h + 1) + j + nv + i;
+            let var = match lhs.strip_loc() {
+                Term::Var(ix) if *ix < own => (own - 1 - ix).checked_sub(x.depth),
+                _ => None,
+            }
+            .filter(|&i| i < vs.len());
+            let col = match x.scruts {
+                [_] => Some(0),
+                _ => (0..x.scruts.len()).find(|&k| {
+                    (x.scruts[k].shift(g, own - x.depth, 0))
+                        .is_ok_and(|e| stitchwort_core::value::same_term(lhs, &e))
+                }),
+            };
+            let node = |c: usize| -> R<(DataId, Vec<Term>)> {
                 let n = &nodes[c];
                 let args: Vec<Term> = (n.args.iter())
                     .map(|t| t.shift(g, cur - n.args_at, 0))
                     .collect::<std::result::Result<_, _>>()?;
-                (vs[i].0.clone(), n.data, args, false)
-            }
-            None if alt.pat.is_none() => {
-                let args: Vec<Term> = (x.data_args.iter())
-                    .map(|t| t.shift(g, cur - x.depth, 0))
-                    .collect::<std::result::Result<_, _>>()?;
-                (root.clone(), x.data, args, true)
-            }
-            None => {
-                return skip(
-                    "an alternative's hypothesis isn't about its scrutinee or its variables, \
-                     which stage 2a's proof doesn't establish",
+                Ok((n.data, args))
+            };
+            let (mine, (data, args), transport) = match (var, col) {
+                (Some(i), _) => {
+                    let Some(c) = vs[i].1 else {
+                        why.get_or_insert(
+                            "an alternative's hypothesis is about a variable that no split takes \
+                             apart, which stage 2a's proof doesn't establish",
+                        );
+                        continue;
+                    };
+                    (vs[i].0.clone(), node(c)?, None)
+                }
+                (None, Some(k)) if alt.pat.is_none() => {
+                    let Some(c) = nodes[0].kids[k] else {
+                        why.get_or_insert(
+                            "a lifted `match`'s alternative follows one that a value it takes \
+                             doesn't differ from in a constructor, which stage 2a's proof \
+                             doesn't establish",
+                        );
+                        continue;
+                    };
+                    (cols[k].0.clone(), node(c)?, Some(k))
+                }
+                _ => {
+                    why.get_or_insert(
+                        "an alternative's hypothesis isn't about its scrutinee or its \
+                         variables, which stage 2a's proof doesn't establish",
+                    );
+                    continue;
+                }
+            };
+            let mut path = Vec::new();
+            let Some(at) = clash(g, &mine, &patterns[i].1, &mut path) else {
+                why.get_or_insert(
+                    "a lifted `match`'s alternative follows one that a value it takes doesn't \
+                     differ from in a constructor, which stage 2a's proof doesn't establish",
                 );
-            }
-        };
-        let mut path = Vec::new();
-        let Some(at) = clash(g, &mine, &pattern, &mut path) else {
-            return skip(
-                "a lifted `match`'s alternative follows one that a value it takes doesn't differ \
-                 from in a constructor, which stage 2a's proof doesn't establish",
-            );
+                continue;
+            };
+            found = Some((i, data, args, transport, path, at));
+            break;
+        }
+        let Some((i, data, args, transport, path, at)) = found else {
+            return skip(why.unwrap_or("an alternative's hypothesis isn't `v = pattern → Void`"));
         };
         let inst = apart_instance(g, &path, at, &args, cur)?;
         let disc = self.induct_apart(x.d, &mut splits.discs, data, &path, at, inst.as_deref())?;
@@ -2335,8 +2472,8 @@ impl Elaborator {
         ) else {
             return skip("no `Unit`");
         };
-        // Under the `j` hypotheses and this one's variables and equation.
-        let under = j + nv + 1;
+        // Under the `j` hypotheses and this one's variables and equations.
+        let under = j + nv + neq;
         let applied = |y: Term, extra: usize| -> R<Term> {
             let mut t = Term::Def(disc);
             for a in &args {
@@ -2350,8 +2487,9 @@ impl Elaborator {
         let trivial = Term::Ctor(unit, trivial, Vec::new());
         // `disc v`: by computation for a variable, which is the value here;
         // for the scrutinee, from its equation turned round.
-        let got = if transport {
-            let e = x.scrut.shift(g, cur - x.depth + under, 0)?;
+        let got = if let Some(k) = transport {
+            let (e, proof) = (&x.scruts[k], &cols[k].1);
+            let e = e.shift(g, cur - x.depth + under, 0)?;
             let m1 = lam(
                 "y",
                 lam(
@@ -2381,10 +2519,10 @@ impl Elaborator {
         let void = Term::J(
             Rc::new(m2),
             Rc::new(got),
-            Rc::new(Term::Var(0)),
+            Rc::new(Term::Var(neq - 1 - i)),
             ProofMark::Unknown,
         );
-        let names: Vec<(Name, Icit)> = (0..=nv)
+        let names: Vec<(Name, Icit)> = (0..nv + neq)
             .map(|i| (format!("x{i}").into(), Icit::Explicit))
             .collect();
         Ok(lams(&names, void))
@@ -2528,11 +2666,11 @@ enum Pat {
 const LITERAL_LIMIT: u32 = 64;
 
 /// `t`, the right side of an alternative's equation with `n` variables, as
-/// a pattern, the variables being bound in order, left to right.
-fn parse_pat(t: &Term, n: usize, nat: Option<DataId>, seen: &mut usize) -> Option<Pat> {
+/// a pattern; `seen` gets the position of each variable, left to right.
+fn parse_pat(t: &Term, n: usize, nat: Option<DataId>, seen: &mut Vec<usize>) -> Option<Pat> {
     match t.strip_loc() {
-        Term::Var(i) if *seen < n && *i == n - 1 - *seen => {
-            *seen += 1;
+        Term::Var(i) if *i < n && !seen.contains(&(n - 1 - i)) => {
+            seen.push(n - 1 - i);
             Some(Pat::Leaf)
         }
         Term::Ctor(data, ctor, xs) => {
@@ -2613,11 +2751,14 @@ struct Alt<'c> {
     after: usize,
     pat: Option<Pat>,
     eq: Option<usize>,
+    /// The position among the alternative's variables of each of its
+    /// pattern's, left to right.
+    order: Vec<usize>,
 }
 
-/// A lifted `match`'s split ([`Elaborator::alt_descend`]): the scrutinee
-/// `scrut` of type `data data_args` and the goal, at `depth`, and its
-/// alternatives' proofs, each made once.
+/// A lifted `match`'s split ([`Elaborator::alt_descend`]): the
+/// expressions it matches, `scruts`, of types `col_tys` (normalised), and
+/// the goal, at `depth`, and its alternatives' proofs, each made once.
 struct AltSplit<'a, 'c> {
     d: &'a Def,
     lay: &'a Layout,
@@ -2625,16 +2766,22 @@ struct AltSplit<'a, 'c> {
     id: DefId,
     level: usize,
     depth: usize,
-    data: DataId,
-    data_args: &'a [Term],
-    scrut: &'a Term,
+    scruts: &'a [Term],
+    col_tys: &'a [Term],
     goal: &'a Term,
     alts: &'a [Alt<'c>],
     subs: Vec<Option<Term>>,
 }
 
-/// A constructor split out of the scrutinee, or out of a field of another
-/// such: where its fields are bound, and those split again.
+/// The data type of the root of a lifted `match`'s split: the tuple of the
+/// expressions it matches, never itself split, whose fields are those
+/// expressions. A pattern of an alternative is one on it.
+const ROOT: DataId = DataId(usize::MAX);
+
+/// A constructor split out of an expression a lifted `match` matches, or
+/// out of a field of another such: where its fields are bound, and those
+/// split again. Node 0 is the root ([`ROOT`]), whose kids are the
+/// expressions split, and which binds nothing.
 #[derive(Clone)]
 struct Open {
     data: DataId,
@@ -2647,8 +2794,9 @@ struct Open {
     fields: Vec<usize>,
     eq: usize,
     /// The node and field it was split out of, and that field's level
-    /// (none: the scrutinee).
-    parent: Option<(usize, usize, usize)>,
+    /// (none for an expression the `match` matches, the root's field; no
+    /// parent: the root).
+    parent: Option<(usize, usize, Option<usize>)>,
 }
 
 impl Open {
@@ -2657,7 +2805,7 @@ impl Open {
         ctor: usize,
         m: usize,
         args: Vec<Term>,
-        parent: Option<(usize, usize, usize)>,
+        parent: Option<(usize, usize, Option<usize>)>,
         at: usize,
     ) -> Open {
         Open {
@@ -2715,13 +2863,14 @@ fn unsplit(nodes: &[Open], p: &Pat) -> Option<(usize, usize, DataId)> {
 }
 
 /// The values of pattern `p`'s variables at node `i`, in a context of `cur`
-/// variables, left to right: each a field, or the term of the node split
-/// out of it.
+/// variables, left to right: each a field (for the root, the column's
+/// value in `cols`), or the term of the node split out of it.
 fn values(
     nodes: &[Open],
     i: usize,
     p: &Pat,
     cur: usize,
+    cols: &[(Term, Term)],
     out: &mut Vec<(Term, Option<usize>)>,
 ) -> R<()> {
     let Pat::Node { fields, .. } = p else {
@@ -2729,9 +2878,10 @@ fn values(
     };
     for (k, f) in fields.iter().enumerate() {
         match (f, nodes[i].kids[k]) {
-            (Pat::Node { .. }, Some(c)) => values(nodes, c, f, cur, out)?,
+            (Pat::Node { .. }, Some(c)) => values(nodes, c, f, cur, cols, out)?,
             (Pat::Node { .. }, None) => return skip("a nested pattern isn't split"),
             (Pat::Leaf, Some(c)) => out.push((node_term(nodes, c, cur), Some(c))),
+            (Pat::Leaf, None) if i == 0 => out.push((cols[k].0.clone(), None)),
             (Pat::Leaf, None) => out.push((Term::Var(cur - 1 - nodes[i].fields[k]), None)),
         }
     }
@@ -2751,11 +2901,11 @@ fn node_term(nodes: &[Open], i: usize, cur: usize) -> Term {
 }
 
 /// The term of node `i` and a proof `target = term` of it, from the
-/// equations bound on the way, in a context of `cur` variables; the root's
-/// target is `scrut`, at `depth`.
+/// equations bound on the way, in a context of `cur` variables; a root's
+/// field's target is its expression in `scruts`, at `depth`.
 fn node_proof(
     g: &Ev,
-    scrut: &Term,
+    scruts: &[Term],
     depth: usize,
     nodes: &[Open],
     i: usize,
@@ -2763,8 +2913,9 @@ fn node_proof(
 ) -> R<(Term, Term)> {
     let node = &nodes[i];
     let target = match node.parent {
-        Some((_, _, l)) => Term::Var(cur - 1 - l),
-        None => scrut.shift(g, cur - depth, 0)?,
+        Some((_, _, Some(l))) => Term::Var(cur - 1 - l),
+        Some((_, k, None)) => scruts[k].shift(g, cur - depth, 0)?,
+        None => return skip("the root of a `match`'s split isn't a value"),
     };
     let mut args: Vec<Term> = node
         .fields
@@ -2781,7 +2932,7 @@ fn node_proof(
     );
     for k in 0..args.len() {
         let Some(c) = node.kids[k] else { continue };
-        let (t, p) = node_proof(g, scrut, depth, nodes, c, cur)?;
+        let (t, p) = node_proof(g, scruts, depth, nodes, c, cur)?;
         let mut shifted = Vec::new();
         for (j, a) in args.iter().enumerate() {
             shifted.push(if j == k {
@@ -2816,9 +2967,82 @@ fn node_proof(
     Ok((Term::ctor(node.data, node.ctor, args), proof))
 }
 
-/// A hypothesis `(vars) → v = p → Void` (or `¬(v = p)`, under its
-/// variables): how many variables, and `v` and `p` under them.
-fn hyp_parts(g: &Ev, ty: &Term) -> Option<(usize, Term, Term)> {
+/// The `n` components of `t`, a tuple `(t1, t2, …)` nested to the right.
+fn untuple(pair: (DataId, usize), t: &Term, n: usize) -> Option<Vec<Term>> {
+    let mut out = Vec::new();
+    let mut t = t.clone();
+    while out.len() + 1 < n {
+        let Term::Ctor(d, c, xs) = t.strip_loc() else {
+            return None;
+        };
+        let [a, rest] = xs.as_slice() else {
+            return None;
+        };
+        if (*d, *c) != pair {
+            return None;
+        }
+        out.push((**a).clone());
+        t = (**rest).clone();
+    }
+    out.push(t);
+    Some(out)
+}
+
+/// A proof of `(e1, e2, …) = (v1, v2, …)` from each column's `ek = vk`
+/// (`cols`, in a context of `cur` variables), one `J` for each column
+/// split: an alternative's equation on several expressions.
+fn tuple_proof(g: &Ev, x: &AltSplit, cols: &[(Term, Term)], cur: usize) -> R<Term> {
+    let pair = tuple_parts(g)?;
+    let up = |t: &Term, by: usize| t.shift(g, by, 0);
+    let es: Vec<Term> = (x.scruts.iter())
+        .map(|e| up(e, cur - x.depth))
+        .collect::<std::result::Result<_, _>>()?;
+    let tys: Vec<Term> = (x.col_tys.iter())
+        .map(|t| up(t, cur - x.depth + 2))
+        .collect::<std::result::Result<_, _>>()?;
+    let ty = Rc::new(tuple_ty(pair.0, &tys));
+    let lhs = Rc::new(up(&tuple(pair, &es), 2)?);
+    let mut rhs = es.clone();
+    let mut proof = Term::Refl;
+    for (k, (value, eq)) in cols.iter().enumerate() {
+        if matches!(eq, Term::Refl) {
+            continue;
+        }
+        let mut under: Vec<Term> = (rhs.iter())
+            .map(|t| up(t, 2))
+            .collect::<std::result::Result<_, _>>()?;
+        under[k] = Term::Var(1);
+        let motive = Term::Lam(
+            "z".into(),
+            Icit::Explicit,
+            Rc::new(Term::Lam(
+                "e".into(),
+                Icit::Explicit,
+                Rc::new(Term::Eq(
+                    Some(ty.clone()),
+                    lhs.clone(),
+                    Rc::new(tuple(pair, &under)),
+                )),
+                ProofMark::Unknown,
+            )),
+            ProofMark::Unknown,
+        );
+        proof = Term::J(
+            Rc::new(motive),
+            Rc::new(proof),
+            Rc::new(eq.clone()),
+            ProofMark::Unknown,
+        );
+        rhs[k] = value.clone();
+    }
+    Ok(proof)
+}
+
+/// A hypothesis `(vars) → v1 = p1 → … → vn = pn → Void` (or ending
+/// `¬(vn = pn)`): how many variables, and each `vi` and `pi`, under the
+/// variables and the equations before it. The equations are the binders
+/// after the last one that isn't an equation.
+fn hyp_parts(g: &Ev, ty: &Term) -> Option<(usize, Vec<(Term, Term)>)> {
     let not = g.env.registry().def(Builtin::Not);
     let mut binders: Vec<Term> = Vec::new();
     let mut t = ty.strip_loc();
@@ -2835,11 +3059,13 @@ fn hyp_parts(g: &Ev, ty: &Term) -> Option<(usize, Term, Term)> {
             _ => break,
         }
     }
-    let nv = binders.len().checked_sub(1)?;
-    match binders.pop()?.strip_loc() {
-        Term::Eq(_, v, p) => Some((nv, (**v).clone(), (**p).clone())),
+    let eq = |t: &Term| match t.strip_loc() {
+        Term::Eq(_, v, p) => Some(((**v).clone(), (**p).clone())),
         _ => None,
-    }
+    };
+    let nv = (binders.iter().rposition(|b| eq(b).is_none())).map_or(0, |i| i + 1);
+    let eqs: Vec<(Term, Term)> = binders[nv..].iter().filter_map(eq).collect();
+    (!eqs.is_empty()).then_some((nv, eqs))
 }
 
 /// `t`, a term in the context of `f`'s first `from` parameters, at `to`,

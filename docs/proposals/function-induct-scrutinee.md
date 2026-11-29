@@ -232,6 +232,12 @@ still get nothing. This is today plus SW-2877's message.
    right (the principle would otherwise claim to cover a call it doesn't),
    and it is the only way A removes anything. How many definitions: not
    known, see [§7](#7-not-covered).
+   **As built (SW-5170):** kept, not refused, as the orchestrator's call
+   (29 Nov 2026, docs/reviews/SW-5170-induct-scrutinee-review.md §4): such a
+   premise adds no hypothesis and the principle is still made. Its case
+   then asks for less than the rule gives, so it is weaker, never false, and
+   no principle made before is lost. docs/syntax.md says that such a call
+   adds none. The same call in a right side still refuses the principle.
 5. No cost in trust or checking: each hypothesis is one more recursive call
    in a proof term the kernel checks anyway.
 
@@ -371,6 +377,22 @@ split of its own" (induct.rs:1670-1672) bites when the second column's split
 sits under the first's. If it does, the lane lifts it for columns of one
 `match` or reports it; it must not ship a principle for some several-column
 matches and a vague refusal for the rest without saying which.
+
+**As built (SW-5171):** S2. The columns are the fields of a root node that is
+never split itself (`ROOT` in induct.rs), so `alt_descend` splits them by the
+order rule unchanged, and all of one `match`'s splits happen in one step:
+`rd != depth` doesn't arise. A one-expression `match` goes through the same
+code with its expression split first, as before, so its proofs are the same
+terms. Three things the note didn't foresee:
+- a `_` column's variable can be bound after the pattern's own variables
+  (`(fst, [a])` binds `a`, then `fst`), so each alternative records the order;
+- an overlap premise about such a variable (`fst ≠ [a]`) is an untyped
+  equation, which the proof types from the variable before putting a
+  constructor's value in its place;
+- a catch-all's premise lists its equations in whatever order the helper has
+  them (`x = 0 → [x].head = Some b → …`), so each is matched to its column by
+  its term, and the one refuted is the first, from the last, whose value
+  differs from its pattern in a constructor.
 
 ## 4. Order
 

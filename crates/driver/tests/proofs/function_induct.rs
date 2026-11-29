@@ -565,14 +565,6 @@ def weave (k: Nat) (xs: List Nat) (ys: List Nat): Option Nat
           | Some n => weave k restA restB [decreasing := arithmetic]
       else None
     | _, _ => Some k
-
--- A `match` on several expressions isn't split yet (SW-5171).
-def bits: List Nat → Option (List Nat)
-  | [] => Some []
-  | [x, ..rest] =>
-    match List.head [x], bits rest with
-      | Some b, Some more => Some [b, ..more]
-      | _, _ => None
 ";
     with_source(source.to_string(), |session| {
         let expected = [
@@ -589,10 +581,76 @@ def bits: List Nat → Option (List Nat)
             })
             .collect();
         assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
-        let why = skipped(session, "bits.induct");
-        assert!(why.contains("several"), "{why}");
     });
 }
+
+/// A lifted `match` on several expressions is split one expression at a
+/// time, and each case takes its equation's premises unchanged (SW-5171,
+/// docs/proposals/function-induct-scrutinee.md §3): `(e1, e2) = (p1, p2)`
+/// for an alternative with a pattern, and for one of catch-alls `(vars) →
+/// e1 = p1 → e2 ≠ p2` for each earlier alternative. Whole statements:
+/// `three` has three expressions, an alternative whose `_` binds a variable
+/// out of order and overlaps an earlier one, and a catch-all with three
+/// such premises; `pairs` a nested pattern in one column.
+#[test]
+fn a_match_on_several_expressions_is_split() {
+    let source = "
+import Std (Eq, List, Nat, Option)
+
+def bits: List Nat → Option (List Nat)
+  | [] => Some []
+  | [x, ..rest] =>
+    match List.head [x], bits rest with
+      | Some b, Some more => Some [b, ..more]
+      | _, _ => None
+
+def mixed: List Nat → Option Nat
+  | [] => None
+  | [x, ..rest] =>
+    match mixed rest, x with
+      | Some m, Zero => Some m
+      | Some m, n => Some (m + n)
+      | None, n => Some n
+
+def three: List Nat → Option Nat
+  | [] => Some 0
+  | [x, ..rest] =>
+    match List.head [x], three rest, x with
+      | Some b, Some m, Zero => Some (b + m)
+      | None, _, Succ k => Some k
+      | _, None, _ => None
+      | _, _, _ => Some 1
+
+def pairs: List Nat → Option Nat
+  | [] => None
+  | [x, ..rest] =>
+    match rest, pairs rest with
+      | [a, b, ..more], Some n => Some (a + b + n)
+      | [a], _ => Some a
+      | _, None => Some x
+      | _, _ => None
+";
+    with_source(source.to_string(), |session| {
+        let expected = [
+            ("bits.induct", BITS),
+            ("mixed.induct", MIXED),
+            ("three.induct", THREE),
+            ("pairs.induct", PAIRS),
+        ];
+        let wrong: Vec<String> = (expected.iter())
+            .filter_map(|(name, want)| {
+                let got = generated(session, name);
+                (got != *want).then(|| format!("{name}:\n{got}"))
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+    });
+}
+
+const BITS: &str = "(motive: List Nat → Option (List Nat) → Prop) → (eq1: motive [] (Some [])) → (eq2Alt1: (x: Nat) → (rest: List Nat) → (b: Nat) → (more: List Nat) → ([x].head, bits rest) = (Some b, Some more) → motive rest (bits rest) → motive [x, ..rest] (Some [b, ..more])) → (eq2Alt2: (x: Nat) → (rest: List Nat) → (∀ (b: Nat) (more: List Nat) => [x].head = Some b → bits rest ≠ Some more) → motive rest (bits rest) → motive [x, ..rest] None) → (x: List Nat) → motive x (bits x)";
+const MIXED: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2Alt1: (x: Nat) → (rest: List Nat) → (m: Nat) → (mixed rest, x) = (Some m, 0) → motive rest (mixed rest) → motive [x, ..rest] (Some m)) → (eq2Alt2: (x: Nat) → (rest: List Nat) → (m: Nat) → (n: Nat) → (mixed rest, x) = (Some m, n) → n ≠ 0 → motive rest (mixed rest) → motive [x, ..rest] (Some (m + n))) → (eq2Alt3: (x: Nat) → (rest: List Nat) → (n: Nat) → (mixed rest, x) = (None, n) → motive rest (mixed rest) → motive [x, ..rest] (Some n)) → (x: List Nat) → motive x (mixed x)";
+const THREE: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] (Some 0)) → (eq2Alt1: (x: Nat) → (rest: List Nat) → (b: Nat) → (m: Nat) → ([x].head, three rest, x) = (Some b, Some m, 0) → motive rest (three rest) → motive [x, ..rest] (Some (b + m))) → (eq2Alt2: (x: Nat) → (rest: List Nat) → (k: Nat) → (fst: Option Nat) → ([x].head, three rest, x) = (None, fst, Succ k) → motive rest (three rest) → motive [x, ..rest] (Some k)) → (eq2Alt3: (x: Nat) → (rest: List Nat) → (snd: Nat) → (fst: Option Nat) → ([x].head, three rest, x) = (fst, None, snd) → (∀ (k: Nat) => snd = Succ k → fst ≠ None) → motive rest (three rest) → motive [x, ..rest] None) → (eq2Alt4: (x: Nat) → (rest: List Nat) → (∀ (b m: Nat) => x = 0 → [x].head = Some b → three rest ≠ Some m) → (∀ (k: Nat) => x = Succ k → [x].head ≠ None) → three rest ≠ None → motive rest (three rest) → motive [x, ..rest] (Some 1)) → (x: List Nat) → motive x (three x)";
+const PAIRS: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2Alt1: (x: Nat) → (rest: List Nat) → (a: Nat) → (b: Nat) → (more: List Nat) → (n: Nat) → (rest, pairs rest) = ([a, b, ..more], Some n) → motive rest (pairs rest) → motive [x, ..rest] (Some (a + b + n))) → (eq2Alt2: (x: Nat) → (rest: List Nat) → (a: Nat) → (snd: Option Nat) → (rest, pairs rest) = ([a], snd) → motive rest (pairs rest) → motive [x, ..rest] (Some a)) → (eq2Alt3: (x: Nat) → (rest: List Nat) → (fst: List Nat) → (rest, pairs rest) = (fst, None) → (∀ (a: Nat) => fst ≠ [a]) → motive rest (pairs rest) → motive [x, ..rest] (Some x)) → (eq2Alt4: (x: Nat) → (rest: List Nat) → (∀ (a b: Nat) (more: List Nat) (n: Nat) => rest = [a, b, ..more] → pairs rest ≠ Some n) → (∀ (a: Nat) => rest ≠ [a]) → pairs rest ≠ None → motive rest (pairs rest) → motive [x, ..rest] None) → (x: List Nat) → motive x (pairs x)";
 
 const COUNT: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2None: (x: Nat) → (rest: List Nat) → count rest = None → motive rest (count rest) → motive [x, ..rest] (Some x)) → (eq2Some: (x: Nat) → (rest: List Nat) → (n: Nat) → count rest = Some n → motive rest (count rest) → motive [x, ..rest] (Some (n + 1))) → (x: List Nat) → motive x (count x)";
 const SETTLE: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2IfTrueNone: (head: Nat) → (rest: List Nat) → rest.length < [head, ..rest].length → settle rest = None → motive rest (settle rest) → motive [head, ..rest] None) → (eq2IfTrueSome: (head: Nat) → (rest: List Nat) → rest.length < [head, ..rest].length → (value: Nat) → settle rest = Some value → motive rest (settle rest) → motive [head, ..rest] (settle rest)) → (eq2IfFalse: (head: Nat) → (rest: List Nat) → ¬(rest.length < [head, ..rest].length) → motive [head, ..rest] None) → (xs: List Nat) → motive xs (settle xs)";
