@@ -9244,14 +9244,14 @@
     {
       "id": 2536,
       "title": "Native by default, step 2: N5 (differential suite under --native, fix findings), machine fallback in built executables, Cranelift in the default binary, N6 (native default for run, test, build; --machine)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": "",
       "labels": [],
       "epic": "effects-native",
       "body": "D3448 yes. After SW-2535's plan; split into lanes from it.\n\nSplit per SW-2535 plan: SW-2542 (N5a), SW-2543 (T), SW-2544 (C), SW-2545 (F), then N5b broad run (orchestrator), SW-2546 (N6).\n\n\nAudit note (22 Nov): Umbrella for D3448. Split lanes SW-2542/2543 are done; SW-2544, 2545, 2546 remain. crates/cli/Cargo.toml:37 still has native off by default, so not done. Audit 22 Nov: umbrella for D3448; remaining lanes SW-2544, 2545, 2546.\n",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9309,27 +9309,27 @@
     {
       "id": 2544,
       "title": "Native default C: native feature on by default in crates/cli and stitchwort-bin; dev/features-check asserts the web build has no Cranelift",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-2544",
       "labels": [],
       "epic": "effects-native",
-      "body": "D3448; plan step 3. 60 min.\n\nAudit note (22 Nov): crates/cli/Cargo.toml:36-37 still says native is off by default.\n",
+      "body": "D3448; plan step 3. 60 min.\n\nAudit note (22 Nov): crates/cli/Cargo.toml:36-37 still says native is off by default.\n\nStarted 29 Nov (Matt: 'let's work towards making native the default'). Expected: 25 min.",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
       "id": 2545,
       "title": "Native default F: machine fallback for run and build when native refuses (shape per D3449)",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Sonnet",
-      "where": "",
+      "where": ".claude/worktrees/SW-2545",
       "labels": [],
       "epic": "effects-native",
-      "body": "D3448; plan step 4. Waits for D3449. 90 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no machine fallback for run/build when native refuses; D3449 recorded.\n",
+      "body": "D3448; plan step 4. Waits for D3449. 90 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no machine fallback for run/build when native refuses; D3449 recorded.\n\nStarted 29 Nov, parallel with SW-2544. D3449 scope: whole-program fallback. Expected: 35 min.",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
