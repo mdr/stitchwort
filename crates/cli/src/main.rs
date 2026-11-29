@@ -3975,10 +3975,10 @@ fn run_target(
         }
     } else if reference {
         Runner::Reference
-    } else if machine {
-        Runner::Machine
     } else if let Some(top) = profile {
         Runner::Profile { top }
+    } else if machine {
+        Runner::Machine
     } else if alloc_trace.is_some() {
         Runner::Machine
     } else {
