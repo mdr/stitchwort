@@ -23,6 +23,19 @@
 //! offset. A function with a relocation the cache can't write down (a
 //! kind or a target this generator doesn't make) is compiled every time.
 //!
+//! **Who uses it:** `run`, `build --native` (object code, whose flags differ,
+//! so its entries are its own) and `test --native` share the one file of a
+//! cache directory.
+//!
+//! **What an edit costs** (SW-5142, measured on tools/fmt): an edit that
+//! doesn't change the program `main` reaches compiles nothing; one that adds a
+//! function in the middle recompiles nearly every function after it, since
+//! the IR holds numbers of the program's entities (function ids of callees,
+//! and as immediates the body, lambda, global and table numbers) that shift
+//! by the insertion. Only 15 of 4103 functions differed once those numbers
+//! were masked, so keying by name would keep most of them, but the code
+//! carries the numbers as immediates, which a cache hit can't patch.
+//!
 //! **The file** is one per cache directory, `native-code` beside the check
 //! cache, read whole at the start and written whole, through a temporary
 //! file and a rename, when a run compiled something new. It starts with the
