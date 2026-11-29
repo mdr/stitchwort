@@ -305,22 +305,37 @@ fn partial_with_forwarded_abilities_prints_the_same_both_ways() {
 /// limit stops (a product: a sum would be a loop, `stitchwort_rt::sums`).
 #[test]
 fn running_out_of_resources_is_reported_alike() {
-    let path = source_file(
-        "runaway.sw",
-        r#"
+    // Native code allows 16 million pending calls, the machine 2 million
+    // (D3450), and running out of the native limit would take gigabytes of
+    // stack: under `STITCHWORT_TEST_RUN=native` the default run only has to
+    // get past the machine's limit, where `--reference` still stops.
+    let native = crate::common::native_wanted();
+    let runaway = |depth: u32| {
+        source_file(
+            &format!("runaway{depth}.sw"),
+            &format!(
+                r#"
 import Std (Nat)
 
 def count : Nat -> Nat
   | 0      => 0
   | Succ n => 2 * count n
 
-def main () : {IO} () :=
+def main () : {{IO}} () :=
   IO.print "before"
-  IO.print (Nat.toText (count (5 * 1000 * 1000)))
-"#,
-    );
+  IO.print (Nat.toText (count ({depth} * 1000 * 1000)))
+"#
+            ),
+        )
+    };
     for reference in [false, true] {
-        let output = run(&path, reference, b"");
+        if native && !reference {
+            let output = run(&runaway(3), false, b"");
+            assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+            assert_eq!(text(&output.stdout), "before\n0\n");
+            continue;
+        }
+        let output = run(&runaway(5), reference, b"");
         assert_eq!(output.status.code(), Some(2), "{}", text(&output.stderr));
         assert_eq!(text(&output.stdout), "before\n");
         let stderr = text(&output.stderr);

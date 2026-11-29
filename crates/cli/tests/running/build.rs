@@ -137,7 +137,27 @@ fn build(dir: &Path, args: &[&str]) {
         text(&output.stderr)
     );
     // The linker said nothing: no warnings.
-    assert_eq!(text(&output.stderr), "");
+    assert_eq!(without_lints(&text(&output.stderr)), "");
+}
+
+/// `stderr` without the lint diagnostics (`[L-NAME] ...`, up to the line
+/// that closes their snippet): style suggestions about the program, which
+/// build and run print before anything else. What's left is the runtime's
+/// and the linker's words, and every other diagnostic.
+fn without_lints(stderr: &str) -> String {
+    let mut kept = String::new();
+    let mut in_lint = false;
+    for line in stderr.split_inclusive('\n') {
+        if line.starts_with("[L-") {
+            in_lint = true;
+        }
+        if !in_lint {
+            kept.push_str(line);
+        } else if line.starts_with("────╯") {
+            in_lint = false;
+        }
+    }
+    kept
 }
 
 /// The executable `exe` on `input`, in its own folder, where `stitchwort`
@@ -465,18 +485,33 @@ fn a_program_out_of_frames_reports_as_run_does() {
     if !have_cc() {
         return;
     }
+    // Native code allows 16 million pending calls, the machine 2 million
+    // (D3450), and running out of the native limit would take gigabytes of
+    // stack. So under `STITCHWORT_TEST_RUN=native` the recursion is only
+    // deeper than the machine's limit, and must succeed, alike in both.
+    let native = crate::common::native_wanted();
+    let depth = if native { 3 } else { 5 };
     let dir = work_dir("frames");
-    let source = "import Std (Nat)\n\n\
-                  def count : Nat -> Nat\n  \
-                    | 0      => 0\n  \
-                    | Succ n => 2 * count n\n\n\
-                  def main () : {IO} () :=\n  \
-                    IO.print \"before\"\n  \
-                    IO.print (Nat.toText (count (5 * 1000 * 1000)))\n";
+    let source = format!(
+        "import Std (Nat)\n\n\
+         def count : Nat -> Nat\n  \
+           | 0      => 0\n  \
+           | Succ n => 2 * count n\n\n\
+         def main () : {{IO}} () :=\n  \
+           IO.print \"before\"\n  \
+           IO.print (Nat.toText (count ({depth} * 1000 * 1000)))\n"
+    );
     std::fs::write(dir.join("runaway.sw"), source).expect("write the source");
     build(&dir, &["runaway.sw", "--cache-dir", CACHE]);
     let built = run_executable(&dir.join("runaway"), b"");
     let ran = stitchwort(&dir, &["run", "--cache-dir", CACHE, "runaway.sw"], b"");
+    if native {
+        for output in [&built, &ran] {
+            assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+            assert_eq!(text(&output.stdout), "before\n0\n");
+        }
+        return;
+    }
     assert_eq!(built.status.code(), Some(2));
     assert_eq!(ran.status.code(), Some(2));
     assert_eq!(text(&built.stdout), "before\n");
@@ -714,7 +749,19 @@ fn the_roguelike_plays_as_it_does_under_run() {
     }
     let dir = work_dir("rogue");
     let project = seeded_rogue(&dir);
-    build(&dir, &["rogue", "-o", "rogue-game"]);
+    // The machine executable specifically: not under the `--native` switch.
+    let mut command = crate::common::cli_plain("build");
+    command
+        .args(["rogue", "-o", "rogue-game"])
+        .current_dir(&dir)
+        .env("STITCHWORT_RUNTIME", runtime_library());
+    let output = run_with_input(command, b"");
+    assert!(
+        output.status.success(),
+        "build failed: {}",
+        text(&output.stderr)
+    );
+    assert_eq!(without_lints(&text(&output.stderr)), "");
     let exe = dir.join("rogue-game");
     let built = run_executable(&exe, b"jjlq");
     let ran = stitchwort(&project, &["run", "Rogue.main"], b"jjlq");
@@ -1580,7 +1627,7 @@ fn fmt_answers_for_a_folder_of_files_under_run_and_built() {
             };
             (
                 text(&output.stdout),
-                text(&output.stderr),
+                without_lints(&text(&output.stderr)),
                 output.status.code(),
             )
         };
