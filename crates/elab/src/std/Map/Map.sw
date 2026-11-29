@@ -231,6 +231,18 @@ def Map.counts [auto ord: Ord k] (xs: List k): Map k Nat :=
 --| The first entry, in key order, for which `p` holds.
 def Map.find (m: Map k v [ord := o]) (p: k → v → Bool): Option (k, v) := m.toList.find (e => p e.fst e.snd)
 
+--| The key of the first entry, in key order, for which `p` holds: `m.findKey (key value => value > 2)`
+--| is the smallest key with a value above 2, and `None` when there is none ([`Map.findKeyFind`]).
+def Map.findKey (m: Map k v [ord := o]) (p: k → v → Bool): Option k := (m.find p).map Pair.fst
+
+--| The value of the first entry, in key order, for which `p` holds: `m.findValue (key value => key > 2)`
+--| is the value under the smallest key above 2, and `None` when there is none ([`Map.findValueFind`]).
+def Map.findValue (m: Map k v [ord := o]) (p: k → v → Bool): Option v := (m.find p).map Pair.snd
+
+--| The first `Some` that `f` gives over the entries, in key order, like [`List.findMap`]:
+--| `m.findMap (key value => if value > 2 then Some (key + value) else None)` ([`Map.findMapSome`]).
+def Map.findMap (m: Map k v [ord := o]) (f: k → v → Option b): Option b := m.toList.findMap (e => f e.fst e.snd)
+
 --| The entry with the smallest key, O(log n): the first of `Map.toList` ([`Map.minToList`]).
 def Map.min (m: Map k v [ord := o]): Option (k, v) :=
   Quot.lift Map.Raw.min (a b same => Map.Raw.minRespects a b same) m.raw
@@ -360,6 +372,90 @@ theorem Map.memToList ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
       Eq.trans (Map.getToList m key) (Map.Spec.lookupOfMem key value None (Map.toList m) (Map.toListSorted m) mem),
     backward = found => Map.Spec.memOfLookup key value (Map.toList m) (Eq.trans (Map.getToList m key).flipped found)
   }
+
+--| A value is among a map's values exactly when some key maps to it.
+theorem Map.memValues ∀ [auto ord: Ord k] (m: Map k v) (value: v):
+    value ∈ m.values ↔ ∃ (key: k) => m.get key = Some value :=
+  {
+    forward = member =>
+      let ((key, found), inList, same) := List.memMapElim Pair.snd value (Map.toList m) member
+      (key, rewrite <- same then (Map.memToList m key found).forward inList),
+    backward = (key, found) =>
+      List.memMap (Map.toList m) (key, value) ((Map.memToList m key value).backward found) Pair.snd
+  }
+
+--| `any` is whether `find` finds something.
+theorem Map.anyFind ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.any p = Option.isSome (m.find p) :=
+  List.anyFind (e => p e.fst e.snd) (Map.toList m)
+
+--| What `find` finds is an entry of the map, and passes the test.
+theorem Map.findSome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool) (key: k) (value: v)
+    (found: m.find p = Some (key, value)):
+    m.get key = Some value ∧ p key value = True :=
+  match List.findSome (Map.toList m) (e => p e.fst e.snd) (key, value) found with
+    | Both passes inList => Both ((Map.memToList m key value).forward inList) passes
+
+--| `find` finds nothing exactly when no entry passes the test.
+theorem Map.findNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.find p = None ↔ m.any p = False := {
+  forward = none => rewrite Map.anyFind m p, none then byComputing,
+  backward = no => (Option.isSomeReadsFalse (m.find p)).forward (rewrite <- Map.anyFind m p then no)
+}
+
+--| `findKey` is the first of `find`'s entry, by its key.
+theorem Map.findKeyFind ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findKey p = (m.find p).map Pair.fst :=
+  byComputing
+
+--| `findValue` is the first of `find`'s entry, by its value.
+theorem Map.findValueFind ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findValue p = (m.find p).map Pair.snd :=
+  byComputing
+
+--| The key `findKey` finds has a value, and the test passes on them.
+theorem Map.findKeySome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool) (key: k)
+    (found: m.findKey p = Some key):
+    ∃ (value: v) => m.get key = Some value ∧ p key value = True :=
+  match c: m.find p with
+    | None => (Option.noneNotSome key found).impossible
+    | Some (key2, value) =>
+      let same: key2 = key := Option.someInjective found
+      (value, rewrite same at Map.findSome m p key2 value c)
+
+--| The value `findValue` finds is under some key, and the test passes on them.
+theorem Map.findValueSome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool) (value: v)
+    (found: m.findValue p = Some value):
+    ∃ (key: k) => m.get key = Some value ∧ p key value = True :=
+  match c: m.find p with
+    | None => (Option.noneNotSome value found).impossible
+    | Some (key, value2) =>
+      let same: value2 = value := Option.someInjective found
+      (key, rewrite same at Map.findSome m p key value2 c)
+
+--| `findKey` finds nothing exactly when no entry passes the test.
+theorem Map.findKeyNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findKey p = None ↔ m.any p = False := {
+  forward = none =>
+    (Map.findNone m p).forward
+      (match c: m.find p with
+        | None => byComputing
+        | Some e => (Option.noneNotSome e.fst none.flipped).impossible),
+  backward = no => rewrite (Map.findNone m p).backward no then byComputing
+}
+
+--| `findValue` finds nothing exactly when no entry passes the test.
+theorem Map.findValueNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findValue p = None ↔ m.any p = False :=
+  {
+    forward = none =>
+      (Map.findNone m p).forward
+        (match c: m.find p with
+          | None => byComputing
+          | Some e => (Option.noneNotSome e.snd none.flipped).impossible),
+    backward = no => rewrite (Map.findNone m p).backward no then byComputing
+  }
+
+--| What `findMap` finds, `f` gives for some entry of the map.
+theorem Map.findMapSome ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Option b) (y: b)
+    (found: m.findMap f = Some y):
+    ∃ (key: k) => ∃ (value: v) => m.get key = Some value ∧ f key value = Some y :=
+  match List.memOfFindMap (e => f e.fst e.snd) (Map.toList m) y found with
+    | Witness (key, value) (Both inList made) => (key, value, (Map.memToList m key value).forward inList, made)
 
 --| A key is among the keys exactly when the map contains it.
 theorem Map.containsOfGet ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
@@ -1179,6 +1275,22 @@ theorem Map.countsPositive ∀ [auto ord: Ord k] (xs: List k) (key: k) (n: Nat)
     0 < n :=
   Map.countsFoldPositive xs Map.empty key (n g => (Option.noneNotSome n g).impossible) n found
 
+--| A nonzero number is among the counts exactly when some element occurs
+--| that many times.
+theorem Map.memCountsValues ∀ [auto ord: Ord k] (xs: List k) (n: Nat)
+    (nonzero: n ≠ 0):
+    n ∈ (Map.counts xs).values ↔ ∃ (x: k) => xs.count (== x) = n :=
+  {
+    forward = member =>
+      let (x, found) := (Map.memValues (Map.counts xs) n).forward member
+      (x, rewrite <- Map.getOrCounts x xs, found),
+    backward = (x, counted) =>
+      let getOr: (Map.counts xs).getOr x 0 = n := rewrite Map.getOrCounts x xs then counted
+      match g: Map.get (Map.counts xs) x with
+        | None => (nonzero getOr.flipped).impossible
+        | Some m => (Map.memValues (Map.counts xs) n).backward (x, rewrite <- getOr then g)
+  }
+
 --| Weighing a map of counts: each count times `f` of its key, added up. Adding
 --| `n` at `key` with `Nat.add` adds `n * f key`, whether the key is new or
 --| already there.
@@ -1667,6 +1779,12 @@ test "map: indexBy empty" := Map.toList (Map.indexBy [] Text.length) == []
 test "map: counts" := Map.toList (Map.counts ['b', 'a', 'b']) == [('a', 1), ('b', 2)]
 test "map: find" :=
   Map.find Map.example2 (key t => key > 2) == Some (3, "c") ∧ Map.find Map.example2 (key t => key > 7) == None
+test "map: findKey, findValue and findMap" :=
+  Map.findKey Map.example2 (key t => key > 2) == Some 3
+    ∧ Map.findValue Map.example2 (key t => key > 2) == Some "c"
+    ∧ Map.findKey Map.example2 (key t => key > 7) == None
+    ∧ Map.findValue Map.example2 (key t => key > 7) == None
+    ∧ Map.findMap Map.example2 (key t => if key > 2 then Some (key + 1) else None) == Some 4
 test "map: min and max" :=
   Map.min Map.example2 == Some (1, "a")
     ∧ Map.max Map.example2 == Some (7, "g")
