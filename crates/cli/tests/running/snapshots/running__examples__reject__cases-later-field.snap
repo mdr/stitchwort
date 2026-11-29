@@ -9,17 +9,7 @@ expression: output
    │   ──┬──  
    │     ╰──── this `cases`
    │ 
-   │ Note 1: `ys` is replaced by `xs`: an equation `cases` took apart says they are equal
-   │ 
-   │ Note 2: `y` is replaced by `x`: an equation `cases` took apart says they are equal
-   │ 
-   │ Note 3: goal: 0 = 5
-   │ 
-   │ Note 4: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
-   │ 
-   │ Note 5: 1 other case couldn't be closed either
-   │ 
-   │ Note 6: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = 0
    │           xs = []
    │           y = 0
@@ -28,4 +18,14 @@ expression: output
    │         `xs.length = 5` is false:
    │           left:  0
    │           right: 5
+   │ 
+   │ Note 2: `ys` is replaced by `xs`: an equation `cases` took apart says they are equal
+   │ 
+   │ Note 3: `y` is replaced by `x`: an equation `cases` took apart says they are equal
+   │ 
+   │ Note 4: goal: 0 = 5
+   │ 
+   │ Note 5: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+   │ 
+   │ Note 6: 1 other case couldn't be closed either
 ───╯

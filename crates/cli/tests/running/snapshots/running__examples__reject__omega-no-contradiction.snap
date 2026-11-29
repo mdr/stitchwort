@@ -9,11 +9,7 @@ expression: output
    │                                                                  ─────┬────  
    │                                                                       ╰────── unsupported structure: this goal isn't linear arithmetic on `Nat` or `Int`
    │ 
-   │ Note 1: `arithmetic` proves `a <= b`, `a < b` and `a = b` between `Nat`s or `Int`s built from `+`, `-`, numbers, multiplication, division and remainder by a number, `Nat.toInt`, `Int.natAbs`, `Nat.max` and `Nat.min`, `Void`, and `Not`, `Or`, `&&`, `||`, `not` and `… = True`/`False` around comparisons
-   │ 
-   │ Note 2: for any other goal, `arithmetic` looks for facts that contradict each other, and found none
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           xs = [0]
    │           n = 0
    │         `n < 5` holds
@@ -21,4 +17,8 @@ expression: output
    │           left:  [0]
    │           right: []
    │           first difference at [0]: right ends, left has 0 (left has 1 element, right has 0 elements)
+   │ 
+   │ Note 2: `arithmetic` proves `a <= b`, `a < b` and `a = b` between `Nat`s or `Int`s built from `+`, `-`, numbers, multiplication, division and remainder by a number, `Nat.toInt`, `Int.natAbs`, `Nat.max` and `Nat.min`, `Void`, and `Not`, `Or`, `&&`, `||`, `not` and `… = True`/`False` around comparisons
+   │ 
+   │ Note 3: for any other goal, `arithmetic` looks for facts that contradict each other, and found none
 ───╯

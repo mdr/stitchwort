@@ -997,7 +997,9 @@ impl Elaborator {
         if let Some((_, d)) = diagnostics.iter_mut().find(|(_, d)| d.severity == wanted) {
             // Splitting a case won't prove a false statement.
             d.notes.retain(|n| !crate::check::is_stuck_side_note(n));
-            d.notes.push(note);
+            // First: that the statement is false outranks the notes on how the
+            // proof failed (docs/proposals/helpful-errors.md §3.2, item 6).
+            d.notes.insert(0, note);
             d.detail_mut().counterexample = data.map(|b| *b);
         }
     }

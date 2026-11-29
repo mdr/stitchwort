@@ -9,18 +9,18 @@ expression: output
     │                                                                                      ──┬──  
     │                                                                                        ╰──── this `cases`
     │ 
-    │ Note 1: goal: Enter ∈ digits ∨ False = True
-    │ 
-    │ Note 2: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
-    │ 
-    │ Note 3: it split `flag`, `key` as a fallback, though the goal wasn't stuck on them
-    │ 
-    │ Note 4: the goal's decision procedure says it is false
-    │ 
-    │ Note 5: 11 other cases were closed (1 by `arithmetic`, 10 by deciding)
-    │ 
-    │ Note 6: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           flag = False
     │           key = Enter
     │         `key ∈ digits ∨ flag` is false
+    │ 
+    │ Note 2: goal: Enter ∈ digits ∨ False = True
+    │ 
+    │ Note 3: the goal isn't stuck on anything `cases` can take apart, and neither `byComputing`, a contradiction, a hypothesis, `arithmetic` nor deciding it (as `byDecision` does) proves it; give this case's proof as `cases then t`
+    │ 
+    │ Note 4: it split `flag`, `key` as a fallback, though the goal wasn't stuck on them
+    │ 
+    │ Note 5: the goal's decision procedure says it is false
+    │ 
+    │ Note 6: 11 other cases were closed (1 by `arithmetic`, 10 by deciding)
 ────╯

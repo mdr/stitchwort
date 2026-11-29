@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `undefinedThing`
+   ╭─[ reject/rewrite-repeatedly-failed-rule.sw:7:30 ]
+   │
+ 7 │ def bad (n: Nat): Nat := n + undefinedThing
+   │                              ───────┬──────  
+   │                                     ╰──────── not in scope
+───╯

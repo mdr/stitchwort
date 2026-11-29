@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 700
 expression: output
 ---
 [E-CALC-STEP] Error: this step has no proof, and `byComputing` doesn't prove it
@@ -10,11 +9,11 @@ expression: output
    │     ──┬──  
    │       ╰──── `n < n` doesn't hold by computation
    │ 
-   │ Note 1: the line says `n < n`, which computes to `(n < n) = True`
-   │ 
-   │ Note 2: a step without `:=` must hold by computation alone
-   │ 
-   │ Note 3: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           n = 0
    │         `n < n` is false
+   │ 
+   │ Note 2: the line says `n < n`, which computes to `(n < n) = True`
+   │ 
+   │ Note 3: a step without `:=` must hold by computation alone
 ───╯

@@ -9,15 +9,15 @@ expression: output
    │                                            ─────┬────  
    │                                                 ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
    │ 
-   │ Note 1: facts: `n / 0 = 0` (what `n / 0` is)
-   │ 
-   │ Note 2: atoms: `n / 0`, `n`
-   │ 
-   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): n / 0 = 0, n = 1
-   │ 
-   │ Note 4: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           n = 1
    │         `n / 0 = n` is false:
    │           left:  0
    │           right: 1
+   │ 
+   │ Note 2: facts: `n / 0 = 0` (what `n / 0` is)
+   │ 
+   │ Note 3: atoms: `n / 0`, `n`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): n / 0 = 0, n = 1
 ───╯

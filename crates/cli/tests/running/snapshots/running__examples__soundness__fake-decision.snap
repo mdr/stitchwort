@@ -9,12 +9,12 @@ expression: output
    │                                                  ─────┬─────  
    │                                                       ╰─────── `1 == 2` and `True` aren't equal
    │ 
-   │ Note 1: computing the left side gives `False`
-   │ 
-   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 3: this statement is false:
+   │ Note 1: this statement is false:
    │         `1 = 2` is false:
    │           left:  1
    │           right: 2
+   │ 
+   │ Note 2: computing the left side gives `False`
+   │ 
+   │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯

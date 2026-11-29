@@ -9,14 +9,14 @@ expression: output
     │           ──────┬──────  
     │                 ╰──────── `(body of half) n` and `0` aren't equal
     │ 
-    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
-    │ 
-    │ Note 2: this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `(body of half) n = 0`
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           n = 2
     │         `half n = 0` is false:
     │           left:  1
     │           right: 0
     │         the search ran the real code, but `half` is opaque, so a proof can't use its body unless the theorem says `unfolding half`
+    │ 
+    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 3: this is the goal after rewriting; `rewrite p` without `then` closes it with `byComputing`: `(body of half) n = 0`
 ────╯

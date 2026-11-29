@@ -18,11 +18,11 @@ expression: output
    │                                               ─────┬─────  
    │                                                    ╰─────── `r.lo` and `r.hi` aren't equal
    │ 
-   │ Note 1: (see the note above: "`byComputing` proves `a =…")
-   │ 
-   │ Note 2: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           r = { lo = 0, hi = 1, ok = byComputing }
    │         `r.lo = r.hi` is false:
    │           left:  0
    │           right: 1
+   │ 
+   │ Note 2: (see the note above: "`byComputing` proves `a =…")
 ───╯

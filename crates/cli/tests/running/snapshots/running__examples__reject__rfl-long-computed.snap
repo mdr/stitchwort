@@ -9,15 +9,15 @@ expression: output
     │                                                                           ─────┬─────  
     │                                                                                ╰─────── `r.repeated k n` and `0` aren't equal
     │ 
-    │ Note 1: computing the left side gives `if (List.rangeFrom n 0).foldLeft 0 (acc x => acc + …) ≠ 0 then if (if … <= … then … / … else Nat.pow 10 …) ≤ (if … <= … then … - 1 else … / …) then (List.rangeFrom n 0).foldLeft 0 (acc x => …) * (… * … / 2) else 0 else 0`
-    │ 
-    │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
-    │ 
-    │ Note 3: this statement is false; a counterexample:
+    │ Note 1: this statement is false; a counterexample:
     │           r = { lo = 0, hi = 1 }
     │           k = 1
     │           n = 1
     │         `r.repeated k n = 0` is false:
     │           left:  1
     │           right: 0
+    │ 
+    │ Note 2: computing the left side gives `if (List.rangeFrom n 0).foldLeft 0 (acc x => acc + …) ≠ 0 then if (if … <= … then … / … else Nat.pow 10 …) ≤ (if … <= … then … - 1 else … / …) then (List.rangeFrom n 0).foldLeft 0 (acc x => …) * (… * … / 2) else 0 else 0`
+    │ 
+    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯

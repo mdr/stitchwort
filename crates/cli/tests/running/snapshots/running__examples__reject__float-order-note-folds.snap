@@ -9,13 +9,13 @@ expression: output
    │                                                        ─────┬─────  
    │                                                             ╰─────── `x <= 0.0` and `True` aren't equal
    │ 
-   │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
-   │ 
-   │ Note 2: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = 1.0
    │         `x ≤ 0.0` is false:
    │           left:  False
    │           right: True
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯
 [E-REFL] Error: `byComputing` can't prove this
    ╭─[ reject/float-order-note-folds.sw:8:58 ]
@@ -24,11 +24,11 @@ expression: output
    │                                                          ─────┬─────  
    │                                                               ╰─────── `x < 0.0` and `True` aren't equal
    │ 
-   │ Note 1: (see the note above: "`byComputing` proves `a =…")
-   │ 
-   │ Note 2: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           x = 0.0
    │         `x < 0.0` is false:
    │           left:  False
    │           right: True
+   │ 
+   │ Note 2: (see the note above: "`byComputing` proves `a =…")
 ───╯

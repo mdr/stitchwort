@@ -9,20 +9,20 @@ expression: output
    │                                                      ───┬───  
    │                                                         ╰───── the two sides are different polynomials
    │ 
-   │ Note 1: left:  (a - b) + b
-   │ 
-   │ Note 2: right: a
-   │ 
-   │ Note 3: the left side has `(a - b) + b` more and `a` less
-   │ 
-   │ Note 4: `a - b` is an unknown to `algebra`: truncated subtraction isn't one of `algebra`'s operations
-   │ 
-   │ Note 5: `arithmetic` knows about `-` between `Nat`s, given the facts that bound it
-   │ 
-   │ Note 6: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           a = 0
    │           b = 1
    │         `a - b + b = a` is false:
    │           left:  1
    │           right: 0
+   │ 
+   │ Note 2: left:  (a - b) + b
+   │ 
+   │ Note 3: right: a
+   │ 
+   │ Note 4: the left side has `(a - b) + b` more and `a` less
+   │ 
+   │ Note 5: `a - b` is an unknown to `algebra`: truncated subtraction isn't one of `algebra`'s operations
+   │ 
+   │ Note 6: `arithmetic` knows about `-` between `Nat`s, given the facts that bound it
 ───╯

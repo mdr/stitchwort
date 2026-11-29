@@ -9,16 +9,16 @@ expression: output
    │                            ─────┬────  
    │                                 ╰────── an integer model of the arithmetic abstraction satisfies the facts
    │ 
-   │ Note 1: facts: none in scope
-   │ 
-   │ Note 2: `same`'s type isn't known yet here, so arithmetic couldn't use it
-   │ 
-   │ Note 3: an integer model of the arithmetic abstraction: the facts hold with no atoms at all
-   │ 
-   │ Note 4: this statement is false; a counterexample:
+   │ Note 1: this statement is false; a counterexample:
    │           xs = []
    │           ys = []
    │         `xs != ys` is false:
    │           left:  False
    │           right: True
+   │ 
+   │ Note 2: facts: none in scope
+   │ 
+   │ Note 3: `same`'s type isn't known yet here, so arithmetic couldn't use it
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction: the facts hold with no atoms at all
 ───╯
