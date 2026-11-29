@@ -1,5 +1,5 @@
 {
-  "next": 5084,
+  "next": 5085,
   "tickets": [
     {
       "id": 47,
@@ -24067,6 +24067,19 @@
       "labels": [],
       "epic": "effects-native",
       "body": "",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5084,
+      "title": "[Fable] Comprehensions design note: list/collection comprehension syntax as sugar over flatMap/filter/map (not Each), with a comparative review of other languages' syntax and semantics; docs/proposals/comprehensions.md (D3792)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "D3792, Matt, 29 Nov 2026: yes, on Fable, with a comparative review of similar languages for syntax and semantics ideas. Paper lane, no builds. Expected: 45 min.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
