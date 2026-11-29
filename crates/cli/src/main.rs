@@ -80,6 +80,10 @@ enum ColorArg {
     Never,
 }
 
+/// Why this run couldn't reserve the native stack (SW-605), when
+/// `--native-if-possible` found out.
+static NATIVE_STACK_REFUSED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
 /// How `--color` was given; see [`report`].
 static COLOR: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
@@ -656,11 +660,22 @@ enum Command {
         /// Run the functions `main` calls as native code, where they and
         /// everything they reach compile (stage N1; experimental). Needs a
         /// build with the `native` feature
-        #[arg(long, conflicts_with_all = ["js", "reference"])]
+        #[arg(long, conflicts_with_all = ["js", "reference"], group = "native_mode")]
         native: bool,
+        /// Native code where the program compiles to it, else the whole
+        /// program on the machine, with a warning naming why (D3449, SW-2545:
+        /// the runner a plain `run` will use once native code is the
+        /// default, SW-2546)
+        #[arg(
+            long,
+            hide = true,
+            conflicts_with_all = ["js", "reference", "profile", "alloc_trace"],
+            group = "native_mode"
+        )]
+        native_if_possible: bool,
         /// With --native, say on standard error what ran natively, and why
         /// anything didn't
-        #[arg(long, requires = "native")]
+        #[arg(long, requires = "native_mode")]
         verbose: bool,
         /// After the run, print on standard error where its time went: for
         /// each definition, its calls, and its self and total time, sampled
@@ -1108,10 +1123,15 @@ enum Command {
         /// the executable, as `run --native` does, or fail if any can't be:
         /// the executable has no machine to fall back to. Needs a build
         /// with the `native` feature
-        #[arg(long, conflicts_with = "js")]
+        #[arg(long, conflicts_with = "js", group = "native_mode")]
         native: bool,
+        /// Native code where the program compiles to it, else the machine's
+        /// object, with a warning naming why (D3449, SW-2545: what a plain
+        /// `build` will do once native code is the default, SW-2546)
+        #[arg(long, hide = true, conflicts_with = "js", group = "native_mode")]
+        native_if_possible: bool,
         /// With --native, say on standard error what was compiled
-        #[arg(long, requires = "native")]
+        #[arg(long, requires = "native_mode")]
         verbose: bool,
         /// With --native, each compiled body counts its own entries, which
         /// a runtime built with the `call-counts` feature reports when
@@ -1356,12 +1376,29 @@ fn main() -> ExitCode {
     // whose stack must hold whatever the run sizes for its frames: up to
     // the cap (docs/proposals/native-only.md §3). Checking still uses only
     // `STACK` of it (`new_session`).
-    let stack = match &cli.command {
-        Command::Run { native: true, .. } | Command::Test { native: true, .. } => {
-            stitchwort_host::NATIVE_STACK
+    let mut stack = match &cli.command {
+        Command::Run { native: true, .. }
+        | Command::Run {
+            native_if_possible: true,
+            ..
         }
+        | Command::Test { native: true, .. } => stitchwort_host::NATIVE_STACK,
         _ => STACK,
     };
+    // A host that won't reserve the native stack (SW-605) can't run native
+    // code, but can still run the machine: `--native-if-possible` says so
+    // and goes on with the usual stack. `--native` keeps the error below.
+    if matches!(
+        cli.command,
+        Command::Run {
+            native_if_possible: true,
+            ..
+        }
+    ) && let Err(e) = stitchwort_host::try_with_stack(stack, || ())
+    {
+        NATIVE_STACK_REFUSED.get_or_init(|| e.to_string());
+        stack = STACK;
+    }
     if let Command::Check {
         timings: Some(shown),
         ..
@@ -1517,6 +1554,7 @@ fn run(cli: Cli) -> ExitCode {
             js,
             reference,
             native,
+            native_if_possible,
             verbose,
             profile,
             profile_top,
@@ -1531,6 +1569,7 @@ fn run(cli: Cli) -> ExitCode {
                 js,
                 reference,
                 native.then_some(verbose),
+                native_if_possible.then_some(verbose),
                 profile.then_some(profile_top),
                 alloc_trace.as_deref(),
                 project.as_deref(),
@@ -1849,6 +1888,7 @@ fn run(cli: Cli) -> ExitCode {
             js: false,
             out,
             native,
+            native_if_possible,
             verbose,
             count_bodies,
             pc_map,
@@ -1859,7 +1899,13 @@ fn run(cli: Cli) -> ExitCode {
             &target,
             out.as_deref(),
             project.as_deref(),
-            native.then_some(verbose),
+            if native {
+                build::NativeMode::Required { verbose }
+            } else if native_if_possible {
+                build::NativeMode::IfPossible { verbose }
+            } else {
+                build::NativeMode::No
+            },
             build::Profiling {
                 count_bodies,
                 pc_map,
@@ -3844,6 +3890,7 @@ fn run_target(
     js: bool,
     reference: bool,
     native: Option<bool>,
+    if_possible: Option<bool>,
     profile: Option<usize>,
     alloc_trace: Option<&Path>,
     project: Option<&Path>,
@@ -3868,6 +3915,10 @@ fn run_target(
             verbose,
             trace: alloc_trace.is_some(),
         },
+        None if if_possible.is_some() => Runner::NativeIfPossible {
+            verbose: if_possible.unwrap_or_default(),
+            trace: alloc_trace.is_some(),
+        },
         None if reference => Runner::Reference,
         None if profile.is_some() => Runner::Profile {
             top: profile.unwrap_or_default(),
@@ -3887,7 +3938,7 @@ fn run_target(
         #[cfg(feature = "alloc-trace")]
         if let Some(path) = alloc_trace {
             // Native code's layout probe makes values: kept out of the trace.
-            if native.is_some() {
+            if native.is_some() || if_possible.is_some() {
                 let _ = stitchwort_rt::native_abi::probe_layout();
             }
             stitchwort_rt::alloc_trace::start();
@@ -5894,19 +5945,65 @@ enum Runner {
     /// the runtime for the allocation trace.
     #[cfg_attr(not(feature = "native"), allow(dead_code))]
     Native { verbose: bool, trace: bool },
+    /// [`Runner::Native`] where the program compiles to native code and the
+    /// native stack can be reserved, else the whole program on
+    /// [`Runner::Machine`] with one warning naming why (D3449; whole
+    /// program, never per body).
+    #[cfg_attr(not(feature = "native"), allow(dead_code))]
+    NativeIfPossible { verbose: bool, trace: bool },
     /// The fast runtime, profiled; the report shows `top` rows.
     Profile { top: usize },
 }
 
 fn run_main(session: &mut Session, main: &Main, runner: Runner) -> ExitCode {
+    let mut runner = runner;
     #[cfg(feature = "native")]
-    let native = match runner {
+    let mut native = None;
+    #[cfg(feature = "native")]
+    match runner {
         Runner::Native { verbose, trace } => match compile_native(session, main, verbose, trace) {
-            Ok(native) => Some(native),
-            Err(code) => return code,
+            Ok(compiled) => native = Some(compiled),
+            Err(CompileNativeError::Reported(code)) => return code,
+            Err(CompileNativeError::Refused(why)) => {
+                report_native_refusal(&why);
+                return ExitCode::FAILURE;
+            }
         },
-        _ => None,
-    };
+        Runner::NativeIfPossible { verbose, trace } => {
+            let refused = NATIVE_STACK_REFUSED
+                .get()
+                .map(|e| vec![format!("can't reserve a stack for native code: {e}")]);
+            let compiled = match refused {
+                Some(why) => Err(CompileNativeError::Refused(why)),
+                None => compile_native(session, main, verbose, trace),
+            };
+            match compiled {
+                Ok(compiled) => {
+                    native = Some(compiled);
+                    runner = Runner::Native { verbose, trace };
+                }
+                Err(CompileNativeError::Reported(code)) => return code,
+                Err(CompileNativeError::Refused(why)) => {
+                    warn_machine_fallback(
+                        "running on the machine, not as native code",
+                        &why,
+                        verbose,
+                    );
+                    runner = Runner::Machine;
+                }
+            }
+        }
+        _ => {}
+    }
+    #[cfg(not(feature = "native"))]
+    if let Runner::NativeIfPossible { verbose, .. } = runner {
+        warn_machine_fallback(
+            "running on the machine, not as native code",
+            &["this `stitchwort` was built without native code".into()],
+            verbose,
+        );
+        runner = Runner::Machine;
+    }
     let mut input = std::io::stdin().lock();
     let mut output = std::io::BufWriter::new(std::io::stdout().lock());
     #[cfg(unix)]
@@ -5933,6 +6030,9 @@ fn run_main(session: &mut Session, main: &Main, runner: Runner) -> ExitCode {
         #[cfg(not(feature = "native"))]
         Runner::Native { .. } => {
             unreachable!("`run --native` is refused without the `native` feature")
+        }
+        Runner::NativeIfPossible { .. } => {
+            unreachable!("`run --native-if-possible` settles on one runner first")
         }
     };
     // Out of keys mode before an error is shown, so it's on the normal
@@ -6010,20 +6110,44 @@ struct CompiledNative {
     stack: usize,
 }
 
+/// Why [`compile_native`] gave no code.
+#[cfg(feature = "native")]
+enum CompileNativeError {
+    /// Lowering failed and the error is already reported: the exit status.
+    Reported(ExitCode),
+    /// Native code refuses the program: the message and its notes.
+    Refused(Vec<String>),
+}
+
+/// Warns, once, that the whole program runs on the machine because native
+/// code can't run it (`doing` says which: a run or a build). `why` is the refusal's message, then its notes, which
+/// only `verbose` shows.
+fn warn_machine_fallback(doing: &str, why: &[String], verbose: bool) {
+    let first = why.first().map_or("", String::as_str);
+    if verbose {
+        eprintln!("warning: {doing}: {first}");
+        for note in why.iter().skip(1) {
+            eprintln!("  note: {note}");
+        }
+    } else {
+        eprintln!("warning: {doing}: {first} (--verbose says more)");
+    }
+}
+
 /// Compiles `main` and every body it reaches to native code for `run
 /// --native` (docs/proposals/native-only.md, NO5), or says why it can't, as
-/// `build --native` would, and gives the exit status: there's no machine to
-/// fall back to (`stitchwort run` is the machine).
+/// `build --native` would. The caller decides whether that is an error
+/// (`--native`) or a fall back to the machine (`--native-if-possible`).
 #[cfg(feature = "native")]
 fn compile_native(
     session: &Session,
     main: &Main,
     verbose: bool,
     trace: bool,
-) -> Result<CompiledNative, ExitCode> {
+) -> Result<CompiledNative, CompileNativeError> {
     let program = session.lower_fast(main).map_err(|err| {
         report(&session.sources, &[err.diagnostic(main)]);
-        ExitCode::from(2)
+        CompileNativeError::Reported(ExitCode::from(2))
     })?;
     let limits = stitchwort_rt::Limits::from_core(session.elab.options.limits);
     let image = stitchwort_rt::code::compile(&program);
@@ -6041,10 +6165,7 @@ fn compile_native(
         )?;
         Ok((islands, limits, stack))
     });
-    let (islands, limits, stack) = compiled.map_err(|why| {
-        report_native_refusal(&why);
-        ExitCode::FAILURE
-    })?;
+    let (islands, limits, stack) = compiled.map_err(CompileNativeError::Refused)?;
     // The thread's stack is the cap, so whatever the run sizes fits.
     debug_assert!(stack <= stitchwort_host::NATIVE_STACK);
     if verbose {

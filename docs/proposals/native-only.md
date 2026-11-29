@@ -8,8 +8,12 @@ provisional**: work can go ahead on them, and each says what evidence would
 overturn it.
 
 **D1294 (Matt), which this note implements.** A standalone binary is fully
-native: no interpreter inside, and `stitchwort build` fails rather than fall
-back. In his words: "surely a compiler doesn't hedge its bets, the job is to
+native: no interpreter inside, and `stitchwort build --native` fails rather
+than fall back. (D3449 amends this, 9 Nov 2026: an explicit `--native` stops
+with an error, never falls back, but with no flag `run` and `build` use the
+best runner available, and the whole program runs on the machine, with one
+warning naming why, where native code refuses it or can't reserve its stack:
+SW-2545. Never per body.) In his words: "surely a compiler doesn't hedge its bets, the job is to
 create a native executable, not a hybrid thing that may or may not run an
 interpreter instead." This overturns D1287 (the hybrid as the architecture,
 standalone-executables.md).

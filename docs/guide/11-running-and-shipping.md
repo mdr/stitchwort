@@ -12,7 +12,7 @@ All three print the same output and fail the same way, which the repository's te
 
 Exit codes: 0 on success; 1 when the program doesn't check, or `main` fails with `Fail`, or returns `ExitStatus.failure` (see [An exit status](#an-exit-status)); 2 when it fails while running: an `IO` error, or running out of resources (a deep recursion, a huge number). How deep a recursion may go depends on the runner (D3450): `stitchwort run` allows 2 million pending calls, native code (`run --native`, `build --native`) allows 16 million, or fewer if a function's frames are so wide that 16 million wouldn't fit the 64 GiB cap on a native stack. The limit is the same on every run of a build, so a program fails at the same depth each time. A native run that recurses to its limit uses memory in proportion to the depth: several GB for a few million pending calls of a hundred bytes or more.
 
-`stitchwort run --native` is a fourth, experimental way: the functions `main` calls run as native code where they and everything they reach compile, and on the fast runtime otherwise (`--verbose` says which). It needs a build with the `native` feature, which `task build` makes. `stitchwort test --native` runs tests the same way ([chapter 9](09-testing.md#two-runtimes)).
+`stitchwort run --native` is a fourth, experimental way: `main` and everything it reaches run as native code, and if any of it can't compile the run stops with an error: asking for native code never quietly runs something else (`--verbose` says what compiled). It needs a build with the `native` feature, which `task build` makes. `stitchwort test --native` runs tests the same way ([chapter 9](09-testing.md#two-runtimes)).
 
 ## Finding where the time goes
 
@@ -45,7 +45,7 @@ A run that's too slow to wait for can be stopped: Ctrl-C, or `timeout 30 stitchw
 
 ## A standalone executable
 
-`stitchwort build FILE` (or a project folder, or a function's full name) writes an executable that runs `main` and needs neither `stitchwort` nor the source. It links with the system's C compiler (`$CC`, or `cc`). `-o` names the executable; `--native` compiles `main` and everything it reaches to native code, and fails if any of it can't be.
+`stitchwort build FILE` (or a project folder, or a function's full name) writes an executable that runs `main` and needs neither `stitchwort` nor the source. It links with the system's C compiler (`$CC`, or `cc`). `-o` names the executable; `--native` compiles `main` and everything it reaches to native code, and fails if any of it can't be: it never falls back to anything else.
 
 ## An exit status
 

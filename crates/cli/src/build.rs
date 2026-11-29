@@ -89,6 +89,18 @@ const LINK_FLAGS: &[&str] = if cfg!(target_env = "musl") {
     &[]
 };
 
+/// Whether `build` compiles to native code.
+#[derive(Clone, Copy)]
+pub enum NativeMode {
+    /// The machine's object (plain `build` today).
+    No,
+    /// `--native`: native code or an error, never the machine (D3449).
+    Required { verbose: bool },
+    /// Native code where the program compiles to it, else the machine's
+    /// object with one warning naming why (D3449; whole program).
+    IfPossible { verbose: bool },
+}
+
 /// `build TARGET [-o OUT]`: `TARGET` is a file, a project folder (whose one
 /// namespace with a `main` is built), or the full name of a function in the
 /// project. `OUT` is, by default, the file's or folder's name, or the
@@ -101,12 +113,12 @@ pub fn build_executable(
     target: &str,
     out: Option<&Path>,
     project: Option<&Path>,
-    native: Option<bool>,
+    native: NativeMode,
     profiling: Profiling,
     cache: &CacheArgs,
 ) -> ExitCode {
     #[cfg(not(feature = "native"))]
-    if native.is_some() {
+    if matches!(native, NativeMode::Required { .. }) {
         eprintln!(
             "error: this `stitchwort` was built without native code; build it with `task build`"
         );
@@ -159,15 +171,36 @@ pub fn build_executable(
     };
     let limits = stitchwort_rt::Limits::from_core(session.elab.options.limits);
     discard(session);
-    let (object, pc_map) = match native {
-        Some(verbose) => match native_object(&program, &limits, verbose, profiling) {
-            Some(object) => object,
-            None => return ExitCode::FAILURE,
-        },
-        None => (
+    let machine = || {
+        (
             program_object(&stitchwort_rt::encode(&program, &limits)),
             None,
-        ),
+        )
+    };
+    let (object, pc_map) = match native {
+        NativeMode::Required { verbose } => {
+            match native_object(&program, &limits, verbose, profiling) {
+                Ok(object) => object,
+                Err(why) => {
+                    report_refusal(&why);
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        NativeMode::IfPossible { verbose } => {
+            match native_object(&program, &limits, verbose, profiling) {
+                Ok(object) => object,
+                Err(why) => {
+                    super::warn_machine_fallback(
+                        "building the machine's executable, not native code",
+                        &why,
+                        verbose,
+                    );
+                    machine()
+                }
+            }
+        }
+        NativeMode::No => machine(),
     };
     if let Err(message) = link(&object, &out) {
         eprint!("{message}");
@@ -295,16 +328,17 @@ fn namespace_name(function: &str) -> String {
 
 /// `build --native`: the object of [`finish_object`], with the native code
 /// of every body `main` reaches (`stitchwort_native::aot`), or, if any
-/// can't be compiled, `None`, having said why (stage NO5 of
-/// docs/proposals/native-only.md: the executable has no machine to fall
-/// back to). With `verbose`, says what was compiled.
+/// can't be compiled, why (the message, then its notes): an error for
+/// `--native`, a warning and the machine's object otherwise (stage NO5 of
+/// docs/proposals/native-only.md, D3449). With `verbose`, says what was
+/// compiled.
 #[cfg(feature = "native")]
 fn native_object(
     program: &stitchwort_rt::Program,
     limits: &stitchwort_rt::Limits,
     verbose: bool,
     profiling: Profiling,
-) -> Option<(Vec<u8>, Option<String>)> {
+) -> Result<(Vec<u8>, Option<String>), Vec<String>> {
     let image = stitchwort_rt::code::compile(program);
     let options = stitchwort_native::n1::Options {
         trace_refcounts: false,
@@ -319,18 +353,20 @@ fn native_object(
                 }
             }
             let map = code.pc_map.as_deref().map(pc_map_json);
-            Some((finish_object(code.object), map))
+            Ok((finish_object(code.object), map))
         }
-        Err(why) => {
-            let mut lines = why.iter();
-            if let Some(message) = lines.next() {
-                eprintln!("error: {message}");
-            }
-            for note in lines {
-                eprintln!("  note: {note}");
-            }
-            None
-        }
+        Err(why) => Err(why),
+    }
+}
+
+/// Prints a native refusal as an error.
+fn report_refusal(why: &[String]) {
+    let mut lines = why.iter();
+    if let Some(message) = lines.next() {
+        eprintln!("error: {message}");
+    }
+    for note in lines {
+        eprintln!("  note: {note}");
     }
 }
 
@@ -340,8 +376,10 @@ fn native_object(
     _limits: &stitchwort_rt::Limits,
     _verbose: bool,
     _profiling: Profiling,
-) -> Option<(Vec<u8>, Option<String>)> {
-    unreachable!("`build --native` is refused without the `native` feature")
+) -> Result<(Vec<u8>, Option<String>), Vec<String>> {
+    Err(vec![
+        "this `stitchwort` was built without native code".into(),
+    ])
 }
 
 /// The object file of an executable built without `--native`: the encoded
