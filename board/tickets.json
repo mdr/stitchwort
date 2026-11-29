@@ -29765,7 +29765,7 @@
     {
       "id": 5173,
       "title": "Hint sweep, L-RANGE (479): List.range a b -> a ..< b, same term, over aoc/ and games/rogue with stitchwort lint --fix=range (D3808); run on Overmind between rolling checks, pushed as a branch for review; then check each touched namespace",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29773,10 +29773,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3808, Matt, 29 Nov 2026: 'D3808 yes'. Order: range, membership, method-section; one per Overmind idle gap (D3806). Named arguments wait for a sample review first; shadowing and list membership are not swept.",
+      "body": "D3808, Matt, 29 Nov 2026: 'D3808 yes'. Order: range, membership, method-section; one per Overmind idle gap (D3806). Named arguments wait for a sample review first; shadowing and list membership are not swept.\n\nMerged 29 Nov 2026 (Overmind, D3806 job 3): 445 fixes, 94 files; touched namespaces checked no-cache on Overmind; L-RANGE aoc 457 -> 34, rogue 22 -> 0; 5 declarations refused by a fixer bracketing bug (SW-5187).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "3ed020e57d7ea4ce8dfffdb0e5104d1bca399499"
+      ]
     },
     {
       "id": 5174,
