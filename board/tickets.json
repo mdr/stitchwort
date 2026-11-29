@@ -1,5 +1,5 @@
 {
-  "next": 5173,
+  "next": 5177,
   "tickets": [
     {
       "id": 47,
@@ -29745,6 +29745,70 @@
       ],
       "epic": "proof-automation",
       "body": "Matt, 29 Nov 2026: 'D3807, that's beyond my pay grade to be honest, Claude. Could you do a Fable lane on the question?'",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5173,
+      "title": "Hint sweep, L-RANGE (479): List.range a b -> a ..< b, same term, over aoc/ and games/rogue with stitchwort lint --fix=range (D3808); run on Overmind between rolling checks, pushed as a branch for review; then check each touched namespace",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3808, Matt, 29 Nov 2026: 'D3808 yes'. Order: range, membership, method-section; one per Overmind idle gap (D3806). Named arguments wait for a sample review first; shadowing and list membership are not swept.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5174,
+      "title": "Hint sweep, L-MEMBERSHIP (366): a set's or map's contains x = True, List.Mem -> x ∈ s, same term, over aoc/ and games/rogue with stitchwort lint --fix=membership (D3808); run on Overmind between rolling checks, pushed as a branch for review; then check each touched namespace",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3808, Matt, 29 Nov 2026: 'D3808 yes'. Order: range, membership, method-section; one per Overmind idle gap (D3806). Named arguments wait for a sample review first; shadowing and list membership are not swept.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5175,
+      "title": "Hint sweep, L-METHOD-SECTION (374): (x => x.f.g) -> .f.g, convertible (hashes change; D2303), over aoc/ and games/rogue with stitchwort lint --fix=method-section (D3808); run on Overmind between rolling checks, pushed as a branch for review; then check each touched namespace",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3808, Matt, 29 Nov 2026: 'D3808 yes'. Order: range, membership, method-section; one per Overmind idle gap (D3806). Named arguments wait for a sample review first; shadowing and list membership are not swept.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5176,
+      "title": "Review L-NAMED-ARGUMENTS before any sweep: 1,063 firings, mostly test files passing coordinates (Grid.at 3 4); sample 30, judge whether names help there, and tune the rule (tests, two-parameter coordinate calls, parameters named like the literal) if not (D3808)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3808, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
