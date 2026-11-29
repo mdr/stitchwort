@@ -1501,7 +1501,10 @@ Garden.fill.induct (garden: Garden) (plant: Char)
   `visited members position rest …`, the header's parameters before the arm's variables, as the
   equations have them, not §5.1's `position rest visited members`), then one `ih` per recursive
   call in the branch's right side, innermost first, then `motive (left side's arguments) (right
-  side)`. A recursive definition one of whose cases has no equation gets no `f.induct`, and the
+  side)`. Since SW-5170 (29 Nov 2026, D3810, design A of
+  [function-induct-scrutinee.md](function-induct-scrutinee.md)), the `ih`s are one per distinct
+  call made on the way to the case: first those in the scrutinees and conditions of the splits
+  above it, in order, then the right side's, a statement already listed being dropped. A recursive definition one of whose cases has no equation gets no `f.induct`, and the
   reason names the equation and its own reason.
 - **The fixed prefix**: the leading parameters that every case's left side has as a variable and
   every recursive call passes as it is (`k`, `garden plant`; an implicit `[a: Type]`). An

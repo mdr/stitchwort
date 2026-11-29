@@ -509,13 +509,17 @@ def generic (d: a): List (Option a) → a
     });
 }
 
-/// A definition that calls itself only in a lifted `match`'s scrutinee, of
-/// one expression or of several, gets no `f.induct` yet, and says why
-/// rather than passing for one that doesn't call itself (SW-2877).
+/// A recursive call in a lifted `match`'s scrutinee or an `if`'s condition
+/// is made before the branch is chosen, so every case below it has its
+/// hypothesis, before the right side's, and no case lists one statement
+/// twice (SW-5170, design A of docs/proposals/function-induct-scrutinee.md).
+/// Whole statements, so that a missing, doubled or misplaced hypothesis
+/// shows: `weave`'s call swaps two lists of one type and changes `k`, so an
+/// index slip would still be a legal call.
 #[test]
-fn calls_only_in_a_scrutinee_are_recorded() {
+fn calls_in_a_scrutinee_or_condition_get_hypotheses() {
     let source = "
-import Std (List, Nat, Option)
+import Std (Eq, List, Nat, Option)
 
 def count: List Nat → Option Nat
   | [] => None
@@ -524,6 +528,45 @@ def count: List Nat → Option Nat
       | None => Some x
       | Some n => Some (n + 1)
 
+-- The scrutinee's call again in an alternative: one `ih`.
+def settle (xs: List Nat): Option Nat
+    decreasing xs.length
+:=
+  match xs with
+    | [] => None
+    | [_, ..rest] =>
+      if shorter: rest.length < xs.length then
+        match settle rest with
+          | None => None
+          | Some _ => settle rest
+      else None
+
+-- A catch-all: its premise mentions the call under a binder, and its
+-- right side makes the call again; one `ih`.
+def tally: List Nat → Option Nat
+  | [] => None
+  | [x, ..rest] =>
+    match tally rest with
+      | Some n => Some (n + x)
+      | _ => tally rest
+
+def flag: List Nat → Option Nat
+  | [] => None
+  | [x, ..rest] => if flag rest == None then Some x else None
+
+def weave (k: Nat) (xs: List Nat) (ys: List Nat): Option Nat
+    decreasing xs.length + ys.length
+:=
+  match xs, ys with
+    | [a, ..restA], [b, ..restB] =>
+      if a ≤ b then
+        match weave (k + 1) restB restA [decreasing := arithmetic] with
+          | None => None
+          | Some n => weave k restA restB [decreasing := arithmetic]
+      else None
+    | _, _ => Some k
+
+-- A `match` on several expressions isn't split yet (SW-5171).
 def bits: List Nat → Option (List Nat)
   | [] => Some []
   | [x, ..rest] =>
@@ -532,15 +575,30 @@ def bits: List Nat → Option (List Nat)
       | _, _ => None
 ";
     with_source(source.to_string(), |session| {
-        for name in ["count.induct", "bits.induct"] {
-            let why = skipped(session, name);
-            assert!(
-                why.contains("only in a `match`'s scrutinee"),
-                "{name}: {why}"
-            );
-        }
+        let expected = [
+            ("count.induct", COUNT),
+            ("settle.induct", SETTLE),
+            ("tally.induct", TALLY),
+            ("flag.induct", FLAG),
+            ("weave.induct", WEAVE),
+        ];
+        let wrong: Vec<String> = (expected.iter())
+            .filter_map(|(name, want)| {
+                let got = generated(session, name);
+                (got != *want).then(|| format!("{name}:\n{got}"))
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{}", wrong.join("\n\n"));
+        let why = skipped(session, "bits.induct");
+        assert!(why.contains("several"), "{why}");
     });
 }
+
+const COUNT: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2None: (x: Nat) → (rest: List Nat) → count rest = None → motive rest (count rest) → motive [x, ..rest] (Some x)) → (eq2Some: (x: Nat) → (rest: List Nat) → (n: Nat) → count rest = Some n → motive rest (count rest) → motive [x, ..rest] (Some (n + 1))) → (x: List Nat) → motive x (count x)";
+const SETTLE: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2IfTrueNone: (head: Nat) → (rest: List Nat) → rest.length < [head, ..rest].length → settle rest = None → motive rest (settle rest) → motive [head, ..rest] None) → (eq2IfTrueSome: (head: Nat) → (rest: List Nat) → rest.length < [head, ..rest].length → (value: Nat) → settle rest = Some value → motive rest (settle rest) → motive [head, ..rest] (settle rest)) → (eq2IfFalse: (head: Nat) → (rest: List Nat) → ¬(rest.length < [head, ..rest].length) → motive [head, ..rest] None) → (xs: List Nat) → motive xs (settle xs)";
+const TALLY: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2Some: (x: Nat) → (rest: List Nat) → (n: Nat) → tally rest = Some n → motive rest (tally rest) → motive [x, ..rest] (Some (n + x))) → (eq2Alt2: (x: Nat) → (rest: List Nat) → (∀ (n: Nat) => tally rest ≠ Some n) → motive rest (tally rest) → motive [x, ..rest] (tally rest)) → (x: List Nat) → motive x (tally x)";
+const FLAG: &str = "(motive: List Nat → Option Nat → Prop) → (eq1: motive [] None) → (eq2IfTrue: (x: Nat) → (rest: List Nat) → (x1 => (Option.decEq (x y => x.decEq y) x1 None).holds) (flag rest) → motive rest (flag rest) → motive [x, ..rest] (Some x)) → (eq2IfFalse: (x: Nat) → (rest: List Nat) → (x1 => (Option.decEq (x y => x.decEq y) x1 None).holds) (flag rest) = False → motive rest (flag rest) → motive [x, ..rest] None) → (x: List Nat) → motive x (flag x)";
+const WEAVE: &str = "(motive: Nat → List Nat → List Nat → Option Nat → Prop) → (eq1IfTrueNone: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → a ≤ b → weave (k + 1) restB restA = None → motive (k + 1) restB restA (weave (k + 1) restB restA) → motive k [a, ..restA] [b, ..restB] None) → (eq1IfTrueSome: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → a ≤ b → (n: Nat) → weave (k + 1) restB restA = Some n → motive (k + 1) restB restA (weave (k + 1) restB restA) → motive k restA restB (weave k restA restB) → motive k [a, ..restA] [b, ..restB] (weave k restA restB)) → (eq1IfFalse: (k: Nat) → (a: Nat) → (restA: List Nat) → (b: Nat) → (restB: List Nat) → (a <= b) = False → motive k [a, ..restA] [b, ..restB] None) → (eq2: (k: Nat) → (xs: List Nat) → (ys: List Nat) → (∀ (a: Nat) (restA: List Nat) (b: Nat) (restB: List Nat) => xs = [a, ..restA] → ys ≠ [b, ..restB]) → motive k xs ys (Some k)) → (k: Nat) → (xs: List Nat) → (ys: List Nat) → motive k xs ys (weave k xs ys)";
 
 /// Using them: a theorem by each, the motive written out; a note for a
 /// definition that isn't recursive, and the name reserved.

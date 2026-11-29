@@ -244,7 +244,9 @@ definition's own case tree, checked by the kernel [read: function-equations.md
 equation, named after it (`eq2IfTrue`); the case's variables, then its
 hypotheses, then one `ih` per recursive call; the motive at the arm's
 patterns and the branch's right side; a fixed prefix of unchanged leading
-parameters. Or-pattern arms already give one case per alternative
+parameters. (Since SW-5170, D3810: one `ih` per distinct call made on the
+way to the case, including those in a tail `match`'s scrutinee or an `if`'s
+condition, as Lean's; [function-induct-scrutinee.md](function-induct-scrutinee.md).) Or-pattern arms already give one case per alternative
 (`eq3Or1`, `eq3Or2`) [run: a probe of `width` with `| Nest inner | Group
 inner`].
 
