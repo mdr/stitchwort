@@ -15583,9 +15583,9 @@
     {
       "id": 3347,
       "title": "[Sonnet] Bug on main: in a declaration with a match helper, a ? as an [auto] argument (apartFromFive ?) gives E-AUTO-STUCK with a raw ?1 instead of showing the goal (SW-3335 review, probe p3)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3347",
       "labels": [
         "kind:bug",
         "impact:medium",
