@@ -1,5 +1,5 @@
 {
-  "next": 5103,
+  "next": 5104,
   "tickets": [
     {
       "id": 47,
@@ -28167,15 +28167,18 @@
     {
       "id": 5090,
       "title": "Comprehensions 5, pilot and docs: 2025 Day 2 from Each to a comprehension with its proof; feature-tour page; Each docs reworded",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5090",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 5 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 45 min. Report proof lines before/after and whether the membership reading (§5.5) would have helped.\n\nD3801, Matt, 29 Nov 2026: yes.\n\nProgress: Day 2 pilot done. Day02 proof lines (Proofs/, non-blank non-comment) 1165 -> 1118 (Templates.sw 176 -> 129; others unchanged). Day 2 check + its 22 tests pass; tour page web/guide/46-comprehensions.sw checks and tests; Each docs reworded. No hash snapshot covers Day 2 or the tour page. Model result: Sonnet, worked.",
+      "body": "Stage 5 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 45 min. Report proof lines before/after and whether the membership reading (§5.5) would have helped.\n\nD3801, Matt, 29 Nov 2026: yes.\n\nProgress: Day 2 pilot done. Day02 proof lines (Proofs/, non-blank non-comment) 1165 -> 1118 (Templates.sw 176 -> 129; others unchanged). Day 2 check + its 22 tests pass; tour page web/guide/46-comprehensions.sw checks and tests; Each docs reworded. No hash snapshot covers Day 2 or the tour page. Model result: Sonnet, worked.\n\nModel result: Sonnet, worked, ~18 min of work plus ~12 min waiting on load (est. 45 min). Merged 29 Nov 2026. Verifier: Day 2 check (6 namespaces) pass; audit:touched 95 passed, 1 warning (writtenIdTemplateListed vacuity, known: SW-2760 triage (a)); web guide 1/1. Proof lines 1165 -> 1118 (Templates.sw 176 -> 129). Membership reading (SW-5091) judged a small win (~15-20 lines); SW-5103 filed instead.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "8d79bdb3a89436ad6e4878af4f08be39549971ee",
+        "3945988a8bed0d5f1ea85cfb17c9dc755186fb9f"
+      ]
     },
     {
       "id": 5091,
@@ -28375,6 +28378,22 @@
       ],
       "epic": "test-infra",
       "body": "SW-5088: the lane ran snap:hashes NAME=prelude, saw it pass, and merged without the five new lemmas in the prelude snapshot; the verifier caught it. Either treat NAME=prelude as the prelude test, or say in the task that NAME never covers the prelude.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5103,
+      "title": "Std: membership, distinctness and sum lemmas for a flatMap over a guarded filterMap (the shape of a two-generator comprehension with a guard)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "SW-5090 finding, 29 Nov 2026: 2025 Day 2's proof hand-writes membership (listedIffFits, memBlockLength), distinctness and sum for xs.flatMap (a => ys.filterMap (b => if c then Some e else None)); memFlatMapMap needs a map inside. One combined lemma family would shorten it further and serve future comprehensions with a guard on the last generator. The lane judged this more useful than the general membership reading (SW-5091).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
