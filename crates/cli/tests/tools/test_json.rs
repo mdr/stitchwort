@@ -1084,8 +1084,8 @@ fn a_test_that_matches_on_an_empty_gap_says_what_it_relies_on() {
     let source = "theorem bad: Void := ?\n\
         def boom (n: Nat): Nat := Std.Void.absurd bad\n\
         test \"absurd\" := boom 1 == 2\n";
-    for runner in [None, Some("--reference")] {
-        let dir = folder(&format!("absurd-{}", runner.is_some()));
+    for runner in [None, Some("--machine"), Some("--reference")] {
+        let dir = folder(&format!("absurd-{}", runner.unwrap_or("native")));
         std::fs::write(dir.join("t.sw"), source).unwrap();
         let mut args = vec!["--json", "--no-cache"];
         args.extend(runner);
@@ -1096,7 +1096,8 @@ fn a_test_that_matches_on_an_empty_gap_says_what_it_relies_on() {
         assert_eq!(v["tests"][0]["outcome"], "failed", "{v}");
         let message = v["tests"][0]["message"].as_str().unwrap();
         assert!(
-            message.starts_with("no result: it got stuck") && message.contains("`bad`'s goal"),
+            message.starts_with("no result: it reached a branch that can't be reached")
+                && message.contains("`bad`'s goal"),
             "{message}"
         );
     }
