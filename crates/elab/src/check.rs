@@ -2915,7 +2915,21 @@ fn infer_inner(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             }
         };
     }
-    infer_value(cx, expr)
+    // `may_perform` reads a dot call's function off its receiver's type
+    // without elaborating it, which it can't for every receiver (`(if c then
+    // xs else ys).map f`, a `match`). Such a call still comes out in a row
+    // nothing has settled, and in a pure context that's the empty one, as
+    // `pure_first` settles it for `ks.map f`. Left unknown, a `let` bound to
+    // it would be a computation, and each use `runPure` of it, which a proof
+    // can't see through (SW-5169).
+    let (term, ty) = infer_value(cx, expr)?;
+    match effects::unknown_bare_value(cx, &ty)? {
+        Some(value) => {
+            effects::settle_empty(cx, &ty)?;
+            Ok((term, value))
+        }
+        None => Ok((term, ty)),
+    }
 }
 
 /// In a pure context, an expression that performs only through calls whose

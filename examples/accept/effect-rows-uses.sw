@@ -23,8 +23,9 @@ test "a pure use compared with ==" := [1, 2, 3].map (n => n * n) == [1, 4, 9]
 
 def useFirst: Bool := True
 
--- A receiver whose type is only known once it's elaborated: the instance
--- waits for the row to be defaulted.
+-- A receiver whose type is only known once it's elaborated: the call's row,
+-- still unknown after it, is settled as the empty one there, so `==` has a
+-- list to compare (SW-5169).
 test "a pure use on a computed receiver" := (if useFirst then [1, 2] else [3]).map (n => n * n) == [1, 4]
 
 def halve (n: Nat): {Fail} Nat := if n % 2 == 0 then n / 2 else Fail.fail "odd"

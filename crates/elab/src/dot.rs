@@ -2129,10 +2129,10 @@ fn call_result(cx: &Ctx, expr: &Expr, depth: usize) -> Result<Option<Ty>> {
         head = f;
     }
     let mut receiver = None;
-    // `(keys x).map f` must be found to call `List.map`: otherwise its row,
-    // in a pure context, isn't settled as the empty one, and a `let` bound
-    // to it is a computation, used through `runPure`, which a proof can't
-    // see through (SW-5146).
+    // `(keys x).map f` must be found to call `List.map`, so that it's seen
+    // to perform before it's elaborated: in a pure context, a callback that
+    // fails (`(keys x).map halve`) is then `E-ABILITY` at the call, not a
+    // type mismatch against `{Fail} List Nat` (SW-5146, SW-5169).
     if let Expr::Var(name) = head
         && cx.local(&name.text)?.is_none()
         && let Some(at) = cx.lookup(&name.text)

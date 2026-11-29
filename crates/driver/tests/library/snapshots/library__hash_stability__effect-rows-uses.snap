@@ -10,7 +10,7 @@ Main.Log.%elim 9e20dcca5b622e5ea77389704e530731095bf23ef895583c540a0e0c17e780dc
 Main.Log.collect 75965e17c23aafe2a43dc7a3292e76f793b3454db16d3f142f756b73ae873634
 Main.test "a pure use compared with ==" aecd5cbe930416514f4bb9e9b15ee8505f6f86273193f4c75ccba893ec0e4413
 Main.useFirst a9bbf85b3c83fb88c3eb8f682b2a8de4f4261d2661896f4065485447d39265c2
-Main.test "a pure use on a computed receiver" 404c3cd6f886f55481c7b8655cf8c51d7d9eef65e89d81c2c092696883c27905
+Main.test "a pure use on a computed receiver" 13fdbd139dbc04283cf05f8eb73b984927b66e27dacb5a6351996ee2df982fde
 Main.halve 812fb0eeb2d80e1f4aaeb7eefe0d220f6f83b1c83eb18263b1e0329b71e6dc2b
 Main.test "an effectful use, failing" cd4c22bfb68372bdcf37a1f88ac08303a8d2d15fc1b0ef86ead6ac8a726c7007
 Main.test "an effectful use, succeeding" db6938577482db318ec3fc388061852a6ce7efaeebe35d0694f9184c5ca61993
