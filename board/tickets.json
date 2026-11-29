@@ -1,5 +1,5 @@
 {
-  "next": 5158,
+  "next": 5159,
   "tickets": [
     {
       "id": 47,
@@ -29432,6 +29432,22 @@
       ],
       "epic": "std-library",
       "body": "Filed per CLAUDE.md (generic lemmas proved in aoc/ belong in std). After SW-5156 merges.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5158,
+      "title": "Make search::what_closes_a_goal sturdy against std growth: mask budget.matched/tried, the count in warnings[0], results[].line, rewrites[].line and total.*, as the _in_a_project variant does; keep asserting the top results; or search a fixed fixture",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5153 recommendation, 29 Nov 2026: this snapshot broke twice today as std gained lemmas (SW-5128, SW-5153).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
