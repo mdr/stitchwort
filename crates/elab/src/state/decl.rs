@@ -221,9 +221,9 @@ pub(crate) struct Decl {
     /// (and where it is), whose erasure decides whether `match reify` may be
     /// used in it (D1147, `reify.rs`). `None` elsewhere.
     pub(crate) body_type: RefCell<Option<(Value, Span)>>,
-    /// Local definitions admitted after an attempt at their owner's body
-    /// failed, by key, for the next attempt (`local.rs`).
-    pub(crate) preadmitted: RefCell<HashMap<String, lift::Resolved>>,
+    /// Local definitions and `match`es admitted after an attempt at their
+    /// owner's body failed, for the next attempt (`local.rs`).
+    pub(crate) preadmitted: RefCell<lift::Preadmitted>,
     /// By declaration key: how many `match`es its type has, by the prefix
     /// they're numbered under, so that the body's are numbered after them
     /// (docs/proposals/syntax-conveniences.md §2.4). Written each time the

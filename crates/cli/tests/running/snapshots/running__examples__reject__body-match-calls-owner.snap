@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/body-match-calls-owner.sw:10:22 ]
+    │
+  7 │ ╭─▶   let f: Nat → Nat := match
+    ┆ ┆   
+  9 │ ├─▶     | Succ m => r m
+    │ │                         
+    │ ╰───────────────────────── this `match`
+ 10 │       let ok: f 0 = 0 := byComputing
+    │                          ─────┬─────  
+    │                               ╰─────── `(match …) 0` and `0` aren't equal
+    │     
+    │     Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+    │     
+    │     Note 2: `(match …)` is a `match` written inside `r`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+────╯

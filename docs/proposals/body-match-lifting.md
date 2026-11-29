@@ -1,8 +1,12 @@
 # A `match` in a body, seen by the rest of the body (SW-5107)
 
-**Status:** design note, waiting for D3802. Nothing is built. Follows
-SW-4990, which shipped the readable `(match …)` and the note pointing to a
-local `def`.
+**Status:** option A built (D3802, SW-5107, 29 Nov 2026): the repro, P6,
+P9 and P10 check (`examples/accept/proof-through-body-match.sw`,
+`proof-through-let-match.sw`, `proof-through-nested-match.sw`,
+`instance-at-body-match-type.sw`); P3 is `examples/reject/body-match-calls-owner.sw`.
+No existing hash moved. Follows SW-4990, which shipped the readable
+`(match …)` and the note pointing to a local `def`, now reworded by why a
+shown `match` wasn't admitted early.
 
 **Summary.** A `match` written in a declaration's body is a placeholder
 until the whole body is done, so a later part of the same body that has to

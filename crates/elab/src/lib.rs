@@ -3576,12 +3576,13 @@ impl Elaborator {
             }
             let before = self.decl.preadmitted.borrow().len();
             match self.preadmit(key) {
-                Ok((true, _)) if self.decl.preadmitted.borrow().len() > before => {}
-                Ok((_, waiting)) => {
-                    return Err(lift::draft_note(local::unfinished(d, &waiting, owner)));
+                Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
+                Ok(p) => {
+                    let d = local::unfinished(d, &p.waiting, owner);
+                    return Err(lift::draft_note(d, p.left, owner));
                 }
                 Err(e) if undo::fatal(&e) => return Err(e),
-                Err(_) => return Err(lift::draft_note(d)),
+                Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
             }
         }
     }
