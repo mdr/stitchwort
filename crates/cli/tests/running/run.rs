@@ -907,3 +907,80 @@ fn list_builders_run_on_two_million_elements() {
         assert_eq!(run_with(&["--native"]), want);
     }
 }
+
+/// A run that `timeout` (`SIGTERM`) or Ctrl-C (`SIGINT`) ends keeps what the
+/// program had already printed, with standard output a pipe, which doesn't
+/// flush as a terminal does (SW-1635).
+#[cfg(unix)]
+fn a_signal_keeps_the_output_so_far(flags: &[&str], signal: nix::sys::signal::Signal) {
+    let path = source_file(
+        "interrupted.sw",
+        "import Std (IO, Nat)\n\n\
+         def spin: Nat -> Nat -> Nat\n  \
+           | 0, acc => acc\n  \
+           | Succ n, acc => spin n (acc + 1)\n\n\
+         def main(): {IO} () :=\n  \
+           IO.printError \"started\"\n  \
+           IO.print \"Part 1: hello\"\n  \
+           IO.print (Nat.toText (spin 100000000000 0))\n",
+    );
+    let mut child = spawn(
+        common::cli_with("run", flags)
+            .args(["--cache-dir", CACHE])
+            .arg(&path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped()),
+    );
+    // `started` is written just before the line is printed; the signal
+    // comes once the run has surely printed it and is looping.
+    let mut errors = BufReader::new(child.stderr.take().unwrap());
+    let mut line = String::new();
+    while !line.contains("started") {
+        line.clear();
+        assert_ne!(
+            errors.read_line(&mut line).unwrap(),
+            0,
+            "the run ended early"
+        );
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    let pid = nix::unistd::Pid::from_raw(child.id().try_into().unwrap());
+    nix::sys::signal::kill(pid, signal).expect("signal the run");
+    let output = child.wait_with_output().expect("run stitchwort");
+    assert_eq!(stdout(&output), "Part 1: hello\n", "{flags:?}, {signal}");
+    use std::os::unix::process::ExitStatusExt;
+    let ended = output
+        .status
+        .signal()
+        .map_or(output.status.code(), |s| Some(128 + s));
+    assert_eq!(ended, Some(128 + signal as i32), "{flags:?}, {signal}");
+}
+
+#[cfg(unix)]
+#[test]
+fn sigterm_keeps_the_output_so_far_native() {
+    if cfg!(feature = "native") {
+        a_signal_keeps_the_output_so_far(&["--native"], nix::sys::signal::Signal::SIGTERM);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn sigterm_keeps_the_output_so_far_machine() {
+    a_signal_keeps_the_output_so_far(&["--machine"], nix::sys::signal::Signal::SIGTERM);
+}
+
+#[cfg(unix)]
+#[test]
+fn sigint_keeps_the_output_so_far_native() {
+    if cfg!(feature = "native") {
+        a_signal_keeps_the_output_so_far(&["--native"], nix::sys::signal::Signal::SIGINT);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn sigint_keeps_the_output_so_far_machine() {
+    a_signal_keeps_the_output_so_far(&["--machine"], nix::sys::signal::Signal::SIGINT);
+}
