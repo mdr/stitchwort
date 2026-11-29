@@ -1,5 +1,5 @@
 {
-  "next": 5100,
+  "next": 5103,
   "tickets": [
     {
       "id": 47,
@@ -28130,15 +28130,18 @@
     {
       "id": 5088,
       "title": "Comprehensions 3, std lemmas: membership and filter/map-vs-filterMap bridges for comprehension expansions (§5.3), after looking for existing ones",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5088",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 3 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 30 min.\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nLemmas added in List/Filter.sw, Membership.sw, Count.sw; example comprehension-lemmas; check --std and unreachable-arms pass. In review.",
+      "body": "Stage 3 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 30 min.\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nLemmas added in List/Filter.sw, Membership.sw, Count.sw; example comprehension-lemmas; check --std and unreachable-arms pass. In review.\n\nModel result: Sonnet, needed fixes (prelude hash snapshot not recorded: snap:hashes NAME=prelude selects only examples/projects; recorded in review), 9 min (est. 30 min). Merged 29 Nov 2026. Verifier: hash_stability 14/15 then 15/15 after recording, unreachable-arms pass, example kinds 7/7.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "13ce3b1e452a4adf4bdca59e3fc1889c98670dc4",
+        "3aa1e7242257c65c416291b5619a5428e465cb10"
+      ]
     },
     {
       "id": 5089,
@@ -28314,6 +28317,56 @@
       ],
       "epic": "board-grooming",
       "body": "Matt, 29 Nov 2026: 'Yes, please groom the suspected bugs as discussed.' DeepSeek via OpenCode, four batches of ~45 in scratch clones, small single-file probes with the main release binary, 60 s timeout each; heavy repros (memory blowups, long hangs, fuzz batches, Overmind-only, editor/browser) skipped and marked. Reproduced → state:confirmed with the case on the ticket; the ticket's own exact repro now behaving correctly → closed resolution:done-elsewhere; a reconstructed probe that doesn't reproduce → stays needs-repro with the probe noted. The 82 needs-decision tickets stay on the backlog (Matt, 29 Nov 2026).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5100,
+      "title": "LSP rename on a lambda or comprehension-bound name returned null in an SW-5087 probe; check with a correct request",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "editor-playground",
+      "body": "SW-5087 finding, 29 Nov 2026: textDocument/rename on a generator binder and on a plain lambda parameter (xs.map (x => …)) both returned null. The lane suspects its request, not the server. Reproduce with a known-good rename request first (crates/lsp/tests has rename tests).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5101,
+      "title": "Editor: colour a comprehension generator's some from the parser (semantic token) instead of the TextMate regex",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "SW-5087: the grammar colours some after for or a comma and before in on the same line, so f(a, some x in s) is coloured too. A semantic token from the parser would be exact.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5102,
+      "title": "task snap:hashes NAME=prelude silently skips the prelude snapshot (NAME selects examples/projects only); make NAME=prelude work or refuse it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5088: the lane ran snap:hashes NAME=prelude, saw it pass, and merged without the five new lemmas in the prelude snapshot; the verifier caught it. Either treat NAME=prelude as the prelude test, or say in the task that NAME never covers the prelude.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
