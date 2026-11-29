@@ -29243,9 +29243,9 @@
     {
       "id": 5146,
       "title": "calc step whose term holds a let-bound lambda elaborates into nested lets with Std.Effect.runPure and fails with E-CALC-STEP; workaround typed let plus rewrite",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5146",
       "labels": [
         "kind:bug",
         "state:needs-repro",
@@ -29261,9 +29261,9 @@
     {
       "id": 5147,
       "title": "After match h: x == y has refined the goal (List.count [(x, y), ..rest] p computed to foldLeft 1 …), a calc starting from the original form fails with no hint why; the error should say the match changed the goal and show its current form",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5146",
       "labels": [
         "kind:improvement",
         "state:needs-repro",
@@ -29295,9 +29295,9 @@
     {
       "id": 5149,
       "title": "Two records in one namespace sharing a field name (BoxId { letters: Text }, Template { letters: List (Option Char) }): { letters = \"abcdef\" }.hasLetterTimes 2 stops checking with no expected type; check the error names both candidate types and says how to pick one",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5146",
       "labels": [
         "kind:improvement",
         "state:needs-repro",
