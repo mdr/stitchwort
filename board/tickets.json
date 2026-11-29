@@ -29346,7 +29346,7 @@
     {
       "id": 5153,
       "title": "Quick-tier reds at 435bb0fc5 from SW-5133: std_library::the_library_has_no_unreachable_arms flags Map.sw:417, 427, 438, 449 (the None/Some arms of findKeySome, findValueSome, findKeyNone, findValueNone are proved impossible, so drop them); search::what_closes_a_goal snapshot matched 87 -> 88 again (one more matching lemma)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5153",
       "labels": [
@@ -29356,7 +29356,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Overmind rolling check, 29 Nov 2026; last passing 14de440fc. The search snapshot broke for the second time today as std grew (SW-5128 re-recorded it): consider making it robust to new lemmas.",
+      "body": "Overmind rolling check, 29 Nov 2026; last passing 14de440fc. The search snapshot broke for the second time today as std grew (SW-5128 re-recorded it): consider making it robust to new lemmas.\n\nProgress: dropped the four unreachable arms (Map.sw), re-recorded the prelude hash snapshot (only those four theorems and their %match entries moved) and the search snapshot (matched 87 -> 88). Search test fix recommended, not done: mask matched/warnings counts like the project variant does.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
