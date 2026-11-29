@@ -68,11 +68,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "The problem: A function marked {Partial} (it might run forever) can only be called from other partial code. `List.map` with a partial callback is not yet supported by the runners (native, `--js`, the reference evaluator), so a partial function cannot be mapped over a list. This is lane 3b of docs/proposals/partial-stage-3.md (section 7.4).\n\nThe change: make the three runners execute partial callbacks inside `map`, without growing the stack, and counting ticks exactly as the note specifies. The 4e generator gets partial callbacks through `map`.\n\nWhat it should do: tick counts and traces agree across the runners; the 1M-element speed figures from the note are met; the `partial.rs` tick tests, `run_js`/`run_reference` on the new example and `effect_runtime` pass. Sonnet. Depends on 3a (library and elaborator part) being merged first.\n\nAudit note (22 Nov): Depends on lane 3a of docs/proposals/partial-stage-3.md; verify 3a merged before scheduling. Family with SW-469 and SW-470 (3d, 3e), not duplicates. Audit 22 Nov: proposal says lane 3a built (and 3c merged, 8ce2c8b4d); 3b, 3d, 3e still to come (docs/proposals/partial-stage-3.md status line). No commit mentions SW-467.\n",
+      "body": "The problem: A function marked {Partial} (it might run forever) can only be called from other partial code. `List.map` with a partial callback is not yet supported by the runners (native, `--js`, the reference evaluator), so a partial function cannot be mapped over a list. This is lane 3b of docs/proposals/partial-stage-3.md (section 7.4).\n\nThe change: make the three runners execute partial callbacks inside `map`, without growing the stack, and counting ticks exactly as the note specifies. The 4e generator gets partial callbacks through `map`.\n\nWhat it should do: tick counts and traces agree across the runners; the 1M-element speed figures from the note are met; the `partial.rs` tick tests, `run_js`/`run_reference` on the new example and `effect_runtime` pass. Sonnet. Depends on 3a (library and elaborator part) being merged first.\n\nAudit note (22 Nov): Depends on lane 3a of docs/proposals/partial-stage-3.md; verify 3a merged before scheduling. Family with SW-469 and SW-470 (3d, 3e), not duplicates. Audit 22 Nov: proposal says lane 3a built (and 3c merged, 8ce2c8b4d); 3b, 3d, 3e still to come (docs/proposals/partial-stage-3.md status line). No commit mentions SW-467.\n\nTriage (D3799, 2026-11-29): Lane 3b of partial-stage-3.md; 3a built and 3c merged, so it can start; no commit names SW-467. Size M. Evidence: docs/proposals/partial-stage-3.md status; git log has no SW-467 commit",
       "created": "2026-10-25",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -81,11 +84,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "The problem: calls to {Partial} functions are about 3x slower than ordinary ones natively and about 2x in JS; half of the native cost is the request node a partial call builds (D1182, docs/proposals/partial-stage-3.md section 5.4).\n\nThe change: runner fast paths plus a cheaper request node for partial calls, in both backends (D1182 A+B, lane 3d of the note, section 7.4).\n\nWhat it should do: keep the change only if it gives at least 1.5x on `p2-collatz` (or the note's model comparison in `partial.rs`) with identical tick traces (D1219). If the gain is smaller, drop it and record the measurement on this ticket. Sonnet.\n\nAudit note (22 Nov): Audit 22 Nov: lane 3d of partial-stage-3.md, not built; no commit mentions SW-469.\n",
+      "body": "The problem: calls to {Partial} functions are about 3x slower than ordinary ones natively and about 2x in JS; half of the native cost is the request node a partial call builds (D1182, docs/proposals/partial-stage-3.md section 5.4).\n\nThe change: runner fast paths plus a cheaper request node for partial calls, in both backends (D1182 A+B, lane 3d of the note, section 7.4).\n\nWhat it should do: keep the change only if it gives at least 1.5x on `p2-collatz` (or the note's model comparison in `partial.rs`) with identical tick traces (D1219). If the gain is smaller, drop it and record the measurement on this ticket. Sonnet.\n\nAudit note (22 Nov): Audit 22 Nov: lane 3d of partial-stage-3.md, not built; no commit mentions SW-469.\n\nTriage (D3799, 2026-11-29): Lane 3d, not built; keep only if 1.5x on p2-collatz, else drop and record. Size M. Evidence: git log: no SW-469 commit; docs/proposals/partial-stage-3.md",
       "created": "2026-10-25",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -94,11 +100,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "The problem: a partial function that calls itself in tail position still builds a request and a frame per call (D1182 C, lane 3e of docs/proposals/partial-stage-3.md).\n\nThe change: compile tail self-calls of partial functions to a direct loop in the runners, after SW-469.\n\nWhat it should do: at least 1.5x faster on the loop shapes in the note (4e loop shapes, `p2-collatz`) with identical tick counts (D1219); otherwise drop it. Sonnet.\n\nAudit note (22 Nov): Audit 22 Nov: lane 3e of partial-stage-3.md, not built; waits for SW-469.\n",
+      "body": "The problem: a partial function that calls itself in tail position still builds a request and a frame per call (D1182 C, lane 3e of docs/proposals/partial-stage-3.md).\n\nThe change: compile tail self-calls of partial functions to a direct loop in the runners, after SW-469.\n\nWhat it should do: at least 1.5x faster on the loop shapes in the note (4e loop shapes, `p2-collatz`) with identical tick counts (D1219); otherwise drop it. Sonnet.\n\nAudit note (22 Nov): Audit 22 Nov: lane 3e of partial-stage-3.md, not built; waits for SW-469.\n\nTriage (D3799, 2026-11-29): Lane 3e: waits on SW-469 (cheaper partial calls). Size M. Evidence: docs/proposals/partial-stage-3.md lane 3e",
       "created": "2026-10-25",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -139,11 +149,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "The problem: in a `main : {IO} ...` body, a lambda without a type annotation passed to an effect-polymorphic List function (map, foldLeft) is given the {IO} row, not the empty row, so a pure fold in main pays effect dispatch (the interpreter builds effect nodes it does not need).\n\nThe change: when the lambda body performs no effects, infer the empty row for the lambda (docs/proposals/effect-polymorphic-list.md covers the design; unchecked whether this is already on its roadmap).\n\nWhat it should do: a pure inline fold inside main costs the same as outside it; a test in the bench or a step-count example shows no effect dispatch. \"For Matt\": asks for his go-ahead on the inference rule.\n\nAudit note (22 Nov): Asks Matt's go-ahead on the inference rule; no answer recorded. Audit 22 Nov: no commit or example mentions it; still asks Matt for the inference rule.\n",
+      "body": "The problem: in a `main : {IO} ...` body, a lambda without a type annotation passed to an effect-polymorphic List function (map, foldLeft) is given the {IO} row, not the empty row, so a pure fold in main pays effect dispatch (the interpreter builds effect nodes it does not need).\n\nThe change: when the lambda body performs no effects, infer the empty row for the lambda (docs/proposals/effect-polymorphic-list.md covers the design; unchecked whether this is already on its roadmap).\n\nWhat it should do: a pure inline fold inside main costs the same as outside it; a test in the bench or a step-count example shows no effect dispatch. \"For Matt\": asks for his go-ahead on the inference rule.\n\nAudit note (22 Nov): Asks Matt's go-ahead on the inference rule; no answer recorded. Audit 22 Nov: no commit or example mentions it; still asks Matt for the inference rule.\n\nTriage (D3799, 2026-11-29): Asks Matt's go-ahead on inferring the empty row for an effect-free unannotated lambda in an {IO} body; no answer recorded; docs/proposals/README.md:179 still lists SW-553 for lanes 2-3. Size M. Evidence: docs/proposals/README.md:179; no commit",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -168,11 +182,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "The problem: the effect runtime handles a state loop by capturing a resumption per operation. Option B in docs/proposals/effect-runtime.md section 9.11 (D1291) runs such loops directly when the handler's row is open.\n\nThe change: write the design note with a soundness argument and a measured cost model; no code until Matt agrees. Related: SW-593 (effect representation change, D1297 trigger met) and SW-1087 (report on handler fast paths).\n\nWhat it should do: Matt decides D1291 from the note.\n\nAudit note (22 Nov): Awaits Matt's decision D1291 from the note.\n",
+      "body": "The problem: the effect runtime handles a state loop by capturing a resumption per operation. Option B in docs/proposals/effect-runtime.md section 9.11 (D1291) runs such loops directly when the handler's row is open.\n\nThe change: write the design note with a soundness argument and a measured cost model; no code until Matt agrees. Related: SW-593 (effect representation change, D1297 trigger met) and SW-1087 (report on handler fast paths).\n\nWhat it should do: Matt decides D1291 from the note.\n\nAudit note (22 Nov): Awaits Matt's decision D1291 from the note.\n\nTriage (D3799, 2026-11-29): The design note and soundness argument for option B (D1291) is still to write; Matt decides D1291 from it. Size M. Evidence: docs/research/effects.md:104 lists it open; docs/proposals/README.md:180 'option B open'",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -181,11 +199,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "The problem: native executables keep a Rust runner for IO (print/read), so every IO operation builds a Delay value and goes through the runner. D1298 kept it; Matt asked on 26 Oct to revisit.\n\nThe change: first measure the runner's share on an IO-heavy program (docs/proposals/native-only.md section 2). If large, generate code that calls the OS directly.\n\nWhat it should do: a measured number on this ticket; then Matt decides. Related: SW-593.\n\nAudit note (22 Nov): Needs a measurement then Matt's decision (revisit D1298). Audit 22 Nov: no commit mentions SW-562; no measurement recorded.\n",
+      "body": "The problem: native executables keep a Rust runner for IO (print/read), so every IO operation builds a Delay value and goes through the runner. D1298 kept it; Matt asked on 26 Oct to revisit.\n\nThe change: first measure the runner's share on an IO-heavy program (docs/proposals/native-only.md section 2). If large, generate code that calls the OS directly.\n\nWhat it should do: a measured number on this ticket; then Matt decides. Related: SW-593.\n\nAudit note (22 Nov): Needs a measurement then Matt's decision (revisit D1298). Audit 22 Nov: no commit mentions SW-562; no measurement recorded.\n\nTriage (D3799, 2026-11-29): Measure the Rust IO runner's share on an IO-heavy native program first, then Matt decides whether to revisit D1298 (native-only.md section 2). Size M. Evidence: docs/proposals/native-only.md:358,1213 (D1298); no measurement recorded",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -194,11 +215,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
       "epic": "effects-native",
-      "body": "The problem: when a theorem is about code that runs under a handler (for example the roguelike generator under `seeded`), the checker steps through the handler symbolically and hits E-RESOURCE. The roguelike therefore uses one `next()` per turn and derives every roll from an index hash (the \"Dice\" workaround, SW-571 text below), so its invariants are proved on the pure `resolve` function only.\n\nThe change: find out what the checker needs so effectful code can be proved as written (rogue PROOFS.md \"Tried\" section lists the attempts). Candidate pieces: Effect.bindAssoc without an axiom (SW-548), a lemma \"seeded equals list handler\", cheaper symbolic stepping.\n\nWhat it should do: the generation theorems (generatedReachable, generatedFramed, newGameSound, drawn*) are proved over the free-style {Random} generator, and the roguelike goes back to calling `roll` freely, deleting the index-hashing.\n\nMerged in from SW-564 (backlog review, 4 Nov 2026): prove those generation theorems over the free-style generator; blocked by symbolic handler stepping (E-RESOURCE) and the Effect.bindAssoc axiom (PROOFS.md gaps #2-3). Matt asked to revisit, 26 Oct.\nMerged in from SW-571 (backlog review, 4 Nov 2026): per-turn Dice is a provability workaround: `step` calls `next()` once and derives every roll by index hashing (dice.upTo (3*index+1) ..., Dice.upTo = lcg(lcg(seed+index*7919)), Turn.sw/Random.sw) instead of calling `roll` freely. Then `seeded seed (step s c) = resolve dice s c` by rfl (Proofs/Step.sw), so all core invariants are proved about pure `resolve` for every seed. Revert to free `roll` once provable (D1305, Matt 26 Oct). Idea, untested: state invariants for any answers to `roll`, not via `seeded`.\n\nAudit note (22 Nov): Audit 22 Nov: still true, the roguelike still uses the Dice index-hashing workaround (games/rogue/src/Rogue/Turn.sw, Random.sw, Proofs/Apart.sw).\n",
+      "body": "The problem: when a theorem is about code that runs under a handler (for example the roguelike generator under `seeded`), the checker steps through the handler symbolically and hits E-RESOURCE. The roguelike therefore uses one `next()` per turn and derives every roll from an index hash (the \"Dice\" workaround, SW-571 text below), so its invariants are proved on the pure `resolve` function only.\n\nThe change: find out what the checker needs so effectful code can be proved as written (rogue PROOFS.md \"Tried\" section lists the attempts). Candidate pieces: Effect.bindAssoc without an axiom (SW-548), a lemma \"seeded equals list handler\", cheaper symbolic stepping.\n\nWhat it should do: the generation theorems (generatedReachable, generatedFramed, newGameSound, drawn*) are proved over the free-style {Random} generator, and the roguelike goes back to calling `roll` freely, deleting the index-hashing.\n\nMerged in from SW-564 (backlog review, 4 Nov 2026): prove those generation theorems over the free-style generator; blocked by symbolic handler stepping (E-RESOURCE) and the Effect.bindAssoc axiom (PROOFS.md gaps #2-3). Matt asked to revisit, 26 Oct.\nMerged in from SW-571 (backlog review, 4 Nov 2026): per-turn Dice is a provability workaround: `step` calls `next()` once and derives every roll by index hashing (dice.upTo (3*index+1) ..., Dice.upTo = lcg(lcg(seed+index*7919)), Turn.sw/Random.sw) instead of calling `roll` freely. Then `seeded seed (step s c) = resolve dice s c` by rfl (Proofs/Step.sw), so all core invariants are proved about pure `resolve` for every seed. Revert to free `roll` once provable (D1305, Matt 26 Oct). Idea, untested: state invariants for any answers to `roll`, not via `seeded`.\n\nAudit note (22 Nov): Audit 22 Nov: still true, the roguelike still uses the Dice index-hashing workaround (games/rogue/src/Rogue/Turn.sw, Random.sw, Proofs/Apart.sw).\n\nTriage (D3799, 2026-11-29): Proofs about effectful code under a handler hit E-RESOURCE; the roguelike's Dice workaround stands. Research ticket on what the checker needs. Size L. Evidence: ticket body; rogue PROOFS.md 'Tried'; no commit names SW-570",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -223,11 +247,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "effects-native",
-      "body": "\n\n29 Oct, from the AoC 2024 community notes:\n- Day 3 (docs/comparisons/aoc-2024-day03-community.md): on the input repeated 100 times (1.8 MB), Std.Parse findAll takes 13.5 s native against 3.7 s under --js, while a pure hand-written scanner runs level (0.76 s native, 0.83 s JS).\n- Day 2 (docs/comparisons/aoc-2024-day02-community.md): on 100,000 reports, Std.Parse takes 9.1 s under run, 4.6 s native and 1.9 s under --js; splitting into words takes 1.3 s, 0.30 s and 0.85 s.\n- So native loses to JS only on effect-heavy parsing, which fits effects being the native gap (inferred, not profiled).\n- Day 2's 27 Oct timing of 2.0 s per 100,000 lines was taken before day 2 switched from words to Std.Parse (eef373f3 vs ad46aad4), so it is not a regression.\n\nAudit note (22 Nov): Also native-only.md section 1.5 and effect-runtime section 9.11 B; related SW-555 (design note, D1291), SW-1087. Audit 22 Nov: only research commits mention it (57391891f); no representation change built.\n",
+      "body": "\n\n29 Oct, from the AoC 2024 community notes:\n- Day 3 (docs/comparisons/aoc-2024-day03-community.md): on the input repeated 100 times (1.8 MB), Std.Parse findAll takes 13.5 s native against 3.7 s under --js, while a pure hand-written scanner runs level (0.76 s native, 0.83 s JS).\n- Day 2 (docs/comparisons/aoc-2024-day02-community.md): on 100,000 reports, Std.Parse takes 9.1 s under run, 4.6 s native and 1.9 s under --js; splitting into words takes 1.3 s, 0.30 s and 0.85 s.\n- So native loses to JS only on effect-heavy parsing, which fits effects being the native gap (inferred, not profiled).\n- Day 2's 27 Oct timing of 2.0 s per 100,000 lines was taken before day 2 switched from words to Std.Parse (eef373f3 vs ad46aad4), so it is not a regression.\n\nAudit note (22 Nov): Also native-only.md section 1.5 and effect-runtime section 9.11 B; related SW-555 (design note, D1291), SW-1087. Audit 22 Nov: only research commits mention it (57391891f); no representation change built.\n\nTriage (D3799, 2026-11-29): D1297's trigger met (effects.sw 49% alloc/free vs 14% dispatch); representation change still not built; after NO5-NO7. Size L. Evidence: no commit names SW-593; native-only.md 1.5, effect-runtime 9.11 B",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -253,11 +280,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "The problem: with vm.overcommit_memory=2, `stitchwort run --native` reserves its full 64 GiB up front on the CLI thread and the OS refuses.\n\nThe change: size the reservation before the thread starts. That needs the JIT code and the terminal to be movable across threads (open item from NO6/NO7).\n\nWhat it should do: `run --native` starts under mode 2 on a machine with ordinary memory, reserving only what the program needs, or giving a clear error naming the limit.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the native stack reservation is STACK_CAP = 64 GiB (crates/rt/src/native_abi.rs:892) and the CLI thread is 64 MiB (crates/cli/src/main.rs:1100).\n",
+      "body": "The problem: with vm.overcommit_memory=2, `stitchwort run --native` reserves its full 64 GiB up front on the CLI thread and the OS refuses.\n\nThe change: size the reservation before the thread starts. That needs the JIT code and the terminal to be movable across threads (open item from NO6/NO7).\n\nWhat it should do: `run --native` starts under mode 2 on a machine with ordinary memory, reserving only what the program needs, or giving a clear error naming the limit.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the native stack reservation is STACK_CAP = 64 GiB (crates/rt/src/native_abi.rs:892) and the CLI thread is 64 MiB (crates/cli/src/main.rs:1100).\n\nTriage (D3799, 2026-11-29): Part done: stacks are now mapped MAP_NORESERVE and a refusal under strict overcommit is reported before the program runs (38edaa8eb, crates/host/src/stack.rs:1-14); left: size the reservation to the program, not 64 GiB (crates/rt/src/native_abi.rs:902). Matters more now that native is the default for run. Size M. Evidence: crates/host/src/stack.rs:1-14; crates/rt/src/native_abi.rs:902 STACK_CAP = 64 GiB",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -412,11 +442,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: musl-lane finding of 26 Oct; no later commit mentions it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: musl-lane finding of 26 Oct; no later commit mentions it.\n\nTriage (D3799, 2026-11-29): Needs a real x86-64 Linux machine to compare static musl against glibc; the 1.8x was measured under Rosetta only. Size S. Evidence: no commit mentions it; needs x86-64 hardware",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -425,11 +459,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: upstream report; no commit mentions it.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: upstream report; no commit mentions it.\n\nTriage (D3799, 2026-11-29): Upstream report to the nix crate about tcgetattr and c_cc; harmless UB. Size S. Evidence: no commit mentions it",
       "created": "2026-10-26",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -502,12 +539,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "decision"
+        "decision",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "The compiler already detects them in state handlers; Effekt detects them too. Rec: automatically.\n\n2 Nov 2026 (SW-1085, D2206): one more data point for declaring the mode. Osprey declares it per operation (a value operation, or `control` with abort/once/many resumptions; a handler can't change it), as Koka does with fun/ctl and Lexa does. A declaration would let the runtime take the in-place path without detection, and would give JS extraction the at-most-once guarantee it needs (DESIGN §16 Q9). `many` adds nothing here (every resumption is multi-shot already). SW-1087 (report/assert the fast path) addresses the silent-detection risk if detection stays.\n\nFrom SW-792 (merged, backlog review 4 Nov 2026), D1429: if B goes ahead, limit in-place clauses to empty-row handlers at first. It avoids the subtle part Koka first got wrong, and still covers the parser's handler and every state loop. Rec: yes.\n\nAudit note (22 Nov): D1428/D1429 recorded with rec; no Matt answer recorded.\n",
+      "body": "The compiler already detects them in state handlers; Effekt detects them too. Rec: automatically.\n\n2 Nov 2026 (SW-1085, D2206): one more data point for declaring the mode. Osprey declares it per operation (a value operation, or `control` with abort/once/many resumptions; a handler can't change it), as Koka does with fun/ctl and Lexa does. A declaration would let the runtime take the in-place path without detection, and would give JS extraction the at-most-once guarantee it needs (DESIGN §16 Q9). `many` adds nothing here (every resumption is multi-shot already). SW-1087 (report/assert the fast path) addresses the silent-detection risk if detection stays.\n\nFrom SW-792 (merged, backlog review 4 Nov 2026), D1429: if B goes ahead, limit in-place clauses to empty-row handlers at first. It avoids the subtle part Koka first got wrong, and still covers the parser's handler and every state loop. Rec: yes.\n\nAudit note (22 Nov): D1428/D1429 recorded with rec; no Matt answer recorded.\n\nTriage (D3799, 2026-11-29): D1428 asks whether tail-resumptive clauses are detected automatically or declared (Koka's fun); recommendation is automatic, undecided; SW-1087 would report the fast path. Size M. Evidence: git log: only notes aoc/Osprey commit aebfe07c0; no implementation",
       "created": "2026-10-28",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -662,12 +702,15 @@
       "where": "",
       "labels": [
         "decision",
-        "runtime"
+        "runtime",
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From SW-863 (28 Oct): List.map xs f with f performing {IO} gives E-RESOURCE '1999999 frames pending' on a 3M list (interpreter, --native; JS passes). The generic-row map's recursive call sits in a continuation (bindIn e (f x) (y => Cons y (map xs f))), so TRMC doesn't apply (docs/core.md, after 'Tail calls as loops'); the limit is the 2,000,000-frame budget (crates/core/src/budget.rs, `frames: 2_000_000`, line 104 on 4 Nov), ~750 B/frame. Options for Matt: (a) close: the pure case was the AoC need (day 24's builders unconfirmed); (b) extend TRMC through effect continuations in interpreter and native (trmc.rs documents this as excluded for soundness); (c) std builders accumulate-and-reverse like partitionOnto (List.map is referenced 81x in List/Lemmas.sw, 43x in SortLemmas.sw, all would need re-proving); (d) raise Limits.frames for run (memory-bound, 3M frames ~2 GB) and/or a CLI flag. Lane recommendation: none given; orchestrator's: (a) unless a real program needs it.\n\nBacklog review, 4 Nov 2026: SW-863 (done) fixed the pure case; this is the {IO}-callback case.\n\nAudit note (22 Nov): Records options (a)-(d) for Matt with orchestrator rec (a), no answer recorded; not closed.\n",
+      "body": "From SW-863 (28 Oct): List.map xs f with f performing {IO} gives E-RESOURCE '1999999 frames pending' on a 3M list (interpreter, --native; JS passes). The generic-row map's recursive call sits in a continuation (bindIn e (f x) (y => Cons y (map xs f))), so TRMC doesn't apply (docs/core.md, after 'Tail calls as loops'); the limit is the 2,000,000-frame budget (crates/core/src/budget.rs, `frames: 2_000_000`, line 104 on 4 Nov), ~750 B/frame. Options for Matt: (a) close: the pure case was the AoC need (day 24's builders unconfirmed); (b) extend TRMC through effect continuations in interpreter and native (trmc.rs documents this as excluded for soundness); (c) std builders accumulate-and-reverse like partitionOnto (List.map is referenced 81x in List/Lemmas.sw, 43x in SortLemmas.sw, all would need re-proving); (d) raise Limits.frames for run (memory-bound, 3M frames ~2 GB) and/or a CLI flag. Lane recommendation: none given; orchestrator's: (a) unless a real program needs it.\n\nBacklog review, 4 Nov 2026: SW-863 (done) fixed the pure case; this is the {IO}-callback case.\n\nAudit note (22 Nov): Records options (a)-(d) for Matt with orchestrator rec (a), no answer recorded; not closed.\n\nTriage (D3799, 2026-11-29): Part done: native now allows 16M frames (8a31a842e) and a 3M-element effectful List.map runs under default run (probe). Left: the machine path (--machine) still gives E-RESOURCE at 2M frames (Limits.frames) and the options (TRMC through effect continuations, accumulate-and-reverse) remain Matt's. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p868b.sw: run ok (3000000), run --machine E-RESOURCE; crates/core/src/budget.rs:373",
       "created": "2026-10-29",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1209,12 +1252,14 @@
       "where": "",
       "labels": [
         "effects",
-        "diagnostics"
+        "diagnostics",
+        "kind:feature",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "\n\nStep 1 result (Sonnet, 2 Nov 2026; under load 7-37, re-time before citing). SW-861's natural form is fused on the machine now (01462c09): Std.Parse Parse.next over 160,000 chars, natural vs pair form same user time (~4.6-4.8 s vs 4.55-4.64 s), natural 13% less memory (1.39 vs 1.60 GB); the 28 Oct 9.4 s / 2.2 s doesn't reproduce. Discriminator: at 1M operations a fused natural handler completes, an all-non-tail control hits the recursion limit (machine and --js). JS: fuse gets bodies=None so it can't follow a lifted %match; no slowdown seen in --js runs but not confirmed whether those ran on node. Memory grows ~5.8 KB per char in every form (fusion doesn't bound it). SW-738 revert: plausible after a JS check (build --js, big parse in node) and re-running the Parse.runFrom* rfl lemmas. Decline points in fusion.rs (11, each a silent Ok(None) or fallthrough today): partial foldComp; carrier not at the empty row / not state-passing; return clause not Done e; unrecognised handler structure; clause not x,k => ...; k used non-tail at <span>; depth > 200; > 64 matches followed; backend can't see inside match (JS); no arm of a match resumes; no clause resumes. Plus \"partly fused\" when one clause falls back. Plan: fuse returns Result<Result<Fused, Decline>> with a span; call sites ignore it; `stitchwort check --explain-handlers` calls fuse with the machine's bodies and with None, one line per handler (machine / js / not fused). Scratch: scratchpad/sw-1087/.\n\n\nD2215 c (Matt, 2 Nov 2026): the --explain-handlers report waits in the backlog with the design above.\n\n\nAudit note (22 Nov): Step 1 (natural Std.Parse fused on the machine, 01462c09) is done and recorded in the body; the report and attribute are not built (fusion.rs still returns Ok(None) on declines).\n",
+      "body": "\n\nStep 1 result (Sonnet, 2 Nov 2026; under load 7-37, re-time before citing). SW-861's natural form is fused on the machine now (01462c09): Std.Parse Parse.next over 160,000 chars, natural vs pair form same user time (~4.6-4.8 s vs 4.55-4.64 s), natural 13% less memory (1.39 vs 1.60 GB); the 28 Oct 9.4 s / 2.2 s doesn't reproduce. Discriminator: at 1M operations a fused natural handler completes, an all-non-tail control hits the recursion limit (machine and --js). JS: fuse gets bodies=None so it can't follow a lifted %match; no slowdown seen in --js runs but not confirmed whether those ran on node. Memory grows ~5.8 KB per char in every form (fusion doesn't bound it). SW-738 revert: plausible after a JS check (build --js, big parse in node) and re-running the Parse.runFrom* rfl lemmas. Decline points in fusion.rs (11, each a silent Ok(None) or fallthrough today): partial foldComp; carrier not at the empty row / not state-passing; return clause not Done e; unrecognised handler structure; clause not x,k => ...; k used non-tail at <span>; depth > 200; > 64 matches followed; backend can't see inside match (JS); no arm of a match resumes; no clause resumes. Plus \"partly fused\" when one clause falls back. Plan: fuse returns Result<Result<Fused, Decline>> with a span; call sites ignore it; `stitchwort check --explain-handlers` calls fuse with the machine's bodies and with None, one line per handler (machine / js / not fused). Scratch: scratchpad/sw-1087/.\n\n\nD2215 c (Matt, 2 Nov 2026): the --explain-handlers report waits in the backlog with the design above.\n\n\nAudit note (22 Nov): Step 1 (natural Std.Parse fused on the machine, 01462c09) is done and recorded in the body; the report and attribute are not built (fusion.rs still returns Ok(None) on declines).\n\nTriage (D3799, 2026-11-29): --explain-handlers does not exist; the handler fusion decline points are still silent. Size M. Evidence: grep explain-handlers crates/cli/src: nothing",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1225,12 +1270,14 @@
       "where": "",
       "labels": [
         "effects",
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Differential tests against Koka; nothing built, explicitly low priority. Size M. Evidence: no commit mentions SW-1088",
       "created": "2026-11-02",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1602,12 +1649,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Follow-up to SW-1222. In tailrec.rs, Walk::note uses the arguments' span for calls inside Effect.bind because the call has no Loc of its own. Wrap the computation in a Loc where bind is built; check hashes and terms are unaffected.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Walk::note (crates/elab/src/tailrec.rs:434) falls back to the arguments' span for in-block calls.\n",
+      "body": "Follow-up to SW-1222. In tailrec.rs, Walk::note uses the arguments' span for calls inside Effect.bind because the call has no Loc of its own. Wrap the computation in a Loc where bind is built; check hashes and terms are unaffected.\n\nAudit note (22 Nov): Audit 22 Nov: still true: Walk::note (crates/elab/src/tailrec.rs:434) falls back to the arguments' span for in-block calls.\n\nTriage (D3799, 2026-11-29): In-block calls' tailrec label still falls back to the arguments' span. Size S. Evidence: crates/elab/src/tailrec.rs:429-440 note()",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1617,12 +1666,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "Follow-up to SW-1222. tailrec.rs treats translate/translateD/mapSig as non-tail (label: converted to the effect row), untested against a real program. Find or build one; confirm the label, or whether such a call is really a tail call.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/tailrec.rs:648 still special-cases translate/translateD/mapSig; no test found for it.\n",
+      "body": "Follow-up to SW-1222. tailrec.rs treats translate/translateD/mapSig as non-tail (label: converted to the effect row), untested against a real program. Find or build one; confirm the label, or whether such a call is really a tail call.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/tailrec.rs:648 still special-cases translate/translateD/mapSig; no test found for it.\n\nTriage (D3799, 2026-11-29): tailrec's translate/translateD/mapSig special case still has no test with polymorphic recursion. Size S. Evidence: crates/elab/src/tailrec.rs:648",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -1929,12 +1980,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From SW-1260 (day 4 rewrite onto std lemmas): rewrite h at split failed on Text.take/Text.drop terms plainly written in the hypothesis, because the rewrite search looks at the computed form; worked around with Eq.cong. At least the error could say the term was there before computing.\n\nAudit note (22 Nov): Audit 22 Nov: still true as filed; the rewrite search still reads the computed form (no commit names it); as-written search (SW-1627, goal-as-written) covers goals, not 'at h'.\n",
+      "body": "From SW-1260 (day 4 rewrite onto std lemmas): rewrite h at split failed on Text.take/Text.drop terms plainly written in the hypothesis, because the rewrite search looks at the computed form; worked around with Eq.cong. At least the error could say the term was there before computing.\n\nAudit note (22 Nov): Audit 22 Nov: still true as filed; the rewrite search still reads the computed form (no commit names it); as-written search (SW-1627, goal-as-written) covers goals, not 'at h'.\n\nTriage (D3799, 2026-11-29): Probe of rewrite h at hp with Text.take s 2 in the hypothesis passes; the day-4 case is not reproduced. Needs the original shape or closing. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1270.sw: checked, no error",
       "created": "2026-11-04",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2067,12 +2122,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n",
+      "body": "From the SW-1325 Opus review; the same programs without effects check. Pass the slot type to every argument run first; needs a hash run.\n\nAudit note (22 Nov): Audit 22 Nov: partly covered. Option/List/Cons/Vec cases are accepted by examples/accept/list-spread-effect-polymorphic.sw:43-46 and a NonEmptyList by non-empty-list-brackets.sw:47 (SW-1325, a3e7f8116, 341b2fcf5). Not covered: nested lists ([[len() < 3]]) and tuples.\n\nTriage (D3799, 2026-11-29): Reproduced on the current build: a performing comparison inside a nested list or a tuple is not decided into Bool. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1332.sw: [[len () < 3]] gives E-TYPE-MISMATCH (List Prop), (len () < 3, len () < 4) at (Bool, Bool) gives E-AUTO-NONE",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -2271,12 +2330,14 @@
       "where": "",
       "labels": [
         "elab",
-        "proofs"
+        "proofs",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; CongRangeFrom is still in crates/elab/src/std/List/Toolkit.sw.\n",
+      "body": "From SW-1358, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; CongRangeFrom is still in crates/elab/src/std/List/Toolkit.sw.\n\nTriage (D3799, 2026-11-29): Probe shows rewrite then ? now reads the goal folded ((0 ..< m).length = m), so the symptom looks fixed by as-written rewrite (SW-1627); check whether the CongRangeFrom family is still needed, then close. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1387.sw: goal prints 0 ..< m; crates/elab/src/std/List/Toolkit.sw still has CongRangeFrom",
       "created": "2026-11-05",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3112,12 +3173,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "diagnostics"
+        "diagnostics",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it (suggestion text not searched for in crates/elab).\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1557 (2020 day 18).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it (suggestion text not searched for in crates/elab).\n\nTriage (D3799, 2026-11-29): Note and Eq.trans/Eq.cong suggestion for a rewrite after a match not seen; no commit. Size S. Evidence: no commit names SW-1570",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3178,12 +3241,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From SW-1564, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-rest.md (F2): SW-1564's settle-to-empty runs before the call's own postponed row comparisons are retried, probably why the same settle broke List.cross; see SW-1926.\n\nFrom docs/proposals/row-settling-order.md: List.cross probably isn't F2 (nothing postponed there): SW-1564's failing experiment also left out re-evaluating the type after settling, and the settled unknown was likely the enclosing lambda's row. D2810: after SW-1926's fix, rerun as an experiment only and close if no user-visible gain [rec: yes].\n\nAudit note (22 Nov): SW-1564's attempt broke List.cross; docs/proposals/row-settling-order.md says that was probably a settled unknown that wasn't the call's own.\n",
+      "body": "From SW-1564, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-rest.md (F2): SW-1564's settle-to-empty runs before the call's own postponed row comparisons are retried, probably why the same settle broke List.cross; see SW-1926.\n\nFrom docs/proposals/row-settling-order.md: List.cross probably isn't F2 (nothing postponed there): SW-1564's failing experiment also left out re-evaluating the type after settling, and the settled unknown was likely the enclosing lambda's row. D2810: after SW-1926's fix, rerun as an experiment only and close if no user-visible gain [rec: yes].\n\nAudit note (22 Nov): SW-1564's attempt broke List.cross; docs/proposals/row-settling-order.md says that was probably a settled unknown that wasn't the call's own.\n\nTriage (D3799, 2026-11-29): Experiment after SW-1926's fix; close if no user-visible gain (D2810). Size S. Evidence: docs/proposals/row-settling-order.md; SW-1926 open",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3258,16 +3324,17 @@
     {
       "id": 1589,
       "title": "Rewrite a hypothesis by its stated type, not its computed one (transport by the declared type, as Lean's ▸) (day 20)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "resolution:done-elsewhere"
       ],
       "epic": "goal-as-written",
-      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nD2453 (Matt, 6 Nov 2026): yes, both: an Opus design note on rewrite/match looking at the goal as written first (SW-706, SW-1589, SW-1562), and the refines-nothing warning SW-1485 now. Covered by the SW-706 note.\n\nD2475-D2480 (Matt, 6 Nov 2026): all as recommended in docs/proposals/goal-as-written.md: rewrite/match/cases/transport look as written first with a completeness check and today's search as fallback; the as-written search may solve a rule's unknowns; keep today's reach into hidden copies, no occurrence selection now (D2478); out-of-resources check uses the as-written result; rewrite f later. 'happy to go with your recommendation.' Built by the goal-as-written stages (SW-1627 for 1589's rewrite at h; SW-1629 for 1562).\n\nAudit note (22 Nov): Audit 22 Nov: still open; the design note is merged (f5b4063ab, goal-as-written.md); implementation continues in SW-1631 and the bounded-readback stages, with SW-4443/4449/4451 doing goal printing as written.\n",
+      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nD2453 (Matt, 6 Nov 2026): yes, both: an Opus design note on rewrite/match looking at the goal as written first (SW-706, SW-1589, SW-1562), and the refines-nothing warning SW-1485 now. Covered by the SW-706 note.\n\nD2475-D2480 (Matt, 6 Nov 2026): all as recommended in docs/proposals/goal-as-written.md: rewrite/match/cases/transport look as written first with a completeness check and today's search as fallback; the as-written search may solve a rule's unknowns; keep today's reach into hidden copies, no occurrence selection now (D2478); out-of-resources check uses the as-written result; rewrite f later. 'happy to go with your recommendation.' Built by the goal-as-written stages (SW-1627 for 1589's rewrite at h; SW-1629 for 1562).\n\nAudit note (22 Nov): Audit 22 Nov: still open; the design note is merged (f5b4063ab, goal-as-written.md); implementation continues in SW-1631 and the bounded-readback stages, with SW-4443/4449/4451 doing goal printing as written.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (d18a7e6d5): The body itself says 'Built by SW-1627 for 1589's rewrite at h'. Evidence: git show d18a7e6d5: Merge SW-1627, rewrite searches the goal as written first (goal and at h, goal-as-written.md stage 1, crates/elab/src/rewrite/as_written.rs); the design note f5b4063ab says 1589 is covered",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3361,12 +3428,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:bug",
+        "state:confirmed",
+        "impact:medium",
+        "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599/row4.sw, row5.sw, row7.sw. Checked by the orchestrator: identical errors from target/debug (built 01:28, before SW-1564) and target/release, so not SW-1564.\n\nAudit note (22 Nov): Audit 22 Nov: repros still at dev/repros/sw-1599/row4.sw, row5.sw, row7.sw; no accept or reject example covers it and no commit mentions SW-1605. Not rerun (read-only audit).\n",
+      "body": "From SW-1599's review, 6 Nov 2026; repros dev/repros/sw-1599/row4.sw, row5.sw, row7.sw. Checked by the orchestrator: identical errors from target/debug (built 01:28, before SW-1564) and target/release, so not SW-1564.\n\nAudit note (22 Nov): Audit 22 Nov: repros still at dev/repros/sw-1599/row4.sw, row5.sw, row7.sw; no accept or reject example covers it and no commit mentions SW-1605. Not rerun (read-only audit).\n\nTriage (D3799, 2026-11-29): Reproduced: an unannotated thunk let passed to an effectful parameter is rejected. Size M. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1605.sw (copy of dev/repros/sw-1599/row4.sw): E-TYPE-MISMATCH on the 5 in d1, E-ABILITY in d3",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3481,12 +3552,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:feature",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "D2475-D2480 (Matt, 6 Nov 2026): all as recommended in docs/proposals/goal-as-written.md: rewrite/match/cases/transport look as written first with a completeness check and today's search as fallback; the as-written search may solve a rule's unknowns; keep today's reach into hidden copies, no occurrence selection now (D2478); out-of-resources check uses the as-written result; rewrite f later. 'happy to go with your recommendation.' Any time after stage 1.\n\nD2506 (Matt, 6 Nov 2026): SW-1627 stays on Sonnet with the Opus review, but from now on core language changes (kernel, rewrite/match tactics, unifier, syntax, std core) go to Opus: 'core/kernel language changes feel like we can afford a bit more intelligence to be safe!' So: Opus.\n\nStage R of docs/proposals/bounded-readback-remaining.md (Opus, 90 min, Opus review). Can start now if Matt says D2610 yes (amends D2545).\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; rewrite f is stage R of bounded-readback-remaining.md and has not been started.\n",
+      "body": "D2475-D2480 (Matt, 6 Nov 2026): all as recommended in docs/proposals/goal-as-written.md: rewrite/match/cases/transport look as written first with a completeness check and today's search as fallback; the as-written search may solve a rule's unknowns; keep today's reach into hidden copies, no occurrence selection now (D2478); out-of-resources check uses the as-written result; rewrite f later. 'happy to go with your recommendation.' Any time after stage 1.\n\nD2506 (Matt, 6 Nov 2026): SW-1627 stays on Sonnet with the Opus review, but from now on core language changes (kernel, rewrite/match tactics, unifier, syntax, std core) go to Opus: 'core/kernel language changes feel like we can afford a bit more intelligence to be safe!' So: Opus.\n\nStage R of docs/proposals/bounded-readback-remaining.md (Opus, 90 min, Opus review). Can start now if Matt says D2610 yes (amends D2545).\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; rewrite f is stage R of bounded-readback-remaining.md and has not been started.\n\nTriage (D3799, 2026-11-29): Stage R of bounded-readback-remaining.md: rewrite f as one unfolding step; unblocks SW-1653 and SW-1833. Size M. Evidence: docs/proposals/bounded-readback-remaining.md; no commit names SW-1631",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3532,12 +3605,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "unifier"
+        "unifier",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "D2498-D2505 (Matt, 6 Nov 2026): all as recommended in docs/proposals/record-eta.md: kernel record eta with primitive projections (no parameters) and the two rules; eta by shape incl. Pair; no no-eta opt-out now; no eta for interface dictionaries; accept goals changing shape; keep T.ext; accept ~5% checking cost (profile it); staged kernel (Opus), unifier, Pair, clean-up sweep (Sonnet). After SW-1642.\n\nOpus (kernel/unifier soundness; Matt, 6 Nov 2026).\n\nSW-1849 (docs/proposals/record-eta-remaining.md, 7 Nov): stage 1 already built unifier eta (rule 1 with §8's restrictions, D2511's same-field rule). Becomes stage 2': elaborator-level tests (records.md §7.3/§14), a surface example in examples/, and the guide and syntax.md text stage 1 missed. Opus, 60 min, brief in §5. After SW-1829; not beside bounded readback 4a/4c (all edit unify.rs). D2630 [rec: yes].\n\nSW-1850: the guide's record eta text and a tour page are SW-1859; do them together.\n\nFrom SW-1913: update record-eta.md §6.4 (rule 2 does fire on unsolved metas, on purpose, in branch); the unifier gaps are SW-1998.\n\nD2630, D2631, D2634: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open. Stage 1 built the unifier eta; no record-eta text exists in docs/guide or docs/syntax.md yet; SW-1998 (8482b8cf0) and SW-1913 landed since.\n",
+      "body": "D2498-D2505 (Matt, 6 Nov 2026): all as recommended in docs/proposals/record-eta.md: kernel record eta with primitive projections (no parameters) and the two rules; eta by shape incl. Pair; no no-eta opt-out now; no eta for interface dictionaries; accept goals changing shape; keep T.ext; accept ~5% checking cost (profile it); staged kernel (Opus), unifier, Pair, clean-up sweep (Sonnet). After SW-1642.\n\nOpus (kernel/unifier soundness; Matt, 6 Nov 2026).\n\nSW-1849 (docs/proposals/record-eta-remaining.md, 7 Nov): stage 1 already built unifier eta (rule 1 with §8's restrictions, D2511's same-field rule). Becomes stage 2': elaborator-level tests (records.md §7.3/§14), a surface example in examples/, and the guide and syntax.md text stage 1 missed. Opus, 60 min, brief in §5. After SW-1829; not beside bounded readback 4a/4c (all edit unify.rs). D2630 [rec: yes].\n\nSW-1850: the guide's record eta text and a tour page are SW-1859; do them together.\n\nFrom SW-1913: update record-eta.md §6.4 (rule 2 does fire on unsolved metas, on purpose, in branch); the unifier gaps are SW-1998.\n\nD2630, D2631, D2634: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: still open. Stage 1 built the unifier eta; no record-eta text exists in docs/guide or docs/syntax.md yet; SW-1998 (8482b8cf0) and SW-1913 landed since.\n\nTriage (D3799, 2026-11-29): Elaborator tests, examples/ surface example and guide text for record eta still missing; absorbed in part by SW-2079. Size M. Evidence: no commit names SW-1643",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3547,12 +3622,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "style"
+        "style",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "D2498-D2505 (Matt, 6 Nov 2026): all as recommended in docs/proposals/record-eta.md: kernel record eta with primitive projections (no parameters) and the two rules; eta by shape incl. Pair; no no-eta opt-out now; no eta for interface dictionaries; accept goals changing shape; keep T.ext; accept ~5% checking cost (profile it); staged kernel (Opus), unifier, Pair, clean-up sweep (Sonnet). Sonnet, after SW-1644.\n\nSW-1849 (docs/proposals/record-eta-remaining.md, 7 Nov): split (D2631, rec: yes). This ticket is now stage 4a, the record sweep: 17 hand-written eta lemmas about declared records are already rfl on main (2020 days 2-13 Complete.sw, positionEta, templateEta; greps and list in §3). Sonnet, 60 min, after SW-1829. The pair sweep is stage 4b, after stage 3.\n\nD2630, D2631, D2634: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: positionEta and templateEta are still in the tree (games/rogue/src/Rogue/Proofs/Position.sw:15, aoc 2024 Day06 Part2.sw:108, 2025 Day02 Templates.sw:141).\n",
+      "body": "D2498-D2505 (Matt, 6 Nov 2026): all as recommended in docs/proposals/record-eta.md: kernel record eta with primitive projections (no parameters) and the two rules; eta by shape incl. Pair; no no-eta opt-out now; no eta for interface dictionaries; accept goals changing shape; keep T.ext; accept ~5% checking cost (profile it); staged kernel (Opus), unifier, Pair, clean-up sweep (Sonnet). Sonnet, after SW-1644.\n\nSW-1849 (docs/proposals/record-eta-remaining.md, 7 Nov): split (D2631, rec: yes). This ticket is now stage 4a, the record sweep: 17 hand-written eta lemmas about declared records are already rfl on main (2020 days 2-13 Complete.sw, positionEta, templateEta; greps and list in §3). Sonnet, 60 min, after SW-1829. The pair sweep is stage 4b, after stage 3.\n\nD2630, D2631, D2634: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: positionEta and templateEta are still in the tree (games/rogue/src/Rogue/Proofs/Position.sw:15, aoc 2024 Day06 Part2.sw:108, 2025 Day02 Templates.sw:141).\n\nTriage (D3799, 2026-11-29): The eta lemmas that are now rfl are still in the tree. Size S. Evidence: games/rogue/src/Rogue/Proofs/Position.sw:15 positionEta; aoc 2024 Day06 Part2.sw:108",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3615,12 +3692,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From SW-1627, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1631 (rewrite f); no commit names it.\n",
+      "body": "From SW-1627, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1631 (rewrite f); no commit names it.\n\nTriage (D3799, 2026-11-29): Waits on SW-1631 (rewrite f). Size M. Evidence: no commit",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3630,12 +3710,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "From SW-1627, 6 Nov 2026. Opus (D2506).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "From SW-1627, 6 Nov 2026. Opus (D2506).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): 109 'motive unchecked' fallbacks; covered by a bounded-readback stage, none merged. Size L. Evidence: docs/proposals/bounded-readback-remaining.md section 7; no stage commit on main",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3645,12 +3727,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "runtime"
+        "runtime",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From SW-1627, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: the test still exists (crates/driver/tests/elaboration/float.rs:67); no change to its panic message found.\n",
+      "body": "From SW-1627, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: the test still exists (crates/driver/tests/elaboration/float.rs:67); no change to its panic message found.\n\nTriage (D3799, 2026-11-29): The float pin test's assertion prints new hashes and its doc tells how to update pins.rs, but the ticket's ask (say so in the panic of a failed load) is unchecked. Size S. Evidence: crates/driver/tests/elaboration/float.rs:62-85",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3677,12 +3761,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "runtime"
+        "runtime",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From SW-1637, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1658; no standing rule or test for consuming natives found.\n",
+      "body": "From SW-1637, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1658; no standing rule or test for consuming natives found.\n\nTriage (D3799, 2026-11-29): A standing rule or test that every consuming native gets a counterexample-search run does not exist. Size S. Evidence: no commit names SW-1658",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3784,12 +3870,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "From SW-1642, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/matching.rs:2748 same and :2754 same_shifted are unchanged by any SW-1668 commit; check for the `_ => false` arms before starting.\n",
+      "body": "From SW-1642, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/matching.rs:2748 same and :2754 same_shifted are unchanged by any SW-1668 commit; check for the `_ => false` arms before starting.\n\nTriage (D3799, 2026-11-29): same_in still ends with a _ => false arm. Size S. Evidence: crates/elab/src/matching.rs:3158-3197",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3882,12 +3970,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "errors"
+        "errors",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n",
+      "body": "From the SW-1629 Opus review, 6 Nov 2026.\n\nFrom docs/reviews/code-review-elab-tactics.md (F10): the printer shows every J alike; see SW-1940.\n\nAudit note (22 Nov): Audit 22 Nov: still open; the J printing note is also in SW-1940's review (code-review-elab-tactics F10).\n\nTriage (D3799, 2026-11-29): Error shows an internal J term; no repro case on the ticket; the printer shows every J alike (code-review-elab-tactics F10). Size M. Evidence: docs/reviews/code-review-elab-tactics.md F10; no probe",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3914,12 +4006,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "errors"
+        "errors",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From SW-1630, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "From SW-1630, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Label the blocker's unlabelled ?; a bounded-readback stage covers it. Size S. Evidence: no stage merged",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -3963,12 +4057,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1630 review, 6 Nov 2026 (s4/m5.sw atHyp).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "From the SW-1630 review, 6 Nov 2026 (s4/m5.sw atHyp).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): rewrite at h with a too-large hypothesis still ends in E-RESOURCE per the review; the cited s4/m5.sw atHyp case isn't on the ticket. Size S. Evidence: bounded-readback-remaining.md section 7",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4012,12 +4110,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "errors"
+        "errors",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; the stage 4 W-REWRITE-UNCONFIRMED note is unchanged.\n",
+      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; the stage 4 W-REWRITE-UNCONFIRMED note is unchanged.\n\nTriage (D3799, 2026-11-29): W-REWRITE-UNCONFIRMED hint lost when an undone rewrite's body fails; retired by stage 6a per SW-1839's title. Size S. Evidence: no commit names SW-1697",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4027,12 +4127,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "errors"
+        "errors",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "From the SW-1630 reviews, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Build-dependent 'recursed more deeply than allowed' vs 'too large to show'; case m6.sw secondBig not on the ticket. Size S. Evidence: no commit names SW-1699",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4148,12 +4252,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "design"
+        "design",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From the bounded-readback review and revision, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "From the bounded-readback review and revision, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Attach the 'left as it is' note to a later E-REFL; covered by a bounded-readback stage. Size S. Evidence: no commit names SW-1723",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4163,12 +4269,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "design"
+        "design",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From the bounded-readback review and revision, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/elab/src/check.rs:8647 and unify::unify_abbreviation handle written abbreviations only, no inferred status.\n",
+      "body": "From the bounded-readback review and revision, 6 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; crates/elab/src/check.rs:8647 and unify::unify_abbreviation handle written abbreviations only, no inferred status.\n\nTriage (D3799, 2026-11-29): No inferred abbreviation status; only written abbreviations. Size M. Evidence: crates/elab/src/check.rs:9003-9014 unify_abbreviation",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4195,12 +4303,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "design"
+        "design",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From the stage 1 review, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "From the stage 1 review, 6 Nov 2026.\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Low priority; zonk on the reader (stage 4c, SW-1835) covers it. Size S. Evidence: no commit names SW-1758",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4210,12 +4320,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "design"
+        "design",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "goal-as-written",
-      "body": "From the stage 1 review, 6 Nov 2026.\n\nSW-1828: a 15-min DeepSeek chore, any time (OnceLock for the env lookup; document that the extra run's steps aren't refunded).\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/auto.rs:1195 still reads STITCHWORT_DECIDE_BOTH per call (no OnceLock); a 15-minute chore.\n\nBacklog grooming 27 Nov 2026: The env lookup is already cached: auto.rs:1195 uses a `OnceLock` around `env_flag(\"STITCHWORT_DECIDE_BOTH\")`. Only the doc sentence about the extra unfolded run's steps not being refunded is left (the doc comment at auto.rs:1186 does not say it).\n",
+      "body": "From the stage 1 review, 6 Nov 2026.\n\nSW-1828: a 15-min DeepSeek chore, any time (OnceLock for the env lookup; document that the extra run's steps aren't refunded).\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/elab/src/auto.rs:1195 still reads STITCHWORT_DECIDE_BOTH per call (no OnceLock); a 15-minute chore.\n\nBacklog grooming 27 Nov 2026: The env lookup is already cached: auto.rs:1195 uses a `OnceLock` around `env_flag(\"STITCHWORT_DECIDE_BOTH\")`. Only the doc sentence about the extra unfolded run's steps not being refunded is left (the doc comment at auto.rs:1186 does not say it).\n\nTriage (D3799, 2026-11-29): Part done: left is the doc sentence that the extra unfolded run's steps aren't refunded; the env lookup is already a OnceLock. Size S. Evidence: crates/elab/src/auto.rs:1210 OnceLock; doc at 1184-1204 lacks the sentence",
       "created": "2026-11-06",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4225,27 +4337,30 @@
       "agent": "",
       "where": "",
       "labels": [
-        "perf"
+        "perf",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "From SW-1667, 6 Nov 2026.\n\nSW-1764: a cost, not a deeper problem: record updates open into full State constructors, and the match motive is read back unfolded (D2514's direction; bounded readback stages).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; 1835 (stage 4c) measures it.\n",
+      "body": "From SW-1667, 6 Nov 2026.\n\nSW-1764: a cost, not a deeper problem: record updates open into full State constructors, and the match motive is read back unfolded (D2514's direction; bounded readback stages).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; 1835 (stage 4c) measures it.\n\nTriage (D3799, 2026-11-29): resolveOutOfWalls proof term size and time; a bounded-readback stage 4c measures it. Size M. Evidence: bounded-readback-remaining.md; SW-1835 names it",
       "created": "2026-11-06",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
       "id": 1766,
       "title": "Record eta: the elaborator never emits Proj for p.field (field access stays an accessor call that rule 2 opens); update record-eta.md §6.4 or emit Proj in a later stage (SW-1764)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-1766",
       "labels": [
-        "design"
+        "design",
+        "resolution:done-elsewhere"
       ],
       "epic": "record-eta",
-      "body": "From SW-1764, 7 Nov 2026.\n\n7 Nov 2026, 03:08-03:23 (est. 45 min): design only. record-eta.md §6.4 revised on lane/SW-1766: keep accessor calls for p.field; at stage 3 (Pair) measure accessor-opening cost and, if visible, give eta types' accessors the body Proj(D, i, x). Probes on lane/SW-1642's build (646b91ccf): rewrite both spellings, omega, match motives: all accepted, no difference found. D2566 opened (rec: yes). Moved to review.\n\nMerged (note only). D2566 for Matt: keep p.field as an accessor call, measure at the Pair stage, switch accessor bodies to Proj if the cost shows [rec: yes]. Model result: Opus, worked, 15 min (est. 45).\n\n7 Nov: note merged; waiting on Matt's D2566 (keep p.field as an accessor call).\n\n16 Nov triage: note merged; D2566 never answered; parked in backlog (re-raise when record/Pair work is scheduled).\n\nAudit note (22 Nov): Audit 22 Nov: the note merged (1f55866b2). Kept open only because it records D2566 (Matt's), which record-eta-remaining.md still lists as measured at stage 3 (SW-1851); close once Matt confirms D2566 or SW-1851 reports the accessor-opening numbers.\n",
+      "body": "From SW-1764, 7 Nov 2026.\n\n7 Nov 2026, 03:08-03:23 (est. 45 min): design only. record-eta.md §6.4 revised on lane/SW-1766: keep accessor calls for p.field; at stage 3 (Pair) measure accessor-opening cost and, if visible, give eta types' accessors the body Proj(D, i, x). Probes on lane/SW-1642's build (646b91ccf): rewrite both spellings, omega, match motives: all accepted, no difference found. D2566 opened (rec: yes). Moved to review.\n\nMerged (note only). D2566 for Matt: keep p.field as an accessor call, measure at the Pair stage, switch accessor bodies to Proj if the cost shows [rec: yes]. Model result: Opus, worked, 15 min (est. 45).\n\n7 Nov: note merged; waiting on Matt's D2566 (keep p.field as an accessor call).\n\n16 Nov triage: note merged; D2566 never answered; parked in backlog (re-raise when record/Pair work is scheduled).\n\nAudit note (22 Nov): Audit 22 Nov: the note merged (1f55866b2). Kept open only because it records D2566 (Matt's), which record-eta-remaining.md still lists as measured at stage 3 (SW-1851); close once Matt confirms D2566 or SW-1851 reports the accessor-opening numbers.\n\nClosed by triage (D3799, 2026-11-29), done-elsewhere (1de4858ae): What is left is Matt's D2566, which SW-1851 reports numbers for (accessor openings per type); nothing for this ticket to do. Evidence: git show 1de4858ae: record-eta.md section 6.4 revised (keep p.field as an accessor call, measure at the Pair stage); merged 1f55866b2",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4586,12 +4701,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 0c). 45 min. Ready now (D2536). Beside 1c and R (SW-1631).\n\nPlan decisions for Matt (docs/proposals/bounded-readback-remaining.md §6): D2610 start R (rewrite f, SW-1631) now, amending D2545 [rec: yes]; D2611 scanned and mentions_unknown answer exactly, running out is E-RESOURCE (SW-1832) [rec: yes]; D2612 omega/ring atoms folded first then by conversion (SW-1837) [rec: yes]; D2613 D2543 covers questions with one answer, not limits that only change a representation or a search's next candidate [rec: yes]; D2614 a program relying on a limit's choice is rewritten in the lane that removes the limit, which stops if more than five need it [rec: yes].\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open ('ready now' in the body is from 7 Nov); no bounded-readback stage 0c-7 commit exists on main.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 0c). 45 min. Ready now (D2536). Beside 1c and R (SW-1631).\n\nPlan decisions for Matt (docs/proposals/bounded-readback-remaining.md §6): D2610 start R (rewrite f, SW-1631) now, amending D2545 [rec: yes]; D2611 scanned and mentions_unknown answer exactly, running out is E-RESOURCE (SW-1832) [rec: yes]; D2612 omega/ring atoms folded first then by conversion (SW-1837) [rec: yes]; D2613 D2543 covers questions with one answer, not limits that only change a representation or a search's next candidate [rec: yes]; D2614 a program relying on a limit's choice is rewritten in the lane that removes the limit, which stops if more than five need it [rec: yes].\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open ('ready now' in the body is from 7 Nov); no bounded-readback stage 0c-7 commit exists on main.\n\nTriage (D3799, 2026-11-29): Stage 0c of bounded-readback-remaining.md (metrics); none of the stages 0c-7 is merged. Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4601,12 +4718,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 1c). 60 min. Ready now.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 1c). 60 min. Ready now.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 1c, the ~30 output sites; not built. Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4616,12 +4735,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 4a). 100 min. After SW-1830; D2611. Absorbs SW-1750, SW-1739, SW-1698.\n\nD2613, D2614 apply here too (see SW-1830's note).\n\nFrom SW-1845: the reader's memo must not outlive one question unless its key moves when new solutions are added; keying by the epoch alone would keep stale 'doesn't mention' answers.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-4512 (f05bcc229) now answers 'does this type still mention an unsolved unknown' by a read-back that stops at the first one, which overlaps this stage's scanned/mentions_unknown part; re-scope against it. no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 4a). 100 min. After SW-1830; D2611. Absorbs SW-1750, SW-1739, SW-1698.\n\nD2613, D2614 apply here too (see SW-1830's note).\n\nFrom SW-1845: the reader's memo must not outlive one question unless its key moves when new solutions are added; keying by the epoch alone would keep stale 'doesn't mention' answers.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-4512 (f05bcc229) now answers 'does this type still mention an unsolved unknown' by a read-back that stops at the first one, which overlaps this stage's scanned/mentions_unknown part; re-scope against it. no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 4a, the shared reader; SW-4512 (f05bcc229) overlaps its scanned/mentions_unknown part, so re-scope. Size L. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4631,12 +4752,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage M). 45 min. After R (SW-1631).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on stage R (SW-1631).\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage M). 45 min. After R (SW-1631).\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on stage R (SW-1631).\n\nTriage (D3799, 2026-11-29): Stage M; waits on stage R (SW-1631). Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4646,12 +4770,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 4b). 75 min. After SW-1832.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 4b). 75 min. After SW-1832.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 4b; after SW-1832. Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4661,12 +4788,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 4c). 75 min. After SW-1832.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 4c). 75 min. After SW-1832.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 4c; after SW-1832. Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4676,12 +4806,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 5). 60 min. After SW-1832.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 5). 60 min. After SW-1832.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 5; after SW-1832. Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4691,12 +4824,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage O). 90 min. After SW-1830; D2612. Measures old and new answers side by side first.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage O). 90 min. After SW-1830; D2612. Measures old and new answers side by side first.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage O; after SW-1830. Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4706,12 +4842,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 3). 120 min. After SW-1832.\n\nFrom docs/proposals/match-call-field.md: the reader should treat a stuck field (f x).i as the call f x and open it the same way, and should not open folded calls.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 3). 120 min. After SW-1832.\n\nFrom docs/proposals/match-call-field.md: the reader should treat a stuck field (f x).i as the call f x and open it the same way, and should not open folded calls.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 3; after SW-1832. Size L. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4721,12 +4860,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 6a). 100 min. After SW-1838 and SW-1833.\n\nFrom docs/proposals/rewrite-occurrence.md: three of the four occurrence days are a copy hidden inside what % computes to, which 6a fixes (it drops the check at as_written.rs:390-416). Also check Bits.sw:439 passes with its rules in the order first written.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 6a). 100 min. After SW-1838 and SW-1833.\n\nFrom docs/proposals/rewrite-occurrence.md: three of the four occurrence days are a copy hidden inside what % computes to, which 6a fixes (it drops the check at as_written.rs:390-416). Also check Bits.sw:439 passes with its rules in the order first written.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 6a, rewrite under D2542; retires SW-1697 and SW-1709. Size L. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4736,12 +4877,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 6b). 110 min. After SW-1839.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 6b). 110 min. After SW-1839.\n\nD2610-D2614: yes (orchestrator's call, 7 Nov, recorded in docs/reviews/open-decisions-2026-11-07.md; Matt: \"I can't possibly review 80 decisions\").\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 6b; after SW-1839. Size L. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4751,12 +4895,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "readback"
+        "readback",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "goal-as-written",
-      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 7). 45 min. After SW-1840.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n",
+      "body": "Brief in docs/proposals/bounded-readback-remaining.md §5.2 (stage 7). 45 min. After SW-1840.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): Stage 7; after SW-1840. Size M. Evidence: docs/proposals/bounded-readback-remaining.md section 5.2; git log: no stage commit on main",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4879,12 +5026,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "kernel"
+        "kernel",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "record-eta",
-      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 180 min. After SW-1829 and bounded readback 0c (SW-1830), preferably after 4c (SW-1835). D2632, D2633 [rec: yes]; report accessor openings per type (D2566).\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-1914, SW-1998 (merged 8482b8cf0) were its conditions; check SW-1914 and SW-1999 before starting. Absorbs SW-1644.\n",
+      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 180 min. After SW-1829 and bounded readback 0c (SW-1830), preferably after 4c (SW-1835). D2632, D2633 [rec: yes]; report accessor openings per type (D2566).\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-1914, SW-1998 (merged 8482b8cf0) were its conditions; check SW-1914 and SW-1999 before starting. Absorbs SW-1644.\n\nTriage (D3799, 2026-11-29): Record eta stage 3 (eta by shape, absorbs SW-1644); check SW-1914 and SW-1999 (design notes merged) before starting. Size L. Evidence: git log: 43c102e68 stuck-field-calls, f4ce91f37 match-call-field notes only",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4894,12 +5043,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "proofs"
+        "proofs",
+        "kind:cleanup",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 45 min. After SW-1851.\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1851.\n",
+      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 45 min. After SW-1851.\n\nAudit note (22 Nov): Audit 22 Nov: still open; waits on SW-1851.\n\nTriage (D3799, 2026-11-29): Pair sweep; waits on SW-1851. Size S. Evidence: no commit",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -4909,12 +5061,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "kernel"
+        "kernel",
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 60 min. After SW-1851.\n\nAudit note (22 Nov): Audit 22 Nov: still open; conditional on SW-1851's numbers.\n",
+      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 60 min. After SW-1851.\n\nAudit note (22 Nov): Audit 22 Nov: still open; conditional on SW-1851's numbers.\n\nTriage (D3799, 2026-11-29): Conditional on SW-1851's numbers. Size M. Evidence: no commit",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5323,12 +5478,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F2). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 5): possibly fold in SW-1898's chain drop.\n\nAudit note (22 Nov): crates/rt/src/value.rs has Drop work lists for Fields, Fun and Delay only; no Array drop. Audit 22 Nov: still true: Value::Array is Rc<Vec<Value>> (crates/rt/src/value.rs:57) and only Fields, Fun and Delay have work-list Drops (value.rs:400-440).\n",
+      "body": "From docs/reviews/code-review-rt.md (F2). 45 min.\n\nFrom docs/proposals/deep-input.md (stage 5): possibly fold in SW-1898's chain drop.\n\nAudit note (22 Nov): crates/rt/src/value.rs has Drop work lists for Fields, Fun and Delay only; no Array drop. Audit 22 Nov: still true: Value::Array is Rc<Vec<Value>> (crates/rt/src/value.rs:57) and only Fields, Fun and Delay have work-list Drops (value.rs:400-440).\n\nTriage (D3799, 2026-11-29): Value::Array has no work-list drop, so a deep Array Rose chain would overflow the stack; my probe built a 3M chain without a crash (value unused, may have been optimised away), so no reproduction yet. Size M. Evidence: crates/rt/src/value.rs:57,400-440 (Drop only for Fields, Fun, Delay); probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p1892.sw ran fine",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5356,12 +5515,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n",
+      "body": "From docs/reviews/code-review-rt.md (F5). 45 min.\n\nFrom docs/proposals/deep-input.md: see SW-1967.\n\nAudit note (22 Nov): Audit 22 Nov: still true: crates/rt/src/code.rs has no depth guard in fill/builds/expr (only comments mention depth); SW-3190 covered other walks (JS output, hoisting, lemma search), not these.\n\nTriage (D3799, 2026-11-29): code.rs's compiler has no depth guard; no deep-input case on the ticket. Size M. Evidence: crates/rt/src/code.rs: only a comment mentions depth",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5371,12 +5534,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F8). After SW-1892. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: `unique` exists twice (crates/rt/src/machine.rs:1691, native_abi.rs:1791) and function_value twice (machine.rs:410, native_abi.rs:2113); reuse instructions mirrored.\n",
+      "body": "From docs/reviews/code-review-rt.md (F8). After SW-1892. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: `unique` exists twice (crates/rt/src/machine.rs:1691, native_abi.rs:1791) and function_value twice (machine.rs:410, native_abi.rs:2113); reuse instructions mirrored.\n\nTriage (D3799, 2026-11-29): unique and function_value are duplicated between machine and native_abi. Size M. Evidence: crates/rt/src/machine.rs:1714,427; native_abi.rs:1823,2150",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5386,12 +5551,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F4). D2660 [rec: size charge in the search only; memory limit only if a real program needs it]. 45 min.\n\nAudit note (22 Nov): SW-3328 (5c2eabeb7) charges big-number work by size and SW-3327 charges Text.repeat; check whether Text append doubling ('forty doublings') is covered before closing. Audit 22 Nov: still true: crates/rt/src/prims.rs number_cost (line 442) returns 0 for anything that isn't a Nat/Int op, and TextAppend (line 695) joins without a charge. SW-3327 and SW-3328 covered Text.repeat/Array.replicate and big numbers only. D2660 recorded with a rec.\n",
+      "body": "From docs/reviews/code-review-rt.md (F4). D2660 [rec: size charge in the search only; memory limit only if a real program needs it]. 45 min.\n\nAudit note (22 Nov): SW-3328 (5c2eabeb7) charges big-number work by size and SW-3327 charges Text.repeat; check whether Text append doubling ('forty doublings') is covered before closing. Audit 22 Nov: still true: crates/rt/src/prims.rs number_cost (line 442) returns 0 for anything that isn't a Nat/Int op, and TextAppend (line 695) joins without a charge. SW-3327 and SW-3328 covered Text.repeat/Array.replicate and big numbers only. D2660 recorded with a rec.\n\nTriage (D3799, 2026-11-29): TextAppend is not charged by size in the counterexample search, so forty doublings can ask for a huge text; seen by reading, not run. Size S. Evidence: crates/rt/src/prims.rs:694 TextAppend, number_cost returns 0 for text",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5401,12 +5570,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "rt"
+        "rt",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-rt.md (F6, F11, F12). D2661 [rec: yes]. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: F11 still true (crates/rt/src/run.rs:341 eprintln of the array-copy note); F6 (Ret chains, machine.rs) and F12 (profile samples O(depth)) not changed. D2661 recorded with a rec.\n",
+      "body": "From docs/reviews/code-review-rt.md (F6, F11, F12). D2661 [rec: yes]. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: F11 still true (crates/rt/src/run.rs:341 eprintln of the array-copy note); F6 (Ret chains, machine.rs) and F12 (profile samples O(depth)) not changed. D2661 recorded with a rec.\n\nTriage (D3799, 2026-11-29): Three small items (over-application frames, the array-copy note on stderr, profile sample cost); none changed. Size M. Evidence: crates/rt/src/run.rs eprintln of the array-copy note",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5643,12 +5814,16 @@
       "agent": "Opus",
       "where": ".claude/worktrees/SW-1926",
       "labels": [
-        "elab"
+        "elab",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:medium",
+        "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-elab-rest.md (ticket 2). F2, F16. 60-90 min.\n\nAnalysis done, merged: docs/proposals/row-settling-order.md (7 min). F2 confirmed by reading (logA in map-callback-effectful-later.sw should fail since SW-1564). Next, this ticket as the fix (Opus, 60-75 min): first run logA and check whether the settled unknown is the enclosing row's; one helper settle_own_empty in rows.rs (own unknown, own postponed comparisons retried first, not in the result type, recorded with settling_empty, type re-evaluated), used by comp_app and settle_let_lambda; settling_empty in pure_first; F16's fresh tails typed. Two examples and a unit test. F8 (SW-1927's retry) before or with it. D2811: unknown callback type falls back to pre-SW-1564 behaviour [rec: yes].\n\nAudit note (22 Nov): Still open: settle_own_empty (docs/proposals/row-settling-order.md) is not in crates/elab/src/rows.rs; only the analysis (7c36772f8) merged. D2811 recorded as rec yes. Audit 22 Nov: still open: no settle_own_empty in crates/elab/src; effects.rs:1677 close_inferred_row and rows::settling_empty (rows.rs:119) are the pieces. D2811 recorded.\n",
+      "body": "From docs/reviews/code-review-elab-rest.md (ticket 2). F2, F16. 60-90 min.\n\nAnalysis done, merged: docs/proposals/row-settling-order.md (7 min). F2 confirmed by reading (logA in map-callback-effectful-later.sw should fail since SW-1564). Next, this ticket as the fix (Opus, 60-75 min): first run logA and check whether the settled unknown is the enclosing row's; one helper settle_own_empty in rows.rs (own unknown, own postponed comparisons retried first, not in the result type, recorded with settling_empty, type re-evaluated), used by comp_app and settle_let_lambda; settling_empty in pure_first; F16's fresh tails typed. Two examples and a unit test. F8 (SW-1927's retry) before or with it. D2811: unknown callback type falls back to pre-SW-1564 behaviour [rec: yes].\n\nAudit note (22 Nov): Still open: settle_own_empty (docs/proposals/row-settling-order.md) is not in crates/elab/src/rows.rs; only the analysis (7c36772f8) merged. D2811 recorded as rec yes. Audit 22 Nov: still open: no settle_own_empty in crates/elab/src; effects.rs:1677 close_inferred_row and rows::settling_empty (rows.rs:119) are the pieces. D2811 recorded.\n\nTriage (D3799, 2026-11-29): F2 (settling a call's row before retrying its own postponed comparisons) was confirmed by reading only; settle_own_empty not built. Size M. Evidence: docs/proposals/row-settling-order.md; 7c36772f8; no settle_own_empty in crates/elab",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5940,12 +6115,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "backends"
+        "backends",
+        "kind:perf",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-js-native.md. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1945; review N5/N6 not re-measured; crates/native/src/n1.rs still has per-call error exits.\n",
+      "body": "From docs/reviews/code-review-js-native.md. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-1945; review N5/N6 not re-measured; crates/native/src/n1.rs still has per-call error exits.\n\nTriage (D3799, 2026-11-29): Measure first; per-call error exits unchanged. Size M. Evidence: crates/native/src/n1.rs; no commit",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -5955,12 +6132,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "backends"
+        "backends",
+        "kind:cleanup",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/code-review-js-native.md. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: the ticket doesn't name the two fixes; review code-review-js-native.md N8 (MAP_JIT write permission per provider, crates/native/src/map_jit.rs:231, unchanged) and N9/N10 are the small native ones. Ask the orchestrator to name them before scheduling.\n",
+      "body": "From docs/reviews/code-review-js-native.md. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: the ticket doesn't name the two fixes; review code-review-js-native.md N8 (MAP_JIT write permission per provider, crates/native/src/map_jit.rs:231, unchanged) and N9/N10 are the small native ones. Ask the orchestrator to name them before scheduling.\n\nTriage (D3799, 2026-11-29): The ticket doesn't name the two fixes (likely N8 MAP_JIT write permission, N9/N10 of code-review-js-native.md); name them before scheduling. Size S. Evidence: docs/reviews/code-review-js-native.md N8-N10",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6482,12 +6661,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "backends"
+        "backends",
+        "kind:improvement",
+        "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From docs/proposals/backend-trust.md. D2711 [rec: yes]. First; alongside SW-1885. 60-75 min.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Prepared/Lowered not present in crates (only crates/bench Prepared); crates/core/src/pins.rs exists from SW-1885 but not stages 1-2. Audit 22 Nov: not built: no Lowered/Prepared type in crates (only crates/bench/src/lib.rs:50 Prepared); D2711 recorded as yes.\n",
+      "body": "From docs/proposals/backend-trust.md. D2711 [rec: yes]. First; alongside SW-1885. 60-75 min.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Prepared/Lowered not present in crates (only crates/bench Prepared); crates/core/src/pins.rs exists from SW-1885 but not stages 1-2. Audit 22 Nov: not built: no Lowered/Prepared type in crates (only crates/bench/src/lib.rs:50 Prepared); D2711 recorded as yes.\n\nTriage (D3799, 2026-11-29): Lowered/Prepared not built (D2711 yes). Size L. Evidence: grep struct Lowered|Prepared: only crates/bench and driver project.rs",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6497,12 +6678,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "backends"
+        "backends",
+        "kind:improvement",
+        "state:blocked",
+        "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From docs/proposals/backend-trust.md. After SW-1989. D2790 [rec: on in release if ≤2%]. 45-60 min.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not built; follows SW-1989; no commit mentions SW-1990.\n",
+      "body": "From docs/proposals/backend-trust.md. After SW-1989. D2790 [rec: on in release if ≤2%]. 45-60 min.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not built; follows SW-1989; no commit mentions SW-1990.\n\nTriage (D3799, 2026-11-29): Shape check at every field read; after SW-1989. Size M. Evidence: no commit",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6512,12 +6696,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "backends"
+        "backends",
+        "kind:test",
+        "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From docs/proposals/backend-trust.md. After SW-1885. D2791. Closes SW-1586. 75-90 min.\n\nFrom SW-1885: the table is crates/core/src/pins.rs (23 entries: Nat natives, natNeq, Float; R3/R4 use Nat.add's pin). Add entries plus a new 'relied on by' value. Compact text's pins (chars.rs) still switch off silently when stale: move them here per D2791. A stale Float type refuses even in fallback sessions (no body to fall back to): decide whether right.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not built: crates/core/src/pins.rs PINS holds only the kernel's number natives and similar (user kernel); no effect natives, rewrites or runtime pins.\n",
+      "body": "From docs/proposals/backend-trust.md. After SW-1885. D2791. Closes SW-1586. 75-90 min.\n\nFrom SW-1885: the table is crates/core/src/pins.rs (23 entries: Nat natives, natNeq, Float; R3/R4 use Nat.add's pin). Add entries plus a new 'relied on by' value. Compact text's pins (chars.rs) still switch off silently when stale: move them here per D2791. A stale Float type refuses even in fallback sessions (no body to fall back to): decide whether right.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): Audit 22 Nov: not built: crates/core/src/pins.rs PINS holds only the kernel's number natives and similar (user kernel); no effect natives, rewrites or runtime pins.\n\nTriage (D3799, 2026-11-29): Pins for runtimes, effect natives and rewrites not built. Size M. Evidence: crates/core/src/pins.rs holds only kernel natives",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6527,12 +6713,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "backends"
+        "backends",
+        "kind:test",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/proposals/backend-trust.md. After SW-1991. 30-45 min. Then retire the native-hash-pins memory rule.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): pinned_hashes.rs exists (crates/driver/tests/library) but *_bound_to_the_prelude tests remain (crates/cli/tests/extraction/extract.rs:3350, 3370; crates/driver/tests/projects/compact_text.rs:1009); waits for SW-1991. Audit 22 Nov: waits for SW-1991; the *_bound_to_the_prelude tests still exist.\n",
+      "body": "From docs/proposals/backend-trust.md. After SW-1991. 30-45 min. Then retire the native-hash-pins memory rule.\n\nD2711, D2790, D2791: yes, as recommended (orchestrator's call, 7 Nov; docs/reviews/open-decisions-2026-11-07.md).\n\nAudit note (22 Nov): pinned_hashes.rs exists (crates/driver/tests/library) but *_bound_to_the_prelude tests remain (crates/cli/tests/extraction/extract.rs:3350, 3370; crates/driver/tests/projects/compact_text.rs:1009); waits for SW-1991. Audit 22 Nov: waits for SW-1991; the *_bound_to_the_prelude tests still exist.\n\nTriage (D3799, 2026-11-29): One pin test; waits on SW-1991. Size S. Evidence: *_bound_to_the_prelude tests remain in crates/cli/tests/extraction/extract.rs",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6542,12 +6731,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/proposals/row-settling-order.md (ticket 3). 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: close_inferred_row (crates/elab/src/effects.rs:1677) has a short doc but no 'why safe' note; lift's divergence default likewise. Pairs with SW-1926.\n",
+      "body": "From docs/proposals/row-settling-order.md (ticket 3). 20 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: close_inferred_row (crates/elab/src/effects.rs:1677) has a short doc but no 'why safe' note; lift's divergence default likewise. Pairs with SW-1926.\n\nTriage (D3799, 2026-11-29): Why-safe notes for close_inferred_row and lift's divergence default still missing. Size S. Evidence: crates/elab/src/effects.rs:1677",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -6574,12 +6765,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tactics"
+        "tactics",
+        "kind:bug",
+        "state:confirmed",
+        "impact:low",
+        "sev:minor"
       ],
       "epic": "record-eta",
-      "body": "From SW-1913. Repro cases-proj.sw. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no cases-proj.sw example exists in examples/ and no commit names it.\n",
+      "body": "From SW-1913. Repro cases-proj.sw. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no cases-proj.sw example exists in examples/ and no commit names it.\n\nTriage (D3799, 2026-11-29): Reproduced. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p2000.sw (docs/repros/sw-1913/cases-proj.sw): probe fails with E-CASES 'found nothing to split on' while probeVar passes",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7164,12 +7359,15 @@
       "agent": "",
       "where": "",
       "labels": [
-        "backends"
+        "backends",
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "From SW-1997. Not reachable today.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: SW-1644 (record eta stage 3, Pair eta) is still open, so Text has no record eta yet.\n\nBacklog grooming 27 Nov 2026: Says \"when Text gets record eta (SW-1644)\". SW-1644 was closed as a duplicate of SW-1851 (record eta stage 3, by shape, includes Text, Char). Change the reference to SW-1851.\n",
+      "body": "From SW-1997. Not reachable today.\n\nAudit note (22 Nov): 22 Nov 2026 audit: Still true: SW-1644 (record eta stage 3, Pair eta) is still open, so Text has no record eta yet.\n\nBacklog grooming 27 Nov 2026: Says \"when Text gets record eta (SW-1644)\". SW-1644 was closed as a duplicate of SW-1851 (record eta stage 3, by shape, includes Text, Char). Change the reference to SW-1851.\n\nTriage (D3799, 2026-11-29): Not reachable until Text gets record eta; SW-1644 was closed as a duplicate of SW-1851, so the reference should be SW-1851. Size S. Evidence: SW-1851 open",
       "created": "2026-11-07",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7546,12 +7744,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "std"
+        "std",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/proposals/README.md. 20 min.\n\nAudit note (22 Nov): 22 Nov 2026: Option.map and Result.map in std are still pure-only (std/Option/Option.sw:12, std/Result/Result.sw:7), so lane 3 is not built; docs/proposals/README.md:178 still says lanes 2-3 have no tickets. D1242/D1243 answers not found: check before filing.\n",
+      "body": "From docs/proposals/README.md. 20 min.\n\nAudit note (22 Nov): 22 Nov 2026: Option.map and Result.map in std are still pure-only (std/Option/Option.sw:12, std/Result/Result.sw:7), so lane 3 is not built; docs/proposals/README.md:178 still says lanes 2-3 have no tickets. D1242/D1243 answers not found: check before filing.\n\nTriage (D3799, 2026-11-29): Option.map and Result.map are still pure only; check D1242/D1243 and file tickets. Size S. Evidence: crates/elab/src/std/Option/Option.sw:12; docs/proposals/README.md:179",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7580,12 +7780,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "tests"
+        "tests",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "effects-native",
-      "body": "From docs/reviews/SW-2072-widen-in-prototype.md. snap:hashes, hash_stability. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: pure_at_empty is still at crates/elab/src/equations.rs:5552, E-STD-INTERNAL at scope.rs:2162; no widenIn test found.\n",
+      "body": "From docs/reviews/SW-2072-widen-in-prototype.md. snap:hashes, hash_stability. 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: pure_at_empty is still at crates/elab/src/equations.rs:5552, E-STD-INTERNAL at scope.rs:2162; no widenIn test found.\n\nTriage (D3799, 2026-11-29): Effect.widenIn tests missing. Size S. Evidence: crates/elab/src/equations.rs:5552 pure_at_empty; no commit",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7612,12 +7814,16 @@
       "agent": "",
       "where": "",
       "labels": [
-        "core"
+        "core",
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
       ],
       "epic": "record-eta",
-      "body": "From docs/reviews/record-eta-as-merged.md. Stop at 30 min with no repro. 60 min.\n\nFrom SW-1998: include the put-aside path for ?r.f (blocked_within now postpones it; re-evaluation can reach project's panic if first_order solved ?r with a value of another type).\n\nFrom docs/reviews/SW-2094-unifier-gaps-and-recovery.md: correction — SW-1998's extra exposure is marginal: blocked_within already forced ?r.f before that merge.\n\nAudit note (22 Nov): Audit 22 Nov: still open; value::project at crates/core/src/value.rs:2491 still panics on another type's constructor (see SW-2974).\n",
+      "body": "From docs/reviews/record-eta-as-merged.md. Stop at 30 min with no repro. 60 min.\n\nFrom SW-1998: include the put-aside path for ?r.f (blocked_within now postpones it; re-evaluation can reach project's panic if first_order solved ?r with a value of another type).\n\nFrom docs/reviews/SW-2094-unifier-gaps-and-recovery.md: correction — SW-1998's extra exposure is marginal: blocked_within already forced ?r.f before that merge.\n\nAudit note (22 Nov): Audit 22 Nov: still open; value::project at crates/core/src/value.rs:2491 still panics on another type's constructor (see SW-2974).\n\nTriage (D3799, 2026-11-29): Possible panic where project meets another type's constructor; same weakness as SW-2974 (value::project panics, crates/core/src/value.rs:3914). No repro. Size M. Evidence: crates/core/src/value.rs:3914-3930; SW-2974",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7627,12 +7833,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "docs"
+        "docs",
+        "kind:docs",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "From docs/reviews/record-eta-as-merged.md. 20 min. Absorbs SW-1643's §6.4 item.\n\nAudit note (22 Nov): Audit 22 Nov: still open; record-eta.md was last edited by SW-1849 (526a89cd4), before this ticket was filed.\n",
+      "body": "From docs/reviews/record-eta-as-merged.md. 20 min. Absorbs SW-1643's §6.4 item.\n\nAudit note (22 Nov): Audit 22 Nov: still open; record-eta.md was last edited by SW-1849 (526a89cd4), before this ticket was filed.\n\nTriage (D3799, 2026-11-29): record-eta.md not updated since SW-1849. Size S. Evidence: git log docs/proposals/record-eta.md",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -7728,12 +7936,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "elab"
+        "elab",
+        "kind:test",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "From docs/reviews/SW-2094-unifier-gaps-and-recovery.md (lane 2). Ask for snap:hashes and hash_stability (adds examples). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-1998 merged (8482b8cf0) but its pinning tests were not added (no commit names SW-2101).\n",
+      "body": "From docs/reviews/SW-2094-unifier-gaps-and-recovery.md (lane 2). Ask for snap:hashes and hash_stability (adds examples). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-1998 merged (8482b8cf0) but its pinning tests were not added (no commit names SW-2101).\n\nTriage (D3799, 2026-11-29): SW-1998's pinning tests not added. Size S. Evidence: 8482b8cf0 merged without them",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -9048,12 +9258,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "core"
+        "core",
+        "kind:improvement",
+        "impact:low"
       ],
       "epic": "record-eta",
-      "body": "From docs/reviews/SW-2239-succ-folded-base.md F1. D2506 (unifier work on Opus). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n",
+      "body": "From docs/reviews/SW-2239-succ-folded-base.md F1. D2506 (unifier work on Opus). 45 min.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it.\n\nTriage (D3799, 2026-11-29): Succ folded-base rule recurses one level per step. Size M. Evidence: docs/reviews/SW-2239-succ-folded-base.md F1; no commit",
       "created": "2026-11-07",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10589,11 +10801,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "effects-native",
-      "body": "D3455, Matt, 9 Nov 2026 10:15: yes, let users set the recursion limit. Step and size limits not included (not decided). After SW-2471 (same limits code). User-visible: update docs/guide, docs/syntax.md or docs/projects.md, CLI help; tour page only if it fits. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: no recursion-limit flag in crates/cli/src; D3455 recorded.\n",
+      "body": "D3455, Matt, 9 Nov 2026 10:15: yes, let users set the recursion limit. Step and size limits not included (not decided). After SW-2471 (same limits code). User-visible: update docs/guide, docs/syntax.md or docs/projects.md, CLI help; tour page only if it fits. 90 min.\n\nAudit note (22 Nov): Audit 22 Nov: no recursion-limit flag in crates/cli/src; D3455 recorded.\n\nTriage (D3799, 2026-11-29): D3455 yes (user-set recursion limit); no flag exists. Size M. Evidence: grep max-depth crates/cli/src: none",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10618,11 +10833,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "From SW-2471. Keep const-fold depth 23 (4 GB) working. The SP check already exists (native_abi.rs, the floor below the crossing). Sized for where it runs (D3450); SW-2558's flag can override. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: STACK_CAP is 64 GiB with a stack_floor below it (crates/rt/src/native_abi.rs:774, 892); no byte budget.\n",
+      "body": "From SW-2471. Keep const-fold depth 23 (4 GB) working. The SP check already exists (native_abi.rs, the floor below the crossing). Sized for where it runs (D3450); SW-2558's flag can override. 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: STACK_CAP is 64 GiB with a stack_floor below it (crates/rt/src/native_abi.rs:774, 892); no byte budget.\n\nTriage (D3799, 2026-11-29): Native stack still capped by STACK_CAP 64 GiB, no byte budget. Size M. Evidence: crates/rt/src/native_abi.rs:902",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10631,11 +10849,14 @@
       "status": "backlog",
       "agent": "Sonnet",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "From SW-2557. Part of plan step J (compile time). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2564; not re-measured.\n",
+      "body": "From SW-2557. Part of plan step J (compile time). 60 min.\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2564; not re-measured.\n\nTriage (D3799, 2026-11-29): Not re-measured; no commit. Size M. Evidence: no commit names SW-2564",
       "created": "2026-11-09",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -10886,12 +11107,14 @@
       "agent": "",
       "where": "",
       "labels": [
-        "bug"
+        "bug",
+        "kind:perf",
+        "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Found by Overmind's final bench:compare --all (10 Nov 2026), which hung at this step. Reproduced on Speedwell: cd aoc && ../target/release/stitchwort run --js Aoc.Year2021.Day15.main < inputs/2021/day15.txt, timeout 600 -> rc 124. Correctness bug (the playground and run --js use this backend), not paused speed work. Est. 90 min.\nLane result (10 Nov): crates/js unchanged since 0c1bf7d94, which also hangs. Crops of the input (n×n corner, part 2 = 25n² nodes): n=10 0.74 s, n=20 2.7 s, n=30 14 s, answers match run. Speed work is paused (D3465), so parked; the playground uses this backend, so it matters for users running such programs there.\nModel result: Sonnet, worked (diagnosis), 8 min.\n\nAudit note (22 Nov): JS backend correctness/performance bug in the playground path; could equally sit in performance, left here. Audit 22 Nov: no change to crates/js since the lane's note; still open.\n",
+      "body": "Found by Overmind's final bench:compare --all (10 Nov 2026), which hung at this step. Reproduced on Speedwell: cd aoc && ../target/release/stitchwort run --js Aoc.Year2021.Day15.main < inputs/2021/day15.txt, timeout 600 -> rc 124. Correctness bug (the playground and run --js use this backend), not paused speed work. Est. 90 min.\nLane result (10 Nov): crates/js unchanged since 0c1bf7d94, which also hangs. Crops of the input (n×n corner, part 2 = 25n² nodes): n=10 0.74 s, n=20 2.7 s, n=30 14 s, answers match run. Speed work is paused (D3465), so parked; the playground uses this backend, so it matters for users running such programs there.\nModel result: Sonnet, worked (diagnosis), 8 min.\n\nAudit note (22 Nov): JS backend correctness/performance bug in the playground path; could equally sit in performance, left here. Audit 22 Nov: no change to crates/js since the lane's note; still open.\n\nTriage (D3799, 2026-11-29): JS backend roughly n^4 on a large grid; the playground uses this backend. Size M. Evidence: ticket lane note of 10 Nov; crates/js unchanged since",
       "created": "2026-11-10",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -11874,11 +12097,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2755; List.decEq not changed (not re-measured).\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: no commit mentions SW-2755; List.decEq not changed (not re-measured).\n\nTriage (D3799, 2026-11-29): Part done: native frame limit is now 16M (8a31a842e) and a 5M-element List.decEq run succeeds; left: List.decEq still isn't a loop. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p2755.sw: run ok, 5M elements",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12260,11 +12486,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "goal-as-written",
-      "body": "\nSW-2780 settled it as 'the same as a ? there would print' (tested); as-written for both belongs with D639's goal-printing work. Native arithmetic folding also makes steps' before/after jump (0 + q * 0 shows q * 0).\n\nAudit note (22 Nov): Audit 22 Nov: partly addressed: SW-4443 (b1f049a05) prints a theorem goal whose top level computed away as written with 'computes to' below, but crates/cli/tests/server/goal_at.rs:371 still pins `n = n` at the rfl step; retest goal --at on the addZero example.\n",
+      "body": "\nSW-2780 settled it as 'the same as a ? there would print' (tested); as-written for both belongs with D639's goal-printing work. Native arithmetic folding also makes steps' before/after jump (0 + q * 0 shows q * 0).\n\nAudit note (22 Nov): Audit 22 Nov: partly addressed: SW-4443 (b1f049a05) prints a theorem goal whose top level computed away as written with 'computes to' below, but crates/cli/tests/server/goal_at.rs:371 still pins `n = n` at the rfl step; retest goal --at on the addZero example.\n\nTriage (D3799, 2026-11-29): Part done: SW-4443 prints a computed-away theorem goal as written, but the step at rfl/byComputing still prints n = n, pinned deliberately. Size S. Evidence: crates/cli/tests/server/goal_at.rs:371-374",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -12357,11 +12586,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "goal-as-written",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; SW-4443 did goals, not rewrite rules.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit names it; SW-4443 did goals, not rewrite rules.\n\nTriage (D3799, 2026-11-29): Rule printing not changed. Size S. Evidence: no commit names SW-2801",
       "created": "2026-11-11",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -14982,11 +15214,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Not built; consider a shared host-operation table. Size M. Evidence: no commit",
       "created": "2026-11-14",
-      "updated": "2026-11-14",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15045,11 +15280,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "state:blocked",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): Overlaps SW-3268 (Console/IO split): do together or after it.\n",
+      "body": "\n\nAudit note (22 Nov): Overlaps SW-3268 (Console/IO split): do together or after it.\n\nTriage (D3799, 2026-11-29): IO still holds console, entropy and args; do after SW-3267/3268. Size M. Evidence: crates/elab/src/std/core/IO.sw:24-36",
       "created": "2026-11-14",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15058,11 +15297,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "Reworded after D3586 (full file access, no sandbox flags): show main's row before a program runs ('may: print, read and write files') so a reader knows what it can touch; no --files flags.",
+      "body": "Reworded after D3586 (full file access, no sandbox flags): show main's row before a program runs ('may: print, read and write files') so a reader knows what it can touch; no --files flags.\n\nTriage (D3799, 2026-11-29): Show main's row before a program runs; not built. Size M. Evidence: no commit",
       "created": "2026-11-14",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15071,11 +15313,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): IO is still a single ability (crates/elab/src/std/core/IO.sw:24); Files exists separately (std/Files/Files.sw:170). D3595/D3596 recorded.\n",
+      "body": "\n\nAudit note (22 Nov): IO is still a single ability (crates/elab/src/std/core/IO.sw:24); Files exists separately (std/Files/Files.sw:170). D3595/D3596 recorded.\n\nTriage (D3799, 2026-11-29): G1 set names for abilities; IO still one ability. Size L. Evidence: crates/elab/src/std/core/IO.sw:24",
       "created": "2026-11-14",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15084,11 +15329,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:cleanup",
+        "state:blocked",
+        "impact:medium"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): IO still a single ability (crates/elab/src/std/core/IO.sw:24); waits for SW-3267. Overlaps SW-3263, which also moves entropy and args out of IO.\n",
+      "body": "\n\nAudit note (22 Nov): IO still a single ability (crates/elab/src/std/core/IO.sw:24); waits for SW-3267. Overlaps SW-3263, which also moves entropy and args out of IO.\n\nTriage (D3799, 2026-11-29): G2 Console/IO split; after SW-3267. Size L. Evidence: crates/elab/src/std/core/IO.sw",
       "created": "2026-11-14",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15356,11 +15605,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): T2: in-place ++ not built. Size M. Evidence: no commit",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15385,11 +15637,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Playground and JS runner: no printError or Files handling in web/; the JS runner has no Files operations. Size S. Evidence: grep printError web/: nothing; crates/js/src/run.rs",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15430,11 +15685,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:major"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): crates/rt/src/text.rs:335 still asserts len <= u32::MAX (a panic, not a resource error). Audit 22 Nov: crates/rt/src/text.rs:335 asserts len <= u32::MAX (panic).\n",
+      "body": "\n\nAudit note (22 Nov): crates/rt/src/text.rs:335 still asserts len <= u32::MAX (a panic, not a resource error). Audit 22 Nov: crates/rt/src/text.rs:335 asserts len <= u32::MAX (panic).\n\nTriage (D3799, 2026-11-29): Texts over 2^32-1 characters hit an assert (panic) in crates/rt/src/text.rs:335; the panic needs a 4 GB text to run, so not reproduced. Size S. Evidence: crates/rt/src/text.rs:332-338",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15443,11 +15703,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Allocation-count follow-ups; not done. Size S. Evidence: no commit",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15488,11 +15751,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Paper: a clock ability design. Size M. Evidence: no commit",
       "created": "2026-11-15",
-      "updated": "2026-11-15",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15546,11 +15812,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
       "epic": "effects-native",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: overlaps SW-3242 (same O(length) MkText conversion); text-patterns.md stage 5.\n\nBacklog grooming 27 Nov 2026: SW-3242 closed as a duplicate of this card: Same O(length) text-to-list conversion as SW-3366 (`docs/proposals/text-patterns.md` stage 5); keep SW-3366 and add 3242's \"measure first\" step.\n",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: overlaps SW-3242 (same O(length) MkText conversion); text-patterns.md stage 5.\n\nBacklog grooming 27 Nov 2026: SW-3242 closed as a duplicate of this card: Same O(length) text-to-list conversion as SW-3366 (`docs/proposals/text-patterns.md` stage 5); keep SW-3366 and add 3242's \"measure first\" step.\n\nTriage (D3799, 2026-11-29): Text prefix rest as slice; SW-3242 was closed as a duplicate of this. Size M. Evidence: text-patterns.md stage 5",
       "created": "2026-11-15",
-      "updated": "2026-11-27",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -15705,11 +15974,15 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "state:needs-decision",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "Facts checked 15 Nov: native code is Cranelift objects linked against crates/rt with a C main calling sw_native_manifest (crates/native/src/lib.rs, aot.rs; crates/rt/src/native_aot.rs); run --native JITs in-process.",
+      "body": "Facts checked 15 Nov: native code is Cranelift objects linked against crates/rt with a C main calling sw_native_manifest (crates/native/src/lib.rs, aot.rs; crates/rt/src/native_aot.rs); run --native JITs in-process.\n\nTriage (D3799, 2026-11-29): Parked idea; choice of route is Matt's. Size L. Evidence: ticket body",
       "created": "2026-11-15",
-      "updated": "2026-11-22",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -18369,11 +18642,16 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:bug",
+        "state:needs-repro",
+        "impact:low",
+        "sev:minor"
+      ],
       "epic": "effects-native",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): JS generator recursion on a 20,000-element list literal: the release binary builds it fine (probe), the failure is in debug builds only. Size S. Evidence: probe /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/groom/probes-effects-goals/p3802.sw: build --js wrote p3802.js",
       "created": "2026-11-17",
-      "updated": "2026-11-17",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -21129,11 +21407,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
       "epic": "goal-as-written",
-      "body": "",
+      "body": "Triage (D3799, 2026-11-29): Survey of forms that pass the forced goal; not done. Size M. Evidence: no commit",
       "created": "2026-11-20",
-      "updated": "2026-11-20",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -26239,11 +26520,14 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
       "epic": "effects-native",
-      "body": "Matt asked for this on 28 Nov, from the streams discussion (SW-4988).\n\nLean 4's @[csimp] (src/Lean/Compiler/CSimpAttr.lean, master, read 28 Nov):\n- The theorem must be exactly @f = @g, two bare constants with the same universe levels, with no parameters.\n- Code compiled after the theorem runs g. The type theory is unchanged.\n- Core uses it for tail-recursive list functions (append_eq_appendTR, map_eq_mapTR, src/Init/Data/List/Basic.lean).\n- @[implemented_by] is the unproved version; Stitchwort's analogue is a pinned native.\n\nQuestions for the note:\n- How the fast runtime, JS and native backends apply the swap.\n- Code compiled before the theorem, and imports.\n- Interaction with term hashes and the check cache.\n- What becomes trusted: only that the compiler swaps correctly.\n- Which std functions would benefit: deep recursion, closed forms. Measure first.\n\nDoesn't solve streams on its own: a stream stored as a bare function has no faster take to swap in. That needs a change of representation (SW-4988's walk field; Isabelle's code_datatype).\n\nUse case from SW-4993: streams option C (runtimes keep unfold's step and state) needs a swap that also changes a type's representation, not only a function.",
+      "body": "Matt asked for this on 28 Nov, from the streams discussion (SW-4988).\n\nLean 4's @[csimp] (src/Lean/Compiler/CSimpAttr.lean, master, read 28 Nov):\n- The theorem must be exactly @f = @g, two bare constants with the same universe levels, with no parameters.\n- Code compiled after the theorem runs g. The type theory is unchanged.\n- Core uses it for tail-recursive list functions (append_eq_appendTR, map_eq_mapTR, src/Init/Data/List/Basic.lean).\n- @[implemented_by] is the unproved version; Stitchwort's analogue is a pinned native.\n\nQuestions for the note:\n- How the fast runtime, JS and native backends apply the swap.\n- Code compiled before the theorem, and imports.\n- Interaction with term hashes and the check cache.\n- What becomes trusted: only that the compiler swaps correctly.\n- Which std functions would benefit: deep recursion, closed forms. Measure first.\n\nDoesn't solve streams on its own: a stream stored as a bare function has no faster take to swap in. That needs a change of representation (SW-4988's walk field; Isabelle's code_datatype).\n\nUse case from SW-4993: streams option C (runtimes keep unfold's step and state) needs a swap that also changes a type's representation, not only a function.\n\nTriage (D3799, 2026-11-29): Design note first for proved compiler swaps; implementation waits on Matt. Size L. Evidence: docs/proposals has none yet",
       "created": "2026-11-28",
-      "updated": "2026-11-28",
+      "updated": "2026-11-29",
       "commits": []
     },
     {
@@ -27769,7 +28053,10 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
       "epic": "effects-native",
       "body": "",
       "created": "2026-11-29",
@@ -27885,7 +28172,11 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:proof",
+        "impact:medium",
+        "state:blocked"
+      ],
       "epic": "syntax-language",
       "body": "Stage 6 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). Only if stage 5 earns it. Opus; generated terms get an Opus review (D2364).",
       "created": "2026-11-29",
@@ -27898,7 +28189,10 @@
       "status": "backlog",
       "agent": "",
       "where": "",
-      "labels": [],
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
       "epic": "syntax-language",
       "body": "Stage 7 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), §4.7. Sonnet, 30 min.",
       "created": "2026-11-29",
@@ -27943,7 +28237,7 @@
     {
       "id": 5095,
       "title": "Grooming: triage the other epics (and unepiced tickets) with the D3799 labels, one paper lane per epic",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -27951,7 +28245,7 @@
         "impact:high"
       ],
       "epic": "board-grooming",
-      "body": "After SW-5094 and Matt's spot-check. Largest first: elaborator-kernel 183, proof-automation 154, syntax-language 111, performance 108, test-infra 101, std-library 86, parser-proofs 80, ...",
+      "body": "After SW-5094 and Matt's spot-check. Largest first: elaborator-kernel 183, proof-automation 154, syntax-language 111, performance 108, test-infra 101, std-library 86, parser-proofs 80, ...\n\nModel result: Sonnet, worked, 11 lanes of 1-5 min each (est. 35-60 min each). 1,289 backlog tickets labelled, 24 closed (done elsewhere, duplicate, obsolete). Lanes checked roughly 20-60% of claims against code; the rest are labelled from title and earlier audit notes. Applied with board/apply-triage.js.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []

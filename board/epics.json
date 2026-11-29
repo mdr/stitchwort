@@ -765,14 +765,13 @@
       "goal": "Every backlog ticket triaged once with the D3799 labels (kind, state, impact, severity): done, duplicate and obsolete tickets closed; bugs confirmed with a repro or closed; decisions listed per epic; priority readable from the labels.",
       "status": "active",
       "done": [
-        "Triage label vocabulary written into board/README.md (D3799)"
+        "Triage label vocabulary written into board/README.md (D3799)",
+        "Every backlog ticket labelled (kind, impact, state, sev), 24 closed (SW-5094, SW-5095)"
       ],
-      "now": [
-        "SW-5094: pilot on the diagnostics epic (86 tickets)"
-      ],
+      "now": [],
       "next": [
-        "SW-5093: board CLI warning and page filters for the triage labels",
-        "SW-5095: the other epics, after Matt spot-checks the pilot"
+        "Repro pass on the 181 state:needs-repro bugs (DeepSeek), confirming or closing each",
+        "The 82 needs-decision tickets brought to Matt by impact, one at a time, as work needs them"
       ],
       "links": [
         "board/README.md",
