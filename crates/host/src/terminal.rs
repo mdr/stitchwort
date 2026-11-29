@@ -40,6 +40,14 @@ struct Saved {
 /// Keys mode, while it's on. Shared with the signal thread.
 static KEYS: Mutex<Option<Saved>> = Mutex::new(None);
 
+/// What a program has printed that hasn't reached descriptor 1 yet
+/// ([`ProgramOutput`]). A static, so the signal thread can flush it when a
+/// signal ends the run (SW-1635).
+static PENDING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+
+/// How much [`ProgramOutput`] collects before it writes.
+const PENDING_LIMIT: usize = 8192;
+
 /// What the signal thread does after putting the terminal back, before the
 /// signal ends the process ([`on_signal`]).
 static ON_SIGNAL: Mutex<Option<Box<dyn Fn() + Send>>> = Mutex::new(None);
@@ -71,6 +79,73 @@ fn write_raw(bytes: &[u8]) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Standard output for a program run by `stitchwort run`: buffered like a
+/// `BufWriter` (8 KiB, written when full, on `flush` and on drop), but the
+/// buffer is [`PENDING`], so that the signal thread ([`catch_signals`]) can
+/// write what's left when `timeout` or Ctrl-C ends the run. A buffer owned
+/// by the main thread's stack would be lost with the process (SW-1635).
+///
+/// Writes go straight to descriptor 1 ([`write_raw`]), not through Rust's
+/// `Stdout`, whose own line buffer would hold the last partial line.
+pub struct ProgramOutput;
+
+impl ProgramOutput {
+    fn pending() -> MutexGuard<'static, Vec<u8>> {
+        PENDING
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn drain(buffer: &mut Vec<u8>) -> io::Result<()> {
+        let result = write_raw(buffer);
+        buffer.clear();
+        result
+    }
+}
+
+impl Write for ProgramOutput {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let mut buffer = Self::pending();
+        if buffer.len() + bytes.len() > PENDING_LIMIT {
+            Self::drain(&mut buffer)?;
+        }
+        if bytes.len() >= PENDING_LIMIT {
+            write_raw(bytes)?;
+        } else {
+            buffer.extend_from_slice(bytes);
+        }
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Self::drain(&mut Self::pending())
+    }
+}
+
+impl Drop for ProgramOutput {
+    fn drop(&mut self) {
+        let _ = self.flush();
+    }
+}
+
+/// Writes what the program printed and hasn't been written, from the signal
+/// thread. The main thread holds [`PENDING`] only to copy bytes in, or to
+/// write them out: if it is stuck in a write to a pipe nobody reads, this
+/// gives up after a moment and lets the signal end the process.
+fn flush_program_output() {
+    for _ in 0..200 {
+        match PENDING.try_lock() {
+            Ok(mut buffer) => return drop(ProgramOutput::drain(&mut buffer)),
+            Err(std::sync::TryLockError::Poisoned(p)) => {
+                return drop(ProgramOutput::drain(&mut p.into_inner()));
+            }
+            Err(std::sync::TryLockError::WouldBlock) => {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        }
+    }
 }
 
 /// Undoes `saved`, as far as it can: errors are ignored, since there's
@@ -123,6 +198,8 @@ pub fn catch_signals() {
         .name("signals".into())
         .spawn(move || {
             let Ok(caught) = set.wait() else { return };
+            // First, so it lands before the screen is put back.
+            flush_program_output();
             restore();
             if let Ok(hook) = ON_SIGNAL.try_lock()
                 && let Some(report) = &*hook

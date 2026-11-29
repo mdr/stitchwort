@@ -6068,6 +6068,11 @@ fn run_main(session: &mut Session, main: &Main, runner: Runner) -> ExitCode {
         runner = Runner::Machine;
     }
     let mut input = std::io::stdin().lock();
+    // On Unix a signal that ends the run flushes what's printed so far
+    // (`catch_signals`, SW-1635).
+    #[cfg(unix)]
+    let mut output = stitchwort_host::terminal::ProgramOutput;
+    #[cfg(not(unix))]
     let mut output = std::io::BufWriter::new(std::io::stdout().lock());
     #[cfg(unix)]
     let (mut terminal, restore) = (
