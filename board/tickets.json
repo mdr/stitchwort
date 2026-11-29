@@ -1,5 +1,5 @@
 {
-  "next": 5086,
+  "next": 5093,
   "tickets": [
     {
       "id": 47,
@@ -24110,6 +24110,97 @@
         "26983e8c5554eafeb7e149526cebd9b86f8e291c",
         "5deed0986e6ebdc7ccbbfbec501fa2a0fbf643f1"
       ]
+    },
+    {
+      "id": 5086,
+      "title": "Comprehensions 1, syntax: [for p in xs, some p in ys, let p := e, if c => e] parsed and lowered to List.flatMap/map/filterMap; E-FOR-REFUTABLE; Rust formatter rule; syntax.md and guide",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5086",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Stage 1 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). D3793 yes, D3794 B (brackets kept), D3795 yes (some marks a refutable generator), D3796 show the calls. D3797, Matt, 29 Nov 2026: Get cracking. Opus (core syntax, D2506). Expected: 60 min. tools/fmt untouched (Matt): it must refuse the new form; confirm.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5087,
+      "title": "Comprehensions 2, editor: hover on for shows the flatMap/map calls; LSP semantic tokens for for/in/some (no sugar printing in goals, D3796)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Stage 2 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), reduced by D3796 (goals show the calls). After stage 1. Sonnet, 25 min.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5088,
+      "title": "Comprehensions 3, std lemmas: membership and filter/map-vs-filterMap bridges for comprehension expansions (§5.3), after looking for existing ones",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Stage 3 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 30 min.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5089,
+      "title": "Comprehensions 4, lint: comprehension lint with same-term fix, then sweep aoc/ and games/rogue",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Stage 4 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet for the lint (40 min), DeepSeek for the sweep (30 min). Hash snapshots unchanged (same term).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5090,
+      "title": "Comprehensions 5, pilot and docs: 2025 Day 2 from Each to a comprehension with its proof; feature-tour page; Each docs reworded",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Stage 5 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). After stage 1. Sonnet, 45 min. Report proof lines before/after and whether the membership reading (§5.5) would have helped.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5091,
+      "title": "Comprehensions 6 (if stage 5 earns it): membership reading of comprehensions in proofs (§5.5), from a short design addendum",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Stage 6 of docs/proposals/comprehensions.md (SW-5084, Tickets to file). Only if stage 5 earns it. Opus; generated terms get an Opus review (D2364).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5092,
+      "title": "Comprehensions 7 (optional): a spread as the result, [for row in rows => ..row.cells]",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Stage 7 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), §4.7. Sonnet, 30 min.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
     }
   ]
 }
