@@ -1,5 +1,5 @@
 {
-  "next": 5124,
+  "next": 5125,
   "tickets": [
     {
       "id": 47,
@@ -28798,6 +28798,22 @@
       ],
       "epic": "performance",
       "body": "SW-1874 finding (29 Nov 2026). Profile first; likely cache the span or compute it once per chain.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5124,
+      "title": "Strengthen SW-4896's tests (Fable review): a kernel test with a step limit between the glued cost and strict-plus-glued; a budget test that stack/deadline inside unless_out_of_frames ends the operation; widen the accept example's margin (count 3000000)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From docs/reviews/SW-4896-kernel-review.md (Fable, 29 Nov 2026): verdict merge, these optional. Also two docs/core.md wording nits listed there.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
