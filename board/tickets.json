@@ -4058,7 +4058,7 @@
     {
       "id": 1691,
       "title": "rewrite … at h with a too-large hypothesis type still ends in E-RESOURCE; stage 4 covers goals only (SW-1630 review)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-1691",
       "labels": [
@@ -4069,7 +4069,7 @@
         "state:confirmed"
       ],
       "epic": "goal-as-written",
-      "body": "From the SW-1630 review, 6 Nov 2026 (s4/m5.sw atHyp).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): rewrite at h with a too-large hypothesis still ends in E-RESOURCE per the review; the cited s4/m5.sw atHyp case isn't on the ticket. Size S. Evidence: bounded-readback-remaining.md section 7\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check t1691.sw (rewrite e at h, h: grow 200000 = [a])` Saw: E-RESOURCE 'nested too deeply for the elaborator'; same theorem with byComputing and no rewrite checks Expected: rewrite at h copes with a large hypothesis Note: Overmind, at 10e6df74a.",
+      "body": "From the SW-1630 review, 6 Nov 2026 (s4/m5.sw atHyp).\n\nCovered by a stage of docs/proposals/bounded-readback-remaining.md (see its §7).\n\nAudit note (22 Nov): Audit 22 Nov: still open; no bounded-readback stage (docs/proposals/bounded-readback-remaining.md §5.2) has merged; nearby read-back work did (SW-4336/4339 classified every quote caller, SW-4512 early-stop unknown scan, SW-4600/4606 skip unused unfolded copies), so re-read before starting.\n\nTriage (D3799, 2026-11-29): rewrite at h with a too-large hypothesis still ends in E-RESOURCE per the review; the cited s4/m5.sw atHyp case isn't on the ticket. Size S. Evidence: bounded-readback-remaining.md section 7\n\nRepro pass (SW-5099, 2026-11-29): reproduced. Command: `sw check t1691.sw (rewrite e at h, h: grow 200000 = [a])` Saw: E-RESOURCE 'nested too deeply for the elaborator'; same theorem with byComputing and no rewrite checks Expected: rewrite at h copes with a large hypothesis Note: Overmind, at 10e6df74a.\n\nLane (Opus, 29 Nov): cause was nesting, not size. A goal whose calls compute at once reads back folded far deeper than unfolded ((count 50000).length = a folds to a 50,000-deep list, unfolds to 50000 = a); the as-written search walked it recursively (lift::Replace) and ran out of stack, a sticky error, for at-h and goal rewrites alike. The size case of the original review (settle … 3000 at h) already checked with W-REWRITE-UNCONFIRMED. Fix: as_written::search_with skips a read-back deeper than 10,000 levels (counted without recursion), leaving it to the usual search. Example accept/rewrite-deep-folded-goal.sw + hash snapshot. Commit 179a1078e. Finding: a 200,000-deep nested List.map (grow n = (grow (n-1)).map id) crashes check with SIGILL in quote_folded, no message.",
       "created": "2026-11-06",
       "updated": "2026-11-29",
       "commits": []
