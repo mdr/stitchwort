@@ -1,5 +1,5 @@
 {
-  "next": 5083,
+  "next": 5084,
   "tickets": [
     {
       "id": 47,
@@ -9325,15 +9325,20 @@
     {
       "id": 2545,
       "title": "Native default F: machine fallback for run and build when native refuses (shape per D3449)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-2545",
       "labels": [],
       "epic": "effects-native",
-      "body": "D3448; plan step 4. Waits for D3449. 90 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no machine fallback for run/build when native refuses; D3449 recorded.\n\nStarted 29 Nov, parallel with SW-2544. D3449 scope: whole-program fallback. Expected: 35 min.",
+      "body": "D3448; plan step 4. Waits for D3449. 90 min.\n\nD3449, Matt, 9 Nov 2026 10:08: an explicit --native that cannot run natively stops with an error, never falls back (\"if you ask to run on native and you don't, [that] violates the principle of least surprise\"). Orchestrator reading, pending Matt: with no flag, run/build use the best runner available (the machine only where native is unsupported, e.g. the playground); still fix the fixable refusals (stack grown on demand, huge frames).\n\nMatt confirmed (9 Nov): plain run/build with no flag uses the best runner available.\n\n\nAudit note (22 Nov): Audit 22 Nov: still true: no machine fallback for run/build when native refuses; D3449 recorded.\n\nStarted 29 Nov, parallel with SW-2544. D3449 scope: whole-program fallback. Expected: 35 min.\n\nLane: hidden --native-if-possible on run and build (whole-program fallback, one warning, --verbose for detail); a failed native stack reservation falls back too (SW-605); --native still never falls back. Test: a_native_refusal_falls_back_to_the_machine_unless_native_was_asked_for (layout-probe hook). Untested: the stack-reservation fallback (no hook). SW-2546: make the if-possible path the default in run_target and build. Orchestrator fixup: doc comments back on their statics. Model result: Sonnet, worked, 11 min (est. 35 min).",
       "created": "2026-11-09",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "97ca6a837713f00dfab92d1cec0f929c02021c6a",
+        "abb4231664c62b29ec8a6bd435e556fb39fd0308",
+        "80ec78905af5146220b1cf8e977daa8b2318ee70",
+        "e6e51c4e412e1570badf54433dd4b76a26e99cfb"
+      ]
     },
     {
       "id": 2546,
@@ -24041,6 +24046,19 @@
       "labels": [],
       "epic": "test-infra",
       "body": "Found by the N5b broad run, 29 Nov 2026; reproduced without STITCHWORT_TEST_RUN. A regression from the lint work (SW-5069/SW-5070 era). tools/fmt must not be edited (Matt).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5083,
+      "title": "[Sonnet] Test hook STITCHWORT_TEST_NATIVE_STACK_FAILS so the native-stack-reservation fallback (SW-605 path of --native-if-possible) gets a test; and a built native executable that can't reserve its stack at start-up: say what happens (SW-2545 finding)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "effects-native",
+      "body": "",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
