@@ -408,7 +408,8 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' bodies and tests, not proofs",
         fix: Some("Name the literal arguments"),
         doc: "a call passing two or more `Nat`, `Int` or `Bool` literals positionally reads \
-              better with the parameters named: `f (atLeast := 1) (atMost := 3)`",
+              better with the parameters named: `f (atLeast := 1) (atMost := 3)`; not a \
+              call of a helper that only builds a value from its parameters (`at 3 4`)",
     },
     Lint {
         name: "range",
@@ -1531,6 +1532,49 @@ impl Elaborator {
         }
     }
 
+    /// Whether the definition `id` only builds a value from its parameters:
+    /// its body is a constructor (a record) over parameters and nested
+    /// builders, like `def at (row column: Nat): Position := { row, column }`.
+    /// Such a helper is a shorthand for writing coordinates and the like, so
+    /// naming its arguments (`at (row := 3) (column := 4)`) defeats it.
+    /// `depth` bounds the chain of builders calling builders.
+    fn is_builder(&self, id: stitchwort_core::DefId, depth: usize) -> bool {
+        use stitchwort_core::term::Term;
+        fn shape(e: &Elaborator, t: &Term, depth: usize) -> bool {
+            // Depth: a builder's body nests constructors by its record's shape, and
+            // a chain of builders is cut by `depth`, so the recursion is short.
+            match t.strip_loc() {
+                Term::Var(_) => true,
+                Term::Ctor(_, _, fields) => fields.iter().all(|f| shape(e, f, depth)),
+                t @ Term::App(..) => {
+                    let mut head = t;
+                    let mut args = Vec::new();
+                    while let Term::App(f, a, _) = head.strip_loc() {
+                        args.push(a);
+                        head = f;
+                    }
+                    match head.strip_loc() {
+                        Term::Def(d) => {
+                            depth > 0
+                                && e.is_builder(*d, depth - 1)
+                                && args.iter().all(|a| shape(e, a, depth))
+                        }
+                        _ => false,
+                    }
+                }
+                _ => false,
+            }
+        }
+        let Some(body) = self.kernel.def(id).body() else {
+            return false;
+        };
+        let mut t = body.strip_loc();
+        while let Term::Lam(_, _, b, _) = t {
+            t = b.strip_loc();
+        }
+        matches!(t, Term::Ctor(..) | Term::App(..)) && shape(self, t, depth)
+    }
+
     /// `named-arguments` for the call `expr`, whose head is the outermost
     /// application of its arguments.
     fn named_arguments(&self, expr: &Expr) -> Option<Diagnostic> {
@@ -1555,7 +1599,7 @@ impl Elaborator {
             return None;
         };
         let def = self.kernel.def(id);
-        if !rest.is_empty() || def.theorem() {
+        if !rest.is_empty() || def.theorem() || self.is_builder(id, 3) {
             return None;
         }
         let registry = self.kernel.env.registry();

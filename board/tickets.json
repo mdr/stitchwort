@@ -29810,7 +29810,7 @@
     {
       "id": 5176,
       "title": "Review L-NAMED-ARGUMENTS before any sweep: 1,063 firings, mostly test files passing coordinates (Grid.at 3 4); sample 30, judge whether names help there, and tune the rule (tests, two-parameter coordinate calls, parameters named like the literal) if not (D3808)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5176",
       "labels": [
@@ -29818,7 +29818,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3808, 29 Nov 2026.",
+      "body": "D3808, 29 Nov 2026.\n\nLane: named-arguments now skips calls of builder helpers (body is a record over the parameters, e.g. at row column). Sample 390 firings -> 24 on Day14.Tests, Day18.Tests, Common.Tests; Rogue has 0. Tests pass.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
