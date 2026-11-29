@@ -1,5 +1,5 @@
 {
-  "next": 5136,
+  "next": 5137,
   "tickets": [
     {
       "id": 47,
@@ -29025,6 +29025,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nD3803, Matt, 29 Nov 2026: yes to the simpler rule, no let-rebinding exception (\"Yes, please.\" after the count: about ten real let x = … x … rebindings, nearly all in tools/fmt, e.g. let leaf := { leaf | … }). The hint only reports; the lane applies no fixes in tools/fmt (Matt: leave the self-hosted formatter alone). Queued after SW-5131 and SW-5134 (same file, lint.rs).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5136,
+      "title": "Lint hint L-NONEMPTY-BRACKETS: NonEmptyList.singleton x where the expected type is a NonEmptyList is [x] (D2396 brackets); likewise NonEmptyList written as { head = x, tail = [y, z] } or NonEmptyList.cons chains with a known type -> [x, y, z] if simple",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt asked, 29 Nov 2026 ('Yeah, please add that suggestion'). Verified: Map.insertWith grouped key [x] NonEmptyList.append checks where grouped: Map k (NonEmptyList a). Fire only where the expected type is already known to be NonEmptyList at that point (a [x] with no expected type builds a List), so the fix must elaborate the same; test that. 35 NonEmptyList.singleton uses across aoc/, std, tools/. Queued with the other lint lanes (lint.rs): after SW-5131, SW-5134, SW-5135.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
