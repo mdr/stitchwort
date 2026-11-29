@@ -256,18 +256,18 @@ pub fn value(g: &Ev, names: &[Name], value: &Value) -> String {
 /// for a nested type's container is "(helper 1 of T.size)"; all in
 /// parentheses, like the body, so they read as one name in a call. None of
 /// these can be written in source.
-fn def_display(name: &str) -> String {
+fn def_display(name: &str, owner_of: &dyn Fn(&str) -> String) -> String {
     if let Some(owner) = name.strip_suffix(".%body") {
-        return format!("(body of {owner})");
+        return format!("(body of {})", owner_of(owner));
     }
     if let Some(owner) = name.strip_suffix(".%step") {
-        return format!("(step of {owner})");
+        return format!("(step of {})", owner_of(owner));
     }
     if let Some(owner) = name.strip_suffix(".%res") {
-        return format!("(result of {owner})");
+        return format!("(result of {})", owner_of(owner));
     }
     if let Some((owner, class)) = name.rsplit_once(".%inst") {
-        return format!("({class} instance of {owner})");
+        return format!("({class} instance of {})", owner_of(owner));
     }
     if let Some((owner, rest)) = name.rsplit_once(".%m")
         && let Some((index, what)) = rest.split_once('%')
@@ -275,7 +275,7 @@ fn def_display(name: &str) -> String {
         && index.bytes().all(|b| b.is_ascii_digit())
         && !what.contains('%')
     {
-        return format!("(helper {index} of {owner}.{what})");
+        return format!("(helper {index} of {}.{what})", owner_of(owner));
     }
     name.to_string()
 }
@@ -947,11 +947,27 @@ impl<'g> Printer<'g> {
         full
     }
 
+    /// The owner of a generated declaration (`T` of `T.%instOrd`), as
+    /// [`Printer::short_name`] writes it; as given if it names no
+    /// declaration.
+    fn owner_name(&self, names: &[Name], owner: &str) -> String {
+        if self.scope.is_none() {
+            return owner.to_string();
+        }
+        if let Some(d) = self.g.find_data(owner) {
+            return self.short_name(names, owner, Declaration::Data(d));
+        }
+        match self.g.env.defs().iter().position(|d| &*d.name == owner) {
+            Some(i) => self.short_name(names, owner, Declaration::Def(DefId(i))),
+            None => owner.to_string(),
+        }
+    }
+
     /// Definition `id`'s name, as [`Printer::short_name`] writes it.
     fn def_name(&self, names: &[Name], id: DefId) -> String {
         let name = &self.g.def(id).name;
         if name.contains('%') {
-            return def_display(name);
+            return def_display(name, &|owner| self.owner_name(names, owner));
         }
         self.short_name(names, name, Declaration::Def(id))
     }

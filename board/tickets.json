@@ -28968,7 +28968,7 @@
     {
       "id": 5132,
       "title": "Hover types print fully qualified names (Map Aoc.Year2018.Day02.Template (NonEmptyList Aoc.Year2018.Day02.BoxId) [ord := (Ord instance of Aoc.Year2018.Day02.Template)]); print each name as the shortest that means it in the file's scope, as goals do (pretty.rs short_name with a NameScope)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5132",
       "labels": [
@@ -28977,7 +28977,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 29 Nov 2026, screenshot of a hover over boxIds.dedup |> groupByMulti .templates in aoc/src/Aoc/Year2018/Day02. Expected: Map Template (NonEmptyList BoxId) [ord := (Ord instance of Template)].",
+      "body": "Matt, 29 Nov 2026, screenshot of a hover over boxIds.dedup |> groupByMulti .templates in aoc/src/Aoc/Year2018/Day02. Expected: Map Template (NonEmptyList BoxId) [ord := (Ord instance of Template)].\n\nProgress: local and expression types in hover (and inlay hints, which share local_types) are printed through the file's NameScope; the owner in '(Ord instance of T)' is shortened too. Not done: a hover on a declaration or reference's own global type, signature help and completion detail are printed at outline time without a per-file scope (see report); scoping them made Std.Effect.Effects longer than before.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
