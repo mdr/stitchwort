@@ -1555,9 +1555,9 @@ take by `rewrite`, `match` or `cases`, and `countFresh.eq2.ifFalse (b) (rest)
 (structural or `decreasing`) also gets an induction principle with **one case
 for each of its equations** above, named after it (`f.eq2.ifTrue.ifFalse` is
 case `eq2IfTrueIfFalse`): the equation's variables and hypotheses, then an
-induction hypothesis `ih` (`ih1`, `ih2`, … for several) for each recursive call
-in the branch's right side, and the motive at the arm's patterns and **the
-branch's right side**. So a case never rewrites with an equation: the motive
+induction hypothesis `ih` (`ih1`, `ih2`, … for several) for each distinct
+recursive call made on the way to the case, and the motive at the arm's
+patterns and **the branch's right side**. So a case never rewrites with an equation: the motive
 is given `f`'s result. The leading parameters that every recursive call passes
 on unchanged come first, once, and aren't the motive's:
 
@@ -1582,6 +1582,16 @@ proofs, even for a `decreasing` definition: the generated one recurses on the
 same measure with the definition's own. A statement that doesn't mention `f`
 ignores the motive's last argument.
 
+- **A call in a `match`'s scrutinee or an `if`'s condition** is made before
+  the branch is chosen, so every case below it has its `ih`, first:
+  `match count rest with | None => … | Some n => …` gives both cases `count
+  rest = None` (or `= Some n`) and then `ih: motive rest (count rest)`, the
+  call's result left as the call; `rewrite` with the premise turns it into
+  `motive rest (Some n)`. The same call again in the right side (`| Some _ =>
+  count rest`), or written twice (`f rest ++ f rest`), adds no second `ih`:
+  a case never lists one statement twice (SW-5170, as Lean's `f.induct`;
+  `examples/accept/function-induct-call-in-scrutinee.sw`). A condition or
+  scrutinee call under a binder its arguments depend on adds none.
 - **An inner call first.** `ack k (ack (Succ k) j)` gives the inner call's
   `ih` and then the outer's. A call under a binder whose arguments don't
   mention it (a thunk of `&&` or `||`) has its `ih` like any other.

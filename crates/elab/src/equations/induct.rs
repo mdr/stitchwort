@@ -19,8 +19,11 @@
 //! with no split below it and one for each branch, named after the
 //! equation (`f.eq2.ifTrue.ifFalse` is case `eq2IfTrueIfFalse`), with the
 //! equation's variables and hypotheses in its order, then one induction
-//! hypothesis per recursive call in the branch's right side (an inner call
-//! before the call it is an argument of), and the motive at the left side's
+//! hypothesis per distinct recursive call made on the way to it: those in
+//! the scrutinees and conditions of the splits it is below, in the order
+//! the splits happen, then those in its right side (an inner call before
+//! the call it is an argument of), a statement already listed not listed
+//! again (SW-5170, as Lean's `f.induct`), and the motive at the left side's
 //! arguments and the right side: the unfolding form, so no case rewrites
 //! with an equation. The **fixed prefix** (the leading parameters every
 //! recursive call passes on unchanged) is taken once and isn't the
@@ -83,9 +86,10 @@
 //! tail position on an indexed family; a lifted `match` on several
 //! expressions, or whose
 //! patterns aren't constructors, variables and number literals up to 64,
-//! or on an indexed type; a definition whose recursive calls are all in a
-//! lifted `match`'s scrutinee or an `if`'s condition, which no case takes
-//! an induction hypothesis for (SW-2877). Mutual groups get none (D2181).
+//! or on an indexed type; a definition whose only recursive calls are in a
+//! split's scrutinee or condition, under a binder their arguments depend
+//! on (such a premise adds no hypothesis, as before SW-5170, rather than
+//! refuse a principle made then). Mutual groups get none (D2181).
 
 use super::*;
 use stitchwort_core::Ev;
@@ -925,8 +929,10 @@ impl Elaborator {
         shapes: &[std::result::Result<Shape, String>],
         leaves: &[Option<Found>],
         helpers: &mut HashMap<DefId, Rc<Helper>>,
-    ) -> R<Vec<Case>> {
+    ) -> R<(Vec<Case>, Option<String>)> {
         let mut cases = Vec::new();
+        // Why a premise's recursive calls weren't stated, if one's weren't.
+        let mut unstated = None;
         for (k, row) in d.rows.iter().enumerate() {
             if !row.has_rhs || matches!(leaves[k], Some(Found::Match)) {
                 continue;
@@ -1040,19 +1046,54 @@ impl Elaborator {
                 // only if its whole branch reaches `h` at positions
                 // conversion skips (`proof_is_inert_in`, D2180), and those
                 // stay skipped whatever proof fills them (SW-4360).
+                // A recursive call in a split's scrutinee or condition
+                // (`match f rest with`, `if f rest == None`) is made before
+                // the branch is chosen, so every case below the split has
+                // its hypothesis, first, in the order the splits happen
+                // (Lean's `f.induct` too). It is in the split's premise, a
+                // binder after the row's, at the depth of the binders
+                // before it. A premise whose calls can't be stated (one
+                // under a binder it depends on) adds none, as before
+                // SW-5170, so that no principle made then is lost (D3688).
                 let mut ihs = Vec::new();
+                for (j, (_, _, ty)) in binders.iter().enumerate().skip(tk) {
+                    let mut found = Vec::new();
+                    match calls(g, d, ty, (j, 0), &[], &mut found) {
+                        Ok(()) => {}
+                        Err(Stop::Skip(why)) => {
+                            unstated.get_or_insert(why);
+                            continue;
+                        }
+                        Err(e) => return Err(e),
+                    }
+                    let by = depth - j;
+                    for ih in found {
+                        let k = ih.under.len();
+                        let under = (ih.under.into_iter().enumerate())
+                            .map(|(i, (x, icit, ty))| Ok((x, icit, ty.shift(g, by, i)?)))
+                            .collect::<R<Vec<_>>>()?;
+                        let args = (ih.args.into_iter())
+                            .map(|(a, icit)| Ok((a.shift(g, by, k)?, icit)))
+                            .collect::<R<Vec<_>>>()?;
+                        let proof = match ih.proof {
+                            Some(p) => Some(p.shift(g, by, k)?),
+                            None => None,
+                        };
+                        ihs.push(Ih { under, args, proof });
+                    }
+                }
                 calls(g, d, &cur, (depth, 0), &[], &mut ihs)?;
+                let ihs = distinct(ihs);
                 let rhs = unmark(g, d, &cur)?;
                 // Steps through a `match` compiled into the tree aren't
                 // splits of the proof: they are in the tree.
                 if steps.len() != choices.len() {
                     return skip("a branch's splits couldn't be followed");
                 }
-                // A recursive call can be in a split's scrutinee or
-                // condition too (`match f rest with`), so in a hypothesis.
-                // Its mark is no term the kernel takes (`f y… p` applies
-                // `f`'s result to `p`), and only the right side's calls
-                // need their proofs.
+                // A premise's calls are marked too (`match f rest with`).
+                // A mark is no term the kernel takes (`f y… p` applies
+                // `f`'s result to `p`); the hypotheses above have their
+                // proofs already.
                 let binders = (binders.into_iter())
                     .map(|(x, icit, ty)| Ok((x, icit, unmark(g, d, &ty)?)))
                     .collect::<R<Vec<_>>>()?;
@@ -1075,7 +1116,7 @@ impl Elaborator {
                 });
             }
         }
-        Ok(cases)
+        Ok((cases, unstated))
     }
 
     fn make_induct(
@@ -1098,23 +1139,12 @@ impl Elaborator {
                 .map(|b| b.icit)
                 .collect(),
         };
-        let cases = self.induct_cases(d, shapes, leaves, helpers)?;
+        let (cases, unstated) = self.induct_cases(d, shapes, leaves, helpers)?;
         if cases.iter().all(|c| c.ihs.is_empty()) {
-            // A call only in a split's premise, the scrutinee of a lifted
-            // `match` or an `if`'s condition, is a real recursive call that
-            // stage 2a gives no hypothesis (SW-2877).
-            let g = &self.ev();
-            let split_calls = cases
-                .iter()
-                .any(|c| c.binders[c.tk..].iter().any(|(_, _, ty)| calls_f(g, d, ty)));
-            if split_calls {
-                return skip(
-                    "its recursive calls are only in a `match`'s scrutinee or an `if`'s \
-                     condition, which `f.induct` gives no induction hypothesis yet",
-                );
-            }
-            // Not recursive after all (a call only in a proof): nothing.
-            return skip("");
+            // Its only calls are in premises whose calls couldn't be
+            // stated, or (a call only in a proof) it isn't recursive after
+            // all, which needs no reason.
+            return skip(unstated.unwrap_or_default());
         }
         let g = &self.ev();
         let n = d.binders.len();
@@ -2830,6 +2860,30 @@ fn reindex(
         })
     })?
     .ok_or_else(|| Stop::Skip("a parameter's type couldn't be read".into()))
+}
+
+/// `ihs` without a hypothesis whose statement (its binders and the call's
+/// arguments) is an earlier one's, apart from names and source locations:
+/// the same call reached twice in one case, as a scrutinee and again in
+/// the right side, or written twice (`f rest ++ f rest`), states one fact,
+/// as Lean's `deduplicateIHs` has it. The first is kept, with its decrease
+/// proof; either proof proves the same statement.
+fn distinct(ihs: Vec<Ih>) -> Vec<Ih> {
+    use stitchwort_core::value::same_term;
+    let same = |a: &Ih, b: &Ih| {
+        a.under.len() == b.under.len()
+            && a.args.len() == b.args.len()
+            && (a.under.iter().zip(&b.under))
+                .all(|((_, i, x), (_, j, y))| i == j && same_term(x, y))
+            && (a.args.iter().zip(&b.args)).all(|((x, i), (y, j))| i == j && same_term(x, y))
+    };
+    let mut out: Vec<Ih> = Vec::new();
+    for ih in ihs {
+        if !out.iter().any(|o| same(o, &ih)) {
+            out.push(ih);
+        }
+    }
+    out
 }
 
 /// Whether `a` and `b` are the same variable.
