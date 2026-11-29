@@ -79,6 +79,10 @@ fn kind_of(metadata: &fs::Metadata) -> Kind {
 /// as they were read: a runner's `Text::from` takes an ASCII file's `String`
 /// as its buffer with no copy.
 pub fn read(path: &Path) -> Result<String, Failure> {
+    // Checked before the file is read, so a huge one is never held in memory.
+    if fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() > crate::text::MAX_LEN as u64) {
+        return Err(Failure::Other(crate::text::TOO_LONG.to_string()));
+    }
     let bytes = fs::read(path).map_err(|e| match failure(&e) {
         // Opening a folder succeeds on some hosts and reading it fails.
         Failure::Other(_) if path.is_dir() => Failure::NotAFile,
@@ -214,6 +218,19 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn read_refuses_a_file_too_long_for_a_text_without_reading_it() {
+        let dir = scratch("too-long");
+        let file = dir.join("big");
+        // A sparse file one byte over: the refusal comes from its size, so
+        // nothing is read.
+        let f = fs::File::create(&file).unwrap();
+        f.set_len(u64::from(u32::MAX) + 1).unwrap();
+        drop(f);
+        assert!(matches!(read(&file), Err(Failure::Other(_))));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

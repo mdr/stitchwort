@@ -4,7 +4,7 @@
 //! they read input and report errors exactly alike.
 
 use std::fmt;
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 
 use stitchwort_core::ResourceError;
 use stitchwort_syntax::{Diagnostic, Span};
@@ -239,7 +239,19 @@ pub fn print_error(output: &mut impl Write, text: &str) -> Result<(), RunError> 
 /// far, a last line without a line ending included.
 pub fn read_all(input: &mut impl BufRead, lines: &mut usize) -> Result<String, RunError> {
     let mut bytes = Vec::new();
-    input.read_to_end(&mut bytes).map_err(RunError::Read)?;
+    // One byte past what a text can hold, so that a longer input is refused
+    // without being read whole.
+    input
+        .by_ref()
+        .take(crate::text::MAX_LEN as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(RunError::Read)?;
+    if bytes.len() > crate::text::MAX_LEN {
+        return Err(RunError::Read(io::Error::new(
+            io::ErrorKind::InvalidData,
+            crate::text::TOO_LONG,
+        )));
+    }
     match String::from_utf8(bytes) {
         Ok(text) => {
             *lines += text.lines().count();

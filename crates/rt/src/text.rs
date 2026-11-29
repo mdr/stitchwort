@@ -91,6 +91,15 @@ pub const COPY_AT_MOST: usize = 32;
 /// See [`COPY_AT_MOST`].
 pub const COPY_FROM: usize = 1024;
 
+/// The most characters a text can hold (its length is a `u32`). Every
+/// operation that builds a text checks its result against this before
+/// allocating, and ends the run with a resource error (or, for input, an
+/// ordinary failure); [`Text::whole`]'s panic is for a check that was missed.
+pub const MAX_LEN: usize = u32::MAX as usize;
+
+/// What a refusal for a text over [`MAX_LEN`] says.
+pub const TOO_LONG: &str = "more than 2^32 - 1 bytes, more than a text can hold";
+
 /// A text: its buffer, and where its characters are in it.
 ///
 /// `repr(C)`, so that the buffer's `Rc` is a `Value::Text`'s word at byte 8,
@@ -122,6 +131,17 @@ impl Text {
         };
         Text {
             units: Rc::new(units),
+            start: 0,
+            len,
+        }
+    }
+
+    /// A text that only claims `len` characters, for testing the length
+    /// checks without allocating them. Its characters must never be read.
+    #[cfg(test)]
+    pub fn claiming_len(len: u32) -> Text {
+        Text {
+            units: EMPTY.with(Rc::clone),
             start: 0,
             len,
         }
