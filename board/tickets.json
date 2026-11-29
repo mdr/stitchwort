@@ -29725,9 +29725,9 @@
     {
       "id": 5171,
       "title": "f.induct for a lifted match on several expressions (match f rest, x with …): split it in the generated proof so each case gets its premises, which transmissionBits (2021 Day16), sumMagnitudes (Day18) and walk need; the earlier-alternative premise becomes ∀ … => e1 = p1 → e2 ≠ p2; design note first (SW-2877 option b)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5171",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -29807,9 +29807,9 @@
     {
       "id": 5176,
       "title": "Review L-NAMED-ARGUMENTS before any sweep: 1,063 firings, mostly test files passing coordinates (Grid.at 3 4); sample 30, judge whether names help there, and tune the rule (tests, two-parameter coordinate calls, parameters named like the literal) if not (D3808)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5176",
       "labels": [
         "kind:improvement",
         "impact:medium"
