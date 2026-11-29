@@ -29089,9 +29089,9 @@
     {
       "id": 5139,
       "title": "Quick-tier reds at 14de440fc (Overmind): (1) named_arguments::named_calls_keep_every_hash: dot-call-receiver-applied.sw under named arguments gives E-MUTUAL-SIGNATURE 'Stream.countEmpty's type mentions Stream.count, which is defined together with it' (example and test unchanged; candidates SW-5125 344de8326, SW-5120 3377003fc, SW-4896); (2) stitchwort-native n1::big_number_operations_cost_their_words_natively: at limit 50 native gives '70 441' Ok, machine 'out of steps' (likely SW-1897 20f1c03d5: text charged by size when Limits::number_words is on, machine only)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5139",
       "labels": [
         "kind:bug",
         "state:confirmed",
