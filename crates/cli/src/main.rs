@@ -612,6 +612,14 @@ enum Command {
         #[arg(long, requires = "fix")]
         json: bool,
     },
+    /// Print the version, where the standard library is read from, and a
+    /// fingerprint of its files: which copy a run uses isn't otherwise
+    /// visible
+    Version {
+        /// Print the result as JSON (version 1)
+        #[arg(long)]
+        json: bool,
+    },
     /// Print an embedded standard library file (`List/Toolkit.sw`;
     /// `core/Int.sw` is a file of the core), as the index's `std` markers name them
     StdSource { path: String },
@@ -1596,6 +1604,7 @@ fn run(cli: Cli) -> ExitCode {
                 jobs_asked(jobs),
             )
         }
+        Command::Version { json } => version(json, std_dir_given),
         Command::StdSource { path } => match stitchwort_cli::nav::std_source(&path, STACK) {
             Some(text) => {
                 print!("{text}");
@@ -2065,6 +2074,89 @@ fn run(cli: Cli) -> ExitCode {
             native_spike(rounds, memory.as_deref())
         }
     }
+}
+
+/// `stitchwort version`: the version line, where the standard library was
+/// found, and a fingerprint of its `.sw` files, so a copy of the binary in
+/// another checkout can't quietly read a different library.
+#[inline(never)]
+fn version(json: bool, std_dir_given: bool) -> ExitCode {
+    let text = stitchwort_elab::std_text();
+    let Some(dir) = text.dir.as_deref() else {
+        eprintln!("error: this build reads the standard library from a bundle, not a directory");
+        return ExitCode::FAILURE;
+    };
+    let how = if std_dir_given {
+        "--std-dir"
+    } else {
+        stitchwort_elab::std_origin().map_or("checkout", stitchwort_elab::StdOrigin::how)
+    };
+    let fingerprint = match std_fingerprint(dir) {
+        Ok(fingerprint) => fingerprint,
+        Err(e) => {
+            eprintln!(
+                "error: can't fingerprint the standard library at {}: {e}",
+                dir.display()
+            );
+            return ExitCode::FAILURE;
+        }
+    };
+    if json {
+        println!(
+            "{}",
+            serde_json::json!({
+                "version": 1,
+                "stitchwort": env!("CARGO_PKG_VERSION"),
+                "std": {
+                    "path": dir.display().to_string(),
+                    "found_by": how,
+                    "fingerprint": fingerprint,
+                },
+            })
+        );
+    } else {
+        println!("stitchwort {}", env!("CARGO_PKG_VERSION"));
+        println!("std: {} ({how})", dir.display());
+        println!("std fingerprint: {fingerprint}");
+    }
+    ExitCode::SUCCESS
+}
+
+/// The fingerprint `version` prints: BLAKE3 over every `.sw` file under
+/// `dir`, sorted by path, with each file's path under `dir` (with `/`
+/// separators) and contents, cut to the first 16 hex digits.
+fn std_fingerprint(dir: &Path) -> std::io::Result<String> {
+    fn collect(dir: &Path, root: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+        for entry in std::fs::read_dir(dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                collect(&path, root, out)?;
+            } else if path.extension().is_some_and(|e| e == "sw") {
+                out.push(
+                    path.strip_prefix(root)
+                        .expect("under the root")
+                        .to_path_buf(),
+                );
+            }
+        }
+        Ok(())
+    }
+    let mut paths = Vec::new();
+    collect(dir, dir, &mut paths)?;
+    paths.sort();
+    let mut hasher = blake3::Hasher::new();
+    for path in paths {
+        let mut shown = String::new();
+        for part in path.components() {
+            if !shown.is_empty() {
+                shown.push('/');
+            }
+            shown.push_str(&part.as_os_str().to_string_lossy());
+        }
+        hasher.update(shown.as_bytes());
+        hasher.update(&std::fs::read(dir.join(&path))?);
+    }
+    Ok(hasher.finalize().to_hex()[..16].to_string())
 }
 
 #[cfg(feature = "native")]

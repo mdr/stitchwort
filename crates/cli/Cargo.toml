@@ -25,6 +25,8 @@ stitchwort-standalone.workspace = true
 stitchwort-fmt.workspace = true
 clap.workspace = true
 rustyline.workspace = true
+# The fingerprint `stitchwort version` prints for the standard library.
+blake3.workspace = true
 stitchwort-alloc.workspace = true
 # The language server (`stitchwort lsp`, docs/proposals/language-server.md).
 stitchwort-lsp.workspace = true
