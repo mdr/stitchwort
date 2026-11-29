@@ -61,7 +61,26 @@ const tree = execFileSync("cargo", ["tree", "--locked", "-e", "features,no-dev",
 }).toString();
 const leaked = [...new Set(tree.split("\n").filter((l) => devOnly.test(l)))];
 
+// The wasm bundle never has native code: `stitchwort-web` must not reach
+// Cranelift (it depends on driver, lsp, rt and js, never on cli or native).
+const webTree = execFileSync("cargo", ["tree", "--locked", "-e", "no-dev", "--prefix", "none", "-p", "stitchwort-web"], {
+  cwd: root,
+  maxBuffer: 1 << 28,
+  stdio: ["ignore", "pipe", "ignore"],
+}).toString();
+const cranelift = [...new Set(webTree.split("\n").filter((l) => /^cranelift-/.test(l)))];
+// The shipped binary has native code (the CLI's default feature).
+const hasNative = /^stitchwort-native /m.test(tree);
+
 let bad = leaked.length;
+if (cranelift.length) {
+  bad++;
+  console.error(`stitchwort-web depends on Cranelift:\n  ${cranelift.join("\n  ")}`);
+}
+if (!hasNative) {
+  bad++;
+  console.error(`the shipped binary (${shipped.join(" ")}) lacks native code: stitchwort-cli's default features should include native`);
+}
 if (leaked.length) {
   console.error(`the shipped binary (${shipped.join(" ")}) has dev-only features:\n  ${leaked.join("\n  ")}`);
 }
