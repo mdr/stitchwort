@@ -854,3 +854,76 @@ fn copy_tree(from: &Path, to: &Path) {
         }
     }
 }
+
+/// A project whose `Lib` has a lint hint (`L-MEMBERSHIP-LIST`) and whose
+/// `Day` uses `Lib` and has none (SW-5151).
+fn lint_project(test: &str) -> PathBuf {
+    let lib = format!("{LIB}\ndef has (xs: List Nat): Bool := xs.contains 1\n");
+    let mut all = files(DAY, OTHER);
+    all.retain(|(path, _)| *path != "src/lib.sw");
+    all.push(("src/lib.sw", &lib));
+    project(test, &all)
+}
+
+/// `stitchwort lint args` in `dir`, without the caches.
+fn lint(dir: &Path, args: &[&str]) -> Output {
+    let mut all = vec!["lint"];
+    all.extend_from_slice(args);
+    all.push("--no-cache");
+    with_caches(dir, &all)
+}
+
+#[test]
+fn lint_an_unknown_namespace_is_an_error_with_no_hint_count() {
+    let dir = lint_project("lint_unknown");
+    let output = lint(&dir, &["Dya"]);
+    assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+    let message = err(&output);
+    assert!(message.contains("[E-NAMESPACE-UNKNOWN]"), "{message}");
+    assert!(message.contains("did you mean `Day`?"), "{message}");
+    assert!(!message.contains("0 hints"), "{message}");
+}
+
+#[test]
+fn an_unknown_namespace_names_the_ones_it_ends_like() {
+    let mut all = files(DAY, LIB);
+    all.push((
+        "src/deep/inner.sw",
+        "namespace Deep.Inner\n\ndef one: Nat := 1\n",
+    ));
+    let dir = project("unknown_suffix", &all);
+    let message = fails(&dir, &["check", "Inner"], "E-NAMESPACE-UNKNOWN");
+    assert!(message.contains("`Deep.Inner`"), "{message}");
+}
+
+#[test]
+fn lint_a_project_file_names_its_namespace_and_counts_no_hints() {
+    let dir = lint_project("lint_file");
+    let output = lint(&dir, &["src/day.sw"]);
+    assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+    let message = err(&output);
+    assert!(message.contains("[E-FILE-MODE]"), "{message}");
+    assert!(message.contains("`stitchwort check Day`"), "{message}");
+    assert!(!message.contains("0 hints"), "{message}");
+}
+
+#[test]
+fn lint_leaves_out_the_hints_of_what_the_namespace_uses() {
+    let dir = lint_project("lint_deps");
+    let output = lint(&dir, &["Day"]);
+    assert!(output.status.success(), "{}", err(&output));
+    let message = err(&output);
+    assert!(!message.contains("L-MEMBERSHIP-LIST"), "{message}");
+    assert!(
+        message.contains("lints: 0 errors, 0 warnings, 0 hints; 1 more lint in what they use"),
+        "{message}"
+    );
+    let output = lint(&dir, &["Lib"]);
+    let message = err(&output);
+    assert!(message.contains("L-MEMBERSHIP-LIST"), "{message}");
+    assert!(
+        message.contains("lints: 0 errors, 0 warnings, 1 hint"),
+        "{message}"
+    );
+    assert!(!message.contains("more lint"), "{message}");
+}
