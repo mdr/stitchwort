@@ -371,6 +371,9 @@ enum DevCommand {
     /// build-specific entries are left out and counted. Exit status 0 if the
     /// two hold the same entries, 1 if not
     CacheCompare { a: PathBuf, b: PathBuf },
+    /// Recurse with no depth guard until the stack runs out, to test what
+    /// the CLI says when a pass overflows it (SW-5126). Doesn't return
+    OverflowStack,
     /// Check the whole standard library as this binary's `check` and
     /// `search` do and write its check cache to OUT, to install as
     /// `share/stitchwort/std.cache` beside the binary (the flake does): the
@@ -1196,7 +1199,10 @@ impl Command {
     /// Whether running it reads the standard library. `fmt` doesn't; `lsp`
     /// reads it after `initialize`, so that it can say why to the editor.
     fn needs_std(&self) -> bool {
-        !matches!(self, Command::Fmt { .. } | Command::Lsp)
+        !matches!(
+            self,
+            Command::Fmt { .. } | Command::Lsp | Command::Dev(DevCommand::OverflowStack)
+        )
     }
 }
 
@@ -1475,6 +1481,23 @@ fn main() -> ExitCode {
         eprintln!("error: can't reserve a stack of {stack} bytes to run on: {e}");
         ExitCode::from(2)
     })
+}
+
+/// `dev overflow-stack`: recurses until the stack runs out, as a pass with
+/// no depth guard would on a deep enough input.
+#[inline(never)]
+fn overflow_stack() -> ExitCode {
+    #[inline(never)]
+    fn down(n: u64) -> u64 {
+        let pad = std::hint::black_box([n; 64]);
+        if std::hint::black_box(n) == u64::MAX {
+            0
+        } else {
+            1 + down(n + 1) + pad[0] - n
+        }
+    }
+    std::hint::black_box(down(0));
+    ExitCode::SUCCESS
 }
 
 /// Runs `cli`'s command, each by a function of its own. Those that would be
@@ -2017,6 +2040,7 @@ fn run(cli: Cli) -> ExitCode {
             keys_command(project.as_deref(), &cache)
         }
         Command::Dev(DevCommand::CacheCompare { a, b }) => cache_compare_command(&a, &b),
+        Command::Dev(DevCommand::OverflowStack) => overflow_stack(),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())

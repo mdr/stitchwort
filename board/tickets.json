@@ -28854,7 +28854,7 @@
     {
       "id": 5126,
       "title": "A stack overflow in the CLI prints nothing (exit 132 SIGILL): the stack crates/host/src/stack.rs maps isn't known to Rust's overflow handler; install an alternate signal stack and SIGSEGV/SIGBUS handler in run_on that says 'ran out of stack' for its guard area",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5126",
       "labels": [
@@ -28862,7 +28862,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "SW-5120 finding 2 (29 Nov 2026): test binaries print 'thread … has overflowed its stack' and SIGABRT; the CLI gives no output, which looks like a pass in filtered output. Cheap first step: check names SIGILL/SIGSEGV when reporting a dead child.",
+      "body": "SW-5120 finding 2 (29 Nov 2026): test binaries print 'thread … has overflowed its stack' and SIGABRT; the CLI gives no output, which looks like a pass in filtered output. Cheap first step: check names SIGILL/SIGSEGV when reporting a dead child.\n\nLane (Opus, 29 Nov): reproduced with a new hidden `stitchwort dev overflow-stack` (exit 132, no output). Cause: the run_on thread had no alternate signal stack, so XNU could not push the SIGBUS frame on the overflowed stack and killed with SIGILL; with an alternate stack alone it was a silent SIGBUS (138), since Rust's handler does not know a foreign guard. Fix (4efaa9dd7): run_on maps a signal stack below the guard, sets it per thread, registers the guard in a lock-free table; a SIGSEGV/SIGBUS handler prints \"error: Stitchwort ran out of stack ...\" and _exits 4 for a registered guard, else restores the previous (Rust's) handler; std threads (check workers) still get Rust's message (checked by hand). Test: cli tools stack_overflow::running_out_of_stack_says_so (fails before, passes after); host stack:: tests pass. Docs: syntax.md exit-status bullet. Linux path compiled-for only by reading, not run.\n",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
