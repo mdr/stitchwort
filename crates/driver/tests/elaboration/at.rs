@@ -215,3 +215,53 @@ def useTwice: Nat := twice 2
         hover.markdown
     );
 }
+
+/// A hover writes a type's names as the file's scope does (SW-5132):
+/// `Template`, not `Demo.Template`, including the owner of a derived
+/// instance (`Ord instance of Template`); a name the file can't shorten stays qualified.
+#[test]
+fn hover_writes_names_as_the_file_s_scope_does() {
+    let source = "namespace Demo
+
+import Std (Map)
+
+type Template = { size: Nat }
+
+def keep (t: Template): List Template :=
+  let again := [t]
+  again
+
+def table (t: Template): Map Template Nat :=
+  let m: Map Template Nat := Map.empty
+  m
+
+def unimported (size: Std.Terminal.Size): Nat :=
+  let other := [size]
+  other.length
+";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(source, "again\n", 0);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
+    assert!(
+        hover.markdown.contains("List Template"),
+        "{}",
+        hover.markdown
+    );
+    assert!(!hover.markdown.contains("Demo."), "{}", hover.markdown);
+    let (line, col) = at_text(source, "  m\n", 2);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
+    assert!(
+        hover.markdown.contains("Map Template Nat"),
+        "{}",
+        hover.markdown
+    );
+    assert!(!hover.markdown.contains("Demo."), "{}", hover.markdown);
+    let (line, col) = at_text(source, "[size]", 1);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
+    assert!(
+        hover.markdown.contains("Std.Terminal.Size"),
+        "{}",
+        hover.markdown
+    );
+}

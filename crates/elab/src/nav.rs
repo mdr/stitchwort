@@ -826,8 +826,9 @@ impl Elaborator {
         let Some(nav) = &self.present.nav else {
             return;
         };
-        let mut nav = nav.borrow_mut();
-        let pending = std::mem::take(&mut nav.pending);
+        // Not borrowed while printing: writing names as the scope does
+        // looks them up, which reads the navigation's state.
+        let pending = std::mem::take(&mut nav.borrow_mut().pending);
         for (span, ty, names, expr) in pending {
             // Also called between a declaration's operations, where nothing
             // would limit the printer's evaluation or its depth (SW-1430):
@@ -837,9 +838,10 @@ impl Elaborator {
             // check doesn't depend on whether navigation is on.
             let budget = &self.kernel.machine.budget;
             let saved = budget.start_attempt(self.options.limits);
-            let text = pretty::value_for_message(&self.ev(), &names, &ty);
+            let text = pretty::value_for_message_in(&self.ev(), self, &names, &ty);
             let unfolded = value_not_unfolded(&self.ev(), &names, &ty);
             budget.restore(saved);
+            let mut nav = nav.borrow_mut();
             if expr {
                 nav.expr_types.insert(span, text);
                 if let Some(unfolded) = unfolded {
