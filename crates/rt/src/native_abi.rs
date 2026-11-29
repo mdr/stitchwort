@@ -499,8 +499,9 @@ pub struct Context {
     /// count on from frame to frame.
     pub frames: u64,
     pub frame_limit: u64,
-    /// 1 if [`Limits::number_words`] is on: a big number's operations are
-    /// then charged by size ([`charge_prim`]), as the machine's are.
+    /// 1 if [`Limits::number_words`] is on: a big number's operations and
+    /// building a text are then charged by size ([`charge_prim`]), as the
+    /// machine's are.
     pub number_words: u64,
     /// [`OK`], or why the run stopped. Once set, every native frame drops
     /// its registers and returns.
@@ -1946,7 +1947,8 @@ pub unsafe extern "C" fn sw_prim(
 
 /// Charges the steps of a native whose result's size depends on an argument
 /// (`Text.repeat`, `Array.replicate`: [`crate::prims::text_repeat_cost`],
-/// [`crate::prims::replicate_cost`]), and of an operation on big numbers when
+/// [`crate::prims::replicate_cost`]), of building a text
+/// ([`crate::prims::text_build_cost`]), and of an operation on big numbers when
 /// the context counts their words ([`crate::prims::number_cost`]), as the
 /// machine does, before the result is built, so a huge count runs out of
 /// steps rather than asking for the memory. False if that is over the limit: the context then has
@@ -1959,10 +1961,8 @@ fn charge_prim(context: &mut Context, shapes: &Shapes, op: PrimOp, args: &[&Valu
     let cost = match op {
         PrimOp::Array(ArrayNative::Replicate) => crate::prims::replicate_cost(args[0]),
         PrimOp::Text(TextNative::TextRepeat) => crate::prims::text_repeat_cost(args[0], args[1]),
-        PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat)
-            if crate::prims::text_build_cost(shapes, op, args, false) > 0 =>
-        {
-            u64::MAX
+        PrimOp::Text(TextNative::TextAppend | TextNative::TextJoin | TextNative::TextConcat) => {
+            crate::prims::text_build_cost(shapes, op, args, context.number_words != 0)
         }
         _ if context.number_words != 0 => crate::prims::number_cost(op, args),
         _ => return true,
@@ -1987,7 +1987,12 @@ pub fn charges_steps(op: PrimOp) -> bool {
     matches!(
         op,
         PrimOp::Array(ArrayNative::Replicate)
-            | PrimOp::Text(TextNative::TextRepeat)
+            | PrimOp::Text(
+                TextNative::TextRepeat
+                    | TextNative::TextAppend
+                    | TextNative::TextJoin
+                    | TextNative::TextConcat
+            )
             | PrimOp::Nat(_)
             | PrimOp::Int(_)
             | PrimOp::NegSucc

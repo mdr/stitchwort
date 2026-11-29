@@ -4333,9 +4333,11 @@ fn receiver_within<'a>(bound: &Bound<'a>, e: &'a Expr, room: usize) -> Option<Re
     loop {
         head = match head {
             Expr::Bracketed(inner, _) => inner,
-            // A named argument may be an implicit one, which takes no
-            // explicit parameter.
-            Expr::App(_, arg) if matches!(**arg, Expr::NamedArg(..)) => return None,
+            // `[x := e]` fills an implicit parameter, so it passes no
+            // explicit one. `(x := e)` passes an explicit one, though not
+            // always the next: when some are left out, what is left is a
+            // function type, which has no head, whichever were passed.
+            Expr::App(f, arg) if matches!(**arg, Expr::NamedArg(.., ast::Bracket::Square)) => f,
             Expr::App(f, _) => {
                 explicit += 1;
                 f
