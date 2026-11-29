@@ -147,6 +147,24 @@ ticket that did it), `resolution:duplicate` (with the ticket it repeats),
 or `resolution:obsolete` (with the decision or change that made it moot).
 `board archive` then moves it out like any done ticket.
 
+Rules from the first grooming pass (D3800):
+
+- A cited file or example counts towards `confirmed` only once someone has
+  run it and seen the behaviour; until then the bug is `needs-repro`.
+- A ticket with several items is labelled by its worst item.
+- A "check whether X" ticket takes the kind of what it would find (a
+  suspected bug is `kind:bug`, `state:needs-repro`).
+- "Is this intended?" is `state:needs-decision`.
+- A crash or panic is at least `sev:major`, even on invalid input.
+- A part-done ticket stays live, retitled to what is left.
+
+A grooming lane writes one JSON row per ticket (`id`, `verdict` = `live` or
+a resolution, the axes, `size` S/M/L, `of`, `evidence`, `reason`), and the
+orchestrator applies them in one write with `board/apply-triage.js ROWS.jsonl`
+(`--dry-run` first): it replaces a live ticket's triage labels and adds a
+triage note, or closes the ticket as above. Only backlog and next tickets
+are touched.
+
 ## Epics
 
 An epic is a big track of work: where it has got to, what is running, what comes
