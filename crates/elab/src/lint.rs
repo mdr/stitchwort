@@ -943,22 +943,28 @@ pub struct InsertNew {
 }
 
 /// Whether `a` and `b` are the same expression, of the small forms a key is
-/// written in.
+/// written in. A work list of the pairs still to compare, since a call's
+/// arguments are read in a loop, so a call can have more than the stack can
+/// follow (SW-1874).
 fn same_expr(a: &Expr, b: &Expr) -> bool {
-    match (a, b) {
-        (Expr::Var(x), Expr::Var(y)) => x.text == y.text,
-        (Expr::Num(x, _), Expr::Num(y, _)) => x == y,
-        (Expr::Bracketed(x, _), y) | (y, Expr::Bracketed(x, _)) => same_expr(x, y),
-        (Expr::App(f, x), Expr::App(g, y)) | (Expr::Tuple(f, x, _), Expr::Tuple(g, y, _)) => {
-            same_expr(f, g) && same_expr(x, y)
+    let mut work = vec![(a, b)];
+    while let Some((a, b)) = work.pop() {
+        match (a, b) {
+            (Expr::Var(x), Expr::Var(y)) if x.text == y.text => {}
+            (Expr::Num(x, _), Expr::Num(y, _)) if x == y => {}
+            (Expr::Bracketed(x, _), y) | (y, Expr::Bracketed(x, _)) => work.push((x, y)),
+            (Expr::App(f, x), Expr::App(g, y)) | (Expr::Tuple(f, x, _), Expr::Tuple(g, y, _)) => {
+                work.extend([(&**x, &**y), (&**f, &**g)]);
+            }
+            (Expr::Binary(o, x, y), Expr::Binary(p, z, w))
+                if std::mem::discriminant(o) == std::mem::discriminant(p) =>
+            {
+                work.extend([(&**y, &**w), (&**x, &**z)]);
+            }
+            _ => return false,
         }
-        (Expr::Binary(o, x, y), Expr::Binary(p, z, w)) => {
-            std::mem::discriminant(o) == std::mem::discriminant(p)
-                && same_expr(x, z)
-                && same_expr(y, w)
-        }
-        _ => false,
     }
+    true
 }
 
 /// The arguments of the call `expr`, and its head.
@@ -1129,6 +1135,8 @@ fn take_apart(
 
 /// The leaves of the conjunction `expr`: `a ∧ b ∧ c` has three.
 fn conjuncts(expr: &Expr) -> usize {
+    // Depth: a `∧` chain groups to the right, one parser level a link, so
+    // the parser's nesting limit bounds it.
     match expr {
         Expr::Binary(stitchwort_syntax::ast::BinOp::And, a, b) => conjuncts(a) + conjuncts(b),
         Expr::Bracketed(e, _) => conjuncts(e),
@@ -1458,4 +1466,32 @@ fn is_empty_diagnostic(span: Span) -> Diagnostic {
          constructor only; the quick fix \"Write `.isEmpty`\" does it, and the result is worth \
          checking",
     )
+}
+
+#[cfg(test)]
+mod deep_tests {
+    use super::*;
+    use stitchwort_syntax::{SourceMap, parse_expression_within};
+
+    const SMALL_STACK: usize = 256 * 1024;
+
+    /// An application the parser reads in a loop: 100,000 arguments must not
+    /// take a stack frame each (SW-1874).
+    #[test]
+    fn a_100000_argument_call_is_compared_without_recursing() {
+        std::thread::Builder::new()
+            .stack_size(SMALL_STACK)
+            .spawn(|| {
+                let text = format!("f {}", vec!["x"; 100_000].join(" "));
+                let mut sources = SourceMap::new();
+                let file = sources.add("deep.sw", &text);
+                let expr = parse_expression_within(file, &text, SMALL_STACK / 2).expect("parses");
+                assert!(matches!(expr, Expr::App(..)));
+                assert!(same_expr(&expr, &expr));
+                std::mem::forget(expr);
+            })
+            .expect("a thread")
+            .join()
+            .expect("no crash or panic");
+    }
 }

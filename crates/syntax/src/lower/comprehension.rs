@@ -68,7 +68,7 @@ impl<'f> Lower<'f> {
         if !matches!(qualifiers.first(), Some(Qualifier::Generator { .. })) {
             return Err(Unsupported::Missing(kind, "a generator"));
         }
-        Ok(nest(qualifiers, result, spread, whole))
+        self.nest(node, qualifiers, result, spread, whole)
     }
 
     /// `p in xs` or `some p in xs`.
@@ -99,96 +99,114 @@ impl<'f> Lower<'f> {
     }
 }
 
-/// The calls for `qualifiers` (the first a generator) around `result`, a
-/// list joined in for each combination when `spread` (`=> ..result`).
-fn nest(mut qualifiers: Vec<Qualifier>, result: Expr, spread: bool, whole: Span) -> Expr {
-    let next = qualifiers[1..]
-        .iter()
-        .position(|q| matches!(q, Qualifier::Generator { .. }))
-        .map_or(qualifiers.len(), |i| i + 1);
-    let inner = qualifiers.split_off(next);
-    let mut own = qualifiers.into_iter();
-    let Some(Qualifier::Generator {
-        pattern,
-        source,
-        some,
-    }) = own.next()
-    else {
-        unreachable!("a comprehension's qualifiers start with a generator")
-    };
-    let mut mids: Vec<Qualifier> = own.collect();
-    let guarded = mids.iter().any(|q| matches!(q, Qualifier::Guard(_)));
-    // The last generator of a spread joins its results in, as an earlier
-    // one does, so it is lowered as one.
-    let last = inner.is_empty() && !spread;
-    // What a combination a guard or `some` drops gives instead.
-    let at = rest_at(some.unwrap_or(whole));
-    let failure = if last {
-        library_var("Std.Option.None", at)
-    } else {
-        Expr::List(Vec::new(), at)
-    };
-    let (function, success) = match (last, some.is_some() || guarded) {
-        (true, false) => ("Std.List.map", result),
-        (true, true) => ("Std.List.filterMap", clause_some(result, whole)),
-        (false, _) if inner.is_empty() => ("Std.List.flatMap", result),
-        (false, _) => ("Std.List.flatMap", nest(inner, result, spread, whole)),
-    };
-    let function_arg = match some {
-        None => bound(pattern, within(mids, success, &failure, whole), whole),
-        Some(keyword) => {
-            // `match some | p if c => …`: a guard straight after the
-            // generator is the alternative's, as a hand-written one is.
-            let guard = match mids.first() {
-                Some(Qualifier::Guard(_)) => match mids.remove(0) {
-                    Qualifier::Guard(guard) => Some(guard),
-                    _ => unreachable!("matched as a guard"),
-                },
-                _ => None,
-            };
-            let body = within(mids, success, &failure, whole);
-            let kind = if last {
-                MatchKind::ClauseSome
-            } else {
-                MatchKind::Clause
-            };
-            let arg = Name {
-                text: "%arg0".to_string(),
-                span: keyword,
-            };
-            let alts = vec![
-                Alt {
-                    span: whole,
-                    patterns: vec![pattern],
-                    guard,
-                    body: Some(body),
-                },
-                Alt {
-                    span: Span::point(whole.file, whole.end),
-                    patterns: vec![Pattern::Wildcard(keyword)],
-                    guard: None,
-                    body: Some(failure),
-                },
-            ];
-            let matched = Expr::Match {
-                scrutinees: vec![Scrutinee {
-                    name: None,
-                    expr: Expr::Var(arg.clone()),
-                }],
-                alts,
-                span: whole,
-                kind,
-            };
-            Expr::Lam(vec![arg], Box::new(matched), whole)
+impl<'f> Lower<'f> {
+    /// The calls for `qualifiers` (the first a generator) around `result`, a
+    /// list joined in for each combination when `spread` (`=> ..result`).
+    /// A comprehension's generators are read in a loop, so their number is not
+    /// bounded by the parser's nesting limit; each is one level of the result,
+    /// so the stack bounds it here too.
+    fn nest(
+        &self,
+        node: Node<'f>,
+        mut qualifiers: Vec<Qualifier>,
+        result: Expr,
+        spread: bool,
+        whole: Span,
+    ) -> Lowering<Expr> {
+        if self.stack.exceeded() {
+            return Err(self.too_deep(node));
         }
-    };
-    Expr::App(
-        Box::new(Expr::App(
-            Box::new(library_var(function, whole)),
-            Box::new(source),
-        )),
-        Box::new(function_arg),
-    )
+        let next = qualifiers[1..]
+            .iter()
+            .position(|q| matches!(q, Qualifier::Generator { .. }))
+            .map_or(qualifiers.len(), |i| i + 1);
+        let inner = qualifiers.split_off(next);
+        let mut own = qualifiers.into_iter();
+        let Some(Qualifier::Generator {
+            pattern,
+            source,
+            some,
+        }) = own.next()
+        else {
+            unreachable!("a comprehension's qualifiers start with a generator")
+        };
+        let mut mids: Vec<Qualifier> = own.collect();
+        let guarded = mids.iter().any(|q| matches!(q, Qualifier::Guard(_)));
+        // The last generator of a spread joins its results in, as an earlier
+        // one does, so it is lowered as one.
+        let last = inner.is_empty() && !spread;
+        // What a combination a guard or `some` drops gives instead.
+        let at = rest_at(some.unwrap_or(whole));
+        let failure = if last {
+            library_var("Std.Option.None", at)
+        } else {
+            Expr::List(Vec::new(), at)
+        };
+        let (function, success) = match (last, some.is_some() || guarded) {
+            (true, false) => ("Std.List.map", result),
+            (true, true) => ("Std.List.filterMap", clause_some(result, whole)),
+            (false, _) if inner.is_empty() => ("Std.List.flatMap", result),
+            (false, _) => (
+                "Std.List.flatMap",
+                self.nest(node, inner, result, spread, whole)?,
+            ),
+        };
+        let function_arg = match some {
+            None => bound(pattern, within(mids, success, &failure, whole), whole),
+            Some(keyword) => {
+                // `match some | p if c => …`: a guard straight after the
+                // generator is the alternative's, as a hand-written one is.
+                let guard = match mids.first() {
+                    Some(Qualifier::Guard(_)) => match mids.remove(0) {
+                        Qualifier::Guard(guard) => Some(guard),
+                        _ => unreachable!("matched as a guard"),
+                    },
+                    _ => None,
+                };
+                let body = within(mids, success, &failure, whole);
+                let kind = if last {
+                    MatchKind::ClauseSome
+                } else {
+                    MatchKind::Clause
+                };
+                let arg = Name {
+                    text: "%arg0".to_string(),
+                    span: keyword,
+                };
+                let alts = vec![
+                    Alt {
+                        span: whole,
+                        patterns: vec![pattern],
+                        guard,
+                        body: Some(body),
+                    },
+                    Alt {
+                        span: Span::point(whole.file, whole.end),
+                        patterns: vec![Pattern::Wildcard(keyword)],
+                        guard: None,
+                        body: Some(failure),
+                    },
+                ];
+                let matched = Expr::Match {
+                    scrutinees: vec![Scrutinee {
+                        name: None,
+                        expr: Expr::Var(arg.clone()),
+                    }],
+                    alts,
+                    span: whole,
+                    kind,
+                };
+                Expr::Lam(vec![arg], Box::new(matched), whole)
+            }
+        };
+        Ok(Expr::App(
+            Box::new(Expr::App(
+                Box::new(library_var(function, whole)),
+                Box::new(source),
+            )),
+            Box::new(function_arg),
+        ))
+    }
 }
 
 /// `success` under `mids`, the `let`s and guards between a generator and the

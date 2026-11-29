@@ -158,9 +158,18 @@ fn finish(text: &str, pieces: &[&[Token]], result: &[Token]) -> Option<(Vec<Qual
     Some((qualifiers, result))
 }
 
+/// Generators nested deeper than this are not shown: the text indents each
+/// one further, and a comprehension has one generator per comma in its
+/// source, so its length is not bounded by the parser's nesting limit.
+const MAX_SHOWN_GENERATORS: usize = 64;
+
 /// Writes the calls for `qualifiers` around `result`, as `nest` in
 /// `stitchwort_syntax::lower::comprehension` builds them.
 fn nest(qualifiers: &[Qualifier], result: &Result, indent: usize, out: &mut String) -> Option<()> {
+    // Depth: `indent` counts the generators entered, and stops at `MAX_SHOWN_GENERATORS`.
+    if indent >= MAX_SHOWN_GENERATORS {
+        return None;
+    }
     let Some(Qualifier::Generator {
         pattern,
         source,

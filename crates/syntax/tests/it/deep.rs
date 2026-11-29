@@ -104,3 +104,19 @@ fn deeply_nested_patterns_drop_without_recursing() {
         }));
     });
 }
+
+#[test]
+fn a_comprehension_of_20000_generators_is_refused_or_lowers_without_crashing() {
+    on_small_stack(|| {
+        let generators = (0..20_000)
+            .map(|i| format!("x{i} in xs"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let text = format!("[for {generators} => 0]");
+        let mut sources = SourceMap::new();
+        let file = sources.add("deep.sw", &text);
+        // Either answer will do: this one is that the lowering stops at
+        // the stack's limit, as for nested brackets, rather than crashing it.
+        let _ = parse_expression_within(file, &text, SMALL_STACK / 2);
+    });
+}
