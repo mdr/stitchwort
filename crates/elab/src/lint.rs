@@ -1137,6 +1137,11 @@ impl Elaborator {
             }
             if let Some(d) = self.insert_new(expr, &set_params) {
                 found.push(d);
+                // `insertNew` rewrites the whole `if`; the membership hint on
+                // its condition would suggest a different rewrite of it.
+                if let Expr::If { cond, .. } = expr {
+                    seen_members.insert(&**cond as *const Expr);
+                }
             }
             self.membership_at(expr, &mut seen_members, &mut found);
             if site.theorem {
