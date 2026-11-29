@@ -1,5 +1,5 @@
 {
-  "next": 5141,
+  "next": 5142,
   "tickets": [
     {
       "id": 47,
@@ -29117,6 +29117,22 @@
       ],
       "epic": "editor-playground",
       "body": "SW-5132 finding (29 Nov 2026). Scoping them at outline time shortened nothing in the file's own defs and lengthened Effect.Effects to Std.Effect.Effects in a hover on List.map; needs a per-file scope where those strings are built. Also: a pretty unit test for owner_name ('Ord instance of Template').",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5141,
+      "title": "Lint hint L-MEMBERSHIP: write ∈ / ∉ for the longer forms: List.Mem x xs -> x ∈ xs and a Set/Map's s.contains x = True -> x ∈ s in statements (same term); in tests, if s.contains x -> if x ∈ s and !s.contains x or … = False -> x ∉ s (check each elaborates to the same term or classify the fix as convertible); decide whether a list's xs.contains x = True in a statement (equivalent only by List.memContains) should fire",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
