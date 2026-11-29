@@ -1,5 +1,5 @@
 {
-  "next": 5114,
+  "next": 5115,
   "tickets": [
     {
       "id": 47,
@@ -13976,7 +13976,7 @@
     {
       "id": 3048,
       "title": "[Sonnet] Three debug-only failures in crates/elab/src/queue.rs unit tests: an_undone_attempt_restores_the_placeholder_syntax, …_unfilled_placeholders, …_waiting_literals hit the debug assertion 'an item waits again only on an unknown head' (queue.rs ~1398); pre-existing (SW-3045 finding)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-3048",
       "labels": [
@@ -13986,10 +13986,13 @@
         "state:confirmed"
       ],
       "epic": "test-infra",
-      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).\n\nTriage (D3799, 2026-11-29): Debug assertion fires on three queue tests. Size S. Evidence: named debug unit tests in queue.rs, not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-elab --lib -E 'test(/^queue::/)' (debug)` Saw: 38 run, 3 failed (an_undone_attempt_restores_*): 'an item waits again only on an unknown head' (queue.rs:1467) Expected: pass Note: Overmind, at 10e6df74a.\n\nFixed (lane, Opus, 29 Nov 2026): the tests' setup was wrong, not the assertion or the queue. mirrors_over_an_undone_attempt made its \"again\" probe wait again on other_needs, the head it had just solved, breaking Resumed::Waiting's contract (\"it met another unknown\"). In release the next resume_from pass resumed it to done, so the helper never had the waiting item its doc describes. Now it waits on a fresh unknown, and the helper asserts done(0) and waiting(1). Queue tests: debug 38/38, release 37/37 (one test is cfg(debug_assertions)). Commit 6fe8ffc75.",
+      "body": "\nSeen again on the overnight queue, 12 Nov at 528f45605: the same three tests fail the same assertion (queue.rs:1398).\n\nTriage (D3799, 2026-11-29): Debug assertion fires on three queue tests. Size S. Evidence: named debug unit tests in queue.rs, not run\n\nRepro pass (SW-5099, 2026-11-29): reproduced (the ticket's own repro). Command: `cargo nextest run -p stitchwort-elab --lib -E 'test(/^queue::/)' (debug)` Saw: 38 run, 3 failed (an_undone_attempt_restores_*): 'an item waits again only on an unknown head' (queue.rs:1467) Expected: pass Note: Overmind, at 10e6df74a.\n\nFixed (lane, Opus, 29 Nov 2026): the tests' setup was wrong, not the assertion or the queue. mirrors_over_an_undone_attempt made its \"again\" probe wait again on other_needs, the head it had just solved, breaking Resumed::Waiting's contract (\"it met another unknown\"). In release the next resume_from pass resumed it to done, so the helper never had the waiting item its doc describes. Now it waits on a fresh unknown, and the helper asserts done(0) and waiting(1). Queue tests: debug 38/38, release 37/37 (one test is cfg(debug_assertions)). Commit 6fe8ffc75.\n\nMerged 29 Nov 2026 (Opus, ~15 min, est. 40). Cause: the test helper mirrors_over_an_undone_attempt made the probe wait again on a head it had just solved; the assertion and queue code are right. Debug 38/38, release 37/37 (verifier: release 37/37). Optional hardening: SW-5114.",
       "created": "2026-11-12",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "643c7993cb202c576ba0fd7798886c9231f93466",
+        "6fe8ffc7588dba39b7916de4caab2e27dc7e26c5"
+      ]
     },
     {
       "id": 3049,
@@ -28605,6 +28608,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Agent feedback 29 Nov 2026 (SW-3859, SW-3240, SW-3356 all built over the threshold; one used a stray &). Lanes rule: hold builds while the 5-minute load is above 15. A one-line task removes the temptation; briefs say 'run task load:wait before your first build'.\n\nAlready exists: task load:wait -- N [CAP] (Taskfile.yml). The gap was the briefs, which said \"wait while load is over 15\" without naming it; orchestrator briefs now say: run nix develop -c task load:wait -- 15 900 before your first build. Not given to DeepSeek.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5114,
+      "title": "Queue test probe: make resume refuse a 'then' whose head is already solved in every build, not only under debug_assertions, so a test can't silently resume to done (SW-3048 hid for weeks)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "SW-3048 finding (29 Nov 2026). crates/elab/src/queue.rs mod tests.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
