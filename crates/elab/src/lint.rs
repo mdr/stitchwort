@@ -166,6 +166,8 @@ pub const METHOD_SECTION: &str = "L-METHOD-SECTION";
 pub const RANGE: &str = "L-RANGE";
 pub const SHADOW: &str = "L-SHADOW";
 pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
+pub const MEMBERSHIP: &str = "L-MEMBERSHIP";
+pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -438,6 +440,25 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write brackets"),
         doc: "`NonEmptyList.singleton x`, where a `NonEmptyList` is expected, is `[x]`",
     },
+    Lint {
+        name: "membership",
+        code: MEMBERSHIP,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "statements, definitions' and theorems' bodies, and tests",
+        fix: Some("Write ∈"),
+        doc: "`List.Mem x xs`, a set's or a map's `s.contains x = True`, and a `Bool` test \
+              `s.contains x` on a set or a map are `x ∈ s` (and `x ∉ s` for their negations)",
+    },
+    Lint {
+        name: "membership-list",
+        code: MEMBERSHIP_LIST,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "statements, definitions' and theorems' bodies, and tests",
+        fix: Some("Write ∈"),
+        doc: "a `Bool` test `xs.contains x` on a list is `x ∈ xs` (and `x ∉ xs` for `!xs.contains x`)",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -576,6 +597,9 @@ pub(crate) struct LintFacts {
     bool_conditions: stitchwort_core::collections::HashSet<Span>,
     /// The calls written where a `NonEmptyList` was already expected.
     non_empty_expected: stitchwort_core::collections::HashSet<Span>,
+    /// The membership shapes (`xs.contains x`, `!xs.contains x`, `s.contains x
+    /// = True`) checked where a `Bool` is expected.
+    bool_membership: stitchwort_core::collections::HashSet<Span>,
 }
 
 impl Elaborator {
@@ -606,6 +630,13 @@ impl Elaborator {
     pub(crate) fn note_lint_non_empty_expected(&self, call: Span) {
         if self.recording_facts() {
             (self.goals.borrow_mut().lint_facts.non_empty_expected).insert(call);
+        }
+    }
+
+    /// The membership shape written at `span` was checked against a `Bool`.
+    pub(crate) fn note_lint_bool_membership(&self, span: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.bool_membership).insert(span);
         }
     }
 
@@ -692,6 +723,138 @@ impl Elaborator {
                  against a `NonEmptyList` is flagged; the quick fix \"Write brackets\" does it",
             ),
         )
+    }
+
+    /// Which library `contains` the call of a membership names, if any:
+    /// `Set.contains`, `Map.contains` or `List.contains`.
+    fn contains_owner(&self, m: &Membership) -> Option<Container> {
+        [
+            (Container::Set, "Set.contains"),
+            (Container::Map, "Map.contains"),
+            (Container::List, "List.contains"),
+        ]
+        .into_iter()
+        .find(|(_, key)| {
+            if m.dotted {
+                self.field_is_library_def(m.head.span, key)
+            } else {
+                m.head.text.ends_with("contains") && self.names_library_def(&m.head.text, key)
+            }
+        })
+        .map(|(c, _)| c)
+    }
+
+    /// The membership lint for `expr`, written the long way: `List.Mem x
+    /// xs`; a set's or a map's `s.contains x = True`; a `Bool` test
+    /// `s.contains x` on a set or a map (the same term as `x ∈ s`), or on a
+    /// list (convertible: `x ∈ xs` there is decided by `List.decMem`); each
+    /// also under `!`. Whether a `contains` is a `Bool` test is the
+    /// checker's note, since `x ∈ s` is a proposition where nothing asks for
+    /// a `Bool`.
+    fn membership_lint(&self, m: &Membership, expr: &Expr) -> Option<Diagnostic> {
+        if matches!(
+            strip_brackets(m.container),
+            Expr::Binary(BinOp::Range | BinOp::RangeThrough, ..)
+        ) {
+            // `x in a ..< b` as a `Bool` is `List.inRange`, another term.
+            return None;
+        }
+        let as_bool = (self.goals.borrow().lint_facts.bool_membership).contains(&expr.span());
+        let (code, written) = match m.form {
+            MemberForm::Mem => {
+                if !(m.head.text.ends_with("Mem")
+                    && self.names_library_def(&m.head.text, "List.Mem"))
+                {
+                    return None;
+                }
+                (MEMBERSHIP, "List.Mem x xs")
+            }
+            MemberForm::ContainsTrue => {
+                if as_bool || self.contains_owner(m)? == Container::List {
+                    // `xs.contains x = True` is not `List.Mem x xs`; they
+                    // are equal by `List.memContains`.
+                    return None;
+                }
+                (MEMBERSHIP, "c.contains x = True")
+            }
+            MemberForm::Contains => {
+                if !as_bool {
+                    return None;
+                }
+                match self.contains_owner(m)? {
+                    Container::List => (MEMBERSHIP_LIST, "c.contains x"),
+                    _ => (MEMBERSHIP, "c.contains x"),
+                }
+            }
+        };
+        let (op, written) = if m.negated {
+            (
+                "∉",
+                match m.form {
+                    MemberForm::Mem => "¬List.Mem x xs",
+                    MemberForm::ContainsTrue => "!(c.contains x = True)",
+                    MemberForm::Contains => "!c.contains x",
+                },
+            )
+        } else {
+            ("∈", written)
+        };
+        let message = format!("write `{written}` as `x {op} c`");
+        let d = Diagnostic::hint(code, message)
+            .with_label(expr.span(), format!("`x {op} c` says this shorter"));
+        Some(if code == MEMBERSHIP_LIST {
+            d.with_note(
+                "`x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by \
+                 `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; \
+                 the quick fix \"Write ∈\" does it",
+            )
+        } else {
+            d.with_note(
+                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, \
+                 where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, \"Logic \
+                 notation\"); the quick fix \"Write ∈\" does it",
+            )
+        })
+    }
+
+    /// The membership lint at `expr`, unless it is part of one already
+    /// reported (or looked at) or the function of a longer call. `seen` holds
+    /// those expressions and the functions of calls.
+    fn membership_at(
+        &self,
+        expr: &Expr,
+        seen: &mut stitchwort_core::collections::HashSet<*const Expr>,
+        found: &mut Vec<Diagnostic>,
+    ) {
+        if let Expr::App(f, _) = expr {
+            seen.insert(&**f as *const Expr);
+        }
+        if seen.contains(&(expr as *const Expr)) {
+            return;
+        }
+        if let Some(m) = membership_parts(expr) {
+            seen.extend(m.inner.iter().copied());
+            found.extend(self.membership_lint(&m, expr));
+        }
+    }
+
+    /// The membership lints in a declaration's statement, which the other
+    /// lints don't read.
+    fn signature_membership(
+        &self,
+        site: &Site,
+        seen: &mut stitchwort_core::collections::HashSet<*const Expr>,
+    ) -> Vec<Diagnostic> {
+        let mut found = Vec::new();
+        let mut stack: Vec<&Expr> = site.signature.into_iter().collect();
+        let mut children = Vec::new();
+        while let Some(expr) = stack.pop() {
+            self.membership_at(expr, seen, &mut found);
+            children.clear();
+            sub_expressions(expr, &mut children);
+            stack.extend(children.iter().copied());
+        }
+        found
     }
 
     /// `xs.length` or `List.length xs`, with `.length` the library's.
@@ -937,7 +1100,10 @@ impl Elaborator {
         let mut covered: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         let mut not_ranges: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         let mut receivers: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
+        let mut seen_members: stitchwort_core::collections::HashSet<*const Expr> =
+            Default::default();
         found.extend(self.statement_lints(site));
+        found.extend(self.signature_membership(site, &mut seen_members));
         while let Some(expr) = stack.pop() {
             if let Some(code) = clause_lambda_kind(self, expr) {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
@@ -972,6 +1138,7 @@ impl Elaborator {
             if let Some(d) = self.insert_new(expr, &set_params) {
                 found.push(d);
             }
+            self.membership_at(expr, &mut seen_members, &mut found);
             if site.theorem {
                 found.extend(take_apart(expr, &mut inner_calls));
             } else if let Expr::App(f, _) = expr {
@@ -1610,6 +1777,112 @@ fn method_section_diagnostic(expr: &Expr) -> Option<Diagnostic> {
              section\" does it",
         ),
     )
+}
+
+/// How a membership written the long way is spelled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberForm {
+    /// `List.Mem x xs`.
+    Mem,
+    /// `c.contains x` or `contains c x`.
+    Contains,
+    /// `c.contains x = True`.
+    ContainsTrue,
+}
+
+/// What a `contains` is called on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Container {
+    List,
+    Set,
+    Map,
+}
+
+/// A membership written the long way, possibly under `!` or `¬`, which
+/// `x ∈ c` and `x ∉ c` write shorter: found in the syntax alone, before the
+/// names are resolved.
+pub struct Membership<'a> {
+    pub form: MemberForm,
+    pub negated: bool,
+    pub elem: &'a Expr,
+    pub container: &'a Expr,
+    /// The function (`List.Mem`, `Set.contains`) or the field `contains`.
+    pub head: &'a stitchwort_syntax::ast::Name,
+    /// Whether it is written `c.contains x`.
+    pub dotted: bool,
+    /// The expressions inside that are part of it, so they are not reported
+    /// on their own.
+    pub inner: [*const Expr; 3],
+}
+
+pub fn strip_brackets(e: &Expr) -> &Expr {
+    match e {
+        Expr::Bracketed(inner, _) => strip_brackets(inner),
+        _ => e,
+    }
+}
+
+/// The call `List.Mem x xs`, `c.contains x` or `contains c x`: its form,
+/// element, container and head.
+fn membership_call(
+    e: &Expr,
+) -> Option<(
+    MemberForm,
+    &Expr,
+    &Expr,
+    &stitchwort_syntax::ast::Name,
+    bool,
+)> {
+    let Expr::App(f, x) = e else {
+        return None;
+    };
+    match &**f {
+        Expr::Field(receiver, name, _) if name.text == "contains" => {
+            Some((MemberForm::Contains, x, receiver, name, true))
+        }
+        Expr::App(g, y) => match &**g {
+            Expr::Var(n) if n.text.ends_with("Mem") => Some((MemberForm::Mem, y, x, n, false)),
+            Expr::Var(n) if n.text.ends_with("contains") => {
+                Some((MemberForm::Contains, x, y, n, false))
+            }
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `expr` as a membership written the long way, if it is one.
+pub fn membership_parts(expr: &Expr) -> Option<Membership<'_>> {
+    let mut inner = [std::ptr::null::<Expr>(); 3];
+    let (negated, core) = match expr {
+        Expr::App(f, arg) if matches!(&**f, Expr::Var(n) if n.text == "Std.Bool.not") => {
+            inner[0] = &**arg as *const Expr;
+            (true, strip_brackets(arg))
+        }
+        _ => (false, expr),
+    };
+    inner[1] = core as *const Expr;
+    let (form, elem, container, head, dotted) = match core {
+        Expr::Binary(BinOp::Eq, l, r) if matches!(&**r, Expr::Var(n) if n.text.ends_with("True")) =>
+        {
+            inner[2] = &**l as *const Expr;
+            let (form, elem, container, head, dotted) = membership_call(l)?;
+            if form != MemberForm::Contains {
+                return None;
+            }
+            (MemberForm::ContainsTrue, elem, container, head, dotted)
+        }
+        _ => membership_call(core)?,
+    };
+    Some(Membership {
+        form,
+        negated,
+        elem,
+        container,
+        head,
+        dotted,
+        inner,
+    })
 }
 
 /// The start and end of a written `List.range a b`, whatever the name.

@@ -6666,6 +6666,13 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     let span = expr.span();
     // A probe notes the goal before the check, which may fail.
     cx.e.note_probe(cx, span, expected, true);
+    if matches!(expr, Expr::App(..) | Expr::Binary(BinOp::Eq, ..))
+        && cx.e.lints_on()
+        && crate::lint::membership_parts(expr).is_some()
+        && crate::membership::is_bool(cx, expected).unwrap_or(false)
+    {
+        cx.e.note_lint_bool_membership(span);
+    }
     with_span(cx, span, |cx| {
         let term = match whole_test(cx, expr, expected) {
             Ok(Some(term)) => Ok(term),

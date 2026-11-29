@@ -71,6 +71,7 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-own-constructors.sw",
         "lint-named-arguments.sw",
         "lint-range.sw",
+        "lint-membership.sw",
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -197,6 +198,36 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-membership.sw",
+            [
+                "(h: x ∈ xs): x ∈ xs := h",
+                "(h: x ∉ xs): x ∉ xs := h",
+                "(h: x ∈ s): x ∈ s := h",
+                "(h: x ∉ s): x ∉ s := h",
+                "(h: k ∈ m): k ∈ m := h",
+                "(h: x ∈ xs ++ ys): x ∈ xs ++ ys := h",
+                "Bool := x ∈ s\n",
+                "Bool := x ∉ s\n",
+                "Bool := x ∈ s || y ∉ s\n",
+                "if x ∈ s then 1 else 0",
+                "xs.filter (x => x ∈ s)",
+                "xs.filter (x => x ∉ m)",
+                "Bool := x ∈ s\n",
+                "Bool := x + 1 ∈ s\n",
+            ]
+            .as_slice(),
+        ),
+        (
+            "lint-membership-list.sw",
+            [
+                "Bool := x ∈ xs\n",
+                "Bool := x ∉ xs\n",
+                "if x ∈ xs then 1 else 0",
+                "xs.filter (x => x ∈ allowed)",
+            ]
+            .as_slice(),
+        ),
+        (
             "lint-nonempty-brackets.sw",
             [
                 "NonEmptyList Nat := [n]\n",
@@ -243,6 +274,7 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
         "lint-range-not-firing.sw",
         "lint-nonempty-brackets-not-firing.sw",
         "lint-shadow-not-firing.sw",
+        "lint-membership-not-firing.sw",
     ] {
         let (path, text) = example(name);
         let session = checked(&path, &text);

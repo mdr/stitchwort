@@ -1,0 +1,224 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:10:46 ]
+    │
+ 10 │ theorem inList ∀ (x: Nat) (xs: List Nat) (h: List.Mem x xs): List.Mem x xs := h
+    │                                              ──────┬──────  
+    │                                                    ╰──────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:10:62 ]
+    │
+ 10 │ theorem inList ∀ (x: Nat) (xs: List Nat) (h: List.Mem x xs): List.Mem x xs := h
+    │                                                              ──────┬──────  
+    │                                                                    ╰──────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `¬List.Mem x xs` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:12:49 ]
+    │
+ 12 │ theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
+    │                                                 ───────┬──────  
+    │                                                        ╰──────── `x ∉ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `¬List.Mem x xs` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:12:66 ]
+    │
+ 12 │ theorem notInList ∀ (x: Nat) (xs: List Nat) (h: ¬List.Mem x xs): ¬List.Mem x xs := h
+    │                                                                  ───────┬──────  
+    │                                                                         ╰──────── `x ∉ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:14:43 ]
+    │
+ 14 │ theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h
+    │                                           ─────────┬─────────  
+    │                                                    ╰─────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:14:65 ]
+    │
+ 14 │ theorem inSet ∀ (x: Nat) (s: Set Nat) (h: s.contains x = True): s.contains x = True := h
+    │                                                                 ─────────┬─────────  
+    │                                                                          ╰─────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:16:46 ]
+    │
+ 16 │ theorem notInSet ∀ (x: Nat) (s: Set Nat) (h: !(s.contains x = True)): !(s.contains x = True) := h
+    │                                              ──────────┬──────────  
+    │                                                        ╰──────────── `x ∉ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `!(c.contains x = True)` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:16:71 ]
+    │
+ 16 │ theorem notInSet ∀ (x: Nat) (s: Set Nat) (h: !(s.contains x = True)): !(s.contains x = True) := h
+    │                                                                       ──────────┬──────────  
+    │                                                                                 ╰──────────── `x ∉ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:18:48 ]
+    │
+ 18 │ theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.contains k = True := h
+    │                                                ───────────┬───────────  
+    │                                                           ╰───────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x = True` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:18:74 ]
+    │
+ 18 │ theorem inMap ∀ (k: Nat) (m: Map Nat Text) (h: Map.contains m k = True): m.contains k = True := h
+    │                                                                          ─────────┬─────────  
+    │                                                                                   ╰─────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:20:51 ]
+    │
+ 20 │ theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
+    │                                                   ──────────┬─────────  
+    │                                                             ╰─────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `List.Mem x xs` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:20:75 ]
+    │
+ 20 │ theorem appended ∀ (x: Nat) (xs ys: List Nat) (h: List.Mem x (xs ++ ys)): List.Mem x (xs ++ ys) := h
+    │                                                                           ──────────┬─────────  
+    │                                                                                     ╰─────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:22:44 ]
+    │
+ 22 │ def seenSet (x: Nat) (s: Set Nat): Bool := s.contains x
+    │                                            ──────┬─────  
+    │                                                  ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:24:45 ]
+    │
+ 24 │ def freshSet (x: Nat) (s: Set Nat): Bool := !s.contains x
+    │                                             ──────┬──────  
+    │                                                   ╰──────── `x ∉ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:26:45 ]
+    │
+ 26 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
+    │                                             ──────┬─────  
+    │                                                   ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:26:61 ]
+    │
+ 26 │ def either (x y: Nat) (s: Set Nat): Bool := s.contains x || !s.contains y
+    │                                                             ──────┬──────  
+    │                                                                   ╰──────── `x ∉ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:28:45 ]
+    │
+ 28 │ def branch (x: Nat) (s: Set Nat): Nat := if s.contains x then 1 else 0
+    │                                             ──────┬─────  
+    │                                                   ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:30:67 ]
+    │
+ 30 │ def keep (s: Set Nat) (xs: List Nat): List Nat := xs.filter (x => s.contains x)
+    │                                                                   ──────┬─────  
+    │                                                                         ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `!c.contains x` as `x ∉ c`
+    ╭─[ accept/lint-membership.sw:32:72 ]
+    │
+ 32 │ def keys (m: Map Nat Text) (xs: List Nat): List Nat := xs.filter (x => !m.contains x)
+    │                                                                        ──────┬──────  
+    │                                                                              ╰──────── `x ∉ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:34:43 ]
+    │
+ 34 │ def called (x: Nat) (s: Set Nat): Bool := Set.contains s x
+    │                                           ────────┬───────  
+    │                                                   ╰───────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:36:44 ]
+    │
+ 36 │ def shifted (x: Nat) (s: Set Nat): Bool := s.contains (x + 1)
+    │                                            ────────┬────────  
+    │                                                    ╰────────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:38:58 ]
+    │
+ 38 │ def optional (x: Nat) (s: Set Nat): Option Bool := Some (s.contains x)
+    │                                                          ──────┬─────  
+    │                                                                ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈
