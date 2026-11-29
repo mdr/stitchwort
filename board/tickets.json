@@ -30061,7 +30061,7 @@
     {
       "id": 5191,
       "title": "effect_runtime::closed_signature_maps_are_constants fails since SW-5164: searchedIn has 7 globals named '[map ', not 2; Cx::lift names the globals it makes from a constant '<name>.%<id>', so a signature map constant's lifted parts count as maps too (Overmind, red at 4f35808a6, last green d5ba946cd)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5191",
       "labels": [
@@ -30069,10 +30069,12 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "Overmind rolling check, 29 Nov 2026.",
+      "body": "Overmind rolling check, 29 Nov 2026.\n\nMerged 29 Nov 2026. Model result: DeepSeek, worked, ~25 min (est. 20). The 5 extras were [map 1]'s lifted parts (4 functions, 1 constant); both maps still constants. Test now checks every map is a constant.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "f2ac79025f479a1a6e9c21155a90b6819a9f1faf"
+      ]
     }
   ]
 }
