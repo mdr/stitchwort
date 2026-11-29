@@ -1,5 +1,5 @@
 {
-  "next": 5119,
+  "next": 5120,
   "tickets": [
     {
       "id": 47,
@@ -28705,6 +28705,22 @@
       ],
       "epic": "performance",
       "body": "Overmind, SW-5099 heavy repros, 29 Nov 2026, at f120a5369: let chains 2000/4000/10000 → 1.32/4.70/>11 GB (killed at 235 s); if-chains 1000/5000 → 1.2/5.6 GB; list patterns 2000/4000 items → 1.2/4.4 GB, 10000 items >10 GB in 8 s. Probes: Overmind scratchpad repro2/p/lets*.sw, ifs*.sw, pat_list*.sw. Related: SW-1874 (segfault in Expr::clone at 100000 comparisons), SW-2787. Profile before optimising; measure at 2000/4000 (safe sizes).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5119,
+      "title": "Counterexample note should replace the proof-failure notes, not only come first (helpful-errors §3.2 item 6)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "SW-3630 (29 Nov 2026) moved the counterexample note first (87 snapshots). §3.2 item 6 says it replaces the other notes. A wording/scope change across many messages: decide which notes go.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
