@@ -1,5 +1,5 @@
 {
-  "next": 5105,
+  "next": 5106,
   "tickets": [
     {
       "id": 47,
@@ -25456,9 +25456,9 @@
     {
       "id": 4931,
       "title": "Elaborator: a conjunct missing its argument after four full ones (x ∧ … ∧ d.contains ∧ …) runs past 60 s instead of giving E-NOT-A-TYPE; time grows steeply with the conjuncts before it (fuzz 0x26112643 #3455)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-4931",
       "labels": [
         "bug",
         "kind:bug",
@@ -28422,6 +28422,22 @@
       ],
       "epic": "diagnostics",
       "body": "SW-5103 finding, 29 Nov 2026: adding a sumBy lemma to std/List/Filter.sw that needed SortLemmas.sw (which imports Filter.sw) gave an internal error ('need each other'). An internal error is at least major (D3800). Reproduce by adding an import cycle between two std List files and running check --std.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5105,
+      "title": "Apply the comprehension lint's new spread fix across AoC and the roguelike (2024 Day 8, 2020 Day 20 and any other flatMap-of-flatMap nests)",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5105",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "After SW-5092 (29 Nov 2026) the lint also offers [for a in xs, b in ys => ..body] for a nest of two or more flatMaps whose last body is an arbitrary list. Same-term fixes only (lint --fix=comprehension refuses a hash move). DeepSeek sweep as in SW-5089; check each changed namespace (namespace targets, not files; a day's Proofs/Spec/Tests are separate namespaces).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
