@@ -1,5 +1,5 @@
 {
-  "next": 5135,
+  "next": 5136,
   "tickets": [
     {
       "id": 47,
@@ -29006,6 +29006,23 @@
       ],
       "epic": "syntax-language",
       "body": "Matt asked, 29 Nov 2026. About 453 'List.range 0' in aoc/src. Same term (a ..< b is List.range a b), so the fix changes no hashes. Not in a proof's own statement where List.range is the lemma's subject? Lane decides; std lemma statements about List.range itself stay. Queued after SW-5131 (same file, lint.rs); Sonnet.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5135,
+      "title": "Lint hint L-SHADOW (D3803, rule proposed, awaiting Matt): a lambda parameter, match binder or inner let that hides a parameter, pattern variable or let of the same definition; not a sequential 'let x = … x …' rebinding, not rewrite … at h then, not hiding top-level names (W-LAMBDA-SHADOW's job, SW-3536)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "state:needs-decision",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
