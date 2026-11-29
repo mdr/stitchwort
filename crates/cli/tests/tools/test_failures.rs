@@ -355,7 +355,7 @@ fn partial_tests_run_natively() {
     let dir = folder_with("partial-native", PARTIAL);
     assert_eq!(
         run(&dir, &["--no-cache", "--native"]),
-        run(&dir, &["--no-cache"])
+        run(&dir, &["--no-cache", "--machine"])
     );
 }
 
