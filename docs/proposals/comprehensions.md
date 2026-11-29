@@ -698,7 +698,7 @@ fifth shorter in the ten examples, and flat instead of nested), run at `flatMap`
 measured about 2.8× slower), and proofs use the existing list lemmas; the
 kernel sees nothing new.
 
-**D3794: Which spelling?** [rec: B, `[for x in xs, y in ys, if c => e]`]
+**D3794 (Matt, 29 Nov 2026: B): Which spelling?** [rec: B, `[for x in xs, y in ys, if c => e]`]
 *Problem:* the spelling is user-visible language. *Options:* A,
 `[e for x in xs, y in ys, if c]` (Python's order, most familiar, result
 first); B (names bound before they're used, `=>` as in a `match`

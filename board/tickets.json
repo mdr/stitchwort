@@ -24084,7 +24084,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "D3792, Matt, 29 Nov 2026: yes, on Fable, with a comparative review of similar languages for syntax and semantics ideas. Paper lane, no builds. Expected: 45 min.\n\nNote merged: docs/proposals/comprehensions.md. Recommends sugar over flatMap/map/filterMap, spelling B [for x in xs, if c => e], some-marked refutable generators, goals print as written. D3793-D3796 for Matt.\n\nD3793, Matt, 29 Nov 2026: yes, add comprehensions as sugar over flatMap/map/filterMap. D3794-D3796 next.\n",
+      "body": "D3792, Matt, 29 Nov 2026: yes, on Fable, with a comparative review of similar languages for syntax and semantics ideas. Paper lane, no builds. Expected: 45 min.\n\nNote merged: docs/proposals/comprehensions.md. Recommends sugar over flatMap/map/filterMap, spelling B [for x in xs, if c => e], some-marked refutable generators, goals print as written. D3793-D3796 for Matt.\n\nD3793, Matt, 29 Nov 2026: yes, add comprehensions as sugar over flatMap/map/filterMap. D3794-D3796 next.\nD3794, Matt, 29 Nov 2026: spelling B, [for x in xs, y in ys, if c => e], brackets kept (considered dropping them; chose B for the clear end, free layout and keeping bare for free).\n",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
