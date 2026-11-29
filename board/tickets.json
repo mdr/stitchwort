@@ -29706,7 +29706,7 @@
     {
       "id": 5170,
       "title": "f.induct gives a recursive call in a match's scrutinee or an if's condition its own induction hypothesis, as Lean's functional induction does; changes settle.induct and Aoc.Year2021.Day16.readPackets.induct on purpose; patch from SW-2877 (~25 lines, kernel-accepted); Fable paper lane decides (Matt, 29 Nov 2026)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5170",
       "labels": [
@@ -29714,10 +29714,13 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.\n\nD3810, Matt, 29 Nov 2026: \"happy to go with Fable's recommendation on this one\": design A from docs/proposals/function-induct-scrutinee.md.\n\nLane (29 Nov, Opus, ~30 min, est. 45): design A done in 590500b72. Premise calls get IHs before the right side's, folded; de-dup by same_term on the statement; SW-2877 reason removed. Premise whose calls are under a dependent binder adds no IH (status quo) instead of refusing, so nothing is lost (D3688). Pinned: count/settle/tally/flag/weave in function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses; sizeLength in examples/accept/function-induct-scrutinee-only.sw uses the new ih. readPackets.induct: cases 10-13 gain the Filling IH, 16-19 the Packets count.value IH, as §2.5. Tests: function_induct::/function_equations:: (19), hash_stability function-induct + prelude, examples (function-induct,induct), examples::soundness (all), recursion audit, the_function_in_match_induct, check Day16.Spec/Proofs/Day18: all pass.\n",
+      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.\n\nD3810, Matt, 29 Nov 2026: \"happy to go with Fable's recommendation on this one\": design A from docs/proposals/function-induct-scrutinee.md.\n\nLane (29 Nov, Opus, ~30 min, est. 45): design A done in 590500b72. Premise calls get IHs before the right side's, folded; de-dup by same_term on the statement; SW-2877 reason removed. Premise whose calls are under a dependent binder adds no IH (status quo) instead of refusing, so nothing is lost (D3688). Pinned: count/settle/tally/flag/weave in function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses; sizeLength in examples/accept/function-induct-scrutinee-only.sw uses the new ih. readPackets.induct: cases 10-13 gain the Filling IH, 16-19 the Packets count.value IH, as §2.5. Tests: function_induct::/function_equations:: (19), hash_stability function-induct + prelude, examples (function-induct,induct), examples::soundness (all), recursion audit, the_function_in_match_induct, check Day16.Spec/Proofs/Day18: all pass.\n\nMerged 29 Nov 2026. Opus, worked, 23 min (est. 45). Opus review: merge, no blocking findings (docs/reviews/SW-5170-induct-scrutinee-review.md). Lambda case kept (no hypothesis, principle stays) as the orchestrator's call: not a narrowing. Overmind job 4 counts principles before/after. Follow-ups SW-5180, SW-5181; nits on SW-5171.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "bc92d9c0c1b358ef61c06f6995691942f1940963",
+        "590500b720df16f07521e34e45189f23f8c2ff83"
+      ]
     },
     {
       "id": 5171,
@@ -29730,7 +29733,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-2877 follow-up, 29 Nov 2026. After the scrutinee-hypothesis decision.",
+      "body": "SW-2877 follow-up, 29 Nov 2026. After the scrutinee-hypothesis decision.\n\nAlso fold in SW-5170's review nits (docs/reviews/SW-5170-induct-scrutinee-review.md): history-narrating comments at induct.rs ~:91 and ~:1056; the inner k at ~:1071 shadowing the row index; the bits test only checking 'several'; function-induct-scrutinee.md §2.3 item 4 still says the lambda case is refused (it's kept, the orchestrator's call, 29 Nov 2026).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
