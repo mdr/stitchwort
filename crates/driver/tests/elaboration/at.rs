@@ -265,3 +265,49 @@ def unimported (size: Std.Terminal.Size): Nat :=
         hover.markdown
     );
 }
+
+const OWN_TYPES: &str = "namespace Demo
+
+type Template = { size: Nat }
+
+def keep (t: Template): List Template := [t]
+
+def table (t: Template) (xs: List Template): Nat := xs.length
+
+def user (t: Template): Nat := table t (keep t)
+";
+
+#[test]
+fn hover_on_a_declaration_or_reference_writes_the_file_s_own_types_short() {
+    let file = answers(OWN_TYPES);
+    let place = Place::Program("demo.sw".into());
+    for (needle, shift) in [("keep (t", 1), ("(keep t", 2), ("table t", 1)] {
+        let (line, col) = at_text(OWN_TYPES, needle, shift);
+        let hover = at::hover_at(&file, &place, Some(OWN_TYPES), line, col, None).expect("a hover");
+        assert!(hover.markdown.contains("Template"), "{}", hover.markdown);
+        assert!(
+            !hover.markdown.contains("Demo.Template"),
+            "{}",
+            hover.markdown
+        );
+    }
+}
+
+#[test]
+fn signature_help_writes_the_file_s_own_types_short() {
+    let file = answers(OWN_TYPES);
+    let offset = OWN_TYPES.find("table t").unwrap() + "table ".len();
+    let help = at::signature_help_at(&file, OWN_TYPES, offset).expect("a signature");
+    assert!(help.label.contains("(t: Template)"), "{}", help.label);
+    assert!(!help.label.contains("Demo."), "{}", help.label);
+}
+
+#[test]
+fn hover_on_a_library_function_does_not_write_names_longer() {
+    let source = "namespace Demo\n\ndef f (xs: List Nat): List Nat := xs.map (x => x + 1)\n";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(source, "map", 1);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
+    assert!(!hover.markdown.contains("Std.Effect"), "{}", hover.markdown);
+}

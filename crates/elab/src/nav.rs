@@ -1462,6 +1462,11 @@ impl Elaborator {
         ))
     }
 
+    /// `term` as this file writes names ([`pretty::term_bounded_in`]).
+    fn term_shown(&self, g: &Ev, names: &[Name], term: &Term, limit: usize) -> String {
+        pretty::term_bounded_in(g, self, names, term, limit)
+    }
+
     /// The parameters of a definition's type with their names (all of
     /// them, which [`Self::global_type`] doesn't print for the ones nothing
     /// depends on), `(low: Nat) -> [n: Nat] -> Nat`.
@@ -1474,7 +1479,7 @@ impl Elaborator {
         let mut parts: Vec<String> = Vec::new();
         let mut ty = g.def(id).ty().clone();
         while let Term::Pi(name, icit, dom, cod, _) = ty.strip_loc() {
-            let shown = pretty::term_bounded(g, &names, dom, SIGNATURE_LIMIT);
+            let shown = self.term_shown(g, &names, dom, SIGNATURE_LIMIT);
             // A bare row's divergence index isn't written
             // (docs/proposals/partial-stage-3.md §2.2).
             if name.starts_with("%div.") {
@@ -1497,7 +1502,7 @@ impl Elaborator {
         if parts.is_empty() {
             return None;
         }
-        parts.push(pretty::term_bounded(g, &names, &ty, SIGNATURE_LIMIT));
+        parts.push(self.term_shown(g, &names, &ty, SIGNATURE_LIMIT));
         Some(parts.join(" -> "))
     }
 
@@ -1523,7 +1528,7 @@ impl Elaborator {
             if name.starts_with('%') || &**name == "_" {
                 break;
             }
-            let shown = pretty::term_bounded(g, &names, dom, SIGNATURE_LIMIT);
+            let shown = self.term_shown(g, &names, dom, SIGNATURE_LIMIT);
             let default = self
                 .param_default_shown(id, names.len())
                 .map(|d| format!(" := {d}"))
@@ -1540,7 +1545,7 @@ impl Elaborator {
         if parts.is_empty() {
             return None;
         }
-        let result = pretty::term_bounded(g, &names, &ty, SIGNATURE_LIMIT);
+        let result = self.term_shown(g, &names, &ty, SIGNATURE_LIMIT);
         Some(format!("{}: {result}", parts.join(" ")))
     }
 
@@ -1556,7 +1561,7 @@ impl Elaborator {
             names.push(x.clone());
             body = (**inner).clone();
         }
-        Some(pretty::term_bounded(g, &names, &body, SIGNATURE_LIMIT))
+        Some(self.term_shown(g, &names, &body, SIGNATURE_LIMIT))
     }
 
     /// A definition with parameter defaults, as its header is written:
@@ -1573,7 +1578,7 @@ impl Elaborator {
                 return None;
             };
             if !name.starts_with("%div.") {
-                let shown = pretty::term_bounded(g, &names, dom, SIGNATURE_LIMIT);
+                let shown = self.term_shown(g, &names, dom, SIGNATURE_LIMIT);
                 parts.push(match (icit, self.param_default_shown(id, names.len())) {
                     (Icit::Explicit, Some(d)) => format!("({name}: {shown} := {d})"),
                     (Icit::Explicit, None) => format!("({name}: {shown})"),
@@ -1588,7 +1593,7 @@ impl Elaborator {
         Some(format!(
             "{kind} {short} {}: {}",
             parts.join(" "),
-            pretty::term_bounded(g, &names, &ty, SIGNATURE_LIMIT)
+            self.term_shown(g, &names, &ty, SIGNATURE_LIMIT)
         ))
     }
 
@@ -1621,7 +1626,7 @@ impl Elaborator {
                     Some(header) => header,
                     // The type as elaborated, with calls as written
                     // (`Float.isValid a`): unfolded, it can run to megabytes.
-                    None => pretty::term_bounded(g, &[], g.def(id).ty(), SIGNATURE_LIMIT),
+                    None => self.term_shown(g, &[], g.def(id).ty(), SIGNATURE_LIMIT),
                 };
                 // Checked with its bare row variables total (D1215,
                 // docs/proposals/partial-stage-3.md §2.2): say why.
@@ -1654,7 +1659,7 @@ impl Elaborator {
                         ProofMark::Unknown,
                     );
                 }
-                Some(pretty::term_bounded(g, &[], &ty, SIGNATURE_LIMIT))
+                Some(self.term_shown(g, &[], &ty, SIGNATURE_LIMIT))
             }
             Global::Ctor(d, c) => {
                 let data = g.data(d);
@@ -1686,7 +1691,7 @@ impl Elaborator {
                         ProofMark::Unknown,
                     );
                 }
-                Some(pretty::term_bounded(g, &[], &ty, SIGNATURE_LIMIT))
+                Some(self.term_shown(g, &[], &ty, SIGNATURE_LIMIT))
             }
             _ => None,
         }

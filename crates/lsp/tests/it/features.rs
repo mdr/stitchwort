@@ -769,6 +769,18 @@ fn completion_offers_locals_then_the_namespace_then_imports_and_defaults() {
 }
 
 #[test]
+fn completion_detail_writes_the_file_s_own_types_short() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ntype Template = { size: Nat }\n\ndef keep (t: Template): List Template := [t]\n\ndef f (t: Template): Nat :=\n  ke\n";
+        let mut s = Session::open(text);
+        let items = s.complete_at_end(text, 7, None);
+        let detail = item(&items, "keep")["detail"].as_str().unwrap().to_string();
+        assert!(detail.contains("List Template"), "{detail}");
+        assert!(!detail.contains("Demo."), "{detail}");
+    });
+}
+
+#[test]
 fn completion_keeps_the_locals_of_a_declaration_that_does_not_parse() {
     big_stack(|| {
         let mut s = Session::open(IN_SCOPE);
