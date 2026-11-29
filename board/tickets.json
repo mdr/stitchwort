@@ -29712,7 +29712,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).",
+      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -29736,7 +29736,7 @@
     {
       "id": 5172,
       "title": "Fable paper lane: should f.induct give scrutinee and condition calls induction hypotheses (D3807, SW-5170), and how should lifted matches on several expressions be split (SW-5171)? Design note docs/proposals/function-induct-scrutinee.md with a recommendation",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-5172",
       "labels": [
@@ -29744,10 +29744,12 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Matt, 29 Nov 2026: 'D3807, that's beyond my pay grade to be honest, Claude. Could you do a Fable lane on the question?'",
+      "body": "Matt, 29 Nov 2026: 'D3807, that's beyond my pay grade to be honest, Claude. Could you do a Fable lane on the question?'\n\nFable, ~7 min (est. 60). docs/proposals/function-induct-scrutinee.md: design A (a hypothesis per distinct recursive call on the way to a case, de-duplicated), Lean does the same; D3810 for Matt; stages SW-5170 (Opus), review, SW-5171 (Opus), two Sonnet re-proofs.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "55b58b6a27d4898188f5dad05f1d54d0de4c46b1"
+      ]
     },
     {
       "id": 5173,
