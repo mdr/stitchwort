@@ -28117,15 +28117,19 @@
     {
       "id": 5087,
       "title": "Comprehensions 2, editor: hover on for shows the flatMap/map calls; LSP semantic tokens for for/in/some (no sugar printing in goals, D3796)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5087",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Stage 2 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), reduced by D3796 (goals show the calls). After stage 1. Sonnet, 25 min.\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nStage 2 (editor): hover on `for` shows the calls (crates/driver/src/comprehension_hover.rs, token-based, source-level expansion not the kernel term printer); grammar colours generator `some`; for/in/if were already keywords. Binder hover, definition, hole context work; rename returned null even for a plain lambda parameter in my probe (unchecked).",
+      "body": "Stage 2 of docs/proposals/comprehensions.md (SW-5084, Tickets to file), reduced by D3796 (goals show the calls). After stage 1. Sonnet, 25 min.\n\nD3801, Matt, 29 Nov 2026: yes, start stages 2-5.\n\nStage 2 (editor): hover on `for` shows the calls (crates/driver/src/comprehension_hover.rs, token-based, source-level expansion not the kernel term printer); grammar colours generator `some`; for/in/if were already keywords. Binder hover, definition, hole context work; rename returned null even for a plain lambda parameter in my probe (unchecked).\n\nModel result: Sonnet, needed fixes (hover re-derived the calls from text; review added a same-term test that caught 4 faults, fixed), ~45 min over two rounds (est. 25 min). Merged 29 Nov 2026. Verifier: accepted examples 1/1, comprehension_hover projects 2/2 + unit 3/3, LSP 11/11, grammar 5/5.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "c82244747c075ae9eb8509bd3b5f394588a81f84",
+        "354c027256c2834fec45867cce7f1f725ee5431c",
+        "89deb5079ac60b475f116fda20efabf1858b33c4"
+      ]
     },
     {
       "id": 5088,
