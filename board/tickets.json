@@ -1,5 +1,5 @@
 {
-  "next": 5154,
+  "next": 5156,
   "tickets": [
     {
       "id": 47,
@@ -29030,7 +29030,7 @@
     {
       "id": 5135,
       "title": "Lint hint L-SHADOW (D3803): a lambda parameter, match binder or let that hides a local of the same definition (parameter, pattern variable or let); the only exception is rewrite … at h then, which rebinds by design; hiding top-level names stays W-LAMBDA-SHADOW (SW-3536)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5135",
       "labels": [
@@ -29038,13 +29038,15 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nD3803, Matt, 29 Nov 2026: yes to the simpler rule, no let-rebinding exception (\"Yes, please.\" after the count: about ten real let x = … x … rebindings, nearly all in tools/fmt, e.g. let leaf := { leaf | … }). The hint only reports; the lane applies no fixes in tools/fmt (Matt: leave the self-hosted formatter alone). Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375\n\nMerged 29 Nov 2026 with SW-5134. Fires far more than the lane counted (its namespace names fell back to Aoc.Common): ~180 match arms in aoc/ rebind the scrutinee name (Succ k, [x, ..xs], Some seen), and lint_fix insert_new now fails because its own fix writes | Some seen. D3805 (skip an arm that rebinds the scrutinee name) asked of Matt; snapshots held until then.\n\nD3805, Matt, 29 Nov 2026: \"Happy to go with your recommendation\": L-SHADOW skips a match arm whose pattern binds the name of the variable being matched (match k with | Succ k; match xs with | [x, ..xs]; match seen.insertNew x with | Some seen). Everything else fires as D3803. Lane: implement, re-record the 7 examples snapshots, make lint_fix insert_new pass again.\n\nLane (Sonnet): D3805 implemented in lint_shadow.rs (match-arm binders equal to the scrutinee's head variable are exempt, per scrutinee position). lints:: 15/15 and lint_fix insert_new pass; 2 hash snapshots re-recorded; syntax.md row updated. Commit c117917ec.",
+      "body": "Matt, 29 Nov 2026, example: groupByMulti's 'List.foldRight (keys x) m (key m => Map.insertWith m key …)' where the inner m hides the outer lambda's m. Message: '`m` hides the `m` bound by the enclosing lambda (line N); give it its own name'. Count firings across aoc/ and std before shipping. Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nD3803, Matt, 29 Nov 2026: yes to the simpler rule, no let-rebinding exception (\"Yes, please.\" after the count: about ten real let x = … x … rebindings, nearly all in tools/fmt, e.g. let leaf := { leaf | … }). The hint only reports; the lane applies no fixes in tools/fmt (Matt: leave the self-hosted formatter alone). Queued after SW-5131 and SW-5134 (same file, lint.rs).\n\nLane done (Sonnet): one commit for the three lints (the changes share lint.rs, lints.rs and syntax.md) plus snapshots; see the lane report. 5712ca56e 41f29f375\n\nMerged 29 Nov 2026 with SW-5134. Fires far more than the lane counted (its namespace names fell back to Aoc.Common): ~180 match arms in aoc/ rebind the scrutinee name (Succ k, [x, ..xs], Some seen), and lint_fix insert_new now fails because its own fix writes | Some seen. D3805 (skip an arm that rebinds the scrutinee name) asked of Matt; snapshots held until then.\n\nD3805, Matt, 29 Nov 2026: \"Happy to go with your recommendation\": L-SHADOW skips a match arm whose pattern binds the name of the variable being matched (match k with | Succ k; match xs with | [x, ..xs]; match seen.insertNew x with | Some seen). Everything else fires as D3803. Lane: implement, re-record the 7 examples snapshots, make lint_fix insert_new pass again.\n\nLane (Sonnet): D3805 implemented in lint_shadow.rs (match-arm binders equal to the scrutinee's head variable are exempt, per scrutinee position). lints:: 15/15 and lint_fix insert_new pass; 2 hash snapshots re-recorded; syntax.md row updated. Commit c117917ec.\n\nD3805 exemption merged 29 Nov 2026 (Sonnet, ~12 min). lint_fix insert_new passes again.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
         "5712ca56e",
         "41f29f375",
-        "5b5e02d94383849f6304cc1d67be6d96c4b6d185 5712ca56e1aa6d5e64b6127a11fb51fb6a7098e7 41f29f37526ed7abf6f56afb7e030e639e81d370"
+        "5b5e02d94383849f6304cc1d67be6d96c4b6d185 5712ca56e1aa6d5e64b6127a11fb51fb6a7098e7 41f29f37526ed7abf6f56afb7e030e639e81d370",
+        "f7975e1f9032559ee8a3aa22ecd96c9b536f5a6e",
+        "c117917ecb2d381895508364f5f52a5fa756ac8d"
       ]
     },
     {
@@ -29107,7 +29109,7 @@
     {
       "id": 5139,
       "title": "Quick-tier reds at 14de440fc (Overmind): (1) named_arguments::named_calls_keep_every_hash: dot-call-receiver-applied.sw under named arguments gives E-MUTUAL-SIGNATURE 'Stream.countEmpty's type mentions Stream.count, which is defined together with it' (example and test unchanged; candidates SW-5125 344de8326, SW-5120 3377003fc, SW-4896); (2) stitchwort-native n1::big_number_operations_cost_their_words_natively: at limit 50 native gives '70 441' Ok, machine 'out of steps' (likely SW-1897 20f1c03d5: text charged by size when Limits::number_words is on, machine only)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5139",
       "labels": [
@@ -29117,10 +29119,14 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Overmind rolling check, 29 Nov 2026. Both passed at 2354dfc32. named_arguments.rs:541; native tests/it/common/mod.rs:230. Queued for the next free build slot (Opus).\n\nProgress (Opus lane, 19:03): (1) not a regression from a recent commit: the quick tier samples every 4th examples/accept file, and SW-4896's new by-computing-deep-count.sw moved dot-call-receiver-applied.sw into the sample. The bug is SW-4989's (ac4e72e25): expr_receiver gave up on any named argument, so `(Stream.first (s := s)).count` linked to every `count` and grouped the theorem with Stream.count. Fix: `[x := e]` passes no explicit argument, `(x := e)` one. (2) confirmed SW-1897: native charged text building only past u32::MAX; fix (b), native charges it by size under number_words as for big numbers, and text ++/join/concat now write their steps out around the helper. Waiting on load to build.\n\nDone (19:27): both fixed. Tests: named_arguments:: (6, quick tier) pass; named_calls_keep_every_hash with NAMED_ARGUMENTS=dot-call-receiver-applied passes; native n1:: (17) pass incl. big_number_operations_cost_their_words_natively; rt text_length_tests (4) pass; cli running examples accepted/rejected pass; driver library hash_stability:: (15) pass. SW-1897 probe (double n \"a\", length >= 1 by byComputing): E-REFL in 1.6-1.9 s, 220-350 MB, same as main.",
+      "body": "Overmind rolling check, 29 Nov 2026. Both passed at 2354dfc32. named_arguments.rs:541; native tests/it/common/mod.rs:230. Queued for the next free build slot (Opus).\n\nProgress (Opus lane, 19:03): (1) not a regression from a recent commit: the quick tier samples every 4th examples/accept file, and SW-4896's new by-computing-deep-count.sw moved dot-call-receiver-applied.sw into the sample. The bug is SW-4989's (ac4e72e25): expr_receiver gave up on any named argument, so `(Stream.first (s := s)).count` linked to every `count` and grouped the theorem with Stream.count. Fix: `[x := e]` passes no explicit argument, `(x := e)` one. (2) confirmed SW-1897: native charged text building only past u32::MAX; fix (b), native charges it by size under number_words as for big numbers, and text ++/join/concat now write their steps out around the helper. Waiting on load to build.\n\nDone (19:27): both fixed. Tests: named_arguments:: (6, quick tier) pass; named_calls_keep_every_hash with NAMED_ARGUMENTS=dot-call-receiver-applied passes; native n1:: (17) pass incl. big_number_operations_cost_their_words_natively; rt text_length_tests (4) pass; cli running examples accepted/rejected pass; driver library hash_stability:: (15) pass. SW-1897 probe (double n \"a\", length >= 1 by byComputing): E-REFL in 1.6-1.9 s, 220-350 MB, same as main.\n\nMerged 29 Nov 2026 (Opus, ~40 min, est. 45). (1) SW-4989 receiver_within gave up on named arguments (latent; the quick-tier every-4th sample only reached the file after SW-4896 added an example); (2) native charges text building by size like the machine (SW-1897). Verifier: named_arguments + lints (2 lint failures from SW-5141, SW-5154), n1 20/20, rt 4/4, hash_stability 15/15.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "a435d7750e393500ecf6f250137303f3eeb5234c",
+        "2f8560837288d23050da8ae7c81d8fd53771fab4",
+        "ed157b74691b4a2933a7ecab94c9ee43a0f1f890"
+      ]
     },
     {
       "id": 5140,
@@ -29142,7 +29148,7 @@
     {
       "id": 5141,
       "title": "Lint hint L-MEMBERSHIP: write ∈ / ∉ for the longer forms: List.Mem x xs -> x ∈ xs and a Set/Map's s.contains x = True -> x ∈ s in statements (same term); in tests, if s.contains x -> if x ∈ s and !s.contains x or … = False -> x ∉ s (check each elaborates to the same term or classify the fix as convertible); decide whether a list's xs.contains x = True in a statement (equivalent only by List.memContains) should fire",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5141",
       "labels": [
@@ -29150,10 +29156,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.\n\n\nLane notes (Sonnet, 29 Nov): two lints. `membership` (L-MEMBERSHIP, same term): `List.Mem x xs`, `¬List.Mem x xs`, a Set's or Map's `s.contains x = True`, and a Bool-position `s.contains x` / `!s.contains x` on a Set or Map. `membership-list` (L-MEMBERSHIP-LIST, convertible): a Bool-position `xs.contains x` on a list. The checker records which membership shapes were checked against Bool (a `bool_membership` lint fact); `x ∈ c` is a Prop elsewhere. Not fired: a list's `xs.contains x = True` (only equal via List.memContains) and `s.contains x = False` (`x ∉ s` is `Not (… = True)`, another statement); both probed as E-TYPE-MISMATCH. Commit 116a075da. Model result: Sonnet, worked, ~80 min (est. 45).\n",
+      "body": "Matt asked, 29 Nov 2026 ('∈ <- could we add a hint for places where we might use this over longer forms? (e.g. set membership)'). docs/syntax.md:2317 defines in/∈. Rough grep counts in aoc/src: 88 List.Mem, ~170 '.contains x = True', ~395 .contains calls. Queued with the lint lanes (lint.rs), after SW-5134/5135/5136.\n\n\nLane notes (Sonnet, 29 Nov): two lints. `membership` (L-MEMBERSHIP, same term): `List.Mem x xs`, `¬List.Mem x xs`, a Set's or Map's `s.contains x = True`, and a Bool-position `s.contains x` / `!s.contains x` on a Set or Map. `membership-list` (L-MEMBERSHIP-LIST, convertible): a Bool-position `xs.contains x` on a list. The checker records which membership shapes were checked against Bool (a `bool_membership` lint fact); `x ∈ c` is a Prop elsewhere. Not fired: a list's `xs.contains x = True` (only equal via List.memContains) and `s.contains x = False` (`x ∉ s` is `Not (… = True)`, another statement); both probed as E-TYPE-MISMATCH. Commit 116a075da. Model result: Sonnet, worked, ~80 min (est. 45).\n\nModel result: Sonnet, needed fixes (membership fires inside the insert-new examples, clashing with that hint and breaking two lints tests: SW-5154), ~25 min (est. 45). Merged 29 Nov 2026; example snapshots accepted by the orchestrator.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "1de4a6d72a867d805c2bd88e09999c09b5ae20da",
+        "116a075da6aef6da7293fba5e3fb20c45303e2fb"
+      ]
     },
     {
       "id": 5142,
@@ -29357,6 +29366,40 @@
       ],
       "epic": "test-infra",
       "body": "Overmind rolling check, 29 Nov 2026; last passing 14de440fc. The search snapshot broke for the second time today as std grew (SW-5128 re-recorded it): consider making it robust to new lemmas.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5154,
+      "title": "L-MEMBERSHIP fires on the if seen.contains x … insert condition that L-INSERT-NEW rewrites, so two hints suggest different rewrites of one line, and lints::the_hint_lints_fire_where_they_should and …leave_a_users_own_names… fail (insert-new examples); stay quiet where insert-new fires",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:high",
+        "sev:minor"
+      ],
+      "epic": "syntax-language",
+      "body": "From the SW-5141 merge verifier, 29 Nov 2026. Also re-record running__examples__accept__lint-insert-new.snap after the fix (it should be unchanged).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5155,
+      "title": "Quick tier samples every 4th example by position, so adding one example moves others in or out and a latent failure looks new (SW-5139: dot-call-receiver-applied was never checked until SW-4896 added a file); sample by a hash of the file name, and report the last commit a failing file was actually sampled",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "SW-5139 finding, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
