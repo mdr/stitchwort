@@ -28471,15 +28471,15 @@
     {
       "id": 5107,
       "title": "Lifting: a match written directly in a declaration's body is invisible to proofs later in the same body (goal shows _); admit body-level matches that refer to nothing pending, as preadmit does for local defs (design note first)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "review",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5107",
       "labels": [
         "kind:improvement",
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-4990 (29 Nov 2026, Opus diagnosis): lift::draft (crates/elab/src/lift.rs) replaces a body-level match with a placeholder until Elaborator::lift runs after the whole body; preadmit (crates/elab/src/local.rs) admits only local defs and their matches on a retry. Option A: let preadmit also admit body-level matches with no pending references, looked up by span on the retry. Caveats: helper numbering owner.%matchN per batch must carry over (as signature_matches does); hashes may move for declarations that today only succeed on a retry. Estimated 1-2 h Opus after a note in docs/proposals/. Repros: scratchpad SW-4990/S1-S3.sw (S1 inline in SW-4990's body). SW-4990 shipped the error note and the readable display (option B).",
+      "body": "From SW-4990 (29 Nov 2026, Opus diagnosis): lift::draft (crates/elab/src/lift.rs) replaces a body-level match with a placeholder until Elaborator::lift runs after the whole body; preadmit (crates/elab/src/local.rs) admits only local defs and their matches on a retry. Option A: let preadmit also admit body-level matches with no pending references, looked up by span on the retry. Caveats: helper numbering owner.%matchN per batch must carry over (as signature_matches does); hashes may move for declarations that today only succeed on a retry. Estimated 1-2 h Opus after a note in docs/proposals/. Repros: scratchpad SW-4990/S1-S3.sw (S1 inline in SW-4990's body). SW-4990 shipped the error note and the readable display (option B).\n\n\nLane (Opus, 2026-11-29, paper): note docs/proposals/body-match-lifting.md. Probes: byComputing through a body match already works (await_helpers); rewrite and instance search at a computed type fail; owner-recursive matches fail under any option. Recommends A (preadmit closed body matches, numbered in source order with the final batch); B is a subset of A on the hot path, C risks elaborator-kernel disagreement. std/aoc/rogue/tools hold one local def, so no hash there can move. D3802 open.\n",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
