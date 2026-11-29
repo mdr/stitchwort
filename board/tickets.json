@@ -29312,7 +29312,7 @@
     {
       "id": 5150,
       "title": "Which std a binary reads isn't visible: a release binary used elsewhere read an older std (E-UNKNOWN-FIELD on Map.findKey) until --std-dir pointed at main; stitchwort version (and check --verbose) should print the std path and its fingerprint",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5150",
       "labels": [
@@ -29320,10 +29320,14 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 6.",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 6.\n\nModel result: DeepSeek, needed fixes (unframed fingerprint input; recursive directory walk failing the recursion audit), ~20 min (est. 25). Merged 29 Nov 2026. check has no --verbose, so only the version subcommand. Verifier: tools version/std_dir 10/10, recursion audit 1/1.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "adb648921023dc3698b8d90d68c546dd24edeaa4",
+        "84e1a11d33e1ca6525b65d217ca9dc8a1eab643c",
+        "f16d78d9604aa0bdfc4601f5f9ed894998ce4776"
+      ]
     },
     {
       "id": 5151,
