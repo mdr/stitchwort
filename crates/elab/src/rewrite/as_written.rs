@@ -484,6 +484,25 @@ fn has_meta(term: &Term) -> bool {
     term.subterms().any(|(t, _)| matches!(t, Term::Meta(_)))
 }
 
+/// The most levels of nesting a goal read back here may have: well below
+/// the depth at which a search over it ran out of stack (between 20,000
+/// and 50,000 levels, SW-1691), and a fixed number, like the read-back's
+/// size limit, so that whether the search runs doesn't depend on how much
+/// stack is left.
+const DEEPEST_WRITTEN: usize = 10_000;
+
+/// Whether `term` nests more than `limit` levels, walked without recursion.
+fn deeper_than(term: &Term, limit: usize) -> bool {
+    let mut pending = vec![(term, 0)];
+    while let Some((t, depth)) = pending.pop() {
+        if depth > limit {
+            return true;
+        }
+        t.for_each_child(|child, _| pending.push((child, depth + 1)));
+    }
+    false
+}
+
 /// [`search`], with today's instance found as `todays` says; `None` if
 /// that can't decide.
 #[allow(clippy::too_many_arguments)]
@@ -500,6 +519,14 @@ fn search_with(
     remaining: &mut u64,
 ) -> Result<Option<(Outcome, Option<Replaced>)>> {
     let mut written = reading.quote(cx, goal)?;
+    // A goal whose calls step at once can read back folded far deeper than
+    // unfolded: `(grow 200000).length = a` folds to a list 200,000 cells
+    // deep, unfolded to `200000 = a`. The passes below recurse on the
+    // stack, and running out of it there ends the declaration, so such a
+    // goal is left to the usual search (SW-1691).
+    if deeper_than(&written, DEEPEST_WRITTEN) {
+        return Ok(Some((Outcome::Nothing, None)));
+    }
     // The `auto` proofs a call carries are not in the unfolded goal, where
     // `rewrite_once` proves the pending ones first; here they show, and a
     // motive holding one cannot be checked.
