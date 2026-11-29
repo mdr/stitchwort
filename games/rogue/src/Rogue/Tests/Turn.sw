@@ -151,13 +151,13 @@ test "a monster won't step onto another" :=
   let first := goblinAt { row = 1, column = 3 }
   let second := goblinAt { row = 1, column = 4 }
   let after := resolve lowRoll { quiet | monsters = [second, first] } Wait
-  (after.monsters.map .position).dedupAdjacent.length == 2
+  (after.monsters.map .position).unique.length == 2
 test "monsters chase together without sharing a cell" :=
   let pack := [goblinAt { row = 1, column = 5 }, goblinAt { row = 2, column = 5 }, goblinAt { row = 1, column = 6 }]
   List.range 0 20
     |> .all (seed =>
       let after := resolve { seed } { quiet | monsters = pack } Wait
-      after.monsters.map .position |> .dedupAdjacent |> .length == 3)
+      after.monsters.map .position |> .unique |> .length == 3)
 
 -- Items
 

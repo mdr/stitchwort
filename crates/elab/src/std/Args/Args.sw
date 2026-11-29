@@ -260,7 +260,7 @@ def Args.Info.isOption (info: Args.Info): Bool := match info.kind with
 --| and `h`. A program's tests assert this is empty.
 def Args.problems (spec: Args.Spec a): List Text :=
   let names := (spec.items.filter .isOption).map .long
-  let twice := names.filter (name => (names.filter (other => other == name)).length > 1) |> .dedupAdjacent
+  let twice := names.filter (name => (names.filter (other => other == name)).length > 1) |> .unique
   let positionals := (spec.items.filter (info => !info.isOption)).length
   twice.map (name => "the option --${name} is used twice")
     ++ (if positionals > 1 then ["more than one positional spec"] else [])
@@ -731,6 +731,22 @@ test "Args: long help wraps under its column, and a spec without text has bare l
           "  --a         one two three four five six seven eight nine ten eleven twelve",
           "              thirteen fourteen fifteen sixteen", "  -h, --help  Show this help."].joinWith "\n"
     && Args.help { name = "t" } (Args.flag "a") == "usage: t [--a]\n\noptions:\n  --a\n  -h, --help  Show this help."
+
+test "Args: a name used twice with another between is reported once" :=
+  Args.problems
+    (Args.Spec.start ((a b c d: Bool) => a)
+      |> .and (Args.flag "x")
+      |> .and (Args.flag "y")
+      |> .and (Args.flag "x")
+      |> .and (Args.flag "y"))
+    == ["the option --x is used twice", "the option --y is used twice"]
+    && Args.problems
+      (Args.Spec.start ((a b c d: Bool) => a)
+        |> .and (Args.flag "x")
+        |> .and (Args.flag "y")
+        |> .and (Args.flag "z")
+        |> .and (Args.flag "x"))
+      == ["the option --x is used twice"]
 
 test "Args: a spec's mistakes" :=
   Args.problems Args.Tests.options == []
