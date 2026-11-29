@@ -1,5 +1,5 @@
 {
-  "next": 5163,
+  "next": 5165,
   "tickets": [
     {
       "id": 47,
@@ -10626,7 +10626,7 @@
         "impact:low"
       ],
       "epic": "comparative-speed",
-      "body": "From SW-2518. Paper. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started: SW-2565 (B1) borrowed data parameters only; closures' function values are still applied owned (crates/rt/src/machine.rs apply). Listed in the closing record's idea 6.\n\nTriage (D3799, 2026-11-29): Paper design first Size L. Evidence: closures' function values still applied owned (crates/rt/src/machine.rs); B1 borrowed data parameters only",
+      "body": "From SW-2518. Paper. 60 min.\n\nAudit note (22 Nov): 22 Nov: not started: SW-2565 (B1) borrowed data parameters only; closures' function values are still applied owned (crates/rt/src/machine.rs apply). Listed in the closing record's idea 6.\n\nTriage (D3799, 2026-11-29): Paper design first Size L. Evidence: closures' function values still applied owned (crates/rt/src/machine.rs); B1 borrowed data parameters only\n\n29 Nov 2026: AoC 2018 day 3 (Map Point Nat, 467k inserts) spends ~55% comparing keys through the Ord dictionary; see SW-5164. Matt's AoC session suggests specialising generic Map operations for a known key type.",
       "created": "2026-11-09",
       "updated": "2026-11-29",
       "commits": []
@@ -29527,6 +29527,40 @@
       ],
       "epic": "test-infra",
       "body": "SW-5127 follow-up, 29 Nov 2026; probes and classification on SW-5127's note.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5163,
+      "title": "run --native is 2-3x slower than plain run on AoC 2018 day 3 (Map version 2.95 s plain vs 9.79 then 4.97 s native; Array version 0.52 s vs 1.43 then 1.23 s; start-up 0.35 s), though plain run already runs native code with a fallback; find out why and fix if it's a bug",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5163",
+      "labels": [
+        "kind:bug",
+        "state:unconfirmed",
+        "impact:high",
+        "sev:minor"
+      ],
+      "epic": "effects-native",
+      "body": "From Matt's AoC 2018 session at Matt's request, 29 Nov 2026, main 17b3592d2 on Speedwell. Matt finds it weird and wants it understood. Code: copy of Matt's day 3 (not in main) at the orchestrator scratchpad day03-src/. Possibly related: SW-5130 native code cache, SW-5142.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5164,
+      "title": "Comparing two Points through Ord.byKey (point => (point.x, point.y)) builds and takes apart two pairs per comparison: ~55% of AoC 2018 day 3's Map version (Ord.byKey.λ 24.5%, Pair.compareWith 27.2%, 17.3M calls each); inline the key lambda and Pair.compareWith (case of known constructor), or measure a direct or derived Ord for Aoc.Common's Point first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "From Matt's AoC 2018 session, 29 Nov 2026 (run --profile of part 1: 89.8% in Map.Tree.insertWith, 8.67M steps for 467k inserts; balance 29.3%). Related: SW-2408 (inline size limit), SW-2521 (Ord dictionaries at every tree level). Profile first (memory: profile-before-optimising). Tree nodes are already reused in place since SW-2391 (SW-2540).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
