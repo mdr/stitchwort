@@ -1,5 +1,5 @@
 {
-  "next": 5138,
+  "next": 5139,
   "tickets": [
     {
       "id": 47,
@@ -29063,6 +29063,22 @@
       ],
       "epic": "diagnostics",
       "body": "SW-5131 finding (29 Nov 2026): lint aoc Aoc.Year20xx.Day20 printed '0 hints'; lint by Day20.sw path printed 8 L-METHOD-SECTION hints.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5138,
+      "title": "Rename List.dedup to List.dedupAdjacent and List.dedupAfter to List.dedupAdjacentAfter, their lemmas to match, every use updated (with stitchwort rename where it can); no List.dedup left, and .dedup gets a note naming List.unique and List.dedupAdjacent; the doc says plainly it drops only adjacent repeats and points to List.unique for an unsorted list (D3804)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5138",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "D3804, Matt, 29 Nov 2026: 'yes, let's rename along the lines you suggest, including the lemmas and the related function, and then update all the uses. Obviously, use our rename tool if you can. I think it is worth being clear in the docs for that function what it does and to mention list.unique as an alternative if you don't happen to have it sorted.' Cause: AoC 2018 day 2 used boxIds.dedup to drop duplicate IDs and got a wrong answer (abc, xyz, abc kept both). Uses: ~14 List.dedup and ~10 dedupAfter in std (List, NonEmptyList, Args), games/rogue tests, docs/guide examples, aoc 2024 day 9 tests, 2025 day 9.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
