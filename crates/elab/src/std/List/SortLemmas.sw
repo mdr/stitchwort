@@ -422,6 +422,18 @@ theorem List.sumByFilter ∀ [auto add: Add c] (xs: List a) (f: a → c) (p: a �
             _ = List.sumBy [x, ..xs] (x => if p x then f x else Add.zero) :=
               Eq.flipped (List.sumByCons xs x (x => if p x then f x else Add.zero)))
 
+--| Summing over a two-generator comprehension with a guard on the last generator is summing, over `xs`, the
+--| terms of `g x` that pass `p x`, the rest counting 0: [`List.sumByFlatMap`], then [`List.filterMapIf`],
+--| [`List.sumByMap`] and [`List.sumByFilter`] under each `x`.
+theorem List.sumByFlatMapFilterMapIf ∀ [auto add: Add d] (xs: List a) (g: a → List b) (p: a → b → Bool)
+    (f: a → b → c) (h: c → d):
+    List.sumBy (List.flatMap xs (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None))) h
+      = List.sumBy xs (x => List.sumBy (g x) (z => if p x z then h (f x z) else Add.zero)) :=
+  rewrite List.sumByFlatMap xs h (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None)) then
+    List.sumByCong xs _ _ (x =>
+      rewrite List.filterMapIf (g x) (p x) (f x), List.sumByMap (List.filter (g x) (p x)) h (f x) then
+        List.sumByFilter (g x) (z => h (f x z)) (p x))
+
 theorem List.sumFilter ∀ (xs: List Nat) (p: Nat → Bool):
     List.sum (List.filter xs p) = List.sumBy xs (x => Nat.keepIf x (p x)) :=
   match xs with

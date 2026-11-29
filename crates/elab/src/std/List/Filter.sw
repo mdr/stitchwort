@@ -778,6 +778,58 @@ theorem List.flatMapIf ∀ (xs: List a) (p: a → Bool) (g: a → List b):
             _ = List.flatMap (List.filter [x, ..rest] p) g :=
               Eq.cong (t => List.flatMap t g) (List.filterSkip rest p x h).flipped)
 
+--| What a two-generator comprehension with a guard on the last generator holds,
+--| `[for x in xs, z in g x, if p x z => f x z]`: `y` is in it just when some `x` of `xs` and some `z` of `g x`
+--| have `p x z` and `y = f x z`. [`List.memFlatMap`] and [`List.memFilterMapIf`] in one step.
+theorem List.memFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a → b → Bool) (f: a → b → c) (y: c):
+    (y ∈ List.flatMap xs (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None)))
+      ↔ (∃ (x: a) (z: b) => (x ∈ xs) ∧ (z ∈ g x) ∧ (p x z = True) ∧ (y = f x z)) :=
+  {
+    forward = m =>
+      Exists.elim
+        ((List.memFlatMap (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None)) y xs).forward m)
+        (x both =>
+          Exists.elim ((List.memFilterMapIf (g x) (p x) (f x) y).forward both.right) (z kept =>
+            Witness x (Witness z (Both both.left kept)))),
+    backward = found =>
+      Exists.elim found (x rest =>
+        Exists.elim rest (z all =>
+          (List.memFlatMap (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None)) y xs).backward
+            (Witness x (Both all.left ((List.memFilterMapIf (g x) (p x) (f x) y).backward (Witness z all.right))))))
+  }
+
+--| A two-generator comprehension with a guard on the last generator has no repeats when `xs` has none, each
+--| `g x` has none, `f x` is injective on the elements of `g x` that pass `p x`, and `key` recovers `x` from
+--| each result `f x z` (so results of different `x` differ).
+theorem List.distinctFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a → b → Bool) (f: a → b → c) (key: c → a)
+    (d: List.Distinct xs)
+    (distinctEach: ∀ (x: a) => x ∈ xs → List.Distinct (g x))
+    (injective: ∀ (x: a) => x ∈ xs
+      → ∀ (z1 z2: b) => z1 ∈ g x → z2 ∈ g x → p x z1 = True → p x z2 = True → f x z1 = f x z2 → z1 = z2)
+    (keyed: ∀ (x: a) => x ∈ xs → ∀ (z: b) => z ∈ g x → p x z = True → key (f x z) = x):
+    List.Distinct (List.flatMap xs (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None))) :=
+  List.distinctFlatMap
+    (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None))
+    key
+    xs
+    d
+    (x inXs =>
+      rewrite List.filterMapIf (g x) (p x) (f x) then
+        List.distinctMapOn
+          (f x)
+          (List.filter (g x) (p x))
+          (List.distinctFilter (g x) (p x) (distinctEach x inXs))
+          (z1 z2 in1 in2 same =>
+            injective x inXs z1 z2
+              (List.memFilter (g x) (p x) in1).left
+              (List.memFilter (g x) (p x) in2).left
+              (List.memFilter (g x) (p x) in1).right
+              (List.memFilter (g x) (p x) in2).right
+              same))
+    (x inXs y fromX =>
+      match (List.memFilterMapIf (g x) (p x) (f x) y).forward fromX with
+        | Witness z (Both inG (Both passes isF)) => rewrite isF then keyed x inXs z inG passes)
+
 --| `somes` keeps `y` exactly when `Some y` is an element.
 theorem List.memSomes ∀ (y: a) (xs: List (Option a)): (y ∈ List.somes xs) ↔ (Some y ∈ xs) := {
   forward = m =>

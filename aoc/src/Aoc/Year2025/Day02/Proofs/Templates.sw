@@ -28,20 +28,6 @@ theorem betweenTwo ∀ (n: Nat): List.range 2 (n + 1) = List.rangeFrom (n - 1) 2
   | Zero => byComputing
   | Succ n => rewrite (arithmetic: n + 1 - 1 = n)
 
---| One block length's templates sum to the cell of each number of copies that fits: the
---| `filterMap` is a `filter` then a `map` (`List.filterMapIf`).
-theorem blockLengthSum ∀ [auto add: Add c] (f: RepetitionTemplate → c) (size k: Nat):
-    List.sumBy
-      (List.filterMap (List.range 2 (size + 1)) (n =>
-        if Nat.leq (k * n) size then Some ({ blockLength = k, copies = n }: RepetitionTemplate) else None))
-      f
-      = List.sumBy (List.range 2 (size + 1)) (n =>
-        if Nat.leq (k * n) size then f { blockLength = k, copies = n } else Add.zero) :=
-  rewrite List.filterMapIf (List.range 2 (size + 1)) (n => Nat.leq (k * n) size) (n =>
-        ({ blockLength = k, copies = n }: RepetitionTemplate)),
-      List.sumByMap _ _ _,
-      List.sumByFilter _ _ _
-
 theorem templatesSum ∀ [auto add: Add c] (r: Range) (f: RepetitionTemplate → c):
     List.sumBy (allTemplatesForRange r) f
       = List.sumBy (List.rangeFrom r.to.digitCount 1) (k =>
@@ -52,7 +38,12 @@ theorem templatesSum ∀ [auto add: Add c] (r: Range) (f: RepetitionTemplate →
     _ = List.sumBy (List.range 1 (size + 1)) (k =>
         List.sumBy (List.range 2 (size + 1)) (n =>
           if Nat.leq (k * n) size then f { blockLength = k, copies = n } else Add.zero)) :=
-      rewrite List.sumByFlatMap (List.range 1 (size + 1)) f _, blockLengthSum f size _
+      List.sumByFlatMapFilterMapIf
+        (List.range 1 (size + 1))
+        (blockLength => List.range 2 (size + 1))
+        (blockLength copies => Nat.leq (blockLength * copies) size)
+        (blockLength copies => ({ blockLength, copies }: RepetitionTemplate))
+        f
     _ = List.sumBy (List.rangeFrom size 1) (k =>
         List.sumBy (List.rangeFrom (size - 1) 2) (n =>
           if Nat.leq (k * n) size then f { blockLength = k, copies = n } else Add.zero)) :=
@@ -63,52 +54,41 @@ theorem templateEta ∀ (template: RepetitionTemplate):
     ({ blockLength = template.blockLength, copies = template.copies }: RepetitionTemplate) = template :=
   match template with | { blockLength, copies } => byComputing
 
---| A block length's own templates: those of the numbers of copies that fit.
-theorem memBlockLength ∀ (size blockLength: Nat) (template: RepetitionTemplate):
-    (List.Mem template
-      (List.filterMap (List.range 2 (size + 1)) (copies =>
-        if Nat.leq (blockLength * copies) size then Some ({ blockLength, copies }: RepetitionTemplate) else None)))
-      ↔ (∃ (copies: Nat) => (copies ∈ List.range 2 (size + 1))
-        ∧ (Nat.leq (blockLength * copies) size = True)
-        ∧ (template = { blockLength, copies })) :=
-  List.memFilterMapIf
-    (List.range 2 (size + 1))
-    (copies => Nat.leq (blockLength * copies) size)
-    (copies => ({ blockLength, copies }: RepetitionTemplate))
-    template
-
 --| Membership: a template is listed exactly when it fits.
 theorem listedIffFits ∀ (range: Range) (template: RepetitionTemplate):
     List.Mem template (allTemplatesForRange range) ↔ Fits range template :=
   let size := range.to.digitCount
-  let inner: Nat → List RepetitionTemplate := blockLength =>
-    List.filterMap (List.range 2 (size + 1)) (copies =>
-      if Nat.leq (blockLength * copies) size then Some ({ blockLength, copies }: RepetitionTemplate) else None)
+  let listing :=
+    List.memFlatMapFilterMapIf
+      (List.range 1 (size + 1))
+      (blockLength => List.range 2 (size + 1))
+      (blockLength copies => Nat.leq (blockLength * copies) size)
+      (blockLength copies => ({ blockLength, copies }: RepetitionTemplate))
+      template
   {
     forward = listed =>
-      Exists.elim ((List.memFlatMap inner template (List.range 1 (size + 1))).forward listed) (blockLength chosen =>
-        Exists.elim ((memBlockLength size blockLength template).forward chosen.right) (copyCount kept =>
-          rewrite kept.right.right then
+      Exists.elim (listing.forward listed) (blockLength chosen =>
+        Exists.elim chosen (copyCount kept =>
+          rewrite kept.right.right.right then
             match (List.memRange blockLength 1 (size + 1)).forward
-                chosen.left, (List.memRange copyCount 2 (size + 1)).forward kept.left with
-              | Both oneLe _, Both twoLe _ => Both oneLe (Both twoLe kept.right.left))),
+                kept.left, (List.memRange copyCount 2 (size + 1)).forward kept.right.left with
+              | Both oneLe _, Both twoLe _ => Both oneLe (Both twoLe kept.right.right.left))),
     backward = match
       | Both blockNotEmpty (Both writtenTwice room) =>
-        (List.memFlatMap inner template (List.range 1 (size + 1))).backward
+        listing.backward
           (Witness template.blockLength
-            (Both
-              ((List.memRange template.blockLength 1 (size + 1)).backward
-                (Both blockNotEmpty
-                  (Nat.leLessSucc template.blockLength size
-                    (arithmetic [Nat.leMulPos template.blockLength template.copies arithmetic]))))
-              ((memBlockLength size template.blockLength template).backward
-                (Witness template.copies
-                  (Both
-                    ((List.memRange template.copies 2 (size + 1)).backward
-                      (Both writtenTwice
-                        (Nat.leLessSucc template.copies size
-                          (arithmetic [Nat.leMulPos template.copies template.blockLength blockNotEmpty]))))
-                    (Both room (templateEta template).flipped))))))
+            (Witness template.copies
+              (Both
+                ((List.memRange template.blockLength 1 (size + 1)).backward
+                  (Both blockNotEmpty
+                    (Nat.leLessSucc template.blockLength size
+                      (arithmetic [Nat.leMulPos template.blockLength template.copies arithmetic]))))
+                (Both
+                  ((List.memRange template.copies 2 (size + 1)).backward
+                    (Both writtenTwice
+                      (Nat.leLessSucc template.copies size
+                        (arithmetic [Nat.leMulPos template.copies template.blockLength blockNotEmpty]))))
+                  (Both room (templateEta template).flipped)))))
   }
 
 --| Membership (1): a listed template fits.
@@ -150,24 +130,13 @@ theorem writtenIdTemplateListed ∀ (range: Range) (x: Nat)
 --| length, in `copies`.
 theorem templatesDistinct ∀ (range: Range): List.Distinct (allTemplatesForRange range) :=
   let size := range.to.digitCount
-  List.distinctFlatMap
-    (blockLength =>
-      List.filterMap (List.range 2 (size + 1)) (copies =>
-        if Nat.leq (blockLength * copies) size then Some ({ blockLength, copies }: RepetitionTemplate) else None))
-    (template => template.blockLength)
+  List.distinctFlatMapFilterMapIf
     (List.range 1 (size + 1))
+    (blockLength => List.range 2 (size + 1))
+    (blockLength copies => Nat.leq (blockLength * copies) size)
+    (blockLength copies => ({ blockLength, copies }: RepetitionTemplate))
+    (template => template.blockLength)
     (List.distinctRange 1 (size + 1))
-    (blockLength _ =>
-      rewrite List.filterMapIf (List.range 2 (size + 1)) (copies => Nat.leq (blockLength * copies) size) (copies =>
-            ({ blockLength, copies }: RepetitionTemplate)) then
-        List.distinctMap
-          (List.filter (List.range 2 (size + 1)) (copies => Nat.leq (blockLength * copies) size))
-          (List.distinctFilter
-            (List.range 2 (size + 1))
-            (copies => Nat.leq (blockLength * copies) size)
-            (List.distinctRange 2 (size + 1)))
-          (copies => ({ blockLength, copies }: RepetitionTemplate))
-          (x y same => Eq.cong (template => template.copies) same))
-    (blockLength _ template listed =>
-      Exists.elim ((memBlockLength size blockLength template).forward listed) (copyCount kept =>
-        rewrite kept.right.right))
+    (blockLength _ => List.distinctRange 2 (size + 1))
+    (blockLength _ copies1 copies2 _ _ _ _ same => Eq.cong (template => template.copies) same)
+    (blockLength _ copies _ _ => byComputing)
