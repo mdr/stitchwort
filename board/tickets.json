@@ -1,5 +1,5 @@
 {
-  "next": 5123,
+  "next": 5124,
   "tickets": [
     {
       "id": 47,
@@ -28781,6 +28781,23 @@
       ],
       "epic": "elaborator-kernel",
       "body": "SW-4896 findings 2 and 3 (29 Nov 2026). Careful: the lazy route is what accepts deep true theorems, so the change is only for the elaborator's false-case path; any change to what's accepted is out.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5123,
+      "title": "Long && / comparison chains elaborate superlinearly: Expr::span() walks the whole right spine and check_type_defaulting calls it at every level (and twice at the top); 25,000 links take 10 s, 50,000 over 100 s",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "state:confirmed",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "SW-1874 finding (29 Nov 2026). Profile first; likely cache the span or compute it once per chain.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
