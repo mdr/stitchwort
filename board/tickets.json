@@ -1,5 +1,5 @@
 {
-  "next": 5139,
+  "next": 5140,
   "tickets": [
     {
       "id": 47,
@@ -29079,6 +29079,24 @@
       ],
       "epic": "std-library",
       "body": "D3804, Matt, 29 Nov 2026: 'yes, let's rename along the lines you suggest, including the lemmas and the related function, and then update all the uses. Obviously, use our rename tool if you can. I think it is worth being clear in the docs for that function what it does and to mention list.unique as an alternative if you don't happen to have it sorted.' Cause: AoC 2018 day 2 used boxIds.dedup to drop duplicate IDs and got a wrong answer (abc, xyz, abc kept both). Uses: ~14 List.dedup and ~10 dedupAfter in std (List, NonEmptyList, Args), games/rogue tests, docs/guide examples, aoc 2024 day 9 tests, 2025 day 9.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5139,
+      "title": "Quick-tier reds at 14de440fc (Overmind): (1) named_arguments::named_calls_keep_every_hash: dot-call-receiver-applied.sw under named arguments gives E-MUTUAL-SIGNATURE 'Stream.countEmpty's type mentions Stream.count, which is defined together with it' (example and test unchanged; candidates SW-5125 344de8326, SW-5120 3377003fc, SW-4896); (2) stitchwort-native n1::big_number_operations_cost_their_words_natively: at limit 50 native gives '70 441' Ok, machine 'out of steps' (likely SW-1897 20f1c03d5: text charged by size when Limits::number_words is on, machine only)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "state:confirmed",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind rolling check, 29 Nov 2026. Both passed at 2354dfc32. named_arguments.rs:541; native tests/it/common/mod.rs:230. Queued for the next free build slot (Opus).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
