@@ -707,7 +707,7 @@ without brackets. *Effect:* B keeps one reading direction and helps
 completion and error order; A is the choice if familiarity matters more.
 Ten real lines in each are in §3.
 
-**D3795: A generator whose pattern doesn't match every element, such as
+**D3795 (Matt, 29 Nov 2026: yes): A generator whose pattern doesn't match every element, such as
 `(column, Rough) in pixels.withIndex`: require a mark?** [rec: yes,
 `some (column, Rough) in …`; without it, an error whose fix adds `some`]
 *Problem:* Haskell, Elixir and Scala 2 silently drop the elements that
