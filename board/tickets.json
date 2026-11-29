@@ -1,5 +1,5 @@
 {
-  "next": 5182,
+  "next": 5185,
   "tickets": [
     {
       "id": 47,
@@ -29592,7 +29592,7 @@
     {
       "id": 5164,
       "title": "Comparing two Points through Ord.byKey (point => (point.x, point.y)) builds and takes apart two pairs per comparison: ~55% of AoC 2018 day 3's Map version (Ord.byKey.λ 24.5%, Pair.compareWith 27.2%, 17.3M calls each); inline the key lambda and Pair.compareWith (case of known constructor), or measure a direct or derived Ord for Aoc.Common's Point first",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5164",
       "labels": [
@@ -29600,10 +29600,13 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "\nFrom Matt's AoC 2018 session, 29 Nov 2026 (run --profile of part 1: 89.8% in Map.Tree.insertWith, 8.67M steps for 467k inserts; balance 29.3%). Related: SW-2408 (inline size limit), SW-2521 (Ord dictionaries at every tree level). Profile first (memory: profile-before-optimising). Tree nodes are already reused in place since SW-2391 (SW-2540).\n\nScheduled 29 Nov 2026 at Matt's request (via his AoC 2018 session). Baseline from that session: bab553cc2 release, day 3 Map version 2.93 s CPU (user+sys, median of 5 alternating rounds after a warm-up, load 13-16), start-up 0.30 s, so 2.63 s of work; Array version 0.19 s of work.\n\nLane (Opus, 29 Nov): option 1 done, in the optimiser. Cause: Ord.byKey inlined into the constant Point.instOrd as lets around a record, so the constant wasn't a known constructor and insertWith's copy read `compare` at run time (a closure call, two key calls, two pairs, compareWith, two Nat.compare calls through function values). opt.rs Cx::lift turns those lets into globals (dictionaries as constants, captureless closures as functions) and simplifies again; the rest is existing beta, inlining and known-constructor rules. Day 3 Map version, native, median of 5 alternating rounds at load 5-18: 2.99 s to 1.33 s CPU (work 2.69 s to 1.03 s with 0.30 s start-up), output identical. No hashes move (IR only). Test: rt lower::an_ord_by_key_instance_compares_its_fields_directly (fails without the change). Perf-log entry 29 Nov.\n",
+      "body": "\nFrom Matt's AoC 2018 session, 29 Nov 2026 (run --profile of part 1: 89.8% in Map.Tree.insertWith, 8.67M steps for 467k inserts; balance 29.3%). Related: SW-2408 (inline size limit), SW-2521 (Ord dictionaries at every tree level). Profile first (memory: profile-before-optimising). Tree nodes are already reused in place since SW-2391 (SW-2540).\n\nScheduled 29 Nov 2026 at Matt's request (via his AoC 2018 session). Baseline from that session: bab553cc2 release, day 3 Map version 2.93 s CPU (user+sys, median of 5 alternating rounds after a warm-up, load 13-16), start-up 0.30 s, so 2.63 s of work; Array version 0.19 s of work.\n\nLane (Opus, 29 Nov): option 1 done, in the optimiser. Cause: Ord.byKey inlined into the constant Point.instOrd as lets around a record, so the constant wasn't a known constructor and insertWith's copy read `compare` at run time (a closure call, two key calls, two pairs, compareWith, two Nat.compare calls through function values). opt.rs Cx::lift turns those lets into globals (dictionaries as constants, captureless closures as functions) and simplifies again; the rest is existing beta, inlining and known-constructor rules. Day 3 Map version, native, median of 5 alternating rounds at load 5-18: 2.99 s to 1.33 s CPU (work 2.69 s to 1.03 s with 0.30 s start-up), output identical. No hashes move (IR only). Test: rt lower::an_ord_by_key_instance_compares_its_fields_directly (fails without the change). Perf-log entry 29 Nov.\n\nMerged 29 Nov 2026. Opus, worked, ~42 min incl. ~13 min load wait (est. 50). Optimiser lifts a constant built from lets of closed values (Ord.byKey instances) into known constructors. Day 3 Map version 2.69 s -> 1.03 s of work (measured, median of 5 alternating, load 5-18). No hashes move. Follow-ups SW-5182, SW-5183, SW-5184.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "fa74602adfd0c60e1872734861d6c802343bd158",
+        "054c9ed0c14bbcdf46d580f38aa5c911ebcaff16"
+      ]
     },
     {
       "id": 5165,
@@ -29896,6 +29899,54 @@
       ],
       "epic": "proof-automation",
       "body": "Found by SW-5170's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5182,
+      "title": "Optimiser: a let that only one match arm reads moves into that arm (Pair.compareWith compares the second parts before testing the first); unmeasured",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Found by SW-5164's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5183,
+      "title": "Std.Map.Tree.balance is 47.5% of AoC 2018 day 3 after SW-5164: 17 M calls for 467k inserts; look at whether balance runs on every level of every insert",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Found by SW-5164's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5184,
+      "title": "rt: a documented way to print the optimised IR (run --dump-ir or an env var); SW-5164 patched lower.rs and rebuilt to see it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Found by SW-5164's lane, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
