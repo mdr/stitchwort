@@ -2182,7 +2182,11 @@ fn report_errors(session: &Session) {
             (names, n) => format!("{} and {} more", names.join(", "), n - names.len()),
         };
         let s = if errors.has.len() == 1 { "" } else { "s" };
-        eprintln!("{} error{s}: in {shown}", errors.has.len());
+        let hidden = match errors.hidden {
+            0 => String::new(),
+            n => format!(" ({n} more hidden after a syntax error)"),
+        };
+        eprintln!("{} error{s}: in {shown}{hidden}", errors.has.len());
     }
     let waiting = &errors.waiting;
     if !waiting.is_empty() {

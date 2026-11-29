@@ -446,6 +446,7 @@ impl Session {
                 if found.len() < before {
                     hidden.push((name, before - found.len()));
                 }
+                self.elab.hide_failed_decls(name);
                 diagnostics.extend(found);
                 continue;
             }
