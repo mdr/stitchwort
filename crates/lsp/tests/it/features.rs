@@ -2691,10 +2691,18 @@ fn semantic_tokens_colour_the_names_a_comprehension_binds() {
             on_comprehension.iter().any(|(n, _)| n == "x"),
             "{on_comprehension:?}"
         );
+        // `for`, a generator's `some` and `in` are the parser's keywords
+        // (SW-5101); `if` is coloured by the grammar.
+        for keyword in ["for", "some", "in"] {
+            assert!(
+                on_comprehension
+                    .iter()
+                    .any(|(n, kind)| n == keyword && kind == "keyword"),
+                "{keyword}: {on_comprehension:?}"
+            );
+        }
         assert!(
-            !on_comprehension
-                .iter()
-                .any(|(n, _)| n == "for" || n == "in" || n == "if"),
+            !on_comprehension.iter().any(|(n, _)| n == "if"),
             "{on_comprehension:?}"
         );
     });
