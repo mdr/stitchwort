@@ -1,5 +1,5 @@
 {
-  "next": 5180,
+  "next": 5182,
   "tickets": [
     {
       "id": 47,
@@ -29861,6 +29861,38 @@
       ],
       "epic": "diagnostics",
       "body": "Found by SW-5169's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5180,
+      "title": "A function's equation for an if on a call result shows an unreduced redex: (x1 => x1 == None) (flag rest), carried into flag.induct (examples in crates/driver/tests/proofs/function_induct.rs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-5170's lane, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5181,
+      "title": "f.induct: a recursive call in a match arm's guard (an arm 'x if f x == …') gets no induction hypothesis; it sits in the row's own binders, which SW-5170 doesn't walk",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Found by SW-5170's lane, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
