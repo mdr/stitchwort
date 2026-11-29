@@ -56,6 +56,55 @@ pub fn expansions(text: &str) -> Vec<(std::ops::Range<usize>, String)> {
     found
 }
 
+/// The byte ranges of the keywords a comprehension is written with: its
+/// `for`, each generator's `some` (a `some` that is not before an `in`) and
+/// `in`. Only a `for` straight after a `[` starts one, so a `some` elsewhere
+/// (`f(a, some x in s)`) is not found.
+pub fn keyword_spans(text: &str) -> Vec<std::ops::Range<usize>> {
+    let tokens = tokens_of(text);
+    let mut found = Vec::new();
+    let range = |t: &Token| t.span.start as usize..t.span.end as usize;
+    for index in 1..tokens.len() {
+        if tokens[index].tok != Tok::KwFor || tokens[index - 1].tok != Tok::LBracket {
+            continue;
+        }
+        found.push(range(&tokens[index]));
+        let mut depth = 0usize;
+        // The start of the qualifier being read, and whether its `in` is seen.
+        let mut start = Some(index + 1);
+        let mut seen_in = false;
+        for i in index + 1..tokens.len() {
+            if let Some(from) = start.take() {
+                seen_in = false;
+                if matches!(&tokens[from].tok, Tok::Lower(w) if w == "some")
+                    && tokens.get(from + 1).is_some_and(|t| t.tok != Tok::KwIn)
+                {
+                    found.push(range(&tokens[from]));
+                }
+            }
+            match tokens[i].tok {
+                Tok::LParen | Tok::LBracket | Tok::LBrace | Tok::InterpOpen => depth += 1,
+                Tok::RParen | Tok::RBracket | Tok::RBrace | Tok::InterpClose => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                Tok::Comma if depth == 0 => start = Some(i + 1),
+                Tok::FatArrow if depth == 0 => break,
+                Tok::KwIn if depth == 0 && !seen_in => {
+                    seen_in = true;
+                    found.push(range(&tokens[i]));
+                }
+                _ => {}
+            }
+        }
+    }
+    found.sort_by_key(|r| r.start);
+    found.dedup();
+    found
+}
+
 fn tokens_of(text: &str) -> Vec<Token> {
     let mut sources = SourceMap::new();
     let id = sources.add("hover", "");
@@ -246,6 +295,19 @@ mod tests {
     fn shown(text: &str) -> String {
         let character = text.find("for").unwrap() as u32 + 1;
         hover_for(text, 0, character).unwrap().markdown
+    }
+
+    #[test]
+    fn keywords_of_a_comprehension_only() {
+        fn words(text: &str) -> Vec<&str> {
+            keyword_spans(text).into_iter().map(|r| &text[r]).collect()
+        }
+        assert_eq!(
+            words("[for x in xs, some y in f x, if x < 2 => y]"),
+            ["for", "in", "some", "in"]
+        );
+        assert_eq!(words("[for some in xs => some]"), ["for", "in"]);
+        assert_eq!(words("f(a, some x in s)"), Vec::<&str>::new());
     }
 
     #[test]

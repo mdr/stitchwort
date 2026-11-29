@@ -2755,9 +2755,11 @@ impl Main {
         }
         let (_, ws, place) = locate(nav, uri)?;
         let file = ws.files.get(&place)?;
+        let texts = self.texts.borrow();
+        let text = texts.get(uri).map_or("", String::as_str);
         let mut data = Vec::new();
         let (mut line, mut start) = (0, 0);
-        for m in pos_marks::semantic_marks(file, &place) {
+        for m in pos_marks::semantic_marks(file, &place, text) {
             data.push(lsp_types::SemanticToken {
                 delta_line: m.line - line,
                 delta_start: if m.line == line {

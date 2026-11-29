@@ -406,6 +406,43 @@ fn a_let_without_a_type_gets_its_type_as_an_inlay_hint() {
     });
 }
 
+/// A comprehension's `for`, a generator's `some` and `in` are keyword
+/// tokens from the parser; the same words in a call are not (SW-5101).
+#[test]
+fn semantic_tokens_mark_a_comprehensions_keywords_and_only_those() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ndef pairs (xs: List Nat): List Nat := [for x in xs, some y in [x] => x + y]\n\ndef not_one (some: Nat) (x: Nat) (s: Nat): Nat := Nat.add some (x + s)\n";
+        let mut s = Session::open(text);
+        let capabilities = s.request("initialize", json!({"capabilities": {}}));
+        let legend =
+            capabilities["capabilities"]["semanticTokensProvider"]["legend"]["tokenTypes"].clone();
+        let tokens = s.request(
+            "textDocument/semanticTokens/full",
+            json!({"textDocument": {"uri": URI}}),
+        );
+        let data: Vec<u64> = tokens["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_u64().unwrap())
+            .collect();
+        let lines: Vec<&str> = text.lines().collect();
+        let (mut line, mut start) = (0u64, 0u64);
+        let mut keywords = Vec::new();
+        for t in data.chunks(5) {
+            line += t[0];
+            start = if t[0] == 0 { start + t[1] } else { t[1] };
+            if legend[t[3] as usize] == "keyword" {
+                let word = &lines[line as usize][start as usize..(start + t[2]) as usize];
+                keywords.push((line, start, word.to_string()));
+            }
+        }
+        let words: Vec<&str> = keywords.iter().map(|k| k.2.as_str()).collect();
+        assert_eq!(words, ["for", "in", "some", "in"], "{keywords:?}");
+        assert!(keywords.iter().all(|k| k.0 == 2), "{keywords:?}");
+    });
+}
+
 #[test]
 fn semantic_tokens_colour_names_by_what_they_resolve_to() {
     big_stack(|| {
