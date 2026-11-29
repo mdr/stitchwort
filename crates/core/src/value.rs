@@ -1406,34 +1406,68 @@ pub fn is_call_field(spine: &[Elim]) -> bool {
 /// `Succ (List.length xs)`, while `invalid r` or `List.length (f xs)` stay
 /// calls (docs/proposals/folded-calls.md, stage 3).
 pub fn matches_at_once(g: &Ev, id: DefId, spine: &Spine) -> Result<bool> {
-    // A field of a call ([`project_call`]) steps when the call does.
-    if is_call_field(spine) {
-        let call = spine
+    // Calls looked through nest as deeply as the value does (`List.map f`
+    // of `List.map f` of … 200,000 deep, SW-5120), so they are walked with a
+    // list rather than on the native stack, which that overflowed. `inner`
+    // holds the calls met as matched arguments, outermost first; each is
+    // forced, innermost first, only once the one inside it matches at once.
+    let mut inner = Vec::new();
+    let Some(mut arg) = matched_arg(g, id, spine)? else {
+        return Ok(false);
+    };
+    while let Value::Call(i, s, _) = &arg {
+        let Some(next) = matched_arg(g, *i, s)? else {
+            return Ok(false);
+        };
+        inner.push(std::mem::replace(&mut arg, next));
+    }
+    let steps = |arg: &Value| {
+        matches!(
+            arg,
+            Value::Ctor(..) | Value::Nat(_) | Value::NatAdd(..) | Value::Chars(_) | Value::Refl
+        )
+    };
+    if !steps(&arg) {
+        return Ok(false);
+    }
+    while let Some(call) = inner.pop() {
+        if !steps(&force(g, call)?) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The argument glued call `id spine`'s case tree first matches on, with
+/// solved unknowns at its head replaced ([`force_solved`]), for
+/// [`matches_at_once`]; `None` if the tree doesn't start with a case or
+/// the call has too few arguments to reach it. A field of a call
+/// ([`project_call`]) is asked of the call, since it steps when the call
+/// does.
+fn matched_arg(g: &Ev, id: DefId, spine: &Spine) -> Result<Option<Value>> {
+    let call: Spine;
+    let spine = if is_call_field(spine) {
+        let n = spine
             .iter()
             .take_while(|e| matches!(e, Elim::App(..)))
             .count();
-        return matches_at_once(g, id, &spine[..call].iter().cloned().collect());
-    }
+        call = spine[..n].iter().cloned().collect();
+        &call
+    } else {
+        spine
+    };
     let def = g.def(id);
     let Some(body) = body_seen(g, id) else {
-        return Ok(false);
+        return Ok(None);
     };
     let tree = Term::peel_lams_rc(body, def.arity);
     let (Term::Case(ix, ..) | Term::NumCase(ix, ..)) = &*tree else {
-        return Ok(false);
+        return Ok(None);
     };
     let Some(Elim::App(arg, _)) = spine.len().checked_sub(1 + ix).and_then(|i| spine.get(i)) else {
-        return Ok(false);
+        return Ok(None);
     };
-    let arg = match force_solved(g, arg.clone())? {
-        // A call that itself matches at once is looked through.
-        Value::Call(i, s, u) if matches_at_once(g, i, &s)? => force(g, Value::Call(i, s, u))?,
-        other => other,
-    };
-    Ok(matches!(
-        arg,
-        Value::Ctor(..) | Value::Nat(_) | Value::NatAdd(..) | Value::Chars(_) | Value::Refl
-    ))
+    Ok(Some(force_solved(g, arg.clone())?))
 }
 
 /// A glued call's arguments, in order, with how each is passed. Not for a
