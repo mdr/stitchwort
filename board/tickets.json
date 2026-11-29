@@ -29599,9 +29599,9 @@
     {
       "id": 5165,
       "title": "Say in run --help and docs/guide/09-testing.md that --native only changes what happens when native code refuses a program (error instead of falling back to the machine), not speed; and how to tell re-checking and load apart (--verbose, /usr/bin/time user)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5165",
       "labels": [
         "kind:docs",
         "impact:low"
