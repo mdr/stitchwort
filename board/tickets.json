@@ -29648,9 +29648,9 @@
     {
       "id": 5168,
       "title": "Two hints on one span, where one's fix makes the other moot (Overmind's whole-aoc count, 29 Nov 2026: 59 positions): L-SHADOW on a lambda binder L-METHOD-SECTION would remove (31, e.g. Common/Proofs/GridParse.sw:78:22), and L-NAMED-ARGUMENTS on List.range 0 4 that L-RANGE rewrites (28, e.g. Common/Tests/Grid.sw:53:4); stay quiet where the larger rewrite fires, as SW-5154 did for membership",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5168",
       "labels": [
         "kind:bug",
         "state:confirmed",
