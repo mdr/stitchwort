@@ -1,5 +1,5 @@
 {
-  "next": 5165,
+  "next": 5166,
   "tickets": [
     {
       "id": 47,
@@ -29540,7 +29540,7 @@
     {
       "id": 5163,
       "title": "run --native is 2-3x slower than plain run on AoC 2018 day 3 (Map version 2.95 s plain vs 9.79 then 4.97 s native; Array version 0.52 s vs 1.43 then 1.23 s; start-up 0.35 s), though plain run already runs native code with a fallback; find out why and fix if it's a bug",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5163",
       "labels": [
@@ -29550,10 +29550,12 @@
         "sev:minor"
       ],
       "epic": "effects-native",
-      "body": "From Matt's AoC 2018 session at Matt's request, 29 Nov 2026, main 17b3592d2 on Speedwell. Matt finds it weird and wants it understood. Code: copy of Matt's day 3 (not in main) at the orchestrator scratchpad day03-src/. Possibly related: SW-5130 native code cache, SW-5142.\n\nLane notes (Opus, 29 Nov 2026): not reproduced, and not a bug. In crates/cli/src/main.rs `run_main`, a plain run whose program compiles is Runner::NativeIfPossible -> `compile_native` (same lowering, same Options, same code cache) -> Runner::Native: the identical path to `--native`; the only difference is what happens when native code refuses (machine with a warning, or an error). Measured on main's binary and on Matt's own binary with copies of his stitchwort-matt/aoc caches, alternating modes, 3 runs each, medians, load 10-25: main 2.91 s plain vs 2.90 s --native; mainArray 0.45 vs 0.46; both \"0 functions compiled, 249 (230) from the cache\", the machine executing 0 instructions. A first run after an edit (or with a stale check cache) costs 8.8-9.6 s in either mode, of which 0.25 s is compiling native code and the rest re-checking; native is 5.8x (Map) and 3.1x (Array) faster than --machine (16.7 s, 1.36 s). Matt's slow --native runs fit (a) the first run after an edit re-checking (9.79 s) and (b) load: the 5-minute load was ~45 on 10 cores (8P+2E) at 20:15, which stretches wall time but not user time. `--verbose` shows the compile and cache line; `/usr/bin/time -p` user time separates CPU from load. Moved to review with no code change.\n",
+      "body": "From Matt's AoC 2018 session at Matt's request, 29 Nov 2026, main 17b3592d2 on Speedwell. Matt finds it weird and wants it understood. Code: copy of Matt's day 3 (not in main) at the orchestrator scratchpad day03-src/. Possibly related: SW-5130 native code cache, SW-5142.\n\nLane notes (Opus, 29 Nov 2026): not reproduced, and not a bug. In crates/cli/src/main.rs `run_main`, a plain run whose program compiles is Runner::NativeIfPossible -> `compile_native` (same lowering, same Options, same code cache) -> Runner::Native: the identical path to `--native`; the only difference is what happens when native code refuses (machine with a warning, or an error). Measured on main's binary and on Matt's own binary with copies of his stitchwort-matt/aoc caches, alternating modes, 3 runs each, medians, load 10-25: main 2.91 s plain vs 2.90 s --native; mainArray 0.45 vs 0.46; both \"0 functions compiled, 249 (230) from the cache\", the machine executing 0 instructions. A first run after an edit (or with a stale check cache) costs 8.8-9.6 s in either mode, of which 0.25 s is compiling native code and the rest re-checking; native is 5.8x (Map) and 3.1x (Array) faster than --machine (16.7 s, 1.36 s). Matt's slow --native runs fit (a) the first run after an edit re-checking (9.79 s) and (b) load: the 5-minute load was ~45 on 10 cores (8P+2E) at 20:15, which stretches wall time but not user time. `--verbose` shows the compile and cache line; `/usr/bin/time -p` user time separates CPU from load. Moved to review with no code change.\n\nNot reproduced, not a bug (Opus, ~6 min, est. 45): run and run --native take the same path (native code, cache); 2.91 vs 2.90 s, 0.45 vs 0.46 s. The first run after an edit re-checks (~6 s either mode); Matt saw 5-min load ~45. Closed 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
-      "commits": []
+      "commits": [
+        "91bdc0a40eb50cdf817a203c18a0fa4e66d28da3"
+      ]
     },
     {
       "id": 5164,
@@ -29567,6 +29569,22 @@
       ],
       "epic": "effects-native",
       "body": "From Matt's AoC 2018 session, 29 Nov 2026 (run --profile of part 1: 89.8% in Map.Tree.insertWith, 8.67M steps for 467k inserts; balance 29.3%). Related: SW-2408 (inline size limit), SW-2521 (Ord dictionaries at every tree level). Profile first (memory: profile-before-optimising). Tree nodes are already reused in place since SW-2391 (SW-2540).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5165,
+      "title": "Say in run --help and docs/guide/09-testing.md that --native only changes what happens when native code refuses a program (error instead of falling back to the machine), not speed; and how to tell re-checking and load apart (--verbose, /usr/bin/time user)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "SW-5163 finding, 29 Nov 2026.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
