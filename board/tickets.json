@@ -28734,9 +28734,9 @@
     {
       "id": 5120,
       "title": "Reading back a 200,000-deep nested List.map (quote_folded) overflows the stack with no guard: check exits 132 (SIGILL) with no output; should be E-RESOURCE",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5120",
       "labels": [
         "kind:bug",
         "state:confirmed",
