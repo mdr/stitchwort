@@ -30276,9 +30276,9 @@
     {
       "id": 5203,
       "title": "lint --fix=method-section hangs on aoc 2020 Day 17's one hint (Cube.instOrd, `Ord.byKey (cube => cube.coordinates)`, Day17.sw:50): past 14 min at 4.25 GB until killed, though the hand-made edit checks in 27 s at 0.78 GB",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5203",
       "labels": [
         "bug",
         "kind:bug",
