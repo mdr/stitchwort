@@ -7,7 +7,7 @@
 --| The tests are in `Aoc.Year2018.Day04.Tests` (Tests/).
 
 namespace Aoc.Year2018.Day04
-import Std (Abort, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
+import Std (Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let naps := IO.readAll() |> parseRecords |> reconstructNaps
@@ -121,31 +121,31 @@ def Nap.minutes (nap: Nap): List Nat := nap.asleep ..< nap.awake
 --| Strategy 1: the guard asleep for the most minutes in all, times the minute
 --| they were most often asleep. `None` if nobody slept; fails on a tie for
 --| either, since the puzzle expects one answer.
-def solvePart1 (naps: List Nap): {Fail} Option Nat := Abort.toOption (() =>
+def solvePart1 (naps: List Nap): {Fail} Option Nat :=
   let byGuard := naps.filter (.length > 0) |> .groupBy .guard
-  let guard :=
-    byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length) |> theOne "guards tie for the most minutes asleep"
-  let minute := byGuard.get guard |> .orAbort |> mostAsleepMinute
-  guard.value * minute)
+  let guard <- byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length)
+    |> theOnly "guards tie for the most minutes asleep"
+  let guardNaps <- byGuard.get guard
+  let minute <- mostAsleepMinute guardNaps
+  Some (guard.value * minute)
 
 --| The minute of the midnight hour that falls within the most of these naps.
---| Gives up if every nap is empty; fails on a tie.
-def mostAsleepMinute (naps: NonEmptyList Nap): {Abort, Fail} Nat :=
-  naps.flatMap .minutes |> Map.counts |> .maxKeysBy (_ count => count) |> theOne "minutes tie for the most asleep"
+--| `None` if every nap is empty; fails on a tie.
+def mostAsleepMinute (naps: NonEmptyList Nap): {Fail} Option Nat :=
+  naps.flatMap .minutes |> Map.counts |> .maxKeysBy (_ count => count) |> theOnly "minutes tie for the most asleep"
 
 --| Strategy 2: of all guards, the one most often asleep on the same minute,
 --| times that minute. `None` if nobody slept; fails on a tie.
-def solvePart2 (naps: List Nap): {Fail} Option Nat := Abort.toOption (() =>
-  let (guard, minute) :=
-    [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
-      |> Map.counts
-      |> .maxKeysBy (_ count => count)
-      |> theOne "guard and minute pairs tie for the most asleep"
-  guard.value * minute)
+def solvePart2 (naps: List Nap): {Fail} Option Nat :=
+  let (guard, minute) <- [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
+    |> Map.counts
+    |> .maxKeysBy (_ count => count)
+    |> theOnly "guard and minute pairs tie for the most asleep"
+  Some (guard.value * minute)
 
---| The one winner. Gives up if there is none; several winners fail, saying
+--| The one winner, or `None` if there is none. Several winners fail, saying
 --| how many tied and over what.
-def theOne (winners: List a) (what: Text): {Abort, Fail} a := match winners with
-  | [] => Abort.abort()
-  | [winner] => winner
+def theOnly (winners: List a) (what: Text): {Fail} Option a := match winners with
+  | [] => None
+  | [winner] => Some winner
   | tied => Fail.fail "${tied.length} ${what}"
