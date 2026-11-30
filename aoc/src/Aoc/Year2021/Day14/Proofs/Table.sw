@@ -11,12 +11,12 @@ import Std (Bool, DecEq, Eq, List, Map, Option, Ord, Void)
 theorem findAbsent ∀ (key: ElementPair) (rules: List Rule)
     (absent: key ∉ rules.map (rule => rule.pair)):
     rules.find (rule => rule.pair == key) = None :=
-  match found: List.find rules (rule => rule.pair == key) with
+  match found: List.find rules (.pair == key) with
     | None => byComputing
     | Some rule =>
-      let (Both passes member) := List.findSome rules (rule => rule.pair == key) rule found
+      let (Both passes member) := List.findSome rules (.pair == key) rule found
       let same := passes.read
-      Void.impossible (absent (rewrite <- same then List.memMap rules rule member (rule => rule.pair)))
+      Void.impossible (absent (rewrite <- same then List.memMap rules rule member .pair))
 
 theorem lookupRules ∀ (key: ElementPair) (rules: List Rule)
     (h: OneRulePerPair rules):

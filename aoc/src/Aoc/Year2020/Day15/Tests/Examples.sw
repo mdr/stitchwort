@@ -6,9 +6,9 @@ import Std (Fail, List, NonEmptyList, Result, Text)
 
 def parsed (input: Text): Result Starting Text := Fail.toResult (() => parseStarting input)
 
-def spoken (input: Text) (turn: Nat): Result Nat Text := (parsed input).map (starting => starting.numberSpoken turn)
+def spoken (input: Text) (turn: Nat): Result Nat Text := (parsed input).map (.numberSpoken turn)
 
-test "the example's starting numbers" := (parsed "0,3,6\n").map (starting => starting.numbers.toList) == Ok [0, 3, 6]
+test "the example's starting numbers" := (parsed "0,3,6\n").map (.numbers.toList) == Ok [0, 3, 6]
 
 test "the example's first ten turns" :=
   (parsed "0,3,6").map (starting => (1 ..= 10).map starting.numberSpoken) == Ok [0, 3, 6, 0, 3, 3, 1, 0, 4, 0]

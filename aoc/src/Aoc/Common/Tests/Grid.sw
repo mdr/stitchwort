@@ -33,7 +33,7 @@ test "touching" :=
     ∧ not (touching (at 1 1) (at 1 1))
     ∧ not (touching (at 1 1) (at 3 1))
 test "a path" :=
-  isPath (p => p.row == 0) (at 0 0) [at 0 1, at 0 2] (at 0 2) ∧ not (isPath (p => True) (at 0 0) [at 1 1] (at 1 1))
+  isPath (.row == 0) (at 0 0) [at 0 1, at 0 2] (at 0 2) ∧ not (isPath (p => True) (at 0 0) [at 1 1] (at 1 1))
 test "positions" := positions 2 3 == [at 0 0, at 0 1, at 0 2, at 1 0, at 1 1, at 1 2]
 
 def small: Grid Nat := Grid.of [[1, 2, 3], [4, 5, 6]]

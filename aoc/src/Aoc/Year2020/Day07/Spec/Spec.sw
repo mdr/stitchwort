@@ -44,7 +44,7 @@ def RuleWritten (read: List Char) (rule: Rule): Prop :=
 --| What the rules say a bag of `colour` must directly contain: the contents
 --| of each rule for it. (The puzzle has one rule for each colour.)
 def contentsOf (rules: List Rule) (colour: Colour): List Content :=
-  rules.filter (rule => rule.colour == colour) |> .flatMap .contents
+  rules.filter (.colour == colour) |> .flatMap .contents
 
 --| A rule says `outer` bags must directly contain `inner` bags.
 def Directly (rules: List Rule) (outer inner: Colour): Prop :=

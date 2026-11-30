@@ -27,24 +27,20 @@ theorem pickUpHitPoints ∀ (state: State) (loot: Loot): (pickUp state loot).hit
 theorem enterPlayer ∀ (state: State) (target: Position): (enter state target).player = target :=
   match found: itemAt target state.items with
     | Some item =>
-      pickUpPlayer
-        { state | player = target, message = "", items = state.items.filter (other => other.position ≠ target) }
-        item.loot
+      pickUpPlayer { state | player = target, message = "", items = state.items.filter (.position ≠ target) } item.loot
     | None => byComputing
 
 theorem enterLevel ∀ (state: State) (target: Position): (enter state target).level = state.level :=
   match found: itemAt target state.items with
     | Some item =>
-      pickUpLevel
-        { state | player = target, message = "", items = state.items.filter (other => other.position ≠ target) }
-        item.loot
+      pickUpLevel { state | player = target, message = "", items = state.items.filter (.position ≠ target) } item.loot
     | None => byComputing
 
 theorem enterMonsters ∀ (state: State) (target: Position): (enter state target).monsters = state.monsters :=
   match found: itemAt target state.items with
     | Some item =>
       pickUpMonsters
-        { state | player = target, message = "", items = state.items.filter (other => other.position ≠ target) }
+        { state | player = target, message = "", items = state.items.filter (.position ≠ target) }
         item.loot
     | None => byComputing
 
@@ -52,6 +48,6 @@ theorem enterHitPoints ∀ (state: State) (target: Position): (enter state targe
   match found: itemAt target state.items with
     | Some item =>
       pickUpHitPoints
-        { state | player = target, message = "", items = state.items.filter (other => other.position ≠ target) }
+        { state | player = target, message = "", items = state.items.filter (.position ≠ target) }
         item.loot
     | None => byComputing

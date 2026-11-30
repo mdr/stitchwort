@@ -31,7 +31,7 @@ def simulateGame (keys: List Key): {Partial} Pair (List (List Text)) State :=
 def winningGame: {Partial} Pair (List (List Text)) State := simulateGame (keysOf winningRoute)
 
 --| The status line of each frame drawn.
-def statusLines (frames: List (List Text)): List Text := frames.filterMap (frame => frame.get levelRows)
+def statusLines (frames: List (List Text)): List Text := frames.filterMap (.get levelRows)
 
 test "the winning route takes the amulet" := winningGame.snd.phase == Won
 test "on level 3, on turn 228, with 8 hit points" :=
@@ -39,9 +39,9 @@ test "on level 3, on turn 228, with 8 hit points" :=
   final.level.depth == 3 ∧ final.turn == 228 ∧ final.hitPoints == 8
 test "it picks up both swords on the way" := winningGame.snd.strength == startingStrength + 2 * swordBonus
 test "every level is visited, in order" :=
-  let depths := statusLines winningGame.fst |> .map (line => line.take 11) |> .dedupAdjacent
+  let depths := statusLines winningGame.fst |> .map (.take 11) |> .dedupAdjacent
   depths == ["Level 1/3  ", "Level 2/3  ", "Level 3/3  "]
-test "going down says so" := winningGame.fst.any (frame => frame.last == Some "You go down the stairs to level 3.")
+test "going down says so" := winningGame.fst.any (.last == Some "You go down the stairs to level 3.")
 test "one frame per turn, and the first" := winningGame.fst.length == 229
 test "the end of the keys gives up" := (simulateGame []).snd.phase == GaveUp
 test "q gives up" :=

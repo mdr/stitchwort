@@ -151,10 +151,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
     (network.links.setsOfThree.contains party = True) ↔ (InterConnectedThree network party) :=
   {
     forward = held =>
-      let kept :=
-        Eq.trans
-          (Eq.flipped (Set.containsFilter ((madeSets network.links).toSet) party (party => party.size == 3)))
-          held
+      let kept := Eq.trans (Eq.flipped (Set.containsFilter ((madeSets network.links).toSet) party (.size == 3))) held
       let (Both inMade sized) := kept
       Both
         (sizeThree party.members sized)
@@ -212,7 +209,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
           let isParty: party = ({ members = Set.fromList [first, second, third] }) :=
             Party.ext party ({ members = Set.fromList [first, second, third] }) isSet
           let sizeKept: (party.members.size == 3) = True := rewrite three
-          rewrite Set.containsFilter ((madeSets network.links).toSet) party (party => party.size == 3),
+          rewrite Set.containsFilter ((madeSets network.links).toSet) party (.size == 3),
               sizeKept,
               isParty,
               (Set.containsFromListIff

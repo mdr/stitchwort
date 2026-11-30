@@ -63,16 +63,15 @@ theorem part1Rules ∀ (notes: Notes) (answer: Nat)
     (positive: IdsPositive notes)
     (found: notes.earliestBus = Some answer):
     Spec.Part1 notes answer :=
-  match m: notes.buses.minimumOf (bus => bus.nextDeparture notes.earliest) with
+  match m: notes.buses.minimumOf (.nextDeparture notes.earliest) with
     | Some first =>
-      match f: notes.buses.find (bus => bus.nextDeparture notes.earliest == first) with
+      match f: notes.buses.find (.nextDeparture notes.earliest == first) with
         | Some bus =>
-          match List.findSome notes.buses (bus => bus.nextDeparture notes.earliest == first) bus f with
+          match List.findSome notes.buses (.nextDeparture notes.earliest == first) bus f with
             | Both isFirst busMember =>
               let listed := memBusesFrom 0 notes.schedule bus busMember
               let ok: bus.id ≠ 0 := positive bus.id listed
-              let least :=
-                And.right (List.minimumSome (notes.buses.map (bus => bus.nextDeparture notes.earliest)) first m)
+              let least := And.right (List.minimumSome (notes.buses.map (.nextDeparture notes.earliest)) first m)
               match nextDepartureFirst bus notes.earliest with
                 | Both departs (Both after _) =>
                   Witness bus.id
@@ -108,17 +107,17 @@ theorem part1Answers ∀ (notes: Notes) (id: Nat)
   match busesFromHas 0 notes.schedule id listed with
     | Witness bus (Both member same) =>
       let departure := (bus: Bus) => bus.nextDeparture notes.earliest
-      match m: notes.buses.minimumOf (bus => bus.nextDeparture notes.earliest) with
+      match m: notes.buses.minimumOf (.nextDeparture notes.earliest) with
         | None =>
           List.minimumNone (notes.buses.map departure) m (departure bus) (List.memMap notes.buses bus member departure)
         | Some first =>
           match List.memMapElim departure first notes.buses
             (And.left (List.minimumSome (notes.buses.map departure) first m)) with
             | Witness earliestBus (Both earliestMember leaves) =>
-              match f: notes.buses.find (bus => bus.nextDeparture notes.earliest == first) with
+              match f: notes.buses.find (.nextDeparture notes.earliest == first) with
                 | None =>
                   List.findNoneNotMem notes.buses
-                    (bus => bus.nextDeparture notes.earliest == first)
+                    (.nextDeparture notes.earliest == first)
                     earliestBus
                     (rewrite leaves then DecEq.refl first)
                     earliestMember

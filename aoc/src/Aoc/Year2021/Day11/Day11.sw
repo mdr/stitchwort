@@ -40,7 +40,7 @@ def parseCavern (input: Text): {Fail} Cavern := Cavern.ofDigits (parseGrid input
 --| The digits as energy levels.
 def Cavern.ofDigits (digits: Grid (Fin 10)): Cavern := {
   grid = {
-    rows = digits.rows.map (row => row.map Fin.toNat),
+    rows = digits.rows.map (.map Fin.toNat),
     nonEmpty = rewrite digitsFirstWidth digits.rows then digits.nonEmpty
   }
 }

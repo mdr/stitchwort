@@ -50,7 +50,7 @@ theorem monsterIff ∀ (image monster: Image) (row column: Nat):
         match (roughAtIff image [row + r, column + c]).forward
           ((Set.containsFromListIff image.roughAt [row + r, column + c]).forward contained) with
           | Witness r2 (Witness c2 (Both same rough)) =>
-            let sameRow: row + r = r2 := Eq.cong (xs => xs.headOr 0) same
+            let sameRow: row + r = r2 := Eq.cong (.headOr 0) same
             let sameColumn: column + c = c2 := Eq.cong (xs => (xs.drop 1).headOr 0) same
             rewrite sameRow, sameColumn then rough,
     backward = monsterAt =>

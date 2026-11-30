@@ -45,7 +45,7 @@ theorem pickFreeVacant ∀ (level: Level) (player: Position) (others: List Monst
                 | None => rewrite <- Option.someInjective picked then found
 
 theorem positionsAppend ∀ (xs ys: List Monster): positions (xs ++ ys) = positions xs ++ positions ys :=
-  List.mapAppend xs ys (monster => monster.position)
+  List.mapAppend xs ys .position
 
 --| A monster that stays where it was keeps them apart...
 theorem apartStay ∀ (moved: List Monster) (monster stayed: Monster)
@@ -126,7 +126,7 @@ theorem playerMovesApart ∀ (dice: Dice) (state: State) (direction: Direction)
       let damage := 2 + dice.upTo 0 (state.strength - 2)
       let wounded := state.monsters.map (wound monster.position damage)
       List.distinctMapFilter wounded
-        (monster => monster.position)
+        (.position)
         (other => other.hitPoints > 0)
         (rewrite positionsWound monster.position damage state.monsters then apart)
     | None =>
@@ -192,6 +192,6 @@ theorem monsterAtOwnCell ∀ (found: Monster) (monsters: List Monster)
     | [monster, ..others], Both notMem rest, Inl same => rewrite same, DecEq.refl found.position
     | [monster, ..others], Both notMem rest, Inr later =>
       let elsewhere: monster.position ≠ found.position := same =>
-        notMem (rewrite same then List.memMap others found later (monster => monster.position))
+        notMem (rewrite same then List.memMap others found later .position)
       rewrite Decidable.toBoolOfNot (DecEq.decide monster.position found.position) elsewhere then
         monsterAtOwnCell found others rest later

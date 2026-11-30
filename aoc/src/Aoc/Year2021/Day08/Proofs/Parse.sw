@@ -14,14 +14,14 @@ theorem part1FromInput ∀ (input: Text) (entries: List Entry)
     (parsed: Fail.toResult (() => parseEntries input) = Ok entries):
     Part1Answer entries (solvePart1 entries) :=
   let decodes := parsedDecode input entries parsed
-  Witness (entry => entry.wiring.at) (Both decodes (part1Correct entries (entry => entry.wiring.at) decodes))
+  Witness (.wiring.at) (Both decodes (part1Correct entries (.wiring.at) decodes))
 
 --| Part 2 from the input text.
 theorem part2FromInput ∀ (input: Text) (entries: List Entry)
     (parsed: Fail.toResult (() => parseEntries input) = Ok entries):
     Part2Answer entries (solvePart2 entries) :=
   let decodes := parsedDecode input entries parsed
-  Witness (entry => entry.wiring.at) (Both decodes (part2Correct entries (entry => entry.wiring.at) decodes))
+  Witness (.wiring.at) (Both decodes (part2Correct entries (.wiring.at) decodes))
 
 --| Every display `parseEntries` reads is decoded by its own wiring.
 theorem parsedDecode ∀ (input: Text) (entries: List Entry)

@@ -61,7 +61,7 @@ def largerExample: Text := """
   3
   """
 
-test "example, the adapters" := (parsed example).map (b => b.adapters.take 3) == Ok [16, 10, 15]
+test "example, the adapters" := (parsed example).map (.adapters.take 3) == Ok [16, 10, 15]
 test "example, the device" := (parsed example).map (.device) == Ok (Some 22)
 test "example, part 1" := part1 example == Ok (Some 35)
 test "example, part 2" := part2 example == Ok (Some 8)

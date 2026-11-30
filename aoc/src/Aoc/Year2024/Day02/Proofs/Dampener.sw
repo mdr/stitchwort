@@ -57,10 +57,10 @@ theorem isSafeWithDampenerCorrect ∀ (report: Report): report.isSafeWithDampene
       List.anyCong (removals report.levels) (levels => safe { levels }) (levels => Report.isSafe { levels }) (levels =>
         Eq.flipped (isSafeCorrect { levels })),
       List.anyOr
-        (levels => levels.chain risesGently)
+        (.chain risesGently)
         (levels => levels.chain (level next => risesGently next level))
         (removals report.levels),
-      <- anyRemovedIsRemovals report.levels (levels => levels.chain risesGently),
+      <- anyRemovedIsRemovals report.levels (.chain risesGently),
       <- anyRemovedIsRemovals report.levels (levels => levels.chain (level next => risesGently next level)),
       passesDampenedCorrect risesGently report.levels,
       passesDampenedCorrect (level next => risesGently next level) report.levels then

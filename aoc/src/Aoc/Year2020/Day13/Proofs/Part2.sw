@@ -53,7 +53,7 @@ theorem finalDescribes ∀ (notes: Notes) (final: Alignment)
     Describes (Spec.LinedUp notes.schedule) final :=
   describesIff
     [fits := t => Unit ∧ AllDepart notes.buses t]
-    (t => Iff.trans { forward = h => h.right, backward = h => Both () h } (busesLinedUp notes t))
+    (t => Iff.trans { forward = .right, backward = h => Both () h } (busesLinedUp notes t))
     (addAllDescribes notes.buses (positiveFrom 0 notes.schedule positive) Alignment.start startDescribes final added)
 
 --| When the sieve finds a time, it is the spec's answer.

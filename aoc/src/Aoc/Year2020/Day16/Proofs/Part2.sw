@@ -18,7 +18,7 @@ theorem validTicketValid ∀ (notes: Notes) (ticket: Ticket)
 theorem fieldOrderValid ∀ (notes: Notes) (order: List Rule)
     (found: notes.fieldOrder = Some order):
     Spec.FieldOrder notes order :=
-  match lengths: notes.validTickets.all (ticket => ticket.values.length == notes.rules.length) with
+  match lengths: notes.validTickets.all (.values.length == notes.rules.length) with
     | True =>
       match candidatesFit notes lengths with
         | Both wide (Both within allow) =>

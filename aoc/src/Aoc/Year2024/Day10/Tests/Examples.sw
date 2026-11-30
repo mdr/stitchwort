@@ -93,7 +93,7 @@ test "example, part 1" := onMap example solvePart1 == Ok 36
 test "example, part 2" := onMap example solvePart2 == Ok 81
 
 test "example, the trailheads in reading order" :=
-  onMap example (map => map.trailheads) == Ok [at 0 2, at 0 4, at 2 4, at 4 6, at 5 2, at 5 5, at 6 0, at 6 6, at 7 1]
+  onMap example (.trailheads) == Ok [at 0 2, at 0 4, at 2 4, at 4 6, at 5 2, at 5 5, at 6 0, at 6 6, at 7 1]
 
 test "example, each trailhead's score" :=
   onMap example (map => map.trailheads.map map.score) == Ok [5, 6, 5, 3, 1, 3, 5, 3, 5]

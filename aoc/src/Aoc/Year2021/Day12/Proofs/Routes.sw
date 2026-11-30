@@ -67,7 +67,7 @@ theorem viaFirst ∀ (other: Cave) (after: List (List Cave)) (route: List Cave)
 theorem viaDistinct ∀ (other: Cave) (after: List (List Cave))
     (distinct: List.Distinct after):
     List.Distinct (routesVia other after) :=
-  List.distinctMap after distinct (Cons other) (a b same => Eq.cong (route => route.drop 1) same)
+  List.distinctMap after distinct (Cons other) (a b same => Eq.cong (.drop 1) same)
 
 --| The search lists each route once, if each cave's neighbours are listed
 --| once.
@@ -79,7 +79,7 @@ theorem routesDistinct ∀ (next: Cave → List Cave)
     | Zero => Trivial
     | Succ more =>
       List.distinctConcatMap _
-        (route => route.headOr Cave.start)
+        (.headOr Cave.start)
         (next cave)
         (distinctNext cave)
         (other member =>

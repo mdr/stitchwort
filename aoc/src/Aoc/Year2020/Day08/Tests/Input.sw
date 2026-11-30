@@ -7,7 +7,7 @@ import Std (Fail, Int, List, Nat, Option, Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day08.txt"
 
-test "real input, 626 instructions" := (parsed input).map (program => program.instructions.length) == Ok 626
+test "real input, 626 instructions" := (parsed input).map (.instructions.length) == Ok 626
 test "real input, part 1" := part1 input == Ok 1832
 test "real input, part 2" := part2 input == Ok 662
 test "real input, exactly one repair terminates" :=

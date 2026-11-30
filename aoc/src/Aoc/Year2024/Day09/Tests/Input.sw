@@ -13,7 +13,7 @@ test "real input, part 2" := inputDiskMap.map solvePart2 == Ok 6272188244509
 test "real input, size" :=
   inputDiskMap.map (diskMap => (diskMap.lengths.length, diskMap.blocks.blocks.length)) == Ok (19999, 94500)
 test "real input, no file of length 0" :=
-  inputDiskMap.map (diskMap => (layoutFrom 0 0 diskMap.lengths).fst.all (file => file.span.length != 0)) == Ok True
+  inputDiskMap.map (diskMap => (layoutFrom 0 0 diskMap.lengths).fst.all (.span.length != 0)) == Ok True
 
 --| The spec is too slow for the whole input: each move walks the disk.
 test "real input, its first 99 digits, the spec agrees" :=

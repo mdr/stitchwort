@@ -156,15 +156,14 @@ test "an L" := summary """
 test "a region covers every plot it touches" := (garden larger).regionOf (at 0 0) |> .area == 12
 test "regions cover every plot once" :=
   let map := garden larger
-  map.positions.all (position => map.regions.count (region => region.contains position) == 1)
-    && map.positions.length == 100
+  map.positions.all (position => map.regions.count (.contains position) == 1) && map.positions.length == 100
 
 test "no plots" := parsed "" == Err "line 1, column 1: expected a letter, got the end of the input"
 test "parse" := (parsed """
   AB
   CD
-  """ |> .map (map => map.plots.toList)) == Ok [(at 0 0, 'A'), (at 0 1, 'B'), (at 1 0, 'C'), (at 1 1, 'D')]
-test "parse without a final line break" := (parsed "AB\nCD" |> .map (map => map.positions.length)) == Ok 4
+  """ |> .map .plots.toList) == Ok [(at 0 0, 'A'), (at 0 1, 'B'), (at 1 0, 'C'), (at 1 1, 'D')]
+test "parse without a final line break" := (parsed "AB\nCD" |> .map .positions.length) == Ok 4
 test "a bad plot" :=
   (parsed "AB\nC.\n" |> .map (map => ())) == Err "line 2, column 2: expected a letter or the end of the line, got '.'"
 test "a short row" :=

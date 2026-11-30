@@ -38,7 +38,7 @@ def path (slope: Slope) (from: Position): (steps: Nat) → List Position
 --| past the bottom of the map." A step goes at least one row down, so no
 --| more steps than the map has rows are needed.
 def visited (map: Grid Square) (slope: Slope): List Position :=
-  path slope { row = 0, column = 0 } map.height |> .takeWhile (position => position.row < map.height)
+  path slope { row = 0, column = 0 } map.height |> .takeWhile (.row < map.height)
 
 --| "How many trees would you encounter?"
 def treesEncountered (map: Grid Square) (slope: Slope): Nat :=

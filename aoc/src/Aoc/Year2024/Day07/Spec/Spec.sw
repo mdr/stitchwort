@@ -37,7 +37,7 @@ def couldPossiblyBeTrue (operators: List Operator) (equation: Equation): Bool :=
 --| "The total calibration result, which is the sum of the test values from
 --| just the equations that could possibly be true."
 def totalCalibrationResult (operators: List Operator) (equations: List Equation): Nat :=
-  equations.filter (couldPossiblyBeTrue operators) |> .sumBy (equation => equation.testValue)
+  equations.filter (couldPossiblyBeTrue operators) |> .sumBy .testValue
 
 --| Part 1: "two different types of operators: add (+) and multiply (*)".
 def part1 (equations: List Equation): Nat := totalCalibrationResult [Add, Multiply] equations

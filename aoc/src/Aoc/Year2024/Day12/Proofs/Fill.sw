@@ -198,7 +198,7 @@ theorem fillFromStart ∀ (garden: Garden) (plant: Char) (start: Position):
     Set.empty
     []
     (Both
-      (position => { forward = contains => cases, backward = none => none.impossible })
+      (position => { forward = contains => cases, backward = .impossible })
       (Both Trivial
         (Both
           (position none => none.impossible)

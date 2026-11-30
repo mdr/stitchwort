@@ -115,7 +115,7 @@ theorem pathsDistinct ∀ (passages: List Passage) (twice: Bool): List.Distinct 
       Cave.start
       (3 * (smallCaves passages).length + 4))
     Path.fromStart
-    (a b same => Eq.cong (path => path.caves.drop 1) same)
+    (a b same => Eq.cong (.caves.drop 1) same)
 
 --| Part 1's rule is `Within False`...
 theorem withinOnce ∀ (path: Path): Within False path ↔ SmallOnce path := {

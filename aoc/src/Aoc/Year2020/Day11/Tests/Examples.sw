@@ -10,7 +10,7 @@ import Std (Fail, List, Nat, Option, Result, Text)
 
 def parsed (input: Text): Result Layout Text := Fail.toResult (() => parseLayout input)
 
-def part1 (input: Text): Result (Option Nat) Text := (parsed input).map (layout => layout.settledOccupied adjacentRule)
+def part1 (input: Text): Result (Option Nat) Text := (parsed input).map (.settledOccupied adjacentRule)
 
 def part2 (input: Text): Result (Option Nat) Text :=
   (parsed input).map (layout => layout.settledOccupied layout.sightRule)

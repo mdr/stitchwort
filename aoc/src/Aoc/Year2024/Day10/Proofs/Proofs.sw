@@ -61,7 +61,7 @@ theorem memTrailEnds ∀ (map: TopographicMap) (steps: Nat) (from end: Position)
             match equal: Some from == Some end with
               | True => Inl (Option.someInjective (DecEq.sound equal))
         }
-        | False => { forward = member => member.impossible, backward = has => cases }
+        | False => { forward = .impossible, backward = has => cases }
     | Succ steps => {
       forward = member =>
         List.anyElim
@@ -157,8 +157,7 @@ theorem scoreCorrect ∀ (map: TopographicMap) (start: Position)
     (zero: map.heightAt start = Some 0):
     map.score start = score map start :=
   let ends := map.trailEnds 9 start
-  let reached := (nine: Position) =>
-    map.heightAt nine == Some 9 && (trailsFrom map start).any (trail => trail.last == Some nine)
+  let reached := (nine: Position) => map.heightAt nine == Some 9 && (trailsFrom map start).any (.last == Some nine)
   rewrite <- List.lengthFilter map.positions reached then
     List.permLength ends.unique
       (map.positions.filter reached)
@@ -183,7 +182,7 @@ theorem scoreCorrect ∀ (map: TopographicMap) (start: Position)
         (nine member =>
           let both := List.memFilter map.positions reached member
           let Both _ anyTrail := both.right
-          List.anyTrueElim (trailsFrom map start) (trail => trail.last == Some nine) _ anyTrail (trail trailIn last =>
+          List.anyTrueElim (trailsFrom map start) (.last == Some nine) _ anyTrail (trail trailIn last =>
             let candidate := List.memFilter ((pathsOf map 9).map (Cons start)) (isHikingTrail map) trailIn
             List.anyElim
               (rest => [start, ..rest] = trail) _
@@ -235,7 +234,7 @@ theorem sumOverTrailheads ∀ (map: TopographicMap) (programValue specValue: Pos
 theorem part1Correct ∀ (map: TopographicMap): solvePart1 map = part1 map :=
   sumOverTrailheads map map.score (score map) (scoreCorrect map) (start empty =>
     List.countNone map.positions _ (nine member =>
-      rewrite List.anyEmpty (trailsFrom map start) (trail => trail.last == Some nine) empty then Bool.andFalse _))
+      rewrite List.anyEmpty (trailsFrom map start) (.last == Some nine) empty then Bool.andFalse _))
 
 theorem part2Correct ∀ (map: TopographicMap): solvePart2 map = part2 map :=
   sumOverTrailheads map map.rating (rating map) (ratingCorrect map) (start empty => empty)
@@ -292,7 +291,7 @@ theorem pathsDistinct ∀ (map: TopographicMap) (count: Nat): List.Distinct (pat
   | Succ count =>
     List.distinctFlatMap
       (position => pathsOf map count |> .map (Cons position))
-      (path => path.headOr { row = 0, column = 0 })
+      (.headOr { row = 0, column = 0 })
       map.positions
       (positionsDistinct map)
       (position member =>

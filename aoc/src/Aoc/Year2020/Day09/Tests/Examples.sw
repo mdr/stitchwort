@@ -7,8 +7,7 @@ import Std (Fail, List, Option, Result, Text)
 
 def parsed (input: Text): Result XmasData Text := Fail.toResult (() => parseData input)
 
-def part1 (input: Text) (preamble: Nat): Result (Option Nat) Text :=
-  (parsed input).map (data => data.firstInvalid preamble)
+def part1 (input: Text) (preamble: Nat): Result (Option Nat) Text := (parsed input).map (.firstInvalid preamble)
 
 def part2 (input: Text) (preamble: Nat): Result (Option Nat) Text :=
   (parsed input).map (data => data.firstInvalid preamble |> .flatMap data.weakness)
@@ -38,9 +37,9 @@ def example: Text := """
   576
   """
 
-test "example, the numbers" := (parsed example).map (data => data.numbers.take 3) == Ok [35, 20, 15]
+test "example, the numbers" := (parsed example).map (.numbers.take 3) == Ok [35, 20, 15]
 test "example, part 1" := part1 example (preamble := 5) == Ok (Some 127)
-test "example, the run" := (parsed example).map (data => data.runSumming 127) == Ok (Some [15, 25, 47, 40])
+test "example, the run" := (parsed example).map (.runSumming 127) == Ok (Some [15, 25, 47, 40])
 test "example, part 2" := part2 example (preamble := 5) == Ok (Some 62)
 
 -- The puzzle's own cases, with the numbers 1 to 25 before.

@@ -259,7 +259,7 @@ theorem isRectangleIff ∀ (grid: Grid a): grid.isRectangle = True ↔ grid.Rect
   forward = all row member => (all.read row member).read,
   backward = rectangle =>
     List.allOfAll
-      (row => row.length == grid.width)
+      (.length == grid.width)
       grid.rows
       (List.allOfMem (row => (row.length == grid.width) = True) grid.rows (row member =>
         rewrite rectangle row member then DecEq.refl grid.width))

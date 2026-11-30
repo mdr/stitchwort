@@ -32,7 +32,7 @@ test "parse rejects too few and too many" :=
     )
 test "parse rejects a blank line" :=
   tilesOf "7,1\n\n" == Err "line 2, column 1: expected a number, got the end of the line"
-test "example has 8 tiles" := example.map (tiles => tiles.length) == Ok 8
+test "example has 8 tiles" := example.map (.length) == Ok 8
 
 test "area counts both corners" :=
   (rectangle (tile 2 5) (tile 9 7)).area == 24

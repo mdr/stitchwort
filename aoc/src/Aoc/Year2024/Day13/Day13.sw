@@ -128,5 +128,4 @@ def Machine.corrected (machine: Machine): Machine :=
 def solvePart1 (machines: List Machine): Nat :=
   machines.sumBy (machine => machine.fewestTokensWithin 100 |> .getOrElse 0)
 
-def solvePart2 (machines: List Machine): Nat :=
-  machines.sumBy (machine => machine.corrected |> .fewestTokens |> .getOrElse 0)
+def solvePart2 (machines: List Machine): Nat := machines.sumBy (.corrected |> .fewestTokens |> .getOrElse 0)

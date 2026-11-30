@@ -67,7 +67,7 @@ theorem stepCells ∀ (cavern: Cavern):
   rewrite stepIsSpec cavern,
       cellsMapCells cavern.grid.rows (at level =>
         if cavern.flashers.has at then 0 else cavern.flashers.energy at level),
-      List.mapMap cavern.grid.cells (cell => cell.snd == 0) (cell =>
+      List.mapMap cavern.grid.cells (.snd == 0) (cell =>
         (cell.fst, if cavern.flashers.has cell.fst then 0 else cavern.flashers.energy cell.fst cell.snd)) then
     List.mapCong cavern.grid.cells _ _ (cell => zeroAfter cavern.flashers cell.fst cell.snd)
 
@@ -77,8 +77,8 @@ theorem zerosCorrect ∀ (cavern: Cavern) (flashed: Position → Bool)
     cavern.step.zeros = flashCount cavern flashed :=
   let same := flashersUnique cavern cavern.flashers.has flashed (flashersCorrect cavern) spec
   calc cavern.step.zeros
-    _ = (cavern.step.cells.map (cell => cell.snd == 0)).count (b => b) :=
-      Eq.flipped (List.countMap cavern.step.cells (b => b) (cell => cell.snd == 0))
+    _ = (cavern.step.cells.map (.snd == 0)).count (b => b) :=
+      Eq.flipped (List.countMap cavern.step.cells (b => b) (.snd == 0))
     _ = (cavern.grid.cells.map (cell => cavern.flashers.has cell.fst)).count (b => b) := rewrite stepCells cavern
     _ = cavern.grid.cells.count (cell => cavern.flashers.has cell.fst) :=
       List.countMap cavern.grid.cells (b => b) (cell => cavern.flashers.has cell.fst)
@@ -90,8 +90,8 @@ theorem allZeroCorrect ∀ (cavern: Cavern) (flashed: Position → Bool)
     cavern.step.allZero = cavern.grid.cells.all (cell => flashed cell.fst) :=
   let same := flashersUnique cavern cavern.flashers.has flashed (flashersCorrect cavern) spec
   calc cavern.step.allZero
-    _ = (cavern.step.cells.map (cell => cell.snd == 0)).all (b => b) :=
-      Eq.flipped (List.allMapBool cavern.step.cells (b => b) (cell => cell.snd == 0))
+    _ = (cavern.step.cells.map (.snd == 0)).all (b => b) :=
+      Eq.flipped (List.allMapBool cavern.step.cells (b => b) (.snd == 0))
     _ = (cavern.grid.cells.map (cell => cavern.flashers.has cell.fst)).all (b => b) := rewrite stepCells cavern
     _ = cavern.grid.cells.all (cell => cavern.flashers.has cell.fst) :=
       List.allMapBool cavern.grid.cells (b => b) (cell => cavern.flashers.has cell.fst)

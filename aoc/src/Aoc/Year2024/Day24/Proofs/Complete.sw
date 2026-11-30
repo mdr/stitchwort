@@ -62,9 +62,9 @@ theorem settleKeeps ∀ (wire: Wire) (values: Values) (waiting: List Gate)
     | True =>
       rewrite settleMore values waiting fewer then
         settleKeeps wire
-          (fireAll values (waiting.filter (gate => gate.ready values)))
+          (fireAll values (waiting.filter (.ready values)))
           (waiting.filter (gate => ¬(gate.ready values)))
-          (fireOntoKeeps values wire (waiting.filter (gate => gate.ready values)) values there)
+          (fireOntoKeeps values wire (waiting.filter (.ready values)) values there)
           [decreasing := fewer]
 
 --| When the gates have settled, each gate either has put a value on its
@@ -88,19 +88,18 @@ theorem settleCovers ∀ (device: Device) (values: Values) (waiting: List Gate)
                     (filterFull (gate => ¬(gate.ready values)) waiting fewer gate member))))
           | Inr there => Inl there
     | True =>
-      let next := fireAll values (waiting.filter (gate => gate.ready values))
+      let next := fireAll values (waiting.filter (.ready values))
       let nextCovered: ∀ (gate: Gate) => gate ∈ device.gates
         → gate ∈ waiting.filter (gate => ¬(gate.ready values)) ∨ gate.output ∈ next :=
         (other otherWired =>
           match covered other otherWired with
-            | Inr there =>
-              Inr (fireOntoKeeps values other.output (waiting.filter (gate => gate.ready values)) values there)
+            | Inr there => Inr (fireOntoKeeps values other.output (waiting.filter (.ready values)) values there)
             | Inl member =>
               match isReady: other.ready values with
                 | True =>
                   Inr
                     (fireOntoAdds values other
-                      (waiting.filter (gate => gate.ready values))
+                      (waiting.filter (.ready values))
                       values
                       (List.memFilterIntro waiting _ member isReady))
                 | False => Inl (List.memFilterIntro waiting _ member (rewrite isReady)))

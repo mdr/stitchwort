@@ -94,7 +94,7 @@ test "example, part 2" := (city example).map solvePart2 == Ok 34
 test "two antennas, part 1" := antinodes twoAntennas == Ok [at 1 3, at 7 6]
 test "three antennas, part 1" := (city threeAntennas).map solvePart1 == Ok 4
 test "a lone A, part 1" := (city loneA).map solvePart1 == Ok 4
-test "the A's location is an antinode" := antinodes loneA |> .map (found => found.any (== at 7 6)) == Ok True
+test "the A's location is an antinode" := antinodes loneA |> .map (.any (== at 7 6)) == Ok True
 test "three T antennas, part 2" := (city threeT).map solvePart2 == Ok 9
 test "three T antennas, part 1" := (city threeT).map solvePart1 == Ok 3
 
@@ -149,7 +149,7 @@ test "different frequencies have no antinodes" := ((city """
   ...""").map solvePart2) == (Ok 0, Ok 0)
 test "frequencies are case sensitive and include digits" := (city """
   aA0
-  ...""").map (map => map.antennas.map (antenna => antenna.frequency)) == Ok ['a', 'A', '0']
+  ...""").map (map => map.antennas.map .frequency) == Ok ['a', 'A', '0']
 test "a final line break is allowed" := (city "a.a\n").map solvePart2 == Ok 3
 
 test "parse error, a ragged row" :=

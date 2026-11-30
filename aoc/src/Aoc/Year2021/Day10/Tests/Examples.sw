@@ -26,8 +26,7 @@ def parsed (input: Text): Result (List (List Token)) Text := Fail.toResult (() =
 def example: List (List Token) := Fail.orElse [] (() => parseLines exampleText)
 
 --| One line's tokens, without the parser (for the theorems below).
-def tokens (line: Text): List Token :=
-  line.toList.filterMap (char => allTokens.toList.find (token => token.char == char))
+def tokens (line: Text): List Token := line.toList.filterMap (char => allTokens.toList.find (.char == char))
 
 test "parse the example" := example.length == 10 ∧ example.headOr [] == tokens "[({(<(())[]>[[{[]{<()<>>"
 test "a stray character" :=

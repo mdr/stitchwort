@@ -86,7 +86,7 @@ def parseNotes (input: Text): {Fail} Notes := Parse.all input notes
 
 -- Part 1
 
-def Notes.fitsSomeField (notes: Notes) (value: Nat): Bool := notes.rules.any (rule => rule.allows value)
+def Notes.fitsSomeField (notes: Notes) (value: Nat): Bool := notes.rules.any (.allows value)
 
 --| Part 1: the sum of the nearby tickets' values that fit no field.
 def Notes.errorRate (notes: Notes): Nat :=
@@ -98,7 +98,7 @@ def Notes.isValid (notes: Notes) (ticket: Ticket): Bool := ticket.values.all not
 
 def Notes.validTickets (notes: Notes): List Ticket := notes.nearby.filter notes.isValid
 
-def allowing (fields: List Rule) (value: Nat): List Rule := fields.filter (rule => rule.allows value)
+def allowing (fields: List Rule) (value: Nat): List Rule := fields.filter (.allows value)
 
 --| The fields still possible at each position, once `ticket` has ruled out
 --| those that don't allow its value there.
@@ -112,13 +112,12 @@ def Notes.candidates (notes: Notes): List (List Rule) :=
 --| The field at each position, if the tickets settle it. Every valid
 --| ticket must have a value for every field.
 def Notes.fieldOrder (notes: Notes): Option (List Rule) :=
-  if notes.validTickets.all (ticket => ticket.values.length == notes.rules.length) then assign notes.candidates
-  else None
+  if notes.validTickets.all (.values.length == notes.rules.length) then assign notes.candidates else None
 
 --| The product of the ticket's values whose field, in `order`, starts with
 --| `departure`.
 def Ticket.departureProduct (ticket: Ticket) (order: List Rule): Nat :=
-  List.zip order ticket.values |> .filter (pair => pair.fst.isDeparture) |> .map .snd |> .product
+  List.zip order ticket.values |> .filter (.fst.isDeparture) |> .map .snd |> .product
 
 --| Part 2: your ticket's departure product, if the fields settle.
 def Notes.departureProduct (notes: Notes): Option Nat := notes.fieldOrder.map notes.yours.departureProduct

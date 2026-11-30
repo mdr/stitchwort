@@ -110,8 +110,7 @@ test "a reachable end scores" := parsed """
 
 test "the spec's moves on the one-turn maze" :=
   let moves: List Move := [Forward, Counterclockwise, Forward]
-  onMaze oneTurn (turned =>
-    follow turned (startingReindeer turned) moves |> .map (standings => standings.map (standing => standing.position)))
+  onMaze oneTurn (turned => follow turned (startingReindeer turned) moves |> .map (.map .position))
     == Ok (Some [at 2 1, at 2 2, at 2 2, at 1 2])
     && score moves == 1002
 test "the spec's moves stop at a wall" :=
@@ -127,8 +126,7 @@ test "steps" :=
     && step (at 3 4) North == Some (at 2 4)
     && step (at 3 4) West == Some (at 3 3)
 test "turns" :=
-  headings.map (facing => facing.turnRight) == [East, South, West, North]
-    && headings.map (facing => facing.turnLeft) == [West, North, East, South]
+  headings.map (.turnRight) == [East, South, West, North] && headings.map (.turnLeft) == [West, North, East, South]
 test "headings and directions" := headings.map Heading.toDirection == [Up, Right, Down, Left]
 test "moves out of the start of the one-turn maze" :=
   onMaze oneTurn (turned =>
@@ -163,7 +161,7 @@ test "parse" := (parsed """
   #SE#
   ####
   """ |> .map (found => (found.start, found.end, found.openTiles.toList))) == Ok (at 1 1, at 1 2, [at 1 1, at 1 2])
-test "parse without a final line break" := (parsed "####\n#SE#\n####" |> .map (found => found.openTiles.size)) == Ok 2
+test "parse without a final line break" := (parsed "####\n#SE#\n####" |> .map .openTiles.size) == Ok 2
 test "no start" := (parsed "####\n#.E#\n####\n" |> .map (found => ())) == Err "no S tile"
 test "two ends" := (parsed "#####\n#SEE#\n#####\n" |> .map (found => ())) == Err "more than one E tile"
 test "a bad tile" :=

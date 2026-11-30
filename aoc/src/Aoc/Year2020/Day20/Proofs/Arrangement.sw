@@ -44,13 +44,13 @@ theorem neighbourFound ∀ (jigsaw: Jigsaw) (tile: Tile) (edge: Edge) (placed: T
 theorem rightOfFits ∀ (jigsaw: Jigsaw) (tile next: Tile)
     (found: jigsaw.rightOf tile = Some next):
     next.image.left = tile.image.right ∧ TurnedOther jigsaw tile next :=
-  match neighbourFound jigsaw tile tile.image.right (next => next.image.left == tile.image.right) next found with
+  match neighbourFound jigsaw tile tile.image.right (.image.left == tile.image.right) next found with
     | Both fits turned => Both fits.read turned
 
 theorem belowFits ∀ (jigsaw: Jigsaw) (tile next: Tile)
     (found: jigsaw.below tile = Some next):
     next.image.top = tile.image.bottom ∧ TurnedOther jigsaw tile next :=
-  match neighbourFound jigsaw tile tile.image.bottom (next => next.image.top == tile.image.bottom) next found with
+  match neighbourFound jigsaw tile tile.image.bottom (.image.top == tile.image.bottom) next found with
     | Both fits turned => Both fits.read turned
 
 theorem rowAfterFits ∀ (jigsaw: Jigsaw) (tile: Tile) (fuel: Nat): RowFits [tile, ..jigsaw.rowAfter tile fuel] :=

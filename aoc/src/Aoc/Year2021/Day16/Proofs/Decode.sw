@@ -39,7 +39,7 @@ theorem encodingUnique ∀ (first second: Packet) (rest1 rest2: List Bool)
   let read1 := readPacketComplete first formed1 rest1
   let read2 := readPacketComplete second formed2 rest2
   let both := rewrite same at read1 then somePairInjective (Eq.trans read1.flipped read2)
-  Both both.left (Eq.cong (reader => reader.unread) both.right)
+  Both both.left (Eq.cong (.unread) both.right)
 
 --| The parser's guarantee: the input is hexadecimal digits, and the packet
 --| it reads is well formed, and its encoding starts the transmission's bits

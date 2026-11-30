@@ -34,9 +34,9 @@ def JigsawWritten (read: List Char) (jigsaw: Jigsaw): Prop :=
 --| is read left to right or top to bottom.
 def edges (image: Image): List (List Pixel) := [
   image.rows.headOr [],
-  image.rows.map (row => row.last.getOrElse Calm),
+  image.rows.map (.last.getOrElse Calm),
   image.rows.last.getOrElse [],
-  image.rows.map (row => row.headOr Calm)
+  image.rows.map (.headOr Calm)
 ]
 
 --| Tiles are rotated and flipped, so two edges can meet when their pixels
@@ -68,7 +68,7 @@ def Part1 (jigsaw: Jigsaw) (answer: Nat): Prop :=
 
 --| The pixel at `row` and `column`, counting from the top left; none off
 --| the image.
-def pixelAt (image: Image) (row column: Nat): Option Pixel := (image.rows.get row).flatMap (pixels => pixels.get column)
+def pixelAt (image: Image) (row column: Nat): Option Pixel := (image.rows.get row).flatMap (.get column)
 
 --| A sea monster, as `monster` draws it, with its top left at `row` and
 --| `column` of `image`: each `#` of the monster is on a `#` of the image.

@@ -60,7 +60,7 @@ theorem treesOnSpec ∀ (map: Grid Square)
   rewrite pathRange slope { row = 0, column = 0 } map.height,
       List.takeWhileMap
         (step => ({ row = 0 + step * slope.down, column = 0 + step * slope.right }: Position))
-        (position => position.row < map.height)
+        (.row < map.height)
         (List.rangeFrom map.height 1),
       List.lengthFilter,
       List.countMap then
@@ -77,7 +77,7 @@ theorem visitedEnough ∀ (map: Grid Square) (slope: Slope)
     (enough: map.height ≤ steps):
     (path slope { row = 0, column = 0 } steps).takeWhile (position => position.row < map.height) = visited map slope :=
   let onPath := (step: Nat) => ({ row = 0 + step * slope.down, column = 0 + step * slope.right }: Position)
-  let below: Position → Bool := position => position.row < map.height
+  let below: Position → Bool := (.row < map.height)
   rewrite pathRange slope { row = 0, column = 0 } steps,
       pathRange slope { row = 0, column = 0 } map.height,
       List.takeWhileMap onPath below (List.rangeFrom steps 1),

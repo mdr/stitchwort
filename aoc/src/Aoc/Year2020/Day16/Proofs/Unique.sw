@@ -17,7 +17,7 @@ theorem narrowAgrees ∀ (other: List Rule) (candidates: List (List Rule)) (valu
     | [], [], [] => Trivial
     | [rule, ..other], [fields, ..candidates], [value, ..values] =>
       Both
-        (List.memFilterIntro fields (field => field.allows value) members.left allows.left)
+        (List.memFilterIntro fields (.allows value) members.left allows.left)
         (narrowAgrees other candidates values members.right allows.right)
 
 theorem foldAgrees ∀ (other: List Rule) (tickets: List Ticket) (candidates: List (List Rule))
@@ -51,7 +51,7 @@ theorem fieldOrderOnly ∀ (notes: Notes) (order: List Rule)
     (found: notes.fieldOrder = Some order) (other: List Rule)
     (fits: Spec.FieldOrder notes other):
     other = order :=
-  match lengths: notes.validTickets.all (ticket => ticket.values.length == notes.rules.length) with
+  match lengths: notes.validTickets.all (.values.length == notes.rules.length) with
     | True =>
       match fits with
         | Both length (Both distinct (Both members tickets)) =>

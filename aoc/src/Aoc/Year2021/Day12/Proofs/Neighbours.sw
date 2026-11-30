@@ -62,7 +62,7 @@ theorem neighboursOfMem ∀ (passages: List Passage) (cave y: Cave):
     y ∈ neighboursOf passages cave ↔ connected passages cave y = True :=
   {
     forward = found =>
-      let leadsTo := passage => passage.leadsTo cave
+      let leadsTo := (.leadsTo cave)
       List.anyElim
         (edge => y ∈ leadsTo edge) _
         passages
@@ -82,7 +82,7 @@ theorem neighboursOfMem ∀ (passages: List Passage) (cave y: Cave):
                         | Inl same => Witness { from, to } (Both member (rewrite fc, tc, <- same, DecEq.refl from))
                         | Inr nothing => nothing.impossible),
     backward = joined =>
-      let leadsTo := passage => passage.leadsTo cave
+      let leadsTo := (.leadsTo cave)
       let Witness edge (Both member joins) := joined
       match edge with
         | { from, to } =>

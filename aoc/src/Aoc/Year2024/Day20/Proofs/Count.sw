@@ -64,7 +64,7 @@ theorem distinctCounted ∀ (racetrack: Racetrack) (fromStart toEnd: Map Positio
     List.Distinct (counted racetrack fromStart toEnd honest length threshold) :=
   List.distinctFlatMap
     (countedFrom fromStart toEnd honest length threshold)
-    (cheat => cheat.start)
+    (.start)
     racetrack.track.toList
     (Map.keysDistinct racetrack.track.items)
     (start member =>
@@ -77,7 +77,7 @@ theorem distinctCounted ∀ (racetrack: Racetrack) (fromStart toEnd: Map Positio
               (savesFrom toEnd honest threshold start before)
               (distinctAround start length))
             (end => ({ start, end }: Cheat))
-            (first second same => Eq.cong (cheat => cheat.end) same)
+            (first second same => Eq.cong (.end) same)
         | None => Trivial)
     (start member cheat inStart =>
       match got: fromStart.get start with
@@ -193,7 +193,7 @@ theorem countCheatsCorrect ∀ (racetrack: Racetrack)
           (Both
             (cheat =>
               {
-                forward = member => member.impossible,
+                forward = .impossible,
                 backward = saves =>
                   Exists.elim saves.right (fastest rest =>
                     Exists.elim rest (before more =>

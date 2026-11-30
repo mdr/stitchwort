@@ -99,4 +99,4 @@ def monsterAt (position: Position): List Monster → Option Monster
   | [monster, ..others] => if monster.position == position then Some monster else monsterAt position others
 
 --| The first item lying on a cell, if any.
-def itemAt (position: Position) (items: List Item): Option Item := items.find (item => item.position == position)
+def itemAt (position: Position) (items: List Item): Option Item := items.find (.position == position)

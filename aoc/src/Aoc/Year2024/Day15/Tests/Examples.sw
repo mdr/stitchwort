@@ -66,8 +66,7 @@ def documentOf (input: Text): Result Document Text := parsed input
 
 --| A warehouse drawn as the puzzle draws it, in a map whose rows are `rows`,
 --| with no moves: for edge cases.
-def warehouseOf (rows: Text): Result Warehouse Text :=
-  documentOf "${rows}\n\n<\n" |> .map (document => document.warehouse)
+def warehouseOf (rows: Text): Result Warehouse Text := documentOf "${rows}\n\n<\n" |> .map .warehouse
 
 def at (row column: Int): Cell := { rows = row, columns = column }
 
@@ -164,7 +163,7 @@ test "pushing up into a wall" := warehouseOf """
 test "the GPS of a box" := (at 1 4).gps == 104
 
 --| Edge cases, part 2.
-def wideOf (rows: Text): Result Warehouse Text := warehouseOf rows |> .map (warehouse => warehouse.widen)
+def wideOf (rows: Text): Result Warehouse Text := warehouseOf rows |> .map .widen
 
 test "widening" := wideOf "#O@." |> .map (warehouse => draw True warehouse 1 8) == Ok ["##[]@..."]
 test "pushing a wide box left" :=
@@ -193,7 +192,7 @@ test "parse" := parsed """
 
   <>
   ^v
-  """ |> .map (document => document.moves) == Ok [Left, Right, Up, Down]
+  """ |> .map (.moves) == Ok [Left, Right, Up, Down]
 test "parse the positions" := parsed """
   #@O.
 

@@ -52,7 +52,7 @@ theorem startInRegion ∀ (garden: Garden) (start: Position) (plant: Char)
   (regionOfIsRegion garden start plant grows start).backward (joinedRefl garden start)
 
 --| The regions containing `position`.
-def regionsWith (regions: List Region) (position: Position): Nat := regions.count (region => region.contains position)
+def regionsWith (regions: List Region) (position: Position): Nat := regions.count (.contains position)
 
 --| From a closed `seen`, the regions found are disjoint from `seen` and
 --| from each other.
@@ -75,7 +75,7 @@ theorem atMostOnce ∀ (garden: Garden) (position: Position) (starts: List Posit
                 | Inl before => Inl (closed from other before joined)
                 | Inr isIn => Inr (regionClosed garden start plant grows from other isIn joined))
           let later := atMostOnce garden position rest after closedAfter (other member => plots other (Inr member))
-          rewrite List.countCons (garden.regionsFrom rest after) region (region => region.contains position) then
+          rewrite List.countCons (garden.regionsFrom rest after) region (.contains position) then
             match here: region.contains position with
               | True =>
                 let isIn := here.read
@@ -107,7 +107,7 @@ theorem covered ∀ (garden: Garden) (position: Position) (starts: List Position
         | False => Exists.elim (plots start (Inl byComputing)) (plant grows =>
           let region := garden.regionOf start
           let after := region.plots.foldLeft seen Set.insert
-          rewrite List.countCons (garden.regionsFrom rest after) region (region => region.contains position) then
+          rewrite List.countCons (garden.regionsFrom rest after) region (.contains position) then
             let inRegion: position ∈ region.plots
               → (position ∈ seen)
                 ∨ (1 ≤ Bool.toNat (region.contains position) + regionsWith (garden.regionsFrom rest after) position) :=

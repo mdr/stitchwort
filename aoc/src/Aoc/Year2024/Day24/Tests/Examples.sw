@@ -87,7 +87,7 @@ test "wire names" :=
 test "wire names back" := [X 0, Y 7, Z 45, Other "abc"].map .name == ["x00", "y07", "z45", "abc"]
 
 test "parse a gate" :=
-  onDevice smallText (device => device.gates.headOr { left = X 9, operation = Or, right = X 9, output = X 9 })
+  onDevice smallText (.gates.headOr { left = X 9, operation = Or, right = X 9, output = X 9 })
     == Ok { left = X 0, operation = And, right = Y 0, output = Z 0 }
 
 test "parse without a final line break" :=

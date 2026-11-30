@@ -56,8 +56,8 @@ type Edge = { pixels: List Pixel }
 
 def Image.top (image: Image): Edge := { pixels = image.rows.headOr [] }
 def Image.bottom (image: Image): Edge := { pixels = image.rows.last.getOrElse [] }
-def Image.left (image: Image): Edge := { pixels = image.rows.map (row => row.headOr Calm) }
-def Image.right (image: Image): Edge := { pixels = image.rows.map (row => row.last.getOrElse Calm) }
+def Image.left (image: Image): Edge := { pixels = image.rows.map (.headOr Calm) }
+def Image.right (image: Image): Edge := { pixels = image.rows.map (.last.getOrElse Calm) }
 
 --| Clockwise from the top.
 def Image.edges (image: Image): List Edge := [image.top, image.right, image.bottom, image.left]
@@ -81,9 +81,9 @@ type Jigsaw = { tiles: List Tile }
 --| the first: what turning and flipping need (`Proofs.Rectangle`).
 def Image.isRectangle (image: Image): Bool := match image.rows with
   | [] => False
-  | [first, ..rest] => first.length != 0 && image.rows.all (row => row.length == first.length)
+  | [first, ..rest] => first.length != 0 && image.rows.all (.length == first.length)
 
-def Jigsaw.rectangular (jigsaw: Jigsaw): Bool := jigsaw.tiles.all (tile => tile.image.isRectangle)
+def Jigsaw.rectangular (jigsaw: Jigsaw): Bool := jigsaw.tiles.all .image.isRectangle
 
 -- The format
 
@@ -130,10 +130,10 @@ def Jigsaw.neighbour (jigsaw: Jigsaw) (tile: Tile) (edge: Edge) (placed: Tile â†
     |> .find placed
 
 def Jigsaw.rightOf (jigsaw: Jigsaw) (tile: Tile): Option Tile :=
-  jigsaw.neighbour tile tile.image.right (next => next.image.left == tile.image.right)
+  jigsaw.neighbour tile tile.image.right (.image.left == tile.image.right)
 
 def Jigsaw.below (jigsaw: Jigsaw) (tile: Tile): Option Tile :=
-  jigsaw.neighbour tile tile.image.bottom (next => next.image.top == tile.image.bottom)
+  jigsaw.neighbour tile tile.image.bottom (.image.top == tile.image.bottom)
 
 --| The tiles to the right of `tile`, in order, until one has nothing to
 --| its right; `fuel` bounds how many.
@@ -169,7 +169,7 @@ def Jigsaw.arrange (jigsaw: Jigsaw): {Fail} Arrangement := { rows = jigsaw.rowsF
 
 --| The image the tiles make together, each without its border.
 def Arrangement.image (arrangement: Arrangement): Image :=
-  let band := (row: List Tile) => row.map (tile => tile.image.interior.rows) |> .transpose |> .map (.concat)
+  let band := (row: List Tile) => row.map (.image.interior.rows) |> .transpose |> .map (.concat)
   { rows = arrangement.rows.flatMap band }
 
 def Jigsaw.assemble (jigsaw: Jigsaw): {Fail} Image := jigsaw.arrange.image

@@ -33,7 +33,7 @@ def example2: Text := """
 def lightRed: Colour := { shade = "light", hue = "red" }
 
 test "example, the first rule" :=
-  (parsed example).map (rules => rules.all.take 1)
+  (parsed example).map (.all.take 1)
     == Ok [
       {
         colour = lightRed,

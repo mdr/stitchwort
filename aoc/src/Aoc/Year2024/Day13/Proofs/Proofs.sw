@@ -18,7 +18,7 @@ theorem part2Correct ∀ (machines: List Machine)
     (nonzero: ∀ (machine: Machine) => machine ∈ machines → machine.determinant ≠ 0):
     Part2Answer machines (solvePart2 machines) :=
   Witness
-    (machine => machine.corrected.fewestTokens)
+    (.corrected.fewestTokens)
     (Both
       (machine member =>
         rewrite <- correctedIsSpec machine then fewestTokensCorrect machine.corrected (nonzero machine member))

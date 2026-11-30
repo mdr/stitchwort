@@ -44,7 +44,7 @@ test "the example's size and start" :=
   onExample (lab => lab.height == 10 && lab.width == 10 && lab.start == at 6 4) == Ok True
 test "the example's obstructions" :=
   onExample (lab => lab.obstructions.size == 8 && at 0 4 ∈ lab.obstructions) == Ok True
-test "the example's guard doesn't loop" := onExample (lab => lab.loops) == Ok False
+test "the example's guard doesn't loop" := onExample (.loops) == Ok False
 --| The six positions the puzzle shows for the new obstruction.
 test "the example's six trapping positions" :=
   onExample (lab =>
@@ -76,7 +76,7 @@ test "turning at the edge, then leaving to the right" := (labOf ["..#", "...", "
 test "turning at a wall then leaving" := (labOf ["#..", "^.."]).map solvePart1 == Ok (Some 3)
 test "boxed in on all four sides loops" := (labOf [".#.", "#^#", ".#."]).map solvePart1 == Ok (None)
 test "a box loops in part 2 too" := (labOf [".#.", "#^#", ".#."]).map solvePart2 == Ok (None)
-test "a square route loops" := (labOf [".#...", "....#", ".....", "#^...", "...#."]).map (lab => lab.loops) == Ok True
+test "a square route loops" := (labOf [".#...", "....#", ".....", "#^...", "...#."]).map (.loops) == Ok True
 test "one obstruction can close a square" :=
   (labOf [".#...", "....#", ".....", ".^...", "...#."]).map solvePart2 == Ok (Some 1)
 test "no obstruction can trap a guard in one column" := (labOf [".", ".", "^"]).map solvePart2 == Ok (Some 0)

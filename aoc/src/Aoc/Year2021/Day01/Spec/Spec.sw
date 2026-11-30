@@ -12,7 +12,7 @@ def increases (measurements: List Nat): Nat := measurements.zipWithNext |> .coun
 --| Every run of `size` consecutive measurements, in order: the first `size`
 --| measurements from each place in the list, where `size` of them are left.
 def slidingWindows (size: Nat) (measurements: List Nat): List (List Nat) :=
-  measurements.tails |> .map (.take size) |> .filter (window => window.length == size)
+  measurements.tails |> .map (.take size) |> .filter (.length == size)
 
 --| Part 2 (with `size` 3): add up each sliding window, and count the sums that
 --| are larger than the sum before them.

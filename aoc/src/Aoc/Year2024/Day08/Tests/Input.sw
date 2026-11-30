@@ -14,8 +14,7 @@ test "real input, size" :=
 --| Every frequency has a second antenna, so every antenna is a part 2
 --| antinode.
 test "real input, no lone antennas" :=
-  inputCity.map (city => city.antennas.all (antenna => city.antennaPairs.any (pair => pair.fst == antenna.position)))
-    == Ok True
+  inputCity.map (city => city.antennas.all (antenna => city.antennaPairs.any (.fst == antenna.position))) == Ok True
 
 --| No two antennas of a frequency are a multiple of 3 apart in both
 --| directions, so there are no antinodes between antennas: each pair has one

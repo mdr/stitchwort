@@ -81,7 +81,7 @@ def FoodList.isSafe (list: FoodList) (ingredient: Ingredient): Bool :=
 
 --| Part 1: how many times the ingredients that can hold no allergen
 --| appear, counting each food they're in.
-def FoodList.safeAppearances (list: FoodList): Nat := list.foods.sumBy (food => food.ingredients.count list.isSafe)
+def FoodList.safeAppearances (list: FoodList): Nat := list.foods.sumBy (.ingredients.count list.isSafe)
 
 -- Part 2
 
