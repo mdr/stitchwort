@@ -30453,7 +30453,7 @@
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5213",
       "labels": [
-        "kind:design",
+        "kind:feature",
         "impact:medium"
       ],
       "epic": "syntax-language",
