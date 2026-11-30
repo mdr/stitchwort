@@ -31191,7 +31191,7 @@
       "id": 5253,
       "title": "Open goals warn by default (D3817): check/test/run carry on past ? holes and report them as warnings naming what relies on them; strict on demand (--strict, check: open-goals: error); the repo's own checks run strict over std, aoc, games/rogue, examples; audit never counts a theorem relying on an open goal as proved",
       "status": "doing",
-      "agent": "Sonnet",
+      "agent": "Opus",
       "where": ".claude/worktrees/SW-5253",
       "labels": [
         "kind:feature",
