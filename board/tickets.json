@@ -32491,7 +32491,7 @@
     {
       "id": 5325,
       "title": "Std winner lemmas from AoC 2018 day 4 (Winners.sw), Ord-general, for Map.maxKeysBy and List.maxAllBy (and min versions where cheap): List.distinctMapFilter; Map.maxKeysByDistinct; a lone winner strictly beats every other key; a tie (two or more winners) means no key strictly beats all others; a key that strictly beats all others is the lone winner; maxKeysBy f = [] ↔ the map is empty",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5325",
       "labels": [
@@ -32499,10 +32499,12 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "AoC 2018 session relaying Matt, 30 Nov 2026 (aoc/src/Aoc/Year2018/Day04/Proofs/Winners.sw, Nat-only, phrased via a day-local score). Std versions quantify over keys in the map (m.get k = Some v), Ord-general. Names in std's style (see SW-5290's Map.memMaxKeysBy, maxBySome). Std only; don't edit Year2018; message the AoC 2018 session on merge. Sonnet.",
+      "body": "AoC 2018 session relaying Matt, 30 Nov 2026 (aoc/src/Aoc/Year2018/Day04/Proofs/Winners.sw, Nat-only, phrased via a day-local score). Std versions quantify over keys in the map (m.get k = Some v), Ord-general. Names in std's style (see SW-5290's Map.memMaxKeysBy, maxBySome). Std only; don't edit Year2018; message the AoC 2018 session on merge. Sonnet.\n\nProgress 30 Nov: all six lemma kinds proved for Map.maxKeysBy and minKeysBy, plus List.maxAllBy/minAllBy counterparts (Filter.sw), Ord.lessIrrefl/notLessLe/lessOrLe. List.distinctMapFilter already existed (Filter.sw). Tests: check/test --std, hash_stability etc. 22 pass. Model result: Sonnet, worked, ~15 min (est. 40).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "9adfa2ba6"
+      ]
     },
     {
       "id": 5326,
