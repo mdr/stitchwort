@@ -1,5 +1,5 @@
 {
-  "next": 5223,
+  "next": 5224,
   "tickets": [
     {
       "id": 47,
@@ -30611,6 +30611,22 @@
       ],
       "epic": "std-library",
       "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Pair's order theorems now live in Ord/Pair.sw (SW-5196). Check std for equivalents first; full API docs.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5223,
+      "title": "Hint triage: sample the three big remaining hint groups (L-SHADOW in theorem proofs 184, L-MEMBERSHIP in theorem statements 184, L-NAMED-ARGUMENTS in tests 99) and recommend keep / narrow / fix for each, with evidence",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5223",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Overmind's count at 42d96f78c, 30 Nov 2026: aoc 684 + rogue 26 hints; these three groups are 467 of them and --fix can't reach them. Paper lane (Opus) writes docs/reviews/SW-N-hint-triage.md; D questions for Matt from it.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
