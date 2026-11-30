@@ -30132,7 +30132,7 @@
     {
       "id": 5194,
       "title": "lint --fix=membership: (1) refused at 2020 Day01 Proofs.sw:95 findPairSound with E-TYPE-MISMATCH ('in needs a list, a set or a map on its right'); (2) 26 leftover L-MEMBERSHIP hints are in declarations the fix log never mentions (not fixed, skipped or refused), e.g. 2018 Day01 Proofs/Modular.sw:101 (a hypothesis's type) and :186 (a let's annotation in a proof); every offered fix should be accounted for in --json",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5194",
       "labels": [
@@ -30140,10 +30140,14 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Overmind's SW-5174 sweep, 30 Nov 2026. A second E-PARSE refusal (2024 Day06 Part2.sw:245 trapSetsSame) is noted on SW-5187.\n\nSW-5223: 11 sampled L-MEMBERSHIP leftovers are inside proofs (not statements), e.g. Year2018/Day01/Proofs/Modular.sw:186, Year2024/Day23/Proofs/Part2.sw:137.\n\nSW-5174b statement sweep (Overmind, 30 Nov): still refused 2020 Day01 Proofs.sw:94 findPairSound (Set.contains Set.empty y = True → y ∈ [], E-TYPE-MISMATCH); two silent multi-line List.Mem leftovers in 2024 Day23 Proofs/Part1.sw:40 and :179 (no refusal or skip).\n\nLane: fixed (1) the checker's 'in' for a bare Set.empty container (implicits peeled), (2) multi-line membership fix + skipped/refused reporting for fix-less and sibling-refused hints; Modular.sw:186 and Part2:137 had no hint left (swept by SW-5224). Tests in lint_fix.rs; aoc Part1/2020 Day01 rewritten.",
+      "body": "Overmind's SW-5174 sweep, 30 Nov 2026. A second E-PARSE refusal (2024 Day06 Part2.sw:245 trapSetsSame) is noted on SW-5187.\n\nSW-5223: 11 sampled L-MEMBERSHIP leftovers are inside proofs (not statements), e.g. Year2018/Day01/Proofs/Modular.sw:186, Year2024/Day23/Proofs/Part2.sw:137.\n\nSW-5174b statement sweep (Overmind, 30 Nov): still refused 2020 Day01 Proofs.sw:94 findPairSound (Set.contains Set.empty y = True → y ∈ [], E-TYPE-MISMATCH); two silent multi-line List.Mem leftovers in 2024 Day23 Proofs/Part1.sw:40 and :179 (no refusal or skip).\n\nLane: fixed (1) the checker's 'in' for a bare Set.empty container (implicits peeled), (2) multi-line membership fix + skipped/refused reporting for fix-less and sibling-refused hints; Modular.sw:186 and Part2:137 had no hint left (swept by SW-5224). Tests in lint_fix.rs; aoc Part1/2020 Day01 rewritten.\n\nDone (Sonnet): container_kind looks past implicits (x ∈ Set.empty checks); multi-line operands fixed; a finding with no fix is reported skipped; siblings of a refused fix reported refused; every_membership_hint_is_accounted_for test. 3 aoc rewrites, same term. Model result: Sonnet, worked, 28 min (est. 50).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "c231ae578",
+        "1439ed7ce",
+        "d38dba492"
+      ]
     },
     {
       "id": 5195,
