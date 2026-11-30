@@ -1,11 +1,12 @@
---| Part 1 is correct: `solvePart1`'s answer meets strategy 1
---| (`part1Correct`), and it gives none exactly when nobody slept
---| (`part1None`).
+--| Part 1 is correct: `solvePart1`'s answer is the only one strategy 1
+--| allows (`part1Correct`), it gives none exactly when nobody slept
+--| (`part1None`), and it fails only on a tie, when no answer is the only
+--| one (`part1Tie`).
 
 namespace Aoc.Year2018.Day04.Proofs
 import Aoc.Year2018.Day04 (..)
 import Aoc.Year2018.Day04.Spec (..)
-import Std (Eq, List, Map, Nat, NonEmptyList, Option)
+import Std (Eq, Fail, List, Map, Nat, NonEmptyList, Option, Result)
 
 --| A guard's minutes asleep in all, from their group of naps.
 theorem minutesAsleepGroup ∀ (naps: List Nap) (guard: GuardId):
@@ -23,19 +24,6 @@ theorem timesAsleepGroup ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEm
         own,
         timesAsleepOwn naps guard minute
 
---| The guard whose group has the most minutes asleep is asleep for at
---| least as long as any other.
-theorem sleepiestMost ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyList Nap)
-    (sleepiest: (naps.groupBy .guard).maxBy (_ guardNaps => guardNaps.sumBy .length) = Some (guard, guardNaps))
-    (other: GuardId):
-    minutesAsleep naps other ≤ minutesAsleep naps guard :=
-  let (there, sleepier) :=
-    mapMaxByFacts (naps.groupBy .guard) (_ guardNaps => guardNaps.sumBy .length) guard guardNaps sleepiest
-  rewrite minutesAsleepGroup naps other, minutesAsleepGroup naps guard, there then
-    match theirs: Map.get (naps.groupBy .guard) other with
-      | Some otherNaps => sleepier other otherNaps theirs
-      | None => arithmetic
-
 --| A nap counts towards its guard's minutes asleep.
 theorem napInMinutesAsleep ∀ (naps: List Nap) (nap: Nap)
     (inNaps: nap ∈ naps):
@@ -47,90 +35,153 @@ theorem napInMinutesAsleep ∀ (naps: List Nap) (nap: Nap)
     nap
     (List.memFilterIntro naps own inNaps arithmetic)
 
---| A group of naps lasting some minutes in all has a minute asleep.
-theorem groupMinute ∀ (guardNaps: NonEmptyList Nap)
-    (slept: 0 < guardNaps.sumBy .length):
-    mostAsleepMinute guardNaps ≠ None :=
-  let total := List.lengthFlatMap Nap.minutes guardNaps.toList
-  let lengths := List.sumByCong guardNaps.toList _ _ (each => List.lengthRange each.asleep each.awake)
-  match minutes: guardNaps.toList.flatMap .minutes with
-    | [] => arithmetic
-    | [first, ..rest] =>
-      let occurs := List.countPositive [first, ..rest] (== first) first (Inl byComputing) arithmetic
-      let present := countsPresent [first, ..rest] first occurs
-      maxKeyByNone (Map.counts [first, ..rest]) (_ count => count) _ _ present
+--| The group sums `solvePart1` compares are the guards' minutes asleep.
+theorem guardScores ∀ (naps: List Nap):
+    Scores
+      (naps.filter (.length > 0) |> .groupBy .guard)
+      (_ guardNaps => guardNaps.sumBy .length)
+      (minutesAsleep naps) :=
+  let slept := naps.filter (.length > 0)
+  Both
+    (guard guardNaps there =>
+      let total := minutesAsleepGroup slept guard
+      rewrite there at total then rewrite <- minutesAsleepSlept naps guard, total)
+    (guard missing =>
+      let total := minutesAsleepGroup slept guard
+      rewrite missing at total then rewrite <- minutesAsleepSlept naps guard, total)
 
---| The answer is the sleepiest guard times their most-slept minute. Proof
---| idea: a guard's group of naps is their naps, so the group sums and the
---| minute tallies `maxBy` and `maxKeyBy` compare are `minutesAsleep` and
---| `timesAsleep`; a minute missing from the tally was never slept.
-theorem part1Correct ∀ (naps: List Nap) (answer: Nat) (solved: solvePart1 naps = Some answer): Strategy1 naps answer :=
-  let groups := naps.groupBy .guard
-  match sleepiest: groups.maxBy (_ guardNaps => guardNaps.sumBy .length) with
-    | Some (guard, guardNaps) =>
-      match minuteFound: mostAsleepMinute guardNaps with
-        | Some minute =>
-          let (there, sleepier) :=
-            mapMaxByFacts groups (_ guardNaps => guardNaps.sumBy .length) guard guardNaps sleepiest
-          let mostMinutes := sleepiestMost naps guard guardNaps sleepiest
-          let minutes := guardNaps.flatMap .minutes
-          let (count, counted, mostOften) := maxKeyByFacts (Map.counts minutes) (_ count => count) minute minuteFound
-          let times :=
-            Eq.trans (countsGet minutes minute count counted) (timesAsleepGroup naps guard guardNaps there minute)
-          let positive := Map.countsPositive minutes minute count counted
-          let mostTimes: ∀ (otherMinute: Nat) => timesAsleep naps guard otherMinute ≤ timesAsleep naps guard minute :=
-            otherMinute =>
-              let otherTimes := timesAsleepGroup naps guard guardNaps there otherMinute
-              if occurs: 0 < minutes.count (== otherMinute) then
-                let beaten := mostOften otherMinute _ (countsPresent minutes otherMinute occurs)
-                arithmetic
-              else arithmetic
-          (guard, minute, (Option.someInjective solved).flipped, mostMinutes, mostTimes, arithmetic)
+--| The minute tallies `mostAsleepMinute` compares, for a guard's group, are
+--| how often that guard was asleep at each minute.
+theorem minuteScores ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyList Nap)
+    (there: Map.get (naps.filter (.length > 0) |> .groupBy .guard) guard = Some guardNaps):
+    Scores (Map.counts (guardNaps.flatMap .minutes)) (_ count => count) (timesAsleep naps guard) :=
+  let minutes := guardNaps.flatMap .minutes
+  let times: ∀ (minute: Nat) => minutes.count (== minute) = timesAsleep naps guard minute := minute =>
+    Eq.trans
+      (timesAsleepGroup (naps.filter (.length > 0)) guard guardNaps there minute)
+      (timesAsleepSlept naps guard minute)
+  Both
+    (minute count counted => Eq.trans (times minute).flipped (Map.countsGet minutes minute count counted).flipped)
+    (minute missing =>
+      let counted := Map.getOrCounts minute minutes
+      rewrite missing at counted then rewrite <- times minute, counted.flipped)
 
---| Part 1 finds a guard whenever anyone has naps, and that guard a minute
---| whenever their naps last any time; the sleepiest guard's naps last as
---| long as any nap.
-theorem part1None ∀ (naps: List Nap): solvePart1 naps = None ↔ NobodySlept naps := {
-  forward = solved =>
-    (each inNaps =>
-      if short: each.awake ≤ each.asleep then short
-      else
-        let lasts := napInMinutesAsleep naps each inNaps
-        let own := groupNaps naps each.guard
-        let mine := List.memFilterIntro naps (.guard == each.guard) inNaps arithmetic
-        match sleepiest: (naps.groupBy .guard).maxBy (_ guardNaps => guardNaps.sumBy .length) with
-          | None =>
-            match theirs: Map.get (naps.groupBy .guard) each.guard with
-              | Some eachNaps =>
-                (mapMaxByNone _
-                  (_ guardNaps => guardNaps.sumBy .length)
-                  each.guard
-                  eachNaps
-                  theirs
-                  sleepiest).impossible
-              | None => (rewrite <- own at mine then mine).impossible
-          | Some (guard, guardNaps) =>
-            match minuteFound: mostAsleepMinute guardNaps with
-              | None =>
-                let most := sleepiestMost naps guard guardNaps sleepiest each.guard
-                let (there, sleepier) :=
-                  mapMaxByFacts (naps.groupBy .guard) (_ guardNaps => guardNaps.sumBy .length) guard guardNaps sleepiest
-                let total := minutesAsleepGroup naps guard
-                rewrite there at total then (groupMinute guardNaps arithmetic minuteFound).impossible),
-  backward = nobody =>
-    match sleepiest: (naps.groupBy .guard).maxBy (_ guardNaps => guardNaps.sumBy .length) with
-      | None => byComputing
-      | Some (guard, guardNaps) =>
-        match minuteFound: mostAsleepMinute guardNaps with
-          | None => byComputing
-          | Some minute =>
-            let (there, sleepier) :=
-              mapMaxByFacts (naps.groupBy .guard) (_ guardNaps => guardNaps.sumBy .length) guard guardNaps sleepiest
-            let minutes := guardNaps.flatMap .minutes
-            let (count, counted, mostOften) := maxKeyByFacts (Map.counts minutes) (_ count => count) minute minuteFound
-            let times :=
-              Eq.trans (countsGet minutes minute count counted) (timesAsleepGroup naps guard guardNaps there minute)
-            let positive := Map.countsPositive minutes minute count counted
-            let none := nobodyAsleep naps nobody guard minute
-            arithmetic
-}
+--| A guard with a group of naps that last some time has a nap that lasts
+--| some time.
+theorem groupHasNap ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyList Nap)
+    (there: Map.get (naps.filter (.length > 0) |> .groupBy .guard) guard = Some guardNaps):
+    ∃ (nap: Nap) => nap ∈ naps ∧ nap.guard = guard ∧ nap.asleep < nap.awake :=
+  let own := groupNaps (naps.filter (.length > 0)) guard
+  rewrite there at own then
+    let first: guardNaps.head ∈ guardNaps.toList := Inl byComputing
+    let (inSlept, mine) := List.memFilter _ _ (rewrite own at first then first)
+    let (inNaps, long) := List.memFilter naps _ inSlept
+    (guardNaps.head, inNaps, mine.read, arithmetic)
+
+--| The answer is the lone sleepiest guard times their lone most-slept
+--| minute. Proof idea: `solvePart1` answers only when `maxKeysBy` finds one
+--| guard and then one minute; the group sums and minute tallies it compares
+--| are `minutesAsleep` and `timesAsleep` (`guardScores`, `minuteScores`),
+--| so each lone winner beats every other (`onlyWinnerBeats`).
+theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
+    (solved: Fail.toResult (() => solvePart1 naps) = Ok (Some answer)):
+    OnlyStrategy1 naps answer :=
+  let byGuard := naps.filter (.length > 0) |> .groupBy .guard
+  match sleepiest: byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length) with
+    | [] => (Option.noneNotSome answer (Result.okInjective solved)).impossible
+    | [guard] =>
+      let (guardNaps, there, _) :=
+        (Map.memMaxKeysBy byGuard (_ guardNaps => guardNaps.sumBy .length) guard).forward
+          (rewrite sleepiest then Inl byComputing)
+      rewrite there at solved then
+        let minuteCounts := Map.counts (guardNaps.flatMap .minutes)
+        match mostOften: minuteCounts.maxKeysBy (_ count => count) with
+          | [] => (Option.noneNotSome answer (Result.okInjective solved)).impossible
+          | [minute] =>
+            let times := minuteScores naps guard guardNaps there
+            let (count, counted, _) :=
+              (Map.memMaxKeysBy minuteCounts (_ count => count) minute).forward (rewrite mostOften then Inl byComputing)
+            let positiveTimes: 0 < timesAsleep naps guard minute :=
+              rewrite times.left minute count counted then Map.countsPositive _ minute count counted
+            let (nap, inNaps, mine, slept) := groupHasNap naps guard guardNaps there
+            let lasts := napInMinutesAsleep naps nap inNaps
+            let positiveMinutes: 0 < minutesAsleep naps guard := rewrite <- mine then arithmetic
+            (
+              guard,
+              minute,
+              (Option.someInjective (Result.okInjective solved)).flipped,
+              onlyWinnerBeats byGuard _ _ (guardScores naps) guard sleepiest positiveMinutes,
+              onlyWinnerBeats minuteCounts _ _ times minute mostOften positiveTimes,
+              positiveTimes
+            )
+
+--| `solvePart1` gives none just when there are no guards to compare: a nap
+--| lasting some time puts its guard among them, and that guard's group
+--| has a minute to tally.
+theorem part1None ∀ (naps: List Nap): Fail.toResult (() => solvePart1 naps) = Ok None ↔ NobodySlept naps :=
+  let byGuard := naps.filter (.length > 0) |> .groupBy .guard
+  {
+    forward = solved =>
+      (each inNaps =>
+        if short: each.awake ≤ each.asleep then short
+        else
+          let lasts := napInMinutesAsleep naps each inNaps
+          match sleepiest: byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length) with
+            | [] => (positiveWins byGuard _ _ (guardScores naps) each.guard arithmetic sleepiest).impossible
+            | [guard] =>
+              let (guardNaps, there, _) :=
+                (Map.memMaxKeysBy byGuard (_ guardNaps => guardNaps.sumBy .length) guard).forward
+                  (rewrite sleepiest then Inl byComputing)
+              rewrite there at solved then
+                let minuteCounts := Map.counts (guardNaps.flatMap .minutes)
+                match mostOften: minuteCounts.maxKeysBy (_ count => count) with
+                  | [] =>
+                    let (nap, napInNaps, mine, slept) := groupHasNap naps guard guardNaps there
+                    let atStart := sleptAtStart naps nap napInNaps slept
+                    let times := minuteScores naps guard guardNaps there
+                    (positiveWins minuteCounts _ _ times nap.asleep (rewrite <- mine then atStart) mostOften).impossible
+                  | [minute] => (Option.someNotNone _ (Result.okInjective solved)).impossible),
+    backward = nobody =>
+      match sleepiest: byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length) with
+        | [] => byComputing
+        | [guard, ..rest] =>
+          let (guardNaps, there, _) :=
+            (Map.memMaxKeysBy byGuard (_ guardNaps => guardNaps.sumBy .length) guard).forward
+              (rewrite sleepiest then Inl byComputing)
+          let (nap, inNaps, _, slept) := groupHasNap naps guard guardNaps there
+          let short := nobody nap inNaps
+          let impossible: Void := arithmetic
+          impossible.impossible
+  }
+
+--| `solvePart1` fails only on a tie, and then no answer is the only one.
+--| Proof idea: a tie between guards leaves no guard beating every other
+--| (`tiedNoneBeats`); with one sleepiest guard, an only answer's guard must
+--| be that guard (`beaterIsWinner`), and a tie between its minutes leaves
+--| no minute beating every other.
+theorem part1Tie ∀ (naps: List Nap) (message: Text)
+    (failed: Fail.toResult (() => solvePart1 naps) = Err message):
+    ¬(∃ (answer: Nat) => OnlyStrategy1 naps answer) :=
+  (answer, (best, bestMinute, _, beatsGuards, beatsMinutes, _)) =>
+    let byGuard := naps.filter (.length > 0) |> .groupBy .guard
+    match sleepiest: byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length) with
+      | [guard] =>
+        let (guardNaps, there, _) :=
+          (Map.memMaxKeysBy byGuard (_ guardNaps => guardNaps.sumBy .length) guard).forward
+            (rewrite sleepiest then Inl byComputing)
+        rewrite there at failed then
+          let minuteCounts := Map.counts (guardNaps.flatMap .minutes)
+          match mostOften: minuteCounts.maxKeysBy (_ count => count) with
+            | [first, second, ..rest] =>
+              let same := beaterIsWinner byGuard _ _ (guardScores naps) guard sleepiest best beatsGuards
+              rewrite same at beatsMinutes then
+                tiedNoneBeats minuteCounts _ _
+                  (minuteScores naps guard guardNaps there)
+                  first
+                  second
+                  rest
+                  mostOften
+                  bestMinute
+                  beatsMinutes
+      | [first, second, ..rest] =>
+        tiedNoneBeats byGuard _ _ (guardScores naps) first second rest sleepiest best beatsGuards
