@@ -126,7 +126,7 @@ use std::rc::Rc;
 
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::globals::PlaceholderText;
-use stitchwort_core::value::{Head, force};
+use stitchwort_core::value::{Elim, Head, apply_icit, force};
 use stitchwort_core::{Ev, Term, Value};
 use stitchwort_syntax::Diagnostic;
 use stitchwort_syntax::ast::Expr;
@@ -1301,7 +1301,11 @@ fn ready(g: &Ev, needs: &Value) -> Result<bool> {
     Ok(head_meta(g, needs)?.is_none())
 }
 
-/// The unknown at the head of `v`, if it is one.
+/// The unknown at the head of `v`, if it is one, or the unknown `v` is
+/// stuck on, if it is a call that can't take a step until that unknown is
+/// solved: `{e} b`, a function's result type with its effect row unknown,
+/// isn't a type a check can use yet any more than `?m` is, and a check
+/// resumed on it would fail where the same check written in place waits.
 fn head_meta(g: &Ev, v: &Value) -> Result<Option<usize>> {
     // A resume point asks this of every waiting item, so the two common
     // answers are read off without computing: an unknown not solved, or
@@ -1317,8 +1321,51 @@ fn head_meta(g: &Ev, v: &Value) -> Result<Option<usize>> {
     }
     Ok(match force(g, v.clone())? {
         Value::Neutral(Head::Meta(m), _) => Some(m),
+        call @ Value::Neutral(Head::Def(_), _) => match stitchwort_core::value::stuck_on(g, &call)?
+        {
+            Some(Head::Meta(m)) => Some(m),
+            _ => None,
+        },
         _ => None,
     })
+}
+
+/// Where `needs`, what a ready item waited on, is an unknown solved to a
+/// call (through other unknowns), solves that unknown again to the call
+/// evaluated afresh in the item's context `cx`: the same term, so the same
+/// meaning. A call keeps the unfolding it was first forced to, and one
+/// forced while stuck stays stuck once the unknowns it was stuck on are
+/// solved ([`head_meta`] waited for them), so the check, resumed, would
+/// meet the call still stuck (`CompD Total Empty Pt` where `Pt` is meant),
+/// and so would everything else that reads the unknown, such as a
+/// variable's type in the item's context.
+fn refresh_call(cx: &Ctx, needs: &Value) -> Result<()> {
+    let g = &cx.g();
+    let mut v = needs.clone();
+    loop {
+        let Value::Neutral(Head::Meta(m), spine) = &v else {
+            return Ok(());
+        };
+        let Some(solution) = g.meta_solution(*m) else {
+            return Ok(());
+        };
+        let mut next = solution.clone();
+        for elim in spine.iter() {
+            let Elim::App(arg, icit) = elim else {
+                return Ok(());
+            };
+            next = apply_icit(g, next, arg.clone(), *icit)?;
+        }
+        if matches!(next, Value::Neutral(Head::Meta(..), _)) {
+            v = next;
+            continue;
+        }
+        if matches!(force(g, next)?, Value::Neutral(Head::Def(_), _)) {
+            let fresh = cx.eval(&cx.quote_folded(&solution)?)?;
+            cx.metas().solve_meta(*m, fresh);
+        }
+        return Ok(());
+    }
 }
 
 /// The item's term as a call of its placeholder: in the variables the
@@ -1617,6 +1664,7 @@ impl Elaborator {
             State::Waiting(Some(again)) => again.check.clone(),
             _ => None,
         };
+        let needs = self.attempt.queue.waiting(i);
         self.attempt
             .queue
             .set(i, State::Running, &self.attempt.store);
@@ -1631,24 +1679,26 @@ impl Elaborator {
             );
             count(&self.session.stats.requeued);
         };
-        let resumed = check.resume(&mut cx).and_then(|resumed| match resumed {
-            Resumed::Done(term) => self.fill(&mut cx, i, &item, &term).map(|()| State::Done),
-            Resumed::Holds => Ok(State::Done),
-            Resumed::Waiting(needs) => {
-                waits(&needs);
-                Ok(State::Waiting(Some(Rc::new(Again {
-                    needs,
-                    check: replaced,
-                }))))
-            }
-            Resumed::WaitingAs(needs, check) => {
-                waits(&needs);
-                Ok(State::Waiting(Some(Rc::new(Again {
-                    needs,
-                    check: Some(check),
-                }))))
-            }
-        });
+        let resumed = (needs.map_or(Ok(()), |needs| refresh_call(&cx, &needs)))
+            .and_then(|()| check.resume(&mut cx))
+            .and_then(|resumed| match resumed {
+                Resumed::Done(term) => self.fill(&mut cx, i, &item, &term).map(|()| State::Done),
+                Resumed::Holds => Ok(State::Done),
+                Resumed::Waiting(needs) => {
+                    waits(&needs);
+                    Ok(State::Waiting(Some(Rc::new(Again {
+                        needs,
+                        check: replaced,
+                    }))))
+                }
+                Resumed::WaitingAs(needs, check) => {
+                    waits(&needs);
+                    Ok(State::Waiting(Some(Rc::new(Again {
+                        needs,
+                        check: Some(check),
+                    }))))
+                }
+            });
         self.attempt.queue.frames.resuming.replace(outer);
         match resumed {
             Ok(state) => {

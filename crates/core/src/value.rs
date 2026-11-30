@@ -6659,24 +6659,46 @@ pub fn opens_by_tree(g: &Ev, value: &Value) -> bool {
         && !g.env.builtins().float_bound(*id)
 }
 
-/// The level of the variable that call `value` is stuck on, for a note:
-/// `value` forced is a definition applied to all its arguments whose case
-/// tree, walked as [`same_stuck_trees`] walks it, stops at a `case` on a
-/// neutral value headed by a variable, or on a call that is itself stuck on
-/// one (`if beats m m then …` is stuck on `m`). `None` for anything else (a
-/// value that computes, a call stuck on an opaque one, a bare variable). Error path only; it runs in the machine's budget.
+/// The level of the variable that call `value` is stuck on, for a note: the
+/// [`stuck_on`] head when it is a variable. `None` for anything else (a value
+/// that computes, a call stuck on an opaque one or on an unknown, a bare
+/// variable). Error path only; it runs in the machine's budget.
 pub fn stuck_on_variable(g: &Ev, value: &Value) -> Option<usize> {
+    match stuck_on(g, value).ok()?? {
+        Head::Var(level, _, _) => Some(level),
+        _ => None,
+    }
+}
+
+/// The head of the value that call `value` is stuck on: `value` forced is a
+/// definition applied to all its arguments whose case tree, walked as
+/// [`same_stuck_trees`] walks it, stops at a `case` on a neutral value headed
+/// by a variable or an unsolved unknown, or on a call that is itself stuck on
+/// one (`if beats m m then …` is stuck on `m`). A call kept stuck from before
+/// the unknowns it was stuck on were solved (forcing doesn't run it again)
+/// is followed to the leaf its tree reaches now, and on from there: to an
+/// unknown, which it is stuck on (`CompD Total Empty ?b` is `?b`), or to
+/// another call. `None` for anything else (a value that computes, a call
+/// stuck on an opaque one or on a number, a bare variable or unknown). It
+/// runs in the machine's budget.
+pub fn stuck_on(g: &Ev, value: &Value) -> Result<Option<Head>> {
     // Calls stuck on calls nest as deeply as the value (`same (same (… m))`
     // 200,000 deep, SW-5127), so the chain is followed in a loop rather than
     // on the native stack.
     let mut value = value.clone();
+    let mut computed = false;
     loop {
-        let forced = force(g, value).ok()?;
+        let forced = force(g, value)?;
         let Value::Neutral(Head::Def(id), spine) = &forced else {
-            return None;
+            return Ok(match forced {
+                Value::Neutral(Head::Meta(m), _) if computed => Some(Head::Meta(m)),
+                _ => None,
+            });
         };
         let def = g.def(*id);
-        let body = body_seen(g, *id)?;
+        let Some(body) = body_seen(g, *id) else {
+            return Ok(None);
+        };
         if spine.len() != def.arity
             || def.arity == 0
             || folds(g, *id)
@@ -6684,22 +6706,28 @@ pub fn stuck_on_variable(g: &Ev, value: &Value) -> Option<usize> {
             || g.env.builtins().native(*id).is_some()
             || g.env.builtins().float_bound(*id)
         {
-            return None;
+            return Ok(None);
         }
         let mut args = Vec::with_capacity(spine.len());
         for elim in spine.iter() {
             match elim {
                 Elim::App(v, _) => args.push(v.clone()),
-                Elim::J { .. } | Elim::Proj(..) => return None,
+                Elim::J { .. } | Elim::Proj(..) => return Ok(None),
             }
         }
         let tree = Term::peel_lams_rc(body, def.arity);
-        value = match walk_tree(g, tree, args, eta_held(g, *id)).ok()? {
-            TreeEnd::Stuck(_, _, Value::Neutral(Head::Var(level, _, _), _)) => return Some(level),
+        value = match walk_tree(g, tree, args, eta_held(g, *id))? {
+            TreeEnd::Stuck(_, _, Value::Neutral(head @ (Head::Var(..) | Head::Meta(_)), _)) => {
+                return Ok(Some(head));
+            }
             // An `if` or a `match` on a call (`if beats m m then …`) waits
             // for whatever that call waits for.
             TreeEnd::Stuck(_, _, scrutinee @ Value::Neutral(Head::Def(_), _)) => scrutinee,
-            _ => return None,
+            TreeEnd::Leaf(term, env) => {
+                computed = true;
+                eval(g, &env, &term)?
+            }
+            _ => return Ok(None),
         };
     }
 }
