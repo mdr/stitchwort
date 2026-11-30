@@ -155,8 +155,23 @@ pub(crate) struct Unrefined {
 /// starts afresh), since a metavariable's number is reused afterwards.
 pub(crate) type Arounds = HashMap<usize, (usize, usize, Vec<crate::unify::Around>)>;
 
-/// A helper's type, body, and its call's arguments with their kinds.
-type Parts = (Term, Term, Vec<(Term, Icit)>);
+/// The helpers a batch's `match`es may turn out to be
+/// ([`Elaborator::reuse_helper`]).
+struct Reusing<'t> {
+    /// The term the batch was drafted in, if at hand.
+    seen: Option<&'t Term>,
+    /// The helpers of what the declaration refers to, found the first time
+    /// one could be reused.
+    found: Option<Vec<DefId>>,
+    /// The helpers the batch has admitted so far.
+    made: Vec<DefId>,
+}
+
+/// An argument of a helper's call, with its kind.
+type Arg = (Term, Icit);
+
+/// A helper's type, body, and its call's arguments.
+type Parts = (Term, Term, Vec<Arg>);
 
 /// A helper once resolved: its definition and captures (levels in the
 /// draft's context, in order, with their kinds).
@@ -329,7 +344,25 @@ fn admitted_match(
         ty = cod.apply(&g, cx.env[level].clone())?;
     }
     if !cx.conv_now(&ty, goal)? {
-        return Ok(None);
+        // An unknown in the type may still be solved to make them agree:
+        // the ability row of a lambda passed to an ability-polymorphic
+        // function, defaulted at the end (`xs.find (match | …)`). They are
+        // compared once it is.
+        if !crate::interfaces::has_unsolved(cx, goal)? {
+            return Ok(None);
+        }
+        cx.e.attempt
+            .awaiting_helpers
+            .borrow_mut()
+            .push(AwaitingHelpers {
+                env: cx.env.clone(),
+                types: cx.types.clone(),
+                names: cx.names.clone(),
+                span,
+                found: ty,
+                expected: goal.clone(),
+                failure: Failure::Mismatch,
+            });
     }
     Ok(Some(term))
 }
@@ -1020,6 +1053,17 @@ impl Elaborator {
     /// those are returned, with their bodies, for the caller to admit with
     /// the owner.
     pub(crate) fn lift(&mut self, owner: &str, join: bool) -> Result<Vec<(DefId, Term)>> {
+        self.lift_seeing(owner, join, None)
+    }
+
+    /// [`Self::lift`], for a body `seen`: a `match` in it may be one of the
+    /// helpers of what it refers to ([`Self::reuse_helper`]).
+    pub(crate) fn lift_seeing(
+        &mut self,
+        owner: &str,
+        join: bool,
+        seen: Option<&Term>,
+    ) -> Result<Vec<(DefId, Term)>> {
         // A queued check may hold a `match`, drafted when it is resumed
         // (`queue.rs`, W2).
         self.resume_before_lifting()?;
@@ -1045,7 +1089,7 @@ impl Elaborator {
         self.assume_goals();
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
         let early = self.decl.preadmitted.borrow().numbered();
-        Ok(self.resolve_batch(owner, drafts, join, &early)?.0)
+        Ok(self.resolve_batch(owner, drafts, join, &early, seen)?.0)
     }
 
     /// The motive checks left for lifting ([`Draft::motive_later`]), now
@@ -1067,8 +1111,8 @@ impl Elaborator {
     /// declaration `owner`, admitting each at once (it can't refer to the
     /// declaration, which isn't declared yet), and notes how many `match`es
     /// each prefix had, for the body's to be numbered after them (§2.4).
-    /// Numbered from 1 each time the type is elaborated.
-    pub(crate) fn lift_signature(&mut self, owner: &str) -> Result<()> {
+    /// Numbered from 1 each time the type is elaborated, `ty`.
+    pub(crate) fn lift_signature(&mut self, owner: &str, ty: &Term) -> Result<()> {
         self.decl.signature_matches.remove(owner);
         self.resume_before_lifting()?;
         if self.attempt.drafts.borrow().is_empty() {
@@ -1081,7 +1125,7 @@ impl Elaborator {
         for prefix in match_prefixes(owner, &drafts).into_iter().flatten() {
             *counts.entry(prefix).or_default() += 1;
         }
-        self.resolve_batch(owner, drafts, false, &[])?;
+        self.resolve_batch(owner, drafts, false, &[], Some(ty))?;
         self.decl
             .signature_matches
             .insert(owner.to_string(), counts);
@@ -1090,13 +1134,16 @@ impl Elaborator {
 
     /// Resolves `drafts` together (see the module's documentation): the
     /// helpers to admit with the owner, and what each draft became. The
-    /// `match`es are numbered among `others` too ([`keys`]).
+    /// `match`es are numbered among `others` too ([`keys`]). `seen` is the
+    /// term they were drafted in, if at hand: a `match` may be a helper of
+    /// a definition it refers to ([`Self::reuse_helper`]).
     pub(crate) fn resolve_batch(
         &mut self,
         owner: &str,
         drafts: Vec<Draft>,
         join: bool,
         others: &[(String, Span, Option<usize>)],
+        seen: Option<&Term>,
     ) -> Result<Batch> {
         self.decl.arounds.borrow_mut().clear();
         let keys = keys(
@@ -1129,9 +1176,32 @@ impl Elaborator {
         let mut joined: Vec<(DefId, Term)> = Vec::new();
         let mut joined_ids = HashSet::default();
         let mut resolved: Vec<Option<Resolved>> = (0..drafts.len()).map(|_| None).collect();
+        let mut reusing = Reusing {
+            seen,
+            found: None,
+            made: Vec::new(),
+        };
         // Tarjan's components come after the components they call.
         for mut component in crate::module::tarjan(&calls) {
             component.sort_unstable();
+            if let [i] = component[..]
+                && let Some((id, args)) =
+                    self.reuse_helper(owner, &drafts, i, &ordered[i], &mut reusing)?
+            {
+                let d = &drafts[i];
+                self.solve_with_call(d, id, args)?;
+                // Nothing goes to the kernel, so the comparisons waiting for
+                // it wait for the end of the body (`check_settled_awaiting`).
+                resolved[i] = Some(Resolved {
+                    id,
+                    key: keys[i].clone(),
+                    captures: ordered[i]
+                        .iter()
+                        .map(|&l| (l, d.kinds[l], d.names[l].clone()))
+                        .collect(),
+                });
+                continue;
+            }
             let mut members = Vec::new();
             for &i in &component {
                 let d = &drafts[i];
@@ -1196,25 +1266,7 @@ impl Elaborator {
                             .insert(&self.session.owners, id, Rc::new(shown));
                     }
                 }
-                let g = &self.ev();
-                let mut call = Term::Def(id);
-                for (arg, icit) in args {
-                    call = Term::app_icit(call, arg, icit);
-                }
-                let s = spine(&d.env[..d.base], &d.lets).len();
-                self.metas()
-                    .lifted_calls
-                    .borrow_mut()
-                    .insert(d.meta, (s, Rc::new(call.clone()), false));
-                for _ in 0..s {
-                    call = Term::Lam(
-                        "x".into(),
-                        Icit::Explicit,
-                        Rc::new(call),
-                        ProofMark::Unknown,
-                    );
-                }
-                self.metas().solve_meta(d.meta, eval(g, &[], &call)?);
+                self.solve_with_call(d, id, args)?;
                 if let Some(item) = self.unit.module.item {
                     self.unit.module.note_def(id, item);
                 }
@@ -1291,6 +1343,7 @@ impl Elaborator {
                     self.opaque_helper_admitted(*id);
                 }
                 self.set_run_bodies()?;
+                reusing.made.extend(members.iter().map(|(_, id)| *id));
             }
         }
         let resolved = resolved
@@ -1299,6 +1352,163 @@ impl Elaborator {
             .collect();
         self.decl.arounds.borrow_mut().clear();
         Ok((joined, resolved))
+    }
+
+    /// Solves `d`'s frozen metavariable with the call of helper `id` with
+    /// `args`, under a lambda for each variable of its spine.
+    fn solve_with_call(&self, d: &Draft, id: DefId, args: Vec<Arg>) -> Result<()> {
+        let g = &self.ev();
+        let mut call = Term::Def(id);
+        for (arg, icit) in args {
+            call = Term::app_icit(call, arg, icit);
+        }
+        let s = spine(&d.env[..d.base], &d.lets).len();
+        self.metas()
+            .lifted_calls
+            .borrow_mut()
+            .insert(d.meta, (s, Rc::new(call.clone()), false));
+        for _ in 0..s {
+            call = Term::Lam(
+                "x".into(),
+                Icit::Explicit,
+                Rc::new(call),
+                ProofMark::Unknown,
+            );
+        }
+        self.metas().solve_meta(d.meta, eval(g, &[], &call)?);
+        Ok(())
+    }
+
+    /// The helper `drafts[i]`, a `match` with captures `ordered`, already
+    /// is, with its call's arguments, if there is one: a final helper with
+    /// the same type and body, among those of the definitions the
+    /// declaration `owner` refers to or those this batch has admitted
+    /// ([`Reusing`]). So a `match` written again, in a proof about the
+    /// definition it is in, is that definition's own
+    /// (docs/proposals/clause-lambdas-in-proofs.md, option A). The comparison is exact, apart from names and source
+    /// locations: the kernel then checks the call like any other.
+    fn reuse_helper(
+        &self,
+        owner: &str,
+        drafts: &[Draft],
+        i: usize,
+        ordered: &[usize],
+        reusing: &mut Reusing,
+    ) -> Result<Option<(DefId, Vec<Arg>)>> {
+        let d = &drafts[i];
+        // Owned by a declaration with an `unfolding` clause, a helper is
+        // opaque with the owner's own list.
+        if d.local.is_some() || d.update.is_some() || self.decl.owner_unfolding.borrow().is_some() {
+            return Ok(None);
+        }
+        let Reusing { seen, found, made } = reusing;
+        let reusable = match found {
+            Some(found) => found,
+            None => found.insert(self.reusable_helpers(owner, drafts, *seen)),
+        };
+        if made.is_empty() && reusable.is_empty() {
+            return Ok(None);
+        }
+        let (ty, _, args) = self.parts(d, ordered, &|_| false, false)?;
+        let same_type: Vec<DefId> = (made.iter().chain(reusable.iter()).copied())
+            .filter(|&id| {
+                let def = self.kernel.def(id);
+                def.state() == State::Final
+                    && !def.opaque()
+                    && stitchwort_core::value::same_term(def.ty(), &ty)
+            })
+            .collect();
+        if same_type.is_empty() {
+            return Ok(None);
+        }
+        let (_, body, _) = self.parts(d, ordered, &|_| false, true)?;
+        let found = same_type.into_iter().find(|&id| {
+            (self.kernel.def(id).body())
+                .is_some_and(|b| stitchwort_core::value::same_term(b, &body))
+        });
+        Ok(found.map(|id| (id, args)))
+    }
+
+    /// The lifted `match`es of the definitions the declaration `owner`
+    /// refers to in its type, in `seen` (its body or type, as elaborated so
+    /// far), and those `drafts` refer to (and their contexts' `let`s), with
+    /// the lifted `match`es those call in turn. A helper of a theorem other
+    /// than `owner` is left out: it is part of a proof, private to it
+    /// (D3736), and a cached namespace's interface leaves it out.
+    fn reusable_helpers(&self, owner: &str, drafts: &[Draft], seen: Option<&Term>) -> Vec<DefId> {
+        let mut roots: Vec<DefId> = seen.into_iter().flat_map(defs).collect();
+        if let Some((crate::Global::Def(id), _)) = self.scope.get(owner) {
+            roots.extend(defs(self.kernel.def(id).ty()));
+        }
+        for d in drafts {
+            roots.extend(defs(&d.body).chain(defs(&d.goal)));
+            for l in d.lets.iter().flatten() {
+                roots.extend(defs(&l.value));
+            }
+        }
+        let mut visited: HashSet<DefId> = HashSet::default();
+        let mut out = Vec::new();
+        let mut walk: Vec<DefId> = Vec::new();
+        for root in roots {
+            if !visited.insert(root) {
+                continue;
+            }
+            if self.is_reusable_match(root, owner) {
+                out.push(root);
+            } else if self.kernel.def(root).theorem() {
+                continue;
+            }
+            walk.push(root);
+        }
+        // Only lifted `match`es are walked into beyond the roots.
+        while let Some(id) = walk.pop() {
+            let Some(body) = self.kernel.def(id).body().cloned() else {
+                continue;
+            };
+            for d in defs(&body) {
+                if visited.insert(d) && self.is_reusable_match(d, owner) {
+                    out.push(d);
+                    walk.push(d);
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether `id` is a final lifted `match` that isn't part of the proof
+    /// of a theorem other than `owner`.
+    fn is_reusable_match(&self, id: DefId, owner: &str) -> bool {
+        let def = self.kernel.def(id);
+        let is_match = |key: &str| {
+            key.rsplit('.')
+                .next()
+                .is_some_and(|l| l.starts_with("%match"))
+        };
+        if def.state() != State::Final || !is_match(def.path()) {
+            return false;
+        }
+        let key = self.def_key(id);
+        // The definitions it is inside, innermost first: lifted `match`es
+        // and local definitions, then the declaration.
+        let mut end = key.len();
+        while let Some(dot) = key[..end].rfind('.') {
+            let prefix = &key[..dot];
+            end = dot;
+            let Some((crate::Global::Def(outer), _)) = self.scope.get(prefix) else {
+                // A lifted `match` isn't in scope.
+                if is_match(prefix) {
+                    continue;
+                }
+                return false;
+            };
+            if self.kernel.def(outer).theorem() {
+                return prefix == owner;
+            }
+            if !self.tables.helper_keys.contains_key(prefix) {
+                return true;
+            }
+        }
+        false
     }
 
     /// How a call of an update's helper, which takes `captures`, is shown
@@ -2191,9 +2401,10 @@ impl Elaborator {
             d = d.with_note(format!(
                 "`(match …)` is a `match` written inside {inside}, marked \"this `match`\" \
                  above; the compiler turned it into a function that source can't name. The \
-                 same `match` written again is another such function, equal to it only if \
-                 neither calls the definition it's written in. To state a lemma \
-                 about it, make it a local `def` in its arm and refer to it as \
+                 same `match` written again, alike in every arm, is that function; one that \
+                 differs is another such function, equal to it only if neither calls the \
+                 definition it's written in. To state a lemma about it, write it again \
+                 as it is, or make it a local `def` in its arm and refer to it as \
                  `owner.name`, where `owner` is the definition it is written in \
                  (docs/syntax.md, \"Proving things about a definition with an inner \
                  `match`\")"

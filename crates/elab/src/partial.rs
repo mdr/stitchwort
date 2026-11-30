@@ -506,7 +506,7 @@ impl Elaborator {
             let lifted = self.declaration_key(def_name).and_then(|key| {
                 self.with_local_retries(&key, def_name, |e| {
                     let term = e.body_term(*desc, def_name, equations)?;
-                    let joined = e.lift(&key, true)?;
+                    let joined = e.lift_seeing(&key, true, Some(&term))?;
                     Ok((e.finish(&term, 0)?, joined))
                 })
             });

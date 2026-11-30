@@ -3449,7 +3449,7 @@ impl Elaborator {
         let key = self.declaration_key(def_name)?;
         self.with_local_retries(&key, def_name, |e| {
             let term = e.body_term(id, def_name, equations)?;
-            let joined = e.lift(&key, true)?;
+            let joined = e.lift_seeing(&key, true, Some(&term))?;
             Ok((e.finish(&term, 0)?, joined))
         })
     }
@@ -3565,7 +3565,19 @@ impl Elaborator {
         // The other failed arms' errors an attempt leaves are its own: a
         // later attempt, which may get past them, mustn't report them too.
         let others = self.attempt.branch_errors.borrow().len();
+        // So is its warning that a `match` didn't find its expression: the
+        // next attempt may find it, once a helper is admitted (SW-5213), and
+        // warns again if not. Its other warnings are kept, since what was
+        // admitted early isn't elaborated again.
+        let warned = self.attempt.lambda_warnings.borrow().len();
         loop {
+            let mut warnings = self.attempt.lambda_warnings.borrow_mut();
+            let mut index = 0;
+            warnings.retain(|w| {
+                index += 1;
+                index <= warned || w.code != "W-MATCH-NOT-FOUND"
+            });
+            drop(warnings);
             self.clear_metas();
             *self.decl.owner.borrow_mut() = vec![key.to_string()];
             self.attempt.local_keys.borrow_mut().clear();
@@ -4344,7 +4356,7 @@ impl Elaborator {
         let ty = ty.map_err(with_notes)?;
         // A `match` in the signature is admitted before it (§2.2): it can't
         // refer to the definition, which isn't declared yet.
-        self.lift_signature(key).map_err(with_notes)?;
+        self.lift_signature(key, &ty).map_err(with_notes)?;
         // (The unfinished term is dropped here, not kept alive while the
         // kernel checks the finished one.)
         let unfinished = ty;

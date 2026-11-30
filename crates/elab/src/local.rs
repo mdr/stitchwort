@@ -496,6 +496,15 @@ impl Elaborator {
         {
             return Err(d);
         }
+        // So do the ability rows left open, as the end of the body would
+        // set them: a lambda passed to a function generic in its row
+        // (`xs.find (match | …)`) has its type only then. The next attempt
+        // starts afresh, so only what is admitted keeps them.
+        if let Err(d) = self.settle_rows(None)
+            && crate::undo::fatal(&d)
+        {
+            return Err(d);
+        }
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
         let index: stitchwort_core::collections::HashMap<usize, usize> = drafts
             .iter()
@@ -510,6 +519,7 @@ impl Elaborator {
         let mut candidate = Vec::new();
         let mut pending = Vec::new();
         let mut refers: Vec<Vec<usize>> = Vec::new();
+        let mut in_lets: Vec<Vec<usize>> = Vec::new();
         // The body's own `match`es: not in a local definition, its type
         // included (elaborated before the definition's name is its owner).
         let mut top = Vec::new();
@@ -547,6 +557,23 @@ impl Elaborator {
                     Err(_) => ok = false,
                 }
             }
+            // The `match`es in the values of the `let`s in its context: its
+            // terms are worked out with those `let`s (folded back into them,
+            // `Elaborator::around`), so one left unfinished keeps it out
+            // ([`Elaborator::preadmit`]'s loop below) rather than failing
+            // the whole batch.
+            let mut seen = Vec::new();
+            for (level, def) in d.lets.iter().enumerate().take(n) {
+                let Some(def) = def else { continue };
+                match self.zonk_keeping(&def.value, level, &frozen) {
+                    Ok(t) => seen.extend(t.subterms().filter_map(|(sub, _)| match sub {
+                        Term::Meta(m) => index.get(m).copied(),
+                        _ => None,
+                    })),
+                    Err(d) if crate::undo::fatal(&d) => return Err(d),
+                    Err(_) => ok = false,
+                }
+            }
             // A `match` whose motive is checked when lifted: only if it holds.
             if ok && d.motive_later {
                 match crate::matching::check_motive_when_lifted(self, d) {
@@ -558,6 +585,7 @@ impl Elaborator {
             candidate.push(ok);
             pending.push(waits);
             refers.push(calls);
+            in_lets.push(seen);
         }
         // Only with everything they call, and the definitions they're in.
         loop {
@@ -570,7 +598,10 @@ impl Elaborator {
                     pending[i] = true;
                     changed = true;
                 }
-                let calls_out = refers[i].iter().any(|&j| !candidate[j]);
+                // A `match` in a `let`'s value that waits for the owner is
+                // never worked out with it; one left unfinished is.
+                let calls_out = refers[i].iter().any(|&j| !candidate[j])
+                    || in_lets[i].iter().any(|&j| !candidate[j] && !pending[j]);
                 let outer_out = drafts.iter().enumerate().any(|(j, o)| {
                     !candidate[j]
                         && j != i
@@ -633,7 +664,7 @@ impl Elaborator {
                 left,
             });
         }
-        let (_, resolved) = self.resolve_batch(owner, chosen, false, &others)?;
+        let (_, resolved) = self.resolve_batch(owner, chosen, false, &others, None)?;
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
         for (kept, r) in kept.into_iter().zip(resolved) {
             match kept {

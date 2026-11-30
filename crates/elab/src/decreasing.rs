@@ -1447,7 +1447,7 @@ impl Elaborator {
                     &equations,
                 )
             })?;
-            let joined = e.lift(&step_key, true)?;
+            let joined = e.lift_seeing(&step_key, true, Some(&term))?;
             Ok((e.finish(&term, 0)?, joined))
         })?;
         if !joined.is_empty() {

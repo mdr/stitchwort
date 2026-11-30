@@ -23,5 +23,5 @@ expression: output
      │     
      │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
      │     
-     │     Note 4: `(match …)` is a `match` written inside `Parse.satisfy`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+     │     Note 4: `(match …)` is a `match` written inside `Parse.satisfy`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again, alike in every arm, is that function; one that differs is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, write it again as it is, or make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
 ─────╯
