@@ -732,15 +732,13 @@ theorem List.countRangePast ∀ (p: Nat → Bool) (from cut until: Nat)
     (cutUntil: cut ≤ until)
     (none: ∀ (x: Nat) => cut ≤ x → x < until → p x = False):
     List.count (List.range from until) p = List.count (List.range from cut) p :=
-  let after: List.count (List.range cut until) p = 0 := List.countNone (List.range cut until) p (x member =>
+  let after: List.count (cut ..< until) p = 0 := List.countNone (cut ..< until) p (x member =>
     let (low, high) := List.memRangeBounds x cut until member
     none x low high)
-  calc List.count (List.range from until) p
-    _ = List.count (List.range from cut ++ List.range cut until) p :=
-      rewrite List.rangeAppend from cut until fromCut cutUntil
-    _ = List.count (List.range from cut) p + List.count (List.range cut until) p :=
-      List.countAppend (List.range from cut) (List.range cut until) p
-    _ = List.count (List.range from cut) p := rewrite after then arithmetic
+  calc List.count (from ..< until) p
+    _ = List.count ((from ..< cut) ++ (cut ..< until)) p := rewrite List.rangeAppend from cut until fromCut cutUntil
+    _ = List.count (from ..< cut) p + List.count (cut ..< until) p := List.countAppend (from ..< cut) (cut ..< until) p
+    _ = List.count (from ..< cut) p := rewrite after then arithmetic
 
 --| A sum over `from ..< until` is the sum over `from ..< cut` when `f` is 0
 --| from `cut` on: the tail of the range adds nothing.
@@ -749,15 +747,13 @@ theorem List.sumByRangePast ∀ (f: Nat → Nat) (from cut until: Nat)
     (cutUntil: cut ≤ until)
     (none: ∀ (x: Nat) => cut ≤ x → x < until → f x = 0):
     List.sumBy (List.range from until) f = List.sumBy (List.range from cut) f :=
-  let after: List.sumBy (List.range cut until) f = 0 := List.sumByZeroIntro (List.range cut until) f (x member =>
+  let after: List.sumBy (cut ..< until) f = 0 := List.sumByZeroIntro (cut ..< until) f (x member =>
     let (low, high) := List.memRangeBounds x cut until member
     none x low high)
-  calc List.sumBy (List.range from until) f
-    _ = List.sumBy (List.range from cut ++ List.range cut until) f :=
-      rewrite List.rangeAppend from cut until fromCut cutUntil
-    _ = List.sumBy (List.range from cut) f + List.sumBy (List.range cut until) f :=
-      List.sumByAppend (List.range from cut) (List.range cut until) f
-    _ = List.sumBy (List.range from cut) f := rewrite after then arithmetic
+  calc List.sumBy (from ..< until) f
+    _ = List.sumBy ((from ..< cut) ++ (cut ..< until)) f := rewrite List.rangeAppend from cut until fromCut cutUntil
+    _ = List.sumBy (from ..< cut) f + List.sumBy (cut ..< until) f := List.sumByAppend (from ..< cut) (cut ..< until) f
+    _ = List.sumBy (from ..< cut) f := rewrite after then arithmetic
 
 --| A sum over `from ..< until` is the sum over `cut ..< until` when `f` is 0
 --| below `cut`: the head of the range adds nothing.
@@ -766,15 +762,13 @@ theorem List.sumByRangeBefore ∀ (f: Nat → Nat) (from cut until: Nat)
     (cutUntil: cut ≤ until)
     (none: ∀ (x: Nat) => from ≤ x → x < cut → f x = 0):
     List.sumBy (List.range from until) f = List.sumBy (List.range cut until) f :=
-  let before: List.sumBy (List.range from cut) f = 0 := List.sumByZeroIntro (List.range from cut) f (x member =>
+  let before: List.sumBy (from ..< cut) f = 0 := List.sumByZeroIntro (from ..< cut) f (x member =>
     let (low, high) := List.memRangeBounds x from cut member
     none x low high)
-  calc List.sumBy (List.range from until) f
-    _ = List.sumBy (List.range from cut ++ List.range cut until) f :=
-      rewrite List.rangeAppend from cut until fromCut cutUntil
-    _ = List.sumBy (List.range from cut) f + List.sumBy (List.range cut until) f :=
-      List.sumByAppend (List.range from cut) (List.range cut until) f
-    _ = List.sumBy (List.range cut until) f := rewrite before then arithmetic
+  calc List.sumBy (from ..< until) f
+    _ = List.sumBy ((from ..< cut) ++ (cut ..< until)) f := rewrite List.rangeAppend from cut until fromCut cutUntil
+    _ = List.sumBy (from ..< cut) f + List.sumBy (cut ..< until) f := List.sumByAppend (from ..< cut) (cut ..< until) f
+    _ = List.sumBy (cut ..< until) f := rewrite before then arithmetic
 
 -- filtering what can't pass anyway ------------------------------------------
 

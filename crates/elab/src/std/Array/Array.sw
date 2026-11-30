@@ -44,7 +44,7 @@ def Array.empty: Array a := { toList = [] }
 def Array.replicate (count: Nat) (x: a): Array a := { toList = List.replicate count x }
 
 --| The array of `f 0`, `f 1`, …, `f (count - 1)`.
-def Array.tabulate (count: Nat) (f: Nat → a): Array a := { toList = List.map (List.range 0 count) f }
+def Array.tabulate (count: Nat) (f: Nat → a): Array a := { toList = List.map (0 ..< count) f }
 
 --| The vector's elements as an array.
 def Vec.toArray (v: Vec a n): Array a := { toList = Vec.toList v }

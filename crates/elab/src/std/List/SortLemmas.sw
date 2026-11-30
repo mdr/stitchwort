@@ -60,7 +60,7 @@ theorem List.sumByRangeShift ∀ (f: Nat → Nat) (n s: Nat):
 theorem List.sumByRangeOffset ∀ (f: Nat → Nat) (s n: Nat):
     List.sumBy (List.rangeFrom n s) f = List.sumBy (List.range 0 n) (i => f (s + i)) :=
   match s with
-    | Zero => List.sumByCong (List.range 0 n) f (i => f (0 + i)) (i => byComputing)
+    | Zero => List.sumByCong (0 ..< n) f (i => f (0 + i)) (i => byComputing)
     | Succ s => Eq.trans (List.sumByRangeShift f n s) (List.sumByRangeOffset (i => f (Succ i)) s n)
 
 theorem List.sumByRangeOffsetExample: List.sumBy (List.rangeFrom 3 10) (i => i)
@@ -124,13 +124,12 @@ theorem Nat.sumBetweenCorrect ∀ (first last: Nat): Nat.sumBetween first last =
         _ = 1 * ((first + last) * (last - first + 1) / 2) := algebra
         _ = 1 * Nat.span first (Succ last) := Nat.gaussSpan 1 first last h
         _ = Nat.span first (Succ last) := algebra
-        _ = (List.range first (last + 1)).sum :=
-          Eq.cong (t => List.sum (List.rangeFrom (t - first) first)) (Nat.addOne last).flipped
+        _ = (first ..= last).sum := Eq.cong (t => List.sum (List.rangeFrom (t - first) first)) (Nat.addOne last).flipped
     | False =>
       calc Nat.sumBetween first last
         _ = (first + last) * 0 / 2 := rewrite Nat.addOneSubEqZero last first h
         _ = 0 := rewrite Nat.mulZero (first + last)
-        _ = (List.range first (last + 1)).sum := rewrite Nat.addOneSubEqZero last first h
+        _ = (first ..= last).sum := rewrite Nat.addOneSubEqZero last first h
 
 --| How many pairs `List.pairs` makes: n(n - 1)/2. One step of the count:
 --| `x` is paired with the n others, and p is the number of pairs among those.
@@ -1076,7 +1075,7 @@ theorem List.sumByAdjacentRanges ∀ (whole: List Nat) (f: Nat → Nat) (piece: 
       rewrite <- same, Nat.subSelf first
     | [next, ..more] =>
       let (headLe, sortedRest) := sorted
-      let thisPiece: piece (first, next) = List.sumBy (List.range first next) f := pieces first next (edge member =>
+      let thisPiece: piece (first, next) = List.sumBy (first ..< next) f := pieces first next (edge member =>
         match outside edge member with
           | Inl le => Inl le
           | Inr inRest => Inr (List.sortedFirstLe Nat.leq Nat.leRefl Nat.leTrans next edge more sortedRest inRest))
@@ -1093,9 +1092,9 @@ theorem List.sumByAdjacentRanges ∀ (whole: List Nat) (f: Nat → Nat) (piece: 
       calc List.sumBy (List.zip [first, next, ..more] [next, ..more]) piece
         _ = piece (first, next) + List.sumBy (List.zip [next, ..more] more) piece :=
           List.sumByCons (List.zip [next, ..more] more) (first, next) piece
-        _ = List.sumBy (List.range first next) f + List.sumBy (List.range next last) f := rewrite thisPiece, later
-        _ = List.sumBy (List.range first last) f :=
-          rewrite <- List.sumByAppend (List.range first next) (List.range next last) f,
+        _ = List.sumBy (first ..< next) f + List.sumBy (next ..< last) f := rewrite thisPiece, later
+        _ = List.sumBy (first ..< last) f :=
+          rewrite <- List.sumByAppend (first ..< next) (next ..< last) f,
               List.rangeAppend first next last headLe reaches
 
 --| For a transitive `le`, sorted is pairwise.

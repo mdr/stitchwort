@@ -155,7 +155,7 @@ theorem List.rangeAppend ∀ (a b c: Nat) (ab: a ≤ b) (bc: b ≤ c): List.rang
 theorem List.rangeSnoc ∀ (a b: Nat) (h: a ≤ b): List.range a (b + 1) = [..List.range a b, b] :=
   Eq.trans
     (Eq.flipped (List.rangeAppend a b (b + 1) h (arithmetic)))
-    (Eq.cong (t => List.append (List.range a b) t) (Eq.cong (t => List.rangeFrom t b) (arithmetic: b + 1 - b = 1)))
+    (Eq.cong (t => List.append (a ..< b) t) (Eq.cong (t => List.rangeFrom t b) (arithmetic: b + 1 - b = 1)))
 
 theorem List.headExample: List.head [3, 4] = Some 3 := byComputing
 

@@ -486,16 +486,14 @@ theorem List.inRangeIff ∀ (x a b: Nat): (List.inRange x a b = True) ↔ (x ∈
 
 --| Looking for `x` in a range with `contains` gives the two comparisons `x in a ..< b` is.
 theorem List.containsRange ∀ (a b x: Nat): List.contains (List.range a b) x = List.inRange x a b :=
-  match c: List.contains (List.range a b) x with
+  match c: List.contains (a ..< b) x with
     | True => Eq.flipped ((List.inRangeIff x a b).backward c.read)
     | False =>
       match d: List.inRange x a b with
         | True =>
           Void.impossible
             (Bool.trueNotFalse
-              (Eq.trans
-                (Eq.flipped ((List.memContains (List.range a b) x).backward ((List.inRangeIff x a b).forward d)))
-                c))
+              (Eq.trans (Eq.flipped ((List.memContains (a ..< b) x).backward ((List.inRangeIff x a b).forward d))) c))
         | False => byComputing
 
 theorem List.memRangeExample: 3 ∈ List.range 1 6 := (List.memRange 3 1 6).backward (Both byComputing byComputing)
@@ -628,7 +626,7 @@ theorem List.findRangeFirst ∀ (passes: Nat → Bool):
 theorem List.findRangeSome ∀ (passes: Nat → Bool) (count found: Nat)
     (h: (List.range 0 count).find passes = Some found):
     (passes found = True) ∧ ((found < count) ∧ (∀ (earlier: Nat) => earlier < found → passes earlier = False)) :=
-  match List.findSome (List.range 0 count) passes found h with
+  match List.findSome (0 ..< count) passes found h with
     | Both foundPasses member =>
       Both foundPasses
         (Both (And.right (List.memRangeFrom found count 0 member)) (earlier before =>
@@ -642,7 +640,7 @@ theorem List.findRangeNone ∀ (passes: Nat → Bool) (count: Nat)
   match c: passes n with
     | True =>
       Void.impossible
-        (List.findNoneNotMem (List.range 0 count) passes n c (List.memRangeFromIntro n count 0 (Nat.zeroLe n) below) h)
+        (List.findNoneNotMem (0 ..< count) passes n c (List.memRangeFromIntro n count 0 (Nat.zeroLe n) below) h)
     | False => byComputing
 
 test "List.findRangeSome" := List.range 0 10 |> .find (n => n * n > 20) == Some 5

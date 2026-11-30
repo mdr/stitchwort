@@ -428,9 +428,8 @@ theorem Vec.sumByGetOr ∀ (v: Vec a n) (d: a) (f: a → Nat):
     Vec.sumBy v f = List.sumBy (List.range 0 n) (i => f (Vec.getOr v i d)) :=
   calc Vec.sumBy v f
     _ = List.sumBy (Vec.toList v) f := Vec.sumByToList v f
-    _ = List.sumBy (List.range 0 (List.length (Vec.toList v))) (i => f (Vec.getOr v i d)) :=
-      List.sumByGetOr (Vec.toList v) d f
-    _ = List.sumBy (List.range 0 n) (i => f (Vec.getOr v i d)) := rewrite Vec.lengthToList v
+    _ = List.sumBy (0 ..< List.length (Vec.toList v)) (i => f (Vec.getOr v i d)) := List.sumByGetOr (Vec.toList v) d f
+    _ = List.sumBy (0 ..< n) (i => f (Vec.getOr v i d)) := rewrite Vec.lengthToList v
 
 -- Counting lemmas. A count is the list's count, a sum of 1s and 0s, and a
 -- count of the indices 0, 1, …, n - 1 whose element satisfies `p`; it is at
@@ -445,7 +444,7 @@ theorem Vec.countSumBy ∀ (v: Vec a n) (p: a → Bool): Vec.count v p = Vec.sum
 theorem Vec.countGetOr ∀ (v: Vec a n) (d: a) (p: a → Bool):
     Vec.count v p = List.count (List.range 0 n) (i => p (Vec.getOr v i d)) :=
   rewrite Vec.countSumBy v p, Vec.sumByGetOr v d (x => Bool.toNat (p x)) then
-    Eq.flipped (List.countSumBy (List.range 0 n) (i => p (Vec.getOr v i d)))
+    Eq.flipped (List.countSumBy (0 ..< n) (i => p (Vec.getOr v i d)))
 
 theorem Vec.countLe ∀ (v: Vec a n) (p: a → Bool): Vec.count v p ≤ n := match v with
   | VNil => byComputing

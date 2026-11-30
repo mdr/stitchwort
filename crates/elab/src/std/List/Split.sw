@@ -479,7 +479,7 @@ theorem List.sumRangeLast ∀ (f: Nat → Nat) (n: Nat):
   calc List.sumBy (List.rangeFrom (Succ n) 0) f
     _ = List.sumBy (List.append (List.rangeFrom n 0) (List.rangeFrom 1 (0 + n))) f :=
       rewrite <- List.rangeFromAppend n 1 0
-    _ = List.sumBy (List.range 0 n) f + f n := List.sumByAppend (List.rangeFrom n 0) (List.rangeFrom 1 n) f
+    _ = List.sumBy (0 ..< n) f + f n := List.sumByAppend (List.rangeFrom n 0) (List.rangeFrom 1 n) f
 
 --| The runs by where they start: at 0, or just after a separator.
 theorem List.runStarts ∀ (sep: Nat → Bool) (r: Nat → Nat) (n: Nat)
@@ -495,14 +495,14 @@ theorem List.runStarts ∀ (sep: Nat → Bool) (r: Nat → Nat) (n: Nat)
             + List.sumBy (List.rangeFrom n 1) (lo => Nat.keepIf (r lo) (¬(sep lo) ∧ (lo == 0 ∨ sep (lo - 1)))) :=
           List.sumByCons (List.rangeFrom n 1) 0 (lo => Nat.keepIf (r lo) (¬(sep lo) ∧ (lo == 0 ∨ sep (lo - 1))))
         _ = Nat.keepIf (r 0) (¬(sep 0))
-            + List.sumBy (List.range 0 n) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)) :=
+            + List.sumBy (0 ..< n) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)) :=
           rewrite Bool.andTrue (¬(sep 0)),
               List.sumByRangeShift (lo => Nat.keepIf (r lo) (¬(sep lo) ∧ (lo == 0 ∨ sep (lo - 1)))) n 0
         _ = Nat.keepIf (r 0) (¬(sep 0))
-            + (List.sumBy (List.range 0 n) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)) + 0) :=
-          rewrite Nat.addZero (List.sumBy (List.range 0 n) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)))
+            + (List.sumBy (0 ..< n) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)) + 0) :=
+          rewrite Nat.addZero (List.sumBy (0 ..< n) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)))
         _ = Nat.keepIf (r 0) (¬(sep 0))
-            + List.sumBy (List.range 0 (Succ n)) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)) :=
+            + List.sumBy (0 ..< Succ n) (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)) :=
           rewrite List.sumRangeLast (c => Nat.keepIf (r (Succ c)) (¬(sep (Succ c)) ∧ sep c)) n, end
 
 --| Splitting the positions 0 .. n - 1 at the separators gives exactly the
@@ -515,20 +515,19 @@ theorem List.splitByRuns ∀ (p: a → Bool) (f: Nat → a) (sep: Nat → Bool)
       = List.sumBy (List.range 0 n) (lo =>
         List.sumBy (List.range 0 (Succ n)) (hi =>
           Nat.keepIf (g (List.map (List.rangeFrom (hi - lo) lo) f)) (Nat.isRun sep lo hi))) :=
-  calc List.sumBy (List.splitBy (List.map (List.range 0 n) f) p) (group => g group.toList)
+  calc List.sumBy (List.splitBy (List.map (0 ..< n) f) p) (group => g group.toList)
     _ = Nat.keepIf (g (List.runAt f sep n 0)) (¬(sep 0))
-        + List.sumBy (List.range 0 n) (c => Nat.keepIf (g (List.runAt f sep n (Succ c))) (¬(sep (Succ c)) ∧ sep c)) :=
+        + List.sumBy (0 ..< n) (c => Nat.keepIf (g (List.runAt f sep n (Succ c))) (¬(sep (Succ c)) ∧ sep c)) :=
       List.splitByStarts p f sep hsep g n end
-    _ = List.sumBy (List.range 0 n) (lo =>
-        Nat.keepIf (g (List.runAt f sep n lo)) (¬(sep lo) ∧ (lo == 0 ∨ sep (lo - 1)))) :=
+    _ = List.sumBy (0 ..< n) (lo => Nat.keepIf (g (List.runAt f sep n lo)) (¬(sep lo) ∧ (lo == 0 ∨ sep (lo - 1)))) :=
       Eq.flipped (List.runStarts sep (lo => g (List.runAt f sep n lo)) n end)
-    _ = List.sumBy (List.range 0 n) (lo =>
-        List.sumBy (List.range 0 (Succ n)) (hi =>
+    _ = List.sumBy (0 ..< n) (lo =>
+        List.sumBy (0 ..< Succ n) (hi =>
           Nat.keepIf (g (List.map (List.rangeFrom (hi - lo) lo) f)) (Nat.isRun sep lo hi))) :=
       List.sumByCongRange
         (lo => Nat.keepIf (g (List.runAt f sep n lo)) (¬(sep lo) ∧ (lo == 0 ∨ sep (lo - 1))))
         (lo =>
-          List.sumBy (List.range 0 (Succ n)) (hi =>
+          List.sumBy (0 ..< Succ n) (hi =>
             Nat.keepIf (g (List.map (List.rangeFrom (hi - lo) lo) f)) (Nat.isRun sep lo hi)))
         0
         n

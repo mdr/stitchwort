@@ -227,9 +227,9 @@ theorem List.getOrMapRangeExample: List.getOr (List.map (List.rangeFrom 4 3) (i 
 theorem List.sumByGetOr ∀ (xs: List a) (d: a) (f: a → Nat):
     List.sumBy xs f = List.sumBy (List.range 0 (List.length xs)) (i => f (List.getOr xs i d)) :=
   calc List.sumBy xs f
-    _ = List.sumBy (List.map (List.range 0 (List.length xs)) (i => List.getOr xs i d)) f := rewrite List.mapGetOr xs d
-    _ = List.sumBy (List.range 0 (List.length xs)) (i => f (List.getOr xs i d)) :=
-      List.sumByMap (List.range 0 (List.length xs)) f (i => List.getOr xs i d)
+    _ = List.sumBy (List.map (0 ..< List.length xs) (i => List.getOr xs i d)) f := rewrite List.mapGetOr xs d
+    _ = List.sumBy (0 ..< List.length xs) (i => f (List.getOr xs i d)) :=
+      List.sumByMap (0 ..< List.length xs) f (i => List.getOr xs i d)
 
 --| `withIndexFrom s xs` is each index of `xs`, plus `s`, with its element.
 theorem List.withIndexFromRange ∀ (xs: List a) (d: a) (s: Nat):
@@ -243,7 +243,7 @@ theorem List.withIndexFromRange ∀ (xs: List a) (d: a) (s: Nat):
         Eq.cong
           (Cons (MkPair s x))
           (List.mapCong
-            (List.range 0 (List.length xs))
+            (0 ..< List.length xs)
             (i => MkPair (Succ s + i) (List.getOr xs i d))
             (i => MkPair (s + Succ i) (List.getOr [x, ..xs] (Succ i) d))
             (i => rewrite Nat.addSucc s i))
@@ -320,7 +320,7 @@ theorem List.foldLeftTakeSucc ∀ (f: b → a → b) (d: a) (xs: List a) (z: b) 
 theorem List.sumByRangeZero ∀ (f: Nat → Nat) (n: Nat)
     (zero: ∀ (j: Nat) => f j = 0):
     List.sumBy (List.range 0 n) f = 0 :=
-  List.sumByZeroIntro (List.range 0 n) f (j _ => zero j)
+  List.sumByZeroIntro (0 ..< n) f (j _ => zero j)
 
 --| A sum over a list is a sum over its indices, up to any bound at least its
 --| length, with 0 past the end.
@@ -333,8 +333,8 @@ theorem List.sumByGet ∀ (g: a → Nat) (xs: List a) (n: Nat)
       let each := (j: Nat) => Option.getOrElse (Option.map (List.get [x, ..xs] j) g) 0
       calc List.sumBy [x, ..xs] g
         _ = g x + List.sumBy xs g := List.sumByCons xs x g
-        _ = each 0 + List.sumBy (List.range 0 n) (j => each (Succ j)) := rewrite List.sumByGet g xs n h
-        _ = List.sumBy (List.range 0 (Succ n)) each := (List.sumByRangeSucc each n).flipped
+        _ = each 0 + List.sumBy (0 ..< n) (j => each (Succ j)) := rewrite List.sumByGet g xs n h
+        _ = List.sumBy (0 ..< Succ n) each := (List.sumByRangeSucc each n).flipped
 
 --| A sum over lists zipped in step is a sum over the indices, up to any bound
 --| at least as long as the first list, with 0 where an element is missing.
@@ -345,7 +345,7 @@ theorem List.sumByZipWith ∀ (g: c → Nat) (f: a → b → c) (xs: List a) (ys
         Option.getOrElse (Option.map2 (x y => g (f x y)) (List.get xs j) (List.get ys j)) 0) :=
   Eq.trans
     (List.sumByGet g (List.zipWith xs ys f) n (Nat.leTrans _ _ n (List.lengthZipWithLe f xs ys) h))
-    (List.sumByCong (List.range 0 n) _ _ (j =>
+    (List.sumByCong (0 ..< n) _ _ (j =>
       rewrite List.getZipWith f xs ys j,
           <- Option.map2FlatMap f (List.get ys j) (List.get xs j),
           Option.mapMap2 f g (List.get xs j) (List.get ys j)))
@@ -357,7 +357,7 @@ theorem List.sumByZipWith3 ∀ (g: d → Nat) (f: a → b → c → d) (xs: List
         Option.getOrElse (Option.map3 (x y z => g (f x y z)) (List.get xs j) (List.get ys j) (List.get zs j)) 0) :=
   Eq.trans
     (List.sumByGet g (List.zipWith3 xs ys zs f) n (Nat.leTrans _ _ n (List.lengthZipWith3Le f xs ys zs) h))
-    (List.sumByCong (List.range 0 n) _ _ (j =>
+    (List.sumByCong (0 ..< n) _ _ (j =>
       rewrite List.getZipWith3 f xs ys zs j, Option.mapMap3 f g (List.get xs j) (List.get ys j) (List.get zs j)))
 
 theorem List.sumByZipWith4 ∀ (g: e → Nat) (f: a → b → c → d → e) (xs: List a) (ys: List b) (zs: List c)
@@ -370,7 +370,7 @@ theorem List.sumByZipWith4 ∀ (g: e → Nat) (f: a → b → c → d → e) (xs
           0) :=
   Eq.trans
     (List.sumByGet g (List.zipWith4 xs ys zs ws f) n (Nat.leTrans _ _ n (List.lengthZipWith4Le f xs ys zs ws) h))
-    (List.sumByCong (List.range 0 n) _ _ (j =>
+    (List.sumByCong (0 ..< n) _ _ (j =>
       rewrite List.getZipWith4 f xs ys zs ws j,
           Option.mapMap4 f g (List.get xs j) (List.get ys j) (List.get zs j) (List.get ws j)))
 
@@ -385,9 +385,9 @@ theorem List.sumByRangeExtend ∀ (f: Nat → Nat) (n m: Nat)
     List.sumBy (List.range 0 m) f = List.sumBy (List.range 0 n) f :=
   let rest :=
     List.sumByZeroIntro (List.rangeFrom (m - n) n) f (j mem => zero j (List.memRangeFrom j (m - n) n mem).left)
-  calc List.sumBy (List.range 0 m) f
-    _ = List.sumBy (List.range 0 n) f + List.sumBy (List.rangeFrom (m - n) n) f := List.sumByRangeSplit f n m le
-    _ = List.sumBy (List.range 0 n) f := rewrite rest then arithmetic
+  calc List.sumBy (0 ..< m) f
+    _ = List.sumBy (0 ..< n) f + List.sumBy (List.rangeFrom (m - n) n) f := List.sumByRangeSplit f n m le
+    _ = List.sumBy (0 ..< n) f := rewrite rest then arithmetic
 
 --| A sum over n + k indices whose first k terms are 0 is the sum of the rest,
 --| counted from 0.
@@ -395,14 +395,14 @@ theorem List.sumByRangeSkipZeros ∀ (k: Nat) (f g: Nat → Nat) (n: Nat)
     (early: ∀ (i: Nat) => i < k → f i = 0)
     (later: ∀ (i: Nat) => f (k + i) = g i):
     List.sumBy (List.range 0 (n + k)) f = List.sumBy (List.range 0 n) g :=
-  let first := List.sumByZeroIntro (List.range 0 k) f (i mem => early i (List.memRangeFrom i k 0 mem).right)
+  let first := List.sumByZeroIntro (0 ..< k) f (i mem => early i (List.memRangeFrom i k 0 mem).right)
   let back: n + k - k = n := arithmetic
-  calc List.sumBy (List.range 0 (n + k)) f
-    _ = List.sumBy (List.range 0 k) f + List.sumBy (List.rangeFrom (n + k - k) k) f :=
+  calc List.sumBy (0 ..< n + k) f
+    _ = List.sumBy (0 ..< k) f + List.sumBy (List.rangeFrom (n + k - k) k) f :=
       List.sumByRangeSplit f k (n + k) arithmetic
     _ = List.sumBy (List.rangeFrom n k) f := rewrite first, back
-    _ = List.sumBy (List.range 0 n) (i => f (k + i)) := List.sumByRangeOffset f k n
-    _ = List.sumBy (List.range 0 n) g := rewrite later _
+    _ = List.sumBy (0 ..< n) (i => f (k + i)) := List.sumByRangeOffset f k n
+    _ = List.sumBy (0 ..< n) g := rewrite later _
 
 --| `withIndexFrom s` of a list made by mapping over `withIndexFrom s`: the
 --| indices are the same, so it is `withIndexFrom s xs` with each element

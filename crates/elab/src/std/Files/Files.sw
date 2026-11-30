@@ -198,7 +198,7 @@ def Disk.foldersAbove (path: Path): List Path := match path.parts with
   | [] => []
   | parts =>
     let above := parts.init
-    List.range 1 (above.length + 1) |> .map (n => { parts = above.take n, absolute = path.absolute })
+    1 ..= above.length |> .map (n => { parts = above.take n, absolute = path.absolute })
 
 --| The disk with these files, and every folder they are in, each path
 --| normal; none of them counts as written. A path given as a file stays a file even if another file is
