@@ -49,12 +49,95 @@ pub(crate) struct DeclTerms {
     pub(crate) names: RefNames,
 }
 
+/// A data type as it was before an edit: its shape (everything but its
+/// terms), the terms in a fixed order (parameter, index, constructor field
+/// and result types), and the names their ids had then.
+#[derive(Clone)]
+pub(crate) struct DataTerms {
+    shape: String,
+    terms: Vec<Rc<Term>>,
+    names: RefNames,
+}
+
+/// A data type's terms in the order [`DataTerms`] keeps them.
+fn data_terms<'a>(g: &'a Ev<'a>, id: DataId) -> Vec<&'a Term> {
+    let data = g.env.data(id);
+    data.params()
+        .iter()
+        .chain(data.indices())
+        .map(|(_, ty)| ty)
+        .chain(
+            data.ctors()
+                .iter()
+                .flat_map(|c| c.fields.iter().map(|(_, ty)| ty).chain(c.result.iter())),
+        )
+        .collect()
+}
+
+impl DataTerms {
+    pub(crate) fn of(g: &Ev, id: DataId) -> Self {
+        let terms = data_terms(g, id);
+        DataTerms {
+            shape: data_shape(g, id),
+            names: ref_names_of(g, terms.iter().copied()),
+            terms: terms.into_iter().map(|t| Rc::new(t.clone())).collect(),
+        }
+    }
+}
+
+/// What a data type's hash covers besides its terms: names, counts, flags.
+fn data_shape(g: &Ev, id: DataId) -> String {
+    let data = g.env.data(id);
+    let mut out = format!(
+        "{} {:?} {} {:?} {} {} {}",
+        data.path(),
+        data.sort(),
+        data.record(),
+        data.auto_params(),
+        data.no_eta(),
+        data.params().len(),
+        data.indices().len(),
+    );
+    for ctor in data.ctors() {
+        out.push_str(&format!(
+            "|{} {:?} {:?} {} {}",
+            ctor.name,
+            ctor.fields.iter().map(|(n, _)| n).collect::<Vec<_>>(),
+            ctor.implicit,
+            ctor.braced,
+            ctor.result.len(),
+        ));
+    }
+    out
+}
+
+/// Whether data type `id` is the one `old` was, up to its terms: the same
+/// shape and the same terms outside proof positions (with the ids of what
+/// they mention read by name). Its hash may then have moved only because
+/// something it mentions did, which is compared as a declaration of its own.
+pub(crate) fn same_data(g: &Ev, old: &DataTerms, id: DataId, ids: &NewIds) -> bool {
+    if old.shape != data_shape(g, id) {
+        return false;
+    }
+    let new = data_terms(g, id);
+    new.len() == old.terms.len()
+        && old.terms.iter().zip(new).all(|(old_term, new_term)| {
+            translate(g, old_term, &old.names, ids, &mut Vec::new())
+                .is_ok_and(|t| compare(g, &t, new_term).is_none())
+        })
+}
+
 /// The full names of every definition and data type an old declaration's
 /// terms mention. Constructors are (data type, index), so a data type's
 /// name is enough.
 pub(crate) fn ref_names(g: &Ev, ty: &Term, body: Option<&Term>) -> RefNames {
+    ref_names_of(g, std::iter::once(ty).chain(body))
+}
+
+/// [`ref_names`] for any terms.
+fn ref_names_of<'t>(g: &Ev, terms: impl IntoIterator<Item = &'t Term>) -> RefNames {
     let mut names = RefNames::default();
-    for term in std::iter::once(ty).chain(body) {
+    for term in terms {
         for (term, _) in term.subterms() {
             match term {
                 Term::Def(id) => {

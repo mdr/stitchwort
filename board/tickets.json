@@ -30550,7 +30550,7 @@
     {
       "id": 5218,
       "title": "lint --fix's convertible trial never accepts a data type whose hash moved with an edited instance (2020 Day 17: Pocket = { active: Set Cube } over Cube.instOrd), so any convertible fix to an Ord/Eq instance a data type's fields mention is refused; accept a data type whose terms are unchanged outside proofs",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5218",
       "labels": [
@@ -30558,7 +30558,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Found by SW-5203 (Opus), 30 Nov 2026. After its fix, Day 17's method-section fix runs in 5 s but is refused: 'would change what Pocket means'. Keep the data type's terms in the trial and accept it when they're unchanged outside proofs (as definitions now are), relying on the edited instance's own comparison. Makes the fixer accept more, not less. Blocks method-section and to-set fixes on instances across AoC.",
+      "body": "Found by SW-5203 (Opus), 30 Nov 2026. After its fix, Day 17's method-section fix runs in 5 s but is refused: 'would change what Pocket means'. Keep the data type's terms in the trial and accept it when they're unchanged outside proofs (as definitions now are), relying on the edited instance's own comparison. Makes the fixer accept more, not less. Blocks method-section and to-set fixes on instances across AoC.\n\nFixed (Sonnet): same_data accepts a data type with unchanged shape and terms outside proofs, under the Convertible promise; a data type whose own fields change is still refused (new test). Day 17's fix applied. Model result: Sonnet, worked, 10 min (est. 40).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
