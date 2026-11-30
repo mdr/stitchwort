@@ -30704,9 +30704,9 @@
     {
       "id": 5227,
       "title": "Std Nat: bitLength (binary digits, 0 for 0) and ceilLog2 (smallest k with n ≤ 2^k), by halving like Nat.shiftRight, with n < 2^n.bitLength, 2^(n.bitLength - 1) ≤ n for n > 0, n ≤ 2^n.ceilLog2 and its minimality",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5227",
       "labels": [
         "kind:feature",
         "impact:medium"
