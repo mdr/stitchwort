@@ -1,5 +1,5 @@
 {
-  "next": 5309,
+  "next": 5310,
   "tickets": [
     {
       "id": 47,
@@ -32195,6 +32195,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 30 Nov 2026, after SW-5299: 'I'm always wary of anything that looks a bit reddish ... that's for me the color of errors ... the keyword is ... not that interesting ... it probably needs a sort of subtler color.'\n\nD3826 (Matt, 30 Nov 2026: 'let's try a muted blue'): keywords on storage.modifier.stitchwort (#569CD6 in Dark 2026, Dark Modern and Dark+, from the 1.147 theme files); the semantic keyword token mapped there too; check light themes; check and fix let coloured as a function in his screenshot. No colours set by the extension.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5309,
+      "title": "A lawful Monad interface (D3827): Functor/Monad (or Bind) over Type → Type with the laws as proof fields, instances with their proofs (Option, Result e, List, NonEmptyList, …), generic lemmas from the laws, and let p <- e dispatching through it; explore as a test of Stitchwort's dependent types; design paper first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 30 Nov 2026: 'I'd quite like to explore a Monad interface that requires laws with proofs, partly as a test of Stitchwort's ability. Lawful interfaces are a key feature of programming language abstractions, and a dependently typed language's advantage is that we might be able to realistically prove those laws correct.' Follows SW-5291 (let <- hard-coded to Option/Result). Fable paper lane (end-state std core design).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
