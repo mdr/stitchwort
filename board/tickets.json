@@ -1,5 +1,5 @@
 {
-  "next": 5294,
+  "next": 5295,
   "tickets": [
     {
       "id": 47,
@@ -31918,6 +31918,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 30 Nov 2026, with a screenshot of AoC 2018 day 4: 'I find the sort of pinky purplish color a bit confusing. It's used for keywords, but also sometimes for methods or functions and sometimes not. It's not really clear what the rule is. Can we have a bit of a rethink about how we use color in the VS Code extension?' Paper lane first (Opus): diagnose, propose; the scheme is Matt's (user-visible).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5294,
+      "title": "Docs catch-up for the last week's language and std changes: language reference (docs/syntax.md), language guide (docs/guide/) and feature tour (web/guide/): find every user-visible change since 23 Nov from git log and the board, check each is documented accurately, fix gaps and stale text, add tour pages for the newcomer-friendly ones",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5294",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 30 Nov 2026: 'we've been making language changes in the last few days and today. Can we make sure we update the language reference ... or the language guide? ... anything that might be nice to have in the feature tour should be updated.' Excludes let p <- e (SW-5291 documents it). Std additions the AoC 2018 session asked for are fine to document; don't edit aoc/src/Aoc/Year2018.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
