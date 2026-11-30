@@ -32944,9 +32944,9 @@
     {
       "id": 5350,
       "title": "Range over a new type fails in a method over record fields: the lowering's .map Minute resolves to the type (expected Nat → {_e} _b, has type Type)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5350",
       "labels": [
         "kind:bug",
         "impact:medium"
