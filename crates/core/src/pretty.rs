@@ -1331,7 +1331,11 @@ impl<'g> Printer<'g> {
                 self.go_record(names, *d, args)
             }
             // A record, as a literal: `{ name = "A", age = 3 }`.
-            Term::Ctor(d, 0, args) if self.g.data(*d).record => self.go_record(names, *d, args),
+            // A `new` type's value is its constructor applied, `GuardId 10`,
+            // as it's written, so it falls through to the constructors below.
+            Term::Ctor(d, 0, args) if self.g.data(*d).record && !self.g.data(*d).new_type() => {
+                self.go_record(names, *d, args)
+            }
             // A pair, as a tuple: `(1, 2, 3)` is `MkPair 1 (MkPair 2 3)`.
             Term::Ctor(d, 0, args) if is(self.g, Builtin::Pair, *d) && args.len() == 2 => {
                 let mut items = vec![&*args[0]];

@@ -1538,6 +1538,16 @@ pub struct CtorDecl {
     pub braced: bool,
 }
 
+/// What `type T = new B` adds to the record it declares.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NewType {
+    /// `with literals`: a numeral or text literal where a `T` is expected
+    /// is `T` applied to the literal (as Lean's `OfNat`).
+    pub literals: bool,
+    /// The word `new`.
+    pub span: Span,
+}
+
 #[derive(Clone, Debug)]
 pub enum Decl {
     /// `type List (a : Type) : Type = | Nil | Cons (head : a) (tail : List a)`,
@@ -1560,6 +1570,9 @@ pub enum Decl {
         /// `interface I (a: Type) = { … }`: a record whose values the
         /// compiler finds by type (docs/proposals/interfaces.md §5.1).
         interface: bool,
+        /// `type GuardId = new Nat`: a record of one field, `value`, whose
+        /// constructor is named as the type (docs/proposals/microtypes-2.md).
+        new_type: Option<NewType>,
         /// The attributes written before the declaration.
         attrs: Vec<Attribute>,
         span: Span,

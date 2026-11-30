@@ -542,7 +542,7 @@ impl<'a> Rules<'a> {
         match node.kind() {
             Def | Theorem | Instance | Test | Rules => self.decl(node),
             DataType => self.data_type(node),
-            RecordType | Interface | TypeSynonym => self.type_decl(node),
+            RecordType | Interface | TypeSynonym | NewType => self.type_decl(node),
             Ability => self.ability(node),
             Import => self.import(node),
             Block => self.block(node),

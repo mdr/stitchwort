@@ -1,30 +1,10 @@
---| Helpers over `Ord`: ordering by a key, `max` and `min`, and the order
---| lemmas `leTrans`, `lessLe` and `lessTrans`.
+--| Helpers over `Ord`: `max` and `min`, and the order lemmas `leTrans`,
+--| `lessLe` and `lessTrans`.
 -- The helpers were in the core (docs/proposals/prelude-slim.md stage 3); no
--- instance needs them.
+-- instance needs them. `Ord.byKey` is in the core again, for `new` types.
 
 --| A comparison that's its own opposite is `Equal`.
 theorem Ordering.flipSelf ∀ (c: Ordering) (h: c = Ordering.flip c): c = Equal := match c with | Equal => byComputing
-
---| Orders `a` by a key, given that the key tells values apart. The relations
---| are the key's own, applied to the keys, so `x < y` is `key x < key y` and
---| reduces the way the key's does.
--- (D414)
-def Ord.byKey [auto decEq: DecEq a] [auto ord: Ord b] (key: a → b) (inj: ∀ (x y: a) => key x = key y → x = y): Ord a :=
-  {
-    compare = x y => Ord.compare (key x) (key y),
-    lessThan = x y => ord.lessThan (key x) (key y),
-    lessEq = x y => ord.lessEq (key x) (key y),
-    decLessThan = x y => ord.decLessThan (key x) (key y),
-    decLessEq = x y => ord.decLessEq (key x) (key y),
-    equal = x y h => inj x y (ord.equal (key x) (key y) h),
-    flip = x y => ord.flip (key x) (key y),
-    trans = x y z => ord.trans (key x) (key y) (key z),
-    lessThanOf = x y h => ord.lessThanOf (key x) (key y) h,
-    lessThanTo = x y h => ord.lessThanTo (key x) (key y) h,
-    lessEqOf = x y h => ord.lessEqOf (key x) (key y) h,
-    lessEqTo = x y h => ord.lessEqTo (key x) (key y) h
-  }
 
 --| The opposite order, largest first (Haskell's `Down`, Rust's `Reverse`):
 --| `List.sort [ord := Ord.reverse] xs` sorts in descending order.

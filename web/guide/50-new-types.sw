@@ -1,0 +1,28 @@
+-- `new` makes a type of its own around one value: a `GuardId` holds a
+-- `Nat`, but it isn't a `Nat`, and it isn't a `UserId`. Its name builds
+-- one and matches one, and `.value` takes the value out.
+import Std (List, Map, Nat, Text)
+
+type GuardId = new Nat
+type UserId = new Text
+
+def asleep: Map GuardId Nat := Map.fromList [(GuardId 10, 50), (GuardId 99, 30)]
+
+test "built and read" := (GuardId 10).value == 10
+test "a map key" := asleep.get (GuardId 99) == Some 30
+test "printed as its value" := "guard #${GuardId 10}" == "guard #10"
+test "in a list, shown as written" := "${asleep.keys}" == "[GuardId 10, GuardId 99]"
+
+-- Passing a plain number where a `GuardId` is wanted is an error that says
+-- to write `GuardId 10`: `lookup 10` doesn't compile by accident. A type
+-- whose author wants bare numbers says so.
+type Seconds = new Nat with literals
+
+def timeout: Seconds := 30
+
+test "a numeral is a Seconds" := timeout == Seconds 30
+
+-- `==` and `<` compare the values, so `a < b` is `a.value < b.value`, and a
+-- proof about ids is a proof about numbers. At run time a `GuardId` is
+-- just its number.
+theorem GuardId.lessValue ∀ (a b: GuardId) (h: a < b): a.value < b.value := h

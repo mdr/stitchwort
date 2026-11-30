@@ -6720,7 +6720,13 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
             Err(e) => Err(e),
         }
         .map_err(|e| crate::numbers::explain_default(cx, e, &[expected]))
-        .map_err(|e| hidden_function_note(cx, expr, expected, e))?;
+        .map_err(|e| hidden_function_note(cx, expr, expected, e))
+        .map_err(
+            |e| match crate::new_types::mismatch_note(cx, expr, expected, &e) {
+                Some(note) => e.with_note(note),
+                None => e,
+            },
+        )?;
         cx.e.note_expr(cx, span, expected, true);
         Ok(Term::Loc(span, Rc::new(term)))
     })
@@ -6852,6 +6858,18 @@ fn check_inner(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         Special::Done(term) => return Ok(term),
         Special::Value(forced) => forced,
     };
+    // Where a type is expected, a name written as a type is the type, also
+    // when its constructor has the same name (a `new` type's argument of
+    // another type: `Option (Tagged Nat)`).
+    if let Value::Sort(_) = forced {
+        let marked = type_names(expr, &mut cx.e.decl.type_names.borrow_mut());
+        if marked > 0 {
+            let checked = check_value(cx, expr, &forced, expected);
+            let kept = cx.e.decl.type_names.borrow().len() - marked;
+            cx.e.decl.type_names.borrow_mut().truncate(kept);
+            return checked;
+        }
+    }
     if !effects::comp_headed(cx, &forced) {
         return check_value(cx, expr, &forced, expected);
     }
@@ -7326,6 +7344,17 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         // arguments from.
         (Expr::Var(_) | Expr::App(..), _) if crate::quot::applied(cx, expr).is_some() => {
             quotient_against(cx, expr, &expected)
+        }
+        // A text literal where a `new` type is expected
+        // (docs/proposals/microtypes-2.md, D3829).
+        (Expr::Str(s, _), Value::Data(d, _)) if g.data(*d).new_type() => {
+            let shown = format!("{s:?}");
+            match crate::new_types::literal(cx, &expected, &shown, |cx, field| {
+                check(cx, expr, field)
+            })? {
+                Some(term) => Ok(term),
+                None => fallback_named(cx, expr, &expected, named),
+            }
         }
         _ => fallback_named(cx, expr, &expected, named),
     }

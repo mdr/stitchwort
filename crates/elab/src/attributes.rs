@@ -450,7 +450,7 @@ impl Elaborator {
                 .iter()
                 .any(|c| !c.attrs.is_empty() || c.fields.iter().any(|b| !b.attrs.is_empty()));
         if !any {
-            return Ok(());
+            return self.new_type_unboxed(d);
         }
         let first = attrs
             .iter()
@@ -725,6 +725,35 @@ impl Elaborator {
             let repr = js_repr::names(data, &requested);
             clash_diagnostic(data, &repr, &clashes[0], ctors, &sites, name.span)
         })?;
+        self.tables
+            .js_repr
+            .insert(&self.session.owners, d, Rc::new(repr));
+        Ok(())
+    }
+}
+
+impl Elaborator {
+    /// A `new` type crosses the JS boundary as its field, as `js.unboxed`
+    /// asks of a record (docs/proposals/microtypes-2.md): where that would
+    /// be allowed, which is without type parameters and with a field that
+    /// isn't an `Option` (`unboxed_record`). Otherwise it crosses as an
+    /// object, as a record without the attribute does.
+    fn new_type_unboxed(&mut self, d: DataId) -> Result<()> {
+        let g = &self.ev();
+        let data = g.data(d);
+        if !data.new_type() || !data.params().is_empty() || data.unboxed_field() != Some(0) {
+            return Ok(());
+        }
+        let option = g.env.registry().data(Builtin::Option);
+        if matches!(data.ctors()[0].fields[0].1.strip_loc(), Term::Data(od, _) if Some(*od) == option)
+        {
+            return Ok(());
+        }
+        let requested = js_repr::Requested {
+            unboxed: true,
+            ..Default::default()
+        };
+        let repr = js_repr::names(data, &requested);
         self.tables
             .js_repr
             .insert(&self.session.owners, d, Rc::new(repr));

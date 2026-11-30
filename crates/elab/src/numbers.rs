@@ -341,6 +341,9 @@ fn check_literal_with(
             if let Some(term) = safe_literal(cx, k, negative, expected)? {
                 return Ok(term);
             }
+            if let Some(term) = crate::new_types::numeral(cx, k, negative, expected)? {
+                return Ok(term);
+            }
             let found = num_type(cx, if negative { Kind::Int } else { Kind::Nat })?;
             let e = cx
                 .mismatch(expected, &found)

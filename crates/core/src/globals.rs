@@ -616,6 +616,14 @@ impl Data {
         self.record
     }
 
+    /// Whether it was declared `type T = new B` (docs/proposals/microtypes-2.md):
+    /// a record whose one constructor is named as the type, where any other
+    /// record's is `%mk`. So it is read off the declaration, which is hashed,
+    /// and needs nothing stored beside it.
+    pub fn new_type(&self) -> bool {
+        self.record && self.ctors.len() == 1 && &*self.ctors[0].name != "%mk"
+    }
+
     /// Decision procedures for proof fields.
     pub fn validators(&self) -> &[FieldValidator] {
         &self.validators

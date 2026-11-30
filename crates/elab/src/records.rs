@@ -58,13 +58,18 @@ impl Elaborator {
                 .collect();
             self.after_interface(d, projections)?;
         }
+        // A `new` type's order is stated with its `ext` (`derive_ord.rs`).
+        let new_type = self.kernel.data(d).new_type();
         self.unnoted(|e| {
+            if new_type {
+                e.derive_record_ext(d)?;
+            }
             e.derive_data_eq(d)?;
             e.derive_data_show(d)?;
             e.derive_data_ord(d)?;
             e.derive_data_finite(d)?;
             e.derive_nested(d)?;
-            if !interface {
+            if !interface && !new_type {
                 e.derive_record_ext(d)?;
                 e.derive_record_decidable(d)?;
             }

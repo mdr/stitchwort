@@ -137,6 +137,9 @@ pub enum NodeKind {
     RecordType,
     /// `type Grid = List (List Nat)`
     TypeSynonym,
+    /// `type GuardId = new Nat`, or `… = new Nat with literals`: a one-field
+    /// record whose name is its constructor (docs/proposals/microtypes-2.md).
+    NewType,
     /// `interface Ord (a: Type) = { … }`
     Interface,
     /// `ability State (s: Type) where …`
