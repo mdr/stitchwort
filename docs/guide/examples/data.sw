@@ -251,3 +251,9 @@ def timeout: Seconds := 30
 
 test "a numeral is a Seconds" := timeout == Seconds 30
 -- end new-literals
+
+-- begin new-arithmetic
+theorem Seconds.lessTrans ∀ (a b c: Seconds) (h1: a < b) (h2: b < c): a < c := arithmetic
+theorem Seconds.sameValue ∀ (a b: Seconds) (h: a.value = b.value): a = b := arithmetic
+theorem Seconds.gap ∀ (a b: Seconds) (h: a.value + 3 < b.value): a < b := arithmetic
+-- end new-arithmetic

@@ -565,4 +565,13 @@ def timeout: Seconds := 30
 test "a numeral is a Seconds" := timeout == Seconds 30
 ```
 
+In proofs, `arithmetic` treats a `new` type over `Nat` or `Int` as its number: `a < b` is `a.value < b.value`, an equation `a = b` is `a.value = b.value` (as a goal or a fact), and `Seconds n` has the value `n`:
+
+<!-- snippet: data.sw#new-arithmetic -->
+```stitchwort
+theorem Seconds.lessTrans ∀ (a b c: Seconds) (h1: a < b) (h2: b < c): a < c := arithmetic
+theorem Seconds.sameValue ∀ (a b: Seconds) (h: a.value = b.value): a = b := arithmetic
+theorem Seconds.gap ∀ (a b: Seconds) (h: a.value + 3 < b.value): a < b := arithmetic
+```
+
 More: [syntax.md, Records](../syntax.md#records), [`new` types](../syntax.md#new-types), [Field defaults](../syntax.md#field-defaults), [`match`](../syntax.md#match), and the design notes [records.md](../proposals/records.md) and [variant-fields.md](../proposals/variant-fields.md).
