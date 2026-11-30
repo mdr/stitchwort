@@ -435,7 +435,15 @@ unifier that can't wait (D2016).
    available to that item in a non-postponing elaboration". Operationally, an item is resumed
    only inside the scope in which it was created: at the end of the application it was created
    in or of one that encloses it (W1, scoped), or at the declaration-level points W2-W4
-   ([§5.6](#56-resume-points-isolation-and-order)).
+   ([§5.6](#56-resume-points-isolation-and-order)). *Interim exception (SW-5239), to be replaced (D3819, Matt, 30 Nov 2026: a waiting check in a `let`'s value settles where the `let` is used, piloted as SW-5259).
+   When a `rewrite` fails while one of its rules depends on a check queued before
+   the rule, and the failure would otherwise be final (its goal holds nothing the declaration
+   will still settle, so it doesn't wait), the rewrite is run once more with every ready check
+   from before the rule resumed inside the rule's elaboration, without defaults
+   (`queue::retry_resuming_older`). The older checks see what the declaration has fixed so far,
+   the rule included, as the next W3 would show them. Nothing that succeeds or waits today takes
+   this path; a program rejected only at such a `rewrite` may be accepted, and an enclosing
+   try-and-undo site then keeps the reading that reached it.*
 4. **No re-entry.** An item has a state: *waiting* (on its blocker), *running*, *done* or
    *failed*. Only a waiting item whose blocker is solved is resumed; it is running until its
    check returns. A running item is never selected by a nested resume point
