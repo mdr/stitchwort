@@ -7,7 +7,7 @@
 --| The tests are in `Aoc.Year2018.Day04.Tests` (Tests/).
 
 namespace Aoc.Year2018.Day04
-import Std (Abort, Emit, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, State, Text)
+import Std (Abort, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let naps := IO.readAll() |> parseRecords |> reconstructNaps
@@ -67,46 +67,51 @@ def Timestamp.sameDay (time other: Timestamp): Bool :=
 --| they wake up counting as awake.
 type Nap = { guard: GuardId, asleep: Nat, awake: Nat }
 
---| Where the walk through the records has got to.
-type Watch =
-  --| No shift has begun yet.
-  | BeforeShifts
-  --| `guard` is on duty and awake.
-  | Awake (guard: GuardId)
-  --| `guard` is on duty and fell asleep at `since`.
-  | Asleep (guard: GuardId) (since: Timestamp)
-
 --| The naps the records describe, in time order. The records may come in
 --| any order. The puzzle promises that a `falls asleep` or `wakes up`
 --| belongs to the guard whose shift began most recently, and that both
 --| happen in the midnight hour; we also assume each nap ends before the
---| shift does. Records that break any of these fail, naming the first one.
+--| shift does. Records that break any of these fail.
+--|
+--| It parses the sorted records, not characters: the log is any number of
+--| shifts, a shift is a `BeginsShift` record and any number of naps, and a
+--| nap is a `FallsAsleep` record then a `WakesUp`.
 def reconstructNaps (records: List Record): {Fail} List Nap :=
-  let (naps, final) := Emit.toListIn (() => State.exec BeforeShifts (() => records.sort.forEach observe))
-  match final with
-    | Asleep guard since => Fail.fail "guard #${guard} fell asleep at ${since.text} and never woke up"
-    | _ => naps
+  let sorted := records.sort
+  let log := () =>
+    let shifts := Parse.many shift
+    Parse.end()
+    shifts
+  match Parse.run sorted log with
+    | Ok shifts => shifts.flatMap (naps => naps)
+    | Err failure =>
+      let at := sorted.get failure.offset |> .map (record => "at ${record.time.text}") |> .getOrElse "at the end"
+      let why :=
+        if failure.messages.isEmpty then "expected ${Parse.joinOr failure.expected}"
+        else failure.messages |> Text.joinWith "; "
+      Fail.fail "the records don't make sense ${at}: ${why}"
 
---| Moves the watch on past `record`, the next in time order, emitting the
---| nap it ends, if any.
-def observe (record: Record): {State Watch, Emit Nap, Fail} () :=
-  let at := record.time.text
-  match (record.event, State.get()) with
-    | (BeginsShift next, Asleep guard since) =>
-      Fail.fail "guard #${next} began a shift at ${at} while guard #${guard} was still asleep, since ${since.text}"
-    | (BeginsShift guard, _) => State.put (Awake guard)
-    | (_, BeforeShifts) => Fail.fail "a guard fell asleep or woke up at ${at}, before any shift began"
-    | (_, _) if record.time.hour != 0 => Fail.fail "a guard fell asleep or woke up at ${at}, outside the midnight hour"
-    | (FallsAsleep, Awake guard) => State.put (Asleep guard record.time)
-    | (FallsAsleep, Asleep guard since) =>
-      Fail.fail "guard #${guard} fell asleep at ${at} but was already asleep, since ${since.text}"
-    | (WakesUp, Awake guard) => Fail.fail "guard #${guard} woke up at ${at} but wasn't asleep"
-    | (WakesUp, Asleep guard since) =>
-      if !since.sameDay record.time then
-        Fail.fail "guard #${guard} fell asleep at ${since.text} and woke up on another day, at ${at}"
-      else
-        Emit.emit { guard, asleep = since.minute, awake = record.time.minute }
-        State.put (Awake guard)
+--| One shift: who began it, and the naps they took.
+def shift(): {Parse Record} List Nap :=
+  let guard := Parse.one "a shift beginning" .event.shiftGuard
+  Parse.many (() => nap guard)
+
+--| One nap of `guard`'s: falling asleep, then waking up, in the same
+--| midnight hour.
+def nap (guard: GuardId): {Parse Record} Nap :=
+  let asleep :=
+    Parse.one "a guard falling asleep" (record => if record.event == FallsAsleep then Some record.time else None)
+  let awake := Parse.one "a guard waking up" (record => if record.event == WakesUp then Some record.time else None)
+  if asleep.hour != 0 || awake.hour != 0 then
+    Parse.fail "guard #${guard} slept from ${asleep.text} to ${awake.text}, outside the midnight hour"
+  else if !asleep.sameDay awake then
+    Parse.fail "guard #${guard} fell asleep at ${asleep.text} and woke up on another day, at ${awake.text}"
+  else { guard, asleep = asleep.minute, awake = awake.minute }
+
+--| The guard whose shift this event begins, if it begins one.
+def Event.shiftGuard: (event: Event) → Option GuardId
+  | BeginsShift guard => Some guard
+  | _ => None
 
 --| How many minutes the nap lasts.
 def Nap.length (nap: Nap): Nat := nap.awake - nap.asleep
