@@ -1,5 +1,5 @@
 {
-  "next": 5206,
+  "next": 5209,
   "tickets": [
     {
       "id": 47,
@@ -30311,6 +30311,57 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Reported by Overmind, 30 Nov, at 891c4f2da; mutated from examples/accept/rule-set-named-like-field.sw. Reproducer, one line: `rules foo := [foo]`. stitchwort check: 'panicked at crates/elab/src/lib.rs:4150:13: internal error: entered unreachable code', E-INTERNAL, rc=1. Two-set cycle (`rules a := [b]` then `rules b := [a]`) panics the same way. The site expects a Signature decl; how a rule set reaches it not traced. Expected: an ordinary diagnostic naming the cycle. Fix carries an expect-error example for both shapes. Found in compute mode; triage in lanes mode.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5206,
+      "title": "Elaborator fuzz: quoting a value outside its context panics (core/src/value.rs:5529, 'variable at level 2 read back with 2 in scope') on a let-bound lambda whose parameter is unannotated beside an ascribed `(xs != []): Bool` (fuzz:elab seed 0x301303 case 54622)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug",
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Speedwell's overnight fuzz round 3, 30 Nov 04:27-05:24, task fuzz:elab CASES=60000 SEED=0x301303, at main 99979de26's code (no code commits since 891c4f2da). Rerun one case: task fuzz:elab CASES=60000 SEED=0x301303 ONLY=<case>. Inputs copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz3-inputs (target/fuzz-elab/ is wiped by cleans). Found in compute mode; triage in lanes mode, reproduce first.\nCase 54622, mutated from examples/accept/not-equal-bool-in-statement.sw. Likely trigger:\ndef firstOr (fallback: Nat): Nat :=\n  let first := (xs) (nonEmpty: ((xs != []): Bool) = True) => xs.getOr 0 fallback\n  first [fallback] byComputing\n(the dependent second parameter's type mentions the unannotated first). Expected: an ordinary error or acceptance, never a panic.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5207,
+      "title": "Elaborator fuzz: oracle 3, the kernel rejects an elaborated term (E-TYPE-MISMATCH) for `size size` where `size := r => r.items.length` is let-bound with an unannotated parameter, under a match guard (fuzz:elab seed 0x301303 case 470)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug",
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by Speedwell's overnight fuzz round 3, 30 Nov 04:27-05:24, task fuzz:elab CASES=60000 SEED=0x301303, at main 99979de26's code (no code commits since 891c4f2da). Rerun one case: task fuzz:elab CASES=60000 SEED=0x301303 ONLY=<case>. Inputs copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz3-inputs (target/fuzz-elab/ is wiped by cleans). Found in compute mode; triage in lanes mode, reproduce first.\nCase 470, mutated from examples/accept/let-lambda-before-guard-and-family.sw. The elaborator accepted a term the kernel then rejected (oracle 3): the elaborator should have reported the error itself. Likely trigger, in theorem guarded: `| _ if flag => (byComputing: size size = size b)` with `let size := r => r.items.length` (self-application of a let lambda whose parameter type is still unknown). The kernel caught it, so not a soundness hole; the message is wrong. Same file also has `import Std (Bool, v, Nat)` and `(List: Vec Nat k)` mutations, likely incidental.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5208,
+      "title": "Elaborator fuzz: three mutants of the deep-count examples hold over 2 GB of heap and are cancelled by oracle 6 (fuzz:elab seed 0x301303 cases 4232, 13575 from by-computing-deep-count.sw; 27304 from succ-of-folded-call.sw)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug",
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "Found by Speedwell's overnight fuzz round 3, 30 Nov 04:27-05:24, task fuzz:elab CASES=60000 SEED=0x301303, at main 99979de26's code (no code commits since 891c4f2da). Rerun one case: task fuzz:elab CASES=60000 SEED=0x301303 ONLY=<case>. Inputs copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz3-inputs (target/fuzz-elab/ is wiped by cleans). Found in compute mode; triage in lanes mode, reproduce first.\nOracle 6 (memory): each check (shared library cache) held over 2048 MB and was cancelled. Probably mutated numerals making byComputing count far deeper; first decide whether each is expected cost (a mutant asking for a huge computation; then the fix is a step/memory limit with an ordinary error) or a leak. Also seen: case 54649 held 819 MB.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
