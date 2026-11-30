@@ -231,6 +231,32 @@ def Map.counts [auto ord: Ord k] (xs: List k): Map k Nat :=
 --| The first entry, in key order, for which `p` holds.
 def Map.find (m: Map k v [ord := o]) (p: k → v → Bool): Option (k, v) := m.toList.find (e => p e.fst e.snd)
 
+--| The entry with the largest key `f` gives, or `None` for an empty map:
+--| `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].maxBy (key value => Text.length value)`
+--| is `Some (2, "bb")`. Where keys are largest, the entry with the smallest
+--| key wins, the first in key order, as for [`List.maxBy`] ([`Map.maxByToList`]).
+def Map.maxBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) :=
+  m.toList.maxBy (e => f e.fst e.snd)
+
+--| The key of the entry with the largest key `f` gives, or `None` for an empty
+--| map: `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].maxKeyBy (key value => Text.length value)`
+--| is `Some 2` ([`Map.maxKeyByMaxBy`]). Ties go to the smallest key, as for
+--| [`Map.maxBy`].
+def Map.maxKeyBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option k := (m.maxBy f).map Pair.fst
+
+--| The entry with the smallest key `f` gives, or `None` for an empty map:
+--| `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].minBy (key value => Text.length value)`
+--| is `Some (1, "a")`. Where keys are smallest, the entry with the smallest
+--| key wins, the first in key order, as for [`List.minBy`] ([`Map.minByToList`]).
+def Map.minBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option (k, v) :=
+  m.toList.minBy (e => f e.fst e.snd)
+
+--| The key of the entry with the smallest key `f` gives, or `None` for an
+--| empty map: `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].minKeyBy (key value => Text.length value)`
+--| is `Some 1` ([`Map.minKeyByMinBy`]). Ties go to the smallest key, as for
+--| [`Map.minBy`].
+def Map.minKeyBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option k := (m.minBy f).map Pair.fst
+
 --| The key of the first entry, in key order, for which `p` holds: `m.findKey (key value => value > 2)`
 --| is the smallest key with a value above 2, and `None` when there is none ([`Map.findKeyFind`]).
 def Map.findKey (m: Map k v [ord := o]) (p: k → v → Bool): Option k := (m.find p).map Pair.fst
@@ -449,6 +475,28 @@ theorem Map.findValueNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Boo
     forward = none => (Map.findNone m p).forward (match c: m.find p with | None => byComputing),
     backward = no => rewrite (Map.findNone m p).backward no
   }
+
+--| `maxBy` is `toList`'s: the entries in key order, with `f` on each key and
+--| value.
+theorem Map.maxByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
+    m.maxBy f = m.toList.maxBy (e => f e.fst e.snd) :=
+  byComputing
+
+--| `maxKeyBy` is the key of `maxBy`'s entry.
+theorem Map.maxKeyByMaxBy ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
+    m.maxKeyBy f = (m.maxBy f).map Pair.fst :=
+  byComputing
+
+--| `minBy` is `toList`'s: the entries in key order, with `f` on each key and
+--| value.
+theorem Map.minByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
+    m.minBy f = m.toList.minBy (e => f e.fst e.snd) :=
+  byComputing
+
+--| `minKeyBy` is the key of `minBy`'s entry.
+theorem Map.minKeyByMinBy ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
+    m.minKeyBy f = (m.minBy f).map Pair.fst :=
+  byComputing
 
 --| What `findMap` finds, `f` gives for some entry of the map.
 theorem Map.findMapSome ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Option b) (y: b)
@@ -1869,6 +1917,24 @@ test "map: findKey, findValue and findMap" :=
     ∧ Map.findKey Map.example2 (key t => key > 7) == None
     ∧ Map.findValue Map.example2 (key t => key > 7) == None
     ∧ Map.findMap Map.example2 (key t => if key > 2 then Some (key + 1) else None) == Some 4
+test "map: maxBy" :=
+  Map.maxBy (Map.fromList [(1, "a"), (2, "bb"), (3, "c")]) (key value => Text.length value) == Some (2, "bb")
+test "map: maxBy empty" := Map.maxBy (Map.empty: Map Nat Nat) (key value => value) == None
+test "map: maxBy tie takes the smallest key" :=
+  Map.maxBy (Map.fromList [(1, 10), (2, 30), (3, 30), (4, 20)]) (key value => value) == Some (2, 30)
+test "map: minBy" :=
+  Map.minBy (Map.fromList [(1, "aa"), (2, "b"), (3, "cc")]) (key value => Text.length value) == Some (2, "b")
+test "map: minBy empty" := Map.minBy (Map.empty: Map Nat Nat) (key value => value) == None
+test "map: minBy tie takes the smallest key" :=
+  Map.minBy (Map.fromList [(1, 10), (2, 30), (3, 10), (4, 20)]) (key value => value) == Some (1, 10)
+test "map: maxKeyBy" := Map.maxKeyBy (Map.fromList [(1, 10), (2, 30), (3, 20)]) (key value => value) == Some 2
+test "map: maxKeyBy empty" := Map.maxKeyBy (Map.empty: Map Nat Nat) (key value => value) == None
+test "map: maxKeyBy tie takes the smallest key" :=
+  Map.maxKeyBy (Map.fromList [(1, 10), (2, 30), (3, 30)]) (key value => value) == Some 2
+test "map: minKeyBy" := Map.minKeyBy (Map.fromList [(1, 10), (2, 30), (3, 5)]) (key value => value) == Some 3
+test "map: minKeyBy empty" := Map.minKeyBy (Map.empty: Map Nat Nat) (key value => value) == None
+test "map: minKeyBy tie takes the smallest key" :=
+  Map.minKeyBy (Map.fromList [(1, 10), (2, 5), (3, 5)]) (key value => value) == Some 2
 test "map: min and max" :=
   Map.min Map.example2 == Some (1, "a")
     ∧ Map.max Map.example2 == Some (7, "g")

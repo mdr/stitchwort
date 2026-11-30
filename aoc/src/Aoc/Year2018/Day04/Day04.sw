@@ -112,9 +112,10 @@ def Nap.minutes (nap: Nap): List Nat := nap.asleep ..< nap.awake
 
 --| Strategy 1: the guard asleep for the most minutes in all, times the minute
 --| they were most often asleep. `None` if nobody slept. Ties go to the
---| smallest guard ID, and to the earliest minute (`maxBy` keeps the first).
+--| smallest guard ID, and to the earliest minute (`maxBy` and `maxKeyBy`
+--| keep the first).
 def solvePart1 (naps: List Nap): Option Nat :=
-  let sleepiest := naps.groupBy .guard |> .toList |> .maxBy (((guard, own)) => own.toList.sumBy .length)
+  let sleepiest := naps.groupBy .guard |> .maxBy (guard own => own.toList.sumBy .length)
   sleepiest
-    |> .flatMap (((guard, own)) =>
-      own.toList.flatMap .minutes |> Map.counts |> .toList |> .maxBy .snd |> .map (((minute, times)) => guard * minute))
+    |> .flatMap ((guard, own) =>
+      own.toList.flatMap .minutes |> Map.counts |> .maxKeyBy (_ count => count) |> .map (minute => guard * minute))
