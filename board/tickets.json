@@ -1,5 +1,5 @@
 {
-  "next": 5310,
+  "next": 5311,
   "tickets": [
     {
       "id": 47,
@@ -32122,7 +32122,7 @@
     {
       "id": 5304,
       "title": "A namespace named to check, lint or audit means it and every namespace under it, as test already does (stitchwort check Aoc.Year2018.Day04 checks only Day04 today, not .Spec/.Proofs/.Tests, so proofs look checked when they weren't); help texts and docs say so; an exact match on a namespace boundary only (Day04 doesn't take Day040)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5304",
       "labels": [
@@ -32133,7 +32133,11 @@
       "body": "AoC 2018 session relaying Matt, 30 Nov 2026: asked the orchestrator to pick the best fix. Orchestrator's call: same convention as test (a namespace target includes its children), no flag; audit's full-theorem-name targets unchanged. Check axioms too. Update docs/syntax.md or the CLI docs and the guide where they describe targets. Sonnet.\n\nLane: check and lint now use Target::Subtrees (audit already did; axioms takes definition names only, unchanged). Test project::check_lint_and_audit_include_the_namespaces_under_a_target fails before (1 namespace), passes after.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "dd8593b5f",
+        "4e509ab8e",
+        "a17cf5c8e"
+      ]
     },
     {
       "id": 5305,
@@ -32211,6 +32215,22 @@
       ],
       "epic": "std-library",
       "body": "Matt, 30 Nov 2026: 'I'd quite like to explore a Monad interface that requires laws with proofs, partly as a test of Stitchwort's ability. Lawful interfaces are a key feature of programming language abstractions, and a dependently typed language's advantage is that we might be able to realistically prove those laws correct.' Follows SW-5291 (let <- hard-coded to Option/Result). Fable paper lane (end-state std core design).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5310,
+      "title": "stitchwort goal NAMESPACE and check --only still match a namespace exactly; take subtrees as check now does (SW-5304)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5304 (30 Nov 2026). DeepSeek.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
