@@ -35,6 +35,7 @@
 use std::rc::Rc;
 
 use crate::assumption::{Decl, relies_on};
+use crate::budget::Result;
 use crate::collections::HashMap;
 use crate::ev::Ev;
 use crate::term::{DefId, ProofMark, Term};
@@ -48,10 +49,15 @@ pub struct CastStops {
     /// The hole named where the analysis can't tell which: the first open
     /// goal (or, failing one, the first assumption).
     unknown: DefId,
+    /// The walk ran out of nesting (or work) before finishing, so what it
+    /// found is incomplete: every cast stops, naming `unknown`.
+    overflowed: bool,
     /// Each cast in a checked body, by the address of its proof, with the
     /// assumption it may rely on, or `None` if it's shown to rely on none.
     found: HashMap<usize, Option<DefId>>,
 }
+
+const PASS: &str = "cast stops";
 
 /// What a variable is known to be bound to: `None` for something that
 /// relies on no assumption, or an assumption it may rely on.
@@ -70,6 +76,7 @@ impl CastStops {
         let mut stops = CastStops {
             floor,
             unknown,
+            overflowed: false,
             found: HashMap::default(),
         };
         // For each definition, what each of its proof parameters may be
@@ -101,8 +108,14 @@ impl CastStops {
             env.resize(def.arity(), None);
             let mut calls: Vec<(DefId, usize, DefId)> = Vec::new();
             for body in def.body.iter().chain(def.run_body.iter()) {
-                if let Some(tree) = peel(body, def.arity()) {
-                    stops.walk(g, tree, &mut env, &mut calls);
+                if let Some(tree) = peel(body, def.arity())
+                    && stops.walk(g, tree, &mut env, &mut calls).is_err()
+                {
+                    // The analysis is unfinished: over-approximate by
+                    // stopping at every cast (D3820), never running one
+                    // unchecked.
+                    stops.overflowed = true;
+                    return Some(Rc::new(stops));
                 }
             }
             for (callee, i, hole) in calls {
@@ -128,6 +141,9 @@ impl CastStops {
         };
         if *mark == ProofMark::Proof {
             return None;
+        }
+        if self.overflowed {
+            return Some(self.unknown);
         }
         if let Some(known) = self.found.get(&(Rc::as_ptr(proof) as usize)) {
             return *known;
@@ -196,27 +212,28 @@ impl CastStops {
         term: &Term,
         env: &mut Vec<Bound>,
         calls: &mut Vec<(DefId, usize, DefId)>,
-    ) {
+    ) -> Result<()> {
+        g.machine.budget.nesting(PASS)?;
         match term {
             Term::J(_, base, proof, mark) => {
                 if *mark != ProofMark::Proof {
                     let relied = self.mentioned(g, proof, env, false);
                     self.found.insert(Rc::as_ptr(proof) as usize, relied);
                 }
-                self.walk(g, base, env, calls);
+                self.walk(g, base, env, calls)?;
             }
             Term::Let(_, _, value, body, _, mark) => {
-                self.walk(g, value, env, calls);
+                self.walk(g, value, env, calls)?;
                 let bound = match mark {
                     ProofMark::NotProof => None,
                     _ => self.mentioned(g, value, env, false),
                 };
                 env.push(bound);
-                self.walk(g, body, env, calls);
+                self.walk(g, body, env, calls)?;
                 env.pop();
             }
             Term::Def(id) => self.escapes(g, *id, 0, calls),
-            Term::Ann(t, _) | Term::Loc(_, t) => self.walk(g, t, env, calls),
+            Term::Ann(t, _) | Term::Loc(_, t) => self.walk(g, t, env, calls)?,
             Term::App(..) => {
                 let (head, args) = term.spine();
                 match head {
@@ -230,7 +247,7 @@ impl CastStops {
                                     calls.push((*id, i, hole));
                                 }
                             } else {
-                                self.walk(g, arg, env, calls);
+                                self.walk(g, arg, env, calls)?;
                             }
                         }
                     }
@@ -250,23 +267,23 @@ impl CastStops {
                             body = inner;
                             used += 1;
                         }
-                        self.walk(g, body, env, calls);
+                        self.walk(g, body, env, calls)?;
                         env.truncate(level);
                         for arg in &args {
-                            self.walk(g, arg, env, calls);
+                            self.walk(g, arg, env, calls)?;
                         }
                     }
                     _ => {
-                        self.walk(g, head, env, calls);
+                        self.walk(g, head, env, calls)?;
                         for arg in &args {
-                            self.walk(g, arg, env, calls);
+                            self.walk(g, arg, env, calls)?;
                         }
                     }
                 }
             }
             Term::Lam(_, _, body, mark) => {
                 env.push(self.untraced(*mark));
-                self.walk(g, body, env, calls);
+                self.walk(g, body, env, calls)?;
                 env.pop();
             }
             Term::Case(_, d, branches) => {
@@ -282,19 +299,27 @@ impl CastStops {
                             .unwrap_or(true);
                         env.push(erased.then_some(self.unknown));
                     }
-                    self.walk(g, body, env, calls);
+                    self.walk(g, body, env, calls)?;
                     env.truncate(level);
                 }
             }
             // Types and proofs aren't run.
             Term::Pi(..) | Term::Data(..) | Term::Eq(..) | Term::Sort(_) => {}
-            _ => term.for_each_child(|child, under| {
-                let level = env.len();
-                env.resize(level + under, Some(self.unknown));
-                self.walk(g, child, env, calls);
-                env.truncate(level);
-            }),
+            _ => {
+                let mut done = Ok(());
+                term.for_each_child(|child, under| {
+                    if done.is_err() {
+                        return;
+                    }
+                    let level = env.len();
+                    env.resize(level + under, Some(self.unknown));
+                    done = self.walk(g, child, env, calls);
+                    env.truncate(level);
+                });
+                done?;
+            }
         }
+        Ok(())
     }
 }
 
