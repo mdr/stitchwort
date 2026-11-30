@@ -30838,7 +30838,7 @@
     {
       "id": 5233,
       "title": "W-MATCH-NOT-FOUND variant: a match in a lambda argument whose goal held an unknown applied to a variable the scrutinee uses, and an arm then solved that unknown, warns ('this match's goal wasn't known yet; write the predicates out or move it into a lemma') — the case SW-5220's reordering doesn't reach (an argument that isn't a plain variable, e.g. xs.tail)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5233",
       "labels": [
@@ -30846,7 +30846,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5220 (Opus, 30 Nov 2026): after the fix, a lemma call whose conclusion mentions a non-variable argument still checks the lambda first, and a match there can pick the wrong motive silently (an arm's byComputing solves p2 := p1). The lane recommends a warning over making the match wait (no fallback exists for a waiting match). Orchestrator's call: warning first.",
+      "body": "From SW-5220 (Opus, 30 Nov 2026): after the fix, a lemma call whose conclusion mentions a non-variable argument still checks the lambda first, and a match there can pick the wrong motive silently (an arm's byComputing solves p2 := p1). The lane recommends a warning over making the match wait (no fallback exists for a waiting match). Orchestrator's call: warning first.\n\nLane (Opus, 30 Nov): done in fe34b5f4d. W-MATCH-NOT-FOUND variant in crates/elab/src/matching.rs (goal_unknowns / ChosenGoal): fires when the match found no expression scrutinee in its goal, the goal held an unknown standing for a call's argument (meta_context set, not an instance) applied beyond its creation scope to a variable the scrutinee uses, and the arms solved it. Message: \"this match's goal wasn't known yet when it was checked, so an arm chose it\", note \"the goal was `_p x = False`; an arm made `_p x` be `False`\". Examples reject/match-chooses-unknown-goal-{argument,let}.sw. Firings: none in std (warning_pins, after excluding instance unknowns: List/Distinct.sw's DecEq instance fired before that) or Aoc.Year2018.Day03.Proofs, Year2024.Day06.Proofs, Common.Proofs, Year2020.Day16.Proofs; Day 3's coveredSomewhere with its original `_` fires. 51 min.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
