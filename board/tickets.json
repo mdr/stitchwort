@@ -31563,9 +31563,9 @@
     {
       "id": 5273,
       "title": "Std Random ability over State (the 4 std functions returning a value plus the next seed), with the roguelike's hand-written Random handler moved onto it",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5273",
       "labels": [
         "kind:feature",
         "impact:low"
