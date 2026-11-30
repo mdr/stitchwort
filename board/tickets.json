@@ -1,5 +1,5 @@
 {
-  "next": 5328,
+  "next": 5331,
   "tickets": [
     {
       "id": 47,
@@ -32519,6 +32519,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5305. Needs a reproducer first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5328,
+      "title": "Convertible trial refuses the unused-pattern fix on a text-prefix rest variable (\"-\" ++ rest): the helper's new term isn't shown convertible; teach the trial",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5283 (30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5329,
+      "title": "Sweep: lint --fix=unused-pattern across std (~175 program firings in 7 of 39 namespaces) and aoc/ (~2 a day; not Year2018's days unless a general sweep is agreed) and games/rogue; run through the trial",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5283. After SW-5283 merges. DeepSeek or Sonnet.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5330,
+      "title": "Clippy type_complexity in crates/cli/tests/tools/std_dir.rs:479 fails clippy on the cli tools target",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5283. One-line type alias.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
