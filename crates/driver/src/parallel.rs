@@ -700,6 +700,48 @@ impl Board {
     }
 }
 
+/// How a [`crate::live::LiveProject`] fills its check cache ahead of its
+/// steps ([`fill_ahead`]): [`Jobs`], owned.
+pub struct AheadJobs {
+    /// How many workers, the caller's thread among them; under 2, none.
+    pub count: usize,
+    /// As [`Jobs::stack`]: the caller's thread must have it too.
+    pub stack: usize,
+    /// A session made as the live project's is: navigation, `include`.
+    pub make_session: Box<dyn Fn(usize) -> Session + Send + Sync>,
+    /// A handle on the store the live project's session uses.
+    pub make_store: Box<dyn Fn() -> Rc<dyn Store> + Send + Sync>,
+    /// As [`Jobs::free_sessions`].
+    pub free_sessions: bool,
+}
+
+/// What [`crate::live::LiveProject::fill_ahead_with`] takes: a [`fill`]
+/// with `jobs`, interface jobs on as for `check` (the same
+/// `STITCHWORT_STATEMENTS_FIRST`) and no random order.
+pub fn fill_ahead(jobs: AheadJobs) -> crate::live::FillAhead {
+    Box::new(move |files, project, target| {
+        fill(
+            files,
+            project,
+            target,
+            &Jobs {
+                count: jobs.count,
+                stack: jobs.stack,
+                make_session: &*jobs.make_session,
+                make_store: &*jobs.make_store,
+                seed: None,
+                statements_first: stitchwort_core::env_flag::env_flag_or(
+                    "STITCHWORT_STATEMENTS_FIRST",
+                    true,
+                ),
+                cancel: None,
+                free_sessions: jobs.free_sessions,
+                watch: None,
+            },
+        )
+    })
+}
+
 /// A worker's own counts.
 #[derive(Default)]
 struct Tally {

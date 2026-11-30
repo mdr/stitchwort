@@ -5,12 +5,14 @@
 use std::collections::BTreeMap;
 
 use stitchwort_core::hash::ContentHash;
+use stitchwort_driver::check_cache::CheckCache;
 use stitchwort_driver::declhash::{self, DeclHash, DeclKind};
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::live::{
     Edit, LiveProject, Place, Problems, Progress, Promise, Refusal, Trial, TrialOutcome,
 };
 use stitchwort_driver::nav::Range;
+use stitchwort_driver::parallel::{AheadJobs, fill_ahead};
 use stitchwort_driver::rename::{RenameError, Target};
 
 const STACK: usize = 16 * 1024 * 1024;
@@ -306,6 +308,96 @@ fn a_rename_reads_the_library_entries_check_writes() {
         let _ = std::fs::remove_dir_all(&cache);
         assert!(stats.hits > 0, "{stats:?}");
         assert_eq!(stats.misses, 0, "{stats:?}");
+    });
+}
+
+/// `count` namespaces using `Shop.step`, by path.
+fn users(count: usize) -> Vec<(String, String)> {
+    (0..count)
+        .map(|k| {
+            let text = format!(
+                "namespace Shop.Use{k}\n\nimport Shop (step)\n\ndef use{k}: Nat := step {k}\n"
+            );
+            (format!("src/use{k}.sw"), text)
+        })
+        .collect()
+}
+
+/// A rename whose checks fill the check cache in parallel first
+/// ([`LiveProject::fill_ahead_with`]) finds and reports what one checked a
+/// namespace at a time does, before the edit and after it: here a clean
+/// rename and one whose new name clashes in a namespace using it, which
+/// the fill leaves to the steps (SW-5302).
+#[test]
+fn a_rename_filled_in_parallel_finds_what_a_serial_one_does() {
+    run(|| {
+        for new in ["advance", "report"] {
+            let outcome = |parallel: bool| {
+                // A folder of its own for each run, so each starts cold.
+                let cache = std::env::temp_dir().join(format!(
+                    "stitchwort-parallel-rename-{}-{new}-{parallel}",
+                    std::process::id()
+                ));
+                let _ = std::fs::remove_dir_all(&cache);
+                let make_session = |stack: usize| {
+                    let mut session = Session::navigable_for_stack(stack);
+                    session.elab.navigate_project_only();
+                    session
+                };
+                let mut session = make_session(STACK);
+                session.use_check_cache(&cache);
+                let mut files = BTreeMap::from([
+                    ("src/shop.sw".to_string(), SHOP.to_string()),
+                    ("src/report.sw".to_string(), REPORT.to_string()),
+                    ("src/other.sw".to_string(), OTHER.to_string()),
+                    ("src/summary.sw".to_string(), SUMMARY.to_string()),
+                ]);
+                // Enough users of `Shop` for a fill (six).
+                files.extend(users(6));
+                let mut live = LiveProject::new_loading_on_demand(
+                    session,
+                    "shop",
+                    Some("sources: [src]\n".to_string()),
+                    files,
+                );
+                if parallel {
+                    let dir = cache.clone();
+                    live.fill_ahead_with(Some(fill_ahead(AheadJobs {
+                        count: 4,
+                        stack: STACK,
+                        make_session: Box::new(make_session),
+                        make_store: Box::new(move || std::rc::Rc::new(CheckCache::at(&dir))),
+                        free_sessions: true,
+                    })));
+                }
+                let target = Target::Name("Shop.step".to_string());
+                let plan = live.rename_plan_scoped(&target, new).unwrap().unwrap();
+                let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+                let answers = format!("{:?}", live.answers());
+                let found = (
+                    plan.edits,
+                    trial.problems,
+                    live.order(),
+                    live.declaration_hashes(),
+                    answers,
+                );
+                let filled: usize = live.fills().iter().map(|f| f.filled).sum();
+                let replayed = live.check_cache_stats().namespace_hits;
+                let _ = std::fs::remove_dir_all(&cache);
+                (found, filled, replayed)
+            };
+            let (serial, none, replayed_serial) = outcome(false);
+            let (parallel, filled, replayed) = outcome(true);
+            assert_eq!(none, 0);
+            // The steps found the entries the fill wrote.
+            assert!(replayed > replayed_serial, "{replayed} {replayed_serial}");
+            // The users, `Shop.Report` and `Shop.Summary` before the edit;
+            // after it, the users, and the other two when `Shop.Report`
+            // checks.
+            assert!(filled >= 14, "{new}: {filled} filled");
+            assert_eq!(serial.1.is_empty(), new == "advance", "{:?}", serial.1);
+            assert!(serial == parallel, "{new}:\n{serial:#?}\n{parallel:#?}");
+        }
     });
 }
 

@@ -20,7 +20,7 @@ use std::path::Path;
 use std::process::{Command, ExitCode};
 
 use serde_json::{Value, json};
-use stitchwort_cli::project::{DiskFiles, Load, Target, project_sources};
+use stitchwort_cli::project::{Load, Target, project_sources};
 use stitchwort_driver::declhash::{self, DeclHash, DeclKind, HashDiff};
 use stitchwort_driver::live::{Edit, LiveProject, Place, Progress, Promise, TrialOutcome};
 use stitchwort_syntax::{Severity, SourceMap};
@@ -118,14 +118,8 @@ pub(super) fn load(
     // The library's name index and the core from the cache, as `check`
     // reads them, rather than made again: a third of a second.
     super::use_index_cache(cache, &project.dir);
-    let mut session = new_session(true);
-    // Nothing here reads the library's own files' navigation, so they load
-    // from the entries `check` writes.
-    session.elab.navigate_project_only();
+    let mut session = super::new_live_session(&project.dir);
     use_cache(&mut session, cache, &project.dir);
-    session.include_from(std::rc::Rc::new(DiskFiles {
-        root: project.dir.clone(),
-    }));
     let mut sources = SourceMap::new();
     let files = match project_sources(&project.files, &project.name, &mut sources) {
         Ok(files) => files.into_iter().collect(),
@@ -133,6 +127,7 @@ pub(super) fn load(
     };
     let config = std::fs::read_to_string(project.dir.join("stitchwort.yaml")).ok();
     let mut live = LiveProject::new(session, &project.name, config, files);
+    live.fill_ahead_with(super::live_fill_ahead(cache, &project.dir));
     while let Ok(Progress::Checked { .. }) = live.step() {}
     Ok((project, live))
 }

@@ -46,6 +46,62 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 30 Nov 2026
 
+### SW-5302: `rename` and the trial commands check in parallel: `Aoc.Common.adjacent` 27.6 s -> 12.6 s (62 s -> 20 s when both checks elaborate), one day unchanged
+
+- **Problem.** `rename` and the commands built on the trial checked
+  namespaces one at a time, before the edit and after it. Renaming
+  `Aoc.Common.adjacent` (32 places in 9 files) elaborates all 119 users
+  of `Aoc.Common` again in the trial, one after another, as SW-5289
+  found; `check` has shared that kind of work between workers since
+  D3742.
+- **Profile (measured, release, copies of `aoc/` warmed with `check`, a
+  temporary per-phase print in the command).** One job: the trial's
+  re-check is 119 namespaces, about 26 s; the slowest are
+  `Aoc.Year2024.Day13.Proofs` (5.0 to 7.2 s), `Year2024.Day06.Proofs`
+  (5.0 to 5.5 s) and `Year2021.Day11.Proofs` (3.5 to 3.9 s), each after
+  its day. A dry run's trial replaces the on-disk text's `+nav` entries
+  (SW-5289), so a dry run after another, or after `check` alone, also
+  elaborates the same 119 before the edit: 57 to 62 s.
+- **Change.** `LiveProject::fill_ahead_with` takes a fill, made by the
+  host from `check`'s (`parallel::fill_ahead`, the same workers,
+  scheduler and interface jobs). Once a step elaborates a namespace and
+  writes its entry, and six or more of the namespaces left to check use
+  it, the live project fills the check cache for the rest of its plan
+  from its texts in memory, once per plan; its own steps then replay
+  what the workers wrote. The workers' sessions are made as the
+  project's is (`new_live_session`: navigation for the project's files,
+  `include` from its folder), so their entries are the ones the steps
+  look for and would write. What is reported, compared and answered
+  still comes from the steps, one at a time, as with `check --jobs`.
+  `rename` and `trial_cmd::load` (`trial-edits`, `lint --fix`, the
+  sweeps, `breaks`, `oracle`, `hash`) use it with `check`'s worker count
+  (`STITCHWORT_JOBS`, else `auto`); not with `--no-cache` or
+  `--no-project-cache`, nor in the language server.
+- **Result (measured; 8 workers; load average 7 to 19).** `adjacent`,
+  the trial alone elaborating (renamed back after a real rename):
+  27.6 s -> 12.6 s, 272G -> 295G instructions, peak RSS 1.10 -> 2.61 GB.
+  Both checks elaborating (dry runs after `check`): 62.5 s and 57.1 s
+  -> 20.1 s and 19.1 s, 523G -> 569G, 1.10-1.15 -> 3.18-3.33 GB. A real
+  rename: 55.2 s -> 16.8 s, 1.15 -> 3.71 GB. Each fill of 118 namespaces
+  took 8.5 to 9.4 s, against the 5 to 7 s of `Day13.Proofs` alone; the
+  rest is the workers' sessions loading the library files their
+  namespaces use. With `STITCHWORT_JOBS=1`: 64.5 s, 525G, as before.
+  AoC 2018 day 4's `reconstructNaps` -> `napsOf` (now 9 places in 3
+  files; a dry run takes 1.6 s here with either build, not SW-5289's
+  0.6 s, the day being elaborated before and after the edit): 14.7G instructions
+  before and after (16.0G on the first run after `check`), 245 to 275 MB,
+  1.6 to 2.0 s wall at load 19 either way: no fill starts, since at most
+  three namespaces of a day use another. A first version that filled
+  whenever two namespaces were left made it 21G and 670 MB: a fill costs
+  about 0.4 s beyond its slowest namespace.
+- **Left, and why.** The floor is now the slowest user's chain
+  (`Day13.Proofs`). The language server's rename still checks one
+  namespace at a time: its live project is long-lived and cancellable,
+  and its own fill (SW-4760) runs beside it. Six is a guess from those
+  two costs (0.4 s a fill, about 0.2 s an AoC namespace), not measured
+  between 4 and 118. The dry run's eviction (SW-5289) still makes a dry
+  run followed by the real rename elaborate the users twice.
+
 ### SW-5289: `stitchwort rename`, second stage: one AoC day 10.0G -> 4.8G instructions (1.06 s -> about 0.6 s), a missing name 62 s -> 0.4 s, after a rebuild 4.9 s -> 0.9 to 1.3 s
 
 - **Problem.** After SW-5276, Matt's bar (sub-second, ideally a few

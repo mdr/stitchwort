@@ -230,3 +230,38 @@ fn a_field_is_refused() {
     assert_eq!(output.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&output.stderr).contains("field"));
 }
+
+/// With the project's check cache, `rename` fills it with several workers
+/// before checking, as `check` does (SW-5302): what it says and does is
+/// the same with one job as with four, for a clean rename and for one whose
+/// new name clashes in a namespace that uses it.
+#[test]
+fn a_rename_says_the_same_with_one_job_or_four() {
+    let run = |args: &[&str], jobs: &str| {
+        let dir = project(&format!("extra-jobs-{jobs}-{}", args[1]));
+        // Enough namespaces using `Shop` for the workers to start (six).
+        for k in 0..6 {
+            let text = format!(
+                "namespace Shop.Use{k}\n\nimport Shop (step)\n\ndef use{k}: Nat := step {k}\n"
+            );
+            std::fs::write(dir.join(format!("src/use{k}.sw")), text).unwrap();
+        }
+        let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+            .arg("rename")
+            .args(args)
+            .args(["--json", "--dry-run"])
+            .env("STITCHWORT_JOBS", jobs)
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .expect("run stitchwort");
+        (output.status.code(), out(&output).to_string())
+    };
+    for args in [["Shop.step", "advance"], ["Shop.step", "report"]] {
+        let one = run(&args, "1");
+        let four = run(&args, "4");
+        assert_eq!(one, four);
+        let clean = args[1] == "advance";
+        assert_eq!(one.0, Some(if clean { 0 } else { 1 }), "{}", one.1);
+    }
+}
