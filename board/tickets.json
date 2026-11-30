@@ -1,5 +1,5 @@
 {
-  "next": 5267,
+  "next": 5269,
   "tickets": [
     {
       "id": 47,
@@ -30984,7 +30984,7 @@
     {
       "id": 5241,
       "title": "D3816 B: where a function returning Bool is expected, accept one returning a decidable proposition, decided at each argument (x => f x as the Bool test; Nat/Int comparisons read as Nat.leq etc.), any number of arguments; fires only where today is an error; after SW-5238 and SW-5239 so proofs see the annotated term; fallback D (retry with the let's whole expected type) if those run past ~2 h",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5241",
       "labels": [
@@ -30992,10 +30992,14 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3816 (Matt, 30 Nov 2026: 'I'm happy to go with Fable's recommendation'), docs/reviews/SW-5215-comparison-let.md. Lean 4's Decidable.predToBool (CoeDep (α → Prop) p (α → Bool)), extended to several arguments. Docs: docs/syntax.md 'Anywhere a Bool is expected', the guide; example accept files for count/filter/def predicate/two arguments/mixed Prop+Bool use; the 2018 Day 3 shape (untyped parameter) in a proof must see the same term as the annotated let.\n\nLane (Opus, 30 Nov): done in ~25 min (est. 90). Rule in check.rs decide_results, tried in compare_failed after everything else (so only where today is an error): expected explicit-Pi … → Bool (or {e} Bool with e unknown, settled pure), found same explicit params → Prop, domains unified; term x… decided by decide_or_wait; λ-wrapped. Non-decidable: E-TYPE-MISMATCH \"`Even` can't be used as a `Bool` test\". Terms: `xs.sortWith later` and `xs.sortWith (a b => later a b)` hash the same; goals show `entries.filter big` as `entries.filter (e => 2 <= e.snd)`, as the inline form. Examples accept/prop-function-as-bool-test.sw (proofs rewrite with lemmas stated with the inline lambda), reject/prop-function-not-decidable.sw; reject/lambda-comparison-is-prop moved to accept. Docs: syntax.md, guide 10 'A proposition as a test'. No tour page (a papercut fix). Formatter: no syntax change, nothing to do. Day 3: removing its 8 lone-comparison `: … → Bool` annotations checks clean (before: 7 errors); patch kept in the lane's scratch, not committed. Fallback D not needed.",
+      "body": "D3816 (Matt, 30 Nov 2026: 'I'm happy to go with Fable's recommendation'), docs/reviews/SW-5215-comparison-let.md. Lean 4's Decidable.predToBool (CoeDep (α → Prop) p (α → Bool)), extended to several arguments. Docs: docs/syntax.md 'Anywhere a Bool is expected', the guide; example accept files for count/filter/def predicate/two arguments/mixed Prop+Bool use; the 2018 Day 3 shape (untyped parameter) in a proof must see the same term as the annotated let.\n\nLane (Opus, 30 Nov): done in ~25 min (est. 90). Rule in check.rs decide_results, tried in compare_failed after everything else (so only where today is an error): expected explicit-Pi … → Bool (or {e} Bool with e unknown, settled pure), found same explicit params → Prop, domains unified; term x… decided by decide_or_wait; λ-wrapped. Non-decidable: E-TYPE-MISMATCH \"`Even` can't be used as a `Bool` test\". Terms: `xs.sortWith later` and `xs.sortWith (a b => later a b)` hash the same; goals show `entries.filter big` as `entries.filter (e => 2 <= e.snd)`, as the inline form. Examples accept/prop-function-as-bool-test.sw (proofs rewrite with lemmas stated with the inline lambda), reject/prop-function-not-decidable.sw; reject/lambda-comparison-is-prop moved to accept. Docs: syntax.md, guide 10 'A proposition as a test'. No tour page (a papercut fix). Formatter: no syntax change, nothing to do. Day 3: removing its 8 lone-comparison `: … → Bool` annotations checks clean (before: 7 errors); patch kept in the lane's scratch, not committed. Fallback D not needed.\n\nDone (Opus, 25 min of 90): decide_results in check.rs, in compare_failed after every other attempt; named and inline forms hash identically; E-TYPE-MISMATCH '`Even` can't be used as a `Bool` test' when nothing decides it. Guide: 'A proposition as a test'. Verified: hashes/pins 16, soundness, guide, examples 7, uncached aoc 303 and rogue.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "c21a2933d",
+        "69aa5aa13",
+        "4e2fde620"
+      ]
     },
     {
       "id": 5242,
@@ -31415,6 +31419,38 @@
       ],
       "epic": "std-library",
       "body": "Matt, 30 Nov 2026: look at State and Emit separately; survey other effectful languages, fit to Stitchwort, existing use cases in AoC or elsewhere. Paper lane, Opus. Overlaps the streams proposal (D3770-D3772 pending).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5267,
+      "title": "xs.map big, with big a Prop-valued let, still gives List Prop where List Bool was probably meant (no expected Bool to trigger D3816 B); Fable's option E (a written lambda's lone comparison is a Bool) is the related question",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5241 (30 Nov 2026); docs/reviews/SW-5215-comparison-let.md option E. May need a D question.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5268,
+      "title": "Tidy after SW-5241: hover shows a Prop function used as a Bool test as 'decided at each argument'; the near-dead 'a comparison in a function written without its type is a Prop' note in mismatch; a proposition found undecidable only later reports E-AUTO-NONE instead of the new message; expected functions with implicits or a non-empty ability row ({Fail} Bool) aren't handled",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5241 (Opus, 30 Nov 2026).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
