@@ -1,5 +1,5 @@
 {
-  "next": 5260,
+  "next": 5262,
   "tickets": [
     {
       "id": 47,
@@ -31295,6 +31295,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "D3819 (Matt, 30 Nov 2026: 'happy to go with Fable's plan'): docs/reviews/SW-5239-invariant-3-analysis.md. Predictions to compare (probes in docs/reviews/SW-5239-probes, docs/reviews/SW-5215-probes): rewrite rule (q5, r5238 p1), arithmetic fact (p2, SW-5254), calc step (q2, SW-5257), type written with the let (SW-5215 c.sw, SW-5240), a rule's own literal (q8b, SW-5256) all check with no retry and no tactic-specific code; postponed-lambda-second-error.sw unaffected. Opus, 1.5-2.5 h, stop at 3; if it fails, keep the retry with the review's accept-with-changes (drop the failure gate, resume older checks before the rule's defaults, share with facts and calc). Hashes may move: read every one.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5260,
+      "title": "std loader links a dot call x.name to every file defining any T.name, even with the receiver's type known (Digits' acc.length pulled in NonEmptyList); resolve the edge by the receiver's type, then restore the dot form SW-5255 had to drop (Nat/Digits.sw List.length acc, List/Toolkit.sw List.drop xs 1)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "From SW-5255 (Sonnet, 30 Nov 2026). The workaround writes std in the qualified form, against the dot-call style rule. Reproduce first with ns_graph --std.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5261,
+      "title": "Every Int import loads Omega/Omega.sw and Ring/Ring.sw (~0.27 s) for the tactics in Int's lemmas; load tactic-support files only when a proof that uses them is checked",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-5255 (Sonnet, 30 Nov 2026). Profile first (STITCHWORT_TIMINGS=decls --no-cache).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
