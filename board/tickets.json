@@ -32021,7 +32021,7 @@
     {
       "id": 5300,
       "title": "self_recursion_is_guarded_or_stated fails on crates/core/src/cast_stops.rs:walk (SW-5253's D3820 analysis): walk recurses over a term with no stack guard; add a Budget::nesting guard (or a stated // Depth: bound if one truly holds), never an allowlist entry",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5300",
       "labels": [
