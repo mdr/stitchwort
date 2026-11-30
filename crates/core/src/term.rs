@@ -656,6 +656,42 @@ impl Term {
         )
     }
 
+    /// `self` with each beta redex, `(x => body) arg`, reduced to `body` with
+    /// `arg` in place of `x`. Only beta: definitions stay as they are, and
+    /// `let`s aren't substituted. For messages, which show a term as the
+    /// elaborator built it, where an applied lambda reads worse than the body
+    /// it stands for.
+    pub fn beta_normal(&self, g: &Ev) -> Result<Term> {
+        self.rewrite_up(g, &mut |t| {
+            let Term::App(f, a, _) = t else {
+                return Ok(None);
+            };
+            let lambda = match f.strip_loc() {
+                Term::Lam(..) => f.strip_loc(),
+                Term::Ann(inner, _) if matches!(inner.strip_loc(), Term::Lam(..)) => {
+                    inner.strip_loc()
+                }
+                _ => return Ok(None),
+            };
+            let Term::Lam(_, _, body, _) = lambda else {
+                unreachable!("the head was checked to be a lambda")
+            };
+            // A `match` on the bound variable can't take a term for it (only
+            // a variable, which `instantiate` handles): leave that redex.
+            if !matches!(a.strip_loc(), Term::Var(_))
+                && body.subterms().any(|(t, binders)| match t {
+                    Term::Case(ix, ..) | Term::NumCase(ix, ..) => *ix == binders,
+                    _ => false,
+                })
+            {
+                return Ok(None);
+            }
+            // Substituting can put a lambda where the bound variable was
+            // applied, so reduce what comes out too.
+            Ok(Some(body.instantiate(g, a)?.beta_normal(g)?))
+        })
+    }
+
     /// Renumbers every variable: `f(ix, depth)` is the new index of variable
     /// `ix` with `depth` binders entered inside the starting point.
     fn map_vars(&self, g: &Ev, cutoff: usize, f: &dyn Fn(usize, usize) -> usize) -> Result<Term> {
@@ -1056,6 +1092,60 @@ mod tests {
         assert_same(
             case(0, 1, v(1)).instantiate_var(&g.ev(), 2).unwrap(),
             case(2, 1, v(3)),
+        );
+    }
+
+    #[test]
+    fn beta_normal_reduces_lambda_applications_only() {
+        let g = crate::globals::Kernel::default();
+        let _operation = g.machine.budget.start(crate::budget::Limits::default());
+        assert_same(
+            Term::app(lam(v(0)), Term::Refl)
+                .beta_normal(&g.ev())
+                .unwrap(),
+            Term::Refl,
+        );
+        assert_same(
+            Term::app(lam(Term::app(Term::Def(DefId(0)), v(0))), Term::Refl)
+                .beta_normal(&g.ev())
+                .unwrap(),
+            Term::app(Term::Def(DefId(0)), Term::Refl),
+        );
+        assert_same(
+            Term::Def(DefId(0)).beta_normal(&g.ev()).unwrap(),
+            Term::Def(DefId(0)),
+        );
+        // Under a binder, and an annotated lambda's head.
+        assert_same(
+            lam(Term::app(lam(v(0)), v(0)))
+                .beta_normal(&g.ev())
+                .unwrap(),
+            lam(v(0)),
+        );
+        assert_same(
+            Term::app(Term::Ann(rc(lam(v(0))), rc(Term::Sort(Sort::Prop))), v(1))
+                .beta_normal(&g.ev())
+                .unwrap(),
+            v(1),
+        );
+        // The substitution can make a new redex: (x => x a) (y => y) is a.
+        assert_same(
+            Term::app(lam(Term::app(v(0), v(1))), lam(v(0)))
+                .beta_normal(&g.ev())
+                .unwrap(),
+            v(0),
+        );
+        // A match on the bound variable needs a variable: the redex stays.
+        let matches_on_the_argument = Term::app(
+            lam(case(0, 1, Term::Refl)),
+            Term::Proj(DataId(0), 0, rc(v(0))),
+        );
+        assert_same(
+            matches_on_the_argument
+                .clone()
+                .beta_normal(&g.ev())
+                .unwrap(),
+            matches_on_the_argument,
         );
     }
 

@@ -207,11 +207,14 @@ fn ordering(cx: &Ctx, which: Builtin, a: Term, b: Term) -> Result<Term> {
 
 /// A term as written, for messages (orders print as `a <= b`), with what
 /// the queue has filled in written in (`calc 3` has its `3` as a waiting
-/// literal's placeholder until a step says its type).
+/// literal's placeholder until a step says its type), and the lambdas the
+/// elaborator applied reduced: `(x => x <= y) claim.corner.y` reads as
+/// `claim.corner.y <= y`.
 fn written(cx: &Ctx, term: &Term) -> String {
     let filled = cx.e.zonk_keeping(term, cx.level(), &|_| true);
     let term = filled.as_ref().unwrap_or(term);
-    stitchwort_core::pretty::term_for_message_in(&cx.g(), cx.e, &cx.shown_names(false), term)
+    let reduced = term.beta_normal(&cx.g()).unwrap_or_else(|_| term.clone());
+    stitchwort_core::pretty::term_for_message_in(&cx.g(), cx.e, &cx.shown_names(false), &reduced)
 }
 
 /// A step's proof, checked against its line's proposition. A proof that
