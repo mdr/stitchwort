@@ -77,6 +77,16 @@ pub const SECTION: &str = "%section";
 /// %chain… <= hi` (SW-1339). Users can't write it.
 pub const CHAIN: &str = "%chain";
 
+/// The methods `let p <- e` calls on `e` (D3823,
+/// docs/proposals/direct-style-option.md): `BIND` is `flatMap`, given the
+/// rest of the block as a function of what `p` binds; `BIND_SOME` and
+/// `BIND_OK` are `map`, for a rest written `Some r` or `Ok r`, given the
+/// function to `r`. Users can't write them: the elaborator looks them up
+/// only on `Option` and `Result`, by the library's full names.
+pub const BIND: &str = "%bind";
+pub const BIND_SOME: &str = "%bindSome";
+pub const BIND_OK: &str = "%bindOk";
+
 /// The name of an `auto` parameter written without one, `[auto Ord a]`
 /// (docs/proposals/interfaces.md §5.3): it can't be referred to, or given by
 /// name.

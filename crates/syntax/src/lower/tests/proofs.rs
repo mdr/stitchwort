@@ -265,6 +265,14 @@ fn rewrite_takes_rules_left_to_right_and_an_optional_body() {
     };
     assert_eq!(rules.len(), 1);
     assert!(body.is_none());
+    // `←` is `<-`.
+    let text = "def f (a: Nat): a = a :=\n  rewrite ← q x, p then Nat.f _\n";
+    let Expr::Rewrite { rules, .. } = &rhs(text) else {
+        panic!("expected a rewrite");
+    };
+    let shape: Vec<bool> = rules.iter().map(|r| r.reverse).collect();
+    assert_eq!(shape, vec![true, false]);
+    assert!(matches!(&rules[0].proof, Expr::App(..)));
 }
 
 #[test]

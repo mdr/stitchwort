@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-BIND-TYPE] Error: `<-` takes the value out of an `Option` or a `Result`, and this is a `List`
+   ╭─[ reject/let-arrow-list.sw:5:12 ]
+   │
+ 5 │   let x <- xs
+   │         ─┬ ─┬  
+   │          ╰───── binds what an `Option` or `Result` holds
+   │             │  
+   │             ╰── this is a `List`
+   │ 
+   │ Note: to go through a list's elements, write a comprehension: `[for x in xs => …]`
+───╯

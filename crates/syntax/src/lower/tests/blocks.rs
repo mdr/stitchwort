@@ -497,3 +497,73 @@ fn local_def_errors() {
     assert_eq!(e.code, "E-WHERE");
     assert!(e.message.contains("local `def`"), "{e:?}");
 }
+
+/// The method `let p <- e` calls on `e`, and the function it is given.
+fn bind_parts(e: &Expr) -> (&str, &Expr, &Expr) {
+    let Expr::App(head, function) = e else {
+        panic!("expected a call, got {e:?}")
+    };
+    let Expr::Field(value, method, _) = head.as_ref() else {
+        panic!("expected a dot call, got {head:?}")
+    };
+    (method.text.as_str(), value.as_ref(), function.as_ref())
+}
+
+#[test]
+fn a_let_arrow_is_a_call_with_the_rest_of_the_block() {
+    // `let x <- e` then lines is `e.flatMap (x => lines)`; a last line
+    // `Some r` makes it `e.map (x => r)` (D3823).
+    let body =
+        rhs("def f (o: Option Nat): Option Nat :=\n  let x <- o\n  let y ← g x\n  Some (x + y)\n");
+    let (method, value, function) = bind_parts(&body);
+    assert_eq!(
+        (method, matches!(value, Expr::Var(n) if n.text == "o")),
+        (BIND, true)
+    );
+    let Expr::Lam(names, rest, _) = function else {
+        panic!("{function:?}")
+    };
+    assert_eq!(names[0].text, "x");
+    let (method, _, function) = bind_parts(rest);
+    assert_eq!(method, BIND_SOME);
+    let Expr::Lam(_, last, _) = function else {
+        panic!("{function:?}")
+    };
+    assert!(
+        matches!(last.as_ref(), Expr::Binary(BinOp::Add, ..)),
+        "{last:?}"
+    );
+    // `Ok r` for a `Result`, and other lines before the last stay lines.
+    let body =
+        rhs("def f (r: Result Nat Text): Result Nat Text :=\n  let x <- r\n  let y := x\n  Ok y\n");
+    let (method, _, function) = bind_parts(&body);
+    assert_eq!(method, BIND);
+    let Expr::Lam(_, rest, _) = function else {
+        panic!("{function:?}")
+    };
+    assert_eq!(lines(rest), ["let y", "result"]);
+    // A pattern is taken apart as a lambda's parameter is.
+    let body = rhs("def f (o: Option (Nat, Nat)): Option Nat :=\n  let (a, b) <- o\n  g a b\n");
+    let (method, _, function) = bind_parts(&body);
+    assert_eq!(method, BIND);
+    let Expr::Lam(_, matched, _) = function else {
+        panic!("{function:?}")
+    };
+    let (_, alts) = match_parts(matched);
+    assert!(
+        matches!(alts[0].patterns[0], Pattern::Tuple(..)),
+        "{alts:?}"
+    );
+}
+
+#[test]
+fn a_comprehension_refuses_a_let_arrow() {
+    let mut sources = SourceMap::new();
+    let text = "def f (xs: List Nat): List Nat := [for x in xs, let y <- g x => y]\n";
+    let file = sources.add("test.sw", text);
+    let errors = parse_module(file, text).expect_err("refused");
+    assert!(
+        errors[0].message.contains("`<-` binds only in a block"),
+        "{errors:?}"
+    );
+}

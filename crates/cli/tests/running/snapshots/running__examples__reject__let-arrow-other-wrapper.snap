@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-BIND-END] Error: a block that reads a `Result` with `<-` gives a `Result`, but its last line is `Some …`
+   ╭─[ reject/let-arrow-other-wrapper.sw:5:12 ]
+   │
+ 5 │   let x <- r
+   │         ─┬ ┬  
+   │          ╰──── so the block gives a `Result`
+   │            │  
+   │            ╰── this is a `Result`
+   │ 
+   │ Note: end the block with `Ok (…)`, or another such value; to read a `Result` in a block that gives an `Option`, make it one first: `let x <- r.toOption`
+───╯

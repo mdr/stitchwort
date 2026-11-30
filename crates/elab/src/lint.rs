@@ -607,7 +607,7 @@ pub(crate) struct LintFacts {
 
 impl Elaborator {
     /// Whether `name`, written here, is the built-in constructor `b`.
-    fn names_builtin_ctor(&self, name: &str, b: Builtin) -> bool {
+    pub(crate) fn names_builtin_ctor(&self, name: &str, b: Builtin) -> bool {
         let Some(want) = self.kernel.env.registry().ctor(b) else {
             return false;
         };
@@ -1105,13 +1105,24 @@ impl Elaborator {
         let mut receivers: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         let mut seen_members: stitchwort_core::collections::HashSet<*const Expr> =
             Default::default();
+        // The functions `let p <- e` makes of the rest of a block, which
+        // were never written as lambdas (`arrow_bind.rs`).
+        let mut bind_rests: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         found.extend(self.statement_lints(site));
         found.extend(self.signature_membership(site, &mut seen_members));
         while let Some(expr) = stack.pop() {
             // Whether `L-RANGE` fired on this call: `a ..< b` has no
             // positional literals, so the named-arguments hint is moot.
             let mut ranged = false;
-            if let Some(code) = clause_lambda_kind(self, expr) {
+            if let Expr::App(head, rest) = expr
+                && let Expr::Field(_, field, _) = &**head
+                && crate::arrow_bind::is_bind(field)
+            {
+                bind_rests.insert(&**rest as *const Expr);
+            }
+            if !bind_rests.contains(&(expr as *const Expr))
+                && let Some(code) = clause_lambda_kind(self, expr)
+            {
                 found.push(clause_lambda_diagnostic(code, expr.span()));
             }
             if !covered.contains(&(expr as *const Expr))

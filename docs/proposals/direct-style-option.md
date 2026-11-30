@@ -7,6 +7,17 @@ repo, or a probe file checked today, §3), **[read]** (read in the file named),
 **[verified]** (fetched from the source in "Sources" today) or
 **[unverified]**.
 
+**As built (SW-5291, 30 November 2026):** A′ as recommended, D3823. `let p
+<- e` (or `←`) in any block lowers to a dot call on `e` of a method only
+the parser can name, which dot notation looks up only on `Option` and
+`Result`, as `Std.Option.flatMap`/`Std.Result.flatMap`, or `map` when the
+rest is `Some r`/`Ok r` written out; another type is `E-BIND-TYPE` (a list's
+note points to comprehensions), a last line `Some …` on a `Result` (or `Ok …`
+on an `Option`) is `E-BIND-END`, a refutable pattern `E-LET-REFUTABLE`, and
+a comprehension's `let` refuses `<-` (`E-PARSE`). `<-` stays two tokens;
+`←` is a new token the parser reads as the same arrow (also in `rewrite`).
+`tools/fmt` refuses it. See docs/syntax.md, "`let p <- e`".
+
 Matt, on AoC 2018 day 4: "there is the friction at every step where we have
 to go either into option or out of option."
 

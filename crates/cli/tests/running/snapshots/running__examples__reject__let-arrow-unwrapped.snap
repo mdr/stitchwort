@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+   ╭─[ reject/let-arrow-unwrapped.sw:6:3 ]
+   │
+ 6 │   x + 1
+   │   ──┬──  
+   │     ╰──── but `Option Nat` is expected here
+   │ 
+   │ Note 1: on other types `+` is `Add.add`, and there's no `Add` instance for `Option Nat` here
+   │ 
+   │ Note 2: a block that reads an `Option` with `<-` gives an `Option`: write its last line as `Some (…)`
+───╯

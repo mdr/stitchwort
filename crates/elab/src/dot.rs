@@ -645,11 +645,12 @@ impl crate::queue::Check for DotCall {
     }
 
     fn display(&self, _cx: &Ctx) -> Option<String> {
-        let field = Expr::Field(
-            Box::new(self.recv.clone()),
-            self.field.clone(),
-            NodeId::fresh(),
-        );
+        // `let p <- e` waiting is shown as the call it stands for.
+        let mut name = self.field.clone();
+        if crate::arrow_bind::is_bind(&name) {
+            name.text = crate::arrow_bind::shown_method(&name).to_string();
+        }
+        let field = Expr::Field(Box::new(self.recv.clone()), name, NodeId::fresh());
         let mut text = crate::queue::syntax(&field);
         for arg in &self.args {
             text.push(' ');
@@ -952,6 +953,57 @@ fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool)
             // type itself): the `.field` waits, with the section's message.
             Step::Unknown(blocker) if matches!(recv, Expr::Var(n) if n.text == SECTION) => {
                 return Ok(Lookup::Blocked(blocker, section_unknown(cx, field)));
+            }
+            Step::Unknown(blocker) if crate::arrow_bind::is_bind(field) => {
+                return Ok(Lookup::Blocked(
+                    blocker,
+                    crate::arrow_bind::unknown(field, recv),
+                ));
+            }
+            Step::Nothing(what) if crate::arrow_bind::is_bind(field) => {
+                return Err(crate::arrow_bind::not_bindable(field, recv, what, false));
+            }
+            Step::Head(h, at) if crate::arrow_bind::is_bind(field) => {
+                if let Some(e) = crate::arrow_bind::foreign_wrapper(cx.e, field) {
+                    return Err(e);
+                }
+                let ns = namespace(cx, h);
+                match crate::arrow_bind::method(field, recv, &ns) {
+                    Some(Ok(key)) => {
+                        let shown_key = scope::display(&key).to_string();
+                        let name = AstName {
+                            text: shown_key.clone(),
+                            span: field.span,
+                        };
+                        return match cx.e.scope.get(&key) {
+                            Some((Global::Def(id), _)) => Ok(Lookup::Found(h, id, shown_key)),
+                            Some((Global::Unchecked(item), _)) => Err(cx.e.unchecked(&name, item)),
+                            Some((Global::Pending(file, _), _)) => Err(cx.e.unloaded(&name, file)),
+                            Some((Global::Failed, _)) => Err(cx.e.failed_global(&name)),
+                            _ => Err(cx.e.unknown(&name, None)),
+                        };
+                    }
+                    Some(Err(e)) => return Err(e),
+                    None => {}
+                }
+                if tried.contains(&h) {
+                    return Err(blocked(cx, recv, field, &tried));
+                }
+                tried.push(h);
+                match h {
+                    TyHead::Def(id) => match unfold(&g, id, at)? {
+                        Some(next) => ty = next,
+                        None => {
+                            let what = format!("`{}`", scope::display(&ns));
+                            return Err(crate::arrow_bind::not_bindable(field, recv, &what, false));
+                        }
+                    },
+                    _ => {
+                        let list = ns == format!("{}.List", scope::STD);
+                        let what = format!("a `{}`", scope::display(&ns));
+                        return Err(crate::arrow_bind::not_bindable(field, recv, &what, list));
+                    }
+                }
             }
             Step::Unknown(blocker) => {
                 let error = cx

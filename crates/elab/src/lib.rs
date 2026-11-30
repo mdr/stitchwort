@@ -11,6 +11,7 @@ use stitchwort_core::ProofMark;
 use stitchwort_test_alloc as _;
 
 mod arm_display;
+mod arrow_bind;
 mod assume;
 mod attributes;
 mod auto;
@@ -3487,6 +3488,16 @@ impl Elaborator {
             let term = e.body_term(id, def_name, equations)?;
             let joined = e.lift_seeing(&key, true, lift::Reach::Named(Some(&term)))?;
             Ok((e.finish(&term, 0)?, joined))
+        })
+        .map_err(|d| {
+            let bodies: Vec<&ast::Expr> = equations
+                .iter()
+                .filter_map(|eq| match eq {
+                    Decl::Equation { rhs: Some(rhs), .. } => Some(rhs),
+                    _ => None,
+                })
+                .collect();
+            crate::arrow_bind::last_line_note(d, &bodies)
         })
     }
 

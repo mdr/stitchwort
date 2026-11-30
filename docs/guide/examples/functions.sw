@@ -171,6 +171,36 @@ def bothEnds (spans: List (Nat, Nat)): List Nat := [for (start, stop) in spans =
 test "a spread joins each result in" := bothEnds [(1, 3), (5, 8)] == [1, 3, 5, 8]
 -- end comprehensions
 
+-- begin let-arrow
+def stock: List (Text, Nat) := [("apples", 4), ("pears", 0)]
+
+def prices: List (Text, Nat) := [("apples", 30), ("plums", 50)]
+
+def lookup (table: List (Text, Nat)) (item: Text): Option Nat := table.find (((name, _)) => name == item) |> .map .snd
+
+def valueOf (item: Text): Option Nat :=
+  let count <- lookup stock item
+  let each <- lookup prices item
+  Some (count * each)
+
+test "both found" := valueOf "apples" == Some 120
+test "no price" := valueOf "pears" == None
+
+def valueByHand (item: Text): Option Nat :=
+  lookup stock item |> .flatMap (count => lookup prices item |> .map (each => count * each))
+
+test "the flatMap and map it stands for" := valueOf "apples" == valueByHand "apples"
+
+def checkedDigit (c: Char): Result Nat Text := c.digitValue.toResult "not a digit: ${c}"
+
+def twoDigits (first second: Char): Result Nat Text :=
+  let tens <- checkedDigit first
+  let ones <- checkedDigit second
+  Ok (tens * 10 + ones)
+
+test "the first error passes on" := twoDigits '4' 'x' == Err "not a digit: x"
+-- end let-arrow
+
 -- begin higher-order
 def applyAll (functions: List (Nat → Nat)) (start: Nat): Nat := functions.foldLeft start (value f => f value)
 

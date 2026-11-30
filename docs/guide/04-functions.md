@@ -406,6 +406,72 @@ A result written as a spread, `=> ..e`, joins the elements of each `e` in, as `.
 
 The names a comprehension binds are seen only inside its brackets. The lists, conditions and result may use abilities, which run in loop order: `[for line in lines => Fail.need line.toNat "bad line"]` fails at the first bad line. A comprehension always makes a `List`; for a set, follow it with `.toSet`. A long one is formatted with each qualifier on its own line under the first, and the result below.
 
+## Steps that may find nothing: `let x <- e`
+
+A function that looks two or three things up, and gives up if any is missing, returns an `Option`. Each step could be a `match` with a `None => None` arm, or a `flatMap` holding the rest in a lambda; `let x <- e` writes it as a list of steps instead. It takes the value out of the `Option` `e` for the rest of the block, and if `e` is `None`, so is the whole block:
+
+<!-- snippet: functions.sw#let-arrow -->
+```stitchwort
+def stock: List (Text, Nat) := [("apples", 4), ("pears", 0)]
+
+def prices: List (Text, Nat) := [("apples", 30), ("plums", 50)]
+
+def lookup (table: List (Text, Nat)) (item: Text): Option Nat := table.find (((name, _)) => name == item) |> .map .snd
+
+def valueOf (item: Text): Option Nat :=
+  let count <- lookup stock item
+  let each <- lookup prices item
+  Some (count * each)
+
+test "both found" := valueOf "apples" == Some 120
+test "no price" := valueOf "pears" == None
+
+def valueByHand (item: Text): Option Nat :=
+  lookup stock item |> .flatMap (count => lookup prices item |> .map (each => count * each))
+
+test "the flatMap and map it stands for" := valueOf "apples" == valueByHand "apples"
+
+def checkedDigit (c: Char): Result Nat Text := c.digitValue.toResult "not a digit: ${c}"
+
+def twoDigits (first second: Char): Result Nat Text :=
+  let tens <- checkedDigit first
+  let ones <- checkedDigit second
+  Ok (tens * 10 + ones)
+
+test "the first error passes on" := twoDigits '4' 'x' == Err "not a digit: x"
+```
+
+It is shorthand for the `flatMap` and `map` you would write by hand, as `valueByHand` does, and it is exactly those calls: goals, hovers and messages show them, and the `Option` lemmas apply. A `Result` works the same way, passing the first `Err` on. Ordinary lines, `match`es and `let x := e` may sit between the steps, and the pattern after `let` may take the value apart, `let (name, count) <- …`, as long as it matches every value. `←` is the same arrow.
+
+The block gives an `Option` (or a `Result`) itself, so its last line is one, written out: `Some (…)`, `Ok (…)`, or a call that gives one. Leave the `Some` off and the compiler says so:
+
+<!-- snippet: errors/let-arrow-unwrapped.sw -->
+```stitchwort
+-- A block that reads an `Option` with `<-` gives an `Option`: its last line
+-- says so, with `Some`.
+def next (counts: List Nat): Option Nat :=
+  let first <- counts.head
+  first + 1
+```
+
+<!-- output: check errors/let-arrow-unwrapped.sw -->
+```text
+[E-TYPE-MISMATCH] Error: `+` gives a `Nat` or an `Int`
+   ╭─[ errors/let-arrow-unwrapped.sw:5:3 ]
+   │
+ 5 │   first + 1
+   │   ────┬────
+   │       ╰────── but `Option Nat` is expected here
+   │
+   │ Note 1: on other types `+` is `Add.add`, and there's no `Add` instance for `Option Nat` here
+   │
+   │ Note 2: a block that reads an `Option` with `<-` gives an `Option`: write its last line as `Some (…)`
+───╯
+1 error: in `next`
+```
+
+`<-` reads an `Option` or a `Result` and nothing else: on a list it is an error that points to comprehensions, so it never means a loop. What a `None` skips is the rest of its own block, so inside a lambda (`xs.map (x => …)`) it skips only that element's. The rest of the block must not perform abilities; in a function with `{Fail}` or `{Abort}`, use `.orFail` and `.orAbort` (chapter 8) instead.
+
 ## Functions as values
 
 Functions can be stored in lists and records, passed and returned like any other value:

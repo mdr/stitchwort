@@ -4686,7 +4686,12 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
             }
             Expr::Field(e, field, _) => {
                 let receiver = expr_receiver(&bound, e);
-                out.push(Ref::Dot(field, field.text.clone(), receiver));
+                // `let p <- e` calls `flatMap` or `map` (`arrow_bind.rs`).
+                let text = match crate::arrow_bind::is_bind(field) {
+                    true => crate::arrow_bind::shown_method(field).to_string(),
+                    false => field.text.clone(),
+                };
+                out.push(Ref::Dot(field, text, receiver));
                 // `f.eq2`, read as a field of `f`: the equations of `f`, which
                 // the library and the core make on demand (`equations.rs`).
                 if let Expr::Var(owner) = &**e

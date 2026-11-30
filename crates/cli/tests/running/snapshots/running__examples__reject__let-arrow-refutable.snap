@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-LET-REFUTABLE] Error: this pattern doesn't match every `Option Nat`: it doesn't match `None`
+   ╭─[ reject/let-arrow-refutable.sw:5:7 ]
+   │
+ 5 │   let Some x <- o
+   │       ───┬──  
+   │          ╰──── doesn't match `None`
+   │ 
+   │ Note: use `match` to say what happens otherwise
+───╯

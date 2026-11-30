@@ -168,12 +168,17 @@ impl<'f> Lower<'f> {
         })
     }
 
-    /// `p` or `<- p`, from the `<` (if any) to the end of the proof.
+    /// `p` or `<- p` (`← p`), from the arrow (if any) to the end of the
+    /// proof.
     fn rewrite_rule(&self, node: Node<'f>) -> Lowering<RewriteRule> {
         let kind = NodeKind::RewriteRule;
-        let (reverse, proof) = match node.first_leaf_is(&Tok::Lt) {
-            Some(_) => (true, node.after(&Tok::Minus)),
-            None => (false, node.children().next()),
+        let (reverse, proof) = match (
+            node.first_leaf_is(&Tok::Lt),
+            node.first_leaf_is(&Tok::LeftArrow),
+        ) {
+            (Some(_), _) => (true, node.after(&Tok::Minus)),
+            (None, Some(_)) => (true, node.after(&Tok::LeftArrow)),
+            (None, None) => (false, node.children().next()),
         };
         let proof = self.expr(required(proof, kind, "its proof")?)?;
         let first = self.tree.tokens().get(node.token_range().start);
