@@ -63,7 +63,7 @@ def Board.numbers (board: Board): List Nat := board.rows.concat
 --| nothing), and so does a board that never wins: no turn takes it.
 def Board.winningTurn (board: Board) (draws: List Nat): Nat :=
   board.lines
-    |> .map (line => line.foldLeft 0 (latest number => Nat.max latest (draws.indexOf number)))
+    |> .map (.foldLeft 0 (latest number => Nat.max latest (draws.indexOf number)))
     |> .foldLeft draws.length Nat.min
 
 --| The score of a board that wins on `turn`: its numbers not drawn by then,

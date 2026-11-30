@@ -31,7 +31,7 @@ def marked (drawn: List Nat) (number: Nat): Bool := drawn.contains number
 --| "If all numbers in any row or any column of a board are marked, that
 --| board wins." Diagonals don't count.
 def wins (drawn: List Nat) (board: Board): Bool :=
-  board.rows.any (row => row.all (marked drawn)) ∨ board.rows.transpose.any (column => column.all (marked drawn))
+  board.rows.any (.all (marked drawn)) ∨ board.rows.transpose.any (.all (marked drawn))
 
 --| "The sum of all unmarked numbers on that board", times "the number that
 --| was just called when the board won".
