@@ -30506,7 +30506,7 @@
     {
       "id": 5215,
       "title": "Inference needs annotations in proofs: `entry => entry.snd > 1` comes out as a Prop until typed (Point, Nat) → Bool, and a record literal ({ x = …, y = … }: Point) passed to List.memMapElim needs its type written each time (four times in 2018 Day 3 Part1.sw)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5215",
       "labels": [
@@ -30514,7 +30514,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Two cases: (1) a lambda whose body is a comparison defaults to Prop where the expected type (a predicate for List.filter/count, Bool) should decide; (2) a record literal argument where the parameter's type is known (or unifiable) should take it. Reproduce each on a small file first.",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Two cases: (1) a lambda whose body is a comparison defaults to Prop where the expected type (a predicate for List.filter/count, Bool) should decide; (2) a record literal argument where the parameter's type is known (or unifiable) should take it. Reproduce each on a small file first.\n\n30 Nov (lane, Opus): reproduced on a copy of the day (Common + Day03) with today's release build.\n(2) record literal: not reproduced. Removing all five `(…: Point)` annotations in Part1.sw (lines 21, 31, 40, 54, 59) still checks: a literal with no known type is already queued (K1, records.rs `infer_literal`) until a later argument fixes it. Guarded by examples/accept/postpone-record-literal-in-lambda-argument.sw (twin record type, so only postponement picks it).\n(1) comparison lambda: reproduced only for a `let` with no type: `let overOne := entry => entry.snd > 1` then `xs.filter overOne` is E-TYPE-MISMATCH `(Point, Nat) → Prop` vs `→ Bool` (the existing note says to annotate). Inline `xs.filter (entry => entry.snd > 1)` already works. Cause: a written lambda's comparison with no expected type is a Prop by design (SW-930 made only sections default to Bool); the let's value is elaborated before its use. Not fixed: it needs a new defaulting rule, options for Matt in the lane report.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
