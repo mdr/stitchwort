@@ -33066,7 +33066,7 @@
     {
       "id": 5355,
       "title": "check_decimal recurses once per new-type layer without a guard (recursion test red since SW-5339)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5355",
       "labels": [
@@ -33074,7 +33074,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Overmind at 1e2c172ab (30 Nov 2026): stitchwort-core::it recursion::self_recursion_is_guarded_or_stated fails: 'New (add a guard, a // Depth: reason, or an allowlist entry): crates/elab/src/numbers.rs:check_decimal'. Since SW-5339 (f7825ae9e), check_decimal calls new_types::literal(cx, expected, &shown, |cx, field| check_decimal(cx, text, negative, field)), recursing once per new-type layer between expected and Float; the depth is user-set (types nested with new). Check whether the integer-literal path in check.rs:7352 does the same (it passed the test, so find out why: maybe through a different function). Fix: a real guard (the elaborator's existing depth guard, as other recursive checks use), not only a comment, unless nesting new over a new type is impossible (say which). Test: a deep nest (e.g. 200 layers of new over Float, generated) gives a clean error or checks, never a stack overflow; and the recursion test passes.\n",
+      "body": "Overmind at 1e2c172ab (30 Nov 2026): stitchwort-core::it recursion::self_recursion_is_guarded_or_stated fails: 'New (add a guard, a // Depth: reason, or an allowlist entry): crates/elab/src/numbers.rs:check_decimal'. Since SW-5339 (f7825ae9e), check_decimal calls new_types::literal(cx, expected, &shown, |cx, field| check_decimal(cx, text, negative, field)), recursing once per new-type layer between expected and Float; the depth is user-set (types nested with new). Check whether the integer-literal path in check.rs:7352 does the same (it passed the test, so find out why: maybe through a different function). Fix: a real guard (the elaborator's existing depth guard, as other recursive checks use), not only a comment, unless nesting new over a new type is impossible (say which). Test: a deep nest (e.g. 200 layers of new over Float, generated) gives a clean error or checks, never a stack overflow; and the recursion test passes.\n\nLane: cause is check_decimal's closure calling itself once per new layer through new_types::literal; the integer path (numeral -> check_literal -> numeral) is the same unguarded recursion split over two functions, invisible to the self-recursion scan. Fix: nesting guard in new_types::literal (covers decimal, integer and text) and in check_decimal. Tests: nesting.rs nested_new_types_*, examples/accept/new-type-layers.sw.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

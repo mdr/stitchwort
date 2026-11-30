@@ -282,6 +282,8 @@ pub(crate) fn check_decimal(
         Class::Unknown if cx.unify(&float, expected)? => {}
         Class::Other
             if let Some(term) = {
+                // The layers of `new` types nest as deep as a user writes them.
+                cx.g().machine.budget.nesting(PASS)?;
                 let shown = if negative {
                     format!("(-{text})")
                 } else {
