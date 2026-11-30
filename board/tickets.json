@@ -1,5 +1,5 @@
 {
-  "next": 5300,
+  "next": 5301,
   "tickets": [
     {
       "id": 47,
@@ -32014,6 +32014,22 @@
       ],
       "epic": "editor-playground",
       "body": "D3824 (Matt, 30 Nov 2026: 'yes, A, one color per kind'). Design docs/proposals/vscode-colours.md (SW-5293). Std functions look the same as own; no colours set by the extension (orchestrator's calls per the note). Verified against Matt's VS Code 1.147 Dark 2026 via Inspect Editor Tokens: own functions #D2A8FF (entity.name.function), std #DCDCAA (support.function via defaultLibrary).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5300,
+      "title": "self_recursion_is_guarded_or_stated fails on crates/core/src/cast_stops.rs:walk (SW-5253's D3820 analysis): walk recurses over a term with no stack guard; add a Budget::nesting guard (or a stated // Depth: bound if one truly holds), never an allowlist entry",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5300",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the SW-5259 lane (30 Nov 2026); red on main since SW-5253's merge (its verifier didn't run that test). A deep input could overflow the stack in run/build with holes.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
