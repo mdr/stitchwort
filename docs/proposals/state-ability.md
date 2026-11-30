@@ -1,6 +1,6 @@
 # A `State` ability
 
-**Status:** design note, 30 November 2026 (SW-5265). Nothing built. Asked
+**Status:** design note, 30 November 2026 (SW-5265); built as `Std.State` (SW-5278, see "As built"). Asked
 for by Matt the same day: "a state ability, where you can read, write
 state as part of your capabilities", looked at separately from an `Emit`
 ability (SW-5266).
@@ -641,3 +641,35 @@ tests, same-type nesting), `St3.sw` (`modify` as an operation), also `update`, `
 `Knot.sw`, which fails as quoted; `test Probe.St Probe.Uses` passes 10 of
 10. The `{State Nat, State Text}` row was checked separately
 (`E-DUPLICATE`).
+
+## As built (SW-5278, D3822)
+
+`Std.State` is `crates/elab/src/std/State/State.sw`, as sketched in §4, with
+these differences from the probes:
+
+- **Pair order: state first.** `State.run init prog` returns `(final state,
+  result)`, as `Emit.fold` returns `(folded value, result)` and
+  `Emit.toList` and `IO.simulate` return what the handler collected before
+  the result. The probes had `(result, state)`, as Haskell's `runState`
+  does. The orchestrator's call, for consistency with `Emit`. `eval` gives
+  the result, `exec` the final state.
+- **`modify` is an operation** (`St3.sw`), with its own handler clause
+  `k () (f st)`, so `run` applies `f` to the state it holds and a unique
+  array or map in the state is updated in place. `runThenTree` has a third
+  case for it.
+- **Also built:** `State.gets` and `State.update`, as §4 listed.
+- **Lemmas:** `runPure`, `getPure`, `putGet`, `modifyGet`, `putPut`,
+  `updateRun`, `runThenTree`, `runThen`, `runMap` and `mapLength`. §4's
+  `getGet` and the `mapAccumLeft` bridge were not proved.
+- **Tests** include `Fail` in both handler orders, the same-type nesting
+  and a `map` that numbers lines.
+- **Conversions:** AoC 2024 day 21's brute-force search
+  (`Tests/Examples.sw`) filters with `State`. The ability has to be named
+  `Std.State` there, since the namespace has a record called `State`.
+  2024 day 9's `compactFiles` was left on `mapAccumLeft`: its proofs
+  (`eachFileOnce`, `filesMoveLeft`, `movedBlocks`) go through
+  `List.mapAccumLeftList` on the pair-returning `moveFile`, so a `State`
+  version would need a bridge lemma and a wrapper around `moveFile` for no
+  shorter code.
+- **The guide:** chapter 8 keeps `Counter` (its point is writing a handler
+  that keeps state) and shows the same numbering over `Std.State`.
