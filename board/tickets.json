@@ -1,5 +1,5 @@
 {
-  "next": 5284,
+  "next": 5285,
   "tickets": [
     {
       "id": 47,
@@ -31646,7 +31646,7 @@
     {
       "id": 5278,
       "title": "Std.State (D3822): get/put/modify, handlers run/eval/exec, lemmas (putGet, getPure, runPure, modifyGet, putPut, updateRun, runThen via AlwaysTree), syntax.md section, guide's Counter on it; convert the clear-gain sites: AoC 2024 day 21 test fold (filter + seen-set), day 9 mapAccumLeft",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5278",
       "labels": [
@@ -31654,10 +31654,17 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "D3822 (Matt, 30 Nov 2026: 'yes, please add this, and ... port any good candidates already in the repo to use the state ability once we have it'). Design docs/proposals/state-ability.md (SW-5265), probes docs/proposals/state/. Name State; no local var sugar for now (orchestrator's calls). Then SW-5273 (std Random over State + roguelike Random) as the follow-on port.\n\nProgress: Std.State built (run/eval/exec return (final state, result), state first as Emit.fold; modify is an operation; gets, update; 10 lemmas incl. runThen, mapLength). Docs: syntax.md, guide ch. 8 keeps Counter and adds a State version, note's as-built section. Day 21 converted (needs Std.State named in full: the namespace has a record State). Day 9 left: its proofs go through mapAccumLeftList on pair-returning moveFile; State would need a bridge lemma and wrapper for no shorter code. Tests: State.sw 11 pass; day 21 check+test pass; library snapshot tests 22 pass; the_guide_quotes pass.",
+      "body": "D3822 (Matt, 30 Nov 2026: 'yes, please add this, and ... port any good candidates already in the repo to use the state ability once we have it'). Design docs/proposals/state-ability.md (SW-5265), probes docs/proposals/state/. Name State; no local var sugar for now (orchestrator's calls). Then SW-5273 (std Random over State + roguelike Random) as the follow-on port.\n\nProgress: Std.State built (run/eval/exec return (final state, result), state first as Emit.fold; modify is an operation; gets, update; 10 lemmas incl. runThen, mapLength). Docs: syntax.md, guide ch. 8 keeps Counter and adds a State version, note's as-built section. Day 21 converted (needs Std.State named in full: the namespace has a record State). Day 9 left: its proofs go through mapAccumLeftList on pair-returning moveFile; State would need a bridge lemma and wrapper for no shorter code. Tests: State.sw 11 pass; day 21 check+test pass; library snapshot tests 22 pass; the_guide_quotes pass.\n\nDone (Sonnet, 15 min of 50): Std.State (get/put/modify ops; run/eval/exec, gets, update; run returns (final, result), state first like Emit and IO.simulate — orchestrator's call); laws, runThen via AlwaysTree, mapLength; guide Counter points at it; 2024 day 21 dedupe is a filter with State; day 9 left (its proofs go through mapAccumLeft). Verified: pins/hashes/import_cost 22, guide, extraction, State tests 11, uncached aoc 305, rogue, fmt.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "4f84e218f",
+        "9df211527",
+        "3de2ea162",
+        "5908513d0",
+        "eba2b3b90",
+        "0a48bf1a5"
+      ]
     },
     {
       "id": 5279,
@@ -31735,6 +31742,22 @@
       ],
       "epic": "diagnostics",
       "body": "Matt via the AoC 2018 session (30 Nov 2026): 'warn about a name bound in a pattern but never used, with the quick fix of writing _ instead'. AoC 2018 day 4: .maxBy (((guard, own)) => own.sumBy .length), .map (((minute, times)) => guard * minute). Today lint reports nothing for: let spare := n + 1; n / pairs.map (((a, b)) => a) / match o with | Some x => 0 | None => 1 / def paramUnused (n m: Nat): Nat := n. Pattern case is the ask; lets may fit the same lint; parameters need a D question if pursued. Count firings over aoc/std before choosing hint vs warning; fixer via lint --fix; editor quick fix.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5284,
+      "title": "List.mapAccumLeft to State bridge lemma (run init (xs.map (State.update …)) = xs.mapAccumLeft …), which would let 2024 day 9 move onto State",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-5278 (Sonnet, 30 Nov 2026).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
