@@ -51,10 +51,7 @@ def eliminate [auto eq: DecEq a] (rounds: Nat) (slots: List (Slot a)): Option (L
   | None =>
     match rounds with
       | Zero => None
-      | Succ more =>
-        match settle (chosen slots) slots with
-          | Some next => eliminate more next
-          | None => None
+      | Succ more => (settle (chosen slots) slots).flatMap (next => eliminate more next)
 
 --| The value taken at each position, given each position's candidates, if
 --| the elimination settles every position.
