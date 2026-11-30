@@ -1,5 +1,5 @@
 {
-  "next": 5209,
+  "next": 5210,
   "tickets": [
     {
       "id": 47,
@@ -30365,6 +30365,23 @@
       ],
       "epic": "performance",
       "body": "Found by Speedwell's overnight fuzz round 3, 30 Nov 04:27-05:24, task fuzz:elab CASES=60000 SEED=0x301303, at main 99979de26's code (no code commits since 891c4f2da). Rerun one case: task fuzz:elab CASES=60000 SEED=0x301303 ONLY=<case>. Inputs copied to /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz3-inputs (target/fuzz-elab/ is wiped by cleans). Found in compute mode; triage in lanes mode, reproduce first.\nOracle 6 (memory): each check (shared library cache) held over 2048 MB and was cancelled. Probably mutated numerals making byComputing count far deeper; first decide whether each is expected cost (a mutant asking for a huge computation; then the fix is a step/memory limit with an ordinary error) or a leak. Also seen: case 54649 held 819 MB.\nRound 5 (fuzz:elab CASES=60000 SEED=0x301503, 06:05-07:04, same code) found three more over 2048 MB, not all from deep counts: case 33526 from accept/rewrite-variable-behind-let.sw, 36114 from accept/cast-ends-tested-once.sw, 58472 from accept/large-hypothesis-call.sw. Inputs in /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz5-inputs. Since the sources differ, check for a common cause (a leak or unbounded unfolding) before adding limits.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5209,
+      "title": "Formatter fuzz: `- 1 algebra` / `- 1 arithmetic` (a number applied to a closer keyword under unary minus) formats to a different tree (`Neg(` becomes `App(`); file left unchanged (Overmind batch 103, fuzz:fmt SEED=0x26112667 CASES=1000000 COMMENTS=0.3, case 517818)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug",
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Reported by Overmind, 30 Nov, at 2a0bd2cbb. Reproducer: `def f: Int := g (- 1 algebra)`; `- 1 algebra` alone fails too. Fine: `- 1 y`, `- 1 2`, `- 1 (y)`, `- 1 [y]`, `- 1 _`, `- 1 ?`, `-1 algebra`, `- x algebra`. Of the lexer keywords tried in that position, only algebra and arithmetic fail. Overmind's guess (unconfirmed): the check that keeps the space in `- 1 y` doesn't count these keywords as arguments, so the output reads as `-1 algebra`. Unlikely to type-check, but the formatter must keep the tree. Check tools/fmt for the same. Siblings: SW-5201, SW-5204.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
