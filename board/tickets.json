@@ -32736,9 +32736,9 @@
     {
       "id": 5339,
       "title": "Microtypes stage 3: type Seconds = new Nat with arithmetic (D3832)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5339",
       "labels": [
         "kind:feature",
         "impact:medium"
