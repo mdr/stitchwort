@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/new-type-mixed-ids.sw:8:50 ]
+   │
+ 8 │ def same (g: GuardId) (b: BadgeId): Bool := g == b
+   │                                             ┬    ┬  
+   │                                             ╰─────── this comparison is on `GuardId` because of this
+   │                                                  │  
+   │                                                  ╰── expected `GuardId`, but this has type `BadgeId`
+───╯

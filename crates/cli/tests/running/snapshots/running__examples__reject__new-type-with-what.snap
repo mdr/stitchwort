@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `literals`: `type T = new Nat with literals`, but found `numbers`
+   ╭─[ reject/new-type-with-what.sw:5:29 ]
+   │
+ 5 │ type Seconds = new Nat with numbers
+   │                             ───┬───  
+   │                                ╰───── here
+───╯

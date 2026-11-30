@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/new-type-numeral.sw:10:27 ]
+    │
+ 10 │ def wanted: Nat := lookup 10
+    │                           ─┬  
+    │                            ╰── expected `GuardId`, but this has type `Nat`
+    │ 
+    │ Note: a literal isn't a `GuardId` on its own: write `GuardId 10`
+────╯

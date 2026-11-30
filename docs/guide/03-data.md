@@ -536,8 +536,7 @@ type UserId = new Text
 
 def guards: List GuardId := [99, 10, 42].map GuardId
 
-def GuardId.next (id: GuardId): GuardId := match id with
-  | GuardId n => GuardId (n + 1)
+def GuardId.next (id: GuardId): GuardId := match id with | GuardId n => GuardId (n + 1)
 
 def naps: Map GuardId Nat := Map.fromList [(GuardId 10, 50), (GuardId 99, 30)]
 

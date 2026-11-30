@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/new-type-base-variable.sw:10:36 ]
+    │
+ 10 │ def wanted (n: Nat): Nat := lookup n
+    │                                    ┬  
+    │                                    ╰── expected `GuardId`, but this has type `Nat`
+    │ 
+    │ Note: a `Nat` isn't a `GuardId`: wrap it, `GuardId n`
+────╯
