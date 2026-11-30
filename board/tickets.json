@@ -30591,9 +30591,9 @@
     {
       "id": 5220,
       "title": "A match inside a lambda argument (List.countCongMem … (claim _ => match …)), on values that appear in the goal only after computing, picks the wrong motive silently: the error is 'this step doesn't prove what its line says' with _p2 inferred as _p1; moving the match into its own lemma works. Want the right motive or an error naming the match",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5220",
       "labels": [
         "bug",
         "kind:bug",
