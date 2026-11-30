@@ -31614,9 +31614,9 @@
     {
       "id": 5278,
       "title": "Std.State (D3822): get/put/modify, handlers run/eval/exec, lemmas (putGet, getPure, runPure, modifyGet, putPut, updateRun, runThen via AlwaysTree), syntax.md section, guide's Counter on it; convert the clear-gain sites: AoC 2024 day 21 test fold (filter + seen-set), day 9 mapAccumLeft",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5278",
       "labels": [
         "kind:feature",
         "impact:medium"
