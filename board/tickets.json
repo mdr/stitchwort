@@ -32684,7 +32684,7 @@
     {
       "id": 5336,
       "title": "L-MATCH-SOME (and its matches twin) also fire on a definition's own Some/None arms and on a def whose whole body is a match on a parameter or its field; with --fix",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5336",
       "labels": [
@@ -32692,10 +32692,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Matt via the AoC 2018 session, 30 Nov 2026: L-MATCH-SOME catches a lambda that only matches (x => match x with | p => Some e | _ => None) but not the same shape in a definition. Day 4 had three it never flagged, e.g.:\n\n  def Event.shiftGuard: (event: Event) → Option GuardId\n    | BeginsShift guard => Some guard\n    | _ => None\n\n  def Record.fellAsleep (record: Record): Option Timestamp := match record.event with\n    | FallsAsleep => Some record.time\n    | _ => None\n\nRewritten by hand to `def Event.shiftGuard: Event → Option GuardId := match some | BeginsShift guard => guard` and `record.event |> match some | FallsAsleep => record.time`.\n\nScope (orchestrator's call): (1) a definition's own equation arms when every arm is p => Some e except a final catch-all _ => None; (2) a definition whose whole body is `match x with` of that shape where x is a parameter or a field (chain) of one. Same for the matches | lint's Bool shape (p => true / _ => false) if L-MATCH-SOME has a twin for it; check. --fix if the fix class allows (trial-checked convertible, like the lambda case); say what class it is. Don't fire in proofs, or where an arm has a guard or the arms bind names used in the catch-all. Count firings on std / one AoC year / rogue, as SW-5283 did. Std and tools only: don't edit aoc/src/Aoc/Year2018.\n",
+      "body": "Matt via the AoC 2018 session, 30 Nov 2026: L-MATCH-SOME catches a lambda that only matches (x => match x with | p => Some e | _ => None) but not the same shape in a definition. Day 4 had three it never flagged, e.g.:\n\n  def Event.shiftGuard: (event: Event) → Option GuardId\n    | BeginsShift guard => Some guard\n    | _ => None\n\n  def Record.fellAsleep (record: Record): Option Timestamp := match record.event with\n    | FallsAsleep => Some record.time\n    | _ => None\n\nRewritten by hand to `def Event.shiftGuard: Event → Option GuardId := match some | BeginsShift guard => guard` and `record.event |> match some | FallsAsleep => record.time`.\n\nScope (orchestrator's call): (1) a definition's own equation arms when every arm is p => Some e except a final catch-all _ => None; (2) a definition whose whole body is `match x with` of that shape where x is a parameter or a field (chain) of one. Same for the matches | lint's Bool shape (p => true / _ => false) if L-MATCH-SOME has a twin for it; check. --fix if the fix class allows (trial-checked convertible, like the lambda case); say what class it is. Don't fire in proofs, or where an arm has a guard or the arms bind names used in the catch-all. Count firings on std / one AoC year / rogue, as SW-5283 did. Std and tools only: don't edit aoc/src/Aoc/Year2018.\n\nLane: shapes covered: (1) own arms, one matched argument (same term, hash kept), (2) whole-body match on a parameter or field chain (convertible: x |> match some, hash moves), both for L-MATCH-SOME and L-MATCHES. Fix class is per fix now (fixes::fix_class). Counts: std 0 by design (library lints pinned; Parse.Tests.wordOf/numberOf would fire), AoC 2021 Day12 2 (L-MATCHES, Proofs/Steps.sw), 2020 Day08/2021 Day10/2024 Day05/2025 Day03/2020 Day04/2018 Day04 0, rogue 0.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "ed59f31f6"
+      ]
     },
     {
       "id": 5337,
