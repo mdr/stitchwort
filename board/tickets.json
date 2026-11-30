@@ -31065,9 +31065,9 @@
     {
       "id": 5247,
       "title": "lint --fix=method-section offers no fix for 57 of aoc's 58 L-METHOD-SECTION hints and says nothing (0 fixes, 0 refused, 0 skipped): find why and account for every hint, as SW-5194 did for membership",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5247",
       "labels": [
         "kind:bug",
         "impact:medium"
