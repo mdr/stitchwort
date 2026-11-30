@@ -8,8 +8,7 @@ import Aoc.Year2021.Day14 (ElementPair, Manual, Rule)
 import Std (List, Nat, Option)
 
 --| The element the rule for `pair` inserts, if a rule is for it.
-def insertionFor (rules: List Rule) (pair: ElementPair): Option Char :=
-  rules.find (.pair == pair) |> .map (rule => rule.insert)
+def insertionFor (rules: List Rule) (pair: ElementPair): Option Char := rules.find (.pair == pair) |> .map .insert
 
 --| What goes between `a` and `b` in a step: the rule's element, or nothing.
 def between (rules: List Rule) (a b: Char): List Char := match insertionFor rules { first = a, second = b } with

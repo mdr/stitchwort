@@ -72,10 +72,7 @@ def split: Number → Option Number
   | Pair left right =>
     match split left with
       | Some left2 => Some (Pair left2 right)
-      | None =>
-        match split right with
-          | Some right2 => Some (Pair left right2)
-          | None => None
+      | None => (split right).map (right2 => (Pair left right2))
 
 --| Explode while something can, else split, until neither can; `None` if
 --| that takes more than `budget` steps.

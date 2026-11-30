@@ -75,7 +75,7 @@ def runFrom (target: Nat) (front: List Nat) (count sum: Nat) (rest: List Nat): O
 --| end, the window is the longest run ending there whose sum is at most
 --| `target`, so any run summing to it is found.
 def XmasData.runSumming (data: XmasData) (target: Nat): Option (List Nat) :=
-  runFrom target data.numbers 0 0 data.numbers
+  runFrom target data.numbers (count := 0) (sum := 0) data.numbers
 
 --| Part 2: the smallest plus the largest number of a contiguous run of at
 --| least two numbers summing to `invalid`.

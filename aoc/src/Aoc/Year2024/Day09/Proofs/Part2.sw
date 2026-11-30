@@ -10,7 +10,7 @@ import Aoc.Year2024.Day09.Spec (..)
 import Std (Eq, List, Nat, Option, Void)
 
 --| The disk map's files where they start.
-def filesOf (diskMap: DiskMap): List File := (layoutFrom 0 0 diskMap.lengths).fst
+def filesOf (diskMap: DiskMap): List File := (layoutFrom (id := 0) (position := 0) diskMap.lengths).fst
 
 --| What a move keeps: the file's number and length.
 def File.idAndLength (file: File): (Nat, Nat) := (file.id, file.span.length)
