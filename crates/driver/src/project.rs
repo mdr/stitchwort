@@ -35,6 +35,12 @@ pub enum Target {
     },
 }
 
+/// Whether the namespace `n` is `root` or under it (`A.B` is under `A`, `AB`
+/// is not).
+fn namespace_is_under(n: &str, root: &str) -> bool {
+    n == root || n.strip_prefix(root).is_some_and(|r| r.starts_with('.'))
+}
+
 /// What the command loading a project does with it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Load {
@@ -219,7 +225,19 @@ impl Session {
                     }
                     own.into_iter().collect()
                 } else {
-                    namespaces.clone()
+                    let unknown: Vec<Diagnostic> = namespaces
+                        .iter()
+                        .filter(|r| !known.iter().any(|n| namespace_is_under(n, r)))
+                        .map(|n| unknown_namespace(project, n, &known, &analysis.file_namespaces))
+                        .collect();
+                    if !unknown.is_empty() {
+                        return Err(unknown);
+                    }
+                    known
+                        .iter()
+                        .filter(|n| namespaces.iter().any(|r| namespace_is_under(n, r)))
+                        .cloned()
+                        .collect()
                 };
                 let unknown: Vec<Diagnostic> = names
                     .iter()
@@ -246,9 +264,7 @@ impl Session {
                 closure(analysis, names).into_iter().collect()
             }
             Target::Subtrees(names) => {
-                let under = |n: &str, root: &str| {
-                    n == root || n.strip_prefix(root).is_some_and(|r| r.starts_with('.'))
-                };
+                let under = namespace_is_under;
                 let unknown: Vec<Diagnostic> = names
                     .iter()
                     .filter(|r| !known.iter().any(|n| under(n, r)))

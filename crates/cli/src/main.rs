@@ -500,10 +500,11 @@ enum Command {
         index: Option<String>,
         /// Check only this theorem (its full name; repeat the option, or
         /// separate names with commas, for several), and the theorems it
-        /// needs, in the namespaces named, or in its own namespace if none
-        /// is. The other theorems of those namespaces are not checked, and
-        /// the output says how many were. Everything that isn't a theorem
-        /// is checked as usual. Doesn't apply with `--std`
+        /// needs, in the namespaces named (each with every namespace under
+        /// it), or in its own namespace if none is. The other theorems of
+        /// those namespaces are not checked, and the output says how many
+        /// were. Everything that isn't a theorem is checked as usual.
+        /// Doesn't apply with `--std`
         #[arg(
             long,
             value_name = "THEOREM",
@@ -925,8 +926,9 @@ enum Command {
     /// answer, 2 with none there or for a bad argument, 1 if the file
     /// doesn't parse
     Goal {
-        /// Namespaces of the project: list only the open goals in them and
-        /// under them, checking just these and what they use (as `check
+        /// Namespaces of the project, each with every namespace under it
+        /// (`A` also takes `A.B`, not `AB`): list only the open goals in
+        /// them, checking just these and what they use (as `check
         /// NAMESPACE…` does), not the whole project
         #[arg(conflicts_with_all = ["at", "summary"])]
         targets: Vec<String>,
@@ -5009,7 +5011,7 @@ fn goal_list(
     let target = if targets.is_empty() {
         Target::Everything
     } else {
-        Target::Namespaces(targets.to_vec())
+        Target::Subtrees(targets.to_vec())
     };
     let Some((session, mut reliance, _)) =
         load_project_goals(project, &target, Load::Diagnostics, cache)
@@ -5018,9 +5020,9 @@ fn goal_list(
     };
     if !targets.is_empty() {
         reliance.goals.retain(|g| {
-            targets.iter().any(|t| {
-                (g.place.declaration.strip_prefix(t.as_str())).is_some_and(|r| r.starts_with('.'))
-            })
+            targets
+                .iter()
+                .any(|t| is_under(&g.place.declaration, t.as_str()))
         });
     }
     if json {
