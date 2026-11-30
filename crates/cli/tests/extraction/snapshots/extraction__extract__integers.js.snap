@@ -788,14 +788,14 @@ const $Std$dInt$dtdiv = (a, d) => (d === 0n ? 0n : a / d);
 const $Std$dInt$dtmod = (a, d) => (d === 0n ? a : a % d);
 const $Std$dInt$dfdiv = (a, d) => { if (d === 0n) return 0n; const q = a / d, r = a % d; return r !== 0n && (r < 0n) !== (d < 0n) ? q - 1n : q; };
 const $Std$dInt$dfmod = (a, d) => { if (d === 0n) return a; const r = a % d; return r !== 0n && (r < 0n) !== (d < 0n) ? r + d : r; };
-const $Std$dOption$dmap = (v2, v3) => {
-  switch (v2.tag) {
+const $Std$dOption$dmap$e = (v4, v5) => {
+  switch (v4.tag) {
     case "None": {
       return { tag: "None" };
     }
     case "Some": {
-      const v4 = v2.value;
-      return { tag: "Some", value: (v3)(v4) };
+      const v6 = v4.value;
+      return { tag: "Some", value: (v5)(v6) };
     }
   }
   throw new Error("unreachable");
@@ -958,7 +958,7 @@ const $Main$doptionInt = (v0) => {
   }
   throw new Error("unreachable");
 };
-const $Main$dnegateAll = (v0) => $Std$dList$dmap$e(v0, ((v1) => $Std$dOption$dmap(v1, $Std$dInt$dneg)));
+const $Main$dnegateAll = (v0) => $Std$dList$dmap$e(v0, ((v1) => $Std$dOption$dmap$e(v1, $Std$dInt$dneg)));
 const $Main$dfirstNeg = (v0) => {
   let s0 = v0;
   for (;;) {

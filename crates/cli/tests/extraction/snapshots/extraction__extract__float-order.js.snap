@@ -777,14 +777,14 @@ const $Std$dOrd$d$gcompare = (v1) => {
   return v3;
 };
 const $Std$dOrd$dcompare = $Std$dOrd$d$gcompare;
-const $Std$dOption$dmap = (v2, v3) => {
-  switch (v2.tag) {
+const $Std$dOption$dmap$e = (v4, v5) => {
+  switch (v4.tag) {
     case "None": {
       return { tag: "None" };
     }
     case "Some": {
-      const v4 = v2.value;
-      return { tag: "Some", value: (v3)(v4) };
+      const v6 = v4.value;
+      return { tag: "Some", value: (v5)(v6) };
     }
   }
   throw new Error("unreachable");
@@ -1303,7 +1303,7 @@ const $Main$dorder = $Std$dFloat$dcompare;
 const $Main$dupTo = (v0, v1) => $Std$dList$dfilter$e(v1, ((v2) => $Std$dFloat$dleq(v2, v0)));
 const $Main$dbyStart = (v0) => $Std$dList$dsortOn($Std$dFloat$dinstOrd, v0, $Main$dEvent$dstartTime);
 const $Main$dsorted = (v0) => $Std$dList$dsort($Std$dFloat$dinstOrd, v0);
-const $Main$dfirstAt = (v0, v1) => $Std$dOption$dmap($Std$dMap$dget($Std$dFloat$dinstOrd, $Std$dMap$dindexBy($Std$dFloat$dinstOrd, v0, $Main$dEvent$dstartTime), v1), ((v2) => $Main$dEvent$did(v2)));
+const $Main$dfirstAt = (v0, v1) => $Std$dOption$dmap$e($Std$dMap$dget($Std$dFloat$dinstOrd, $Std$dMap$dindexBy($Std$dFloat$dinstOrd, v0, $Main$dEvent$dstartTime), v1), ((v2) => $Main$dEvent$did(v2)));
 
 function $$atMost(arg0, arg1) {
   try {
