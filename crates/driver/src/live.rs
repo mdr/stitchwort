@@ -791,6 +791,11 @@ impl LiveProject {
         self.library_answered = true;
     }
 
+    /// What the session's check cache has done so far.
+    pub fn check_cache_stats(&self) -> stitchwort_elab::cache::Stats {
+        self.session.elab.check_cache_stats()
+    }
+
     /// The scope set ([`LiveProject::set_scope`]).
     pub fn scope(&self) -> Option<&Scope> {
         self.scope.as_ref()

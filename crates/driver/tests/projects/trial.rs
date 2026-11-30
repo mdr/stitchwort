@@ -222,9 +222,8 @@ fn a_doc_link_outside_what_uses_the_name_is_renamed() {
     });
 }
 
-/// A name the scope can't find is looked for in the whole project, so the
-/// refusal is the one a check of everything gives: here found from the use
-/// in `Other`, outside any scope a library name could have.
+/// A library name is refused as one from the library's index, without
+/// checking the namespaces that use it (SW-5289).
 #[test]
 fn a_rename_of_a_library_name_is_still_refused_as_one() {
     run(|| {
@@ -235,6 +234,78 @@ fn a_rename_of_a_library_name_is_still_refused_as_one() {
             refused.unwrap_err(),
             RenameError::Library("Std.List.length".to_string())
         );
+        assert!(!live.order().contains(&"Other".to_string()));
+    });
+}
+
+/// A name no namespace declares is refused once the namespaces that could
+/// declare it are checked, not after a check of the whole project: a
+/// rename asked again after it was done took a minute on `aoc/` (SW-5289).
+#[test]
+fn a_name_not_declared_is_refused_without_checking_the_rest() {
+    run(|| {
+        let mut live = wider_project();
+        let target = Target::Name("Shop.gone".to_string());
+        let refused = live.rename_plan_scoped(&target, "advance").unwrap();
+        assert_eq!(
+            refused.unwrap_err(),
+            RenameError::NoSuchName("Shop.gone".to_string())
+        );
+        assert!(!live.order().contains(&"Other".to_string()));
+        let target = Target::Name("Nowhere.gone".to_string());
+        let refused = live.rename_plan_scoped(&target, "advance").unwrap();
+        assert_eq!(
+            refused.unwrap_err(),
+            RenameError::NoSuchName("Nowhere.gone".to_string())
+        );
+        assert!(!live.order().contains(&"Other".to_string()));
+    });
+}
+
+/// The command line's rename records navigation for the project's files
+/// only: the library's files load from the entries a session without
+/// navigation (`check`'s) writes, not `+nav` ones, and a use of a library
+/// name still finds its declaration there (SW-5289).
+#[test]
+fn a_rename_reads_the_library_entries_check_writes() {
+    run(|| {
+        // `Option.getOr` is a library file's, not the core's.
+        let program = "def total (o: Option Nat): Nat := o.getOr 0\n";
+        let text = format!("namespace Other\n\n{program}");
+        // A folder of its own: the tests' shared one holds `+nav` entries too.
+        let cache = std::env::temp_dir().join(format!(
+            "stitchwort-rename-library-entries-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&cache);
+        let mut plain = Session::for_stack(STACK);
+        plain.use_check_cache(&cache);
+        plain.load("plain.sw", program).expect("checks");
+        let mut session = Session::navigable_for_stack(STACK);
+        session.elab.navigate_project_only();
+        session.use_check_cache(&cache);
+        let files = BTreeMap::from([("src/other.sw".to_string(), text.clone())]);
+        let mut live = LiveProject::new_loading_on_demand(
+            session,
+            "other",
+            Some("sources: [src]\n".to_string()),
+            files,
+        );
+        let [line, column, ..] = at(&text, "getOr", 0);
+        let target = Target::At {
+            path: "src/other.sw".to_string(),
+            line,
+            column,
+        };
+        let refused = live.rename_plan_scoped(&target, "count").unwrap();
+        assert!(
+            matches!(refused, Err(RenameError::Library(_))),
+            "{refused:?}"
+        );
+        let stats = live.check_cache_stats();
+        let _ = std::fs::remove_dir_all(&cache);
+        assert!(stats.hits > 0, "{stats:?}");
+        assert_eq!(stats.misses, 0, "{stats:?}");
     });
 }
 

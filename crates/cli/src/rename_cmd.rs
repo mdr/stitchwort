@@ -69,7 +69,13 @@ fn run(args: &Args) -> u8 {
     let Some(project) = locate_project(args.project, "rename in", "rename Foo.bar baz") else {
         return REFUSED;
     };
+    // The library's name index and the core from the cache, as `check`
+    // reads them, rather than made again: a third of a second.
+    super::use_index_cache(args.cache, &project.dir);
     let mut session = new_session(true);
+    // Nothing here reads the library's own files' navigation, so they load
+    // from the entries `check` writes.
+    session.elab.navigate_project_only();
     use_cache(&mut session, args.cache, &project.dir);
     session.include_from(std::rc::Rc::new(DiskFiles {
         root: project.dir.clone(),
