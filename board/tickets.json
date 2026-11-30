@@ -1,5 +1,5 @@
 {
-  "next": 5307,
+  "next": 5309,
   "tickets": [
     {
       "id": 47,
@@ -32163,6 +32163,38 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5291 (30 Nov 2026). After SW-5291 merges. Not Year2018. DeepSeek.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5307,
+      "title": "Microtypes round 2 (D3825): ergonomic newtype-style types for isolated IDs (Nat or Text, no arithmetic: keys, equality) and units with arithmetic (no mixing seconds/minutes, feet/inches); research paper revisiting docs/proposals/microtypes.md (D1064-D1070), SW-578, SW-3795",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 30 Nov 2026: 'I'm looking for ergonomic, new type style things that can do either just be isolated IDs or perhaps units, potentially with arithmetic. I think it's a really good, pragmatic, practical programming tool to have good ergonomics for this.' Fable paper lane.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5308,
+      "title": "VS Code keywords coral in Dark 2026 read as error-red; Matt wants a subtler keyword colour; also in his screenshot let looks function-coloured and an ability row's names differ; find a standard scope that themes colour quietly, or propose options",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 30 Nov 2026, after SW-5299: 'I'm always wary of anything that looks a bit reddish ... that's for me the color of errors ... the keyword is ... not that interesting ... it probably needs a sort of subtler color.'",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
