@@ -30804,9 +30804,9 @@
     {
       "id": 5232,
       "title": "Sweep aoc's remaining auto-fixable hints: L-METHOD-SECTION (58), L-OPTION-MAP (29), L-NAMED-ARGUMENTS (12) with --fix per file; account for each one not applied (refused or skipped, with the reason)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5232",
       "labels": [
         "kind:cleanup",
         "impact:low"
