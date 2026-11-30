@@ -450,21 +450,77 @@ fn bool_compare_and_is_empty_are_proved_equal_fixes_applied_when_named() {
 }
 
 #[test]
-fn option_map_is_refused_while_the_trial_cannot_compare_a_case_tree() {
+fn option_map_is_a_convertible_fix_the_trial_decides_by_the_case_trees() {
     run(|| {
-        // The fix is `found.map (n => n + 1)`, convertible with the `match`
-        // by unfolding `Option.map`; the trial can't decide a body that has
-        // a `case` on a variable (`term_diff::convertible`), so it refuses
-        // rather than apply it unchecked.
-        let (applied, refused, moved, text) = fix_values(Selection::Named("option-map"));
-        assert!(applied.is_empty(), "{applied:?}");
-        assert_eq!(
-            refused,
-            ["option-map bump: its new term isn't convertible with the old"]
-        );
-        assert!(moved.is_empty(), "{moved:?}");
-        assert_eq!(text, VALUES);
+        // `found.map (n => n + 1)` is the `match` by unfolding `Option.map`;
+        // the trial walks the `match`'s case tree and `Option.map`'s side by
+        // side (SW-5248).
+        // (Not `fix_values`: its `moved` needs the same declarations, and
+        // `bump`'s equations go with its `match`.)
+        let mut live = project(&[("src/values.sw", VALUES)], CONFIG);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("option-map"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(report.applied.len(), 1, "{report:?}");
+        let text = live.text("src/values.sw").expect("the file");
+        assert!(text.contains("found.map (n => "), "{text}");
     })
+}
+
+const STEPS: &str = "\
+namespace Steps
+
+import Std (Bool, Nat, Option)
+
+def next (n: Nat): Option Nat := match n with
+  | 0 => None
+  | Succ k => Some k
+
+def small (n: Nat): Option Nat :=
+  match next n with
+    | Some k => if k == 3 then Some k else None
+    | None => None
+
+def wrongSmall (n: Nat): Option Nat :=
+  match next n with
+    | Some k => Some (k + 1)
+    | None => None
+";
+
+/// Every option-map hint is fixed, refused or skipped, and a `match` whose
+/// `Some` arm has its own `if` (a case tree under the `Some` arm) is
+/// convertible with `Option.flatMap` (SW-5248).
+#[test]
+fn every_option_map_hint_is_accounted_for() {
+    run(|| {
+        let mut live = project(&[("src/steps.sw", STEPS)], CONFIG);
+        let hints = live
+            .lint_findings()
+            .iter()
+            .filter(|f| f.lint.name == "option-map")
+            .count();
+        assert_eq!(hints, 2);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("option-map"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        let text = report
+            .after
+            .get("src/steps.sw")
+            .map_or(STEPS, |t| t.as_str());
+        assert!(text.contains("(next n).flatMap"), "{text}");
+        assert!(text.contains("(next n).map (k => "), "{text}");
+        let accounted = report.applied.len() + report.skipped.len() + report.refused.len();
+        assert_eq!(accounted, hints, "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert!(report.skipped.is_empty(), "{report:?}");
+    })
+}
+
+#[test]
+fn fix_names_one_lint_not_a_list() {
+    let error = lint_fix::named("option-map,to-set").expect_err("a list");
+    assert!(error.contains("one lint at a time"), "{error}");
 }
 
 const KEYS: &str = "\
