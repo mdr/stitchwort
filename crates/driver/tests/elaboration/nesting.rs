@@ -434,6 +434,63 @@ fn nested_patterns() {
     });
 }
 
+/// A cast under a term nested deeper than the analysis of casts may recurse
+/// stops the run like every cast in a program with holes: the analysis
+/// gives up, and a cast it hasn't shown to rely on no hole stops (D3820)
+/// instead of the walk overflowing the stack. The same cast under a shallow
+/// term is shown to rely on none, and doesn't stop.
+#[test]
+fn casts_under_a_term_too_deep_to_walk_all_stop() {
+    isolated("casts_under_a_term_too_deep_to_walk_all_stop", || {
+        let mut session = Session::new();
+        session
+            .load(
+                "casts.sw",
+                "theorem natIsBool: Nat = Bool := ?\n\n\
+                 theorem natIsNat: Nat = Nat := byComputing\n\n\
+                 def f (n : Nat) : Nat := n\n\n\
+                 export def g (n : Nat) : Nat := n\n",
+            )
+            .expect("checks");
+        let g = &mut session.elab.kernel;
+        let find = |g: &stitchwort_core::Kernel, name: &str| {
+            DefId(
+                g.env
+                    .defs()
+                    .iter()
+                    .position(|d| &**d.name() == name)
+                    .unwrap(),
+            )
+        };
+        let (f, natural) = (find(g, "f"), find(g, "natIsNat"));
+        let id = find(g, "g");
+        // `n => f (f (… (J _ n natIsNat)))`: the proof relies on no hole.
+        let cast = Term::J(
+            Rc::new(Term::Var(0)),
+            Rc::new(Term::Var(0)),
+            Rc::new(Term::Def(natural)),
+            ProofMark::Unknown,
+        );
+        let mut stops = Vec::new();
+        for depth in [3, 100_000] {
+            let body = deep_term(Term::Def(f), cast.clone(), depth);
+            g.env
+                .def_mut_for_tests(id)
+                .set_body_unchecked_for_tests(Some(Rc::new(Term::Lam(
+                    "n".into(),
+                    stitchwort_core::Icit::Explicit,
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                ))));
+            let analysis = stitchwort_core::cast_stops::CastStops::of(&g.ev()).expect("holes");
+            stops.push(analysis.stop(&g.ev(), &cast));
+        }
+        assert_eq!(stops[0], None);
+        let stopped = stops[1].expect("the cast stops");
+        assert!(g.env.defs()[stopped.0].is_open_goal(), "{stopped:?}");
+    });
+}
+
 /// `f (f (… x))`, `depth` deep, as a core term.
 fn deep_term(f: Term, x: Term, depth: usize) -> Term {
     let mut term = x;
