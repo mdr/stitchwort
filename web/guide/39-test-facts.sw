@@ -26,3 +26,11 @@ theorem allSmall ∀ (bookings: List Booking) (capacity: Nat) (h: bookings.all (
     (m: b ∈ bookings):
     b.seats ≤ capacity :=
   (h.read b m).right
+
+-- A function that returns a statement works where a `Bool` test is wanted:
+-- it is decided at each argument, as the inline lambda would be.
+def large (booking: Booking): Prop := booking.seats > 4
+
+def largeOnes (bookings: List Booking): List Booking := bookings.filter large
+
+test "decided as a test" := (largeOnes [{ name = "a", seats = 2 }, { name = "b", seats = 6 }]).length == 1

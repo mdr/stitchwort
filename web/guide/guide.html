@@ -77,7 +77,7 @@
 </section>
 
 <section data-slug="map-and-set" data-title="Map and Set">
-  <p><code>Map k v</code> and <code>Set k</code> are ordered collections: they keep their keys sorted, so <code>toList</code>, <code>keys</code> and printing come out in a fixed order, and two maps with the same entries are equal. Insert, lookup and remove are logarithmic. They live in <code>Std</code> and need an import.</p>
+  <p><code>Map k v</code> and <code>Set k</code> are ordered collections: they keep their keys sorted, so <code>toList</code>, <code>keys</code> and printing come out in a fixed order, and two maps with the same entries are equal. Insert, lookup and remove are logarithmic, and <code>maxBy</code> finds the entry a function rates highest. They live in <code>Std</code> and need an import.</p>
   <pre data-src="14-map-set.sw"></pre>
 </section>
 
@@ -104,6 +104,11 @@
 <section data-slug="abilities" data-title="Abilities and handlers">
   <p>Side effects are described, not hidden. An <b>ability</b> lists operations like <code>say</code>; a function that uses them says so in its type (<code>{Log}</code>), and a <b>handler</b> decides what they mean: print them, collect them, or run them in a test. The code that performs them is plain, straight-line code. <code>IO</code> (printing and reading input) is an ability too.</p>
   <pre data-src="17-abilities.sw"></pre>
+</section>
+
+<section data-slug="emit-state" data-title="Emit, State and Random from the library">
+  <p>The library has the common handlers ready made. <code>Emit</code> reports items as a computation goes (<code>Emit.emit</code>), and <code>Emit.toList</code>, <code>items</code>, <code>fold</code> and <code>forEach</code> decide what happens to them. <code>State</code> is a value that changes as the computation runs (<code>get</code>, <code>put</code>, <code>modify</code>), started by <code>State.run</code>, <code>eval</code> or <code>exec</code>. Random numbers are drawn over <code>State</code>, the seed being the state, so the same seed replays the same draws. Your own <code>ability</code> and handler, above, are what these are made of.</p>
+  <pre data-src="47-emit-state.sw"></pre>
 </section>
 
 <section data-slug="each" data-title="Each: trying every combination">
@@ -167,7 +172,7 @@
 </section>
 
 <section data-slug="test-facts" data-title="Tests and statements">
-  <p>A <code>Bool</code> test and the statement it decides are two views of one fact. A fact about a test, such as <code>booking.fits capacity</code>, can be taken apart with the patterns of its statement (<code>Both</code> for <code>&amp;&amp;</code>, <code>Inl</code> and <code>Inr</code> for <code>||</code>) and built with its constructors. To use the whole fact as its statement, write <code>.read</code>. <code>auto</code> and <code>cases</code> use the facts in scope this way too.</p>
+  <p>A <code>Bool</code> test and the statement it decides are two views of one fact. A fact about a test, such as <code>booking.fits capacity</code>, can be taken apart with the patterns of its statement (<code>Both</code> for <code>&amp;&amp;</code>, <code>Inl</code> and <code>Inr</code> for <code>||</code>) and built with its constructors. To use the whole fact as its statement, write <code>.read</code>. <code>auto</code> and <code>cases</code> use the facts in scope this way too. A function that returns a statement, such as <code>booking.seats &gt; 4</code>, also works where a <code>Bool</code> test is wanted, <code>filter</code> for one: it is decided at each argument.</p>
   <pre data-src="39-test-facts.sw"></pre>
 </section>
 
@@ -199,6 +204,11 @@
 <section data-slug="split-from-a-hole" data-title="Splitting from a ?">
   <p>In the editor, a <code>?</code> is a place to start. With the cursor on it, the light bulb offers "Split on <code>b</code>" for each variable in scope whose type has constructors; picking one replaces the <code>?</code> with a <code>match</code> and one <code>?</code> for each case, each showing its own goal. Splitting another variable from the <code>?</code> of one arm adds a column to that <code>match</code> rather than nesting a new one.</p>
   <pre data-src="37-split-from-a-hole.sw"></pre>
+</section>
+
+<section data-slug="holes" data-title="Holes that warn and run">
+  <p>A <code>?</code> is a hole: it stands for something you haven't written. <code>check</code> reports it as a warning with the goal it stands for, and carries on, so a project with holes still checks, and a test that never reaches one passes. A test that does reach a <code>?</code> standing for data stops there and says where. A <code>?</code> standing for a proof is erased when the program runs. <code>stitchwort audit</code> lists what rests on a hole, and <code>--strict</code> (or <code>check: open-goals: error</code> in <code>stitchwort.yaml</code>) makes every hole an error, as a finished project wants.</p>
+  <pre data-src="48-holes.sw"></pre>
 </section>
 
 <section data-slug="guard-proofs" data-title="Proofs about cases with conditions">

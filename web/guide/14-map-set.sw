@@ -22,3 +22,8 @@ test "membership" := visited.contains (1, 1) ∧ ¬visited.contains (1, 0)
 
 -- Two maps with the same entries are equal, however they were made.
 test "equal maps" := [("a", 1), ("b", 2)].toMap == [("b", 2), ("a", 1)].toMap
+
+-- `maxBy` finds the entry whose function of key and value is largest;
+-- `maxKeyBy` gives just the key. Ties go to the smallest key.
+test "the most common word" := (wordCounts ["b", "a", "b"]).maxBy (word count => count) == Some ("b", 2)
+test "its key" := (wordCounts ["b", "a", "b"]).maxKeyBy (word count => count) == Some "b"
