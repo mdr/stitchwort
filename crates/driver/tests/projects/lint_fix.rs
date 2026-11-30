@@ -590,6 +590,109 @@ fn the_convertible_trial_refuses_a_rewrite_with_another_case_tree() {
     })
 }
 
+const HELPER_REWRITES: &str = "\
+namespace Helpers
+
+import Std (Bool, Nat, Option)
+
+def pick (o: Option Nat) (k: Nat): Option Nat := if k == 0 then None else o
+
+def overCall (o: Option Nat) (k: Nat): Option Nat :=
+  match pick o k with | None => None | Some n => Some (n + 1)
+
+def inHelper (o: Option Nat) (k: Nat): Option Nat :=
+  if k == 3 then None else match pick o k with
+    | Some n => match n with
+      | 3 => None
+      | _ => Some n
+    | None => Some 0
+
+def Score: Type := Nat
+
+type Crate = { score: Score, found: Option Nat }
+
+def Crate.bump (c: Crate): Option Nat :=
+  match c.found with | None => None | Some k => Some (k + 2)
+";
+
+/// A wrong rewrite of a `match` that is lifted to a helper (a `match` on a
+/// call, or one after an `if`) is refused: the trial reads the helper by
+/// its old body and its new one, never by name (SW-5263).
+#[test]
+fn the_convertible_trial_checks_a_rewrite_inside_a_match_helper() {
+    run(|| {
+        let cases: [(&'static str, &'static str, bool); 3] = [
+            // The arms swapped, in a `match` on a call.
+            (
+                "match pick o k with | None => None | Some n => Some (n + 1)",
+                "match pick o k with | None => Some 0 | Some n => None",
+                false,
+            ),
+            // The right rewrite of the same `match`.
+            (
+                "match pick o k with | None => None | Some n => Some (n + 1)",
+                "(pick o k).map (n => n + 1)",
+                true,
+            ),
+            // Another leaf, inside the helper of a `match` after an `if`.
+            ("| 3 => None", "| 3 => Some 9", false),
+        ];
+        for (from, to, ok) in cases {
+            let mut live = project(&[("src/helpers.sw", HELPER_REWRITES)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/helpers.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            if ok {
+                assert_eq!(report.applied.len(), 1, "{to}: {report:?}");
+                assert!(report.refused.is_empty(), "{to}: {report:?}");
+            } else {
+                assert!(report.applied.is_empty(), "{to}: {report:?}");
+                assert_eq!(report.refused.len(), 1, "{to}: {report:?}");
+                assert_eq!(live.text("src/helpers.sw"), Some(HELPER_REWRITES));
+            }
+        }
+    })
+}
+
+/// A user-written declaration named under another (the method
+/// `Crate.bump` under the type `Crate`) isn't generated from it: a wrong
+/// rewrite of it is refused even when its owner is accepted in the same
+/// trial, here because the type's hash moved with `Score`'s (SW-5263).
+#[test]
+fn the_convertible_trial_checks_a_declaration_named_under_an_accepted_one() {
+    run(|| {
+        let mut live = project(&[("src/helpers.sw", HELPER_REWRITES)], CONFIG);
+        let right = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/helpers.sw",
+            "Type := Nat",
+            "Type := ((t: Type) => t) Nat",
+        );
+        let wrong = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/helpers.sw",
+            "Some (k + 2)",
+            "Some (k + 3)",
+        );
+        let find = |live: &LiveProject| {
+            let mut out = right(live);
+            out.extend(wrong(live));
+            out
+        };
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        let text = live.text("src/helpers.sw").expect("there");
+        assert!(text.contains("Some (k + 2)"), "{report:?}");
+        assert_eq!(report.refused.len(), 1, "{report:?}");
+    })
+}
+
 #[test]
 fn fix_names_one_lint_not_a_list() {
     let error = lint_fix::named("option-map,to-set").expect_err("a list");

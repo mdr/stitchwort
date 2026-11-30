@@ -98,6 +98,9 @@ impl DeclHash {
             ran_out: self.ran_out,
             terms: None,
             data_terms: None,
+            theorem: self.kind == DeclKind::Theorem,
+            lifted: false,
+            helpers: Default::default(),
         }
     }
 }
