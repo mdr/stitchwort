@@ -878,6 +878,36 @@ def List.minBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a := match xs
   | [] => None
   | [x, ..ys] => Some (List.foldLeft ys x (best y => List.minByStep f best y))
 
+--| Whether `x`'s key is at least `best`'s: `List.maxAllBy` keeps the elements
+--| for which this holds.
+def List.maxAllByKeep [auto ord: Ord b] (f: a → b) (best x: a): Bool := match Ord.compare (f best) (f x) with
+  | Greater => False
+  | _ => True
+
+--| Every element whose key is the largest, in list order, and `[]` for an
+--| empty list: `[(1, "a"), (3, "b"), (2, "c"), (3, "d")].maxAllBy Pair.fst` is
+--| `[(3, "b"), (3, "d")]`. Where `List.maxBy` quietly picks the first of a
+--| tie, this shows all of them, so a caller can insist on a single winner
+--| (`match xs.maxAllBy f with | [best] => …`). `List.memMaxAllBy` says which
+--| elements it holds, and `List.maxByHead` that `maxBy` is its first.
+def List.maxAllBy [auto ord: Ord b] (xs: List a) (f: a → b): List a := match List.maxBy xs f with
+  | None => []
+  | Some best => List.filter xs (x => List.maxAllByKeep f best x)
+
+--| Whether `x`'s key is at most `best`'s: `List.minAllBy` keeps the elements
+--| for which this holds.
+def List.minAllByKeep [auto ord: Ord b] (f: a → b) (best x: a): Bool := match Ord.compare (f x) (f best) with
+  | Greater => False
+  | _ => True
+
+--| Every element whose key is the smallest, in list order, and `[]` for an
+--| empty list, as `List.maxAllBy` is for the largest:
+--| `[(3, "z"), (1, "a"), (2, "c"), (1, "b")].minAllBy Pair.fst` is
+--| `[(1, "a"), (1, "b")]`.
+def List.minAllBy [auto ord: Ord b] (xs: List a) (f: a → b): List a := match List.minBy xs f with
+  | None => []
+  | Some best => List.filter xs (x => List.minAllByKeep f best x)
+
 --| The largest value of `f` over the elements, or `None` for an empty list:
 --| `[(1, "a"), (3, "b"), (2, "c")].maximumOf Pair.fst` is `Some 3`. Where
 --| `List.maxBy` returns the element whose key is largest, this returns the
@@ -1052,6 +1082,18 @@ test "List.maxBy" :=
   [MkPair 2 "bb", MkPair 1 "a", MkPair 3 "ccc"].maxBy Pair.fst == Some (MkPair 3 "ccc")
     ∧ ([]: List Nat).maxBy (x => x) == None
 test "List.maxBy first wins a tie" := [MkPair 1 "a", MkPair 3 "b", MkPair 3 "c"].maxBy Pair.fst == Some (MkPair 3 "b")
+test "List.maxAllBy" :=
+  [MkPair 1 "a", MkPair 3 "b", MkPair 2 "c", MkPair 3 "d"].maxAllBy Pair.fst == [MkPair 3 "b", MkPair 3 "d"]
+test "List.maxAllBy a single winner" := [MkPair 1 "a", MkPair 3 "b", MkPair 2 "c"].maxAllBy Pair.fst == [MkPair 3 "b"]
+test "List.maxAllBy every element tied" :=
+  [MkPair 2 "a", MkPair 2 "b"].maxAllBy Pair.fst == [MkPair 2 "a", MkPair 2 "b"]
+test "List.maxAllBy empty" := ([]: List Nat).maxAllBy (x => x) == []
+test "List.minAllBy" :=
+  [MkPair 3 "z", MkPair 1 "a", MkPair 2 "c", MkPair 1 "b"].minAllBy Pair.fst == [MkPair 1 "a", MkPair 1 "b"]
+test "List.minAllBy a single winner" := [MkPair 3 "z", MkPair 1 "a", MkPair 2 "c"].minAllBy Pair.fst == [MkPair 1 "a"]
+test "List.minAllBy every element tied" :=
+  [MkPair 2 "a", MkPair 2 "b"].minAllBy Pair.fst == [MkPair 2 "a", MkPair 2 "b"]
+test "List.minAllBy empty" := ([]: List Nat).minAllBy (x => x) == []
 test "List.minBy first wins a tie" :=
   [MkPair 3 "z", MkPair 1 "a", MkPair 1 "b"].minBy Pair.fst == Some (MkPair 1 "a")
     ∧ ([]: List Nat).minBy (x => x) == None
