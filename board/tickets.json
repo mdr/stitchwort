@@ -32939,7 +32939,7 @@
     {
       "id": 5349,
       "title": "Rename types, constructors, fields, abilities and namespaces (refactoring R7)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5349",
       "labels": [
@@ -32947,7 +32947,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 30 Nov 2026: 'I was expecting that we could rename any name, whether it was a type or a definition that returns prop or whatever.' SW-5345 made defs/theorems/locals renamable to either case, but types, constructors, fields, abilities and namespaces still can't be renamed at all (docs/proposals/refactoring.md R7: 'Rename fields, constructors, types and namespaces, with file moves; data hashes through a name map'). Build R7: rename of types, constructors, fields, ability operations and namespaces (with file moves), CLI and editor, with --anyway as SW-5345. Read the R7 design first; check whether data hashes depend on names (the 'name map' note) and what that implies; stop and report if the design needs a decision.\n",
+      "body": "Matt, 30 Nov 2026: 'I was expecting that we could rename any name, whether it was a type or a definition that returns prop or whatever.' SW-5345 made defs/theorems/locals renamable to either case, but types, constructors, fields, abilities and namespaces still can't be renamed at all (docs/proposals/refactoring.md R7: 'Rename fields, constructors, types and namespaces, with file moves; data hashes through a name map'). Build R7: rename of types, constructors, fields, ability operations and namespaces (with file moves), CLI and editor, with --anyway as SW-5345. Read the R7 design first; check whether data hashes depend on names (the 'name map' note) and what that implies; stop and report if the design needs a decision.\n\nProgress (Opus lane, 30 Nov 22:20-23:07): built in two commits, b7d2a9e20 (types, records, interfaces, abilities, constructors, fields, methods, operations; hashes compared through a name map, hash::Renaming) and 334047ce4 (namespaces with file moves; tests; docs). Derived Show output changes are allowed with a note (Q4, for Matt). Write-up: As built (R7) in docs/proposals/refactoring.md. Tests run: driver trial 2, CLI rename:: 23, LSP rename:: 15, LSP features nav 6, driver navigation:: 23, hash_stability prelude+examples (filtered) - all pass.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
