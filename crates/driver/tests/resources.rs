@@ -90,11 +90,26 @@ fn a_test_that_recurses_too_deeply_has_no_result() {
 #[test]
 fn a_proof_that_recurses_too_deeply_is_rejected_for_that_reason() {
     let mut session = with_few_frames();
-    let source = format!(
-        "{REPLICATE}\ntheorem deep : List.length (replicate 100000 1) = 100000 := byComputing\n"
-    );
+    // `flip` must see the inner call's answer before it can answer, so the
+    // recursion keeps a frame per level on both the strict and the glued
+    // route. (A non-tail recursion that builds a constructor, like
+    // `replicate`, is accepted by the glued route, which compares one
+    // constructor at a time: SW-4896.)
+    let source = "
+import Std (Eq, Nat)
+
+def flip : Bool -> Bool
+  | True => False
+  | False => True
+
+def isEven : Nat -> Bool
+  | Zero => True
+  | Succ n => flip (isEven n)
+
+theorem deep : isEven 100000 = True := byComputing
+";
     // Not `E-REFL`: the kernel didn't find the sides different.
-    let diagnostics = session.load("deep.sw", &source).unwrap_err();
+    let diagnostics = session.load("deep.sw", source).unwrap_err();
     assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
     assert_eq!(diagnostics[0].code, "E-RESOURCE");
     // It points at the declaration.

@@ -30166,7 +30166,7 @@
     {
       "id": 5197,
       "title": "Full pack: resources::a_proof_that_recurses_too_deeply_is_rejected_for_that_reason now gets Ok (byComputing on List.length (replicate 100000 1) succeeds with few frames, likely since SW-5127 made unfold walks iterative); and differential::the_evaluators_agree… has 147 too-big comparisons, over the expected 145",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5197",
       "labels": [
@@ -30174,7 +30174,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.\n\n\nLane notes: resources failure is SW-4896 (glued fallback accepts replicate deep), not SW-5127; test now uses isEven. Differential: 8 new deliberate skips (by-computing-deep-count 1, rewrite-deep-folded-goal 5, rewrite-deep-nested-calls 2); limit 152.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
