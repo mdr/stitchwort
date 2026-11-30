@@ -119,7 +119,7 @@ def Event.shiftGuard: Event → Option GuardId := match some | BeginsShift guard
 def Nap.length (nap: Nap): Nat := nap.minutes.length
 
 --| The minutes of the midnight hour the guard was asleep.
-def Nap.minutes (nap: Nap): List Minute := (nap.asleep.value ..< nap.awake.value).map Minute
+def Nap.minutes (nap: Nap): List Minute := nap.asleep ..< nap.awake
 
 --| Strategy 1: the guard asleep for the most minutes in all, times the minute
 --| they were most often asleep. Fails if nobody slept, or on a tie for
