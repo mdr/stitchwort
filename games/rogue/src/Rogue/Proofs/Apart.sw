@@ -75,7 +75,7 @@ theorem apartMove ∀ (moved: List Monster) (monster: Monster) (destination: Pos
 theorem actAllApart ∀ (dice: Dice) (level: Level) (player: Position) (index: Nat)
     (outcome: Outcome) (waiting: List Monster)
     (apart: Apart (outcome.moved ++ waiting)):
-    Apart (actAll dice level player index outcome waiting).moved :=
+    Apart (actOutcome dice level player index outcome waiting).moved :=
   match waiting with
     | [] => rewrite <- List.appendNil outcome.moved then apart
     | [monster, ..waiting] =>
@@ -108,8 +108,7 @@ theorem monstersTurnApart ∀ (dice: Dice) (state: State)
     (apart: Apart state.monsters):
     Apart (monstersTurn dice state).monsters :=
   match phase: state.phase with
-    | Playing =>
-      actAllApart dice state.level state.player 0 { moved = [], damage = 0, events = [] } state.monsters apart
+    | Playing => actAllApart dice state.level state.player 0 { moved = [], damage = 0 } state.monsters apart
     | Won | Died | GaveUp => apart
 
 theorem positionsWound ∀ (target: Position) (damage: Nat) (monsters: List Monster):

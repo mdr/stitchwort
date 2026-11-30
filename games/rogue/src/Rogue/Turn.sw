@@ -3,7 +3,7 @@
 --| already made, which is what the proofs are about.
 
 namespace Rogue
-import Std (List, Text)
+import Std (Emit, List, Text)
 
 --| One turn. It draws one random number and makes all the turn's rolls from it.
 def step (state: State) (command: Command): {Random} State :=
@@ -79,37 +79,44 @@ def descend (dice: Dice) (state: State): State :=
 --| After the player, the monsters' turn, unless the game is over.
 def monstersTurn (dice: Dice) (state: State): State := match state.phase with
   | Playing =>
-    let outcome := actAll dice state.level state.player 0 { moved = [], damage = 0, events = [] } state.monsters
+    let acted := Emit.toList (() => actAll dice state.level state.player 0 { moved = [], damage = 0 } state.monsters)
+    let outcome := acted.snd
     let hitPoints := state.hitPoints - outcome.damage
-    let events := Text.join ([state.message, ..outcome.events] |> .filter (≠ "")) ' '
+    let events := Text.join ([state.message, ..acted.fst] |> .filter (≠ "")) ' '
     let message := if hitPoints == 0 then "${events} You die..." else events
     let phase := if hitPoints == 0 then Died else Playing
     { state | monsters = outcome.moved, hitPoints, turn = state.turn + 1, message, phase }
   | _ => { state | turn = state.turn + 1 }
 
---| The monsters' turn so far: those that have acted, the damage they have
---| done, and what happened.
-type Outcome = { moved: List Monster, damage: Nat, events: List Text }
+--| The monsters' turn so far: those that have acted, and the damage they
+--| have done. What happened is emitted, not kept here.
+type Outcome = { moved: List Monster, damage: Nat }
 
---| One more monster has acted: where it ended up, the damage it did, and
---| what happened.
-def Outcome.add (outcome: Outcome) (monster: Monster) (damage: Nat) (events: List Text): Outcome :=
-  { moved = outcome.moved ++ [monster], damage = outcome.damage + damage, events = outcome.events ++ events }
+--| One more monster has acted: where it ended up, and the damage it did.
+def Outcome.add (outcome: Outcome) (monster: Monster) (damage: Nat): Outcome :=
+  { moved = outcome.moved ++ [monster], damage = outcome.damage + damage }
 
 --| Each monster in turn attacks the player if it's next to them, and
 --| otherwise moves. `index` numbers the monsters, to give each its own rolls.
-def actAll (dice: Dice) (level: Level) (player: Position) (index: Nat) (outcome: Outcome): List Monster → Outcome
+--| Each attack is emitted as a line of text.
+def actAll (dice: Dice) (level: Level) (player: Position) (index: Nat) (outcome: Outcome):
+    List Monster → {Emit Text} Outcome
   | [] => outcome
   | [monster, ..waiting] =>
     if monster.position.isNextTo player then
       let damage := 1 + dice.upTo (3 * index + 1) (monster.kind.strength - 1)
-      let event := "The ${monster.kind.name} hits you for ${damage}."
-      actAll dice level player (index + 1) (outcome.add monster damage [event]) waiting
+      Emit.emit "The ${monster.kind.name} hits you for ${damage}."
+      actAll dice level player (index + 1) (outcome.add monster damage) waiting
     else
       let destination :=
         pickFree level (monsterChoices dice index player monster) player (outcome.moved ++ waiting)
           |> .getOrElse monster.position
-      actAll dice level player (index + 1) (outcome.add { monster | position = destination } 0 []) waiting
+      actAll dice level player (index + 1) (outcome.add { monster | position = destination } 0) waiting
+
+--| What `actAll` leaves of the turn, without the lines it emitted.
+def actOutcome (dice: Dice) (level: Level) (player: Position) (index: Nat) (outcome: Outcome) (waiting: List Monster):
+    Outcome :=
+  (Emit.toList (() => actAll dice level player index outcome waiting)).snd
 
 --| Where a monster would like to go, best first. One that can see the player
 --| gives chase, now and then stumbling; one that can't wanders, or stays put.

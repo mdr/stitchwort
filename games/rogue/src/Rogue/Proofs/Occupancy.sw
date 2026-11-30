@@ -86,7 +86,7 @@ theorem actAllClear ∀ (dice: Dice) (level: Level) (player: Position) (index: N
     (outcome: Outcome) (waiting: List Monster)
     (moved: Clear player outcome.moved)
     (h: Clear player waiting):
-    Clear player (actAll dice level player index outcome waiting).moved :=
+    Clear player (actOutcome dice level player index outcome waiting).moved :=
   match waiting, h with
     | [], rest => moved
     | [monster, ..waiting], clear =>
@@ -121,12 +121,7 @@ theorem monstersTurnClear ∀ (dice: Dice) (state: State)
     let after := monstersTurn dice state
     Clear after.player after.monsters :=
   match phase: state.phase with
-    | Playing =>
-      actAllClear dice state.level state.player 0
-        { moved = [], damage = 0, events = [] }
-        state.monsters
-        byComputing
-        clear
+    | Playing => actAllClear dice state.level state.player 0 { moved = [], damage = 0 } state.monsters byComputing clear
     | Won | Died | GaveUp => clear
 
 theorem playerMovesClear ∀ (dice: Dice) (state: State) (direction: Direction)

@@ -67,7 +67,7 @@ theorem actAllOnFloor ∀ (dice: Dice) (level: Level) (player: Position) (index:
     (outcome: Outcome) (waiting: List Monster)
     (moved: OnFloor level outcome.moved)
     (h: OnFloor level waiting):
-    OnFloor level (actAll dice level player index outcome waiting).moved :=
+    OnFloor level (actOutcome dice level player index outcome waiting).moved :=
   match waiting, h with
     | [], rest => moved
     | [monster, ..waiting], Both inside rest =>
@@ -104,12 +104,7 @@ theorem monstersTurnOnFloor ∀ (dice: Dice) (state: State)
     let after := monstersTurn dice state
     OnFloor after.level after.monsters :=
   match phase: state.phase with
-    | Playing =>
-      actAllOnFloor dice state.level state.player 0
-        { moved = [], damage = 0, events = [] }
-        state.monsters
-        Trivial
-        onFloor
+    | Playing => actAllOnFloor dice state.level state.player 0 { moved = [], damage = 0 } state.monsters Trivial onFloor
     | Won | Died | GaveUp => onFloor
 
 theorem playerMovesOnFloor ∀ (dice: Dice) (state: State) (direction: Direction)

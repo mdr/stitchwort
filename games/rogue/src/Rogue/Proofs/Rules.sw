@@ -41,27 +41,26 @@ theorem blowAtMost ∀ (dice: Dice) (index: Nat) (kind: Kind): 1 + dice.upTo ind
 
 theorem actAllDamage ∀ (dice: Dice) (level: Level) (player: Position) (index: Nat)
     (outcome: Outcome) (waiting: List Monster):
-    (actAll dice level player index outcome waiting).damage ≤ outcome.damage + threat player waiting :=
+    (actOutcome dice level player index outcome waiting).damage ≤ outcome.damage + threat player waiting :=
   match waiting with
     | [] => arithmetic
     | [monster, ..waiting] =>
       match next: monster.position.isNextTo player with
         | True =>
-          let rest := actAllDamage dice level player (index + 1) (outcome.add monster _ _) waiting
+          let rest := actAllDamage dice level player (index + 1) (outcome.add monster _) waiting
           arithmetic [rest, blowAtMost dice (3 * index + 1) monster.kind]
         | False =>
           let destination :=
             pickFree level (monsterChoices dice index player monster) player (outcome.moved ++ waiting)
               |> .getOrElse monster.position
           let rest :=
-            actAllDamage dice level player (index + 1) (outcome.add { monster | position = destination } 0 []) waiting
+            actAllDamage dice level player (index + 1) (outcome.add { monster | position = destination } 0) waiting
           arithmetic [rest]
 
 theorem monstersTurnHurt ∀ (dice: Dice) (state: State):
     state.hitPoints ≤ (monstersTurn dice state).hitPoints + threat state.player state.monsters :=
   match phase: state.phase with
-    | Playing =>
-      arithmetic [actAllDamage dice state.level state.player 0 { moved = [], damage = 0, events = [] } state.monsters]
+    | Playing => arithmetic [actAllDamage dice state.level state.player 0 { moved = [], damage = 0 } state.monsters]
     | Won | Died | GaveUp => arithmetic
 
 theorem threatNone ∀ (player: Position) (monsters: List Monster)
