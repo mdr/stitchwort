@@ -1,5 +1,5 @@
 {
-  "next": 5340,
+  "next": 5341,
   "tickets": [
     {
       "id": 47,
@@ -32741,6 +32741,22 @@
       ],
       "epic": "syntax-language",
       "body": "D3832 (Matt, 30 Nov 2026: yes), spelled `type Seconds = new Nat with arithmetic` (and `with literals, arithmetic`), matching D3829's with literals; replaces the note's `quantity` word. Microtypes stage 3, docs/proposals/microtypes-2.md §4 (b) table: a + b, a - b → T (base's -, Nat stops at zero); k * a, a * k, a / k → T (scaling by a plain base number); a / b → base; a % b → T; -a → T for Int/Float; a * b error with the 'Seconds times Seconds isn't Seconds' message; a + 1, a + m (other type) errors as today; generated Add instance with its laws so xs.sum, sumBy, Add.zero work; over Nat, Int, Float. Each operator elaborates to the base's operation on .value, wrapped, so terms are ordinary and byComputing sees through them; stage 2's arithmetic covers them (check a + b < a + c-style goals). SW-3795 closes here. tools/fmt refuses type declarations already (D3831); the Rust formatter prints the new clause. Guide, syntax.md, tour page.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5340,
+      "title": "VS Code extension restarts its language server by itself when the server binary is rebuilt (no window reload; retire keystroke-driven vscode:reload)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt via the AoC 2018 session, 30 Nov 2026: the extension should notice when the server binary is rebuilt (target/release/stitchwort) and restart its language server itself, so no window reload is needed. task vscode:reload drives the window with keystroke automation: it interferes when Matt is typing, has twice closed the aoc window instead of reloading it, and once left the old server running.\n\nShape (orchestrator's call): watch the resolved server binary (whatever path the extension launches; follow a symlink) with fs.watch plus an mtime/size/inode check, debounce until the file stops changing (a build writes it in steps; a few hundred ms of quiet and a successful stat), then do what stitchwort.restartServer does, cancelling pending requests cleanly. Status-bar note 'Stitchwort: server restarted (new build)' for a few seconds. A setting to turn it off (default on). If the binary disappears mid-build, wait rather than restart onto nothing. If the .vsix itself changed (extension version), show a notification offering Reload Window instead of automation. Tests in editors/vscode/test (node --test) for the debounce and decision logic. Then: decide whether task vscode:install still needs RELOAD/vscode:reload; prefer dropping the keystroke automation from vscode:install's default and say so in editors/vscode/README.md.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
