@@ -10,6 +10,14 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   `"` strings with `${…}` interpolation and escapes, and `'` chars with escapes)
   and the playground highlighter in `web/index.html`. If the lexer changes,
   update `syntaxes/stitchwort.tmLanguage.json`.
+  Keywords use the scope `keyword.other` (not `keyword.control`, which
+  default themes paint pink, the colour Dark+ also gives some names).
+- **Colours come from your theme.** The extension only picks standard token
+  types and scopes, never colours: keywords are the theme's keyword colour;
+  functions and theorems get its function colour, whether defined in your
+  project or in std; types, abilities and namespaces (the `List` of
+  `List.length`) its type colour; constructors, fields and locals their own.
+  `docs/proposals/vscode-colours.md` has the table for each default theme.
 - `?` goal holes are highlighted; the language server shows each hole's goal on hover, in the diagnostic, and in the Goals panel.
 - **From the server**, through the standard protocol: diagnostics as you type,
   go to definition, find references, hover, the outline, completion (locals,

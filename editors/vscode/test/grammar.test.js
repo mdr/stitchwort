@@ -57,8 +57,8 @@ test('after a keyword the grammar cannot see the word, so it does not glue', () 
 function keywordPatterns(node, out = []) {
   if (node && typeof node === 'object') {
     const captured = Object.values(node.captures || {})
-      .some((c) => c && c.name === 'keyword.control.stitchwort');
-    if ((node.name === 'keyword.control.stitchwort' || captured) && node.match) {
+      .some((c) => c && c.name === 'keyword.other.stitchwort');
+    if ((node.name === 'keyword.other.stitchwort' || captured) && node.match) {
       out.push(new RegExp(node.match, 'g'));
     }
     for (const v of Object.values(node)) keywordPatterns(v, out);
