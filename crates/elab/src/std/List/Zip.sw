@@ -540,7 +540,6 @@ theorem List.getOfCountPositive ∀ (xs: List a) (p: a → Bool)
     (positive: 0 < xs.count p):
     ∃ (k: Nat) (y: a) => xs.get k = Some y ∧ p y = True :=
   match xs with
-    | [] => Void.impossible (rewrite List.countNil p at positive then arithmetic)
     | [z, ..zs] =>
       match pz: p z with
         | True => (Zero, z, byComputing, pz)
