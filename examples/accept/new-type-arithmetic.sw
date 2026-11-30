@@ -46,6 +46,7 @@ test "divide and remainder" := ratio == 3 && rest == Seconds 10
 test "mixed chain" := mixed == Seconds 230
 test "negate" := down == Metres (-5) && climb == Metres (-5)
 test "floats" := further.value == 6.5 && back.value == -2.5 && legs == 2.6
+test "a range" := (b ..< b + Seconds 3) == [Seconds 30, Seconds 31, Seconds 32]
 test "typed later" := gap == Seconds 60 && worn == Seconds 155
 test "compare" := b < a && a + b > a && a / b < 4
 test "sum" := laps.sum == Seconds 135 && laps.sumBy (x => x * 2) == Seconds 270

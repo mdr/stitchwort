@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCH-SOME] Warning: this definition's arms only match: write `:= match some |`
+    ╭─[ accept/lint-match-some-definition.sw:10:1 ]
+    │
+ 10 │ ╭─▶ def Event.shiftGuard: (event: Event) → Option Nat
+    ┆ ┆   
+ 12 │ ├─▶   | _ => None
+    │ │                   
+    │ ╰─────────────────── write `:= match some | p => e`, without the `Some`s and the last `_ => None`
+    │     
+    │     Note: `def f: A → Option B := match some | p => e` is `def f: A → Option B | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+────╯
+try: write `match some |`
+[L-MATCH-SOME] Warning: this definition's arms only match: write `:= match some |`
+    ╭─[ accept/lint-match-some-definition.sw:14:1 ]
+    │
+ 14 │ ╭─▶ def Event.sleepOrWake: Event → Option Nat
+    ┆ ┆   
+ 17 │ ├─▶   | _ => None
+    │ │                   
+    │ ╰─────────────────── write `:= match some | p => e`, without the `Some`s and the last `_ => None`
+    │     
+    │     Note: `def f: A → Option B := match some | p => e` is `def f: A → Option B | p => Some e | _ => None`, the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `match some |`" does it
+────╯
+try: write `match some |`

@@ -644,7 +644,11 @@ fn a_chain_of_sums_past_the_pending_read_cap_is_refused() {
                  theorem long (x: Nat): chain 210000 x + 0 = chain 210000 x := byComputing\n",
             )
             .err()
-            .map(|ds| ds[0].code);
+            .and_then(|ds| {
+                (ds.iter()
+                    .find(|d| d.severity == stitchwort_syntax::Severity::Error))
+                .map(|d| d.code)
+            });
         assert_eq!(first, Some("E-RESOURCE"));
     });
 }

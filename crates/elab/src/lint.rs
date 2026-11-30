@@ -180,7 +180,9 @@ pub const LINTS: &[Lint] = &[
         looks: "definitions' and theorems' bodies, and tests",
         fix: Some("Write `match some |`"),
         doc: "a lambda that only matches on its parameters, whose results are `Some e` and \
-              whose last alternative is `_ => None`, is `match some | p => e`",
+              whose last alternative is `_ => None`, is `match some | p => e`; so are a \
+              definition's own arms of that shape and a body that is only such a `match` on a \
+              parameter",
     },
     Lint {
         name: "match-lambda",
@@ -600,6 +602,84 @@ fn clause_lambda_kind(e: &Elaborator, expr: &Expr) -> Option<&'static str> {
     Some(MATCH_LAMBDA)
 }
 
+/// Which of `match-some` and `matches` the alternatives `(patterns, guard,
+/// body)` of a definition are, if either: each but the last is `p => Some e`
+/// (or any result, for `matches`), the last is `_ => None` (`_ => False`),
+/// none has a guard, and each matches on one value. A clause lambda written
+/// as a definition's body has the same alternatives, but the `Some`s and the
+/// last one have no text there (empty spans): those are left alone.
+fn definition_alts_kind(
+    e: &Elaborator,
+    alts: &[(&Pattern, bool, Option<&Expr>)],
+) -> Option<&'static str> {
+    let ((last_pattern, _, last_body), init) = alts.split_last()?;
+    if init.is_empty() || !matches!(last_pattern, Pattern::Wildcard(_)) {
+        return None;
+    }
+    if alts
+        .iter()
+        .any(|(_, guarded, body)| *guarded || body.is_none())
+    {
+        return None;
+    }
+    let last_body = (*last_body)?;
+    let is_ctor =
+        |expr: &Expr, b: Builtin| matches!(expr, Expr::Var(n) if e.names_builtin_ctor(&n.text, b));
+    let written = |expr: &Expr| expr.span().start != expr.span().end;
+    if !written(last_body) {
+        return None;
+    }
+    let some = |body: Option<&Expr>| matches!(body, Some(Expr::App(f, _)) if is_ctor(f, Builtin::Some) && written(f));
+    if is_ctor(last_body, Builtin::None) && init.iter().all(|(_, _, body)| some(*body)) {
+        return Some(MATCH_SOME);
+    }
+    if is_ctor(last_body, Builtin::False) {
+        return Some(MATCHES);
+    }
+    None
+}
+
+fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> Diagnostic {
+    let (message, label, note) = match (code, whole) {
+        (MATCH_SOME, true) => (
+            "this definition's arms only match: write `:= match some |`",
+            "write `:= match some | p => e`, without the `Some`s and the last `_ => None`",
+            "`def f: A → Option B := match some | p => e` is `def f: A → Option B | p => Some e \
+             | _ => None`, the same term (docs/syntax.md, \"Clause lambdas\"); the quick fix \
+             \"Write `match some |`\" does it",
+        ),
+        (MATCH_SOME, false) => (
+            "this definition's body only matches on its parameter: write `x |> match some |`",
+            "write `x |> match some | p => e`, without the `Some`s and the last `_ => None`",
+            "`x |> match some | p => e` is `match x with | p => Some e | _ => None`, \
+             an equal term (docs/syntax.md, \"Clause lambdas\"); the quick fix \"Write \
+             `match some |`\" does it, and `stitchwort lint --fix` applies it when its trial \
+             finds the hash kept",
+        ),
+        (_, true) => (
+            "this definition's arms only match: write `:= matches |`",
+            "write `:= matches | p`, without the last `_ => False`",
+            "`def f: A → Bool := matches | p => c` is `def f: A → Bool | p => c | _ => False`, \
+             and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, \
+             \"Clause lambdas\"); the quick fix \"Write `matches |`\" does it",
+        ),
+        (_, false) => (
+            "this definition's body only matches on its parameter: write `x |> matches |`",
+            "write `x |> matches | p`, without the last `_ => False`",
+            "`x |> matches | p => c` is `match x with | p => c | _ => False`, and an \
+             alternative with no `=> c` gives `True`: an equal term (docs/syntax.md, \"Clause \
+             lambdas\"); the quick fix \"Write `matches |`\" does it, and `stitchwort lint \
+             --fix` applies it when its trial finds the hash kept",
+        ),
+    };
+    let lint = by_code(code).expect("a lint");
+    let d = match lint.level {
+        Level::Hint => Diagnostic::hint(code, message),
+        _ => Diagnostic::warning(code, message),
+    };
+    d.with_label(span, label).with_note(note)
+}
+
 /// What the checker found out while elaborating a declaration that a lint
 /// reads back (recorded in `goals::Goals`, emptied by [`Elaborator::lints`]).
 #[derive(Clone, Default)]
@@ -629,8 +709,141 @@ impl Elaborator {
         )
     }
 
+    /// The clause-lambda lints of a definition that is not one itself: its
+    /// own arms `| p => Some e … | _ => None` (a definition over one
+    /// argument, which `:= match some | p => e` writes), or a body that is
+    /// only `match x with` of that shape, `x` a parameter or a field of
+    /// one (`x |> match some | p => e`). Not a theorem, a recursive
+    /// definition, or arms with a guard.
+    pub(crate) fn definition_clause_lints(
+        &self,
+        signature: &stitchwort_syntax::ast::Decl,
+        equations: &[stitchwort_syntax::ast::Decl],
+    ) -> Vec<Diagnostic> {
+        use stitchwort_syntax::ast::Decl;
+        let Decl::Signature {
+            name,
+            theorem: false,
+            instance: false,
+            decreasing: None,
+            span: signature_span,
+            ..
+        } = signature
+        else {
+            return Vec::new();
+        };
+        let Some(Decl::Equation {
+            span: last_span, ..
+        }) = equations.last()
+        else {
+            return Vec::new();
+        };
+        let last_segment = name.text.rsplit('.').next().unwrap_or("");
+        let rhss: Vec<&Expr> = equations
+            .iter()
+            .filter_map(|eq| match eq {
+                Decl::Equation { rhs, .. } => rhs.as_ref(),
+                _ => None,
+            })
+            .collect();
+        let recursive = rhss.iter().any(|rhs| {
+            free_names_of(rhs).iter().any(|r| match r {
+                Ref::Name(n) => n.text.rsplit('.').next() == Some(last_segment),
+                Ref::Dot(_, field, _) => field.rsplit('.').next() == Some(last_segment),
+            })
+        });
+        if recursive {
+            return Vec::new();
+        }
+        let mut arms = Vec::new();
+        let mut header_len = None;
+        for eq in equations {
+            let Decl::Equation {
+                patterns,
+                guard,
+                rhs,
+                arm: Some(h),
+                ..
+            } = eq
+            else {
+                arms.clear();
+                break;
+            };
+            if header_len.is_some_and(|prior| prior != *h) || patterns.len() != h + 1 {
+                arms.clear();
+                break;
+            }
+            header_len = Some(*h);
+            arms.push((&patterns[*h], guard.is_some(), rhs.as_ref()));
+        }
+        if equations.len() == arms.len()
+            && let Some(code) = definition_alts_kind(self, &arms)
+        {
+            let span = signature_span.to(*last_span);
+            return vec![definition_clause_diagnostic(code, span, true)];
+        }
+        // The body, by one equation of the header's variables alone.
+        let [
+            Decl::Equation {
+                patterns,
+                guard: None,
+                rhs:
+                    Some(Expr::Match {
+                        scrutinees,
+                        alts,
+                        kind: MatchKind::Match,
+                        span,
+                    }),
+                arm: None,
+                ..
+            },
+        ] = equations
+        else {
+            return Vec::new();
+        };
+        let [scrutinee] = &scrutinees[..] else {
+            return Vec::new();
+        };
+        let mut root = &scrutinee.expr;
+        while let Expr::Field(inner, ..) = root {
+            root = inner;
+        }
+        let Expr::Var(root) = root else {
+            return Vec::new();
+        };
+        let head = root.text.split('.').next().unwrap_or("");
+        let is_parameter = patterns
+            .iter()
+            .any(|p| matches!(p, Pattern::Var(v) if v.text == head && head != "_"));
+        if scrutinee.name.is_some() || !is_parameter {
+            return Vec::new();
+        }
+        let mut written = Vec::new();
+        for alt in alts {
+            let [pattern] = &alt.patterns[..] else {
+                return Vec::new();
+            };
+            written.push((pattern, alt.guard.is_some(), alt.body.as_ref()));
+        }
+        match definition_alts_kind(self, &written) {
+            Some(code) => vec![definition_clause_diagnostic(code, *span, false)],
+            None => Vec::new(),
+        }
+    }
+
     fn recording_facts(&self) -> bool {
-        !self.unit.loading_prelude && self.library_stack_is_empty()
+        self.lints_reach_here()
+    }
+
+    /// Whether the code being elaborated is a program's, or a library
+    /// file's under `stitchwort lint --std`.
+    fn lints_reach_here(&self) -> bool {
+        if self.library_stack_is_empty() {
+            !self.unit.loading_prelude
+        } else {
+            // A library file loads as the prelude does (`Unit::nested`).
+            self.options.library_lints
+        }
     }
 
     /// The field written at `field` found the definition `id`.
@@ -1077,13 +1290,14 @@ impl Elaborator {
     /// Whether lints are reported: programs only. The core's warnings reach
     /// every program, and the library's are pinned (`warning_pins.tsv`) at
     /// the style warnings it had, so the new lints wait for the library's
-    /// sweep (docs/proposals/lint.md §7, L5). `STITCHWORT_LINTS=0` turns
+    /// sweep (docs/proposals/lint.md §7, L5); `stitchwort lint --std` asks
+    /// for them (`Options::library_lints`). `STITCHWORT_LINTS=0` turns
     /// them off, to measure what they cost.
     pub(crate) fn lints_on(&self) -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let on =
             *ON.get_or_init(|| stitchwort_core::env_flag::env_flag_or("STITCHWORT_LINTS", true));
-        !self.unit.loading_prelude && self.library_stack_is_empty() && on
+        self.lints_reach_here() && on
     }
 
     /// The lints a declaration that checked has of its own, found in the

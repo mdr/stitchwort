@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-MATCHES] Warning: this definition's arms only match: write `:= matches |`
+    ╭─[ accept/lint-matches-definition.sw:9:1 ]
+    │
+  9 │ ╭─▶ def Event.isSleep: (event: Event) → Bool
+    ┆ ┆   
+ 12 │ ├─▶   | _ => False
+    │ │                    
+    │ ╰──────────────────── write `:= matches | p`, without the last `_ => False`
+    │     
+    │     Note: `def f: A → Bool := matches | p => c` is `def f: A → Bool | p => c | _ => False`, and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it
+────╯
+try: write `matches |`
+[L-MATCHES] Warning: this definition's arms only match: write `:= matches |`
+    ╭─[ accept/lint-matches-definition.sw:14:1 ]
+    │
+ 14 │ ╭─▶ def Event.isLate: Event → Bool
+    ┆ ┆   
+ 16 │ ├─▶   | _ => False
+    │ │                    
+    │ ╰──────────────────── write `:= matches | p`, without the last `_ => False`
+    │     
+    │     Note: `def f: A → Bool := matches | p => c` is `def f: A → Bool | p => c | _ => False`, and an alternative with no `=> c` gives `True`: the same term (docs/syntax.md, "Clause lambdas"); the quick fix "Write `matches |`" does it
+────╯
+try: write `matches |`

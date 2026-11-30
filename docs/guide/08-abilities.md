@@ -339,10 +339,11 @@ def lexToken(): {Parse Char} Parse.Located Token :=
         Close
     ])
 
-def operandOf (token: Parse.Located Token): Option Expr := match token with
-  | { value = Num value, .. } => Some (Lit value)
-  | { value = Name name, .. } => Some (Var name)
-  | _ => None
+def operandOf (token: Parse.Located Token): Option Expr :=
+  token
+    |> match some
+      | { value = Num value, .. } => Lit value
+      | { value = Name name, .. } => Var name
 
 def symbolIs (wanted: Token) (token: Parse.Located Token): Option () := if token.value == wanted then Some () else None
 

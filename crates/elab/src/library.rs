@@ -1617,10 +1617,14 @@ impl Elaborator {
         });
         // Programs don't see the library's warnings, but a test of the
         // library itself must (`library_warnings`).
+        let lints_too = self.options.library_lints;
         self.library_warnings.extend(
             diagnostics
                 .iter()
-                .filter(|d| d.severity == Severity::Warning)
+                .filter(|d| {
+                    d.severity == Severity::Warning
+                        || (lints_too && crate::lint::by_code(d.code).is_some())
+                })
                 .cloned(),
         );
         self.scope.loading = None;
@@ -1639,8 +1643,9 @@ impl Elaborator {
         // keeps the convention it asks of programs (D306).
         let ok = !diagnostics.iter().any(|d| {
             matches!(d.severity, Severity::Error | Severity::Goal)
-                || crate::lint::by_code(d.code)
-                    .is_some_and(|l| l.std_level() == crate::lint::Level::Error)
+                || (!self.options.library_lints
+                    && crate::lint::by_code(d.code)
+                        .is_some_and(|l| l.std_level() == crate::lint::Level::Error))
                 || d.code == "W-REDUNDANT"
                 || d.code == crate::no_effect::CODE
                 || d.code == crate::doc_links::CODE

@@ -430,7 +430,7 @@ fn lint_edits(
             membership_edit(text, from, to).map(|e| vec![e])
         }
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
-        _ => clause_lambda(text, code, from, to).map(|e| vec![e]),
+        _ => clause_lambda(text, code, from, to),
     }
 }
 
@@ -902,7 +902,15 @@ fn method_section(text: &str, from: usize, to: usize) -> Option<Edit> {
 /// `match some | p => e`, and likewise `matches |` and `match |`. The
 /// alternatives keep their text and layout. `None` if the text there isn't
 /// such a lambda (it has changed since).
-fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
+fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
+    clause_lambda_edit(text, code, from, to)
+        .map(|e| vec![e])
+        .or_else(|| clause_body_edit(text, code, from, to).map(|e| vec![e]))
+        .or_else(|| clause_definition_edits(text, code, from, to))
+}
+
+/// The lambda `x => match x with …` at `from..to` as a clause lambda.
+fn clause_lambda_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_elab::lint::{MATCH_LAMBDA, MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::{Expr, MatchKind};
     let written = text.get(from..to)?;
@@ -924,24 +932,266 @@ fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Edit>
     else {
         return None;
     };
-    let at = |s: stitchwort_syntax::Span| padded.get(s.start as usize..s.end as usize);
     let kept = match code {
         MATCH_LAMBDA => &alts[..],
         MATCH_SOME | MATCHES if alts.len() >= 2 => &alts[..alts.len() - 1],
         _ => return None,
     };
-    let first = kept.first()?;
-    let start = first.span.start as usize;
-    let mut out = String::from(match code {
+    let arms: Vec<(stitchwort_syntax::Span, bool, &Expr)> = kept
+        .iter()
+        .map(|a| Some((a.span, a.guard.is_none(), a.body.as_ref()?)))
+        .collect::<Option<_>>()?;
+    let keyword = match code {
         MATCH_SOME => "match some",
         MATCHES => "matches",
         _ => "match",
+    };
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: clause_arms(&padded, code, keyword, &arms)?,
+    })
+}
+
+/// The class of the fix of the lint `code` reported at `at` in `text`: its
+/// lint's, but `x |> match some | …` for a definition's body is another
+/// term (the `match` is applied to its argument, not the lambda's body), so
+/// that fix is only convertible.
+pub fn fix_class(code: &str, text: &str, at: Range) -> Option<stitchwort_elab::lint::FixClass> {
+    use stitchwort_elab::lint::{FixClass, MATCH_SOME, MATCHES};
+    let lint = stitchwort_elab::lint::by_code(code)?;
+    let (from, to) = (offset_at(text, at[0], at[1]), offset_at(text, at[2], at[3]));
+    if matches!(code, MATCH_SOME | MATCHES) && clause_body_edit(text, code, from, to).is_some() {
+        return Some(FixClass::Convertible);
+    }
+    Some(lint.class)
+}
+
+/// A definition's body `match x with | p => Some e | _ => None` at
+/// `from..to` as `x |> match some | p => e` (`x` as written: a parameter or
+/// a field of one).
+fn clause_body_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
+    use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
+    use stitchwort_syntax::ast::{Expr, MatchKind};
+    let written = text.get(from..to)?;
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
+    let padded = format!("{pad}{written}");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", padded.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &padded).ok()?;
+    let Expr::Match {
+        scrutinees,
+        alts,
+        kind: MatchKind::Match,
+        ..
+    } = &expr
+    else {
+        return None;
+    };
+    let [scrutinee] = &scrutinees[..] else {
+        return None;
+    };
+    if scrutinee.name.is_some() || !matches!(code, MATCH_SOME | MATCHES) || alts.len() < 2 {
+        return None;
+    }
+    let scrutinee_text = padded
+        .get(scrutinee.expr.span().start as usize..scrutinee.expr.span().end as usize)?
+        .to_string();
+    let arms: Vec<(stitchwort_syntax::Span, bool, &Expr)> = alts[..alts.len() - 1]
+        .iter()
+        .map(|a| Some((a.span, a.guard.is_none(), a.body.as_ref()?)))
+        .collect::<Option<_>>()?;
+    let keyword = format!(
+        "{scrutinee_text} |> {}",
+        if code == MATCH_SOME {
+            "match some"
+        } else {
+            "matches"
+        }
+    );
+    Some(Edit {
+        range: span(text, from, to),
+        new_text: clause_arms(&padded, code, &keyword, &arms)?,
+    })
+}
+
+/// A definition `def f: (x: A) → Option B | p => Some e | _ => None` at
+/// `from..to` as `def f: A → Option B := match some | p => e`: the arms are
+/// the same equations. Not offered where the parameter's name is used after
+/// it in the type or in the doc comment above, which the form has nowhere
+/// to say.
+fn clause_definition_edits(text: &str, code: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
+    use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
+    use stitchwort_syntax::ast::{Decl, Expr};
+    if !matches!(code, MATCH_SOME | MATCHES)
+        || text[..from].chars().next_back().is_some_and(|c| c != '\n')
+    {
+        return None;
+    }
+    let written = text.get(from..to)?;
+    let file = SourceMap::new().add("fix", written);
+    let module =
+        stitchwort_syntax::parse_module_within(file, written, stitchwort_syntax::DEFAULT_STACK)
+            .ok()?;
+    let [
+        Decl::Signature {
+            ty,
+            span: signature_span,
+            unfolding,
+            decreasing: None,
+            ..
+        },
+        equations @ ..,
+    ] = &module.decls[..]
+    else {
+        return None;
+    };
+    if !unfolding.is_empty() || equations.len() < 2 {
+        return None;
+    }
+    let mut arms = Vec::new();
+    let mut header = 0;
+    for eq in &equations[..equations.len() - 1] {
+        let Decl::Equation {
+            rhs: Some(body),
+            guard,
+            arm: Some(h),
+            span,
+            ..
+        } = eq
+        else {
+            return None;
+        };
+        header = *h;
+        arms.push((*span, guard.is_none(), body));
+    }
+    // The header's explicit parameters, then the parameter the arms match.
+    let mut layer = ty;
+    let mut remaining = header;
+    let binder = loop {
+        match layer {
+            Expr::Pi {
+                implicit: true,
+                cod,
+                ..
+            }
+            | Expr::Pi {
+                auto: true, cod, ..
+            } => layer = cod,
+            Expr::Pi { cod, .. } | Expr::Arrow(_, cod) if remaining > 0 => {
+                remaining -= 1;
+                layer = cod;
+            }
+            other => break other,
+        }
+    };
+    let sig_end = signature_span.end as usize;
+    let mut edits = Vec::new();
+    match binder {
+        Expr::Arrow(..) => {}
+        Expr::Pi {
+            name,
+            implicit: false,
+            auto: false,
+            dom,
+            cod,
+            span: pi,
+        } => {
+            let word_in = |haystack: &str| {
+                haystack
+                    .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '\''))
+                    .any(|w| w == name.text)
+            };
+            if word_in(written.get(cod.span().start as usize..sig_end)?) {
+                return None;
+            }
+            // The doc comment above, which may say what the parameter is.
+            for line in text[..from].lines().rev() {
+                let line = line.trim_start();
+                if line.starts_with("@[") {
+                    continue;
+                }
+                if !line.starts_with("--") {
+                    break;
+                }
+                if word_in(line) {
+                    return None;
+                }
+            }
+            let (open, dom_start) = (pi.start as usize, dom.span().start as usize);
+            let prefix = written.get(open..dom_start)?;
+            let inner = prefix
+                .strip_prefix('(')?
+                .trim_start()
+                .strip_prefix(name.text.as_str())?;
+            if !inner
+                .trim_start()
+                .strip_prefix(':')
+                .is_some_and(|rest| rest.trim().is_empty())
+            {
+                return None;
+            }
+            let dom_end = dom.span().end as usize;
+            let after = written.get(dom_end..)?;
+            let close = dom_end + (after.len() - after.trim_start().len());
+            if !written.get(close..)?.starts_with(')') {
+                return None;
+            }
+            edits.push(Edit {
+                range: span(text, from + open, from + dom_start),
+                new_text: String::new(),
+            });
+            edits.push(Edit {
+                range: span(text, from + dom_end, from + close + 1),
+                new_text: String::new(),
+            });
+        }
+        _ => return None,
+    }
+    let keyword = if code == MATCH_SOME {
+        " := match some"
+    } else {
+        " := matches"
+    };
+    edits.push(Edit {
+        range: span(text, from + sig_end, to),
+        new_text: clause_arms(written, code, keyword, &arms)?,
     });
+    // What the edits write is still the same definition, with one arm fewer.
+    let mut edited = written.to_string();
+    for edit in edits.iter().rev() {
+        let (a, b) = (
+            offset_at(text, edit.range[0], edit.range[1]),
+            offset_at(text, edit.range[2], edit.range[3]),
+        );
+        edited.replace_range(a - from..b - from, &edit.new_text);
+    }
+    let again = SourceMap::new().add("fix", edited.as_str());
+    let reparsed =
+        stitchwort_syntax::parse_module_within(again, &edited, stitchwort_syntax::DEFAULT_STACK)
+            .ok()?;
+    (reparsed.decls.len() == equations.len() + 1).then_some(edits)
+}
+
+/// `keyword` and then the arms (`|` to the end of the body, whether it has
+/// no guard, the body) as written in `padded`, with each body's `Some` or
+/// `True` dropped as `code` says, and the text between arms kept.
+fn clause_arms(
+    padded: &str,
+    code: &str,
+    keyword: &str,
+    arms: &[(stitchwort_syntax::Span, bool, &stitchwort_syntax::ast::Expr)],
+) -> Option<String> {
+    use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
+    use stitchwort_syntax::ast::Expr;
+    let at = |s: stitchwort_syntax::Span| padded.get(s.start as usize..s.end as usize);
+    let first = arms.first()?;
+    let start = first.0.start as usize;
+    let mut out = String::from(keyword);
     // A space or a line break, as after `with`.
     out.push_str(padded.get(padded[..start].trim_end().len()..start)?);
-    for (i, alt) in kept.iter().enumerate() {
-        let body = alt.body.as_ref()?;
-        let head = padded.get(alt.span.start as usize..body.span().start as usize)?;
+    for (i, (arm_span, unguarded, body)) in arms.iter().enumerate() {
+        let head = padded.get(arm_span.start as usize..body.span().start as usize)?;
         if !head.starts_with('|') {
             return None;
         }
@@ -951,7 +1201,7 @@ fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Edit>
                 out.push_str(at(value.span())?);
             }
             (MATCH_SOME, _) => return None,
-            (MATCHES, Expr::Var(n)) if n.text == "True" && alt.guard.is_none() => {
+            (MATCHES, Expr::Var(n)) if n.text == "True" && *unguarded => {
                 out.push_str(head.trim_end().strip_suffix("=>")?.trim_end());
             }
             _ => {
@@ -959,14 +1209,11 @@ fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Edit>
                 out.push_str(at(body.span())?);
             }
         }
-        if let Some(next) = kept.get(i + 1) {
-            out.push_str(padded.get(alt.span.end as usize..next.span.start as usize)?);
+        if let Some(next) = arms.get(i + 1) {
+            out.push_str(padded.get(arm_span.end as usize..next.0.start as usize)?);
         }
     }
-    Some(Edit {
-        range: span(text, from, to),
-        new_text: out,
-    })
+    Some(out)
 }
 
 /// The edit for the lint `code` that reported `from..to` in `text`, or none
@@ -990,7 +1237,7 @@ fn lint_rewrite(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> 
                 new_text,
             })
         }
-        _ => clause_lambda(text, code, from, to),
+        _ => clause_lambda(text, code, from, to).and_then(|mut e| e.pop()),
     }
 }
 

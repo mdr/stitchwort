@@ -8019,6 +8019,9 @@ fn warn_range_in_brackets(cx: &Ctx, items: &[Expr]) {
 /// unfolding, so goals and messages print them back as ranges. `Nat` only
 /// for now.
 fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
+    if let Some(ranged) = crate::new_types::range(cx, op, a, b)? {
+        return Ok(ranged);
+    }
     let span = a.span().to(b.span());
     let end = match op {
         BinOp::RangeThrough => Expr::Binary(

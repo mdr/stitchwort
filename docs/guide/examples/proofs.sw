@@ -132,10 +132,9 @@ def dropLeadingZero: List Nat → List Nat
 
 theorem dropKeepsTotal ∀ (xs: List Nat): total (dropLeadingZero xs) = total xs := cases
 
-def isSpace: Char → Bool
-  | ' ' => True
-  | '\t' => True
-  | _ => False
+def isSpace: Char → Bool := matches
+  | ' '
+  | '\t'
 
 theorem spaceIsSmall ∀ (c: Char) (space: isSpace c = True): c.toNat ≤ 32 := cases
 -- end cases-once
@@ -425,6 +424,8 @@ test "unseen" := unseen [1, 2] [1, 2, 3] == [3]
 -- begin literal-arms
 type Keyword = | Def | Theorem
 
+-- Written as arms: the proofs below use its equations, `keyword.eq3`.
+@[allow "match-some"]
 def keyword (word: Text): Option Keyword := match word with
   | "def" => Some Def
   | "theorem" => Some Theorem

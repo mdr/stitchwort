@@ -42,3 +42,8 @@ test "lists of them sum" := [leg, lap].sum == 1400
 
 -- `arithmetic` proves things about them as about numbers.
 theorem Metres.addLess ∀ (a b c: Metres) (h: a < b): a + c < b + c := arithmetic
+
+-- A range over a `new` type is a list of it: both ends are the type.
+def Seconds.upTo (a b: Seconds): List Seconds := a ..< b
+
+test "a range of seconds" := Seconds.upTo 3 5 == [Seconds 3, Seconds 4]

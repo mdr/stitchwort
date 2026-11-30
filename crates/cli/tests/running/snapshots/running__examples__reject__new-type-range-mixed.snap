@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/new-type-range-mixed.sw:8:44 ]
+   │
+ 8 │ def span (a: Minute): List Minute := a ..< 5
+   │                                            ┬  
+   │                                            ╰── expected `Minute`, but this has type `Nat`
+   │ 
+   │ Note: a literal isn't a `Minute` on its own: write `Minute 5`
+───╯

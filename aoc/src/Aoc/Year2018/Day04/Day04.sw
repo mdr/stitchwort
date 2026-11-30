@@ -11,8 +11,8 @@ import Std (Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let naps := IO.readAll() |> parseRecords |> reconstructNaps
-  IO.print "Part 1: ${solvePart1 naps |> .orFail "nobody fell asleep"}"
-  IO.print "Part 2: ${solvePart2 naps |> .orFail "nobody fell asleep"}"
+  IO.print "Part 1: ${solvePart1 naps}"
+  IO.print "Part 2: ${solvePart2 naps}"
 
 --| A guard's ID, the number after `#` in `Guard #10 begins shift`.
 type GuardId = new Nat
@@ -119,33 +119,35 @@ def Nap.length (nap: Nap): Nat := nap.awake - nap.asleep
 def Nap.minutes (nap: Nap): List Nat := nap.asleep ..< nap.awake
 
 --| Strategy 1: the guard asleep for the most minutes in all, times the minute
---| they were most often asleep. `None` if nobody slept; fails on a tie for
+--| they were most often asleep. Fails if nobody slept, or on a tie for
 --| either, since the puzzle expects one answer.
-def solvePart1 (naps: List Nap): {Fail} Option Nat :=
-  let byGuard := naps.filter (.length > 0) |> .groupBy .guard
-  let guard <- byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length)
-    |> theOnly "guards tie for the most minutes asleep"
-  let guardNaps <- byGuard.get guard
-  let minute <- mostAsleepMinute guardNaps
-  Some (guard.value * minute)
+def solvePart1 (naps: List Nap): {Fail} Nat :=
+  let (guard, guardNaps) :=
+    naps.filter (.length > 0)
+      |> .groupBy .guard
+      |> .toList
+      |> .maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length)
+      |> theOne "guards tie for the most minutes asleep"
+  guard.value * mostAsleepMinute guardNaps
 
 --| The minute of the midnight hour that falls within the most of these naps.
---| `None` if every nap is empty; fails on a tie.
-def mostAsleepMinute (naps: NonEmptyList Nap): {Fail} Option Nat :=
-  naps.flatMap .minutes |> Map.counts |> .maxKeysBy (_ count => count) |> theOnly "minutes tie for the most asleep"
+--| Fails if every nap is empty, or on a tie.
+def mostAsleepMinute (naps: NonEmptyList Nap): {Fail} Nat :=
+  naps.flatMap .minutes |> Map.counts |> .maxKeysBy (_ count => count) |> theOne "minutes tie for the most asleep"
 
 --| Strategy 2: of all guards, the one most often asleep on the same minute,
---| times that minute. `None` if nobody slept; fails on a tie.
-def solvePart2 (naps: List Nap): {Fail} Option Nat :=
-  let (guard, minute) <- [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
-    |> Map.counts
-    |> .maxKeysBy (_ count => count)
-    |> theOnly "guard and minute pairs tie for the most asleep"
-  Some (guard.value * minute)
+--| times that minute. Fails if nobody slept, or on a tie.
+def solvePart2 (naps: List Nap): {Fail} Nat :=
+  let (guard, minute) :=
+    [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
+      |> Map.counts
+      |> .maxKeysBy (_ count => count)
+      |> theOne "guard and minute pairs tie for the most asleep"
+  guard.value * minute
 
---| The one winner, or `None` if there is none. Several winners fail, saying
---| how many tied and over what.
-def theOnly (winners: List a) (what: Text): {Fail} Option a := match winners with
-  | [] => None
-  | [winner] => Some winner
+--| The one winner. Fails if there is none, since then nobody slept, or if
+--| several tie, saying how many and over what.
+def theOne (winners: List a) (what: Text): {Fail} a := match winners with
+  | [] => Fail.fail "nobody fell asleep"
+  | [winner] => winner
   | tied => Fail.fail "${tied.length} ${what}"

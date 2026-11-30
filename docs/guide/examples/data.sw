@@ -119,10 +119,11 @@ def Colour.isWarm: Colour → Bool
   | Red | Yellow => True
   | Green | Blue => False
 
-def keyMove (key: Char): Option Text := match key with
-  | 'k' | 'w' => Some "north"
-  | 'j' | 's' => Some "south"
-  | _ => None
+def keyMove (key: Char): Option Text :=
+  key
+    |> match some
+      | 'k' | 'w' => "north"
+      | 'j' | 's' => "south"
 
 test "or-patterns" := Colour.isWarm Yellow ∧ ¬Colour.isWarm Blue ∧ keyMove 'w' == Some "north" ∧ keyMove 'x' == None
 
@@ -138,15 +139,14 @@ test "binding or-patterns" := [Cash 5, Card 7, Voucher].map .paid == [5, 7, 0]
 -- begin text-patterns
 type Keyword = | Def | Theorem | Match
 
-def keyword (word: Text): Option Keyword := match word with
-  | "def" => Some Def
-  | "theorem" => Some Theorem
-  | "match" => Some Match
-  | _ => None
+def keyword (word: Text): Option Keyword :=
+  word
+    |> match some
+      | "def" => Def
+      | "theorem" => Theorem
+      | "match" => Match
 
-def afterArrow: List Char → Option (List Char)
-  | "->" ++ more => Some more
-  | _ => None
+def afterArrow: List Char → Option (List Char) := match some | "->" ++ more => more
 
 def flagName: Text → Option Text
   | "--" => None
@@ -271,3 +271,10 @@ test "a list of them sums" := [leg, lap].sum == 1400
 theorem Metres.addComm ∀ (a b: Metres): a + b = b + a := arithmetic
 theorem Metres.addLess ∀ (a b c: Metres) (h: a < b): a + c < b + c := arithmetic
 -- end new-units
+
+-- begin new-ranges
+def Seconds.upTo (a b: Seconds): List Seconds := a ..< b
+
+test "a range of seconds" := Seconds.upTo 3 5 == [Seconds 3, Seconds 4]
+test "through, a comprehension" := [for s in Seconds 1 ..= Seconds 3, if s.value ≠ 2 => s] == [Seconds 1, Seconds 3]
+-- end new-ranges

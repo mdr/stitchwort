@@ -802,3 +802,35 @@ at use). A group whose type is known only later (`let minus := (x y => x - y)` t
 b`) waits for it as before, and takes this path when it resumes at a `T`; one with only `+`,
 built at once at an unknown type, goes through the `Add` dictionary, which computes to the
 same term.
+
+## As built (ranges over `new` types)
+
+Built in SW-5338 (Sonnet, 30 November 2026), after D3833: `a ..< b` and `a ..= b` over a `new`
+type over `Nat` give a `List` of that type, with no opt-in. No syntax, no kernel change.
+
+- **Where.** `check.rs::range` first asks `new_types::range`, which decides up front: it infers
+  the ends (a numeral's type comes from its other end, so it is skipped) in a snapshot it then
+  restores, as `membership::container_kind` does, and if one is a `new` type with no
+  parameters whose field is `Nat`, builds the lowering. Otherwise the ordinary `List.range a
+  b` path runs unchanged, so ordinary ranges keep their messages byte for byte. An end that
+  doesn't infer decides nothing: its own error comes out of whichever path is taken. The cost
+  is that an end is elaborated once more for the probe, as in `container_kind`.
+- **Lowering.** `Std.List.map (Std.List.range (a: T).value (b: T).value) T`, that is
+  `(a.value ..< b.value).map T`; for `..=` the end is `(b: T).value + 1`. Each end is
+  elaborated against `T`, so a literal end is `T`'s: the note "write `Minute 5`", or, with `with
+  literals`, `T` applied to it. A mix (`Minute` with a `Nat` variable or a `Second`) is the usual
+  `E-TYPE-MISMATCH` at the other end, with the "wrap it" note where it applies. Parameterised
+  new types, and ones over `Int`, are not covered (`Int` has no range yet).
+- **Comprehensions and `in`.** A comprehension source is an ordinary expression, so `[for m in a
+  ..< b => …]` needs nothing of its own. `m in a ..< b` as a `Bool` is `List.inRange`, which is
+  `Nat`'s; `container_kind` already learns the container's type, and for a list of a `new` type
+  (`Container::NewList`) the test is the list one (`List.Mem`'s decision), by walking it.
+- **Proofs.** `List.memMap`, `List.memMapElim` and `List.memRangeBounds`/`memRangeOf` do it
+  through `.value`; `examples/accept/new-type-range.sw` proves `m ∈ a ..< b → a ≤ m` and the
+  converse that way. `arithmetic` and `auto` don't read `m ∈ a ..< b` for these (the list is a
+  `map`, not a `List.range`).
+- **JS.** `a ..< b` over `Minute` extracts to `Std.List.map(Std.List.range(v0, v1), (v2) => v2)`:
+  the constructor and `.value` are the identity (D866), so the cost is one extra list pass.
+  The export is `span(a: Minute, b: Minute): Minute[]` with `Minute = bigint`.
+- **Tests.** `examples/accept/new-type-range.sw`, `examples/reject/new-type-range-mixed.sw`,
+  `new-type-range-two-types.sw`, `new-type-range-inner-error.sw` (a mistake inside an end is its own error), and the guide (`data.sw#new-ranges`).

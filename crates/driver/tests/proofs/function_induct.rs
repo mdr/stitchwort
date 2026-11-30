@@ -704,7 +704,8 @@ theorem Count.induct: Nat := 0
         .stack_size(STACK)
         .spawn(move || {
             let mut session = Session::for_stack(STACK);
-            let errors = session.load("induct.sw", &wrong).expect_err("they fail");
+            let mut errors = session.load("induct.sw", &wrong).expect_err("they fail");
+            errors.retain(|d| d.severity == stitchwort_syntax::Severity::Error);
             let mut codes: Vec<&str> = errors.iter().map(|d| d.code).collect();
             codes.sort_unstable();
             assert_eq!(codes, ["E-DUPLICATE", "E-UNKNOWN-NAME"], "{errors:#?}");

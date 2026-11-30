@@ -3,6 +3,6 @@
 -- to show that `x` is 404 doesn't mean it isn't.
 def hit: Nat → Bool
   | 404 => True
-  | _   => False
+  | _other => False
 
 theorem bad (x: Nat): hit x = False := byComputing

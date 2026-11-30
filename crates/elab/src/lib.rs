@@ -3877,6 +3877,11 @@ impl Elaborator {
             if self.lints_on() {
                 let theorem = matches!(decl, Decl::Signature { theorem: true, .. });
                 found.extend(
+                    self.definition_clause_lints(decl, equations)
+                        .into_iter()
+                        .map(|d| (*index, d)),
+                );
+                found.extend(
                     self.shadowing(equations, theorem)
                         .into_iter()
                         .chain(self.unused_patterns(equations, theorem))

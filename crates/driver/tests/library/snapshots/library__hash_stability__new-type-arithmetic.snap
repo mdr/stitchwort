@@ -87,6 +87,7 @@ Main.test "divide and remainder" 8dc1283f9e7c5d20f985a212baabcf40ccab2384c15ed63
 Main.test "mixed chain" 2ad7ff312aa345ad4cda0e5762cdb133973e889acb613704000bf5ea3eaaa8ff
 Main.test "negate" 5a34da72e63e113972623c979fa15932925ac7e486d13ded5d7f8a2db9eed42e
 Main.test "floats" 61683c02f1d265224c583d68f94595cfc314f4c5de64d537ba789260d61340f5
+Main.test "a range" d3f357b4abf6522fe36346e4162f3f72ef66cb6fbcdd10729e4f69ad47332e23
 Main.test "typed later" 07290eb8770bcc5272e15da057f3a5f12ed727a68653229bb7b0021916db4210
 Main.test "compare" 5a97d8ba336aeab49d8d8fdf6c743f62ecf62a5aef2140d94e09c157e3cc7115
 Main.test "sum" d07cb75a008e347ce22d7fb5255518c31a67bae6c4304090c4a3cf217cbf1903
