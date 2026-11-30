@@ -31871,9 +31871,9 @@
     {
       "id": 5291,
       "title": "let p <- e (D3823): a block step that binds the value inside an Option or Result, lowering to e.flatMap (p => rest) (Result forwards the error); last line written Some (…), no do, spelled <- with ← accepted; Rust formatter prints it, tools/fmt refuses it for now; guide, syntax.md, feature tour",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5291",
       "labels": [
         "kind:feature",
         "impact:high"
