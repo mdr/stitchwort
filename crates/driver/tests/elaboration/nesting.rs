@@ -462,7 +462,7 @@ fn casts_under_a_term_too_deep_to_walk_all_stop() {
                     .unwrap(),
             )
         };
-        let (f, natural, hole) = (find(g, "f"), find(g, "natIsNat"), find(g, "natIsBool"));
+        let (f, natural) = (find(g, "f"), find(g, "natIsNat"));
         let id = find(g, "g");
         // `n => f (f (… (J _ n natIsNat)))`: the proof relies on no hole.
         let cast = Term::J(
