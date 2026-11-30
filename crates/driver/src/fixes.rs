@@ -429,8 +429,32 @@ fn lint_edits(
         stitchwort_elab::lint::MEMBERSHIP | stitchwort_elab::lint::MEMBERSHIP_LIST => {
             membership_edit(text, from, to).map(|e| vec![e])
         }
+        stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
         _ => clause_lambda(text, code, from, to).map(|e| vec![e]),
     }
+}
+
+/// `_` for the unused pattern variable at `from..to`; a record field written
+/// by its name alone (`data` is `pun`) keeps the field and writes `name = _`.
+/// `None` if the text there isn't a name (it has changed since).
+fn unused_pattern(text: &str, from: usize, to: usize, data: &str) -> Option<Vec<Edit>> {
+    let name = text.get(from..to)?;
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '\'')
+    {
+        return None;
+    }
+    let new_text = if data == "pun" {
+        format!("{name} = _")
+    } else {
+        "_".to_string()
+    };
+    Some(vec![Edit {
+        range: span(text, from, to),
+        new_text,
+    }])
 }
 
 /// `text` on one line, if it can be: a line break and the indentation after

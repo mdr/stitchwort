@@ -2,6 +2,36 @@
 source: crates/cli/tests/running/examples.rs
 expression: warnings
 ---
+[L-UNUSED-PATTERN] Hint: the pattern variable `only` is never used
+    ╭─[ accept/match-as-written.sw:17:6 ]
+    │
+ 17 │   | [only] => chain fuel [] + 1
+    │      ──┬─  
+    │        ╰─── `only` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: the pattern variable `first` is never used
+    ╭─[ accept/match-as-written.sw:18:6 ]
+    │
+ 18 │   | [first, ..rest] => 0
+    │      ──┬──  
+    │        ╰──── `first` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: the pattern variable `rest` is never used
+    ╭─[ accept/match-as-written.sw:18:15 ]
+    │
+ 18 │   | [first, ..rest] => 0
+    │               ──┬─  
+    │                 ╰─── `rest` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
 [W-UNREACHABLE] Warning: this case can't happen
     ╭─[ accept/match-as-written.sw:48:3 ]
     │
