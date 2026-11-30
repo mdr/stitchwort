@@ -31614,7 +31614,7 @@
     {
       "id": 5278,
       "title": "Std.State (D3822): get/put/modify, handlers run/eval/exec, lemmas (putGet, getPure, runPure, modifyGet, putPut, updateRun, runThen via AlwaysTree), syntax.md section, guide's Counter on it; convert the clear-gain sites: AoC 2024 day 21 test fold (filter + seen-set), day 9 mapAccumLeft",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5278",
       "labels": [
@@ -31622,7 +31622,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "D3822 (Matt, 30 Nov 2026: 'yes, please add this, and ... port any good candidates already in the repo to use the state ability once we have it'). Design docs/proposals/state-ability.md (SW-5265), probes docs/proposals/state/. Name State; no local var sugar for now (orchestrator's calls). Then SW-5273 (std Random over State + roguelike Random) as the follow-on port.",
+      "body": "D3822 (Matt, 30 Nov 2026: 'yes, please add this, and ... port any good candidates already in the repo to use the state ability once we have it'). Design docs/proposals/state-ability.md (SW-5265), probes docs/proposals/state/. Name State; no local var sugar for now (orchestrator's calls). Then SW-5273 (std Random over State + roguelike Random) as the follow-on port.\n\nProgress: Std.State built (run/eval/exec return (final state, result), state first as Emit.fold; modify is an operation; gets, update; 10 lemmas incl. runThen, mapLength). Docs: syntax.md, guide ch. 8 keeps Counter and adds a State version, note's as-built section. Day 21 converted (needs Std.State named in full: the namespace has a record State). Day 9 left: its proofs go through mapAccumLeftList on pair-returning moveFile; State would need a bridge lemma and wrapper for no shorter code. Tests: State.sw 11 pass; day 21 check+test pass; library snapshot tests 22 pass; the_guide_quotes pass.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
