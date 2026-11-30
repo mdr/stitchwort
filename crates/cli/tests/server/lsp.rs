@@ -3719,43 +3719,6 @@ fn convertible_and_proved_equal_lint_fixes_are_commands() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `unused-pattern` is a hint with a convertible fix, so the editor offers
-/// writing `_` as a command that runs the trial first, not preferred
-/// (docs/proposals/lint.md §3.2).
-#[test]
-fn an_unused_pattern_hint_offers_underscore_as_a_command() {
-    let dir = temp_dir("unused-pattern");
-    let write = |path: &str, text: &str| {
-        let file = dir.join(path);
-        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-        std::fs::write(file, text).unwrap();
-    };
-    write("stitchwort.yaml", "sources: [src]\n");
-    let text = "namespace Demo\n\nimport Std (Nat, Option)\n\n\
-                def f (o: Option Nat): Nat := match o with\n  | Some x => 0\n  | None => 1\n";
-    write("src/demo.sw", text);
-    let uri = uri(&dir.join("src/demo.sw"));
-    let mut client = Client::start();
-    client.open(&uri, text);
-    let published = client.diagnostics(&uri, 1);
-    let found: Vec<(&str, i64)> = (published.iter())
-        .map(|d| (d["code"].as_str().unwrap(), d["severity"].as_i64().unwrap()))
-        .collect();
-    assert_eq!(found, [("L-UNUSED-PATTERN", 4)], "{published:?}");
-    let actions = client.request(
-        "textDocument/codeAction",
-        json!({"textDocument": {"uri": uri}, "range": published[0]["range"],
-               "context": {"diagnostics": [published[0]]}}),
-    );
-    let first = &actions[0];
-    assert_eq!(first["title"], "Write `_`");
-    assert_eq!(first["kind"], "refactor.rewrite");
-    assert_eq!(first["command"]["command"], "stitchwort.lintFix");
-    assert_eq!(first["command"]["arguments"][0]["edits"][0]["newText"], "_");
-    client.shutdown();
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 /// Closing the editor while the checker is loading a cold library (a
 /// project cache with none of its entries) returns at once, and leaves
 /// no temporary file in the cache.

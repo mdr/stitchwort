@@ -60,7 +60,6 @@ mod lift;
 pub mod lint;
 pub mod lint_comprehension;
 mod lint_shadow;
-mod lint_unused_pattern;
 mod literal_facts;
 mod local;
 mod logic;
@@ -3866,7 +3865,6 @@ impl Elaborator {
                 found.extend(
                     self.shadowing(equations, theorem)
                         .into_iter()
-                        .chain(self.unused_patterns(equations, theorem))
                         .map(|d| (*index, d)),
                 );
             }

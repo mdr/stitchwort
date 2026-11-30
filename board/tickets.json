@@ -31754,7 +31754,7 @@
     {
       "id": 5283,
       "title": "Lint: a name bound in a pattern (a lambda's tuple pattern, a match arm, a let pattern) and never used gets a hint with the quick fix _ ; then consider unused lets; parameters only with care (instances, interface methods, deliberately unused hypotheses in proofs)",
-      "status": "review",
+      "status": "doing",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5283",
       "labels": [
@@ -31762,7 +31762,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'warn about a name bound in a pattern but never used, with the quick fix of writing _ instead'. AoC 2018 day 4: .maxBy (((guard, own)) => own.sumBy .length), .map (((minute, times)) => guard * minute). Today lint reports nothing for: let spare := n + 1; n / pairs.map (((a, b)) => a) / match o with | Some x => 0 | None => 1 / def paramUnused (n m: Nat): Nat := n. Pattern case is the ask; lets may fit the same lint; parameters need a D question if pursued. Count firings over aoc/std before choosing hint vs warning; fixer via lint --fix; editor quick fix.\n\nLane (Sonnet): lint `unused-pattern` (hint, convertible fix writing _) built on lane/SW-5283. Counts (pattern vars unused; program / theorem proofs): std List Option Map Set Text Nat Result 175 / 1430 (30 s); AoC Day12 2024 + Day15 2021 + Day20 2020 (with Aoc.Common) 6 / 246; Rogue 2 / 26. Proofs skipped (names like [x, ..xs] read as the induction). Plain unused lets: program 0 in AoC/Rogue, all in proofs (omega reads them); unused params: program std 170, AoC 17, Rogue 13, proofs 736/259/109. Not implemented.",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'warn about a name bound in a pattern but never used, with the quick fix of writing _ instead'. AoC 2018 day 4: .maxBy (((guard, own)) => own.sumBy .length), .map (((minute, times)) => guard * minute). Today lint reports nothing for: let spare := n + 1; n / pairs.map (((a, b)) => a) / match o with | Some x => 0 | None => 1 / def paramUnused (n m: Nat): Nat := n. Pattern case is the ask; lets may fit the same lint; parameters need a D question if pursued. Count firings over aoc/std before choosing hint vs warning; fixer via lint --fix; editor quick fix.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

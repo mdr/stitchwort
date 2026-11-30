@@ -23,23 +23,3 @@ expression: warnings
     │     ──┬─  
     │       ╰─── never chosen
 ────╯
-[L-UNUSED-PATTERN] Hint: the pattern variable `rest` is never used
-   ╭─[ accept/text-patterns-prefix-redundant.sw:8:12 ]
-   │
- 8 │   | "-" ++ rest => 1
-   │            ──┬─  
-   │              ╰─── `rest` is never used
-   │ 
-   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
-───╯
-try: write `_`
-[L-UNUSED-PATTERN] Hint: the pattern variable `name` is never used
-   ╭─[ accept/text-patterns-prefix-redundant.sw:9:13 ]
-   │
- 9 │   | "--" ++ name => 2
-   │             ──┬─  
-   │               ╰─── `name` is never used
-   │ 
-   │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
-───╯
-try: write `_`

@@ -297,40 +297,6 @@ fn a_hint_whose_rewrite_removes_the_other_leaves_it_quiet() {
     }
 }
 
-/// `unused-pattern`'s fix writes `_` where the name is (`name = _` for a
-/// record field written by its name alone), and what it writes checks and
-/// has nothing left to report. The fix is convertible, not the same term, so
-/// hashes are not compared here (`stitchwort lint --fix` runs the trial).
-#[test]
-fn unused_pattern_fixes_write_underscore_and_check_again() {
-    let (path, text) = example("lint-unused-pattern.sw");
-    let before = checked(&path, &text);
-    let found = lints(&before);
-    assert_eq!(found.len(), 10, "{found:#?}");
-    assert!(found.iter().all(|d| d.code == "L-UNUSED-PATTERN"));
-    let fixed = with_fixes("lint-unused-pattern.sw", &text, &before);
-    for written in [
-        "pairs.map (((a, _)) => a)",
-        "| Some _ => 0",
-        "let (a, _) := p\n",
-        "| { name = _, age } => age",
-        "(match some | Some _ => 1)",
-        "[for (_, b) in pairs => b]",
-        "| Some _, (_, _) => 1",
-    ] {
-        assert!(fixed.contains(written), "{written}\n{fixed}");
-    }
-    let after = checked(&path, &fixed);
-    assert!(lints(&after).is_empty(), "{fixed}\n{:#?}", lints(&after));
-}
-
-#[test]
-fn unused_pattern_stays_quiet_where_the_name_is_used_or_meant_unused() {
-    let (path, text) = example("lint-unused-pattern-not-firing.sw");
-    let session = checked(&path, &text);
-    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
-}
-
 #[test]
 fn shadow_names_the_binder_it_hides_and_has_no_fix() {
     let (path, text) = example("lint-shadow.sw");
