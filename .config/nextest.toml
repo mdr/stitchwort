@@ -371,6 +371,17 @@ slow-timeout = { period = "60s", terminate-after = 60 }
 filter = "package(stitchwort-bench) & (binary(baseline) | binary(repeat))"
 slow-timeout = { period = "120s", terminate-after = 30 }
 
+# The rewind sweep is the dearest of them: about 5 checks and dumps of the
+# whole library an item, over every example. Its cost is the example count
+# (2,286 files and projects on 30 Nov 2026, 1,718 on 13 Nov) times about
+# 2.7 s a file in the all setup (library from source, searches on), on a pool
+# of 5 under the all tier's load of 50 to 97: 3,382 s on 27 Nov (SW-4902) and
+# over 3,600 s on 30 Nov (SW-5198). Listed before the group below, which
+# would otherwise set its cap.
+[[profile.default.overrides]]
+filter = "package(stitchwort-driver) & binary(projects) & test(=examples_wide::rewinding_changes_nothing_for_the_examples)"
+slow-timeout = { period = "120s", terminate-after = 60 }
+
 # The corpus sweeps that make several passes over every example: past the
 # 20-minute cap in the all tier on 22 Nov 2026 from growth, not a hang
 # (about 2,060 example files against 1,520 on 6 Nov; SW-4568 measured the
