@@ -1,5 +1,5 @@
 {
-  "next": 5324,
+  "next": 5325,
   "tickets": [
     {
       "id": 47,
@@ -32454,7 +32454,23 @@
         "impact:high"
       ],
       "epic": "std-library",
-      "body": "AoC 2018 session relaying Matt (30 Nov 2026): day 4 part 1 failing on a tie: def solvePart1 (naps: List Nap): {Fail} Option Nat := let guard <- … |> theOnly \"…\"; let minute <- mostAsleepMinute guardNaps; Some (guard * minute) → E-ABILITY 'may perform Fail, which isn't allowed here' on the continuation. Matt agrees with making the combinators effect-polymorphic over lowering <- to a match. Also SW-5285/SW-5309 finding (Option.flatMap and Result.flatMap take only a pure f). Opus (std core). Check: every existing caller and lemma (Option.flatMapEqSome etc.) still checks; hashes may move (fine, D2303); run-time cost of the row-polymorphic versions for pure callers (native and JS), measured; how the lawful-Monad design (docs/proposals/lawful-monad.md) is affected. Don't edit aoc/src/Aoc/Year2018; message the AoC 2018 session on merge.",
+      "body": "AoC 2018 session relaying Matt (30 Nov 2026): day 4 part 1 failing on a tie: def solvePart1 (naps: List Nap): {Fail} Option Nat := let guard <- … |> theOnly \"…\"; let minute <- mostAsleepMinute guardNaps; Some (guard * minute) → E-ABILITY 'may perform Fail, which isn't allowed here' on the continuation. Matt agrees with making the combinators effect-polymorphic over lowering <- to a match. Also SW-5285/SW-5309 finding (Option.flatMap and Result.flatMap take only a pure f). Opus (std core). Check: every existing caller and lemma (Option.flatMapEqSome etc.) still checks; hashes may move (fine, D2303); run-time cost of the row-polymorphic versions for pure callers (native and JS), measured; how the lawful-Monad design (docs/proposals/lawful-monad.md) is affected. Don't edit aoc/src/Aoc/Year2018; message the AoC 2018 session on merge.\n\nOrchestrator, 30 Nov: also report whether a call of the library function reached by projecting a Monad instance (docs/proposals/lawful-monad.md §4.4 step 3) would keep the function's own row-polymorphic type or take the interface field's pure one; lawful-Monad stage 4 must keep effectful <- on Option/Result working (day 4's tie-failing solvePart1 as its test).\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5324,
+      "title": "Red on main (Overmind, 9aeb1e4bf): dev tree --spans finds 36 'Expr::App is no node' / 'Expr::Lam is no node' at let p <- e lines: SW-5291's lowering gives the flatMap/map App and the continuation Lam spans that match no syntax node; mark them as the lowering's made-up spans (Generated/Added) or give them a real node's span",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "Overmind 30 Nov 2026, report at 9aeb1e4bf; last passing 2252c296a. Sites: examples/accept/let-arrow.sw (20), examples/goals/let-arrow-goal.sw (4), aoc 2018 Day04.sw:131-132, 2020 Day11 Spec.sw:67-68, 2024 Day24.sw:93-94. Reproduce with stitchwort dev tree --spans on let-arrow.sw first; the test is that run going clean. Sonnet. Next build slot, ahead of SW-5323.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
