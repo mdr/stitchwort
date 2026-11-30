@@ -54,9 +54,9 @@ def eyeColor (value: Text): Bool := (["amb", "blu", "brn", "gry", "grn", "hzl", 
 
 --| "cid (Country ID) - ignored, missing or not."
 def validValue (key value: Text): Bool :=
-  if key == "byr" then year 1920 2002 value
-  else if key == "iyr" then year 2010 2020 value
-  else if key == "eyr" then year 2020 2030 value
+  if key == "byr" then year (low := 1920) (high := 2002) value
+  else if key == "iyr" then year (low := 2010) (high := 2020) value
+  else if key == "eyr" then year (low := 2020) (high := 2030) value
   else if key == "hgt" then height value
   else if key == "hcl" then hairColor value
   else if key == "ecl" then eyeColor value
