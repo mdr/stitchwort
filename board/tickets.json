@@ -31090,9 +31090,9 @@
     {
       "id": 5248,
       "title": "lint --fix=option-map: 21 of 29 hints refused as 'new term isn't convertible with the old' (Option.map is defined by match; the hidden helper differs?), 6 not mentioned by the fix log; and --fix accepts only one lint name (comma lists and repeats refused)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5248",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -31208,9 +31208,9 @@
     {
       "id": 5255,
       "title": "Std structure: importing Int (and Float) loads List's proof files (List/Zip, Filter, SortLemmas, Membership: ~1.4 s of elaboration, Int 22.5M steps vs Nat 9.4M); split or move what Int needs so it doesn't pull List's lemma files, as SW-4234 did for Nat/Text (−5.4M) and SW-5196 for Pair",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5255",
       "labels": [
         "kind:perf",
         "impact:medium"
