@@ -30506,9 +30506,9 @@
     {
       "id": 5215,
       "title": "Inference needs annotations in proofs: `entry => entry.snd > 1` comes out as a Prop until typed (Point, Nat) → Bool, and a record literal ({ x = …, y = … }: Point) passed to List.memMapElim needs its type written each time (four times in 2018 Day 3 Part1.sw)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5215",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -30608,9 +30608,9 @@
     {
       "id": 5221,
       "title": "Std List counting and sums from 2018 Day 3's sweep: countAll (xs.count (_ => True) = xs.length), sumByConstant (xs.sumBy (_ => c) = xs.length * c), countFilterAnd ((xs.filter q).count p = xs.count (x => q x && p x)), countPast/sumPast/sumBefore (cut a count or sum over a range where terms are zero past or before a point), sumAdjacent (telescoping a sum over a sorted list's neighbouring pairs of sums over [l, r) to the sum over [first, last))",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5221",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -30624,9 +30624,9 @@
     {
       "id": 5222,
       "title": "Std sorted lists and pair ordering from 2018 Day 3's sweep: firstLe/leLast with lastOf (a sorted list's first and last elements bound all its elements); Pair Ord facts: isLessEq (compare (p, t) (q, u)) gives p ≤ q, and (p, t) ≤ (q, 0) with t ≠ 0 gives p < q (eventLePlace, endBeforeStart)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5221",
       "labels": [
         "kind:improvement",
         "impact:medium"
