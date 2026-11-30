@@ -6,7 +6,7 @@ namespace Rogue
 import Std (Emit, List, Text)
 
 --| One turn. It draws one random number and makes all the turn's rolls from it.
-def step (state: State) (command: Command): {Random} State :=
+def step (state: State) (command: Command): {Std.State Nat} State :=
   let dice: Dice := { seed = next() }
   resolve dice state command
 
@@ -72,7 +72,7 @@ def healed (hitPoints: Nat): Nat :=
 --
 -- The generator is opaque, so no proof about a turn looks inside it.
 def descend (dice: Dice) (state: State): State :=
-  let plan := Random.withSeed dice.seed (() => generateLevel (state.level.depth + 1))
+  let plan := withSeed dice.seed (() => generateLevel (state.level.depth + 1))
   let arrived := arrive state plan
   { arrived | turn = state.turn + 1, message = "You go down the stairs to level ${plan.level.depth}." }
 

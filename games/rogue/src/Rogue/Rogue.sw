@@ -9,8 +9,8 @@
 --| generator (Generate.sw), and a thin shell (this file and Input.sw):
 --| `play` reads a key, runs a turn, and draws the frame, until the game is
 --| over. Keys and frames go through std's `Terminal`, run on the console by
---| `Terminal.toIO`; randomness is an ability of the game's own (Random.sw),
---| handled by a generator seeded from `IO.randomSeed`. Invariants of a turn
+--| `Terminal.toIO`; randomness is std's `State` of a seed (Random.sw),
+--| run from a generator seeded from `IO.randomSeed`. Invariants of a turn
 --| and of the generator are proved in `Rogue.Proofs`, and the tests are in
 --| `Rogue.Tests`.
 
@@ -25,20 +25,20 @@ def main(): {IO, Partial} () :=
 
 --| A whole game on the console from a seed, until it's won, lost or given
 --| up. The terminal is back to normal when this returns.
-def playOn (seed: Nat): {IO, Partial} State := Terminal.toIO (() => Random.withSeed seed (() => playGame (newGame())))
+def playOn (seed: Nat): {IO, Partial} State := Terminal.toIO (() => withSeed seed (() => playGame (newGame())))
 
-def playGame (state: State): {Terminal, Random, Partial} State :=
+def playGame (state: State): {Terminal, Std.State Nat, Partial} State :=
   Terminal.draw (frame state)
   play state
 
 --| One turn per command, until the game is won, lost or given up.
-def play (state: State): {Terminal, Random, Partial} State :=
+def play (state: State): {Terminal, Std.State Nat, Partial} State :=
   if state.phase == Playing then play (playTurn state) else state
 
 --| One key: a turn, and its frame, if the key is a command. Keys that aren't
 --| commands are skipped, and the end of the input gives up. It is total, so
 --| what a turn does on the terminal is proved about (Proofs/Loop.sw).
-def playTurn (state: State): {Terminal, Random} State := match nextCommand() with
+def playTurn (state: State): {Terminal, Std.State Nat} State := match nextCommand() with
   | None => state
   | Some command =>
     let next := step state command

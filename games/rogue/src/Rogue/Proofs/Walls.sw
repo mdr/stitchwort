@@ -29,7 +29,7 @@ theorem monstersTurnOutOfWalls ∀ (dice: Dice) (state: State)
 theorem descendOutOfWalls ∀ (dice: Dice) (state: State):
     let after := descend dice state
     isWall after.level after.player = False :=
-  startOnFloor (Random.withSeed dice.seed (() => generateLevel (state.level.depth + 1))).level
+  startOnFloor (withSeed dice.seed (() => generateLevel (state.level.depth + 1))).level
 
 theorem resolveOutOfWalls ∀ (dice: Dice) (state: State) (command: Command)
     (inside: isWall state.level state.player = False):
@@ -57,6 +57,6 @@ theorem resolveOutOfWalls ∀ (dice: Dice) (state: State) (command: Command)
 --| The player is never inside a wall after a turn, whatever the seed.
 theorem stepOutOfWalls ∀ (seed: Nat) (state: State) (command: Command)
     (inside: isWall state.level state.player = False):
-    let after := Random.withSeed seed (() => step state command)
+    let after := withSeed seed (() => step state command)
     isWall after.level after.player = False :=
   resolveOutOfWalls { seed = lcg seed / 65536 } state command inside

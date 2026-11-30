@@ -240,10 +240,9 @@ test "other keys" :=
 -- Randomness
 
 test "the generator is the C example's" := lcg 1 == 1103527590
-test "seeded answers from the generator" :=
-  Random.withSeed 1 (() => [next(), next()]) == [lcg 1 / 65536, lcg (lcg 1) / 65536]
-test "roll stays in range" := Random.withSeed 3 (() => 0 ..< 50 |> .map (_ => roll 4)) |> .all (number => number ≤ 4)
+test "seeded answers from the generator" := withSeed 1 (() => [next(), next()]) == [lcg 1 / 65536, lcg (lcg 1) / 65536]
+test "roll stays in range" := withSeed 3 (() => 0 ..< 50 |> .map (_ => roll 4)) |> .all (number => number ≤ 4)
 test "the same seed gives the same game" :=
-  Random.withSeed 7 (() => step facingGoblin Wait) == Random.withSeed 7 (() => step facingGoblin Wait)
+  withSeed 7 (() => step facingGoblin Wait) == withSeed 7 (() => step facingGoblin Wait)
 test "a step is resolve with the seeded dice" :=
-  Random.withSeed 7 (() => step facingGoblin (Move East)) == resolve { seed = lcg 7 / 65536 } facingGoblin (Move East)
+  withSeed 7 (() => step facingGoblin (Move East)) == resolve { seed = lcg 7 / 65536 } facingGoblin (Move East)

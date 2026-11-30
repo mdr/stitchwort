@@ -40,7 +40,7 @@ A state is *valid* (`Valid`, Valid.sw) when:
 `play`, the loop the game runs, is now "repeat `playTurn` until the game
 is over", and `playTurn` (read one key; if it's a command, take the turn
 and draw the frame) is total, so it can be proved about. Under the test
-handlers (`Terminal.simulate` for keys and frames, `Random.withSeed` for dice):
+handlers (`Terminal.simulate` for keys and frames, `withSeed` for dice):
 
 | Theorem | In plain words |
 |---|---|
@@ -62,7 +62,7 @@ any sequence of the turns it takes.
 | `hubJoins` | the corridors form a snake through all six rooms, so every room's middle can be reached from room 0's and back |
 | `generatedReachable` (Generated.sw) | **on every level the game generates, for every seed and depth**, the same: `generateLevel` as written, run under the seeded handler |
 | `generatedLaidOut` (Generated.sw) | whatever every roll gives, the level `generateLevel` makes is `layOut` of six rooms that fit, with entrance and exit below 6 (a statement about the generator alone, with no handler) |
-| `withSeedAlways` (Generated.sw) | what is true of every result a `{Random}` computation can give is true of its result under the seeded handler, for every seed |
+| `withSeedAlways` (Generated.sw) | what is true of every result a `{Std.State Nat}` computation can give is true of its result under the seeded handler, for every seed |
 | `rollBelow` (Generated.sw) | a roll is below its bound: `roll most` under the seeded handler is at most `most` |
 
 It holds for *any* rooms, wherever they are and whatever their size: the
@@ -173,7 +173,7 @@ the pinned first map and the winning game (232 turns before levels were made on 
   (Generate.sw). `layOut` is opaque (only `goalReachable` and
   `layOutFramed` unfold it).
 - The generator rolls as it goes (Generate.sw): `roomFrom`,
-  `monsterFrom`, `itemFrom` and `spotIn` call `roll` and have `{Random}`
+  `monsterFrom`, `itemFrom` and `spotIn` call `roll` and have `{Std.State Nat}`
   in their types, and `generateLevel` picks the entrance, the exit and the
   extra corridor with `roll`. It was briefly "draw every number first,
   then plan" (`drawMore`, `planFrom`, `rollAt`; see §3 and "Tried"); the
@@ -240,7 +240,7 @@ the pinned first map and the winning game (232 turns before levels were made on 
    - No eta for records in conversion: `p = { row = p.row, column = p.column }`
      needs a match on `p`.
    - A data type's parameters can't be implicit, so `Effect.AlwaysTreeOf op
-     res a property c` passed a `{Random}` computation as `c` is
+     res a property c` passed a `{Std.State Nat}` computation as `c` is
      `E-ABILITY`; a `def` with implicit `[op] [res] [a]` around it
      (`Effect.AlwaysTree`) takes it.
    - A record literal for `List.All p rooms` with `rooms` still a hole is

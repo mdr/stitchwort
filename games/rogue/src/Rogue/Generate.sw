@@ -1,5 +1,5 @@
 --| Making levels. The generator draws rooms, corridors, monsters and items
---| with the `Random` ability, and `arrive` puts the player on the new level
+--| over a seed held in std's `State`, and `arrive` puts the player on the new level
 --| and places its monsters and items, keeping only those on floor, off the
 --| player's start, and one to a cell (proved in Proofs/Level.sw).
 
@@ -23,7 +23,7 @@ type Plan = { level: Level, monsters: List Monster, items: List Item }
 --
 -- Opaque: no proof about a turn needs to look inside the generator, and
 -- turns run it on an unknown seed (see `descend`).
-opaque def generateLevel (depth: Nat): {Random} Plan :=
+opaque def generateLevel (depth: Nat): {Std.State Nat} Plan :=
   let rooms := 0 ..< 6 |> .map roomFrom
   let entranceIndex := roll 5
   let awayFromEntrance := () => (entranceIndex + 1 + roll 4) % 6
@@ -63,7 +63,7 @@ def fallbackRoom: Area := { corner = { row = 1, column = 1 }, down = 0, across =
 --| to bottom), leaving rock all round it: 3 to 6 rows by 5 to 15 columns.
 --| (It fits inside its section whatever the rolls: `roomFits`,
 --| Proofs/Bounds.sw.)
-def roomFrom (index: Nat): {Random} Area :=
+def roomFrom (index: Nat): {Std.State Nat} Area :=
   let top := (index / 3) * sectionRows + 1
   let left := (index % 3) * sectionColumns + 1
   let down := 2 + roll 3
@@ -96,7 +96,7 @@ def corridorBetween (origin target: Position): List Area := [
 ]
 
 --| A cell somewhere in an area.
-def spotIn (area: Area): {Random} Position :=
+def spotIn (area: Area): {Std.State Nat} Position :=
   { row = area.corner.row + roll area.down, column = area.corner.column + roll area.across }
 
 --| Deeper levels have fewer goblins and more orcs and trolls.
@@ -113,12 +113,13 @@ def kindFor (depth chance: Nat): Kind := match depth with
     else Troll
 
 --| A monster somewhere in `room`.
-def monsterFrom (depth: Nat) (room: Area): {Random} Monster :=
+def monsterFrom (depth: Nat) (room: Area): {Std.State Nat} Monster :=
   let kind := kindFor depth (roll 9)
   { kind, position = spotIn room, hitPoints = kind.startingHitPoints }
 
 --| An item somewhere in any room.
-def itemFrom (loot: Loot) (rooms: List Area): {Random} Item := { loot, position = spotIn (roomOf rooms (roll 5)) }
+def itemFrom (loot: Loot) (rooms: List Area): {Std.State Nat} Item :=
+  { loot, position = spotIn (roomOf rooms (roll 5)) }
 
 --| The player arrives at the start of a planned level, with the planned
 --| monsters and items that may stand where they were planned.
@@ -153,7 +154,7 @@ def placeItems (level: Level) (start: Position) (placed: List Item): List Item â
     else placeItems level start (placed ++ [item]) rest
 
 --| A new game, on the first level. Deeper levels are made on the stairs.
-def newGame(): {Random} State := startingState (generateLevel 1)
+def newGame(): {Std.State Nat} State := startingState (generateLevel 1)
 
 def startingState (plan: Plan): State := arrive (freshState plan) plan
 
