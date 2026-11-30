@@ -33052,9 +33052,9 @@
     {
       "id": 5355,
       "title": "check_decimal recurses once per new-type layer without a guard (recursion test red since SW-5339)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5355",
       "labels": [
         "kind:bug",
         "impact:medium"
