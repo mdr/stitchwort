@@ -30982,9 +30982,9 @@
     {
       "id": 5242,
       "title": "Std lemmas from 2018 Day 3 (third batch): Array.getOrModify ((array.modify j f).getOr i d = if j == i then f (array.getOr i d) else array.getOr i d, for i in range), the converse of List.countPositive (0 < xs.count p → ∃ x => x ∈ xs ∧ p x = True), and List.lastSome (∃ last => List.last [first, ..rest] = Some last)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5242",
       "labels": [
         "kind:proof",
         "impact:low"
