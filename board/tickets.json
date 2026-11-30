@@ -1,5 +1,5 @@
 {
-  "next": 5217,
+  "next": 5218,
   "tickets": [
     {
       "id": 47,
@@ -29990,7 +29990,7 @@
     {
       "id": 5186,
       "title": "stitchwort lint NAME: when NAME is a file's stem or path rather than its declared namespace (Aoc.Year2024.Day18.Tests.Examples), say which namespace the file declares",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5186",
       "labels": [
@@ -29998,10 +29998,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "SW-5176 friction, 29 Nov 2026.",
+      "body": "SW-5176 friction, 29 Nov 2026.\n\nFixed: E-NAMESPACE-UNKNOWN notes the namespace a matching project file declares (path, dotted path or stem); several matches listed. Review fixup: wording didn't assume lint. Model result: DeepSeek, needed fixes (note said 'run stitchwort lint' for check too), 25 min (est. 25).\n",
       "created": "2026-11-29",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "5027beaeb",
+        "235eb52ca",
+        "a7a618ea4"
+      ]
     },
     {
       "id": 5187,
@@ -30449,7 +30453,7 @@
     {
       "id": 5213,
       "title": "A proof can't name a clause lambda from the program: `xs.find (match | (p, c) => …)` compiles to a hidden helper, and the same lambda written in a proof is a different function, so 2018 Day 3 had to extract a named def (isApart); works against the house style preferring clause lambdas",
-      "status": "backlog",
+      "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5213",
       "labels": [
@@ -30506,6 +30510,23 @@
       ],
       "epic": "diagnostics",
       "body": "Found by the SW-5213 design lane, 30 Nov 2026 (probe t4 in its scratch). See docs/proposals/clause-lambdas-in-proofs.md.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5217,
+      "title": "lint --fix=NAME given a namespace (Aoc.Year2021.Day13.Tests) reports '0 fixes in 0 files' while the same fix given that namespace's file path applies; namespace targets should fix the same as file targets",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug",
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by DeepSeek on SW-5187, 30 Nov 2026, in aoc/ with --fix=range. Reproduce on main before the SW-5187 fix lands, or with any fixable hint.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
