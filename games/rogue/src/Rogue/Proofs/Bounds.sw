@@ -271,7 +271,7 @@ theorem resolveFramed ∀ (dice: Dice) (state: State) (command: Command)
 
 theorem stepFramed ∀ (seed: Nat) (state: State) (command: Command)
     (framed: Framed state.level):
-    Framed (Random.withSeed seed (() => step state command)).level :=
+    Framed (withSeed seed (() => step state command)).level :=
   resolveFramed { seed = lcg seed / 65536 } state command framed
 
 --| A state of a real game: valid, on a framed level.
@@ -288,7 +288,7 @@ theorem startingSound ∀ (plan: Plan) (framed: Framed plan.level): Sound (start
 theorem replaySound ∀ (turns: List (Nat, Command)) (state: State) (sound: Sound state): Sound (replay state turns) :=
   match turns with
     | [] => sound
-    | [(seed, command), ..rest] => replaySound rest (Random.withSeed seed (() => step state command)) {
+    | [(seed, command), ..rest] => replaySound rest (withSeed seed (() => step state command)) {
       valid = stepValid seed state command sound.valid,
       framed = stepFramed seed state command sound.framed
     }

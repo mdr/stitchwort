@@ -1,5 +1,5 @@
 --| One turn of the real loop, `playTurn`, under the test handlers
---| `Terminal.simulate` and `Random.withSeed`: a key that is a command runs
+--| `Terminal.simulate` and `withSeed`: a key that is a command runs
 --| `resolve` with the seed's dice and draws its frame (`turnKey`); any other
 --| key does nothing (`turnOther`); the end of the keys gives up (`turnEnd`). So
 --| every turn the loop takes keeps the state valid (`turnValid`), and pressing
@@ -17,24 +17,23 @@ import Std (Ansi, Key, List, Nat, Option, Pair, Terminal)
 theorem turnKey ∀ (seed: Nat) (state: State) (key: Key) (rest: List Key) (command: Command)
     (isCommand: commandOf key = Some command):
     let after := resolve { seed = lcg seed / 65536 } state command
-    Terminal.simulate [key, ..rest] (() => Random.withSeed seed (() => playTurn state))
+    Terminal.simulate [key, ..rest] (() => withSeed seed (() => playTurn state))
       = MkPair [frame after |> .map Ansi.strip] after :=
   rewrite isCommand
 
 theorem turnOther ∀ (seed: Nat) (state: State) (key: Key) (rest: List Key)
     (notCommand: commandOf key = None):
-    Terminal.simulate [key, ..rest] (() => Random.withSeed seed (() => playTurn state)) = MkPair [] state :=
+    Terminal.simulate [key, ..rest] (() => withSeed seed (() => playTurn state)) = MkPair [] state :=
   rewrite notCommand
 
 theorem turnEnd ∀ (seed: Nat) (state: State):
     let after := resolve { seed = lcg seed / 65536 } state Quit
-    Terminal.simulate [] (() => Random.withSeed seed (() => playTurn state))
-      = MkPair [frame after |> .map Ansi.strip] after :=
+    Terminal.simulate [] (() => withSeed seed (() => playTurn state)) = MkPair [frame after |> .map Ansi.strip] after :=
   byComputing
 
 theorem turnValid ∀ (seed: Nat) (state: State)
     (valid: Valid state) (keys: List Key):
-    Valid (Terminal.simulate keys (() => Random.withSeed seed (() => playTurn state))).snd :=
+    Valid (Terminal.simulate keys (() => withSeed seed (() => playTurn state))).snd :=
   match keys with
     | [] => resolveValid { seed = lcg seed / 65536 } state Quit valid
     | [key, ..rest] =>
@@ -47,7 +46,7 @@ theorem arrowWalks ∀ (seed: Nat) (state: State) (direction: Direction) (rest: 
     (playing: state.phase = Playing)
     (vacant: monsterAt (state.player.toward direction) state.monsters = None)
     (open: isWall state.level (state.player.toward direction) = False):
-    (Terminal.simulate [arrow direction, ..rest] (() => Random.withSeed seed (() => playTurn state))).snd.player
+    (Terminal.simulate [arrow direction, ..rest] (() => withSeed seed (() => playTurn state))).snd.player
       = state.player.toward direction :=
   rewrite turnKey seed state (arrow direction) rest (Move direction) (arrowMoves direction) then
     resolveMoves { seed = lcg seed / 65536 } state direction playing vacant open

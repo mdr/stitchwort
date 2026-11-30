@@ -10,7 +10,7 @@ import Std (List, Set)
 --| The seeds the generator is tried on.
 def seeds: List Nat := 0 ..< 40
 
-def planned (seed depth: Nat): Plan := Random.withSeed seed (() => generateLevel depth)
+def planned (seed depth: Nat): Plan := withSeed seed (() => generateLevel depth)
 
 --| Every plan the tests look at: each seed at each depth.
 def plans: List Plan := [for seed in seeds, depth in 1 ..= deepest => planned seed depth]
@@ -108,7 +108,7 @@ test "a sword on each level above the bottom" :=
 -- A new game
 
 test "a new game starts on the first level" :=
-  let state := Random.withSeed testSeed newGame
+  let state := withSeed testSeed newGame
   state.level.depth == 1 ∧ state.player == state.level.start
 
 -- Placing by hand

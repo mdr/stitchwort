@@ -41,7 +41,7 @@ theorem resolveValid ∀ (dice: Dice) (state: State) (command: Command)
 
 theorem stepValid ∀ (seed: Nat) (state: State) (command: Command)
     (valid: Valid state):
-    Valid (Random.withSeed seed (() => step state command)) :=
+    Valid (withSeed seed (() => step state command)) :=
   {
     outOfWalls = stepOutOfWalls seed state command valid.outOfWalls,
     atMost = stepAtMost seed state command valid.atMost,

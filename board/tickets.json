@@ -31563,7 +31563,7 @@
     {
       "id": 5273,
       "title": "Std Random ability over State (the 4 std functions returning a value plus the next seed), with the roguelike's hand-written Random handler moved onto it",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5273",
       "labels": [
@@ -31571,7 +31571,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-5265 (Opus) docs/proposals/state-ability.md; after Std.State if Matt says yes.\n\nD3822 yes (Matt, 30 Nov 2026): port good candidates; this is one, after SW-5278.\n",
+      "body": "From SW-5265 (Opus) docs/proposals/state-ability.md; after Std.State if Matt says yes.\n\nD3822 yes (Matt, 30 Nov 2026): port good candidates; this is one, after SW-5278.\n\nLane done (Sonnet): std Random.draw/drawBelow/drawBetween/drawChance/run/eval in the {State Nat} row, with run lemmas; roguelike's Random ability and handler removed (its LCG kept, so same games), withSeed = State.eval. rogue test 100/100; PlayThrough pins (turn 228, hp 8, 229 frames) unchanged.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
