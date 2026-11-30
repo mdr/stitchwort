@@ -882,14 +882,16 @@ theorem List.eqOfZipCountNeZero ∀ [auto eq: DecEq c] (u v: List c)
     u = v :=
   match u, v with
     | [], [] => byComputing
-    | [], [_, .._] => (arithmetic: Void).impossible
-    | [_, .._], [] => (arithmetic: Void).impossible
+    | [], [_, .._] => (Nat.zeroNotSucc _ lengths).impossible
+    | [_, .._], [] => (Nat.succNotZero _ lengths).impossible
     | [x, ..u1], [y, ..v1] =>
       let counted := rewrite List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd) at none
       match e: ((x != y): Bool) with
         | True => (arithmetic: Void).impossible
         | False =>
-          List.consEqOfEq x y u1 v1 (DecEq.neFalse x y e) (List.eqOfZipCountNeZero u1 v1 (arithmetic) (arithmetic))
+          List.consEqOfEq x y u1 v1
+            (DecEq.neFalse x y e)
+            (List.eqOfZipCountNeZero u1 v1 (Nat.succInjective lengths) counted)
 
 --| A list's elements with one position blanked out show where the blank is:
 --| two such lists are equal only with the blank at the same position.
@@ -902,7 +904,7 @@ theorem List.setNoneMapSomeSamePosition ∀ (u v: List c) (i j: Nat)
     | [x, .._], [y, .._], Zero, Succ _ => (Option.noneNotSome y (Eq.cong (.headOr None) same)).impossible
     | [x, .._], [y, .._], Succ _, Zero => (Option.noneNotSome x (Eq.cong (.headOr None) same).flipped).impossible
     | [x, ..u1], [y, ..v1], Succ i1, Succ j1 =>
-      Eq.cong Succ (List.setNoneMapSomeSamePosition u1 v1 i1 j1 (arithmetic) (List.consTailEq _ _ _ _ same))
+      Eq.cong Succ (List.setNoneMapSomeSamePosition u1 v1 i1 j1 inU (List.consTailEq _ _ _ _ same))
     | [x, .._], [], Zero, _ => (List.consNotNil _ _ same).impossible
 
 --| Two lists that are the same once position `i` is blanked out in both are
@@ -928,7 +930,7 @@ theorem List.setNoneMapSomeSame ∀ [auto eq: DecEq c] (u v: List c) (i: Nat)
     | [x, ..u1], [y, ..v1], Succ i1 =>
       let first: x = y := Option.someInjective (Eq.cong (.headOr None) same)
       rewrite first then
-        match List.setNoneMapSomeSame u1 v1 i1 (arithmetic) (List.consTailEq _ _ _ _ same) with
+        match List.setNoneMapSomeSame u1 v1 i1 inU (List.consTailEq _ _ _ _ same) with
           | Inl rest => Inl (rewrite rest)
           | Inr (counted, common) => Inr (
             (rewrite List.countCons (List.zip u1 v1) (MkPair y y) (pair => pair.fst != pair.snd),
@@ -947,9 +949,9 @@ theorem List.setNoneMapSomeOfOneApart ∀ [auto eq: DecEq c] (u v: List c)
     (one: (List.zip u v).count (pair => pair.fst != pair.snd) = 1):
     ∃ (i: Nat) => i < u.length ∧ (u.map Some).set i None = (v.map Some).set i None :=
   match u, v with
-    | [], [] => (arithmetic: Void).impossible
-    | [], [_, .._] => (arithmetic: Void).impossible
-    | [_, .._], [] => (arithmetic: Void).impossible
+    | [], [] => (Nat.zeroNotSucc 0 one).impossible
+    | [], [_, .._] => (Nat.zeroNotSucc _ lengths).impossible
+    | [_, .._], [] => (Nat.succNotZero _ lengths).impossible
     | [x, ..u1], [y, ..v1] =>
       let counted := rewrite List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd) at one
       match e: ((x != y): Bool) with
@@ -958,4 +960,4 @@ theorem List.setNoneMapSomeOfOneApart ∀ [auto eq: DecEq c] (u v: List c)
           (0, arithmetic, rewrite rest)
         | False =>
           let (i1, below, blanked) := List.setNoneMapSomeOfOneApart u1 v1 (arithmetic) (arithmetic)
-          (Succ i1, arithmetic, List.consEqOfEq (Some x) (Some y) _ _ (rewrite DecEq.neFalse x y e) blanked)
+          (Succ i1, below, List.consEqOfEq (Some x) (Some y) _ _ (rewrite DecEq.neFalse x y e) blanked)
