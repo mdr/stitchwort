@@ -77,6 +77,10 @@ theorem List.countRangeFromEq ∀ (k c s: Nat): List.count (List.rangeFrom c s) 
 theorem List.countRangeEq ∀ (n k: Nat): List.count (List.range 0 n) (== k) = Bool.toNat (k < n) :=
   rewrite List.countRangeFromEq k n 0 then cases
 
+--| The range `a ..< b` has `x` once if `a ≤ x < b`, and not at all otherwise.
+theorem List.countRangeBetweenEq ∀ (a b x: Nat): (a ..< b).count (== x) = Bool.toNat (a ≤ x && x < b) :=
+  rewrite List.countRangeFromEq x (b - a) a then cases
+
 --| In a sorted list of numbers, an element is at most every later one.
 theorem List.sortedGetOrLe: ∀ (xs: List Nat) (d: Nat) => List.Sorted Nat.leq xs
       → ∀ (i j: Nat) => i ≤ j → j < List.length xs → List.getOr xs i d ≤ List.getOr xs j d
