@@ -608,6 +608,12 @@ pub fn whole_file(path: &str, old: &str, new: &str) -> crate::live::Edit {
 
 /// The lint `name` names, for `--fix=NAME`, or what's wrong with it.
 pub fn named(name: &str) -> Result<&'static Lint, String> {
+    if name.contains(',') {
+        return Err(format!(
+            "`--fix` takes one lint at a time, `--fix=NAME`, not a list (`{name}`); \
+             run it again for another lint"
+        ));
+    }
     match stitchwort_elab::lint::by_name(name) {
         Some(lint) if lint.class != FixClass::None => Ok(lint),
         Some(_) => Err(format!("`{name}` has no fix")),

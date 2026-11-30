@@ -610,8 +610,8 @@ enum Command {
         /// done, 1 a problem no fix accounts for (nothing written), 2
         /// refused
         #[arg(long, value_name = "NAME", num_args = 0..=1, require_equals = true,
-              default_missing_value = "")]
-        fix: Option<String>,
+              default_missing_value = "", action = clap::ArgAction::Append)]
+        fix: Vec<String>,
         /// With --fix: print the diff, and write nothing
         #[arg(long, requires = "fix")]
         dry_run: bool,
@@ -1606,13 +1606,13 @@ fn run(cli: Cli) -> ExitCode {
             targets,
             project,
             cache,
-            fix: Some(only),
+            fix,
             dry_run,
             json,
             ..
-        } => lint_cmd::fix(&lint_cmd::Args {
+        } if !fix.is_empty() => lint_cmd::fix(&lint_cmd::Args {
             targets: &targets,
-            only: (!only.is_empty()).then_some(only.as_str()),
+            only: &fix,
             dry_run,
             json,
             project: project.as_deref(),

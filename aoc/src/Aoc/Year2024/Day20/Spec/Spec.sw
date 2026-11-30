@@ -20,17 +20,12 @@ def onTrack (racetrack: Racetrack) (position: Position): Bool := position ∈ ra
 --| picosecond": the position one move from `position`; `None` into a wall or
 --| off the map.
 def moveTo (racetrack: Racetrack) (position: Position) (direction: Direction): Option Position :=
-  match position.step direction with
-    | Some next => if onTrack racetrack next then Some next else None
-    | None => None
+  (position.step direction).flatMap (next => if onTrack racetrack next then Some next else None)
 
 --| Where some moves from `position` end; `None` if one can't be made.
 def race (racetrack: Racetrack) (position: Position): List Direction → Option Position
   | [] => Some position
-  | [direction, ..rest] =>
-    match moveTo racetrack position direction with
-      | Some next => race racetrack next rest
-      | None => None
+  | [direction, ..rest] => (moveTo racetrack position direction).flatMap (next => race racetrack next rest)
 
 --| "The goal is to reach the end position as quickly as possible": some
 --| moves from `from` reach `to` in `time` picoseconds, and none sooner.

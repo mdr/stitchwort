@@ -26,6 +26,7 @@ use stitchwort_core::erase::proof_positions;
 use stitchwort_core::hash::{
     ContentHash, data_hash, def_hash, proofless_data_hash, proofless_hash, type_hash,
 };
+use stitchwort_core::term::Term;
 use stitchwort_core::{DataId, DefId, Ev, Limits};
 use stitchwort_elab::search::{constants, data_types};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
@@ -374,6 +375,15 @@ pub(crate) struct Decl {
     pub(crate) terms: Option<DeclTerms>,
     /// A data type's terms, kept like `terms`.
     pub(crate) data_terms: Option<term_diff::DataTerms>,
+    /// A theorem, so its statement alone is what it means.
+    pub(crate) theorem: bool,
+    /// A helper the elaborator lifted out of a declaration (a `match`'s):
+    /// its name isn't its own, and doesn't say which helper it is across
+    /// an edit.
+    pub(crate) lifted: bool,
+    /// The names of the lifted helpers it reaches, through other helpers
+    /// too: what its hash, and a comparison of its terms, cover with it.
+    pub(crate) helpers: BTreeSet<String>,
 }
 
 pub(crate) struct Statement {
@@ -664,6 +674,7 @@ impl LiveProject {
     ) -> BTreeMap<String, Hashed> {
         let g = &self.session.elab.ev();
         let _op = g.machine.budget.operation(self.session.elab.options.limits);
+        let lifted = self.session.elab.lifted_helpers();
         let mut out = BTreeMap::new();
         for (k, step) in self.steps.iter().enumerate() {
             if !wanted(k, &step.name) {
@@ -684,6 +695,9 @@ impl LiveProject {
                     ran_out,
                     terms: None,
                     data_terms: terms.then(|| term_diff::DataTerms::of(g, DataId(i))),
+                    theorem: false,
+                    lifted: false,
+                    helpers: BTreeSet::new(),
                 });
             }
             for i in step.defs.clone() {
@@ -705,6 +719,7 @@ impl LiveProject {
                             .is_some_and(|positions| positions.result),
                         names: term_diff::ref_names(
                             g,
+                            &lifted,
                             def.ty(),
                             def.body().map(|body| body.as_ref()),
                         ),
@@ -718,6 +733,9 @@ impl LiveProject {
                     ran_out,
                     terms,
                     data_terms: None,
+                    theorem: g.env.defs()[i].theorem(),
+                    lifted: lifted.contains(&i),
+                    helpers: lifted_reach(g, &lifted, i),
                 });
             }
             out.insert(
@@ -846,7 +864,7 @@ impl LiveProject {
         let g = &self.session.elab.ev();
         // The re-checked ids, by name: an edit that adds or removes a
         // declaration shifts the ids after it.
-        let new_ids = term_diff::NewIds::of(g);
+        let new_ids = term_diff::NewIds::of(g, self.session.elab.lifted_helpers());
         let limits = self.session.elab.options.limits;
         // (namespace, full name, the declaration now, if there is one, and
         // where its terms first differ outside proofs).
@@ -860,6 +878,10 @@ impl LiveProject {
         let mut others: Vec<String> = Vec::new();
         // Every accepted declaration, generated ones included.
         let mut accepted_ids: BTreeMap<Id, String> = BTreeMap::new();
+        // What each changed declaration is, by its name after the edit.
+        let mut kinds: BTreeMap<String, Kind> = BTreeMap::new();
+        // The lifted helpers the accepted declarations reach.
+        let mut accepted_helpers: BTreeSet<String> = BTreeSet::new();
         let keeps = |was: &Decl, now: &Decl, id: Id| {
             promise.keeps(was, now)
                 || (matches!(promise, Promise::Convertible { .. })
@@ -903,6 +925,7 @@ impl LiveProject {
             if same_names {
                 for ((exp, decl), id) in expected.iter().zip(&is.decls).zip(&ids) {
                     if !keeps(exp.1, decl, *id) {
+                        kinds.insert(decl.name.clone(), Kind::of(Some(exp.1), Some(decl)));
                         changed.push((
                             step.name.clone(),
                             decl.name.clone(),
@@ -910,6 +933,7 @@ impl LiveProject {
                             definition_difference(g, &new_ids, exp.1, *id),
                         ));
                     } else if exp.1.hash != decl.hash {
+                        accepted_helpers.extend(Kind::of(Some(exp.1), Some(decl)).helpers);
                         accepted.push(decl.name.clone());
                         if !is_theorem(decl) {
                             others.push(decl.name.clone());
@@ -925,9 +949,11 @@ impl LiveProject {
                 expected.iter().map(|(n, d)| (n.as_str(), *d)).collect();
             let is_names: BTreeSet<&str> = is.decls.iter().map(|d| d.name.as_str()).collect();
             for (decl, id) in is.decls.iter().zip(&ids) {
-                match was_by_name.get(decl.name.as_str()) {
+                let was = was_by_name.get(decl.name.as_str()).copied();
+                match was {
                     Some(was) if keeps(was, decl, *id) => {
                         if was.hash != decl.hash {
+                            accepted_helpers.extend(Kind::of(Some(was), Some(decl)).helpers);
                             accepted.push(decl.name.clone());
                             if !is_theorem(decl) {
                                 others.push(decl.name.clone());
@@ -935,33 +961,37 @@ impl LiveProject {
                             accepted_ids.insert(*id, decl.name.clone());
                         }
                     }
-                    Some(was) => changed.push((
-                        step.name.clone(),
-                        decl.name.clone(),
-                        Some(*id),
-                        definition_difference(g, &new_ids, was, *id),
-                    )),
-                    None => changed.push((step.name.clone(), decl.name.clone(), Some(*id), None)),
+                    _ => {
+                        kinds.insert(decl.name.clone(), Kind::of(was, Some(decl)));
+                        let difference =
+                            was.and_then(|was| definition_difference(g, &new_ids, was, *id));
+                        changed.push((step.name.clone(), decl.name.clone(), Some(*id), difference));
+                    }
                 }
             }
-            for (name, _) in &expected {
+            for (name, decl) in &expected {
                 if !is_names.contains(name.as_str()) {
+                    kinds.insert(name.clone(), Kind::of(Some(decl), None));
                     changed.push((step.name.clone(), name.clone(), None, None));
                 }
             }
         }
-        // A declaration generated from a changed one (`f.eq1`) isn't one
-        // more place to look.
+        // What the source declares, by full name: a declaration it doesn't
+        // was generated by the elaborator (`f.eq1`, `f.%match1`).
+        let mut where_declared = self.declared_at();
         let names: BTreeSet<String> = changed.iter().map(|c| c.1.clone()).collect();
+        let under = |name: &str, owner: &str| {
+            name.len() > owner.len()
+                && name.starts_with(owner)
+                && name.as_bytes()[owner.len()] == b'.'
+        };
+        // Generated from one of `owners`: not declared by the source, and
+        // named under it. A user's `Grid.step` is never generated.
         let generated = |name: &str, owners: &BTreeSet<String>| {
-            owners.iter().any(|owner| {
-                name.len() > owner.len()
-                    && name.starts_with(owner.as_str())
-                    && name.as_bytes()[owner.len()] == b'.'
-            })
+            !where_declared.by_name.contains_key(name)
+                && owners.iter().any(|owner| under(name, owner))
         };
         let accepted_names: BTreeSet<String> = accepted.iter().cloned().collect();
-        let owners: BTreeSet<String> = names.union(&accepted_names).cloned().collect();
         // A changed declaration generated from a re-proved theorem is part
         // of its proof: the cones below go through it.
         for (_, name, id, _) in &changed {
@@ -971,9 +1001,35 @@ impl LiveProject {
                 accepted_ids.insert(*id, name.clone());
             }
         }
-        changed.retain(|(_, name, _, _)| !generated(name, &owners));
-        accepted.retain(|name| !generated(name, &accepted_names));
-        others.retain(|name| !generated(name, &accepted_names));
+        // Which changed declarations aren't one more problem. A lifted
+        // helper is judged with what reaches it, below. Another declaration
+        // generated from a changed one (`f.eq1`, `f.%go`) is that one's
+        // problem already. A theorem generated from an accepted one says
+        // what its statement says about it (`f.eq1` follows `f`'s new
+        // body); anything else generated from an accepted declaration is a
+        // problem of its own (SW-5263).
+        let kind = |name: &str| kinds.get(name).cloned().unwrap_or_default();
+        changed.retain(|(_, name, _, _)| {
+            let kind = kind(name);
+            kind.lifted
+                || !(generated(name, &names) || (kind.theorem && generated(name, &accepted_names)))
+        });
+        // A changed lifted helper is covered by a declaration that reaches
+        // it: an accepted one's hash, or its comparison, which reads every
+        // helper by its terms, never by name (SW-5263); a changed one is the
+        // problem itself. A helper nothing compared reaches is a problem.
+        let mut covered = accepted_helpers;
+        for (_, name, _, _) in &changed {
+            if !kind(name).lifted {
+                covered.extend(kind(name).helpers);
+            }
+        }
+        changed.retain(|(_, name, _, _)| !kind(name).lifted || !covered.contains(name));
+        let generated_or_lifted = |name: &str| {
+            generated(name, &accepted_names) || kinds.get(name).is_some_and(|k| k.lifted)
+        };
+        accepted.retain(|name| !generated_or_lifted(name));
+        others.retain(|name| !generated_or_lifted(name));
         let other_names: BTreeSet<&String> = others.iter().collect();
         accepted.retain(|name| !other_names.contains(name));
         let ids: BTreeMap<Id, &str> = changed
@@ -993,7 +1049,6 @@ impl LiveProject {
                 })
                 .collect()
         };
-        let mut where_declared = self.declared_at();
         let mut out: Vec<ChangedMeaning> = changed
             .iter()
             .map(|(namespace, name, id, difference)| {
@@ -1096,6 +1151,51 @@ impl LiveProject {
 struct Accepted {
     theorems: Vec<String>,
     others: Vec<String>,
+}
+
+/// The names of the lifted helpers definition `id` reaches, through other
+/// helpers too.
+fn lifted_reach(g: &Ev, lifted: &BTreeSet<usize>, id: usize) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut seen = BTreeSet::new();
+    let mut todo = vec![id];
+    while let Some(i) = todo.pop() {
+        let def = &g.env.defs()[i];
+        let terms = std::iter::once(def.ty()).chain(def.body().map(|b| b.as_ref()));
+        for (t, _) in terms.flat_map(|t| t.subterms()) {
+            if let Term::Def(d) = t
+                && lifted.contains(&d.0)
+                && d.0 < g.env.defs().len()
+                && seen.insert(d.0)
+            {
+                out.insert(g.env.defs()[d.0].path().to_string());
+                todo.push(d.0);
+            }
+        }
+    }
+    out
+}
+
+/// What a changed declaration is, from its old and new versions.
+#[derive(Clone, Default)]
+struct Kind {
+    /// A lifted helper on either side.
+    lifted: bool,
+    /// A theorem on every side it has.
+    theorem: bool,
+    /// The lifted helpers it reaches on either side.
+    helpers: BTreeSet<String>,
+}
+
+impl Kind {
+    fn of(was: Option<&Decl>, now: Option<&Decl>) -> Self {
+        let sides = || was.into_iter().chain(now);
+        Kind {
+            lifted: sides().any(|d| d.lifted),
+            theorem: sides().all(|d| d.theorem),
+            helpers: sides().flat_map(|d| d.helpers.iter().cloned()).collect(),
+        }
+    }
 }
 
 fn is_theorem(decl: &Decl) -> bool {

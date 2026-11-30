@@ -1439,6 +1439,14 @@ impl Elaborator {
         }
     }
 
+    /// The helpers lifted out of declarations so far (a `match`'s, or a
+    /// plain view's), as indices into `globals.defs`. Source never writes
+    /// them, and an edit can renumber them, so their names don't say which
+    /// helper is which across an edit.
+    pub fn lifted_helpers(&self) -> std::collections::BTreeSet<usize> {
+        self.tables.lifted.iter().map(|(id, _)| id.0).collect()
+    }
+
     /// The definitions checked as part of namespace `namespace` of the
     /// project, as indices into `globals.defs`; empty if it wasn't checked.
     pub fn namespace_def_range(&self, namespace: &str) -> std::ops::Range<usize> {

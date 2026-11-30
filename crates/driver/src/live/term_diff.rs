@@ -13,9 +13,13 @@
 //! them. The old terms keep the old environment's ids, which an edit that
 //! adds or removes a declaration shifts: they're translated to the
 //! re-checked environment's ids by full name first. A name with no
-//! declaration now is the difference's place.
+//! declaration now is the difference's place. A helper the elaborator
+//! lifted (a `match`'s) isn't read by its name, which an edit can give
+//! another helper: it is the helper now with the same terms, or else its
+//! old body (SW-5263).
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -35,6 +39,15 @@ const SHOWN: usize = 80;
 pub(crate) struct RefNames {
     defs: BTreeMap<usize, String>,
     datas: BTreeMap<usize, String>,
+    /// The bodies, by old id, of the lifted helpers (a `match`'s) the
+    /// declaration reaches, through other helpers too. A helper's name
+    /// doesn't say which helper it is across an edit (a rewrite lifts
+    /// others, and renumbers them), so [`translate`] always reads one as
+    /// its old body, never by name. `None` if it had no body.
+    helpers: BTreeMap<usize, Option<Rc<Term>>>,
+    /// The helpers that reach themselves through helpers: reading them as
+    /// their bodies wouldn't end.
+    cyclic: BTreeSet<usize>,
 }
 
 /// A definition's type and body as they were before an edit, whether its
@@ -128,10 +141,76 @@ pub(crate) fn same_data(g: &Ev, old: &DataTerms, id: DataId, ids: &NewIds) -> bo
 }
 
 /// The full names of every definition and data type an old declaration's
-/// terms mention. Constructors are (data type, index), so a data type's
-/// name is enough.
-pub(crate) fn ref_names(g: &Ev, ty: &Term, body: Option<&Term>) -> RefNames {
-    ref_names_of(g, std::iter::once(ty).chain(body))
+/// terms mention, and the bodies of the lifted helpers (`lifted`, the
+/// elaborator's record of them) it reaches. Constructors are (data type,
+/// index), so a data type's name is enough.
+pub(crate) fn ref_names(
+    g: &Ev,
+    lifted: &BTreeSet<usize>,
+    ty: &Term,
+    body: Option<&Term>,
+) -> RefNames {
+    let mut names = ref_names_of(g, std::iter::once(ty).chain(body));
+    // The helpers' own mentions are named too, to a fixpoint.
+    loop {
+        let new: Vec<(usize, Option<Rc<Term>>)> = (names.defs.keys())
+            .filter(|id| lifted.contains(id) && !names.helpers.contains_key(id))
+            .map(|id| (*id, g.env.defs().get(*id).and_then(|d| d.body().cloned())))
+            .collect();
+        if new.is_empty() {
+            break;
+        }
+        for (id, body) in new {
+            if let Some(body) = &body {
+                let inner = ref_names_of(g, std::iter::once(body.as_ref()));
+                for (k, v) in inner.defs {
+                    names.defs.entry(k).or_insert(v);
+                }
+                for (k, v) in inner.datas {
+                    names.datas.entry(k).or_insert(v);
+                }
+            }
+            names.helpers.insert(id, body);
+        }
+    }
+    names.cyclic = cyclic_helpers(&names.helpers);
+    names
+}
+
+/// The helpers among `helpers` that reach themselves through others of
+/// them.
+fn cyclic_helpers(helpers: &BTreeMap<usize, Option<Rc<Term>>>) -> BTreeSet<usize> {
+    let calls = |id: usize| -> BTreeSet<usize> {
+        helpers
+            .get(&id)
+            .cloned()
+            .flatten()
+            .map_or_else(BTreeSet::new, |body| {
+                (body.subterms())
+                    .filter_map(|(t, _)| match t {
+                        Term::Def(d) if helpers.contains_key(&d.0) => Some(d.0),
+                        _ => None,
+                    })
+                    .collect()
+            })
+    };
+    helpers
+        .keys()
+        .copied()
+        .filter(|&start| {
+            let mut seen = BTreeSet::new();
+            let mut todo: Vec<usize> = calls(start).into_iter().collect();
+            while let Some(id) = todo.pop() {
+                if id == start {
+                    return true;
+                }
+                if seen.insert(id) {
+                    todo.extend(calls(id));
+                }
+            }
+            false
+        })
+        .collect()
 }
 
 /// [`ref_names`] for any terms.
@@ -168,16 +247,34 @@ fn ref_names_of<'t>(g: &Ev, terms: impl IntoIterator<Item = &'t Term>) -> RefNam
     names
 }
 
-/// The ids the re-checked environment gives declarations, by full name.
+/// The ids the re-checked environment gives declarations, by full name,
+/// and the helpers it lifted.
 #[derive(Default)]
 pub(crate) struct NewIds {
     defs: BTreeMap<String, usize>,
     datas: BTreeMap<String, usize>,
+    /// The lifted helpers by the name of what they're under (`f` for
+    /// `f.%match2`): where an old helper's counterpart is looked for.
+    lifted_under: BTreeMap<String, Vec<usize>>,
+    /// Each old helper's counterpart now, once looked for: a helper with
+    /// the same terms, whatever its name (see [`same_helper`]).
+    counterparts: RefCell<BTreeMap<usize, Option<usize>>>,
 }
 
 impl NewIds {
-    pub(crate) fn of(g: &Ev) -> Self {
+    pub(crate) fn of(g: &Ev, lifted: BTreeSet<usize>) -> Self {
+        let mut lifted_under: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for &id in &lifted {
+            if let Some(def) = g.env.defs().get(id) {
+                lifted_under
+                    .entry(parent(def.path()).to_string())
+                    .or_default()
+                    .push(id);
+            }
+        }
         NewIds {
+            lifted_under,
+            counterparts: RefCell::default(),
             defs: g
                 .env
                 .defs()
@@ -228,7 +325,7 @@ pub(crate) fn declaration(
         Err(TranslateError::Missing { name, path }) => {
             return Some(missing_difference("type", name, path));
         }
-        Err(TranslateError::TooDeep) => return None,
+        Err(TranslateError::TooDeep | TranslateError::Cycle) => return None,
     };
     if let Some(found) = compare(g, &old_ty, new_ty) {
         return Some(found.difference(g, "type"));
@@ -240,7 +337,7 @@ pub(crate) fn declaration(
                 Err(TranslateError::Missing { name, path }) => {
                     return Some(missing_difference("body", name, path));
                 }
-                Err(TranslateError::TooDeep) => return None,
+                Err(TranslateError::TooDeep | TranslateError::Cycle) => return None,
             };
             compare(g, &old_body, new_body).map(|found| found.difference(g, "body"))
         }
@@ -252,7 +349,7 @@ pub(crate) fn declaration(
                     Err(TranslateError::Missing { name, path }) => {
                         return Some(missing_difference("body", name, path));
                     }
-                    Err(TranslateError::TooDeep) => return None,
+                    Err(TranslateError::TooDeep | TranslateError::Cycle) => return None,
                 },
                 None => "(no body)".to_string(),
             };
@@ -271,7 +368,16 @@ pub(crate) fn declaration(
 /// convertible in the re-checked environment, the check `theorem _: old =
 /// new := byComputing` makes. The old terms' ids are read by name, so an
 /// old name with no declaration now, or a conversion that runs out of
-/// steps, is "not convertible".
+/// steps, is "not convertible". A lifted helper is never read by name: it
+/// is the helper now with the same terms, or else its old body
+/// ([`same_helper`]), and one that reaches itself through helpers gives up.
+///
+/// A recursive declaration's old body mentions itself, and that mention
+/// is read as the new declaration, so this checks `B_old[f_new] ≡
+/// B_new[f_new]`: that the new definition is a fixpoint of the old body.
+/// That makes the two equal because recursion terminates (the fixpoint is
+/// unique), not by conversion alone, which would need the old definition
+/// as a constant of its own (SW-5248 review, F5).
 pub(crate) fn convertible(
     g: &Ev,
     old: &DeclTerms,
@@ -303,24 +409,38 @@ pub(crate) fn convertible(
             if compare(g, &old_body, new_body).is_none() {
                 return true;
             }
-            // A body's case tree runs only inside its own definition: on
-            // a variable it gets stuck, which the machine treats as a bug.
-            // The old body isn't a definition any more, so what has a case
-            // is not decided here.
-            if has_case(&old_body) || has_case(new_body) {
-                return false;
-            }
             // Glued, as the kernel checks a body, so a call is compared by
             // its arguments before its unfolding is computed; and within
             // the check's limits, so a comparison that would run a long
             // computation runs out instead (SW-5203).
             let _op = g.machine.budget.operation(limits);
             let was = g.machine.glue.replace(true);
-            let values = stitchwort_core::value::eval(g, &[], &old_body)
-                .and_then(|a| stitchwort_core::value::eval(g, &[], new_body).map(|b| (a, b)));
-            let same = values
-                .and_then(|(a, b)| stitchwort_core::value::conv(g, 0, &a, &b))
-                .unwrap_or(false);
+            // A body's case tree runs only inside its own definition: on
+            // a variable it gets stuck, which the machine treats as a bug.
+            // The old body isn't a definition any more, so a body that has
+            // a case is compared by its tree below.
+            let same = !has_case(&old_body) && !has_case(new_body) && {
+                let values = stitchwort_core::value::eval(g, &[], &old_body)
+                    .and_then(|a| stitchwort_core::value::eval(g, &[], new_body).map(|b| (a, b)));
+                values
+                    .and_then(|(a, b)| stitchwort_core::value::conv(g, 0, &a, &b))
+                    .unwrap_or(false)
+            };
+            // Two bodies with different case trees can still be the same
+            // function (a `match` and `Option.map`, a `match` helper and a
+            // lambda's): their trees are walked side by side, a leaf that
+            // calls a definition opened to its own tree (SW-5248).
+            let same = same || {
+                let k = old_body.count_lams();
+                k == new_body.count_lams()
+                    && stitchwort_core::value::conv_open_bodies(
+                        g,
+                        k,
+                        &Rc::new(old_body),
+                        &Rc::new(new_body.clone()),
+                    )
+                    .unwrap_or(false)
+            };
             g.machine.glue.set(was);
             same
         }
@@ -355,8 +475,14 @@ fn missing_difference(prefix: &str, name: String, path: Vec<String>) -> Differen
 }
 
 enum TranslateError {
-    Missing { name: String, path: Vec<String> },
+    Missing {
+        name: String,
+        path: Vec<String>,
+    },
     TooDeep,
+    /// A lifted helper that reaches itself through helpers, which can't be
+    /// read as its body.
+    Cycle,
 }
 
 /// `id` in the re-checked environment, by the full name it had.
@@ -401,6 +527,42 @@ fn translate_data(
     }
 }
 
+/// What `name` is under: `f` for `f.%match2`.
+fn parent(name: &str) -> &str {
+    name.rfind('.').map_or("", |i| &name[..i])
+}
+
+/// The helper now that has the terms old helper `id` had (`body`, read
+/// with the re-checked ids), if there is one. A helper is never matched by
+/// its name alone, which an edit can give another helper: only a helper
+/// whose body is the same term outside proofs is the same function (delta
+/// both ways), so the old one can be read as it. Otherwise [`translate`]
+/// reads the old helper as its body. Only the helpers under the same name
+/// as the old one are tried, which keeps the search short.
+fn same_helper(
+    g: &Ev,
+    id: DefId,
+    body: &Term,
+    names: &RefNames,
+    ids: &NewIds,
+) -> Result<Option<usize>, TranslateError> {
+    if let Some(found) = ids.counterparts.borrow().get(&id.0) {
+        return Ok(*found);
+    }
+    let name = names.defs.get(&id.0).map_or("", String::as_str);
+    let old = translate(g, body, names, ids, &mut Vec::new())?;
+    let found = (ids.lifted_under.get(parent(name)).into_iter().flatten()).find(|&&now| {
+        g.env
+            .defs()
+            .get(now)
+            .and_then(|def| def.body())
+            .is_some_and(|new| compare(g, &old, new).is_none())
+    });
+    let found = found.copied();
+    ids.counterparts.borrow_mut().insert(id.0, found);
+    Ok(found)
+}
+
 /// The old term with the re-checked environment's ids. Its source locations
 /// are dropped, as the hash ignores them.
 fn translate(
@@ -417,7 +579,20 @@ fn translate(
     Ok(match term {
         Term::Loc(_, inner) => translate(g, inner, names, ids, path)?,
         Term::Var(i) => Term::Var(*i),
-        Term::Def(id) => Term::Def(translate_def(names, ids, *id, path)?),
+        Term::Def(id) => match names.helpers.get(&id.0) {
+            Some(_) if names.cyclic.contains(&id.0) => return Err(TranslateError::Cycle),
+            Some(Some(body)) => match same_helper(g, *id, body, names, ids)? {
+                Some(now) => Term::Def(DefId(now)),
+                None => translate(g, body, names, ids, path)?,
+            },
+            Some(None) => {
+                return Err(TranslateError::Missing {
+                    name: names.defs.get(&id.0).cloned().unwrap_or_default(),
+                    path: path.to_vec(),
+                });
+            }
+            None => Term::Def(translate_def(names, ids, *id, path)?),
+        },
         Term::Data(d, args) => {
             let d = translate_data(names, ids, *d, path)?;
             let name = data_name(g, d);
@@ -1002,4 +1177,39 @@ fn quot_name(form: QuotForm) -> &'static str {
 /// `term` printed with `names` (the old declaration's), cut short.
 fn show(g: &Ev, names: &[Name], term: &Term) -> String {
     cut_to(&pretty::term_for_message(g, names, term), SHOWN)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stitchwort_core::term::Icit;
+
+    fn calls(ids: &[usize]) -> Option<Rc<Term>> {
+        let mut term = Term::Var(0);
+        for &id in ids {
+            term = Term::App(Rc::new(term), Rc::new(Term::Def(DefId(id))), Icit::Explicit);
+        }
+        Some(Rc::new(term))
+    }
+
+    /// Helpers that call each other in a ring are cyclic, and so is one
+    /// that calls itself; one that only calls into the ring isn't, though
+    /// reading it as its body reaches the ring, which gives up (SW-5248
+    /// review, F6).
+    #[test]
+    fn term_diff_finds_helpers_that_reach_themselves() {
+        let helpers: BTreeMap<usize, Option<Rc<Term>>> = [
+            (1, calls(&[2])),
+            (2, calls(&[3])),
+            (3, calls(&[1])),
+            (4, calls(&[1])),
+            (5, calls(&[5])),
+            (6, calls(&[])),
+            (7, None),
+        ]
+        .into_iter()
+        .collect();
+        let cyclic: Vec<usize> = cyclic_helpers(&helpers).into_iter().collect();
+        assert_eq!(cyclic, vec![1, 2, 3, 5]);
+    }
 }

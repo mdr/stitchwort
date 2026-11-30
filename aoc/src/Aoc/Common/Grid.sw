@@ -200,9 +200,7 @@ def Grid.contains (grid: Grid a) (position: Position): Bool := position.within g
 
 --| The position one step in `direction`, if it is on the grid's rectangle.
 def Grid.step (grid: Grid a) (position: Position) (direction: Direction): Option Position :=
-  match position.step direction with
-    | Some next => if grid.contains next then Some next else None
-    | None => None
+  (position.step direction).flatMap (next => if grid.contains next then Some next else None)
 
 --| Mapping the cells keeps the first row's length.
 theorem mapFirstWidth ∀ (rows: List (List a)) (f: Position → a → b): firstWidth (mapCells rows f) = firstWidth rows :=

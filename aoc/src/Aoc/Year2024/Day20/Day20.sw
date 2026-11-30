@@ -53,9 +53,7 @@ def Racetrack.isTrack (racetrack: Racetrack) (position: Position): Bool := posit
 
 --| The position one step in `direction`, if it's track.
 def Racetrack.move (racetrack: Racetrack) (position: Position) (direction: Direction): Option Position :=
-  match position.step direction with
-    | Some next => if racetrack.isTrack next then Some next else None
-    | None => None
+  (position.step direction).flatMap (next => if racetrack.isTrack next then Some next else None)
 
 --| The track positions one step away, each taking one picosecond.
 def Racetrack.edges (racetrack: Racetrack) (position: Position): List (Position, Nat) :=
