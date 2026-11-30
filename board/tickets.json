@@ -1,5 +1,5 @@
 {
-  "next": 5276,
+  "next": 5277,
   "tickets": [
     {
       "id": 47,
@@ -31575,6 +31575,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5265 (Opus). Kernel conversion change: Opus/Fable, needs docs/core.md.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5276,
+      "title": "stitchwort rename takes 32 s (one core, 1.7 GB) to rename a function used in 3 places in one AoC day (Aoc.Year2018.Day04.napsOf); target sub-second, ideally a few hundred ms: probably re-checks the whole project before and after instead of only the namespaces that can change",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5276",
+      "labels": [
+        "kind:perf",
+        "impact:high"
+      ],
+      "epic": "performance",
+      "body": "Reported by the AoC 2018 session for Matt (30 Nov 2026): 'Matt asks you to prioritize a fix; his bar is sub-second, ideally a few hundred ms'. Repro in aoc/: stitchwort rename Aoc.Year2018.Day04.napsOf reconstructNaps (3 places in 2 files). /usr/bin/time -l: 31.6 s wall, 30.2 s user, 1.7 GB peak. Profile first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
