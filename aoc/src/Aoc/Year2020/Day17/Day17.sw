@@ -47,7 +47,7 @@ def parseSlice (input: Text): {Fail} Slice := { grid = parseGrid input cubeState
 type Cube = { coordinates: List Int }
 
 --| Ordered by coordinates, so cubes can be the keys of a `Map` and a `Set`.
-instance Cube.instOrd: Ord Cube := Ord.byKey (cube => cube.coordinates) (a b same => Cube.ext a b same)
+instance Cube.instOrd: Ord Cube := Ord.byKey (.coordinates) (a b same => Cube.ext a b same)
 
 --| Every list of coordinates within 1 of `coordinates` in each place,
 --| `coordinates` itself among them: 3 ^ n lists of n.
