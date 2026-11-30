@@ -1,5 +1,5 @@
 {
-  "next": 5343,
+  "next": 5344,
   "tickets": [
     {
       "id": 47,
@@ -32792,15 +32792,31 @@
     {
       "id": 5342,
       "title": "Std lints are invisible: check --std --warnings never reports lint hints (library lints are pinned), so std sweeps (SW-5329 unused-pattern, L-MATCH-SOME's Parse.Tests.wordOf/numberOf) have no counter; give std a lint report (e.g. stitchwort lint --std NAMESPACE) that lists them without changing the pins",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5342",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
       "body": "From SW-5283 and SW-5336 (30 Nov 2026): both lanes had to copy std files into a probe project to count firings.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5343,
+      "title": "Sweep std for lint hints: apply every lint's fixes across std, then keep it clean",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 30 Nov 2026: 'we should probably sweep std for lint hints too'. After SW-5342 (std lint report). Run every lint over all of std, apply the fixes that pass the trial (lint --fix, convertible or same-term), hand-fix what the fixer can't where the fix is clearly right, and list the rest with a reason (e.g. a name kept in a proof's induction shape). Hashes move: fine (D2303); re-pin any natives whose hashes move (as SW-5323 did for Text.toNat). Absorbs SW-5329's std part. Afterwards std stays clean: decide with the orchestrator whether std's lint count gets pinned at zero in a test so new hints show up. Split by namespace across a few lanes if large; DeepSeek candidate for the mechanical parts.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
