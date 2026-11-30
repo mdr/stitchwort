@@ -30904,9 +30904,9 @@
     {
       "id": 5238,
       "title": "A decision made on a let body that still has something waiting (an untyped lambda parameter) gives a different term from the annotated one, which proofs can't match (expected e => 1 < e.snd, found e => 2 <= e.snd)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5238",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -30920,9 +30920,9 @@
     {
       "id": 5239,
       "title": "A rewrite rule mentioning a let whose lambda had a waiting part never sees it settled: 'found no (entries.filter (e => _)).length'",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5238",
       "labels": [
         "kind:bug",
         "impact:medium"
