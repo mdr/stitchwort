@@ -32430,7 +32430,7 @@
     {
       "id": 5322,
       "title": "Microtypes stage 1 (D3828-D3831): type T = new B, a one-field record whose name is its constructor and pattern; Show prints the bare value (toText) and GuardId 10 in containers (toSource); DecEq and Ord stated through the field; constructor-only literals with the numeral note, plus a per-type opt-in to bare literals; crosses JS as its field; Rust formatter prints it, tools/fmt refuses it; guide, syntax.md, tour page",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5322",
       "labels": [
@@ -32438,7 +32438,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "Design docs/proposals/microtypes-2.md (SW-5307, Fable). D3828 'yes, new Nat'; D3829 (c) literals opt-in per type; D3830 (a) print the bare value; D3831 tools/fmt refuses for now (Matt, 30 Nov 2026). Orchestrator's calls per the note: field named value, new types cross JS as their field, type parameters allowed. Opus. Don't edit aoc/src/Aoc/Year2018.",
+      "body": "Design docs/proposals/microtypes-2.md (SW-5307, Fable). D3828 'yes, new Nat'; D3829 (c) literals opt-in per type; D3830 (a) print the bare value; D3831 tools/fmt refuses for now (Matt, 30 Nov 2026). Orchestrator's calls per the note: field named value, new types cross JS as their field, type parameters allowed. Opus. Don't edit aoc/src/Aoc/Year2018.\n\nProgress (Opus lane, 30 Nov): built on lane/SW-5322. type T = new B lowers to the record { value: B } with its constructor named T (Data::new_type: record whose ctor isn't %mk). Name is the type where a type is written, the constructor elsewhere. Literals: constructor-only with the note 'write `GuardId 10`'; opt-in spelled `type Seconds = new Nat with literals` (marker def T.%literals). Notes for base/new mix-ups (wrap it, `.value`). Show: toText the value, toSource `GuardId 10`. Ord = Ord.byKey T.value T.ext (Ord.byKey moved into core/OrdDerived.sw), so a < b is a.value < b.value by unfolding; DecEq already computes to the field's test. JS: unboxed by default (no params, non-Option field). Rust fmt prints it; tools/fmt already refuses every `type` (exit 3). Tests: syntax unit (2), test:example new-type, hash_stability|warning_pins, examples::soundness, guide::, the_guide_examples_check, fmt golden; tools/fmt check passed. SW-5311 not fixed for brace records.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
