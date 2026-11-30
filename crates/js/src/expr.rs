@@ -164,8 +164,13 @@ impl<'g> Gen<'g> {
                     format!("{{ {} }}", fields.join(", "))
                 }
             }
-            // Proofs are erased, and transport along an equality does nothing.
-            Term::J(_, base, _, _) => self.expr(base, env)?,
+            // Proofs are erased, and transport along an equality does
+            // nothing, except along a proof that relies on an open goal,
+            // which may be false: there the run stops (D3820).
+            Term::J(_, base, _, _) => match self.g.machine.erasure.cast_stops() {
+                Some(stops) if let Some(hole) = stops.stop(self.g, term) => goal_stop(self.g, hole),
+                _ => self.expr(base, env)?,
+            },
             // A field, read as a `match` on the record reads it.
             Term::Proj(d, i, t) => {
                 if self.g.data(*d).ctors()[0].field_erased[*i] {

@@ -833,8 +833,13 @@ impl<'g> Lowerer<'g> {
             Term::Lam(..) => self.lambda(term)?,
             Term::Let(_, _, value, body, erased, _) => self.let_(value, body, *erased)?,
             Term::Ctor(d, c, args) => self.ctor(term, *d, *c, args)?,
-            // Proofs are erased, and transport along an equality does nothing.
-            Term::J(_, base, _, _) => self.expr(base)?,
+            // Proofs are erased, and transport along an equality does
+            // nothing, except along a proof that relies on an open goal,
+            // which may be false: there the run stops (D3820).
+            Term::J(_, base, _, _) => match self.cast_stop(term) {
+                Some(hole) => self.goal_stop(hole),
+                None => self.expr(base)?,
+            },
             Term::Proj(d, i, t) => {
                 let fields = self.g.data(*d).ctors()[0].fields.len();
                 self.expr(&Term::proj_as_match(*d, *i, fields, t.clone()))?
@@ -866,6 +871,42 @@ impl<'g> Lowerer<'g> {
                 return Err(internal("an unsolved metavariable in a checked definition"));
             }
         })
+    }
+
+    /// The open goal cast `j` stops at (`cast_stops.rs`), if any.
+    fn cast_stop(&self, j: &Term) -> Option<DefId> {
+        let stops = self.g.machine.erasure.cast_stops()?;
+        stops.stop(self.g, j)
+    }
+
+    /// A constant that stops the run when it's computed, as reaching open
+    /// goal `hole` does: named after it, with its message
+    /// ([`crate::host::goal_message`]), so the run says which `?` it was.
+    fn goal_stop(&mut self, hole: DefId) -> Expr {
+        let key = format!("stop at {}", hole.0);
+        if let Some(gid) = self.hoisted_of.get(&key) {
+            return Expr::Global(*gid);
+        }
+        let index = self.hoisted_base + self.hoisted.len();
+        let gid = GlobalId(u32::try_from(index).expect("globals fit"));
+        let path = self.g.def(hole).path();
+        let name = match crate::host::goal_message(path) {
+            Some(message) => format!("{path}{}{message}", crate::host::GOAL_MESSAGE_SEPARATOR),
+            None => path.to_string(),
+        };
+        self.hoisted.push(Global {
+            name: name.into(),
+            def: hole,
+            kind: GlobalKind::Constant {
+                body: Body {
+                    frame: 0,
+                    expr: Expr::Unreachable,
+                },
+            },
+            reuse: Reuse::None,
+        });
+        self.hoisted_of.insert(key, gid);
+        Expr::Global(gid)
     }
 
     fn exprs(&mut self, terms: &[&Term]) -> Result<Vec<Expr>> {

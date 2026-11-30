@@ -169,8 +169,10 @@ impl Elaborator {
     /// warning (D3818): it relies on open goals and on nothing else
     /// unfinished. A `?` standing for data stops the run where it's
     /// reached; one standing for a proof or a type is erased, so the run
-    /// never gets there (and a program that casts along a false one isn't
-    /// safe, which is why `eval` and tests still refuse these).
+    /// never gets there, except that a cast along a proof that relies on
+    /// one stops the run where it's reached, since the proof may be false
+    /// (D3820, `stitchwort_core::cast_stops`). `eval` and tests still
+    /// refuse these.
     pub fn runs_with_holes(&self, id: DefId) -> bool {
         if self.kernel.def(id).state() != stitchwort_core::globals::State::Final {
             return false;

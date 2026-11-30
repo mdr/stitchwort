@@ -471,6 +471,70 @@ fn run_and_build_go_ahead_with_holes_and_stop_where_one_is_reached() {
     }
 }
 
+/// A cast along a proof that relies on a `?` (here of a false equation)
+/// stops the run where it's reached, naming that `?`, instead of treating
+/// `7` as a `Bool`; a run that doesn't reach it finishes (D3820). On the
+/// interpreter, the reference evaluator, in native code and under `--js`.
+#[test]
+fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
+    let dir = project("run-cast", "sources: [src]\n");
+    std::fs::write(
+        dir.join("src/m.sw"),
+        "namespace Prog\n\n\
+         theorem natIsBool: Nat = Bool := ?\n\n\
+         def cast (h: Nat = Bool) (n: Nat): Bool := J (t p => t) n h\n\n\
+         def pick (n: Nat): Bool := if n == 0 then cast natIsBool 7 else n > 3\n\n\
+         def reached(): {IO} () := if cast natIsBool 7 then IO.print \"a\" else IO.print \"b\"\n\n\
+         def untaken(): {IO} () := if pick 5 then IO.print \"big\" else IO.print \"small\"\n",
+    )
+    .unwrap();
+    let stopped = |what: &str, stderr: &str| {
+        assert!(
+            stderr.contains("reached `?` at ")
+                && stderr.contains("src/m.sw:3:34 (`natIsBool` isn't written yet)"),
+            "{what}: {stderr}"
+        );
+    };
+    let mut runners: Vec<Vec<&str>> = vec![vec![], vec!["--reference"]];
+    if Command::new("node").arg("--version").output().is_ok() {
+        runners.push(vec!["--js"]);
+    }
+    for runner in runners {
+        let run = |name: &str| {
+            let mut args = vec!["run"];
+            args.extend(&runner);
+            args.push(name);
+            stitchwort(&dir, &args)
+        };
+        let untaken = run("Prog.untaken");
+        let stderr = text(&untaken.stderr);
+        assert_eq!(untaken.status.code(), Some(0), "{runner:?}: {stderr}");
+        assert_eq!(text(&untaken.stdout), "big\n", "{runner:?}: {stderr}");
+        let reached = run("Prog.reached");
+        let stderr = text(&reached.stderr);
+        assert_eq!(reached.status.code(), Some(1), "{runner:?}: {stderr}");
+        assert_eq!(text(&reached.stdout), "", "{runner:?}: {stderr}");
+        stopped(&format!("{runner:?}"), &stderr);
+    }
+    if Command::new("cc").arg("--version").output().is_ok() {
+        for (entry, ok) in [("Prog.untaken", true), ("Prog.reached", false)] {
+            let exe = dir.join(format!("built-{entry}"));
+            let built = stitchwort(&dir, &["build", entry, "-o", exe.to_str().unwrap()]);
+            assert!(built.status.success(), "{entry}: {}", text(&built.stderr));
+            let ran = Command::new(&exe).output().expect("run the executable");
+            let (stdout, stderr) = (text(&ran.stdout), text(&ran.stderr));
+            assert_eq!(ran.status.success(), ok, "{entry}: {stdout}{stderr}");
+            if ok {
+                assert_eq!(stdout, "big\n");
+            } else {
+                assert_eq!(stdout, "", "{stderr}");
+                stopped(entry, &stderr);
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A test that only mentions a theorem with an open goal, which is erased
 /// when the test runs, isn't affected.
 #[test]
