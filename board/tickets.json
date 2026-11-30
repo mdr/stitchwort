@@ -31115,7 +31115,7 @@
     {
       "id": 5248,
       "title": "lint --fix=option-map: 21 of 29 hints refused as 'new term isn't convertible with the old' (Option.map is defined by match; the hidden helper differs?), 6 not mentioned by the fix log; and --fix accepts only one lint name (comma lists and repeats refused)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5248",
       "labels": [
@@ -31123,10 +31123,20 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "SW-5232 (DeepSeek, 30 Nov 2026); list in docs/reviews/SW-5232-fix-leftovers.md. Two also refused because the result would need Option.flatMapCong (2021 Day16 andThen) or broke .some/.none lookups (2021 Day18 split). Reproduce first; the convertibility refusals may be the clause-lambda helper identity question (SW-5213).\n\nLane (Sonnet): cause = the trial refused any body with a case (term_diff::convertible), and a match helper of the old body is gone from the re-checked environment (translate: Missing). Fix: DeclTerms keeps the old helpers' bodies; conv_open_bodies walks both case trees side by side, opening a leaf call. aoc: 13 of 29 option-map hints now fixed; --fix takes one name, a list/repeat is refused with a message. Commits 4037b7006 9f254d9f5 f71f4347d. Left: Plane 200/203, Day11 80, Day18 Spec 44/82 still not convertible; 2 skipped-no-fix groups unchanged.",
+      "body": "SW-5232 (DeepSeek, 30 Nov 2026); list in docs/reviews/SW-5232-fix-leftovers.md. Two also refused because the result would need Option.flatMapCong (2021 Day16 andThen) or broke .some/.none lookups (2021 Day18 split). Reproduce first; the convertibility refusals may be the clause-lambda helper identity question (SW-5213).\n\nLane (Sonnet): cause = the trial refused any body with a case (term_diff::convertible), and a match helper of the old body is gone from the re-checked environment (translate: Missing). Fix: DeclTerms keeps the old helpers' bodies; conv_open_bodies walks both case trees side by side, opening a leaf call. aoc: 13 of 29 option-map hints now fixed; --fix takes one name, a list/repeat is refused with a message. Commits 4037b7006 9f254d9f5 f71f4347d. Left: Plane 200/203, Day11 80, Day18 Spec 44/82 still not convertible; 2 skipped-no-fix groups unchanged.\n\nDone (Sonnet): option-map trial keeps old helper bodies and compares case trees (conv_open_bodies, Opus-reviewed: docs/reviews/SW-5248-case-tree-conv-review.md); 13 of 29 aoc hints fixed, the rest refused/skipped with reasons; --fix takes one lint, with a clear refusal. Model result: Sonnet, needed fixes (review F3 tests, F9 doc), 62+6 min (est. 40).\nVerified with SW-5263/5248: driver lint_fix/trial/rename 69, core conv 23, hashes/pins 16, soundness, uncached aoc 303.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "6f17e73a3",
+        "91e0d2584",
+        "b4741736a",
+        "79aae4b50",
+        "629307591",
+        "f71f4347d",
+        "9f254d9f5",
+        "4037b7006",
+        "395366544"
+      ]
     },
     {
       "id": 5249,
@@ -31374,7 +31384,7 @@
     {
       "id": 5263,
       "title": "lint --fix's convertibility trial never checks a fix inside a lifted match helper: helpers are matched across the edit by name, so the owner looks unchanged, and the helper's failed comparison is dropped as 'generated' (name prefix owner.), which also catches user-written owner.x declarations; read %match helpers by their old body and decide 'generated' from what the elaborator emitted",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5263",
       "labels": [
@@ -31382,10 +31392,20 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "SW-5248 review F1, F2 (also F5: recursive declarations compared with self-reference pointing at the new definition; F6: helper recursion check misses cycles through another helper, stack overflow): docs/reviews/SW-5248-case-tree-conv-review.md, probe p5 (e2 applied unchecked on main and lane). On main before SW-5248. Reproduce first.\n\nDone (Opus lane, 30 Nov, ~35 min of 60 est.): 91e0d2584. Repro: two driver tests in lint_fix.rs failed on the old trial (swapped arms in a match on a call applied; Crate.bump's wrong rewrite applied beside an accepted Crate); both refused now. Old helpers (elaborator's lifted record) read as the new helper with the same terms, else their old body; cycles give up (F6, unit test). Changed helper dropped only when an accepted/changed declaration reaches it. Generated = not declared by the source + named under the owner; under an accepted owner only theorems dropped (F2). F5 noted in convertible's doc. aoc counts unchanged (6 applied before and after on 4 option-map + 2 method-section files); review p5: e2 refused now, and e1 (correct) too, since conv_open_bodies can't decide the if-then-match shape (review F12 a1).",
+      "body": "SW-5248 review F1, F2 (also F5: recursive declarations compared with self-reference pointing at the new definition; F6: helper recursion check misses cycles through another helper, stack overflow): docs/reviews/SW-5248-case-tree-conv-review.md, probe p5 (e2 applied unchecked on main and lane). On main before SW-5248. Reproduce first.\n\nDone (Opus lane, 30 Nov, ~35 min of 60 est.): 91e0d2584. Repro: two driver tests in lint_fix.rs failed on the old trial (swapped arms in a match on a call applied; Crate.bump's wrong rewrite applied beside an accepted Crate); both refused now. Old helpers (elaborator's lifted record) read as the new helper with the same terms, else their old body; cycles give up (F6, unit test). Changed helper dropped only when an accepted/changed declaration reaches it. Generated = not declared by the source + named under the owner; under an accepted owner only theorems dropped (F2). F5 noted in convertible's doc. aoc counts unchanged (6 applied before and after on 4 option-map + 2 method-section files); review p5: e2 refused now, and e1 (correct) too, since conv_open_bodies can't decide the if-then-match shape (review F12 a1).\n\nDone (Opus, 30 min of 60): helpers compared by content via Elaborator::lifted_helpers, never by name; 'generated' from the source outline; helper cycles give up (F6); F5 noted. Correct aoc fixes 6 before, 6 after. Follow-ups SW-5279-5281.\nVerified with SW-5263/5248: driver lint_fix/trial/rename 69, core conv 23, hashes/pins 16, soundness, uncached aoc 303.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "6f17e73a3",
+        "91e0d2584",
+        "b4741736a",
+        "79aae4b50",
+        "629307591",
+        "f71f4347d",
+        "9f254d9f5",
+        "4037b7006",
+        "395366544"
+      ]
     },
     {
       "id": 5264,
