@@ -1,5 +1,5 @@
 -- Chapter 8: abilities and handlers.
-import Std (Abort, Char, Each, Fail, IO, List, Nat, Option, Parse, Result, State, Text)
+import Std (Abort, Char, Each, Fail, IO, List, Nat, Option, Parse, Random, Result, State, Text)
 import Std.Effect (Effects)
 import Std.Fail (fail, need, ensure, toResult)
 import Std.Parse (char, nat)
@@ -70,6 +70,16 @@ def labelWithState (names: List Text): {State Nat} List Text :=
 
 test "numbered with State" := State.eval 1 (() => labelWithState ["tea", "milk"]) == ["1. tea", "2. milk"]
 -- end std-state
+
+-- begin std-random
+def twoRolls (): {State Nat} (Nat, Nat) := (Random.drawBetween 1 6, Random.drawBetween 1 6)
+
+test "rolls are from 1 to 6" := (Random.eval 42 twoRolls).fst in 1 ..= 6 ∧ (Random.eval 42 twoRolls).snd in 1 ..= 6
+test "the same seed replays" := Random.eval 42 twoRolls == Random.eval 42 twoRolls
+test "the second draw starts from the first's seed" :=
+  let (first, next) := Random.between 42 1 6
+  Random.eval 42 twoRolls == (first, (Random.between next 1 6).fst)
+-- end std-random
 
 -- begin polymorphic
 def applyTwice (f: a → {e} a) (x: a): {e} a := f (f x)

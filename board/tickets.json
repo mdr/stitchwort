@@ -31925,7 +31925,7 @@
     {
       "id": 5294,
       "title": "Docs catch-up for the last week's language and std changes: language reference (docs/syntax.md), language guide (docs/guide/) and feature tour (web/guide/): find every user-visible change since 23 Nov from git log and the board, check each is documented accurately, fix gaps and stale text, add tour pages for the newcomer-friendly ones",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5294",
       "labels": [
@@ -31933,7 +31933,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 30 Nov 2026: 'we've been making language changes in the last few days and today. Can we make sure we update the language reference ... or the language guide? ... anything that might be nice to have in the feature tour should be updated.' Excludes let p <- e (SW-5291 documents it). Std additions the AoC 2018 session asked for are fine to document; don't edit aoc/src/Aoc/Year2018.",
+      "body": "Matt, 30 Nov 2026: 'we've been making language changes in the last few days and today. Can we make sure we update the language reference ... or the language guide? ... anything that might be nice to have in the feature tour should be updated.' Excludes let p <- e (SW-5291 documents it). Std additions the AoC 2018 session asked for are fine to document; don't edit aoc/src/Aoc/Year2018.\n\nLane (Sonnet): reference (Random, Nat.bitLength/ceilLog2, Map.maxBy family, dedupAdjacent, three lemmas, E-INTERNAL), guide (Random over State, Map.maxBy, hint list), tour (47-emit-state, 48-holes, 14 maxBy, 39 Prop as Bool). Tests: guide 3 of 4 pass; the_guide_examples_check_and_pass_their_tests fails on main since SW-5253 (errors/*.sw expected to fail without --strict). Web tour test and web-guide pins pass.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
