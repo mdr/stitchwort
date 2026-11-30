@@ -1,5 +1,5 @@
 {
-  "next": 5331,
+  "next": 5333,
   "tickets": [
     {
       "id": 47,
@@ -32266,7 +32266,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "From SW-5307 (Fable, 30 Nov 2026), docs/proposals/microtypes-2.md probes. Independent of the microtypes design.",
+      "body": "From SW-5307 (Fable, 30 Nov 2026), docs/proposals/microtypes-2.md probes. Independent of the microtypes design.\n\nSW-5322 (30 Nov): new types' derived Ord is Ord.byKey T.value T.ext, so a < b unfolds to a.value < b.value. For brace-declared one-data-field records the same change would work; for two or more fields it changes every record's order and hashes (D2303: migration cost doesn't count; judge the end state).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -32571,6 +32571,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5283. One-line type alias.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5331,
+      "title": "A new type's derived Ord is a separate Ord.byKey dictionary in JS rather than sharing the base type's instance as SW-603 arranged for js.unboxed records (SW-603 measured 13-16% on Map- and sort-heavy code); measure, then share",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-5322 (30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5332,
+      "title": "stitchwort fmt joins match x with and a single arm onto one line, which reads worse (seen in guide snippets)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5322. Both formatters behave the same; tools/fmt must match.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
