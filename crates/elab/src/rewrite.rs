@@ -124,11 +124,25 @@ impl Place<'_> {
 /// ([`rewrite_goal`]): a later rule can fail on the type a rule left partly
 /// folded.
 pub(crate) fn infer_rewrite(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
-    crate::unfold_path::retried(
-        cx,
-        |cx| infer_rewrite_inner(cx, expr),
-        || report_retried(expr.span()),
-    )
+    let run = |cx: &mut Ctx| {
+        crate::unfold_path::retried(
+            cx,
+            |cx| infer_rewrite_inner(cx, expr),
+            || report_retried(expr.span()),
+        )
+    };
+    // As a `rewrite` against a goal is (`queue::tactic_or_wait`): a failure
+    // where a rule depended on a check from before it runs again resuming
+    // those (SW-5239). With no goal there is nothing to wait for.
+    let before = crate::undo::Snapshot::take(cx);
+    let (first, needed) = crate::queue::noting_rules(cx, run);
+    match first {
+        Err(e) if needed && !crate::undo::fatal(&e) => {
+            before.restore(cx);
+            crate::queue::retry_resuming_older(cx, needed, e, run)
+        }
+        result => result,
+    }
     .map_err(|d| resource_in_rewrite(d, expr))
 }
 
@@ -851,7 +865,7 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
     // (`queue::tactic_or_wait`, SW-5239).
     let decl = &cx.e.decl;
     if decl.rule_resumes_older.get() {
-        if cx.e.resume_rule_dependencies(cx, queued, rule_metas)? {
+        if cx.e.resume_rule_dependencies(queued, rule_metas)? {
             ty = cx.eval(&cx.quote_folded(&ty)?)?;
         }
     } else if !decl.rule_needs_older.get()

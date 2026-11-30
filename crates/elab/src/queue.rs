@@ -20,9 +20,11 @@
 //!   ([`Elaborator::settle_rule`]; D2087); and, for a tactic that failed
 //!   while a rule of it depended on a check queued before the rule (a
 //!   `let`'s `.field`, waiting for its lambda's parameter type), every
-//!   check from before the rule, in the rule, when the tactic is run again
-//!   ([`Elaborator::resume_rule_dependencies`]; SW-5239), the one exception
-//!   to invariant 3's scoping, made only where the tactic failed without it.
+//!   check from before the rule, in the rule, without defaults, when the
+//!   tactic is run again ([`retry_resuming_older`],
+//!   [`Elaborator::resume_rule_dependencies`]; SW-5239): the one exception
+//!   to invariant 3's scoping, made only where the tactic's failure was
+//!   final without it.
 //!
 //! The queue is per declaration, like the obligations: `clear_metas` and
 //! `rewind` empty it, and a [`crate::undo::Snapshot`] restores it. What is
@@ -956,11 +958,12 @@ pub(crate) fn tactic_or_wait(
     run: Tactic,
 ) -> Result<Term> {
     let before = crate::undo::Snapshot::take(cx);
-    match run_resuming_rule_dependencies(cx, expr, expected, run) {
+    let (first, needed) = noting_rules(cx, |cx| run(cx, expr, expected));
+    match first {
         Err(e) if !crate::undo::fatal(&e) => {
             before.restore(cx);
             let Some(m) = search_pending_in(cx, expected)? else {
-                return Err(e);
+                return retry_resuming_older(cx, needed, e, |cx| run(cx, expr, expected));
             };
             let check = WaitingTactic {
                 expr: expr.clone(),
@@ -974,49 +977,61 @@ pub(crate) fn tactic_or_wait(
     }
 }
 
-/// `run`, a tactic, against `expected`; if it fails after one of its
-/// `rewrite` rules depended on a check left waiting before the rule
-/// (`Decl::rule_needs_older`), run again from `before` with the rules
-/// resuming those checks once they can be
-/// ([`Elaborator::resume_rule_dependencies`]). The rule `List.lengthFilter
-/// xs big`, with `let big := e => e.snd > 1` before it, holds `big`'s
-/// `.snd`, which waits for `e`'s type: the rule fixes that type, or an
-/// earlier use of `big` has, but the `.snd` isn't the rule's own, so
-/// settling the rule doesn't resume it (invariant 3), and nothing can
-/// match through its placeholder (SW-5239). Only a failure runs again, so
-/// what succeeds without it is unchanged; if the second run fails too, the
-/// first run's error is the one given.
-fn run_resuming_rule_dependencies(
+/// `run`, a tactic or a `rewrite`, and whether one of the `rewrite` rules
+/// it elaborated depended on a check queued before the rule
+/// (`Decl::rule_needs_older`). The flag is the run's own: an enclosing
+/// run's is kept around it.
+pub(crate) fn noting_rules<T>(
     cx: &mut Ctx,
-    expr: &Expr,
-    expected: &Value,
-    run: Tactic,
-) -> Result<Term> {
-    let decl = &cx.e.decl;
-    let (needs, resumes) = (
-        decl.rule_needs_older.replace(false),
-        decl.rule_resumes_older.get(),
-    );
+    run: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> (Result<T>, bool) {
+    let outer = cx.e.decl.rule_needs_older.replace(false);
+    let result = run(cx);
+    (result, cx.e.decl.rule_needs_older.replace(outer))
+}
+
+/// A tactic or `rewrite` that failed with `error`, final (nothing in its
+/// goal is still to be settled, so it won't wait), its work undone: if one
+/// of its rules depended on a check queued before the rule (`needed`, from
+/// [`noting_rules`]), run once more as `again`, with each rule resuming the
+/// ready checks from before it ([`Elaborator::resume_rule_dependencies`]).
+/// The rule `List.lengthFilter xs big`, with `let big := e => e.snd > 1`
+/// before it, holds `big`'s `.snd`, which waits for `e`'s type: the rule
+/// fixes that type, or an earlier use of `big` has, but the `.snd` isn't
+/// the rule's own, so settling the rule doesn't resume it (invariant 3),
+/// and nothing can match through its placeholder (SW-5239). If the second
+/// run fails too, its work is undone and `error` is the one given.
+///
+/// Only an error that is final today runs again, so nothing that succeeds
+/// or waits today changes; but an error that reached an enclosing
+/// try-and-undo site (a record update checked with its type kept, then
+/// with a fresh parameter) sent it to its other reading, and with the
+/// second run succeeding the first reading is kept instead. So this turns
+/// some rejections into acceptances, and can change which reading such a
+/// site picks for a program that was rejected only at this tactic.
+pub(crate) fn retry_resuming_older<T>(
+    cx: &mut Ctx,
+    needed: bool,
+    error: Diagnostic,
+    again: impl FnOnce(&mut Ctx) -> Result<T>,
+) -> Result<T> {
+    if !needed || cx.e.decl.rule_resumes_older.get() {
+        return Err(error);
+    }
     let before = crate::undo::Snapshot::take(cx);
-    let first = run(cx, expr, expected);
-    let needed = cx.e.decl.rule_needs_older.replace(needs);
-    match first {
-        Err(e) if !crate::undo::fatal(&e) && needed && !resumes => {
-            before.restore(cx);
-            cx.e.decl.rule_resumes_older.set(true);
-            let again = run(cx, expr, expected);
-            cx.e.decl.rule_resumes_older.set(false);
-            cx.e.decl.rule_needs_older.set(needs);
-            match again {
-                Ok(term) => {
-                    count(&cx.e.session.stats.rule_resumed_older);
-                    Ok(term)
-                }
-                Err(again) if crate::undo::fatal(&again) => Err(again),
-                Err(_) => Err(e),
-            }
+    cx.e.decl.rule_resumes_older.set(true);
+    let (result, _) = noting_rules(cx, again);
+    cx.e.decl.rule_resumes_older.set(false);
+    match result {
+        Ok(term) => {
+            count(&cx.e.session.stats.rule_resumed_older);
+            Ok(term)
         }
-        first => first,
+        Err(e) if crate::undo::fatal(&e) => Err(e),
+        Err(_) => {
+            before.restore(cx);
+            Err(error)
+        }
     }
 }
 
@@ -1037,13 +1052,17 @@ impl Check for WaitingTactic {
         // stuck on the unknown computes now.
         let expected = cx.eval(&cx.quote_folded(&self.expected)?)?;
         let before = crate::undo::Snapshot::take(cx);
-        match (self.run)(cx, &self.expr, &expected) {
+        let (first, needed) = noting_rules(cx, |cx| (self.run)(cx, &self.expr, &expected));
+        match first {
             Ok(term) => Ok(Resumed::Done(term)),
             Err(e) if !crate::undo::fatal(&e) => {
                 before.restore(cx);
                 match search_pending_in(cx, &expected)? {
                     Some(m) => Ok(Resumed::Waiting(on(m))),
-                    None => Err(e),
+                    None => retry_resuming_older(cx, needed, e, |cx| {
+                        (self.run)(cx, &self.expr, &expected)
+                    })
+                    .map(Resumed::Done),
                 }
             }
             Err(e) => Err(e),
@@ -1710,25 +1729,24 @@ impl Elaborator {
             .any(|(t, _)| matches!(t, Term::Meta(m) if *m < metas && older.contains(m))))
     }
 
-    /// For a tactic run again ([`run_resuming_rule_dependencies`]): ladder
-    /// step 1 for the checks queued before a `rewrite` rule (whose own
-    /// checks are those from `from` on), with the rule's own settled after
-    /// each round, until nothing more can be resumed: whether anything was.
-    /// What the rule depends on ([`Elaborator::rule_depends_on_older`]) can be
-    /// a chain through checks the rule's type doesn't show (a decision
+    /// For a tactic run again ([`retry_resuming_older`]): ladder step 1
+    /// for the checks queued before a `rewrite` rule (whose own checks are
+    /// those from `from` on, already settled, and whose own unknowns are
+    /// those from `metas` on), and for everything queued since the rule
+    /// began, until nothing more can be resumed: whether anything was.
+    /// What the rule depends on ([`Elaborator::rule_depends_on_older`]) can
+    /// be a chain through checks the rule's type doesn't show (a decision
     /// waiting for a comparison's type, which waits for a `.field`), so all
-    /// of them are, as the next W3 would. A rule is a closed elaboration
-    /// whose search reads its pattern at once (invariant 7), so this is
-    /// the one place checks from outside it are resumed in it, and only for
-    /// a tactic that failed without it: they see what the declaration has
-    /// fixed by now, the rule included. A check running (this rule is in
-    /// it) isn't selected (invariant 4).
-    pub(crate) fn resume_rule_dependencies(
-        &self,
-        cx: &Ctx,
-        from: usize,
-        metas: usize,
-    ) -> Result<bool> {
+    /// the ready ones are resumed, as the next W3 would. No default is
+    /// applied: what an older check queues as it resumes (a literal in a
+    /// `.push 1`, waiting for an element type fixed later) lands after
+    /// `from` but isn't the rule's, and the rule's own were defaulted when
+    /// it was settled. A rule is a closed elaboration whose search reads
+    /// its pattern at once (invariant 7), so this is the one place checks
+    /// from outside it are resumed in it, and only for a tactic whose
+    /// failure was final without it. A check running (this rule is in it)
+    /// isn't selected (invariant 4).
+    pub(crate) fn resume_rule_dependencies(&self, from: usize, metas: usize) -> Result<bool> {
         let mut any = false;
         loop {
             let mut progress = false;
@@ -1742,11 +1760,15 @@ impl Elaborator {
                 }
             }
             if !progress {
-                return Ok(any);
+                break;
             }
             any = true;
-            Self::settle_rule(cx, from, metas)?;
+            self.resume_from(from)?;
         }
+        if any {
+            self.solve_rule_instances(metas)?;
+        }
+        Ok(any)
     }
 
     /// A fact given to `arithmetic` or `algebra` (`arithmetic [h]`, `algebra [2 * h]`),
@@ -1842,21 +1864,26 @@ impl Elaborator {
             count(&e.session.stats.rule_defaulted);
             e.resume_from(from).map(drop)
         })?;
-        // The dictionaries the rule's operators need whose types are now
-        // known (`m + 1` on a number whose type only a waiting literal
-        // said: its `Add`), found as `check::compare` finds them: only the
-        // rule's own (made at or after `metas`), and only those whose type
-        // has no unknown left, so the answer can't depend on when.
-        let own: Vec<usize> = (e.attempt.obligations.borrow().iter())
+        any |= e.solve_rule_instances(metas)?;
+        Ok(any)
+    }
+
+    /// The dictionaries a rule's operators need whose types are now known
+    /// (`m + 1` on a number whose type only a waiting literal said: its
+    /// `Add`), found as `check::compare` finds them: only the rule's own
+    /// (made at or after `metas`), and only those whose type has no unknown
+    /// left, so the answer can't depend on when. Whether any was found.
+    fn solve_rule_instances(&self, metas: usize) -> Result<bool> {
+        let own: Vec<usize> = (self.attempt.obligations.borrow().iter())
             .filter_map(|ob| match ob.meta.spine().0 {
                 Term::Meta(m) if *m >= metas => Some(*m),
                 _ => None,
             })
             .collect();
-        if !own.is_empty() {
-            any |= e.solve_ready_instances_keeping(&[], Some(&own))?;
+        if own.is_empty() {
+            return Ok(false);
         }
-        Ok(any)
+        self.solve_ready_instances_keeping(&[], Some(&own))
     }
 
     /// Invariant 7's closed pattern, for [`Elaborator::settle_rule`]: each

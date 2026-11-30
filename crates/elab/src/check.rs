@@ -9326,7 +9326,10 @@ pub(crate) fn decision_blocker(cx: &Ctx, term: &Term, depth: Depth) -> Result<Op
         return Ok(Some(placeholder));
     }
     let e = cx.e;
-    if e.attempt.operator_dictionaries.borrow().is_empty() {
+    // The noted dictionaries are kept once found: none unfound, nothing to
+    // look for (and nothing to read back).
+    if (e.attempt.operator_dictionaries.borrow().keys()).all(|m| cx.g().meta_solution(*m).is_some())
+    {
         return Ok(None);
     }
     // At `Depth::Value`, through the proposition's variables as for the
