@@ -36,7 +36,7 @@ theorem painted ∀ (c: Color): paint c = Blue := match c with
 -- prove `False = True` for `Some False`, which stays visible.
 def isSomeTrue: Option Bool → Bool
   | Some True => True
-  | _ => False
+  | _other => False
 
 theorem someTrue ∀ (o: Option Bool): isSomeTrue o = True := match o with
   | Some True => ?

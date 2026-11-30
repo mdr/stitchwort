@@ -119,7 +119,15 @@ impl Checker {
                 new_text: new_text.clone(),
             })
             .collect();
-        let trial = match p.live.trial(&trial_edits, &promise_of(lint.class)) {
+        // A fix of one edit that replaces what the lint reported (a
+        // definition's body) may be another class than its lint's.
+        let class = match (&edits[..], p.live.text(&relative)) {
+            ([(at, _)], Some(text)) => {
+                stitchwort_driver::fixes::fix_class(code, text, *at).unwrap_or(lint.class)
+            }
+            _ => lint.class,
+        };
+        let trial = match p.live.trial(&trial_edits, &promise_of(class)) {
             Ok(TrialOutcome::Checked(trial)) => trial,
             Ok(TrialOutcome::Refused(refusals)) => {
                 let lines: Vec<String> = refusals.iter().map(|r| r.describe(&doing)).collect();

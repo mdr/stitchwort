@@ -550,7 +550,7 @@ fn the_convertible_trial_refuses_a_rewrite_with_another_case_tree() {
             // The arms swapped.
             (
                 bumped,
-                "match o with | None => Some 0 | Some k => None",
+                "match o with | None => Some 0 | Some _ => None",
                 false,
             ),
             // `Some (f x)` against `map g`.
@@ -1045,5 +1045,61 @@ fn every_method_section_hint_is_accounted_for() {
         assert_eq!(accounted, hints, "{report:?}");
         assert!(report.skipped.is_empty(), "{report:?}");
         assert!(report.refused.is_empty(), "{report:?}");
+    })
+}
+
+/// A definition's own arms are written `:= match some |` with every hash
+/// kept; a definition whose body is a `match` on a parameter becomes
+/// `x |> match some |`, which is another term (convertible, so tried as one).
+#[test]
+fn a_definitions_clause_lambda_fixes_are_same_term_and_convertible() {
+    run(|| {
+        let source = "\
+namespace Clauses
+
+import Std (Nat, Option)
+
+type Event = | Begins (guard: Nat) | Sleeps
+
+def Event.beginning: (event: Event) → Option Nat
+  | Begins guard => Some guard
+  | _ => None
+
+def firstGuard (event: Event): Option Nat := match event with
+  | Begins guard => Some guard
+  | _ => None
+";
+        let mut live = project(&[("src/clauses.sw", source)], CONFIG);
+        let before = hashes(&live);
+        let report = lint_fix::fix(&mut live, Selection::Unasked, &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        let classes: Vec<_> = (report.applied.iter())
+            .map(|f| (f.declaration.as_deref(), f.class))
+            .collect();
+        assert_eq!(
+            classes,
+            [
+                (Some("Event.beginning"), FixClass::SameTerm),
+                (Some("firstGuard"), FixClass::Convertible)
+            ],
+            "{report:?}"
+        );
+        let after = &report.after["src/clauses.sw"];
+        assert!(
+            after.contains(
+                "def Event.beginning: Event → Option Nat := match some | Begins guard => guard"
+            ),
+            "{after}"
+        );
+        assert!(
+            !after.contains("match event with") && after.contains("event |> match some"),
+            "{after}"
+        );
+        // The generated equations are named differently, so compare the
+        // definitions themselves.
+        let after = hashes(&live);
+        let same = |name: &str| before[name].hash == after[name].hash;
+        assert!(same("Clauses.Event.beginning"));
+        assert!(!same("Clauses.firstGuard"));
     })
 }

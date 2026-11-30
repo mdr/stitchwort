@@ -2083,8 +2083,14 @@ impl Main {
             let Some(lsp_types::NumberOrString::String(code)) = &d.code else {
                 continue;
             };
-            let same_term = stitchwort_elab::lint::by_code(code)
-                .is_some_and(|l| l.class == stitchwort_elab::lint::FixClass::SameTerm);
+            let at = [
+                d.range.start.line,
+                d.range.start.character,
+                d.range.end.line,
+                d.range.end.character,
+            ];
+            let same_term =
+                fixes::fix_class(code, text, at) == Some(stitchwort_elab::lint::FixClass::SameTerm);
             if !same_term {
                 continue;
             }
@@ -2092,12 +2098,6 @@ impl Main {
             let replacement = data
                 .and_then(|data| data.get("replacement"))
                 .and_then(|r| r.as_str());
-            let at = [
-                d.range.start.line,
-                d.range.start.character,
-                d.range.end.line,
-                d.range.end.character,
-            ];
             let fix = fixes::fixes_for(text, code, at, &[], None, replacement)
                 .into_iter()
                 .find(|f| f.kind == FixKind::Lint);
@@ -2183,7 +2183,7 @@ impl Main {
                 // so it is the preferred fix.
                 let hint = d.severity == Some(DiagnosticSeverity::HINT);
                 let class = (fix.kind == FixKind::Lint)
-                    .then(|| stitchwort_elab::lint::by_code(code).map(|l| l.class))
+                    .then(|| fixes::fix_class(code, text, at))
                     .flatten();
                 // A proved-equal fix is a rewrite to check, not a fix.
                 let rewrite = hint || class == Some(stitchwort_elab::lint::FixClass::ProvedEqual);
