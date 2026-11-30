@@ -31065,7 +31065,7 @@
     {
       "id": 5247,
       "title": "lint --fix=method-section offers no fix for 57 of aoc's 58 L-METHOD-SECTION hints and says nothing (0 fixes, 0 refused, 0 skipped): find why and account for every hint, as SW-5194 did for membership",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5247",
       "labels": [
@@ -31073,10 +31073,19 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "SW-5232 (DeepSeek, 30 Nov 2026): the full list with file:line is in docs/reviews/SW-5232-fix-leftovers.md. Possibly a span bug in the method-section edit. Reproduce on e.g. Year2024/Day07/Tests/Examples.sw:37 first.",
+      "body": "SW-5232 (DeepSeek, 30 Nov 2026): the full list with file:line is in docs/reviews/SW-5232-fix-leftovers.md. Possibly a span bug in the method-section edit. Reproduce on e.g. Year2024/Day07/Tests/Examples.sw:37 first.\n\nDone (DeepSeek): method_section takes in closing brackets (bracket_range) and parses multi-line lambdas where they stand; every_method_section_hint_is_accounted_for test; 55 of 57 aoc hints applied, 2 comprehension-lowered lambdas skipped with a reason (SW-5258). Verified: lint_fix tests 38/38, uncached aoc 303 namespaces, hints 203 → 148. Model result: DeepSeek, worked, 50 min (est. 45).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "e70602de8",
+        "ebe7c2d25",
+        "65f882751",
+        "b8b750ef7",
+        "13c4112ae",
+        "979c30ee5",
+        "b25cc1659",
+        "04cdbb859"
+      ]
     },
     {
       "id": 5248,
