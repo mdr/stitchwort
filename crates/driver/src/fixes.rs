@@ -913,6 +913,7 @@ fn clause_lambda(text: &str, code: &str, from: usize, to: usize) -> Option<Vec<E
 fn clause_lambda_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_elab::lint::{MATCH_LAMBDA, MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::{Expr, MatchKind};
+    let (_, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
     // Parsed where it is: the alternatives' layout is read by column.
     let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
@@ -972,6 +973,7 @@ pub fn fix_class(code: &str, text: &str, at: Range) -> Option<stitchwort_elab::l
 fn clause_body_edit(text: &str, code: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::{Expr, MatchKind};
+    let (_, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
     let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
     let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
@@ -1184,13 +1186,24 @@ fn clause_arms(
 ) -> Option<String> {
     use stitchwort_elab::lint::{MATCH_SOME, MATCHES};
     use stitchwort_syntax::ast::Expr;
-    let at = |s: stitchwort_syntax::Span| padded.get(s.start as usize..s.end as usize);
     let first = arms.first()?;
     let start = first.0.start as usize;
     let mut out = String::from(keyword);
     // A space or a line break, as after `with`.
     out.push_str(padded.get(padded[..start].trim_end().len()..start)?);
     for (i, (arm_span, unguarded, body)) in arms.iter().enumerate() {
+        // A span ends before the bracket that closes its last argument: the
+        // body takes it in.
+        let (_, body_end) =
+            bracket_range(padded, body.span().start as usize, body.span().end as usize)?;
+        let arm_end = body_end.max(arm_span.end as usize);
+        let at = |s: stitchwort_syntax::Span| {
+            padded.get(
+                s.start as usize
+                    ..(s.end as usize)
+                        .max(bracket_range(padded, s.start as usize, s.end as usize)?.1),
+            )
+        };
         let head = padded.get(arm_span.start as usize..body.span().start as usize)?;
         if !head.starts_with('|') {
             return None;
@@ -1210,7 +1223,7 @@ fn clause_arms(
             }
         }
         if let Some(next) = arms.get(i + 1) {
-            out.push_str(padded.get(arm_span.end as usize..next.0.start as usize)?);
+            out.push_str(padded.get(arm_end..next.0.start as usize)?);
         }
     }
     Some(out)
@@ -1402,6 +1415,7 @@ fn balanced(t: &str) -> Option<&str> {
 /// with `Some x => e` as `o.flatMap (x => e)`.
 fn option_map(text: &str, from: usize, to: usize) -> Option<String> {
     use stitchwort_syntax::ast::{Expr, MatchKind, Pattern};
+    let (_, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
     let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
     let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
