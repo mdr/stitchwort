@@ -59,7 +59,7 @@ def spells (word: List Char) (grid: Grid) (r c: Nat) (direction: Direction): Boo
 --| How many positions (r, c) of the grid satisfy `p`: every column of every
 --| row.
 def countPositions (grid: Grid) (p: Nat → Nat → Nat): Nat :=
-  List.range 0 grid.rows.length |> .sumBy (r => List.range 0 (grid.rows.getOr r []).length |> .sumBy (c => p r c))
+  0 ..< grid.rows.length |> .sumBy (r => 0 ..< (grid.rows.getOr r []).length |> .sumBy (c => p r c))
 
 --| Part 1: every position and direction where XMAS starts.
 def part1Spec (grid: Grid): Nat := countPositions grid (r c => directions.count (spells ['X', 'M', 'A', 'S'] grid r c))

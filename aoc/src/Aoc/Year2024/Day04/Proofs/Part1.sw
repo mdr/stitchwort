@@ -253,8 +253,8 @@ theorem readsAtMissing ∀ (grid: Grid) (r c r0 c0 r1 c1 r2 c2 r3 c3: Nat)
 
 --| XMAS from every position in one direction, past the last row and column
 --| by 3.
-def inDirection (grid: Grid) (direction: Direction): Nat := List.sumBy (List.range 0 (height grid + 3)) (r =>
-  List.sumBy (List.range 0 (width grid + 3)) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))
+def inDirection (grid: Grid) (direction: Direction): Nat := List.sumBy (0 ..< (height grid + 3)) (r =>
+  List.sumBy (0 ..< (width grid + 3)) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))
 
 --| Along one row, a count that is 0 in the first three columns and is
 --| `readsAt` three columns on adds up to the `readsAt` count.
@@ -393,30 +393,29 @@ theorem specDirections ∀ (grid: Grid):
   let tall := height grid + 3
   let wide := width grid + 3
   calc part1Spec grid
-    _ = List.sumBy (List.range 0 tall) (r =>
-        List.sumBy (List.range 0 (rowOf grid r).length) (c =>
-          directions.count (spells ['X', 'M', 'A', 'S'] grid r c))) :=
+    _ = List.sumBy (0 ..< tall) (r =>
+        List.sumBy (0 ..< (rowOf grid r).length) (c => directions.count (spells ['X', 'M', 'A', 'S'] grid r c))) :=
       Eq.flipped
         (List.sumByRangeExtend _ rows.length tall arithmetic (r below => rewrite List.getOrPast rows r [] below))
-    _ = List.sumBy (List.range 0 tall) (r =>
-        List.sumBy (List.range 0 wide) (c => directions.count (spells ['X', 'M', 'A', 'S'] grid r c))) :=
-      List.sumByCong (List.range 0 tall) _ _ (r =>
+    _ = List.sumBy (0 ..< tall) (r =>
+        List.sumBy (0 ..< wide) (c => directions.count (spells ['X', 'M', 'A', 'S'] grid r c))) :=
+      List.sumByCong (0 ..< tall) _ _ (r =>
         Eq.flipped
           (List.sumByRangeExtend _ (rowOf grid r).length wide (rowFits grid r) (c right =>
             noneFromMissing grid r c (List.getPast (rowOf grid r) c right))))
-    _ = List.sumBy (List.range 0 tall) (r =>
-        List.sumBy (List.range 0 wide) (c =>
+    _ = List.sumBy (0 ..< tall) (r =>
+        List.sumBy (0 ..< wide) (c =>
           List.sumBy directions (direction => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))) :=
-      List.sumByCong (List.range 0 tall) _ _ (r =>
-        List.sumByCong (List.range 0 wide) _ _ (c => List.countSumBy directions (spells ['X', 'M', 'A', 'S'] grid r c)))
-    _ = List.sumBy (List.range 0 tall) (r =>
+      List.sumByCong (0 ..< tall) _ _ (r =>
+        List.sumByCong (0 ..< wide) _ _ (c => List.countSumBy directions (spells ['X', 'M', 'A', 'S'] grid r c)))
+    _ = List.sumBy (0 ..< tall) (r =>
         List.sumBy directions (direction =>
-          List.sumBy (List.range 0 wide) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))) :=
-      List.sumByCong (List.range 0 tall) _ _ (r =>
-        List.sumBySwap directions (List.range 0 wide) (c direction =>
+          List.sumBy (0 ..< wide) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))) :=
+      List.sumByCong (0 ..< tall) _ _ (r =>
+        List.sumBySwap directions (0 ..< wide) (c direction =>
           Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))
-    _ = List.sumBy directions (inDirection grid) := List.sumBySwap directions (List.range 0 tall) (r direction =>
-      List.sumBy (List.range 0 wide) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))
+    _ = List.sumBy directions (inDirection grid) := List.sumBySwap directions (0 ..< tall) (r direction =>
+      List.sumBy (0 ..< wide) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))
     _ = inDirection grid { down = Back, across = Back }
       + inDirection grid { down = Back, across = Stay }
       + inDirection grid { down = Back, across = Ahead }

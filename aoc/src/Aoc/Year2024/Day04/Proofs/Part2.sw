@@ -138,11 +138,11 @@ theorem specCrosses ∀ (grid: Grid):
   let rows := grid.rows
   let tall := height grid + 3
   let wide := width grid + 3
-  let centres := (r: Nat) => List.sumBy (List.range 0 wide) (c => Bool.toNat (crossAt grid r c))
-  let blocks := (r: Nat) => List.sumBy (List.range 0 (width grid + 2)) (c => crossRead grid r c)
+  let centres := (r: Nat) => List.sumBy (0 ..< wide) (c => Bool.toNat (crossAt grid r c))
+  let blocks := (r: Nat) => List.sumBy (0 ..< (width grid + 2)) (c => crossRead grid r c)
   let row := (r: Nat) =>
     calc centres (1 + r)
-      _ = List.sumBy (List.range 0 (width grid + 2 + 1)) (c => Bool.toNat (crossAt grid (1 + r) c)) := byComputing
+      _ = List.sumBy (0 ..= (width grid + 2)) (c => Bool.toNat (crossAt grid (1 + r) c)) := byComputing
       _ = blocks r :=
         List.sumByRangeSkipZeros 1
           (c => Bool.toNat (crossAt grid (1 + r) c))
@@ -153,28 +153,27 @@ theorem specCrosses ∀ (grid: Grid):
             rewrite first then crossAtLeft grid (1 + r))
           (c => crossAtCorner grid r c)
   calc part2Spec grid
-    _ = List.sumBy (List.range 0 tall) (r =>
-        List.sumBy (List.range 0 (rowOf grid r).length) (c => Bool.toNat (crossAt grid r c))) :=
+    _ = List.sumBy (0 ..< tall) (r => List.sumBy (0 ..< (rowOf grid r).length) (c => Bool.toNat (crossAt grid r c))) :=
       Eq.flipped
         (List.sumByRangeExtend _ rows.length tall arithmetic (r below => rewrite List.getOrPast rows r [] below))
-    _ = List.sumBy (List.range 0 tall) centres := List.sumByCong (List.range 0 tall) _ _ (r =>
+    _ = List.sumBy (0 ..< tall) centres := List.sumByCong (0 ..< tall) _ _ (r =>
       Eq.flipped
         (List.sumByRangeExtend _ (rowOf grid r).length wide (rowFits grid r) (c right =>
           crossAtMissing grid r c (List.getPast (rowOf grid r) c right))))
-    _ = List.sumBy (List.range 0 (height grid + 2 + 1)) centres := byComputing
-    _ = List.sumBy (List.range 0 (height grid + 2)) blocks :=
+    _ = List.sumBy (0 ..= (height grid + 2)) centres := byComputing
+    _ = List.sumBy (0 ..< (height grid + 2)) blocks :=
       List.sumByRangeSkipZeros 1 centres blocks
         (height grid + 2)
         (r early =>
           let first: r = 0 := arithmetic
           rewrite first then List.sumByRangeZero _ wide (c => crossAtTop grid c))
         row
-    _ = List.sumBy (List.range 0 (height grid + 2)) (r => List.sumBy (List.range 0 wide) (c => crossRead grid r c)) :=
-      List.sumByCong (List.range 0 (height grid + 2)) _ _ (r =>
+    _ = List.sumBy (0 ..< (height grid + 2)) (r => List.sumBy (0 ..< wide) (c => crossRead grid r c)) :=
+      List.sumByCong (0 ..< (height grid + 2)) _ _ (r =>
         Eq.flipped
           (List.sumByRangeExtend _ (width grid + 2) wide arithmetic (c right =>
             crossReadMissing grid r c (letterRight grid r c arithmetic))))
-    _ = List.sumBy (List.range 0 tall) (r => List.sumBy (List.range 0 wide) (c => crossRead grid r c)) :=
+    _ = List.sumBy (0 ..< tall) (r => List.sumBy (0 ..< wide) (c => crossRead grid r c)) :=
       Eq.flipped
         (List.sumByRangeExtend _ (height grid + 2) tall arithmetic (r below =>
           List.sumByRangeZero _ wide (c => crossReadMissing grid r c (letterBelow grid r c arithmetic))))

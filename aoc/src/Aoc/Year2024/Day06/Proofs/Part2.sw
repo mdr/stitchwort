@@ -242,7 +242,7 @@ theorem trapSetsSame ∀ (lab: Lab)
       calc Set.contains
         (((route lab (Some lab.startGuard) steps).toSet).filter (keeps lab (Sightlines.of lab.obstructions)))
         position
-        _ = (Set.contains ((route lab (Some lab.startGuard) steps).toSet) position
+        _ = (position ∈ (route lab (Some lab.startGuard) steps).toSet
             && keeps lab (Sightlines.of lab.obstructions) position) :=
           Set.containsFilter
             ((route lab (Some lab.startGuard) steps).toSet)
@@ -254,9 +254,9 @@ theorem trapSetsSame ∀ (lab: Lab)
             (Set.containsFromList position (route lab (Some lab.startGuard) steps))
         _ = (onMap lab position && trapsAt lab trapped position) :=
           keepsTrapsAt lab inside steps gone trapped decides simulates position
-        _ = (Set.contains ((positions lab).toSet) position && trapsAt lab trapped position) :=
+        _ = (position ∈ (positions lab).toSet && trapsAt lab trapped position) :=
           Eq.cong (has => has && trapsAt lab trapped position) (positionsHas lab position).flipped
-        _ = Set.contains (trapPositions lab trapped) position :=
+        _ = (position ∈ trapPositions lab trapped) :=
           Eq.flipped (Set.containsFilter ((positions lab).toSet) position (trapsAt lab trapped)))
 
 --| Part 2: for a guard who starts on the map and leaves, in a lab whose
