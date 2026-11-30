@@ -1,0 +1,7 @@
+749:const $Std$dOption$dflatMap = (v2, v3) => {
+761:const $Probe$dMonad$dMonad$dflatMap = (v1) => {
+766:const $Probe$dMonad$doptionMonad = { pure: ((v0) => ((v1) => ({ tag: "Some", value: v1 }))), flatMap: ((v0) => ((v1) => ($Std$dOption$dflatMap$c ??= ($p2) => ($p3) => $Std$dOption$dflatMap($p2, $p3)))) };
+767:const $Probe$dP38$dhalf = (v0) => ($Std$dNat$dequal($Std$dNat$dmod(v0, 2n), 0n).tag === "True" ? { tag: "Some", value: $Std$dNat$ddiv(v0, 2n) } : { tag: "None" });
+768:const $Probe$dP38$dquarterGeneric = (v1, v2, v3) => $Probe$dMonad$dMonad$dflatMap(v1)(undefined)(undefined)((v2)(v3))(v2);
+769:const $Probe$dP38$dquarterDirect = (v0) => $Std$dOption$dflatMap($Probe$dP38$dhalf(v0), $Probe$dP38$dhalf);
+770:const $Probe$dP38$dquarterDict = (v0) => $Probe$dP38$dquarterGeneric($Probe$dMonad$doptionMonad, $Probe$dP38$dhalf, v0);

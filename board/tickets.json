@@ -1,5 +1,5 @@
 {
-  "next": 5313,
+  "next": 5321,
   "tickets": [
     {
       "id": 47,
@@ -32206,7 +32206,7 @@
     {
       "id": 5309,
       "title": "A lawful Monad interface (D3827): Functor/Monad (or Bind) over Type → Type with the laws as proof fields, instances with their proofs (Option, Result e, List, NonEmptyList, …), generic lemmas from the laws, and let p <- e dispatching through it; explore as a test of Stitchwort's dependent types; design paper first",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32263,6 +32263,134 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5307 probes.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5313,
+      "title": "Elaborator: the container f of a function over f: Type → Type isn't inferred from a value: join (Some (Some 3)) fails 'expected _f (_f _a), but this has type Option (Option _)' (docs/proposals/lawful-monad/ P20, P21)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5309 (Fable, 30 Nov 2026), lawful Monad stage 3.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5314,
+      "title": "E-ARITY when a type's name is passed without its arguments (Monad Option): suggest the lambda a => Option a (lawful-monad P10)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5309.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5315,
+      "title": "{e} implicit isn't auto-bound in a record field's type as it is in a def signature (lawful-monad P32; workaround P32b)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5309.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5316,
+      "title": "E-AUTO-NONE on a non-Decidable record says to write an instance returning Decidable, which is wrong there (lawful-monad P42)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5309.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5317,
+      "title": "Function.ext with implicit functions: Quot.funext with _ for the two functions fails ('found (x => F x) = (x => F x)') plus W-MATCH-NOT-FOUND (lawful-monad P30Fail)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-5309.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5318,
+      "title": "Type arguments of a polymorphic record field aren't erased at run time: JS is Monad.flatMap(v1)(undefined)(undefined)(x)(k), curried (lawful-monad P38)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "From SW-5309.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5319,
+      "title": "Implicit arguments of a proof field print as a✝ unless the whole lambda is annotated (lawful-monad P31)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5309.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5320,
+      "title": "NonEmptyList.flatMap returns a List; add a version that stays non-empty (f: a → NonEmptyList b)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-5309.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
