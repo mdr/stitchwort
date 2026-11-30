@@ -32768,9 +32768,9 @@
     {
       "id": 5340,
       "title": "VS Code extension restarts its language server by itself when the server binary is rebuilt (no window reload; retire keystroke-driven vscode:reload)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5340",
       "labels": [
         "kind:improvement",
         "impact:medium"
