@@ -818,32 +818,42 @@ fn nonempty_brackets(text: &str, from: usize, to: usize) -> Option<Edit> {
 /// before the first `.` left out. The brackets around the lambda go if the
 /// section is an argument that takes none (a call's last argument, with
 /// nothing after it but a closing bracket or a comma), and come if a section
-/// with arguments is written without any. `None` if the text there isn't
-/// such a lambda (it has changed since), or runs over several lines.
+/// with arguments is written without any. A span ends before the bracket
+/// that closes its last argument, so the closing brackets are taken in
+/// ([`bracket_range`]); a lambda over several lines keeps its layout, which
+/// the formatter lays out with the declaration afterwards. `None` if the
+/// text there isn't such a lambda (it has changed since).
 fn method_section(text: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_syntax::ast::Expr;
+    let (from, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
-    if written.contains('\n') {
-        return None;
-    }
+    // Parsed where it is: a body over several lines reads its layout by
+    // column.
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
+    let padded = format!("{pad}{written}");
     let mut sources = SourceMap::new();
-    let file = sources.add("fix", written.to_string());
-    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    let file = sources.add("fix", padded.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &padded).ok()?;
     let Expr::Lam(names, _, _) = &expr else {
         return None;
     };
     let (_, more) = stitchwort_elab::lint::method_section_of(&expr)?;
     let param = &names.first()?.text;
     let body = written.strip_prefix(param.as_str())?.trim_start();
-    let body = body.strip_prefix("=>")?.trim_start();
-    let section = body.strip_prefix(param.as_str())?;
-    if !section.starts_with('.') {
+    let body = body.strip_prefix("=>")?;
+    // The receiver goes; the whitespace and line breaks after it stay, so
+    // the body keeps its layout.
+    let lead = body.len() - body.trim_start().len();
+    let section = body[lead..].strip_prefix(param.as_str())?;
+    let section = section.to_string();
+    if !section.trim_start().starts_with('.') {
         return None;
     }
     let before = text[..from].trim_end_matches(' ');
     let after = text[to..].trim_start_matches(' ');
     let bracketed = before.ends_with('(') && after.starts_with(')');
-    let (start, end, new_text) = if bracketed && !more {
+    let (start, end, new_text) = if bracketed && !more && !section.contains('\n') {
         let open = before.len() - 1;
         let close = to + (text[to..].len() - after.len()) + 1;
         let argument = text[..open]
