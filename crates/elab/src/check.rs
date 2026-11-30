@@ -9570,6 +9570,9 @@ fn compare_failed(cx: &mut Ctx, term: Term, found: &Value, expected: &Value) -> 
     if let Some(term) = crate::build::build(cx, &term, found, expected)? {
         return Ok(term);
     }
+    if let Some(term) = decide_results(cx, &term, found, expected)? {
+        return Ok(term);
+    }
     let site = crate::build::site(cx, found, expected)?;
     // The message shows the types as the failed comparison left them, as it
     // always has: repeat it, keeping what it solved before failing.
@@ -9583,6 +9586,113 @@ fn compare_failed(cx: &mut Ctx, term: Term, found: &Value, expected: &Value) -> 
         crate::build::Site::Note(note) => d.with_note(note),
         crate::build::Site::Nothing => d,
     })
+}
+
+/// Where a function returning `Bool` is expected, `term`, a function of the
+/// same explicit parameters returning a proposition, is decided at each
+/// argument: `x … => term x …`, with `term x …` decided as a `Bool` is
+/// wherever one is expected ([`decide_or_wait`]), so a named `big := e =>
+/// e.snd > 1` in `xs.filter big` gives the term `xs.filter (e => big e)`
+/// does, which decides a `Nat` comparison as `Nat.leq` (D3816, Lean's
+/// `Decidable.predToBool`, for any number of parameters). Only where the
+/// comparison has failed otherwise, so no accepted program changes. `None`
+/// unless the types have that shape, with nothing solved; an error if they
+/// do but the proposition has no decision procedure.
+#[inline(never)]
+fn decide_results(
+    cx: &mut Ctx,
+    term: &Term,
+    found: &Value,
+    expected: &Value,
+) -> Result<Option<Term>> {
+    let g = cx.g();
+    if !matches!(
+        (force(&g, found.clone())?, force(&g, expected.clone())?),
+        (
+            Value::Pi(_, Icit::Explicit, ..),
+            Value::Pi(_, Icit::Explicit, ..)
+        )
+    ) {
+        return Ok(None);
+    }
+    let span = cx.span;
+    let mut undecidable = false;
+    let decided = crate::undo::transaction(cx, |cx| {
+        let mark = cx.mark();
+        let mut names: Vec<Name> = Vec::new();
+        let result = (|| -> Result<Option<Term>> {
+            let (mut found, mut expected) = (found.clone(), expected.clone());
+            while let (
+                Value::Pi(x, Icit::Explicit, d1, c1, _),
+                Value::Pi(_, Icit::Explicit, d2, c2, _),
+            ) = (force(&g, found.clone())?, force(&g, expected.clone())?)
+            {
+                if !cx.unify(&d1, &d2)? {
+                    return Ok(None);
+                }
+                cx.bind_hidden(x.clone(), (*d1).clone());
+                let v = cx.last_var();
+                names.push(x);
+                found = c1.apply(&g, v.clone())?;
+                expected = c2.apply(&g, v)?;
+            }
+            if !matches!(force(&g, found.clone())?, Value::Sort(Sort::Prop)) {
+                return Ok(None);
+            }
+            // A result `{e} Bool` whose row is still unknown (`List.filter`'s
+            // `p`) is a pure `Bool`, as it is for a function that returns one.
+            if let Some(result) = effects::unknown_bare_value(cx, &expected)? {
+                effects::settle_empty(cx, &expected)?;
+                expected = result;
+            }
+            if !matches!(force(&g, expected.clone())?,
+                Value::Data(d, _) if g.env.registry().is_data(Builtin::Bool, d))
+            {
+                return Ok(None);
+            }
+            let n = names.len();
+            let mut applied = term.shift(&g, n, 0)?;
+            for i in (0..n).rev() {
+                applied = Term::app(applied, Term::Var(i));
+            }
+            match decide_or_wait(cx, span, &applied, &expected, Depth::Value) {
+                Ok(decided) => Ok(Some(decided)),
+                Err(e) if e.code == "E-AUTO-NONE" => {
+                    undecidable = true;
+                    Ok(None)
+                }
+                Err(e) => Err(e),
+            }
+        })();
+        cx.reset(mark);
+        let Some(mut decided) = result? else {
+            return Ok(None);
+        };
+        for name in names.into_iter().rev() {
+            decided = Term::Lam(name, Icit::Explicit, Rc::new(decided), ProofMark::Unknown);
+        }
+        Ok(Some(decided))
+    })?;
+    if undecidable {
+        let shown = cx.show_term(term);
+        return Err(cx
+            .error(
+                "E-TYPE-MISMATCH",
+                format!("`{shown}` can't be used as a `Bool` test"),
+                format!(
+                    "a function returning `Bool` is expected, and this has type `{}`: nothing \
+                     decides its proposition",
+                    cx.show(found)
+                ),
+            )
+            .with_note(
+                "where a function returning `Bool` is expected, one returning a proposition is \
+                 decided at each argument, but only if the proposition has a decision \
+                 procedure: an `instance` returning `Decidable …`",
+            )
+            .with_note("write the test as a function returning `Bool` instead"));
+    }
+    Ok(decided)
 }
 
 /// Whether `found` and `expected` unify, once the dictionaries they need

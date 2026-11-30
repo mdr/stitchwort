@@ -1,3 +1,5 @@
+import Std (List)
+
 -- begin booking
 type Booking = { name: Text, seats: Nat, wheelchair: Bool }
 
@@ -77,3 +79,21 @@ def below (x: Nat) [auto ok: x < 5]: Nat := x
 
 def firstBelow (xs: List Nat) (y: Nat) (m: y ∈ xs) (h: xs.all (x => x < 5)): Nat := below y
 -- end auto-all
+
+-- begin predicate
+def Booking.IsGroup (booking: Booking): Prop := booking.seats ≥ 4
+
+def groups (bookings: List Booking): List Booking := bookings.filter Booking.IsGroup
+
+def wheelchairs (bookings: List Booking): Nat :=
+  let needsOne := booking => booking.wheelchair = True
+  bookings.count needsOne
+
+test "groups" := (groups [ada, bo]).map .name == ["Bo"]
+test "wheelchairs" := wheelchairs [ada, bo] == 0
+
+theorem groupKept ∀ (bookings: List Booking) (booking: Booking)
+    (member: booking ∈ bookings) (big: booking.IsGroup):
+    booking ∈ groups bookings :=
+  List.memFilterIntro bookings Booking.IsGroup member big
+-- end predicate
