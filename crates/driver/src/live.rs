@@ -111,6 +111,10 @@ pub struct OutlineItem {
     pub name: String,
     pub kind: &'static str,
     pub ty: Option<String>,
+    /// Whether its type is a function type (a Pi), so the editor colours the
+    /// declaration as a function. Not read from the printed `ty`, whose arrow
+    /// is whatever the printer writes.
+    pub function: bool,
     /// Its name.
     pub range: Range,
     /// The whole declaration.
@@ -385,6 +389,7 @@ fn answers_from_with<'t>(
             name: s.name.clone(),
             kind: s.kind,
             ty: s.ty.clone(),
+            function: s.signature.is_some(),
             range: s.range,
             full_range,
             body_error: s.body_error,
@@ -1772,6 +1777,7 @@ fn syntactic_outline(file: &ParsedFile, implicit_namespace: Option<&str>) -> Vec
             name,
             kind,
             ty,
+            function: false,
             range,
             full_range: range,
             body_error: false,

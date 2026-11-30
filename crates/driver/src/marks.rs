@@ -190,10 +190,7 @@ pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark
     for item in &file.outline {
         push(
             item.range,
-            token_type(
-                item.kind,
-                item.ty.as_deref().is_some_and(|t| t.contains("->")),
-            ),
+            token_type(item.kind, item.function),
             DECLARATION,
         );
     }
