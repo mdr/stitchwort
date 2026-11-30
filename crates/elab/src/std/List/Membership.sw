@@ -1073,6 +1073,307 @@ theorem List.minByFirst ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (least: 
       ∧ (∀ (x: a) => x ∈ before → f least < f x) :=
   match xs with | [y, ..ys] => rewrite <- Option.someInjective found then List.foldMinByFirst f ys y
 
+-- `List.maxBy`, as for `List.minBy` above: the result is a member, its key is
+-- at least every member's, and no member before it has a key as large (the
+-- first of the largest wins). `List.maxAllBy` and `List.minAllBy` keep every
+-- member tied for the best key.
+
+--| Folding with `List.maxByStep` gives a key at least the start's.
+theorem List.foldMaxByGeStart ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (start: a):
+    f start <= f (List.foldLeft xs start (List.maxByStep f)) :=
+  match xs with
+    | [] => Ord.leRefl (f start)
+    | [y, ..ys] =>
+      match order: Ord.compare (f start) (f y) with
+        | Less =>
+          Ord.leTrans
+            (f start)
+            (f y)
+            (f (List.foldLeft ys y (List.maxByStep f)))
+            (Ord.lessLe (f start) (f y) (ord.lessThanOf (f start) (f y) order))
+            (List.foldMaxByGeStart f ys y)
+        | Greater | Equal => List.foldMaxByGeStart f ys start
+
+--| Folding with `List.maxByStep` gives a key at least each member's.
+theorem List.foldMaxByGeMember ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (start x: a)
+    (h: x ∈ xs):
+    f x <= f (List.foldLeft xs start (List.maxByStep f)) :=
+  match xs, h with
+    | [], member => member.impossible
+    | [y, ..ys], Inl same =>
+      rewrite Eq.flipped same then
+        match order: Ord.compare (f start) (f y) with
+          | Less => List.foldMaxByGeStart f ys y
+          | Greater =>
+            let flipped: Ord.compare (f y) (f start) = Less := rewrite order at ord.flip (f start) (f y)
+            Ord.leTrans
+              (f y)
+              (f start)
+              (f (List.foldLeft ys start (List.maxByStep f)))
+              (Ord.lessLe (f y) (f start) (ord.lessThanOf (f y) (f start) flipped))
+              (List.foldMaxByGeStart f ys start)
+          | Equal =>
+            let flipped: Ord.compare (f y) (f start) = Equal := rewrite order at ord.flip (f start) (f y)
+            Ord.leTrans
+              (f y)
+              (f start)
+              (f (List.foldLeft ys start (List.maxByStep f)))
+              (ord.lessEqOf (f y) (f start) (greater => Ordering.equalNotGreater (Eq.trans flipped.flipped greater)))
+              (List.foldMaxByGeStart f ys start)
+    | [y, ..ys], Inr member =>
+      match order: Ord.compare (f start) (f y) with
+        | Less => List.foldMaxByGeMember f ys y x member
+        | Greater | Equal => List.foldMaxByGeMember f ys start x member
+
+--| Folding with `List.maxByStep` gives the start or a member.
+theorem List.foldMaxByMember ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (start: a):
+    (List.foldLeft xs start (List.maxByStep f) = start) ∨ (List.foldLeft xs start (List.maxByStep f) ∈ xs) :=
+  match xs with
+    | [] => Inl byComputing
+    | [y, ..ys] =>
+      match order: Ord.compare (f start) (f y) with
+        | Less =>
+          match List.foldMaxByMember f ys y with
+            | Inl same => Inr (Inl same.flipped)
+            | Inr member => Inr (Inr member)
+        | Greater | Equal =>
+          match List.foldMaxByMember f ys start with
+            | Inl same => Inl same
+            | Inr member => Inr (Inr member)
+
+--| The case of [`List.foldMaxByFirst`] where the start is kept over `y`: given
+--| the split for `start :: ys`, which leaves `y` out, `y` goes after the start.
+theorem List.foldMaxByFirstKeep ∀ [auto ord: Ord b] (f: a → b) (ys: List a) (start y: a)
+    (kept: f y <= f start)
+    (split: ∃ (before: List a) => ∃ (after: List a) => ([start, ..ys]
+      = before ++ [List.foldLeft ys start (List.maxByStep f), ..after])
+      ∧ (∀ (z: a) => z ∈ before → f z < f (List.foldLeft ys start (List.maxByStep f)))):
+    ∃ (before: List a) => ∃ (after: List a) => ([start, y, ..ys]
+      = before ++ [List.foldLeft ys start (List.maxByStep f), ..after])
+      ∧ (∀ (z: a) => z ∈ before → f z < f (List.foldLeft ys start (List.maxByStep f))) :=
+  match split with
+    | Witness [] (Witness after (Both same earlier)) =>
+      let isStart: start = List.foldLeft ys start (List.maxByStep f) := List.consInjectiveHead same
+      Witness [] (Witness [y, ..ys] (Both (rewrite <- isStart) (z member => member.impossible)))
+    | Witness [c, ..before] (Witness after (Both same earlier)) =>
+      let isStart: start = c := List.consInjectiveHead same
+      let rest: ys = before ++ [List.foldLeft ys start (List.maxByStep f), ..after] := Eq.cong (.drop 1) same
+      let belowFold: f start < f (List.foldLeft ys start (List.maxByStep f)) :=
+        rewrite <- isStart at (earlier c (Inl byComputing))
+      Witness
+        [start, y, ..before]
+        (Witness after
+          (Both (Eq.cong (t => [start, y, ..t]) rest) (z member =>
+            match member with
+              | Inl same => rewrite <- same then belowFold
+              | Inr (Inl same) =>
+                rewrite <- same then
+                  Ord.leLessTrans (f y) (f start) (f (List.foldLeft ys start (List.maxByStep f))) kept belowFold
+              | Inr (Inr inBefore) => earlier z (Inr inBefore))))
+
+--| The result of folding with `List.maxByStep` from `start` over `xs` is the
+--| first element of `start :: xs` whose key is the largest: the list splits
+--| around it, and every element before it has a strictly smaller key.
+theorem List.foldMaxByFirst ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (start: a):
+    ∃ (before: List a) => ∃ (after: List a) => ([start, ..xs]
+      = before ++ [List.foldLeft xs start (List.maxByStep f), ..after])
+      ∧ (∀ (y: a) => y ∈ before → f y < f (List.foldLeft xs start (List.maxByStep f))) :=
+  match xs with
+    | [] => Witness [] (Witness [] (Both byComputing (y member => member.impossible)))
+    | [y, ..ys] =>
+      match order: Ord.compare (f start) (f y) with
+        | Less =>
+          let startBelow: f start < f y := ord.lessThanOf (f start) (f y) order
+          match List.foldMaxByFirst f ys y with
+            | Witness before (Witness after (Both split earlier)) =>
+              let below: ∀ (z: a) => z ∈ [start, ..before] → f z < f (List.foldLeft ys y (List.maxByStep f)) :=
+                z member =>
+                  match member with
+                    | Inl same =>
+                      rewrite <- same then
+                        Ord.lessLeTrans
+                          (f start)
+                          (f y)
+                          (f (List.foldLeft ys y (List.maxByStep f)))
+                          startBelow
+                          (List.foldMaxByGeStart f ys y)
+                    | Inr inBefore => earlier z inBefore
+              Witness [start, ..before] (Witness after (Both (rewrite split) below))
+        | Greater =>
+          let flipped: Ord.compare (f y) (f start) = Less := rewrite order at ord.flip (f start) (f y)
+          List.foldMaxByFirstKeep f ys start y
+            (Ord.lessLe (f y) (f start) (ord.lessThanOf (f y) (f start) flipped))
+            (List.foldMaxByFirst f ys start)
+        | Equal =>
+          let flipped: Ord.compare (f y) (f start) = Equal := rewrite order at ord.flip (f start) (f y)
+          List.foldMaxByFirstKeep f ys start y
+            (ord.lessEqOf (f y) (f start) (greater => Ordering.equalNotGreater (Eq.trans flipped.flipped greater)))
+            (List.foldMaxByFirst f ys start)
+
+--| `List.maxBy` finds a member, and its key is at least every member's.
+theorem List.maxBySome ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
+    (found: List.maxBy xs f = Some best):
+    (best ∈ xs) ∧ (∀ (x: a) => x ∈ xs → f x <= f best) :=
+  match xs with
+    | [y, ..ys] =>
+      let same := Option.someInjective found
+      Both
+        (match List.foldMaxByMember f ys y with
+          | Inl isY => Inl (Eq.trans same.flipped isY).flipped
+          | Inr member => Inr (rewrite same at member))
+        (x member =>
+          rewrite Eq.flipped same then
+            match member with
+              | Inl isY => rewrite Eq.flipped isY then List.foldMaxByGeStart f ys y
+              | Inr inRest => List.foldMaxByGeMember f ys y x inRest)
+
+--| `maxBy` finds nothing only in an empty list.
+theorem List.maxByNone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (found: List.maxBy xs f = None): xs = [] :=
+  match xs with | [] => byComputing
+
+--| `maxBy` finds something in a list with a member.
+theorem List.maxByNotNone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (y: a) (member: y ∈ xs): List.maxBy xs f ≠ None :=
+  match xs with | [x, ..ys] => Option.someNotNone _
+
+--| `minBy` finds something in a list with a member.
+theorem List.minByNotNone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (y: a) (member: y ∈ xs): List.minBy xs f ≠ None :=
+  match xs with | [x, ..ys] => Option.someNotNone _
+
+--| `List.maxBy` finds the FIRST element with the largest key: the list
+--| splits around the result, and every element before it has a strictly
+--| smaller key.
+theorem List.maxByFirst ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
+    (found: List.maxBy xs f = Some best):
+    ∃ (before: List a) => ∃ (after: List a) => (xs = before ++ [best, ..after])
+      ∧ (∀ (x: a) => x ∈ before → f x < f best) :=
+  match xs with | [y, ..ys] => rewrite <- Option.someInjective found then List.foldMaxByFirst f ys y
+
+--| An element whose key `best`'s doesn't beat is kept by `List.maxAllBy`.
+theorem List.maxAllByKeepOf ∀ [auto ord: Ord b] (f: a → b) (best x: a)
+    (h: f best <= f x):
+    List.maxAllByKeep f best x = True :=
+  match order: Ord.compare (f best) (f x) with
+    | Greater => (ord.lessEqTo (f best) (f x) h order).impossible
+    | Less | Equal => byComputing
+
+--| An element `List.maxAllBy` keeps has a key at least `best`'s.
+theorem List.maxAllByKeepTo ∀ [auto ord: Ord b] (f: a → b) (best x: a)
+    (h: List.maxAllByKeep f best x = True):
+    f best <= f x :=
+  match order: Ord.compare (f best) (f x) with
+    | Less => ord.lessEqOf (f best) (f x) (greater => Ordering.lessNotGreater (Eq.trans order.flipped greater))
+    | Equal => ord.lessEqOf (f best) (f x) (greater => Ordering.equalNotGreater (Eq.trans order.flipped greater))
+
+--| An element with a smaller key than `best`'s is dropped by `List.maxAllBy`.
+theorem List.maxAllByKeepNot ∀ [auto ord: Ord b] (f: a → b) (best x: a)
+    (h: f x < f best):
+    List.maxAllByKeep f best x = False :=
+  let below: Ord.compare (f x) (f best) = Less := ord.lessThanTo (f x) (f best) h
+  let above: Ord.compare (f best) (f x) = Greater := rewrite below at ord.flip (f x) (f best)
+  match order: Ord.compare (f best) (f x) with | Greater => byComputing
+
+--| An element is in `List.maxAllBy xs f` just when it is a member of `xs`
+--| and no member's key is larger than its own.
+theorem List.memMaxAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
+    (x ∈ List.maxAllBy xs f) ↔ ((x ∈ xs) ∧ ∀ (y: a) => y ∈ xs → f y <= f x) :=
+  match found: List.maxBy xs f with
+    | None =>
+      let empty: xs = [] := List.maxByNone xs f found
+      rewrite empty then { forward = m => m.impossible, backward = h => h.left.impossible }
+    | Some best =>
+      let (Both bestIn bestMax) := List.maxBySome xs f best found
+      {
+        forward = m =>
+          let (Both inXs keep) := List.memFilter xs (z => List.maxAllByKeep f best z) m
+          Both inXs (y yIn => Ord.leTrans (f y) (f best) (f x) (bestMax y yIn) (List.maxAllByKeepTo f best x keep)),
+        backward = (Both inXs allLe) =>
+          List.memFilterIntro xs
+            (z => List.maxAllByKeep f best z)
+            inXs
+            (List.maxAllByKeepOf f best x (allLe best bestIn))
+      }
+
+--| `maxBy` is the first of `maxAllBy`'s elements: of all those tied for the
+--| largest key, `maxBy` picks the first in list order.
+theorem List.maxByHead ∀ [auto ord: Ord b] (xs: List a) (f: a → b): List.maxBy xs f = List.head (List.maxAllBy xs f) :=
+  match found: List.maxBy xs f with
+    | None =>
+      let empty: xs = [] := List.maxByNone xs f found
+      rewrite empty
+    | Some best =>
+      let (Witness before (Witness after (Both split earlier))) := List.maxByFirst xs f best found
+      let dropped: List.filter before (z => List.maxAllByKeep f best z) = [] :=
+        List.filterNone (z => List.maxAllByKeep f best z) before (z member =>
+          List.maxAllByKeepNot f best z (earlier z member))
+      let kept: List.maxAllByKeep f best best = True := List.maxAllByKeepOf f best best (Ord.leRefl (f best))
+      rewrite split,
+          List.filterAppend before [best, ..after] (z => List.maxAllByKeep f best z),
+          dropped,
+          List.filterKeep after (z => List.maxAllByKeep f best z) best kept
+
+--| An element whose key is at most `best`'s is kept by `List.minAllBy`.
+theorem List.minAllByKeepOf ∀ [auto ord: Ord b] (f: a → b) (best x: a)
+    (h: f x <= f best):
+    List.minAllByKeep f best x = True :=
+  match order: Ord.compare (f x) (f best) with
+    | Greater => (ord.lessEqTo (f x) (f best) h order).impossible
+    | Less | Equal => byComputing
+
+--| An element `List.minAllBy` keeps has a key at most `best`'s.
+theorem List.minAllByKeepTo ∀ [auto ord: Ord b] (f: a → b) (best x: a)
+    (h: List.minAllByKeep f best x = True):
+    f x <= f best :=
+  match order: Ord.compare (f x) (f best) with
+    | Less => ord.lessEqOf (f x) (f best) (greater => Ordering.lessNotGreater (Eq.trans order.flipped greater))
+    | Equal => ord.lessEqOf (f x) (f best) (greater => Ordering.equalNotGreater (Eq.trans order.flipped greater))
+
+--| An element with a larger key than `best`'s is dropped by `List.minAllBy`.
+theorem List.minAllByKeepNot ∀ [auto ord: Ord b] (f: a → b) (best x: a)
+    (h: f best < f x):
+    List.minAllByKeep f best x = False :=
+  let below: Ord.compare (f best) (f x) = Less := ord.lessThanTo (f best) (f x) h
+  let above: Ord.compare (f x) (f best) = Greater := rewrite below at ord.flip (f best) (f x)
+  match order: Ord.compare (f x) (f best) with | Greater => byComputing
+
+--| An element is in `List.minAllBy xs f` just when it is a member of `xs`
+--| and no member's key is smaller than its own.
+theorem List.memMinAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
+    (x ∈ List.minAllBy xs f) ↔ ((x ∈ xs) ∧ ∀ (y: a) => y ∈ xs → f x <= f y) :=
+  match found: List.minBy xs f with
+    | None =>
+      let empty: xs = [] := List.minByNone xs f found
+      rewrite empty then { forward = m => m.impossible, backward = h => h.left.impossible }
+    | Some best =>
+      let (Both bestIn bestMin) := List.minBySome xs f best found
+      {
+        forward = m =>
+          let (Both inXs keep) := List.memFilter xs (z => List.minAllByKeep f best z) m
+          Both inXs (y yIn => Ord.leTrans (f x) (f best) (f y) (List.minAllByKeepTo f best x keep) (bestMin y yIn)),
+        backward = (Both inXs allLe) =>
+          List.memFilterIntro xs
+            (z => List.minAllByKeep f best z)
+            inXs
+            (List.minAllByKeepOf f best x (allLe best bestIn))
+      }
+
+--| `minBy` is the first of `minAllBy`'s elements: of all those tied for the
+--| smallest key, `minBy` picks the first in list order.
+theorem List.minByHead ∀ [auto ord: Ord b] (xs: List a) (f: a → b): List.minBy xs f = List.head (List.minAllBy xs f) :=
+  match found: List.minBy xs f with
+    | None =>
+      let empty: xs = [] := List.minByNone xs f found
+      rewrite empty
+    | Some best =>
+      let (Witness before (Witness after (Both split earlier))) := List.minByFirst xs f best found
+      let dropped: List.filter before (z => List.minAllByKeep f best z) = [] :=
+        List.filterNone (z => List.minAllByKeep f best z) before (z member =>
+          List.minAllByKeepNot f best z (earlier z member))
+      let kept: List.minAllByKeep f best best = True := List.minAllByKeepOf f best best (Ord.leRefl (f best))
+      rewrite split,
+          List.filterAppend before [best, ..after] (z => List.minAllByKeep f best z),
+          dropped,
+          List.filterKeep after (z => List.minAllByKeep f best z) best kept
+
 -- `List.maximum`, as for `List.minimum` above: the greatest of a list that
 -- holds `most` and nothing else is `most`, an empty list has none, and what
 -- it finds is in the list and at least each element. (`List.foldMaxGe`,

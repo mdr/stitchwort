@@ -257,6 +257,19 @@ def Map.minBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Opt
 --| [`Map.minBy`].
 def Map.minKeyBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): Option k := (m.minBy f).map Pair.fst
 
+--| Every key whose entry has the largest result of `f`, in key order, and `[]`
+--| for an empty map: `Map.fromList [(1, "a"), (2, "bb"), (3, "cc")].maxKeysBy (key value => Text.length value)`
+--| is `[2, 3]`. Where [`Map.maxKeyBy`] quietly takes the smallest of a tie, this
+--| shows all of them ([`Map.maxKeysByToList`], [`Map.memMaxKeysBy`]).
+def Map.maxKeysBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): List k :=
+  (m.toList.maxAllBy (e => f e.fst e.snd)).map Pair.fst
+
+--| Every key whose entry has the smallest result of `f`, in key order, and `[]`
+--| for an empty map: `Map.fromList [(1, "a"), (2, "bb"), (3, "c")].minKeysBy (key value => Text.length value)`
+--| is `[1, 3]` ([`Map.minKeysByToList`], [`Map.memMinKeysBy`]).
+def Map.minKeysBy [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b): List k :=
+  (m.toList.minAllBy (e => f e.fst e.snd)).map Pair.fst
+
 --| The key of the first entry, in key order, for which `p` holds: `m.findKey (key value => value > 2)`
 --| is the smallest key with a value above 2, and `None` when there is none ([`Map.findKeyFind`]).
 def Map.findKey (m: Map k v [ord := o]) (p: k → v → Bool): Option k := (m.find p).map Pair.fst
@@ -497,6 +510,153 @@ theorem Map.minByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k →
 theorem Map.minKeyByMinBy ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
     m.minKeyBy f = (m.minBy f).map Pair.fst :=
   byComputing
+
+--| `maxKeysBy` is the keys of `toList`'s `maxAllBy`: the entries in key order,
+--| with `f` on each key and value.
+theorem Map.maxKeysByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
+    m.maxKeysBy f = (m.toList.maxAllBy (e => f e.fst e.snd)).map Pair.fst :=
+  byComputing
+
+--| `minKeysBy` is the keys of `toList`'s `minAllBy`.
+theorem Map.minKeysByToList ∀ [auto bOrd: Ord b] (m: Map k v [ord := o]) (f: k → v → b):
+    m.minKeysBy f = (m.toList.minAllBy (e => f e.fst e.snd)).map Pair.fst :=
+  byComputing
+
+--| A key is among `maxKeysBy`'s exactly when the map has an entry for it
+--| whose result of `f` no entry's beats.
+theorem Map.memMaxKeysBy ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k):
+    (key ∈ m.maxKeysBy f)
+      ↔ ∃ (value: v) => m.get key = Some value
+        ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue → f other otherValue <= f key value :=
+  {
+    forward = member =>
+      let ((entryKey, value), inAll, same) :=
+        List.memMapElim Pair.fst key (m.toList.maxAllBy (e => f e.fst e.snd)) member
+      let (Both inList atMost) := (List.memMaxAllBy m.toList (e => f e.fst e.snd) (entryKey, value)).forward inAll
+      rewrite <- same then
+        (
+          value,
+          (Map.memToList m entryKey value).forward inList,
+          (other otherValue there => atMost (other, otherValue) ((Map.memToList m other otherValue).backward there))
+        ),
+    backward = (value, there, atMost) =>
+      List.memMap
+        (m.toList.maxAllBy (e => f e.fst e.snd))
+        (key, value)
+        ((List.memMaxAllBy m.toList (e => f e.fst e.snd) (key, value)).backward
+          (Both ((Map.memToList m key value).backward there) (e inList =>
+            match e with
+              | (other, otherValue) => atMost other otherValue ((Map.memToList m other otherValue).forward inList))))
+        Pair.fst
+  }
+
+--| A key is among `minKeysBy`'s exactly when the map has an entry for it
+--| whose result of `f` no entry's is below.
+theorem Map.memMinKeysBy ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k):
+    (key ∈ m.minKeysBy f)
+      ↔ ∃ (value: v) => m.get key = Some value
+        ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue → f key value <= f other otherValue :=
+  {
+    forward = member =>
+      let ((entryKey, value), inAll, same) :=
+        List.memMapElim Pair.fst key (m.toList.minAllBy (e => f e.fst e.snd)) member
+      let (Both inList atLeast) := (List.memMinAllBy m.toList (e => f e.fst e.snd) (entryKey, value)).forward inAll
+      rewrite <- same then
+        (
+          value,
+          (Map.memToList m entryKey value).forward inList,
+          (other otherValue there => atLeast (other, otherValue) ((Map.memToList m other otherValue).backward there))
+        ),
+    backward = (value, there, atLeast) =>
+      List.memMap
+        (m.toList.minAllBy (e => f e.fst e.snd))
+        (key, value)
+        ((List.memMinAllBy m.toList (e => f e.fst e.snd) (key, value)).backward
+          (Both ((Map.memToList m key value).backward there) (e inList =>
+            match e with
+              | (other, otherValue) => atLeast other otherValue ((Map.memToList m other otherValue).forward inList))))
+        Pair.fst
+  }
+
+--| `Map.maxBy` finds an entry of the map whose result of `f` no entry's
+--| beats.
+theorem Map.maxBySome ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (found: m.maxBy f = Some (key, value)):
+    m.get key = Some value
+      ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue → f other otherValue <= f key value :=
+  let (Both isMember atMost) :=
+    List.maxBySome m.toList (e => f e.fst e.snd) (key, value) (rewrite <- Map.maxByToList m f then found)
+  Both ((Map.memToList m key value).forward isMember) (other otherValue there =>
+    atMost (other, otherValue) ((Map.memToList m other otherValue).backward there))
+
+--| `Map.maxBy` finds something in a map with an entry.
+theorem Map.maxByNotNone ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (there: m.get key = Some value):
+    m.maxBy f ≠ None :=
+  rewrite Map.maxByToList m f then
+    List.maxByNotNone m.toList (e => f e.fst e.snd) (key, value) ((Map.memToList m key value).backward there)
+
+--| `Map.maxKeyBy` finds a key of the map whose result of `f` no entry's
+--| beats.
+theorem Map.maxKeyBySome ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k)
+    (found: m.maxKeyBy f = Some key):
+    ∃ (value: v) => m.get key = Some value
+      ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue → f other otherValue <= f key value :=
+  rewrite Map.maxKeyByMaxBy m f at found then
+    match entry: m.maxBy f with
+      | Some (entryKey, value) =>
+        let same: entryKey = key := Option.someInjective found
+        let (Both there atMost) := Map.maxBySome m f entryKey value entry
+        rewrite <- same then (value, there, atMost)
+
+--| `Map.maxKeyBy` finds something in a map with an entry.
+theorem Map.maxKeyByNotNone ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (there: m.get key = Some value):
+    m.maxKeyBy f ≠ None :=
+  rewrite Map.maxKeyByMaxBy m f then
+    match entry: m.maxBy f with
+      | None => (Map.maxByNotNone m f key value there entry).impossible
+      | Some found => Option.someNotNone _
+
+--| `Map.minBy` finds an entry of the map whose result of `f` no entry's is
+--| below.
+theorem Map.minBySome ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (found: m.minBy f = Some (key, value)):
+    m.get key = Some value
+      ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue → f key value <= f other otherValue :=
+  let (Both isMember atLeast) :=
+    List.minBySome m.toList (e => f e.fst e.snd) (key, value) (rewrite <- Map.minByToList m f then found)
+  Both ((Map.memToList m key value).forward isMember) (other otherValue there =>
+    atLeast (other, otherValue) ((Map.memToList m other otherValue).backward there))
+
+--| `Map.minBy` finds something in a map with an entry.
+theorem Map.minByNotNone ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (there: m.get key = Some value):
+    m.minBy f ≠ None :=
+  rewrite Map.minByToList m f then
+    List.minByNotNone m.toList (e => f e.fst e.snd) (key, value) ((Map.memToList m key value).backward there)
+
+--| `Map.minKeyBy` finds a key of the map whose result of `f` no entry's is
+--| below.
+theorem Map.minKeyBySome ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k)
+    (found: m.minKeyBy f = Some key):
+    ∃ (value: v) => m.get key = Some value
+      ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue → f key value <= f other otherValue :=
+  rewrite Map.minKeyByMinBy m f at found then
+    match entry: m.minBy f with
+      | Some (entryKey, value) =>
+        let same: entryKey = key := Option.someInjective found
+        let (Both there atLeast) := Map.minBySome m f entryKey value entry
+        rewrite <- same then (value, there, atLeast)
+
+--| `Map.minKeyBy` finds something in a map with an entry.
+theorem Map.minKeyByNotNone ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (there: m.get key = Some value):
+    m.minKeyBy f ≠ None :=
+  rewrite Map.minKeyByMinBy m f then
+    match entry: m.minBy f with
+      | None => (Map.minByNotNone m f key value there entry).impossible
+      | Some found => Option.someNotNone _
 
 --| What `findMap` finds, `f` gives for some entry of the map.
 theorem Map.findMapSome ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Option b) (y: b)
@@ -1927,6 +2087,19 @@ test "map: minBy" :=
 test "map: minBy empty" := Map.minBy (Map.empty: Map Nat Nat) (key value => value) == None
 test "map: minBy tie takes the smallest key" :=
   Map.minBy (Map.fromList [(1, 10), (2, 30), (3, 10), (4, 20)]) (key value => value) == Some (1, 10)
+test "map: maxKeysBy" :=
+  Map.maxKeysBy (Map.fromList [(1, 10), (2, 30), (3, 20), (4, 30)]) (key value => value) == [2, 4]
+test "map: maxKeysBy a single winner" :=
+  Map.maxKeysBy (Map.fromList [(1, 10), (2, 30), (3, 20)]) (key value => value) == [2]
+test "map: maxKeysBy on the key" := Map.maxKeysBy (Map.fromList [(1, 5), (2, 5)]) (key value => key + value) == [2]
+test "map: maxKeysBy empty" := Map.maxKeysBy (Map.empty: Map Nat Nat) (key value => value) == []
+test "map: minKeysBy" :=
+  Map.minKeysBy (Map.fromList [(1, 10), (2, 30), (3, 10), (4, 20)]) (key value => value) == [1, 3]
+test "map: minKeysBy a single winner" :=
+  Map.minKeysBy (Map.fromList [(1, 10), (2, 30), (3, 20)]) (key value => value) == [1]
+test "map: minKeysBy empty" := Map.minKeysBy (Map.empty: Map Nat Nat) (key value => value) == []
+test "map: maxKeysBy text keys" :=
+  Map.maxKeysBy (Map.fromList [("a", 3), ("b", 1), ("c", 3)]) (key value => value) == ["a", "c"]
 test "map: maxKeyBy" := Map.maxKeyBy (Map.fromList [(1, 10), (2, 30), (3, 20)]) (key value => value) == Some 2
 test "map: maxKeyBy empty" := Map.maxKeyBy (Map.empty: Map Nat Nat) (key value => value) == None
 test "map: maxKeyBy tie takes the smallest key" :=
