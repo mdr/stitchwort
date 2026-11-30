@@ -40,7 +40,7 @@ theorem aheadFrom ∀ (position: Cell) (direction: Direction) (count: Nat):
     ahead (position.step direction) direction count = ahead position direction (Succ count) :=
   match count with
     | Zero => byComputing
-    | Succ count => Eq.cong (here => here.step direction) (aheadFrom position direction count)
+    | Succ count => Eq.cong (.step direction) (aheadFrom position direction count)
 
 theorem aheadAddOne ∀ (position: Cell) (direction: Direction) (count: Nat):
     ahead position direction (count + 1) = (ahead position direction count).step direction :=

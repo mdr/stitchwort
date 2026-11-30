@@ -156,9 +156,7 @@ theorem cascadeAfter ∀ (cavern: Cavern) (m k: Nat):
         match e: cavern.flashRound (flashedAfter cavern k) == flashedAfter cavern k with
           | True =>
             let same: flashedAfter cavern (Succ k) = flashedAfter cavern k := e.read
-            Witness k
-              (Both byComputing
-                (Inl (q flashes => Eq.trans (Eq.flipped (Eq.cong (round => round.has q) same)) flashes)))
+            Witness k (Both byComputing (Inl (q flashes => Eq.trans (Eq.flipped (Eq.cong (.has q) same)) flashes)))
           | False => Exists.elim (cascadeAfter cavern m (Succ k)) (j both =>
             let (Both found stops) := both
             Witness j

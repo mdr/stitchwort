@@ -64,8 +64,7 @@ test "a lower-case s" :=
   ran ["..s.."] == MkPair [] (Err "line 1, column 3: expected '.', '^', 'S' or the end of the line, got 's'")
 test "an unknown character beats a missing S" :=
   ran ["..x.."] == MkPair [] (Err "line 1, column 3: expected '.', '^', 'S' or the end of the line, got 'x'")
-test "check with no S" :=
-  Result.map (checkManifold ["...."]) (m => m.width) == Err "expected a line with an S, got none"
+test "check with no S" := Result.map (checkManifold ["...."]) (.width) == Err "expected a line with an S, got none"
 test "the manifold is what the parser reads" :=
   Result.map (checkManifold example) (m => (m.width, m.start.toNat, m.rows.length)) == Ok (15, 7, 15)
 test "one column, both branches leave" := ran ["S", "^", "."] == MkPair ["Part 1: 1", "Part 2: 2"] (Ok True)

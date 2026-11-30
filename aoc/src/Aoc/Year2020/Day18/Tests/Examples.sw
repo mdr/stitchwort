@@ -10,7 +10,7 @@ def parsed (input: Text) (precedence: Precedence): Result Homework Text :=
   Fail.toResult (() => parseHomework input precedence)
 
 def values (input: Text) (precedence: Precedence): Result (List Nat) Text :=
-  (parsed input precedence).map (homework => homework.expressions.map .value)
+  (parsed input precedence).map (.expressions.map .value)
 
 def examples: Text := """
   1 + 2 * 3 + 4 * 5 + 6

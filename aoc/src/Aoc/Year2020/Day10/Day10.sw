@@ -32,7 +32,7 @@ def parseBag (input: Text): {Fail} Bag := { adapters = Parse.eachLine input Pars
 def canFeed (lower higher: Nat): Bool := lower < higher && higher <= lower + 3
 
 --| The device's rating, 3 above the highest adapter; none for an empty bag.
-def Bag.device (bag: Bag): Option Nat := bag.adapters.nonEmpty |> .map (adapters => adapters.maximum + 3)
+def Bag.device (bag: Bag): Option Nat := bag.adapters.nonEmpty |> .map (.maximum + 3)
 
 --| Joltages from the outlet to the device, each feeding the next.
 type Chain = { joltages: List Nat }
@@ -60,8 +60,7 @@ type Onward = { joltage: Nat, ways: Nat }
 --| it can feed. Those are all at the front, within 3 jolts.
 def waysFrom (device joltage: Nat) (above: List Onward): Nat :=
   (if canFeed joltage device then 1 else 0)
-    + (above.takeWhile (next => next.joltage <= joltage + 3)).sumBy (next =>
-      if canFeed joltage next.joltage then next.ways else 0)
+    + (above.takeWhile (.joltage <= joltage + 3)).sumBy (next => if canFeed joltage next.joltage then next.ways else 0)
 
 --| The onward counts of `adapters` (lowest first), worked out from the
 --| highest down.

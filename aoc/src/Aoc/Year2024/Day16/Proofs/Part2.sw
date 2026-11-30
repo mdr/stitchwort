@@ -173,16 +173,14 @@ theorem tileScoring ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (tile: P
   let passes := (entry: (Reindeer, Nat)) =>
     toEnd.get entry.fst |> .map (rest => entry.snd + rest == best) |> .getOrElse False
   let listed := (Set.containsFromListIff _ tile).forward there
-  Exists.elim
-    (List.memMapElim (entry => entry.fst.position) tile (fromStart.toList.filter passes) listed)
-    (entry both =>
-      let (Both kept passed) := List.memFilter fromStart.toList passes both.left
-      match entry with
-        | (reindeer, first) =>
-          let got := (Map.memToList fromStart reindeer first).forward kept
-          match after: toEnd.get reindeer with
-            | Some second =>
-              Witness reindeer (Witness first (Witness second (Both got (Both after (Both (passed.read) both.right))))))
+  Exists.elim (List.memMapElim (.fst.position) tile (fromStart.toList.filter passes) listed) (entry both =>
+    let (Both kept passed) := List.memFilter fromStart.toList passes both.left
+    match entry with
+      | (reindeer, first) =>
+        let got := (Map.memToList fromStart reindeer first).forward kept
+        match after: toEnd.get reindeer with
+          | Some second =>
+            Witness reindeer (Witness first (Witness second (Both got (Both after (Both (passed.read) both.right))))))
 
 --| ...and every such tile is counted.
 theorem scoringTile ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (reindeer: Reindeer) (first second: Nat)
@@ -195,8 +193,7 @@ theorem scoringTile ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (reindee
   let passed: passes (reindeer, first) = True := rewrite gotSecond, <- sum then DecEq.refl (first + second)
   let kept :=
     List.memFilterIntro fromStart.toList passes ((Map.memToList fromStart reindeer first).backward gotFirst) passed
-  (Set.containsFromListIff _ reindeer.position).backward
-    (List.memMap _ (reindeer, first) kept (entry => entry.fst.position))
+  (Set.containsFromListIff _ reindeer.position).backward (List.memMap _ (reindeer, first) kept .fst.position)
 
 --| On a maze whose S and E are open, with lowest score `best`, the tiles
 --| the program counts are exactly those on a best path.
@@ -232,67 +229,64 @@ theorem bestTilesCorrect ∀ (maze: Maze)
                           (Both path
                             (Both
                               (rewrite scored, sum)
-                              (rewrite <- at then
-                                List.memMap standings reindeer member (standing => standing.position)))))))))),
+                              (rewrite <- at then List.memMap standings reindeer member .position))))))))),
         backward = onPath =>
           Exists.elim onPath (moves rest =>
             Exists.elim rest (standings parts =>
               let (Both path (Both scored member)) := parts
-              Exists.elim
-                (List.memMapElim (standing => standing.position) tile standings member)
-                (reindeer standingThere =>
-                  let (Both stands at) := standingThere
-                  Exists.elim
-                    (followSplits maze (startingReindeer maze) moves standings path.left reindeer stands)
-                    (before rest2 =>
-                      Exists.elim rest2 (after split =>
-                        let (Both joined (Both reached remaining)) := split
-                        Exists.elim (pathEnds maze moves standings path) (last ending =>
-                          let (Both ended atEnd) := ending
-                          let holds := finalHolds maze (startingReindeer maze) startOpen before reindeer reached
-                          let fromStartBound :=
-                            boundAlong maze maze.fromStart closedForward
-                              (startingReindeer maze)
-                              startOpen
-                              0
-                              (startBounds maze.startReindeer 0 (Inl byComputing))
-                              before
-                              reindeer
-                              reached
-                          let toEndBound :=
-                            boundToEnd maze maze.toEnd
-                              (standing listed =>
-                                endBounds standing 0 (List.memMap maze.endReindeer standing listed (way => (way, 0))))
-                              closedBackward
-                              reindeer
-                              holds
-                              after
-                              last
-                              (Eq.trans remaining ended)
-                              atEnd
-                          Exists.elim fromStartBound (first firstBoth =>
-                            Exists.elim toEndBound (second secondBoth =>
-                              let parts := scoreAppend before after
-                              let total: score moves = score before + score after := rewrite joined then parts
-                              Exists.elim
-                                (joinedPath maze reindeer first second
-                                  (reachedAll reindeer first firstBoth.left)
-                                  (reachesAll reindeer second secondBoth.left))
-                                (otherMoves rest3 =>
-                                  Exists.elim rest3 (otherStandings joinedBoth =>
-                                    let atLeast := And.right lowest otherMoves otherStandings joinedBoth.left
-                                    let sum: first + second = best :=
-                                      arithmetic [
-                                        And.right firstBoth,
-                                        And.right secondBoth,
-                                        total,
-                                        scored,
-                                        atLeast,
-                                        And.left joinedBoth.right
-                                      ]
-                                    rewrite <- at then
-                                      scoringTile maze.fromStart maze.toEnd best reindeer first second firstBoth.left
-                                          secondBoth.left sum))))))))))
+              Exists.elim (List.memMapElim (.position) tile standings member) (reindeer standingThere =>
+                let (Both stands at) := standingThere
+                Exists.elim
+                  (followSplits maze (startingReindeer maze) moves standings path.left reindeer stands)
+                  (before rest2 =>
+                    Exists.elim rest2 (after split =>
+                      let (Both joined (Both reached remaining)) := split
+                      Exists.elim (pathEnds maze moves standings path) (last ending =>
+                        let (Both ended atEnd) := ending
+                        let holds := finalHolds maze (startingReindeer maze) startOpen before reindeer reached
+                        let fromStartBound :=
+                          boundAlong maze maze.fromStart closedForward
+                            (startingReindeer maze)
+                            startOpen
+                            0
+                            (startBounds maze.startReindeer 0 (Inl byComputing))
+                            before
+                            reindeer
+                            reached
+                        let toEndBound :=
+                          boundToEnd maze maze.toEnd
+                            (standing listed =>
+                              endBounds standing 0 (List.memMap maze.endReindeer standing listed (way => (way, 0))))
+                            closedBackward
+                            reindeer
+                            holds
+                            after
+                            last
+                            (Eq.trans remaining ended)
+                            atEnd
+                        Exists.elim fromStartBound (first firstBoth =>
+                          Exists.elim toEndBound (second secondBoth =>
+                            let parts := scoreAppend before after
+                            let total: score moves = score before + score after := rewrite joined then parts
+                            Exists.elim
+                              (joinedPath maze reindeer first second
+                                (reachedAll reindeer first firstBoth.left)
+                                (reachesAll reindeer second secondBoth.left))
+                              (otherMoves rest3 =>
+                                Exists.elim rest3 (otherStandings joinedBoth =>
+                                  let atLeast := And.right lowest otherMoves otherStandings joinedBoth.left
+                                  let sum: first + second = best :=
+                                    arithmetic [
+                                      And.right firstBoth,
+                                      And.right secondBoth,
+                                      total,
+                                      scored,
+                                      atLeast,
+                                      And.left joinedBoth.right
+                                    ]
+                                  rewrite <- at then
+                                    scoringTile maze.fromStart maze.toEnd best reindeer first second firstBoth.left
+                                        secondBoth.left sum))))))))))
       })
 
 --| Part 2: on a maze whose S and E are open, with lowest score `best`, the

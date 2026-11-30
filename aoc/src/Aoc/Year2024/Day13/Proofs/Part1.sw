@@ -71,7 +71,7 @@ theorem sameWin ∀ (machine: Machine)
     (won: machine.wins otherA otherB = True):
     (otherA = aPresses) ∧ (otherB = bPresses) :=
   let same := Option.someInjective (Eq.trans found.flipped (onlyPressesFinds machine nonzero otherA otherB won))
-  Both (Eq.flipped (Eq.cong (pair => pair.fst) same)) (Eq.flipped (Eq.cong (pair => pair.snd) same))
+  Both (Eq.flipped (Eq.cong (.fst) same)) (Eq.flipped (Eq.cong (.snd) same))
 
 --| Cramer's rule within 100 presses gives the least of any list that holds
 --| the cost of each win within 100 presses and nothing else.

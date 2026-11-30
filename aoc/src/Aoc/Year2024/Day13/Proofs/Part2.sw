@@ -24,8 +24,8 @@ theorem cramerFewest ∀ (machine: Machine)
         (otherA otherB otherWon =>
           let same :=
             Option.someInjective (Eq.trans found.flipped (onlyPressesFinds machine nonzero otherA otherB otherWon))
-          let sameA: aPresses = otherA := Eq.cong (pair => pair.fst) same
-          let sameB: bPresses = otherB := Eq.cong (pair => pair.snd) same
+          let sameA: aPresses = otherA := Eq.cong (.fst) same
+          let sameB: bPresses = otherB := Eq.cong (.snd) same
           rewrite costIsTokens otherA otherB, sameA, sameB then Nat.leRefl (tokens otherA otherB))
     | None =>
       (aPresses bPresses =>

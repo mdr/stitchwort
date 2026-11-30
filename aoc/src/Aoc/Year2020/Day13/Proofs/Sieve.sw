@@ -186,7 +186,7 @@ theorem addNone ∀ [fits: Nat → Prop] [alignment: Alignment] (bus: Bus)
 --| Each bus departs its offset after `t`.
 def AllDepart (buses: List Bus) (t: Nat): Prop := List.All (bus => bus.departsAfter t = True) buses
 
-def Positive (buses: List Bus): Prop := List.All (bus => bus.id ≠ 0) buses
+def Positive (buses: List Bus): Prop := List.All (.id ≠ 0) buses
 
 theorem addAllDescribes ∀ [fits: Nat → Prop] (buses: List Bus)
     (positive: Positive buses) (alignment: Alignment)
@@ -196,7 +196,7 @@ theorem addAllDescribes ∀ [fits: Nat → Prop] (buses: List Bus)
   match buses with
     | [] =>
       describesIff
-        (t => { forward = h => Both h (), backward = h => h.left })
+        (t => { forward = h => Both h (), backward = .left })
         (rewrite <- Option.someInjective added then described)
     | [bus, ..rest] =>
       match positive with

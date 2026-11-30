@@ -101,9 +101,9 @@ theorem listedCoveredBy ∀ (lines: List Line)
     (shapes: lines.all (line => horizontalOrVertical line ∨ diagonal line) = True) (p: Point):
     (lines.flatMap Line.points).count (== p) = coveredBy lines p :=
   calc (lines.flatMap Line.points).count (== p)
-    _ = List.sumBy lines (line => line.points.count (== p)) := List.countFlatMap Line.points (== p) lines
+    _ = List.sumBy lines (.points.count (== p)) := List.countFlatMap Line.points (== p) lines
     _ = List.sumBy lines (line => Bool.toNat (covers line p)) :=
-      List.sumByCongMem lines (line => line.points.count (== p)) (line => Bool.toNat (covers line p)) (line inLines =>
+      List.sumByCongMem lines (.points.count (== p)) (line => Bool.toNat (covers line p)) (line inLines =>
         pointsCount line (shapes.read line inLines) p)
     _ = coveredBy lines p := Eq.flipped (List.countSumBy lines (line => covers line p))
 

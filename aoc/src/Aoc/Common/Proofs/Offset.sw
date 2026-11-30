@@ -240,7 +240,7 @@ theorem wrapIterate ∀ (offset: Offset) (height width: Nat)
             (offsetExt (offset.times (Nat.toInt 0)) Offset.zero (arithmetic) (arithmetic)))
           (wrapZero position height width inside))
     | Succ times =>
-      calc (Succ times).iterate (here => here.wrap offset height width) position
+      calc (Succ times).iterate (.wrap offset height width) position
         _ = (position.wrap offset height width).wrap (offset.times times.toInt) height width :=
           wrapIterate offset height width times
             (position.wrap offset height width)

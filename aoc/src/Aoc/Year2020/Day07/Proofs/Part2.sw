@@ -11,11 +11,9 @@ import Std (Eq, Exists, Fail, List, Map, Nat, Option, Result, Void)
 theorem contentsAgree ∀ (rules: List Rule) (colour: Colour):
     ({ all = rules }: Rules).book.contentsOf colour = Spec.contentsOf rules colour :=
   rewrite Map.getGroupBy Rule.colour colour rules,
-      List.filterCongMem rules
-        (rule => Map.Spec.sameKey colour rule.colour)
-        (rule => rule.colour == colour)
-        (rule member => Map.Spec.sameKeyDecide colour rule.colour) then
-    match List.filter rules (rule => rule.colour == colour) with | [] | [_, .._] => byComputing
+      List.filterCongMem rules (rule => Map.Spec.sameKey colour rule.colour) (.colour == colour) (rule member =>
+        Map.Spec.sameKeyDecide colour rule.colour) then
+    match List.filter rules (.colour == colour) with | [] | [_, .._] => byComputing
 
 theorem bagsAgree ∀ (rules: List Rule) (depth: Nat) (colour: Colour):
     ({ all = rules }: Rules).book.bagsToDepth depth colour = Spec.bagsWithin rules depth colour :=

@@ -25,7 +25,7 @@ theorem headReverse ∀ (fallback: a) (xs: List a): xs.reverse.headOr fallback =
 theorem flipTwice ∀ (image: Image): image.flip.flip = image :=
   let rows: image.rows.map (.reverse) |> .map (.reverse) = image.rows :=
     rewrite List.mapMap image.rows (.reverse) (.reverse),
-        List.mapCong image.rows (row => row.reverse.reverse) (row => row) List.reverseReverse then
+        List.mapCong image.rows (.reverse.reverse) (row => row) List.reverseReverse then
       List.mapId image.rows
   Image.ext image.flip.flip image rows
 
@@ -43,14 +43,10 @@ theorem flipEdges ∀ (image: Image):
     | [] | [_, .._] => byComputing
   let bottom: (image.rows.map (.reverse)).last.getOrElse [] = (image.rows.last.getOrElse []).reverse :=
     rewrite List.lastMap image.rows (.reverse) then match image.rows.last with | None | Some _ => byComputing
-  let right: (image.rows.map (.reverse)).map (row => row.last.getOrElse Calm)
-    = image.rows.map (row => row.headOr Calm) :=
-    rewrite List.mapMap image.rows (row => row.last.getOrElse Calm) (.reverse) then
-      List.mapCong image.rows _ _ (lastReverse Calm)
-  let left: (image.rows.map (.reverse)).map (row => row.headOr Calm)
-    = image.rows.map (row => row.last.getOrElse Calm) :=
-    rewrite List.mapMap image.rows (row => row.headOr Calm) (.reverse) then
-      List.mapCong image.rows _ _ (headReverse Calm)
+  let right: (image.rows.map (.reverse)).map (.last.getOrElse Calm) = image.rows.map (.headOr Calm) :=
+    rewrite List.mapMap image.rows (.last.getOrElse Calm) (.reverse) then List.mapCong image.rows _ _ (lastReverse Calm)
+  let left: (image.rows.map (.reverse)).map (.headOr Calm) = image.rows.map (.last.getOrElse Calm) :=
+    rewrite List.mapMap image.rows (.headOr Calm) (.reverse) then List.mapCong image.rows _ _ (headReverse Calm)
   rewrite <- top, <- bottom, <- right, <- left
 
 -- Columns
@@ -133,7 +129,7 @@ theorem columnsLastRow ∀ (fallback: a) (width: Nat) (rows: List (List a)) (row
       let later :=
         columnsLastRow fallback k (rows.map (.drop 1)) (row.drop 1) (List.tailsAllLength rows k sized) foundTail
       let head: (List.filterMap rows (.get 0)).last.getOrElse fallback = row.headOr fallback :=
-        rewrite firstColumn fallback rows k sized, List.lastMap rows (row => row.headOr fallback), found
+        rewrite firstColumn fallback rows k sized, List.lastMap rows (.headOr fallback), found
       rewrite later, head then consHeadDrop fallback row k sizedRow
 
 --| The last cell of each column is the last row.
@@ -162,8 +158,8 @@ theorem rotateEdges ∀ (image: Image) (k: Nat)
       ] :=
   let reversedSized: List.AllLength (Succ k) image.rows.reverse :=
     List.allLengthReverseOnto (Succ k) image.rows [] sized Trivial
-  let left := (image.rows.map (row => row.headOr Calm)).reverse
-  let right := (image.rows.map (row => row.last.getOrElse Calm)).reverse
+  let left := (image.rows.map (.headOr Calm)).reverse
+  let right := (image.rows.map (.last.getOrElse Calm)).reverse
   let shaped: ∀ (turned: List (List Pixel)) => turned = image.rows.reverse
     → Spec.edges { rows = turned.transpose } = [left, image.rows.headOr [], right, image.rows.last.getOrElse []] :=
     turned same =>
@@ -174,28 +170,25 @@ theorem rotateEdges ∀ (image: Image) (k: Nat)
             rewrite <- same at reversedSized then reversedSized
           let width: first.length = Succ k := turnedSized.left
           let top: List.filterMap [first, ..rest] (.get 0) = left := calc List.filterMap [first, ..rest] (.get 0)
-            _ = [first, ..rest].map (row => row.headOr Calm) := firstColumn Calm [first, ..rest] k turnedSized
-            _ = image.rows.reverse.map (row => row.headOr Calm) :=
-              Eq.cong (rows => rows.map (row => row.headOr Calm)) same
-            _ = left := List.mapReverse image.rows (row => row.headOr Calm)
-          let toRight: (List.transposeN (Succ k) [first, ..rest]).map (column => column.last.getOrElse Calm)
-            = image.rows.headOr [] :=
-            calc (List.transposeN (Succ k) [first, ..rest]).map (column => column.last.getOrElse Calm)
+            _ = [first, ..rest].map (.headOr Calm) := firstColumn Calm [first, ..rest] k turnedSized
+            _ = image.rows.reverse.map (.headOr Calm) := Eq.cong (rows => rows.map (.headOr Calm)) same
+            _ = left := List.mapReverse image.rows (.headOr Calm)
+          let toRight: (List.transposeN (Succ k) [first, ..rest]).map (.last.getOrElse Calm) = image.rows.headOr [] :=
+            calc (List.transposeN (Succ k) [first, ..rest]).map (.last.getOrElse Calm)
               _ = List.last [first, ..rest] |> .getOrElse [] := columnsLast Calm (Succ k) first rest turnedSized
               _ = List.last image.rows.reverse |> .getOrElse [] :=
                 Eq.cong (rows => List.last rows |> .getOrElse []) same
               _ = image.rows.headOr [] := lastReverse [] image.rows
           let bottom: (List.transposeN (Succ k) [first, ..rest]).last.getOrElse [] = right :=
             calc (List.transposeN (Succ k) [first, ..rest]).last.getOrElse []
-              _ = [first, ..rest].map (row => row.last.getOrElse Calm) := lastColumn Calm k [first, ..rest] turnedSized
-              _ = image.rows.reverse.map (row => row.last.getOrElse Calm) :=
-                Eq.cong (rows => rows.map (row => row.last.getOrElse Calm)) same
-              _ = right := List.mapReverse image.rows (row => row.last.getOrElse Calm)
-          let toLeft: (List.transposeN (Succ k) [first, ..rest]).map (column => column.headOr Calm)
-            = image.rows.last.getOrElse [] :=
-            calc (List.transposeN (Succ k) [first, ..rest]).map (column => column.headOr Calm)
+              _ = [first, ..rest].map (.last.getOrElse Calm) := lastColumn Calm k [first, ..rest] turnedSized
+              _ = image.rows.reverse.map (.last.getOrElse Calm) :=
+                Eq.cong (rows => rows.map (.last.getOrElse Calm)) same
+              _ = right := List.mapReverse image.rows (.last.getOrElse Calm)
+          let toLeft: (List.transposeN (Succ k) [first, ..rest]).map (.headOr Calm) = image.rows.last.getOrElse [] :=
+            calc (List.transposeN (Succ k) [first, ..rest]).map (.headOr Calm)
               _ = [first, ..rest].headOr [] := columnsFirst Calm (Succ k) first rest turnedSized
-              _ = image.rows.reverse.headOr [] := Eq.cong (rows => rows.headOr []) same
+              _ = image.rows.reverse.headOr [] := Eq.cong (.headOr []) same
               _ = image.rows.last.getOrElse [] := headReverse [] image.rows
           rewrite width, <- top, <- toRight, <- bottom, <- toLeft
   shaped image.rows.reverse byComputing
@@ -273,21 +266,21 @@ theorem withinFlip ∀ (image: Image): Within image image.flip := edge member =>
   match (rewrite flipEdges image at member) with
     | Inl same => Witness (image.rows.headOr []) (Both (Inl byComputing) (Inr same.flipped))
     | Inr (Inl same) =>
-      Witness (image.rows.map (row => row.headOr Calm)) (Both (Inr (Inr (Inr (Inl byComputing)))) (Inl same.flipped))
+      Witness (image.rows.map (.headOr Calm)) (Both (Inr (Inr (Inr (Inl byComputing)))) (Inl same.flipped))
     | Inr (Inr (Inl same)) =>
       Witness (image.rows.last.getOrElse []) (Both (Inr (Inr (Inl byComputing))) (Inr same.flipped))
     | Inr (Inr (Inr (Inl same))) =>
-      Witness (image.rows.map (row => row.last.getOrElse Calm)) (Both (Inr (Inl byComputing)) (Inl same.flipped))
+      Witness (image.rows.map (.last.getOrElse Calm)) (Both (Inr (Inl byComputing)) (Inl same.flipped))
     | Inr (Inr (Inr (Inr never))) => never.impossible
 
 theorem withinRotate ∀ (image: Image) (rectangle: Rectangle image): Within image image.rotate := match rectangle with
   | Witness k (Both sized nonEmpty) => edge member =>
     match (rewrite rotateEdges image k sized nonEmpty at member) with
       | Inl same =>
-        Witness (image.rows.map (row => row.headOr Calm)) (Both (Inr (Inr (Inr (Inl byComputing)))) (Inr same.flipped))
+        Witness (image.rows.map (.headOr Calm)) (Both (Inr (Inr (Inr (Inl byComputing)))) (Inr same.flipped))
       | Inr (Inl same) => Witness (image.rows.headOr []) (Both (Inl byComputing) (Inl same.flipped))
       | Inr (Inr (Inl same)) =>
-        Witness (image.rows.map (row => row.last.getOrElse Calm)) (Both (Inr (Inl byComputing)) (Inr same.flipped))
+        Witness (image.rows.map (.last.getOrElse Calm)) (Both (Inr (Inl byComputing)) (Inr same.flipped))
       | Inr (Inr (Inr (Inl same))) =>
         Witness (image.rows.last.getOrElse []) (Both (Inr (Inr (Inl byComputing))) (Inl same.flipped))
       | Inr (Inr (Inr (Inr never))) => never.impossible

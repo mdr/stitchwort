@@ -33,10 +33,8 @@ theorem cellOfWide ∀ (position cell: Cell)
     (half: cell ∈ cellsOf (Cell.widen position)):
     (cell.rows = position.rows) ∧ ((cell.columns = 2 * position.columns) ∨ (cell.columns = 2 * position.columns + 1)) :=
   match half with
-    | Inl same =>
-      Both (Eq.flipped (Eq.cong (here => here.rows) same)) (Inl (Eq.flipped (Eq.cong (here => here.columns) same)))
-    | Inr (Inl same) =>
-      Both (arithmetic [Eq.cong (here => here.rows) same]) (Inr (arithmetic [Eq.cong (here => here.columns) same]))
+    | Inl same => Both (Eq.flipped (Eq.cong (.rows) same)) (Inl (Eq.flipped (Eq.cong (.columns) same)))
+    | Inr (Inl same) => Both (arithmetic [Eq.cong (.rows) same]) (Inr (arithmetic [Eq.cong (.columns) same]))
     | Inr (Inr none) => none.impossible
 
 --| Two tiles whose wide cells meet are the same tile.
@@ -70,8 +68,7 @@ theorem widenSeparate ∀ (warehouse: Warehouse) (separate: Separate warehouse):
             | Witness narrow (Both isBox same) =>
               match wideBox warehouse (box.step Right) rightHeld with
                 | Witness other (Both otherBox otherSame) =>
-                  Void.impossible
-                    (arithmetic [Eq.cong (here => here.columns) same, Eq.cong (here => here.columns) otherSame])))
+                  Void.impossible (arithmetic [Eq.cong (.columns) same, Eq.cong (.columns) otherSame])))
       (Both
         (Bool.falseOfNotTrue _ (wallHeld =>
           match wideWall warehouse (Cell.widen robot) wallHeld with
@@ -82,15 +79,11 @@ theorem widenSeparate ∀ (warehouse: Warehouse) (separate: Separate warehouse):
           (Bool.falseOfNotTrue _ (boxHeld =>
             match wideBox warehouse (Cell.widen robot) boxHeld with
               | Witness narrow (Both isBox same) =>
-                let atRobot :=
-                  offsetExt narrow robot
-                    (Eq.cong (here => here.rows) same)
-                    (arithmetic [Eq.cong (here => here.columns) same])
+                let atRobot := offsetExt narrow robot (Eq.cong (.rows) same) (arithmetic [Eq.cong (.columns) same])
                 Bool.trueNotFalse (Eq.trans (rewrite atRobot at isBox).flipped robotNotBoxed)))
           (Bool.falseOfNotTrue _ (leftHeld =>
             match wideBox warehouse ((Cell.widen robot).step Left) leftHeld with
-              | Witness narrow (Both isBox same) =>
-                Void.impossible (arithmetic [Eq.cong (here => here.columns) same]))))))
+              | Witness narrow (Both isBox same) => Void.impossible (arithmetic [Eq.cong (.columns) same]))))))
 
 --| Part 2 from a warehouse where nothing overlaps: after every move the
 --| robot is on no wall or box, and every box is whole.
@@ -103,7 +96,7 @@ theorem part2Whole ∀ (warehouse: Warehouse) (moves: List Direction)
 
 --| Widening sends different positions to different places.
 theorem widenInjective ∀ (position other: Cell) (same: (Cell.widen position) = (Cell.widen other)): position = other :=
-  offsetExt position other (Eq.cong (here => here.rows) same) (arithmetic [Eq.cong (here => here.columns) same])
+  offsetExt position other (Eq.cong (.rows) same) (arithmetic [Eq.cong (.columns) same])
 
 --| Widening keeps the number of boxes, and so does every move after it.
 theorem part2Count ∀ (warehouse: Warehouse) (moves: List Direction)

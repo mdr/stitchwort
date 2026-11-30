@@ -63,10 +63,10 @@ theorem connectionEnds ∀ (tiles: List Point) (ends: Line)
                 | Inr t => List.memTake tiles pair.snd 1 t))
 
 theorem columnIn ∀ (tiles: List Point) (tile: Point) (m: List.Mem tile tiles): List.Mem tile.x (columnsOf tiles) :=
-  List.memMap tiles tile m (tile => tile.x)
+  List.memMap tiles tile m .x
 
 theorem rowIn ∀ (tiles: List Point) (tile: Point) (m: List.Mem tile tiles): List.Mem tile.y (rowsOf tiles) :=
-  List.memMap tiles tile m (tile => tile.y)
+  List.memMap tiles tile m .y
 
 theorem onStraightLineSame ∀ (tiles: List Point) (x y x2 y2: Nat)
     (sx: SameSide (columnsOf tiles) x x2)

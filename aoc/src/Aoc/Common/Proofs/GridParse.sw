@@ -36,8 +36,8 @@ theorem checkGridOk ∀ (rows: List (List a)) (grid: Grid a)
           let same: rows = grid.rows := Eq.cong Grid.rows (Result.okInjective h)
           let notRagged :=
             List.findNoneAll rows
-              (row => row.length != firstWidth rows)
-              (List.findWithIndexFromNone (row => row.length != firstWidth rows) 0 rows e)
+              (.length != firstWidth rows)
+              (List.findWithIndexFromNone (.length != firstWidth rows) 0 rows e)
           rewrite <- same then
             Both
               (row member =>
@@ -75,10 +75,10 @@ theorem checkGridComplete ∀ (grid: Grid a) (rectangle: grid.Rectangle):
               (Eq.trans
                 (Eq.flipped
                   (List.findNoneWithIndexFrom
-                    (row => row.length != firstWidth grid.rows)
+                    (.length != firstWidth grid.rows)
                     0
                     grid.rows
-                    (List.findNoneOfMem (row => row.length != firstWidth grid.rows) grid.rows (row member =>
+                    (List.findNoneOfMem (.length != firstWidth grid.rows) grid.rows (row member =>
                       rewrite rectangle row member then DecEq.neSelf (firstWidth grid.rows)))))
                 ragged))
         | None =>

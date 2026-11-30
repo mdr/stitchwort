@@ -94,16 +94,16 @@ theorem settleSound ∀ (device: Device) (values: Values) (waiting: List Gate)
   match fewer: (waiting.filter (gate => ¬(gate.ready values))).length < waiting.length with
     | False => rewrite settleDone values waiting fewer then sound
     | True =>
-      let fit: ∀ (gate: Gate) => gate ∈ waiting.filter (gate => gate.ready values)
+      let fit: ∀ (gate: Gate) => gate ∈ waiting.filter (.ready values)
         → gate ∈ device.gates ∧ gate.ready values = True :=
         (gate member =>
-          let kept := List.memFilter waiting (gate => gate.ready values) member
+          let kept := List.memFilter waiting (.ready values) member
           Both (wired gate kept.left) kept.right)
       rewrite settleMore values waiting fewer then
         settleSound device
-          (fireAll values (waiting.filter (gate => gate.ready values)))
+          (fireAll values (waiting.filter (.ready values)))
           (waiting.filter (gate => ¬(gate.ready values)))
-          (fireOntoSound device values sound (waiting.filter (gate => gate.ready values)) fit values sound)
+          (fireOntoSound device values sound (waiting.filter (.ready values)) fit values sound)
           (gate member => wired gate (List.memFilter waiting (gate => ¬(gate.ready values)) member).left)
           [decreasing := fewer]
 

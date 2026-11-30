@@ -13,5 +13,4 @@ def part1Answers (entries: List Nat): List Nat :=
 --| "What is the product of the three entries that sum to 2020?": the products
 --| of every choice of three entries (in the order they come, like the pairs)
 --| that sums to 2020.
-def part2Answers (entries: List Nat): List Nat :=
-  entries.combinations 3 |> .filter (choice => choice.sum == 2020) |> .map (choice => choice.product)
+def part2Answers (entries: List Nat): List Nat := entries.combinations 3 |> .filter (.sum == 2020) |> .map .product

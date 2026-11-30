@@ -12,4 +12,4 @@ test "real input, 130 rules and 458 messages" :=
 test "real input, the rules are productive in both parts" :=
   (parsed input).map (received => received.rules.productive && received.withLoops.rules.productive) == Ok True
 test "real input, part 1" := (parsed input).map .matchingCount == Ok 182
-test "real input, part 2" := (parsed input).map (received => received.withLoops.matchingCount) == Ok 334
+test "real input, part 2" := (parsed input).map (.withLoops.matchingCount) == Ok 334

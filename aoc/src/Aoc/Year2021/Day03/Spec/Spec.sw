@@ -31,8 +31,7 @@ import Std (List, Nat)
 def width (report: List Bits): Nat := (report.headOr Bits.empty).width
 
 --| How many of the numbers have `bit` at `position`.
-def howMany (numbers: List Bits) (position: Nat) (bit: Bool): Nat :=
-  numbers.count (number => number.get position == Some bit)
+def howMany (numbers: List Bits) (position: Nat) (bit: Bool): Nat := numbers.count (.get position == Some bit)
 
 --| The most common bit at `position`: 1, unless there are more 0s than 1s.
 def mostCommonAt (numbers: List Bits) (position: Nat): Bool :=
@@ -57,8 +56,7 @@ def epsilonRate (report: List Bits): Nat := (epsilon report).value
 def powerConsumption (report: List Bits): Nat := gammaRate report * epsilonRate report
 
 --| Part 2: "keep only numbers with that bit in that position".
-def keep (numbers: List Bits) (position: Nat) (bit: Bool): List Bits :=
-  numbers.filter (number => number.get position == Some bit)
+def keep (numbers: List Bits) (position: Nat) (bit: Bool): List Bits := numbers.filter (.get position == Some bit)
 
 --| Considering the positions in turn: "if you only have one number left,
 --| stop", it is the rating; otherwise keep the numbers with the bit the

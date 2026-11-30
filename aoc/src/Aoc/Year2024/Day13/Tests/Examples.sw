@@ -38,18 +38,15 @@ def claw (ax ay bx by px py: Int): Machine :=
 def part1Tokens (machine: Machine): Option Nat := machine.fewestTokensWithin 100
 
 test "example, part 1" := exampleMachines.map solvePart1 == Ok 480
-test "example, part 1, each machine" :=
-  exampleMachines.map (machines => machines.map part1Tokens) == Ok [Some 280, None, Some 200, None]
+test "example, part 1, each machine" := exampleMachines.map (.map part1Tokens) == Ok [Some 280, None, Some 200, None]
 test "example, the first machine's presses" :=
-  exampleMachines.map (machines => machines.map (machine => machine.wins 80 40)) == Ok [True, False, False, False]
+  exampleMachines.map (machines => machines.map (.wins 80 40)) == Ok [True, False, False, False]
 test "example, the spec agrees" := exampleMachines.map part1 == Ok 480
 test "example, part 2" := exampleMachines.map solvePart2 == Ok 875318608908
 test "example, part 2, only the second and fourth machines" :=
-  exampleMachines.map (machines => machines.map (machine => machine.corrected.fewestTokens.isSome))
-    == Ok [False, True, False, True]
+  exampleMachines.map (.map .corrected.fewestTokens.isSome) == Ok [False, True, False, True]
 test "example, many more than 100 presses" :=
-  exampleMachines.map (machines => machines.all (machine => machine.corrected.fewestTokensWithin 100 == None))
-    == Ok True
+  exampleMachines.map (machines => machines.all (.corrected.fewestTokensWithin 100 == None)) == Ok True
 test "the program's correction is the spec's" :=
   exampleMachines.map (machines => machines.all (machine => machine.corrected == correctedMachine machine)) == Ok True
 
@@ -106,7 +103,7 @@ def collinear: List Machine := [
   claw 0 9 0 2 0 31
 ]
 
-test "the same line: determinant 0" := collinear.all (machine => machine.determinant == 0)
+test "the same line: determinant 0" := collinear.all (.determinant == 0)
 test "the same line: cheapest" :=
   collinear.map .fewestTokens
     == [Some 5, Some 6, Some 6, Some 7, Some 7, None, Some 2, Some 6, Some 0, None, Some 8, Some 11]

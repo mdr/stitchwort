@@ -95,8 +95,7 @@ def firstBigPair (passages: List Passage): Option (Nat, Passage) :=
 def caves (passages: List Passage): List Cave := passages.flatMap (passage => [passage.from, passage.to]) |> .unique
 
 --| The caves a passage leads to from `cave`, each once.
-def neighboursOf (passages: List Passage) (cave: Cave): List Cave :=
-  passages.flatMap (passage => passage.leadsTo cave) |> .unique
+def neighboursOf (passages: List Passage) (cave: Cave): List Cave := passages.flatMap (.leadsTo cave) |> .unique
 
 --| Each cave with its neighbours, worked out once.
 def neighbourTable (passages: List Passage): List (Cave, List Cave) :=

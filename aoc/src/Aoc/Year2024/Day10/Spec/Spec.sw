@@ -43,8 +43,7 @@ def trailheads (map: TopographicMap): List Position :=
 --| "A trailhead's score is the number of 9-height positions reachable from
 --| that trailhead via a hiking trail."
 def score (map: TopographicMap) (trailhead: Position): Nat :=
-  map.positions
-    |> .count (nine => map.heightAt nine == Some 9 && (trailsFrom map trailhead).any (trail => trail.last == Some nine))
+  map.positions |> .count (nine => map.heightAt nine == Some 9 && (trailsFrom map trailhead).any (.last == Some nine))
 
 --| "A trailhead's rating is the number of distinct hiking trails which begin
 --| at that trailhead."

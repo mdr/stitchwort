@@ -11,7 +11,7 @@ def Passage.connects (passage: Passage) (a b: Cave): Bool :=
   (passage.from == a && passage.to == b) || (passage.from == b && passage.to == a)
 
 --| Two caves are connected when a line of the input names them.
-def connected (passages: List Passage) (a b: Cave): Bool := passages.any (passage => passage.connects a b)
+def connected (passages: List Passage) (a b: Cave): Bool := passages.any (.connects a b)
 
 --| A path goes from cave to cave, each connected to the next...
 def Path.follows (path: Path) (passages: List Passage): Bool :=

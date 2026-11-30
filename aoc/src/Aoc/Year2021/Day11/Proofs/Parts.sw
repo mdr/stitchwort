@@ -21,7 +21,7 @@ theorem flashesInSucc ∀ (cavern: Cavern) (steps: Nat):
     _ = (cavern.afterSteps.take (Succ steps)).sumBy Cavern.zeros :=
       Stream.foldTake cavern.afterSteps (Succ steps) 0 (total next => total + next.zeros)
     _ = [cavern.step, ..cavern.step.afterSteps.take steps].sumBy Cavern.zeros :=
-      Eq.cong (xs => xs.sumBy Cavern.zeros) (Stream.iterateTakeSucc Cavern.step cavern.step steps)
+      Eq.cong (.sumBy Cavern.zeros) (Stream.iterateTakeSucc Cavern.step cavern.step steps)
     _ = cavern.step.zeros + (cavern.step.afterSteps.take steps).sumBy Cavern.zeros :=
       List.sumByCons (cavern.step.afterSteps.take steps) cavern.step Cavern.zeros
     _ = cavern.step.zeros + cavern.step.flashesIn steps :=
@@ -48,8 +48,7 @@ theorem programRun ∀ (steps: Nat) (cavern: Cavern):
           (programRun steps cavern.step)
       Eq.subst
         (total => Run cavern (Succ steps) (Nat.iterate steps Cavern.step cavern.step) total)
-        (totalOfStep cavern flashed spec steps _
-          (Eq.cong (next => next.flashesIn steps) (stepCorrect cavern flashed spec)))
+        (totalOfStep cavern flashed spec steps _ (Eq.cong (.flashesIn steps) (stepCorrect cavern flashed spec)))
         (Step flashed spec rest)
 
 --| A run's flashes, one step from `cavern` and then the rest's `total`,
@@ -63,7 +62,7 @@ theorem totalOfStep ∀ (cavern: Cavern) (flashed: Position → Bool)
       Eq.cong2
         (x y => x + y)
         (zerosCorrect cavern flashed spec).flipped
-        (rest.trans (Eq.cong (next => next.flashesIn steps) (stepCorrect cavern flashed spec).flipped))
+        (rest.trans (Eq.cong (.flashesIn steps) (stepCorrect cavern flashed spec).flipped))
     _ = cavern.flashesIn (Succ steps) := (flashesInSucc cavern steps).flipped
 
 --| ...and every run is the program's.

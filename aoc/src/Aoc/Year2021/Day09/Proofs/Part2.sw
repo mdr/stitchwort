@@ -188,7 +188,7 @@ theorem basinSizeClosed ∀ (map: HeightMap) (low: Position) (height: Nat)
       (Both
         (location =>
           {
-            forward = none => none.impossible,
+            forward = .impossible,
             backward = inBasin =>
               Exists.elim inBasin.right (steps path =>
                 closedNoBasin map low height member closed location steps inBasin.left path)

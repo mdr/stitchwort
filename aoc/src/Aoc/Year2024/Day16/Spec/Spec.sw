@@ -47,8 +47,7 @@ def startingReindeer (maze: Maze): Reindeer := { position = maze.start, facing =
 --| A path through the maze: moves from the start, never into a wall, and
 --| how the reindeer stands along it, ending on the End Tile.
 def IsPath (maze: Maze) (moves: List Move) (standings: List Reindeer): Prop :=
-  (follow maze (startingReindeer maze) moves = Some standings)
-    ∧ ((standings.last |> .map (reindeer => reindeer.position)) = Some maze.end)
+  (follow maze (startingReindeer maze) moves = Some standings) ∧ ((standings.last |> .map .position) = Some maze.end)
 
 --| "What is the lowest score a Reindeer could possibly get?": some path
 --| scores `best`, and none scores less.
@@ -61,7 +60,7 @@ def IsLowestScore (maze: Maze) (best: Nat): Prop :=
 --| and E tiles".
 def OnBestPath (maze: Maze) (best: Nat) (tile: Position): Prop := Exists (List Move) (moves =>
   Exists (List Reindeer) (standings =>
-    (IsPath maze moves standings) ∧ ((score moves = best) ∧ (tile ∈ standings.map (reindeer => reindeer.position)))))
+    (IsPath maze moves standings) ∧ ((score moves = best) ∧ (tile ∈ standings.map .position))))
 
 --| "How many tiles are part of at least one of the best paths through the
 --| maze?": `count` tiles, each once.

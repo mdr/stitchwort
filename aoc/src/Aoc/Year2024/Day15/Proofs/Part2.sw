@@ -243,11 +243,10 @@ theorem movedOrStayed ∀ (warehouse: Warehouse) (direction: Direction) (group: 
       ∨ ((warehouse.boxes.contains position = True) ∧ (group.contains position = False)) :=
   Bool.orElim
     (Eq.trans
-      (Eq.flipped
-        (Set.containsUnion (warehouse.boxes.difference group) position (group.map (box => box.step direction))))
+      (Eq.flipped (Set.containsUnion (warehouse.boxes.difference group) position (group.map (.step direction))))
       held)
     (stayed => Inr (stayedElim warehouse group position stayed))
-    (moved => Inl (Iff.forward (Set.containsMap group (box => box.step direction) position) moved))
+    (moved => Inl (Iff.forward (Set.containsMap group (.step direction) position) moved))
 
 --| A box that stayed was a box and wasn't gathered.
 theorem stayedElim ∀ (warehouse: Warehouse) (group: Set Cell) (position: Cell)
@@ -270,11 +269,11 @@ theorem moveWideCount ∀ (warehouse: Warehouse) (direction: Direction)
     | None => byComputing
     | Some group =>
       let ok := And.left (gatherStart warehouse direction (2 * warehouse.boxes.size + 1) group gathered)
-      let moved := group.map (box => box.step direction)
+      let moved := group.map (.step direction)
       let stayed := warehouse.boxes.difference group
       let apart: ∀ (position: Cell) => position ∈ stayed → moved.contains position = False := position inStayed =>
         inMoved =>
-          match Iff.forward (Set.containsMap group (box => box.step direction) position) inMoved with
+          match Iff.forward (Set.containsMap group (.step direction) position) inMoved with
             | Witness box (Both held stepped) =>
               match stayedElim warehouse group position inStayed with
                 | Both boxed notGathered =>
@@ -287,8 +286,7 @@ theorem moveWideCount ∀ (warehouse: Warehouse) (direction: Direction)
                       notGathered)
       arithmetic [
         Set.sizeUnionDisjoint stayed moved apart,
-        Set.sizeMapInjective group (box => box.step direction) (x y inX inY same =>
-          offsetStepInjective x y direction same),
+        Set.sizeMapInjective group (.step direction) (x y inX inY same => offsetStepInjective x y direction same),
         Set.sizeDifferenceSubset warehouse.boxes group (box held => (ok box held).left)
       ]
 
@@ -316,8 +314,7 @@ theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
       let robotNotBoxed := separate.right.right.right.left
       let robotNotRight := separate.right.right.right.right
       let after := (position: Cell) =>
-        (held: ((warehouse.boxes.difference group).union (group.map (box => box.step direction))).contains position
-          = True) =>
+        (held: ((warehouse.boxes.difference group).union (group.map (.step direction))).contains position = True) =>
           movedOrStayed warehouse direction group position held
       -- A box that stayed can't cover a cell a gathered box moves into.
       let stayedClear := (box: Cell) =>

@@ -65,9 +65,9 @@ test "the start and the goal are different cells, in different rooms" :=
   plans.all (plan => plan.level.start ≠ plan.level.goal ∧ ¬plan.level.exit.contains plan.level.start)
 test "every room and corridor fits on the screen" :=
   plans.all (plan => plan.level.rooms ++ plan.level.corridors |> .all fitsOnScreen)
-test "six rooms" := plans.all (plan => plan.level.rooms.length == 6)
-test "the terrain is drawn at the size of the screen" := plans.all (plan =>
-  plan.level.terrain.length == levelRows ∧ plan.level.terrain.all (row => row.length == levelColumns))
+test "six rooms" := plans.all (.level.rooms.length == 6)
+test "the terrain is drawn at the size of the screen" :=
+  plans.all (plan => plan.level.terrain.length == levelRows ∧ plan.level.terrain.all (.length == levelColumns))
 test "the start is floor and the goal is stairs, but not on the deepest level" := plans.all (plan =>
   ¬isWall plan.level plan.level.start ∧ isStairs plan.level plan.level.goal == (plan.level.depth < deepest))
 test "different seeds make different levels" := (seeds.map (seed => (planned seed 1).level.entrance)).unique.length > 30
@@ -87,7 +87,7 @@ test "no item is placed in a wall, on the player, or on the stairs" := plans.all
     ¬isWall state.level item.position ∧ item.position ≠ state.player ∧ ¬isStairs state.level item.position))
 test "nearly every planned monster is placed" :=
   let placed := plans.sumBy (plan => (arrived plan).monsters.length)
-  let wanted := plans.sumBy (plan => plan.monsters.length)
+  let wanted := plans.sumBy .monsters.length
   placed * 10 ≥ wanted * 9
 test "monsters start out of reach: none next to the player" :=
   plans.all (plan => (arrived plan).monsters.all (monster => monster.position.distance plan.level.start > 1))
@@ -100,10 +100,10 @@ test "more monsters further down" := [1, 2, 3].map (depth => (planned 5 depth).m
 test "no trolls on the first level" := (kindsAt 1).all (kind => kind ≠ Troll)
 test "more trolls on the bottom level than goblins" := (kindsAt 3).count (== Troll) > (kindsAt 3).count (== Goblin)
 test "the amulet lies at the goal of the bottom level, and only there" := plans.all (plan =>
-  let amulets := (arrived plan).items.filter (item => item.loot == Amulet)
+  let amulets := (arrived plan).items.filter (.loot == Amulet)
   if plan.level.depth == deepest then amulets.map .position == [plan.level.goal] else amulets == [])
 test "a sword on each level above the bottom" :=
-  plans.all (plan => plan.items.any (item => item.loot == Sword) == (plan.level.depth < deepest))
+  plans.all (plan => plan.items.any (.loot == Sword) == (plan.level.depth < deepest))
 
 -- A new game
 

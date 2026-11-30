@@ -119,7 +119,7 @@ theorem litDrawn ∀ (wiring: Segment → Segment) (entry: Entry)
     | Both wired (Both perm outputs) =>
       let lights := (o: Option Nat) => Option.fold o False (d => (digitSegments d).contains (wiring wire))
       calc litIn entry.patterns wire
-        _ = entry.patterns.count (pattern => pattern.has wire)
+        _ = entry.patterns.count (.has wire)
         _ = entry.patterns.count (pattern => lights (shown wiring pattern)) := List.countCongMem _ _ _ (pattern m =>
           let listed :=
             List.memPerm

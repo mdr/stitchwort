@@ -87,7 +87,7 @@ def Alignment.add (alignment: Alignment) (bus: Bus): Option Alignment :=
 
 def Alignment.addAll (alignment: Alignment): (buses: List Bus) → Option Alignment
   | [] => Some alignment
-  | [bus, ..rest] => alignment.add bus |> .flatMap (next => next.addAll rest)
+  | [bus, ..rest] => alignment.add bus |> .flatMap (.addAll rest)
 
 --| Part 2: the earliest time from which each bus departs its offset later;
 --| none if there is no such time.

@@ -73,5 +73,5 @@ def drawTerrain (level: Level): List (List Char) :=
 def terrainAt (level: Level) (position: Position): Char :=
   if isStairs level position then '>'
   else if isFloor level position then '.'
-  else if level.rooms.any (room => room.withWalls.contains position) then '#'
+  else if level.rooms.any (.withWalls.contains position) then '#'
   else ' '

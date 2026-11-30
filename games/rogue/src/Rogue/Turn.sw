@@ -49,7 +49,7 @@ def wound (target: Position) (damage: Nat) (monster: Monster): Monster :=
 def enter (state: State) (target: Position): State :=
   let moved := { state | player = target, message = "" }
   match itemAt target state.items with
-    | Some item => pickUp { moved | items = state.items.filter (other => other.position ≠ target) } item.loot
+    | Some item => pickUp { moved | items = state.items.filter (.position ≠ target) } item.loot
     | None => moved
 
 def pickUp (state: State) (loot: Loot): State := match loot with

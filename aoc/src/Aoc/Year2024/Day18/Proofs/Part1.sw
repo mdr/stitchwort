@@ -60,7 +60,7 @@ theorem part1None ∀ (size: Nat) (bytes: List Position) (fallen: Nat)
   let memory := MemorySpace.after size bytes fallen
   let startSafe: memory.isSafe topLeft = True := Eq.trans (safeAgrees size bytes fallen topLeft) path.left
   let missing: (memory.graph.breadthFirst [topLeft]).get memory.exit = None :=
-    Eq.trans (Eq.cong (settled => settled.get memory.exit) (fromStartSafe memory startSafe).flipped) answer
+    Eq.trans (Eq.cong (.get memory.exit) (fromStartSafe memory startSafe).flipped) answer
   let shortest := Graph.breadthFirstShortest memory.graph [topLeft] (unitSteps memory)
   let (Both walked cost) := pathSteps size bytes fallen topLeft steps memory.exit path.right
   Exists.elim (And.right shortest topLeft 0 (Inl byComputing) _ memory.exit walked) (other both =>

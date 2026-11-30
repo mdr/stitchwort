@@ -223,7 +223,7 @@ theorem memSquare ∀ (last row column: Nat)
 theorem squareDistinct ∀ (last: Nat): List.Distinct (square last) :=
   List.distinctFlatMap
     (row => 0 ..< Succ last |> .map (column => ({ row, column }: Position)))
-    (position => position.row)
+    (.row)
     (0 ..< Succ last)
     (List.distinctRangeFrom (Succ last) 0)
     (row inRows =>
@@ -231,7 +231,7 @@ theorem squareDistinct ∀ (last: Nat): List.Distinct (square last) :=
         (0 ..< Succ last)
         (List.distinctRangeFrom (Succ last) 0)
         (column => ({ row, column }: Position))
-        (first second same => Eq.cong (position => position.column) same))
+        (first second same => Eq.cong (.column) same))
     (row inRows position member =>
       List.anyElim
         (column => ({ row, column }: Position) = position)

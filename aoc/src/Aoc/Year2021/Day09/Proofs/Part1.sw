@@ -14,8 +14,7 @@ import Std (Bool, Eq, List, Nat, Option, Void)
 --| Part 1 is the sum of the risk levels of the low points, for every map.
 theorem part1Correct ∀ (map: HeightMap): solvePart1 map = part1 map :=
   rewrite lowPointsAgree map then
-    List.sumByCong (lowPoints map) (entry => entry.snd + 1) (entry => riskLevel entry.snd) (entry =>
-      Nat.addComm entry.snd 1)
+    List.sumByCong (lowPoints map) (.snd + 1) (entry => riskLevel entry.snd) (entry => Nat.addComm entry.snd 1)
 
 --| The program's low points are the spec's.
 theorem lowPointsAgree ∀ (map: HeightMap): map.lowPoints = lowPoints map :=

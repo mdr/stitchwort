@@ -153,7 +153,7 @@ theorem part2AtLeastPart1 âˆ€ (equations: List Equation): solvePart1 equations â
   List.sumByFilterMono
     (.couldBeTrue [Add, Multiply])
     (.couldBeTrue [Add, Multiply, Concatenate])
-    (equation => equation.testValue)
+    (.testValue)
     equations
     (couldBeTrueMore [Add, Multiply] [Add, Multiply, Concatenate] (operator has =>
       match has with

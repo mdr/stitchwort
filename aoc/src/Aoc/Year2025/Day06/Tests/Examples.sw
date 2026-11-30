@@ -27,8 +27,8 @@ test "example problems" :=
       ([64, 23, 314], [623, 431, 4])
     ]
 test "example operators" :=
-  (parseWorksheet example).map (p => p.operator) == [Some Multiply, Some Add, Some Multiply, Some Add]
-test "no operator" := (parseWorksheet ["1", "2", " "]).map (p => p.operator) == [None]
+  (parseWorksheet example).map (.operator) == [Some Multiply, Some Add, Some Multiply, Some Add]
+test "no operator" := (parseWorksheet ["1", "2", " "]).map (.operator) == [None]
 test "parse number" := (parseNumber [' ', '4', '5'], parseNumber ['3', ' ', ' '], parseNumber [' ']) == (45, 3, 0)
 test "example part 1" := solvePart1 (parseWorksheet example) == 4277556
 test "example part 2" := solvePart2 (parseWorksheet example) == 3263827

@@ -74,7 +74,7 @@ theorem candidatesDistinct ∀ (target: Target): List.Distinct (candidates targe
     (List.distinctRangeFrom (Int.toNat target.right) 0)
     (i _ =>
       List.distinctMap (0 ..< steps target) (List.distinctRangeFrom (steps target) 0) (aimed target i) (a b same =>
-        arithmetic [Eq.cong (v => v.y) same]))
+        arithmetic [Eq.cong (.y) same]))
     (i _ v member =>
       match List.memMapElim (aimed target i) v (0 ..< steps target) member with
         | Witness j (Both _ made) =>

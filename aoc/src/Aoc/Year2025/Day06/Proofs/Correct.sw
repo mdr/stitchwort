@@ -59,8 +59,8 @@ theorem columnOperator ∀ (lines: List Text) (c: Nat):
 theorem blockOperator ∀ (lines: List Text) (cs: List Nat):
     (Problem.parse (cs.map (column lines))).operator
       = (cs.filterMap (c => lines.last.flatMap (bottom => Operator.parse (charAt bottom c)))).head :=
-  rewrite List.findMapIsHeadFilterMap (cs.map (column lines)) (column => column.last.flatMap Operator.parse),
-      List.filterMapMap cs (column => column.last.flatMap Operator.parse) (column lines),
+  rewrite List.findMapIsHeadFilterMap (cs.map (column lines)) (.last.flatMap Operator.parse),
+      List.filterMapMap cs (.last.flatMap Operator.parse) (column lines),
       columnOperator lines _
 
 --| Adding and multiplying don't mind the order.

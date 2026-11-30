@@ -11,4 +11,4 @@ def inputGroups: Result (List Group) Text :=
 test "real input, part 1" := inputGroups.map solvePart1 == Ok 6630
 test "real input, part 2" := inputGroups.map solvePart2 == Ok 3437
 test "real input, 483 groups of 1713 people" :=
-  inputGroups.map (groups => (groups.length, groups.sumBy (group => group.people.length))) == Ok (483, 1713)
+  inputGroups.map (groups => (groups.length, groups.sumBy .people.length)) == Ok (483, 1713)

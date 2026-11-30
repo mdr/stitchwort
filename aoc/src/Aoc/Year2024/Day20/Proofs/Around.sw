@@ -57,7 +57,7 @@ theorem distinctAround ∀ (position: Position) (length: Nat): List.Distinct (po
   rewrite aroundRows position length then
     List.distinctFlatMap
       (aroundRow position length)
-      (other => other.row)
+      (.row)
       (position.row - length ..= position.row + length)
       (List.distinctRange (position.row - length) (position.row + length + 1))
       (row member =>
@@ -66,6 +66,6 @@ theorem distinctAround ∀ (position: Position) (length: Nat): List.Distinct (po
           (position.column - spare ..= position.column + spare)
           (List.distinctRange _ _)
           (column => ({ row, column }: Position))
-          (first second same => Eq.cong (other => other.column) same))
+          (first second same => Eq.cong (.column) same))
       (row member other inRow =>
         Exists.elim (List.memMapElim _ other _ inRow) (column both => rewrite <- And.right both))

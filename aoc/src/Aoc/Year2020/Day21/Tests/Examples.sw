@@ -16,7 +16,7 @@ test "the example has four foods" :=
     == Ok [(4, 2), (4, 1), (2, 1), (3, 1)]
 
 test "the example's allergens, alphabetically" :=
-  (parsed example).map (list => list.allergens.map .name) == Ok ["dairy", "fish", "soy"]
+  (parsed example).map (.allergens.map .name) == Ok ["dairy", "fish", "soy"]
 
 test "the example's safe ingredients" :=
   (parsed example).map (list => list.ingredients.filter list.isSafe |> names |> .sort)

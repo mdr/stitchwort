@@ -105,7 +105,7 @@ def searchFrom (code: Code) (fuel presses: Nat) (frontier: List State) (seen: Se
     | Zero => None
     | Succ fuel =>
       let reached := frontier.flatMap (state => directionKeys.filterMap (pushed code state.done state.aims))
-      if reached.any (state => state.done == code.length) then Some (presses + 1)
+      if reached.any (.done == code.length) then Some (presses + 1)
       else
         let (fresh, seenNow) := reached.foldLeft ([], seen) (((kept, seenSoFar)) state =>
           if stateKey state ∈ seenSoFar then (kept, seenSoFar)

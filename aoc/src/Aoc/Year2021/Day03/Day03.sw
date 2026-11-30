@@ -60,7 +60,7 @@ def rating (choose: List Bool → Bool): (columns: Nat) → List Bits → Option
   | Zero, _ => None
   | Succ later, numbers =>
     let bit := choose (numbers.filterMap .first)
-    rating choose later (numbers.filterMap (number => number.afterBit bit)) |> .map (rest => rest.cons bit)
+    rating choose later (numbers.filterMap (.afterBit bit)) |> .map (.cons bit)
 
 --| Part 2: the oxygen generator rating, from the most common bits, times the
 --| CO2 scrubber rating, from the least common.

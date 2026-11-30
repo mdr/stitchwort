@@ -7,6 +7,6 @@ import Std (List, Result, Text)
 
 def input: Text := include "../../../../../inputs/2020/day14.txt"
 
-test "real input, 572 instructions" := (parsed input).map (program => program.instructions.length) == Ok 572
+test "real input, 572 instructions" := (parsed input).map (.instructions.length) == Ok 572
 test "real input, part 1" := part1 input == Ok 13496669152158
 test "real input, part 2" := part2 input == Ok 3278997609887

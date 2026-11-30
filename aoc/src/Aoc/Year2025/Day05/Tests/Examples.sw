@@ -25,7 +25,7 @@ def parsed (input: Text): Result Database Text := Fail.toResult (() => parseData
 
 def exampleDatabase: Result Database Text := parsed example
 
-test "example parse" := exampleDatabase.map (database => database.available) == Ok [1, 5, 8, 11, 17, 32]
+test "example parse" := exampleDatabase.map (.available) == Ok [1, 5, 8, 11, 17, 32]
 
 test "example part 1" := exampleDatabase.map solvePart1 == Ok 3
 

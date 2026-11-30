@@ -15,7 +15,7 @@ def towelLists (patterns: List Pattern): (count: Nat) → List (List Pattern)
   | Succ count => [[], ..patterns.flatMap (first => towelLists patterns count |> .map (Cons first))]
 
 --| The stripes of the towels laid end to end.
-def laid (towels: List Pattern): List Stripe := towels.map (towel => towel.stripes.toList) |> .concat
+def laid (towels: List Pattern): List Stripe := towels.map (.stripes.toList) |> .concat
 
 --| "all of the towels' stripes must exactly match the desired design": the
 --| lists of towels whose stripes, in order, are the design's. Every towel has

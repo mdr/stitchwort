@@ -18,8 +18,7 @@ def Disk.at (disk: Disk) (position: Nat): Block := disk.blocks.getOr position Fr
 --| `size` blocks with each file's blocks where its span says. Meant for files whose spans don't overlap.
 def drawFiles (size: Nat) (files: List File): Disk := {
   blocks = 0 ..< size
-    |> .map (position =>
-      files.find (file => file.span.covers position) |> .map (file => FileBlock file.id) |> .getOrElse Free)
+    |> .map (position => files.find (.span.covers position) |> .map (file => FileBlock file.id) |> .getOrElse Free)
 }
 
 --| `span` is a whole gap: not empty, all free, with the disk's start or a file block
@@ -35,7 +34,7 @@ def File.Beside (file other: File): Prop := file.span.end ≤ other.span.start �
 
 --| The files have different numbers, none shares a block with another, and all lie within `size` blocks.
 def Apart (size: Nat) (files: List File): Prop :=
-  List.Distinct (files.map .id) ∧ List.Pairwise File.Beside files ∧ List.All (file => file.span.end ≤ size) files
+  List.Distinct (files.map .id) ∧ List.Pairwise File.Beside files ∧ List.All (.span.end ≤ size) files
 
 --| A span covers the positions from its start up to its end.
 theorem Span.coversIff ∀ (span: Span) (position: Nat):
@@ -52,8 +51,7 @@ theorem drawFilesAt ∀ (size: Nat) (files: List File) (position: Nat)
       = (files.find (file => file.span.covers position) |> .map (file => FileBlock file.id) |> .getOrElse Free) :=
   rewrite Nat.addZero position then
     List.getOrMapRange
-      (position =>
-        files.find (file => file.span.covers position) |> .map (file => FileBlock file.id) |> .getOrElse Free)
+      (position => files.find (.span.covers position) |> .map (file => FileBlock file.id) |> .getOrElse Free)
       Free
       size
       0
@@ -123,16 +121,12 @@ theorem drawnNumber ∀ (position: Nat) (files: List File)
     | [first, ..rest], Both others pairwise =>
       match e: first.span.covers position with
         | True =>
-          let others := List.sumByZeroIntro rest (file => file.numberAt position) (other member =>
+          let others := List.sumByZeroIntro rest (.numberAt position) (other member =>
             besideNumber first other position (List.allMem (File.Beside first) other rest others member) e)
           Eq.flipped
-            (Eq.trans
-              (List.sumByFrom rest first.id (file => file.numberAt position))
-              (rewrite others then Nat.addZero first.id))
+            (Eq.trans (List.sumByFrom rest first.id (.numberAt position)) (rewrite others then Nat.addZero first.id))
         | False =>
-          Eq.trans
-            (drawnNumber position rest pairwise)
-            (Eq.flipped (List.sumByFrom rest 0 (file => file.numberAt position)))
+          Eq.trans (drawnNumber position rest pairwise) (Eq.flipped (List.sumByFrom rest 0 (.numberAt position)))
 
 --| A span doesn't cover a position at or past its end.
 theorem notCoversPast ∀ (span: Span) (position: Nat) (past: span.end ≤ position): span.covers position = False :=
@@ -148,7 +142,7 @@ theorem drawFilesFile ∀ (size: Nat) (files: List File) (position: Nat)
     (drawFiles size files).at position = FileBlock file.id :=
   match apart with
     | Both distinct (Both pairwise within) =>
-      let fits := List.allMem (other => other.span.end ≤ size) file files within member
+      let fits := List.allMem (.span.end ≤ size) file files within member
       let below: position < size := arithmetic [(Span.coversIff file.span position).forward covered, fits]
       rewrite drawFilesAt size files position below, findCovering position files pairwise file member covered
 
@@ -157,8 +151,7 @@ theorem drawFilesFree ∀ (size: Nat) (files: List File) (position: Nat)
     (none: ∀ (file: File) => file ∈ files → file.span.covers position = False):
     (drawFiles size files).at position = Free :=
   match e: Nat.leq (Succ position) size with
-    | True =>
-      rewrite drawFilesAt size files position e, List.findNoneOfMem (file => file.span.covers position) files none
+    | True => rewrite drawFilesAt size files position e, List.findNoneOfMem (.span.covers position) files none
     | False => drawFilesPast size files position (arithmetic)
 
 --| Each position's file number (0 if free) is the sum of the files' numbers there.
@@ -170,9 +163,9 @@ theorem drawFilesIdOr ∀ (size: Nat) (files: List File)
       match e: Nat.leq (Succ position) size with
         | True => rewrite drawFilesAt size files position e then drawnNumber position files pairwise
         | False =>
-          let none := List.sumByZeroIntro files (file => file.numberAt position) (file member =>
+          let none := List.sumByZeroIntro files (.numberAt position) (file member =>
             rewrite notCoversPast file.span position
-              (arithmetic [List.allMem (other => other.span.end ≤ size) file files within member]))
+              (arithmetic [List.allMem (.span.end ≤ size) file files within member]))
           rewrite drawFilesPast size files position (arithmetic), none
 
 --| A span doesn't cover a position before its start.
@@ -245,8 +238,8 @@ theorem drawFilesChecksumCorrect ∀ (size: Nat) (files: List File)
           List.sumByCongMem _ _ _ (position member =>
             Eq.trans
               (Eq.cong (n => position * n) (drawFilesIdOr size files (Both distinct (Both pairwise within)) position))
-              (Eq.flipped (List.sumByMulLeft files position (file => file.numberAt position))))
+              (Eq.flipped (List.sumByMulLeft files position (.numberAt position))))
         _ = files.sumBy (file => (0 ..< size).sumBy (position => position * file.numberAt position)) :=
           List.sumBySwap files (0 ..< size) (position file => position * file.numberAt position)
         _ = files.sumBy .checksum := List.sumByCongMem files _ _ (file member =>
-          fileChecksumRange file size (List.allMem (other => other.span.end ≤ size) file files within member))
+          fileChecksumRange file size (List.allMem (.span.end ≤ size) file files within member))

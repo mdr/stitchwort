@@ -18,7 +18,7 @@ theorem narrowWithin ∀ (candidates: List (List Rule)) (values: List Nat)
     (same: values.length = candidates.length):
     List.All2 Within (List.zipWith candidates values allowing) candidates :=
   List.all2ZipWithLeft allowing Within
-    (fields value rule member => And.left (List.memFilter fields (rule => rule.allows value) member))
+    (fields value rule member => And.left (List.memFilter fields (.allows value) member))
     candidates
     values
     same.flipped
@@ -27,7 +27,7 @@ theorem narrowAllows ∀ (candidates: List (List Rule)) (values: List Nat)
     (same: values.length = candidates.length):
     List.All2 AllAllow (List.zipWith candidates values allowing) values :=
   List.all2ZipWithRight allowing AllAllow
-    (fields value rule member => And.right (List.memFilter fields (rule => rule.allows value) member))
+    (fields value rule member => And.right (List.memFilter fields (.allows value) member))
     candidates
     values
     same.flipped

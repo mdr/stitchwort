@@ -31,7 +31,7 @@ def AllConnected (network: Network) (party: Party): Prop :=
 def InterConnectedThree (network: Network) (party: Party): Prop := party.members.size = 3 ∧ AllConnected network party
 
 --| "at least one computer with a name that starts with t".
-def hasT (party: Party): Bool := party.members.any (computer => computer.name.startsWith "t")
+def hasT (party: Party): Bool := party.members.any (.name.startsWith "t")
 
 --| "Find all the sets of three inter-connected computers. How many contain at
 --| least one computer with a name that starts with t?": `count` is the number

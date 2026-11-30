@@ -231,7 +231,7 @@ theorem part2Sound ∀ (entries: List Nat) (answer: Nat)
 theorem part2Complete ∀ (entries: List Nat) (answer: Nat)
     (isAnswer: answer ∈ part2Answers entries):
     solvePart2 entries ≠ None :=
-  match List.memMapElim (choice => choice.product) answer _ isAnswer with
+  match List.memMapElim (.product) answer _ isAnswer with
     | Witness choice (Both chosen made) =>
       let kept := List.memFilter _ _ chosen
       let length := (List.memCombinations entries 3 choice kept.left).left
