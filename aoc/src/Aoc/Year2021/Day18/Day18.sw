@@ -98,10 +98,7 @@ def magnitude: Number → Nat
 --| `total` with each of `numbers` added to it in turn.
 def addAll (total: Number): List Number → Option Number
   | [] => Some total
-  | [next, ..rest] =>
-    match add total next with
-      | Some sum => addAll sum rest
-      | None => None
+  | [next, ..rest] => (add total next).flatMap (sum => addAll sum rest)
 
 def solvePart1: List Number → Option Nat
   | [] => None

@@ -26,8 +26,8 @@ const REFUSED: u8 = 2;
 
 pub(super) struct Args<'a> {
     pub targets: &'a [String],
-    /// `--fix=NAME`'s lint, or none for `--fix`.
-    pub only: Option<&'a str>,
+    /// Each `--fix` given: `--fix=NAME`'s lint, or empty for a bare `--fix`.
+    pub only: &'a [String],
     pub dry_run: bool,
     pub json: bool,
     pub project: Option<&'a Path>,
@@ -55,11 +55,20 @@ fn is_file(target: &str) -> bool {
 
 pub(super) fn fix(args: &Args) -> ExitCode {
     let selection = match args.only {
-        None => Selection::Unasked,
-        Some(name) => match lint_fix::named(name) {
+        [] => unreachable!("`--fix` was given"),
+        [name] if name.is_empty() => Selection::Unasked,
+        [name] => match lint_fix::named(name) {
             Ok(lint) => Selection::Named(lint.name),
             Err(message) => return refused(args.json, message),
         },
+        _ => {
+            return refused(
+                args.json,
+                "`--fix` takes one lint at a time: `--fix=NAME`, not a list or repeated; \
+                 run it again for another lint"
+                    .to_string(),
+            );
+        }
     };
     let (project, mut live) =
         match super::trial_cmd::load(args.project, args.cache, "fix the lints of", "lint --fix") {

@@ -9,10 +9,7 @@ import Std (And, Bool, Eq, Exists, List, Nat, Option, Or, Void)
 --| Where the moves leave the reindeer; `None` if one runs into a wall.
 def final (maze: Maze) (reindeer: Reindeer): List Move → Option Reindeer
   | [] => Some reindeer
-  | [first, ..rest] =>
-    match move maze reindeer first with
-      | Some next => final maze next rest
-      | None => None
+  | [first, ..rest] => (move maze reindeer first).flatMap (next => final maze next rest)
 
 theorem scoreCons ∀ (way: Move) (rest: List Move): score [way, ..rest] = way.points + score rest :=
   List.sumByCons rest way Move.points

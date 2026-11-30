@@ -705,6 +705,7 @@ impl LiveProject {
                             .is_some_and(|positions| positions.result),
                         names: term_diff::ref_names(
                             g,
+                            def.path(),
                             def.ty(),
                             def.body().map(|body| body.as_ref()),
                         ),

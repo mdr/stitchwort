@@ -35,6 +35,11 @@ const SHOWN: usize = 80;
 pub(crate) struct RefNames {
     defs: BTreeMap<usize, String>,
     datas: BTreeMap<usize, String>,
+    /// The bodies, by old id, of the helpers lifted out of the declaration
+    /// (`f.match_1` for `f`): a rewrite lifts others, so the old ones are
+    /// gone from the re-checked environment and a name finds no
+    /// declaration. [`translate`] reads such a name as its body.
+    helpers: BTreeMap<usize, Rc<Term>>,
 }
 
 /// A definition's type and body as they were before an edit, whether its
@@ -130,8 +135,39 @@ pub(crate) fn same_data(g: &Ev, old: &DataTerms, id: DataId, ids: &NewIds) -> bo
 /// The full names of every definition and data type an old declaration's
 /// terms mention. Constructors are (data type, index), so a data type's
 /// name is enough.
-pub(crate) fn ref_names(g: &Ev, ty: &Term, body: Option<&Term>) -> RefNames {
-    ref_names_of(g, std::iter::once(ty).chain(body))
+pub(crate) fn ref_names(g: &Ev, owner: &str, ty: &Term, body: Option<&Term>) -> RefNames {
+    let mut names = ref_names_of(g, std::iter::once(ty).chain(body));
+    let prefix = format!("{owner}.");
+    // The helpers' own mentions are named too, to a fixpoint.
+    loop {
+        let new: Vec<(usize, Rc<Term>)> = names
+            .defs
+            .iter()
+            .filter(|(id, name)| name.starts_with(&prefix) && !names.helpers.contains_key(id))
+            .filter_map(|(id, _)| {
+                let def = g.env.defs().get(*id)?;
+                let body = def.body()?;
+                // A helper that mentions itself would be unfolded for ever.
+                let recursive = body
+                    .subterms()
+                    .any(|(t, _)| matches!(t, Term::Def(d) if d.0 == *id));
+                (!recursive).then(|| (*id, body.clone()))
+            })
+            .collect();
+        if new.is_empty() {
+            return names;
+        }
+        for (id, body) in new {
+            let inner = ref_names_of(g, std::iter::once(body.as_ref()));
+            for (k, v) in inner.defs {
+                names.defs.entry(k).or_insert(v);
+            }
+            for (k, v) in inner.datas {
+                names.datas.entry(k).or_insert(v);
+            }
+            names.helpers.insert(id, body);
+        }
+    }
 }
 
 /// [`ref_names`] for any terms.
@@ -303,24 +339,38 @@ pub(crate) fn convertible(
             if compare(g, &old_body, new_body).is_none() {
                 return true;
             }
-            // A body's case tree runs only inside its own definition: on
-            // a variable it gets stuck, which the machine treats as a bug.
-            // The old body isn't a definition any more, so what has a case
-            // is not decided here.
-            if has_case(&old_body) || has_case(new_body) {
-                return false;
-            }
             // Glued, as the kernel checks a body, so a call is compared by
             // its arguments before its unfolding is computed; and within
             // the check's limits, so a comparison that would run a long
             // computation runs out instead (SW-5203).
             let _op = g.machine.budget.operation(limits);
             let was = g.machine.glue.replace(true);
-            let values = stitchwort_core::value::eval(g, &[], &old_body)
-                .and_then(|a| stitchwort_core::value::eval(g, &[], new_body).map(|b| (a, b)));
-            let same = values
-                .and_then(|(a, b)| stitchwort_core::value::conv(g, 0, &a, &b))
-                .unwrap_or(false);
+            // A body's case tree runs only inside its own definition: on
+            // a variable it gets stuck, which the machine treats as a bug.
+            // The old body isn't a definition any more, so a body that has
+            // a case is compared by its tree below.
+            let same = !has_case(&old_body) && !has_case(new_body) && {
+                let values = stitchwort_core::value::eval(g, &[], &old_body)
+                    .and_then(|a| stitchwort_core::value::eval(g, &[], new_body).map(|b| (a, b)));
+                values
+                    .and_then(|(a, b)| stitchwort_core::value::conv(g, 0, &a, &b))
+                    .unwrap_or(false)
+            };
+            // Two bodies with different case trees can still be the same
+            // function (a `match` and `Option.map`, a `match` helper and a
+            // lambda's): their trees are walked side by side, a leaf that
+            // calls a definition opened to its own tree (SW-5248).
+            let same = same || {
+                let k = old_body.count_lams();
+                k == new_body.count_lams()
+                    && stitchwort_core::value::conv_open_bodies(
+                        g,
+                        k,
+                        &Rc::new(old_body),
+                        &Rc::new(new_body.clone()),
+                    )
+                    .unwrap_or(false)
+            };
             g.machine.glue.set(was);
             same
         }
@@ -417,7 +467,13 @@ fn translate(
     Ok(match term {
         Term::Loc(_, inner) => translate(g, inner, names, ids, path)?,
         Term::Var(i) => Term::Var(*i),
-        Term::Def(id) => Term::Def(translate_def(names, ids, *id, path)?),
+        Term::Def(id) => match translate_def(names, ids, *id, path) {
+            Ok(id) => Term::Def(id),
+            Err(missing) => match names.helpers.get(&id.0) {
+                Some(body) => translate(g, body, names, ids, path)?,
+                None => return Err(missing),
+            },
+        },
         Term::Data(d, args) => {
             let d = translate_data(names, ids, *d, path)?;
             let name = data_name(g, d);

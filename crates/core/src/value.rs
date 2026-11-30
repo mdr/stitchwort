@@ -6825,6 +6825,143 @@ fn walk_tree(g: &Ev, mut tree: Rc<Term>, mut env: Vec<Value>, held: bool) -> Res
     }
 }
 
+/// A call that [`opens_by_tree`]: its case tree, arguments and
+/// [`eta_held`].
+fn call_tree(g: &Ev, value: &Value) -> (Rc<Term>, Vec<Value>, bool) {
+    let Value::Neutral(Head::Def(id), spine) = value else {
+        unreachable!("checked by opens_by_tree")
+    };
+    let def = g.def(*id);
+    let body = def.body.as_ref().expect("checked by opens_by_tree");
+    let args = spine
+        .iter()
+        .map(|e| match e {
+            Elim::App(v, _) => v.clone(),
+            Elim::J { .. } | Elim::Proj(..) => unreachable!("checked by opens_by_tree"),
+        })
+        .collect();
+    (Term::peel_lams_rc(body, def.arity), args, eta_held(g, *id))
+}
+
+/// Whether `term` has a `case` in it: evaluating it would run one outside
+/// a definition's case tree, where a stuck one is a bug.
+fn has_case_inside(term: &Term) -> bool {
+    term.subterms()
+        .any(|(t, _)| matches!(t, Term::Case(..) | Term::NumCase(..)))
+}
+
+/// [`walk_tree`], then on through a leaf that is a call opening by tree
+/// (delta unfolding of a definition without recursion), to the first stuck
+/// `case` or a leaf that is not such a call.
+fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(TreeEnd, bool)> {
+    let mut held = held;
+    let mut end = walk_tree(g, tree, env, held)?;
+    loop {
+        let TreeEnd::Leaf(term, env) = &end else {
+            return Ok((end, held));
+        };
+        // A `match` helper inlined where it was called: `(x => case x …) a`.
+        let (head, args) = term.spine();
+        if let Term::Lam(..) = head
+            && !args.is_empty()
+            && head.count_lams() >= args.len()
+            && let Term::Case(..) = head.peel_lams(args.len())
+        {
+            let mut inner = env.clone();
+            for arg in &args {
+                if has_case_inside(arg) {
+                    return Ok((TreeEnd::Other, held));
+                }
+                inner.push(eval(g, env, arg)?);
+            }
+            let tree = Term::peel_lams_rc(&Rc::new(head.clone()), args.len());
+            end = walk_tree(g, tree, inner, held)?;
+            continue;
+        }
+        if has_case_inside(term) {
+            return Ok((TreeEnd::Other, held));
+        }
+        let value = force(g, eval(g, env, term)?)?;
+        if !opens_by_tree(g, &value) {
+            return Ok((end, held));
+        }
+        let (tree, args, h) = call_tree(g, &value);
+        held = h;
+        end = walk_tree(g, tree, args, held)?;
+    }
+}
+
+/// Whether two bodies under `k` parameters are convertible where either has
+/// a `case` on a parameter, which evaluation alone can't run (it is stuck
+/// outside a definition): the case trees are walked side by side as
+/// [`same_stuck_trees`] walks two definitions', a leaf that is a call of a
+/// non-recursive definition opened to its own tree so that `match` against
+/// `Option.map` can be compared. Used by the lint trial only, which asks
+/// whether a rewrite kept a declaration's meaning.
+pub fn conv_open_bodies(g: &Ev, k: usize, a: &Rc<Term>, b: &Rc<Term>) -> Result<bool> {
+    let _restore = RestoreReached(g.machine, g.machine.reached.get());
+    let level = fresh_past(g, 0, k)?;
+    let env: Vec<Value> = (0..k)
+        .map(|i| Value::var_marked(i, ProofMark::Unknown))
+        .collect();
+    let same = |level: usize, x: &Value, y: &Value| conv(g, level, x, y);
+    let mut pending = vec![(
+        level,
+        Term::peel_lams_rc(a, k),
+        env.clone(),
+        Term::peel_lams_rc(b, k),
+        env,
+    )];
+    while let Some((level, t1, e1, t2, e2)) = pending.pop() {
+        match (
+            walk_open(g, t1, e1, false)?.0,
+            walk_open(g, t2, e2, false)?.0,
+        ) {
+            (TreeEnd::Leaf(t1, e1), TreeEnd::Leaf(t2, e2)) => {
+                if !same(level, &eval(g, &e1, &t1)?, &eval(g, &e2, &t2)?)? {
+                    return Ok(false);
+                }
+            }
+            (TreeEnd::Stuck(n1, e1, s1), TreeEnd::Stuck(n2, e2, s2)) => {
+                let (Term::Case(_, d1, b1), Term::Case(_, d2, b2)) = (&*n1, &*n2) else {
+                    unreachable!("a stuck `case`")
+                };
+                if d1 != d2 || b1.len() != b2.len() {
+                    return Ok(false);
+                }
+                if g.data(*d1).sort != Sort::Prop && !same(level, &s1, &s2)? {
+                    return Ok(false);
+                }
+                for (c, (x, y)) in b1.iter().zip(b2.iter()).enumerate().rev() {
+                    match (&x.body, &y.body) {
+                        (None, None) => {}
+                        (Some(x), Some(y)) => {
+                            let ctor = &g.data(*d1).ctors[c];
+                            let n = ctor.fields.len();
+                            let next = fresh_past(g, level, n)?;
+                            let fresh = (0..n).map(|i| {
+                                let mark = ctor
+                                    .field_sorts
+                                    .get(i)
+                                    .map_or(ProofMark::Unknown, |s| ProofMark::of_sort(*s));
+                                Value::var_marked(level + i, mark)
+                            });
+                            let mut e1 = e1.clone();
+                            let mut e2 = e2.clone();
+                            e1.extend(fresh.clone());
+                            e2.extend(fresh);
+                            pending.push((next, x.clone(), e1, y.clone(), e2));
+                        }
+                        _ => return Ok(false),
+                    }
+                }
+            }
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
+}
+
 /// The head of `value` as a `case` in [`walk_tree`] decides on it (rule E,
 /// docs/core.md): forced, and a folded call unfolded (G1), as `branch` sees
 /// it after `Frame::Scrutinee`. A folded call that stays stuck is returned

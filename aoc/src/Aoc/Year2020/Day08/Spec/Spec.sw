@@ -30,9 +30,8 @@ def start: State := { next = 0, accumulator = 0 }
 
 --| The instruction at `position`, counting the first as 0, if the boot
 --| code has one there.
-def instructionAt (program: Program) (position: Int): Option Instruction := match position.toNatChecked with
-  | Some index => program.instructions.get index
-  | None => None
+def instructionAt (program: Program) (position: Int): Option Instruction :=
+  position.toNatChecked.flatMap (index => program.instructions.get index)
 
 --| What executing `instruction` does to the console. `acc` "increases or
 --| decreases ... the accumulator by the value given in the argument", and
