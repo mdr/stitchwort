@@ -9,7 +9,14 @@
 //! answers the `WorkspaceEdit`.
 //!
 //! With problems the rename is refused, the project put back, and the plan
-//! remembered ([`Anyway`]). The error says what would break and carries
+//! remembered ([`Anyway`]). So it is for the refusals that "rename anyway"
+//! overrides (SW-5345): the plan's caveats (a local named like a
+//! constructor, a site not found) and a trial that can't be run (a project
+//! that can't be checked, a file that doesn't parse), whose edits are
+//! then given without a trial. A new name that isn't one identifier, a
+//! target not found, a kind of name not supported and edits to the standard
+//! library are refused outright, with no button. The error says what would
+//! break and carries
 //! `data: {"renameAnyway": true}`. The edit can then be had by
 //! `workspace/executeCommand` of `stitchwort.renameAnyway`, whose answer is
 //! the `WorkspaceEdit`: a client that can't take requests from the server
@@ -30,7 +37,7 @@ use super::wasm::FileUrl as _;
 use lsp_server::{ErrorCode, Notification, Request, RequestId, Response};
 use lsp_types::{Position, Url};
 use serde_json::{Value, json};
-use stitchwort_driver::live::{Answers, Place, Problems, TrialOutcome};
+use stitchwort_driver::live::{Answers, Place, TrialOutcome};
 use stitchwort_driver::rename::{RenameError, RenamePlan, Target};
 use stitchwort_syntax::Severity;
 
@@ -357,11 +364,34 @@ impl Checker {
                 base.insert(path.clone(), text.to_string());
             }
         }
+        let caveats: Vec<String> = plan
+            .caveats
+            .iter()
+            .map(stitchwort_driver::rename::Caveat::describe)
+            .collect();
+        if !caveats.is_empty() && !anyway {
+            return Err(self.refuse_anyway(key, plan, base, caveats));
+        }
+        let Some(Work::Project(p)) = self.work.get_mut(key) else {
+            unreachable!("project_for found it")
+        };
         let trial = match p.live.trial(&plan.edits, &plan.promise) {
             Ok(TrialOutcome::Checked(trial)) => trial,
             Ok(TrialOutcome::Refused(refusals)) => {
                 let lines: Vec<String> = refusals.iter().map(|r| r.describe(&doing)).collect();
-                return Err(fail(lines.join("\n")));
+                if !refusals
+                    .iter()
+                    .all(stitchwort_driver::live::Refusal::overridable)
+                {
+                    return Err(fail(lines.join("\n")));
+                }
+                if !anyway {
+                    return Err(self.refuse_anyway(key, plan, base, lines));
+                }
+                // Not checked: the edit is given as it is, and the project
+                // takes it from the editor's change notification.
+                self.anyway = None;
+                return Ok(self.workspace_edit(key, &plan, document_changes));
             }
             Err(_) => {
                 return Err(Failure {
@@ -374,20 +404,9 @@ impl Checker {
         let problems = trial.problems.clone();
         if !problems.is_empty() && !anyway {
             let _ = p.live.restore(trial);
-            let message = refusal_message(&plan, &problems);
-            let count = problems.diagnostics.len() + problems.changed.len();
-            let asked = self.offer(&plan, count);
-            self.anyway = Some(Anyway {
-                key: key.to_path_buf(),
-                plan,
-                base,
-                asked,
-            });
-            return Err(Failure {
-                code: ErrorCode::RequestFailed,
-                message,
-                data: Some(json!({ "renameAnyway": true })),
-            });
+            let mut lines = problems.describe("it");
+            lines.extend(caveats);
+            return Err(self.refuse_anyway(key, plan, base, lines));
         }
         p.live.keep(trial);
         self.anyway = None;
@@ -415,6 +434,30 @@ impl Checker {
         self.last = Some(key.to_path_buf());
         self.republish(key, answers);
         Ok(edit)
+    }
+
+    /// The error for a rename refused but possible anyway: the plan is
+    /// remembered for [`RENAME_ANYWAY`] and the button offered.
+    fn refuse_anyway(
+        &mut self,
+        key: &Path,
+        plan: RenamePlan,
+        base: BTreeMap<String, String>,
+        lines: Vec<String>,
+    ) -> Failure {
+        let message = refusal_message(&plan, &lines);
+        let asked = self.offer(&plan, lines.len());
+        self.anyway = Some(Anyway {
+            key: key.to_path_buf(),
+            plan,
+            base,
+            asked,
+        });
+        Failure {
+            code: ErrorCode::RequestFailed,
+            message,
+            data: Some(json!({ "renameAnyway": true })),
+        }
     }
 
     fn republish(&mut self, key: &Path, answers: Answers) {
@@ -552,8 +595,7 @@ pub(super) fn warnings_for(warnings: &Warnings, uri: &Url) -> Vec<lsp_types::Dia
 }
 
 /// The error for a rename with problems: at most [`LISTED`] of them.
-fn refusal_message(plan: &RenamePlan, problems: &Problems) -> String {
-    let lines = problems.describe("it");
+fn refusal_message(plan: &RenamePlan, lines: &[String]) -> String {
     let count = lines.len();
     let mut message = format!(
         "Can't rename `{}` to `{}`: it would cause {count} {}.",

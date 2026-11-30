@@ -298,6 +298,15 @@ impl Problems {
 }
 
 impl Refusal {
+    /// Whether the edits can still be written without the trial (a forced
+    /// rename, SW-5345): nothing was checked, but the text is coherent. Not
+    /// so for edits to a library file, which is never changed here, or
+    /// edits that don't fit the text; nor while the project is still being
+    /// checked, when the answers the edits come from are incomplete.
+    pub fn overridable(&self) -> bool {
+        matches!(self, Refusal::CantCheck | Refusal::Unparsed { .. })
+    }
+
     /// The refusal in plain words, for `doing` (`renaming `h` to `n``).
     pub fn describe(&self, doing: &str) -> String {
         match self {
@@ -622,6 +631,18 @@ impl LiveProject {
             }
         }
         out
+    }
+
+    /// The texts of the files `edits` change, edited, without a trial: for
+    /// a forced rename that could not be checked.
+    pub fn edited_files(&self, edits: &[Edit]) -> Result<BTreeMap<String, String>, Refusal> {
+        if let Some(path) = edits.iter().find_map(|e| match &e.place {
+            Place::Library(path) => Some(path.clone()),
+            Place::Program(_) => None,
+        }) {
+            return Err(Refusal::Library { path });
+        }
+        self.edited_texts(edits)
     }
 
     /// The texts of the files `edits` change, edited.

@@ -46,6 +46,19 @@ def gap: Nat := span 1 (stop := 5)
 def steps: Nat := step 1
 ";
 
+/// A definition into `Prop` and functions, to rename into the other case.
+const CASES: &str = "\
+namespace Shop.Cases
+
+def positive (n: Nat): Prop := n > 0
+
+def both (n: Nat): Prop := positive n ∧ n < 10
+
+def double (n: Nat): Nat := n * 2
+
+def quad (n: Nat): Nat := double (double n)
+";
+
 fn project(test: &str) -> PathBuf {
     let base =
         std::env::temp_dir().join(format!("stitchwort-rename-{}-{test}", std::process::id()));
@@ -55,6 +68,16 @@ fn project(test: &str) -> PathBuf {
     std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
     std::fs::write(dir.join("src/shop.sw"), SHOP).unwrap();
     std::fs::write(dir.join("src/report.sw"), REPORT).unwrap();
+    if test.starts_with("cases") {
+        std::fs::write(dir.join("src/cases.sw"), CASES).unwrap();
+    }
+    if test.starts_with("broken") {
+        std::fs::write(
+            dir.join("src/broken.sw"),
+            "namespace Shop.Broken\n\ndef x: Nat := )\n",
+        )
+        .unwrap();
+    }
     if test.starts_with("extra") {
         std::fs::write(dir.join("src/extra.sw"), EXTRA).unwrap();
     }
@@ -263,5 +286,73 @@ fn a_rename_says_the_same_with_one_job_or_four() {
         assert_eq!(one, four);
         let clean = args[1] == "advance";
         assert_eq!(one.0, Some(if clean { 0 } else { 1 }), "{}", one.1);
+    }
+}
+
+#[test]
+fn a_definition_into_prop_takes_an_uppercase_name() {
+    let dir = project("cases-prop");
+    let output = rename(&dir, &["Shop.Cases.positive", "Positive"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    let cases = read(&dir, "src/cases.sw");
+    assert!(cases.contains("def Positive (n: Nat): Prop"), "{cases}");
+    assert!(
+        cases.contains("∧ n < 10") && cases.contains("Positive n ∧"),
+        "{cases}"
+    );
+}
+
+#[test]
+fn a_function_takes_an_uppercase_name_and_back() {
+    let dir = project("cases-function");
+    let output = rename(&dir, &["Shop.Cases.double", "Double"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    assert!(read(&dir, "src/cases.sw").contains("Double (Double n)"));
+    let output = rename(&dir, &["Shop.Cases.Double", "double"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    assert_eq!(read(&dir, "src/cases.sw"), CASES);
+}
+
+/// `n` in `double`.
+const LOCAL: &str = "src/cases.sw:7:13";
+
+#[test]
+fn a_local_named_like_a_constructor_is_refused_unless_anyway() {
+    let dir = project("cases-local");
+    let output = rename(&dir, &[LOCAL, "Count"]);
+    assert_eq!(output.status.code(), Some(2), "{}", out(&output));
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        err.contains("constructor") && err.contains("--anyway"),
+        "{err}"
+    );
+    assert_eq!(read(&dir, "src/cases.sw"), CASES);
+
+    let output = rename(&dir, &[LOCAL, "Count", "--anyway"]);
+    assert_eq!(output.status.code(), Some(3), "{}", out(&output));
+    assert!(out(&output).contains("uppercase"), "{}", out(&output));
+    assert!(read(&dir, "src/cases.sw").contains("def double (Count: Nat): Nat := Count * 2"));
+}
+
+#[test]
+fn anyway_renames_in_a_project_that_does_not_parse() {
+    let dir = project("broken");
+    let output = rename(&dir, &["Shop.step", "advance"]);
+    assert_eq!(output.status.code(), Some(2), "{}", out(&output));
+    assert_eq!(read(&dir, "src/shop.sw"), SHOP);
+
+    let output = rename(&dir, &["Shop.step", "advance", "--anyway"]);
+    assert_eq!(output.status.code(), Some(3), "{}", out(&output));
+    assert!(out(&output).contains("doesn't parse"), "{}", out(&output));
+    assert!(read(&dir, "src/shop.sw").contains("def advance (count: Nat)"));
+}
+
+#[test]
+fn a_name_that_is_not_one_identifier_is_refused_even_with_anyway() {
+    let dir = project("cases-bad");
+    for bad in ["two words", "a.b", "def", "(x)"] {
+        let output = rename(&dir, &["Shop.Cases.double", bad, "--anyway"]);
+        assert_eq!(output.status.code(), Some(2), "{bad}");
+        assert_eq!(read(&dir, "src/cases.sw"), CASES);
     }
 }

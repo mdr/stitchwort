@@ -7,10 +7,18 @@
 //! nothing is written, unless `--anyway`: then the edits go in and the
 //! problems are listed as what is left to fix by hand (D3467).
 //!
+//! `--anyway` also overrides the refusals where the edits can still be made
+//! textually (SW-5345): a name a local can't have, a site that can't be
+//! found, a project that can't be checked or has a file that doesn't parse.
+//! Those are written without the trial, or with it for what can be tried,
+//! and listed. It cannot override a target that isn't found, a new name that
+//! isn't one identifier, a kind of name not supported, or edits to the
+//! standard library: there is nothing coherent to write.
+//!
 //! Exit status: 0 renamed cleanly (or, with `--dry-run`, would be);
 //! 1 problems found and nothing written; 2 refused or not understood, nothing
-//! written (`--anyway` cannot override this); 3 written with problems left,
-//! `--anyway`.
+//! written (`--anyway` overrides only the refusals that say so); 3 written
+//! with problems or refusals left to fix, `--anyway`.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -18,7 +26,7 @@ use std::process::ExitCode;
 use serde_json::{Value, json};
 use stitchwort_cli::project::project_sources;
 use stitchwort_driver::live::{Edit, LiveProject, Place, TrialOutcome};
-use stitchwort_driver::rename::{RenamePlan, Target};
+use stitchwort_driver::rename::{Caveat, RenamePlan, Target};
 use stitchwort_syntax::{Severity, SourceMap};
 
 use super::{CacheArgs, live_fill_ahead, locate_project, new_live_session, use_cache};
@@ -44,9 +52,17 @@ pub(super) fn rename(args: &Args) -> ExitCode {
 }
 
 /// A refusal: said on standard error, or as JSON on standard output.
+/// `overridable` says which of the messages `--anyway` would override.
 fn refused(args: &Args, messages: Vec<String>) -> u8 {
+    refused_with(args, messages.into_iter().map(|m| (m, false)).collect())
+}
+
+fn refused_with(args: &Args, messages: Vec<(String, bool)>) -> u8 {
     if args.json {
-        let refusals: Vec<Value> = messages.iter().map(|m| json!({ "message": m })).collect();
+        let refusals: Vec<Value> = messages
+            .iter()
+            .map(|(m, o)| json!({ "message": m, "overridable": o }))
+            .collect();
         print_json(json!({
             "version": 1,
             "status": "refused",
@@ -54,8 +70,15 @@ fn refused(args: &Args, messages: Vec<String>) -> u8 {
             "refusals": refusals,
         }));
     } else {
-        for m in &messages {
+        for (m, _) in &messages {
             eprintln!("error: {m}");
+        }
+        if messages.iter().all(|(_, o)| *o) {
+            eprintln!(
+                "nothing was written; to rename anyway and fix these by hand, add `--anyway`"
+            );
+        } else if args.anyway {
+            eprintln!("`--anyway` can't override this: there is nothing coherent to write");
         }
     }
     REFUSED
@@ -129,16 +152,40 @@ fn run(args: &Args) -> u8 {
         }
     };
     let doing = format!("renaming `{}` to `{}`", plan.old, plan.new);
-    let trial = match live.trial(&plan.edits, &plan.promise) {
-        Ok(TrialOutcome::Checked(trial)) => trial,
+    // What `--anyway` overrides, and lists as left to fix.
+    let mut overridden: Vec<String> = plan.caveats.iter().map(Caveat::describe).collect();
+    if !overridden.is_empty() && !args.anyway {
+        let messages = overridden.into_iter().map(|m| (m, true)).collect();
+        return refused_with(args, messages);
+    }
+    let mut untried: Option<std::collections::BTreeMap<String, String>> = None;
+    let problems = match live.trial(&plan.edits, &plan.promise) {
+        Ok(TrialOutcome::Checked(trial)) => trial.problems.clone(),
         Ok(TrialOutcome::Refused(refusals)) => {
-            return refused(args, refusals.iter().map(|r| r.describe(&doing)).collect());
+            let can = refusals
+                .iter()
+                .all(stitchwort_driver::live::Refusal::overridable);
+            if !(can && args.anyway) {
+                let messages = refusals
+                    .iter()
+                    .map(|r| (r.describe(&doing), r.overridable()))
+                    .collect();
+                return refused_with(args, messages);
+            }
+            match live.edited_files(&plan.edits) {
+                Ok(texts) => untried = Some(texts),
+                Err(r) => return refused(args, vec![r.describe(&doing)]),
+            }
+            overridden.extend(refusals.iter().map(|r| r.describe(&doing)));
+            overridden.push(format!(
+                "{doing} was not checked: what it would break is unknown"
+            ));
+            Default::default()
         }
         Err(_) => return refused(args, vec!["the check was cancelled".to_string()]),
     };
-    let problems = trial.problems.clone();
-    let messages = problems.describe(&doing);
-    let clean = problems.is_empty();
+    let mut messages = problems.describe(&doing);
+    let clean = problems.is_empty() && overridden.is_empty();
     let write = !args.dry_run && (clean || args.anyway);
     let mut written = Vec::new();
     if write {
@@ -152,7 +199,10 @@ fn run(args: &Args) -> u8 {
             .collect();
         paths.dedup();
         for path in paths {
-            let text = live.text(path).expect("an edited file").to_string();
+            let text = match &untried {
+                Some(texts) => texts[path].clone(),
+                None => live.text(path).expect("an edited file").to_string(),
+            };
             let full = path
                 .split('/')
                 .fold(project.dir.clone(), |dir, part| dir.join(part));
@@ -163,6 +213,7 @@ fn run(args: &Args) -> u8 {
             written.push(path.to_string());
         }
     }
+    messages.extend(overridden.iter().cloned());
 
     let status = if args.dry_run {
         "dry-run"
@@ -181,7 +232,14 @@ fn run(args: &Args) -> u8 {
         PROBLEMS
     };
     if args.json {
-        print_json(result_json(&plan, status, write, &problems, &messages));
+        print_json(result_json(
+            &plan,
+            status,
+            write,
+            &problems,
+            &messages,
+            &overridden,
+        ));
     } else {
         print_text(&plan, status, &problems, &messages, &written, args);
     }
@@ -234,6 +292,7 @@ fn result_json(
     written: bool,
     problems: &stitchwort_driver::live::Problems,
     messages: &[String],
+    overridden: &[String],
 ) -> Value {
     let edits: Vec<Value> = plan
         .edits
@@ -286,6 +345,7 @@ fn result_json(
         "new": plan.new,
         "edits": edits,
         "problems": list,
+        "overridden": overridden,
         "refusals": [],
     })
 }

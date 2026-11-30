@@ -145,7 +145,17 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   server then offers a "Rename anyway" button (`window/showMessageRequest`),
   and on it applies the edit (`workspace/applyEdit`); the declarations whose
   meaning changed get a warning until the file is next edited. The extension
-  has no code of its own for this.
+  has no code of its own for this. The new name may be written in either case
+  (a function or a definition into `Prop` may be `Positive`); only a local
+  must be lowercase, since an uppercase name where one is bound reads as a
+  constructor. "Rename anyway" also overrides the other refusals where the
+  edit can still be made as text: that local, a place the server can't find
+  to edit (the refusal lists it as `file:line:column`), and a project that
+  can't be checked or has a file that doesn't parse (the edit is then given
+  unchecked). It can't override a new name that isn't one identifier or is a
+  keyword, a name not found, a kind of name not renamed yet (types,
+  constructors, fields) or a name in the standard library: there is nothing
+  to write, and the refusal has no button.
 - **Formatting.** Format Document and Format Selection work, served by
   `stitchwort lsp` (a file with a syntax error is left alone). Format on save is
   on for Stitchwort files (the extension's `configurationDefaults`); to turn it

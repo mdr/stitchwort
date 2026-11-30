@@ -527,3 +527,50 @@ fn a_lint_fix_command_applies_the_edit_only_if_its_trial_passes() {
         );
     });
 }
+
+#[test]
+fn a_function_takes_an_uppercase_name_and_a_local_one_only_anyway() {
+    big_stack(|| {
+        let mut c = Client::start(json!({}));
+        // A function, in either case: no case rule of rename's own.
+        let reply = c.rename(SHOP_URI, at(SHOP, "count", 0), "Count");
+        let edit = &reply["result"]["changes"];
+        assert!(edit.is_object(), "{reply}");
+        assert_eq!(
+            applied(SHOP, &edit[SHOP_URI]),
+            SHOP.replace("def count", "def Count")
+        );
+        c.settle();
+
+        // A local named like a constructor can't be a binder: refused, but
+        // with the button, and applied by it.
+        let reply = c.rename(SHOP_URI, at(SHOP, "n:", 0), "Size");
+        let error = &reply["error"];
+        let message = error["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{reply}"));
+        assert!(message.contains("constructor"), "{message}");
+        assert_eq!(error["data"], json!({"renameAnyway": true}));
+        let reply = c.call(
+            "workspace/executeCommand",
+            json!({"command": "stitchwort.renameAnyway", "arguments": []}),
+        );
+        let edit = &reply["result"]["changes"];
+        assert!(edit.is_object(), "{reply}");
+        assert_eq!(
+            applied(SHOP, &edit[SHOP_URI]),
+            SHOP.replace("(n: Nat): Nat := n +", "(Size: Nat): Nat := Size +")
+        );
+    });
+}
+
+#[test]
+fn a_name_that_is_not_one_identifier_is_refused_without_the_button() {
+    big_stack(|| {
+        let mut c = Client::start(json!({}));
+        let reply = c.rename(SHOP_URI, at(SHOP, "count", 0), "two words");
+        let error = &reply["error"];
+        assert!(error["message"].is_string(), "{reply}");
+        assert!(error["data"].is_null(), "{reply}");
+    });
+}
