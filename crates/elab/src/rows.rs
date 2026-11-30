@@ -101,6 +101,37 @@ pub(crate) fn note_row_meta(cx: &Ctx, ty: &Value, meta: &Term) {
     });
 }
 
+/// Whether `v` mentions an unknown that nothing has solved, and each one it
+/// mentions is a row unknown (an ability row or a divergence) made in this
+/// attempt: one the end of the body settles, if nothing else does.
+pub(crate) fn unsolved_only_rows(cx: &Ctx, v: &Value) -> Result<bool> {
+    let rows: stitchwort_core::collections::HashSet<usize> =
+        cx.e.attempt
+            .row_metas
+            .borrow()
+            .iter()
+            .filter_map(|item| match item.meta.spine().0 {
+                Term::Meta(m) => Some(*m),
+                _ => None,
+            })
+            .collect();
+    let term = crate::interfaces::scanned(cx, v)?;
+    let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
+    let mut any = false;
+    for (t, _) in term.subterms() {
+        if let Term::Meta(m) = t
+            && *m != stitchwort_core::value::ELIDED
+            && cx.g().meta_solution(*m).is_none()
+        {
+            if !rows.contains(m) {
+                return Ok(false);
+            }
+            any = true;
+        }
+    }
+    Ok(any)
+}
+
 /// The row unknown of `item`, as it now stands.
 fn row_meta_value(e: &Elaborator, item: &RowMeta) -> Result<Value> {
     let cx = Ctx::from_parts(

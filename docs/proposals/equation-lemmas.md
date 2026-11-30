@@ -832,7 +832,7 @@ Stages 1 and 2 (D226 to D230), 21 October 2026, on ticket SW-194. D231 to D233 a
 - **D229.** When `explain_lifted` reworded a helper's name to `(match …)` in a message, it adds
   one note (once, however many helpers): which definition the `match` is written in, that the
   label "this `match`" marks it, that writing it again makes a different function, and the
-  local-`def` route with `owner.name`. Reject test: `examples/reject/match-repeated-in-statement.sw`
+  local-`def` route with `owner.name`. Reject test: `examples/reject/match-repeated-in-statement.sw`, since SW-5213 accepted as `examples/accept/match-repeated-in-statement.sw` (the same `match` written again is the same function)
   (the `r3` shape).
 - **D230.** While the alternatives of a generalised `match` on an expression are checked,
   `Ctx::scrutinees` holds the scrutinees as types hold them. `Ctx::mismatch` (so only when a

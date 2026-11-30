@@ -3449,7 +3449,7 @@ impl Elaborator {
         let key = self.declaration_key(def_name)?;
         self.with_local_retries(&key, def_name, |e| {
             let term = e.body_term(id, def_name, equations)?;
-            let joined = e.lift(&key, true)?;
+            let joined = e.lift_seeing(&key, true, lift::Reach::Named(Some(&term)))?;
             Ok((e.finish(&term, 0)?, joined))
         })
     }
@@ -3622,12 +3622,31 @@ impl Elaborator {
         // The other failed arms' errors an attempt leaves are its own: a
         // later attempt, which may get past them, mustn't report them too.
         let others = self.attempt.branch_errors.borrow().len();
+        // So is its warning that a `match` didn't find its expression, in
+        // code the next attempt elaborates again: it may find it, once a
+        // helper is admitted (SW-5213), and warns again if not. What was
+        // admitted early isn't elaborated again, so its warnings are kept,
+        // as are the other warnings.
+        let warned = self.attempt.lambda_warnings.borrow().len();
         loop {
+            let mut warnings = self.attempt.lambda_warnings.borrow_mut();
+            let kept = warned.min(warnings.len());
+            let attempts = warnings.split_off(kept);
+            let preadmitted = self.decl.preadmitted.borrow();
+            warnings.extend(attempts.into_iter().filter(|w| {
+                w.code != "W-MATCH-NOT-FOUND"
+                    || w.labels
+                        .first()
+                        .is_none_or(|l| !preadmitted.elaborated_again(l.span))
+            }));
+            drop(preadmitted);
+            drop(warnings);
             self.clear_metas();
             *self.decl.owner.borrow_mut() = vec![key.to_string()];
             self.attempt.local_keys.borrow_mut().clear();
             self.attempt.branch_errors.borrow_mut().truncate(others);
             build::start_attempt(self);
+            self.decl.preadmitted.borrow().deferred.set(false);
             let result = attempt(self);
             self.decl.owner.borrow_mut().clear();
             let d = match result {
@@ -3648,14 +3667,25 @@ impl Elaborator {
             if self.has_error_holes() {
                 return Err(d);
             }
+            // An attempt that called a `match` admitted early before its
+            // goal's ability row was known may have failed for that alone:
+            // once nothing more can be admitted, the next drafts such
+            // `match`es afresh, as if they weren't admitted.
+            let declining = |e: &Self| {
+                let mut preadmitted = e.decl.preadmitted.borrow_mut();
+                let decline = preadmitted.deferred.get() && !preadmitted.declining;
+                preadmitted.declining |= decline;
+                decline
+            };
             let before = self.decl.preadmitted.borrow().len();
             match self.preadmit(key) {
                 Ok(p) if p.admitted && self.decl.preadmitted.borrow().len() > before => {}
+                Err(e) if undo::fatal(&e) => return Err(e),
+                Ok(_) | Err(_) if declining(self) => {}
                 Ok(p) => {
                     let d = local::unfinished(d, &p.waiting, owner);
                     return Err(lift::draft_note(d, p.left, owner));
                 }
-                Err(e) if undo::fatal(&e) => return Err(e),
                 Err(_) => return Err(lift::draft_note(d, Default::default(), owner)),
             }
         }
@@ -4406,7 +4436,7 @@ impl Elaborator {
         let ty = ty.map_err(with_notes)?;
         // A `match` in the signature is admitted before it (§2.2): it can't
         // refer to the definition, which isn't declared yet.
-        self.lift_signature(key).map_err(with_notes)?;
+        self.lift_signature(key, &ty).map_err(with_notes)?;
         // (The unfinished term is dropped here, not kept alive while the
         // kernel checks the finished one.)
         let unfinished = ty;

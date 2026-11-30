@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.bump 7d56deb1f0ba1d114954bd9de48725b8bd500dd7cd68d316f0d60f12bec4d108
+Main.bump.%match1 3fc5bf750b344ec0b01b0d43c9704df7b7fcbf39d3a73ba9bfc8c4df59ffd952
+Main.bumpIsMap 31ae83fc2cb6e917175640dd64e5289140e51ea3e9e1b0afc82e95e23589a624
+Main.twiceTheSame.%match1 3fc5bf750b344ec0b01b0d43c9704df7b7fcbf39d3a73ba9bfc8c4df59ffd952
+Main.twiceTheSame 75fdfa253635b719c217846e873b554c450399e64701437421a6ed4e9f37732a
