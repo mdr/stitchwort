@@ -216,7 +216,7 @@ theorem firstsReach ∀ (changes: NonEmptyList Int) (earlier later: Nat)
       (
         meeting,
         List.memFilterMapIntro
-          (start => start.meeting net length (firstPlaces changes))
+          (.meeting net length (firstPlaces changes))
           start
           meeting
           (Moment.firstPass changes)
