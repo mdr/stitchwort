@@ -1567,6 +1567,37 @@ theorem Map.countsPositive ∀ [auto ord: Ord k] (xs: List k) (key: k) (n: Nat)
     0 < n :=
   Map.countsFoldPositive xs Map.empty key (n g => (Option.noneNotSome n g).impossible) n found
 
+--| A count `Map.counts` records is the number of times the key occurs. Needs
+--| only the lawful `Ord` that `Map.counts` itself takes, so that `key` finds
+--| every element equal to it.
+theorem Map.countsGet ∀ [auto ord: Ord k] (xs: List k) (key: k) (n: Nat)
+    (found: Map.get (Map.counts xs) key = Some n):
+    n = xs.count (== key) :=
+  let counted := Map.getOrCounts key xs
+  rewrite found at counted then counted
+
+--| A key that occurs has its count recorded: `Map.counts xs` maps it to the
+--| number of times it occurs.
+theorem Map.countsPresent ∀ [auto ord: Ord k] (xs: List k) (key: k)
+    (occurs: 0 < xs.count (== key)):
+    Map.get (Map.counts xs) key = Some (xs.count (== key)) :=
+  let counted := Map.getOrCounts key xs
+  match found: Map.get (Map.counts xs) key with
+    | Some n => rewrite Map.countsGet xs key n found
+    | None => rewrite <- counted at occurs then (Nat.lessIrrefl 0 occurs).impossible
+
+--| A key that does not occur has no count recorded: `Map.counts xs` has no
+--| entry for it.
+theorem Map.countsAbsent ∀ [auto ord: Ord k] (xs: List k) (key: k)
+    (absent: xs.count (== key) = 0):
+    Map.get (Map.counts xs) key = None :=
+  match found: Map.get (Map.counts xs) key with
+    | None => cases
+    | Some n =>
+      let positive := Map.countsPositive xs key n found
+      let same := Map.countsGet xs key n found
+      rewrite absent at same then (Nat.lessIrrefl 0 (rewrite same at positive then positive)).impossible
+
 --| A nonzero number is among the counts exactly when some element occurs
 --| that many times.
 theorem Map.memCountsValues ∀ [auto ord: Ord k] (xs: List k) (n: Nat)
