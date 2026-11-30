@@ -21,6 +21,11 @@ pub struct Options {
     /// Whether the `test`s of the core and the library files are checked
     /// (the library test target), instead of skipped.
     pub library_tests: bool,
+    /// Whether the library's own files are linted as a program's are, and
+    /// their lints kept with the library's warnings (`stitchwort lint
+    /// --std`). Off, library files are pinned at the lints they had
+    /// (`warning_pins.tsv`) and programs never see their lints.
+    pub library_lints: bool,
     /// Resource limits for checking each declaration.
     pub limits: Limits,
     /// For tests only: compile number patterns the old way, as nested `Succ`
@@ -166,6 +171,9 @@ impl Options {
             uniform_operators,
             glue,
             build,
+            // Only with `lint --std`, which uses no check cache: a file it
+            // answers for has no lints to give.
+            library_lints: _,
             // Not usable with the library test target (`cache_usable`).
             library_tests: _,
             // Where entries are kept, and a test's way of making replays fail.
