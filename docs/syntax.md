@@ -1416,7 +1416,7 @@ body is in the source, and `f.unfold` states it. The checker's kernel
 enforces it too, and it's part of the definition's hash.
 
 ```
-opaque def generateLevel (depth: Nat): {Random} Plan :=
+opaque def generateLevel (depth: Nat): {Std.State Nat} Plan :=
   …
 
 -- A declaration that needs the body says so after its type.
