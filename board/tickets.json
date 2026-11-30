@@ -1,5 +1,5 @@
 {
-  "next": 5323,
+  "next": 5324,
   "tickets": [
     {
       "id": 47,
@@ -32439,6 +32439,22 @@
       ],
       "epic": "syntax-language",
       "body": "Design docs/proposals/microtypes-2.md (SW-5307, Fable). D3828 'yes, new Nat'; D3829 (c) literals opt-in per type; D3830 (a) print the bare value; D3831 tools/fmt refuses for now (Matt, 30 Nov 2026). Orchestrator's calls per the note: field named value, new types cross JS as their field, type parameters allowed. Opus. Don't edit aoc/src/Aoc/Year2018.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5323,
+      "title": "Effect-polymorphic Option and Result combinators: Option.flatMap/map/filter/any/all, Result.flatMap/map/mapError (and similar) take f: a → {e} … and return {e} …, as List.flatMap does, so let p <- e works in effectful blocks ({Fail} Option Nat) and the plain combinators improve; lemmas keep working; the <- lowering unchanged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "std-library",
+      "body": "AoC 2018 session relaying Matt (30 Nov 2026): day 4 part 1 failing on a tie: def solvePart1 (naps: List Nap): {Fail} Option Nat := let guard <- … |> theOnly \"…\"; let minute <- mostAsleepMinute guardNaps; Some (guard * minute) → E-ABILITY 'may perform Fail, which isn't allowed here' on the continuation. Matt agrees with making the combinators effect-polymorphic over lowering <- to a match. Also SW-5285/SW-5309 finding (Option.flatMap and Result.flatMap take only a pure f). Opus (std core). Check: every existing caller and lemma (Option.flatMapEqSome etc.) still checks; hashes may move (fine, D2303); run-time cost of the row-polymorphic versions for pure callers (native and JS), measured; how the lawful-Monad design (docs/proposals/lawful-monad.md) is affected. Don't edit aoc/src/Aoc/Year2018; message the AoC 2018 session on merge.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
