@@ -123,7 +123,7 @@
 
 <section data-slug="let-arrow" data-title="let x &lt;- e: steps that may find nothing">
   <p>A function that looks several things up, and gives up if any is missing, is a list of steps: <code>let x &lt;- e</code> takes the value out of the <code>Option</code> <code>e</code> for the rest of the block, and if <code>e</code> is <code>None</code>, so is the block. A <code>Result</code> works the same way, passing its first <code>Err</code> on. The last line says what the block gives, <code>Some (…)</code> or <code>Ok (…)</code>. It is the library's <code>flatMap</code> and <code>map</code> written shorter, so proofs see the calls. (<code>←</code> is the same arrow.)</p>
-  <pre data-src="47-let-arrow.sw"></pre>
+  <pre data-src="49-let-arrow.sw"></pre>
 </section>
 
 <section data-slug="fail" data-title="Fail: errors with messages">
