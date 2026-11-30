@@ -32110,9 +32110,9 @@
     {
       "id": 5303,
       "title": "Std lemmas from AoC 2018 day 4: Map.counts countsGet (get (counts xs) k = Some n → n = xs.count (== k)) and countsPresent (0 < xs.count (== k) → get (counts xs) k = Some (xs.count (== k))); and the ..< phrasing (a ..< b).count (== x) = Bool.toNat (a ≤ x && x < b) (via List.countRangeFromEq)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5303",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -32146,9 +32146,9 @@
     {
       "id": 5305,
       "title": "Queue readiness: a check waiting on a type that is a call stuck on an unknown counts as ready (the head isn't an unknown), so it can be resumed too early; SW-5259 fixed only the number literal (Number::resume waits again); make queue's ready see through stuck calls generally",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5305",
       "labels": [
         "kind:bug",
         "impact:medium"
