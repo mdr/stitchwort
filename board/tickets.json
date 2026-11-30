@@ -1,5 +1,5 @@
 {
-  "next": 5338,
+  "next": 5340,
   "tickets": [
     {
       "id": 47,
@@ -32709,6 +32709,38 @@
       ],
       "epic": "proof-automation",
       "body": "Matt, 30 Nov 2026: 'Yeah, start stage two'. docs/proposals/microtypes-2.md §6 stage 2 and §4 (b) 'Proofs': arithmetic treats new types (and later quantity types) over Nat/Int as their numbers: a.value is the atom for a; an equation a = b between them is a.value = b.value (by ext, both directions, hypotheses and goal); < and ≤ are the base's (stage 1 made derived Ord go through the field); constructor applications T n are n. Produces ordinary proof terms (preprocessing in the tactic). No syntax.\n\nLane (Opus) 30 Nov 20:10: built. arithmetic reads new types over Nat/Int: equations as goals (prove a.value = b.value, back by Eq.cong T, eta), as facts (Eq.cong T.value h), ≠ facts (e => h (Eq.cong T e)); the order already worked through stage 1's Ord.byKey. omega.rs only; examples/accept/omega-new-types.sw, examples/reject/omega-new-types-not-linear.sw; guide 03-data.md and data.sw#new-arithmetic; syntax.md; proposal As built (stage 2). AoC timings (day 3 2018, day 6 2024, day 2 2025 proofs, --no-project-cache): unchanged within noise.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5338,
+      "title": "Ranges over new types over Nat: a ..< b gives List T (D3833)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5338",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3833 (Matt, 30 Nov 2026: yes). a ..< b (and the other range forms that exist for Nat) on a new type over Nat gives a List of that type: lowered to (a.value ..< b.value).map T. No opt-in. For AoC 2018 day 4's Minute (nap.asleep ..< nap.awake). Message the AoC 2018 session when on main.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5339,
+      "title": "Microtypes stage 3: type Seconds = new Nat with arithmetic (D3832)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3832 (Matt, 30 Nov 2026: yes), spelled `type Seconds = new Nat with arithmetic` (and `with literals, arithmetic`), matching D3829's with literals; replaces the note's `quantity` word. Microtypes stage 3, docs/proposals/microtypes-2.md §4 (b) table: a + b, a - b → T (base's -, Nat stops at zero); k * a, a * k, a / k → T (scaling by a plain base number); a / b → base; a % b → T; -a → T for Int/Float; a * b error with the 'Seconds times Seconds isn't Seconds' message; a + 1, a + m (other type) errors as today; generated Add instance with its laws so xs.sum, sumBy, Add.zero work; over Nat, Int, Float. Each operator elaborates to the base's operation on .value, wrapped, so terms are ordinary and byComputing sees through them; stage 2's arithmetic covers them (check a + b < a + c-style goals). SW-3795 closes here. tools/fmt refuses type declarations already (D3831); the Rust formatter prints the new clause. Guide, syntax.md, tour page.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
