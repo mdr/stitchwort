@@ -11,5 +11,4 @@ def quarterDirect (n: Nat): Option Nat := (half n).flatMap half
 
 def quarterDict (n: Nat): Option Nat := optionMonad.flatMap (half n) half
 
-def main(): {IO} () :=
-  IO.print "${quarterGeneric optionMonad half 8} ${quarterDirect 8} ${quarterDict 8}"
+def main(): {IO} () := IO.print "${quarterGeneric optionMonad half 8} ${quarterDirect 8} ${quarterDict 8}"

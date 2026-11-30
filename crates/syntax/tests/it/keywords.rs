@@ -23,12 +23,13 @@ fn read(path: &Path) -> String {
     std::fs::read_to_string(path).unwrap_or_else(|e| panic!("reading {}: {e}", path.display()))
 }
 
-/// The words in the grammar's keyword-scoped regex alternations.
+/// The words in the grammar's keyword-scoped regex alternations (keywords are
+/// `storage.modifier.stitchwort`, D3826).
 fn grammar_keywords(grammar: &Value) -> BTreeSet<String> {
     fn is_keyword_scope(map: &serde_json::Map<String, Value>) -> bool {
         map.get("name")
             .and_then(Value::as_str)
-            .is_some_and(|name| name.starts_with("keyword."))
+            .is_some_and(|name| name.starts_with("storage.modifier."))
             || map
                 .get("captures")
                 .and_then(Value::as_object)
@@ -37,7 +38,7 @@ fn grammar_keywords(grammar: &Value) -> BTreeSet<String> {
                         capture
                             .get("name")
                             .and_then(Value::as_str)
-                            .is_some_and(|name| name.starts_with("keyword."))
+                            .is_some_and(|name| name.starts_with("storage.modifier."))
                     })
                 })
     }

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/new-type-value.sw:7:33 ]
+   │
+ 7 │ def plain (id: GuardId): Nat := id
+   │                                 ─┬  
+   │                                  ╰── expected `Nat`, but this has type `GuardId`
+   │ 
+   │ Note: a `GuardId` isn't a `Nat`: take its value, `id.value`
+───╯

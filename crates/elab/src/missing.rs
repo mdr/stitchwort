@@ -368,6 +368,8 @@ impl Elaborator {
                 rest,
                 ..
             } if (d2, c2) == (d, c) && rest.is_empty() => None,
+            // A `new` type's name, which means its constructor in a value.
+            crate::scope::Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => None,
             _ => Some(self.ctor_written(d, c)).filter(|w| *w != short),
         }
     }

@@ -500,7 +500,9 @@ impl Elaborator {
             }
             // A constructor and its fields (`Option`'s as its own instance
             // shows them: `None`, `Some (Number 1)`), or a record.
-            let record = self.kernel.data(matched).record();
+            // A `new` type is shown as it's built, `GuardId 10`.
+            let record =
+                self.kernel.data(matched).record() && !self.kernel.data(matched).new_type();
             for (c, ctor) in ctors.iter().enumerate() {
                 let kinds = &member_fields[c];
                 let count = ctor.fields.len();
@@ -544,6 +546,21 @@ impl Elaborator {
             let show_name = show_of(m);
             let instance_name = n(&format!("{ty_name}.%instShow"));
             let instance_ty = with_params(apps(var("Std.Show"), vec![this]));
+            // A `new` type's text is its value's (D3830: `${guard}` is
+            // `10`); its source, inside a list or a test's output, is
+            // `GuardId 10`.
+            let to_text = if self.kernel.data(plan.members[m].data).new_type() {
+                Expr::Lam(
+                    vec![n("%r")],
+                    Box::new(apps(
+                        var("Std.Show.toText"),
+                        vec![apps(var(&format!("{ty_name}.value")), vec![var("%r")])],
+                    )),
+                    span,
+                )
+            } else {
+                var(&show_name)
+            };
             instances.push((
                 signature(&instance_name, instance_ty, true),
                 vec![Decl::Equation {
@@ -552,10 +569,7 @@ impl Elaborator {
                     patterns: Vec::new(),
                     rhs: Some(Expr::Record {
                         base: None,
-                        fields: vec![
-                            (n("toText"), var(&show_name)),
-                            (n("toSource"), var(&show_name)),
-                        ],
+                        fields: vec![(n("toText"), to_text), (n("toSource"), var(&show_name))],
                         span,
                     }),
                     arm: None,

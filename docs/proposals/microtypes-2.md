@@ -1,6 +1,6 @@
 # Proposal: microtypes, round 2 (ids and units that are easy to write)
 
-**Status:** draft 1, 30 November 2026, for SW-5307 (D3825). A paper: nothing here is built.
+**Status:** draft 1, 30 November 2026, for SW-5307 (D3825). Stage 1 (`new`) is built: see [As built (stage 1)](#as-built-stage-1-new) at the end.
 It revisits [microtypes.md](microtypes.md) (October; D1064 to D1070, as built), SW-578 and
 SW-3795. Written against commit `3fb8873e5`.
 
@@ -583,3 +583,89 @@ Probes: `microtypes-2/today` (a project: `Works.sw` checks and passes 9 tests; `
 `More.sw`, `Ideas.sw`, `Opaque.sw` and `Dims.sw` hold the failing spellings on purpose),
 with each file's output in `microtypes-2/errors-today.txt`, `errors-more.txt`,
 `errors-ideas.txt`, `errors-opaque.txt` and `errors-dims.txt`.
+
+## As built (stage 1: `new`)
+
+Built in SW-5322 (Opus, 30 November 2026), after D3828 (`type GuardId = new Nat`), D3829 (c)
+(literals per type), D3830 (a) (print the bare value) and D3831 (`tools/fmt` refuses).
+`quantity` (stage 3) and `arithmetic` reading new types (stage 2) are not built.
+
+**Syntax.** `type T params = new B`, optionally followed by `with literals`. `new` is a word
+only right after `type T =` and before something that starts a type (a name or `(`), so
+`new` stays an ordinary name everywhere else (std uses it as a lambda parameter). The base is
+one application (`self.app()`), in a `Body` node of the new `NodeKind::NewType`; after
+`with`, anything but `literals` is `E-PARSE`. Indices are refused; parameters are allowed. The
+Rust formatter prints the declaration on one line (`type_decl`). `tools/fmt` refuses it with
+its existing refusal (exit 3, "outside slice 6a: `type`"), since every `type` declaration is
+outside its slices; nothing there changed (D3831).
+
+**Lowering.** `Decl::Data { record: true, ctors: [T (value: B)], new_type: Some(NewType {
+literals, span }) }`: the record `{ value: B }` whose one constructor is named `T` instead of
+`%mk`. That is the whole difference in the kernel, so `Data::new_type()` (core) is `record &&
+ctors[0].name != "%mk"`, read off the hashed declaration, with nothing stored beside it or
+added to the cache format. Hashes are a record's, except for the constructor's name.
+
+**The name as type and constructor.** The constructor is in scope as `T.T`, so a short `T`
+resolves to two candidates, which for `type Feet = | Feet (n: Nat)` is still `E-AMBIGUOUS`.
+For a `new` type, `Elaborator::named` picks the type where the name is written as a type (the
+existing `type_names` marks, now also set while an expression is checked against a sort, so
+`Option (Tagged Nat)` works) and the constructor everywhere else; `resolve_exact` (patterns,
+`ctor_named`) gives the constructor. The printer and `ctor_qualified` write the constructor
+as `T`, and a value as `GuardId 10`, not `{ value = 10 }`.
+
+**Literals (D3829).** In `numbers::check_literal`'s fall-through and a new arm of
+`check_value_against` for text literals (`new_types.rs`): where a `new` type is expected,
+with the opt-in the literal is `T` applied to the literal checked at the base (so `-3` works
+for a base of `Int`, and the base's own errors apply); without it, `E-TYPE-MISMATCH` with
+"a literal isn't a `GuardId` on its own: write `GuardId 10`". The opt-in is a definition
+`T.%literals : Nat := 0` declared beside the type, found by key, so an importing module sees
+it as it sees the type (Lean's `OfNat` is an instance for the same reason). The spelling is
+`with literals`: it reads as English after the base, needs no new keyword (`with` is one), and
+leaves room for later words (`with literals, …`) where an attribute (`@[literals]`) would put
+a meaning change in a list of mostly boundary attributes, which aren't hashed.
+
+**Mix-up notes.** `check` adds to a type mismatch at an expression: a `Nat` where a `GuardId`
+is expected, "a `Nat` isn't a `GuardId`: wrap it, `GuardId n`" (`(…)` for an expression that
+isn't a name), and a variable holding a `GuardId` where a `Nat` is expected, "take its value,
+`g.value`". Arithmetic on an id (`g + 1` where a `Nat` is wanted) keeps the arithmetic note
+only.
+
+**Show (D3830).** The derived `Show` of a `new` type shows its source as the constructor
+applied (`GuardId 10`, `UserId "u1"`, `Score (-3)`), and its `toText` is `Show.toText` of the
+value, so `${g}` and `IO.print` give `10`, and lists, options, records and test failures give
+`GuardId 10`.
+
+**Equality and order, through the field.** The derived `DecEq` is the existing one, which for
+one constructor with one field already computes to the field's test: `(a == b) = (a.value ==
+b.value)` is `byComputing`. The derived `Ord` is new (`derive_ord.rs`,
+`derive_new_type_ord`): `T.%instOrd := Ord.byKey T.value T.ext` (`T.ext` is generated first
+for a `new` type), so `lessThan` and `lessEq` are the base's relations on the values, and
+
+```
+theorem GuardId.lessValue ∀ (a b: GuardId) (h: a < b): a.value < b.value := h
+theorem GuardId.lessTrans ∀ (a b c: GuardId) (h1: a < b) (h2: b < c): a < c := arithmetic [h1, h2]
+```
+
+check: the first by conversion, the second because `arithmetic` sees `a.value < b.value`
+through the unfolding. `Ord.byKey` moved from `Ord/Ord.sw` into the core
+(`core/OrdDerived.sw`), since a derived instance in any program now names it. Records declared
+with braces keep the lexicographic order (SW-5311 is not fixed for them: the same instance would
+do for any one-data-field record, but for two fields it needs a pair key and its order, a
+change to every record's derived order and hashes, so it is left to that ticket).
+
+**JS.** A `new` type without parameters, whose field isn't an `Option`, gets the `js.unboxed`
+representation without the attribute (`attributes.rs`, `new_type_unboxed`), so it crosses as
+its field: `export type GuardId = bigint;`, `export type UserId = string;`, and a `Map UserId
+V` crosses as a plain object (its derived order is `T.%instOrd`, which D1068 checks for).
+Inside generated code it was already its field (D866): `const $Main$dten = 10n;`,
+`const $Main$dname = (v0) => v0;`. One difference from a `js.unboxed` record: the `Ord`
+instance is `Ord.byKey(Nat.instDecEq, Nat.instOrd, GuardId.value)`, a dictionary of its own,
+not shared with `Nat.instOrd` as SW-603 made the derived record order; so `Map`, sort and
+`distinct` code pass a different dictionary for an id than for its base (the cost SW-603
+measured at 13 to 16% before its fix). Not measured here.
+
+**Tests.** `examples/accept/new-type.sw`; `examples/reject/new-type-numeral.sw`,
+`-text-literal.sw`, `-base-variable.sw`, `-value.sw`, `-mixed-ids.sw`, `-with-what.sw`; parser
+and lowering unit tests (`parser::tests::new_types`,
+`lower::tests::declarations::a_new_type_is_a_record_named_by_its_constructor`); the guide
+(`03-data.md`, "Types of their own: `new`") and the tour (`web/guide/50-new-types.sw`).

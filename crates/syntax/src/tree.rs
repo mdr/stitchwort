@@ -137,6 +137,9 @@ pub enum NodeKind {
     RecordType,
     /// `type Grid = List (List Nat)`
     TypeSynonym,
+    /// `type GuardId = new Nat`, or `… = new Nat with literals`: a one-field
+    /// record whose name is its constructor (docs/proposals/microtypes-2.md).
+    NewType,
     /// `interface Ord (a: Type) = { … }`
     Interface,
     /// `ability State (s: Type) where …`
@@ -1040,6 +1043,7 @@ mod tests {
         "aoc/src/Aoc/Year2020/Day01/Proofs/Proofs.sw",
         "aoc/src/Aoc/Year2025/Day07/Tests/Examples.sw",
         "examples/accept/text-block.sw",
+        "examples/accept/let-arrow.sw",
         "examples/accept/attributes.sw",
         "examples/accept/abort-inversion.sw",
         "examples/accept/handlers.sw",
@@ -1107,6 +1111,11 @@ def h (xs: List Nat): Nat := match xs with
   | _ => 0
 
 theorem t ∀ (n: Nat): ∃ (m k: Nat) => m = n + k := xs |> .map h
+
+def k (a: Option Nat) (b: Option Nat): Option Nat :=
+  let x <- a
+  let y ← b
+  Some (x + y)
 "#;
         let file = SourceMap::new().next_id();
         let (module, errors, tree) = parse_module_and_tree(file, text, crate::DEFAULT_STACK);
@@ -1135,6 +1144,7 @@ theorem t ∀ (n: Nat): ∃ (m k: Nat) => m = n + k := xs |> .map h
                 Chain,
                 Section,
                 PatternMatch,
+                Bind,
                 Header,
             ]
         );

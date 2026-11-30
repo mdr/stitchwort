@@ -16,8 +16,8 @@
 use super::{NodeKind, SyntaxFile};
 use crate::Span;
 use crate::ast::{
-    Alt, Attribute, BinOp, Binder, CHAIN, Clause, Decl, Expr, Guard, MatchKind, Module, Name,
-    Pattern, SECTION,
+    Alt, Attribute, BIND, BIND_OK, BIND_SOME, BinOp, Binder, CHAIN, Clause, Decl, Expr, Guard,
+    MatchKind, Module, Name, Pattern, SECTION,
 };
 use crate::lexer::Tok;
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,6 +89,9 @@ pub enum Synthetic {
     /// `let p := e` with a pattern, and a lambda's pattern parameters, are
     /// a one-arm `match` on the value.
     PatternMatch,
+    /// `let p <- e; rest` is `e.%bind (p => rest)`: the call and the
+    /// lambda run from the value or the pattern to the end of the block.
+    Bind,
     /// A definition is a `Decl::Signature`, from its keyword to the end of
     /// its type, whose type is a `Pi` for each of the header's parameters,
     /// from that parameter to the end; and a `Decl::Equation` for its `:=`
@@ -230,8 +233,11 @@ impl<'a> Walk<'a> {
             }
             Expr::App(a, b) => {
                 let exists = matches!(head(expr), Expr::Var(name) if name.text == "Std.Exists");
-                self.tagged(what, expr.span(), why);
-                if exists && matches!(**b, Expr::Lam(..) | Expr::TypedLam(..)) {
+                let arrow = matches!(&**a, Expr::Field(_, m, _) if [BIND, BIND_OK, BIND_SOME].contains(&m.text.as_str()));
+                self.tagged(what, expr.span(), why.or(arrow.then_some(Synthetic::Bind)));
+                if arrow {
+                    self.inner(b, Synthetic::Bind);
+                } else if exists && matches!(**b, Expr::Lam(..) | Expr::TypedLam(..)) {
                     self.inner(b, Synthetic::Exists);
                 } else {
                     self.expr(b);

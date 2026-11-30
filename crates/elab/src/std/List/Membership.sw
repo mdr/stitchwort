@@ -1374,6 +1374,22 @@ theorem List.minByHead ∀ [auto ord: Ord b] (xs: List a) (f: a → b): List.min
           dropped,
           List.filterKeep after (z => List.minAllByKeep f best z) best kept
 
+--| A list with a member, all of whose members are that member, and no repeats,
+--| is just that member.
+theorem List.eqSingletonOfAll ∀ (xs: List a) (only: a)
+    (distinct: List.Distinct xs)
+    (member: only ∈ xs)
+    (all: ∀ (y: a) => y ∈ xs → y = only):
+    xs = [only] :=
+  match xs with
+    | [x, ..rest] =>
+      let xOnly := all x (Inl byComputing)
+      match rest with
+        | [] => rewrite xOnly
+        | [y, ..more] =>
+          let (Both notLater _) := distinct
+          (notLater (Inl (Eq.trans (all y (Inr (Inl byComputing))) xOnly.flipped))).impossible
+
 -- `List.maximum`, as for `List.minimum` above: the greatest of a list that
 -- holds `most` and nothing else is `most`, an empty list has none, and what
 -- it finds is in the list and at least each element. (`List.foldMaxGe`,

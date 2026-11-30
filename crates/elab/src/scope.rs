@@ -1878,15 +1878,32 @@ impl Elaborator {
         match self.resolve(written) {
             Resolved::Found { key, rest, .. } if rest.is_empty() => self.scope.stored(key),
             // A type and its constructor of the same name, where a type is
-            // written: the type.
-            Resolved::Ambiguous(keys, _)
-                if self.decl.type_names.borrow().iter().any(|n| n == written) =>
-            {
-                let (type_key, _) = self.type_and_constructor(&keys)?;
-                self.scope.stored(type_key)
+            // written: the type. A `new` type's name anywhere else is its
+            // constructor (docs/proposals/microtypes-2.md §4 (a)).
+            Resolved::Ambiguous(keys, _) => {
+                let (type_key, ctor_key) = self.type_and_constructor(&keys)?;
+                if self.decl.type_names.borrow().iter().any(|n| n == written) {
+                    return self.scope.stored(type_key);
+                }
+                match self.scope.stored(type_key) {
+                    Some((Global::Data(d), _)) if self.kernel.data(*d).new_type() => {
+                        self.scope.stored(ctor_key)
+                    }
+                    _ => None,
+                }
             }
             _ => None,
         }
+    }
+
+    /// Whether `keys`, an ambiguity, are a `new` type and its constructor,
+    /// which [`Self::named`] tells apart by where the name is written.
+    pub(crate) fn new_type_pair(&self, keys: &[String]) -> bool {
+        self.type_and_constructor(keys)
+            .is_some_and(|(type_key, _)| {
+                matches!(self.scope.stored(type_key),
+                Some((Global::Data(d), _)) if self.kernel.data(*d).new_type())
+            })
     }
 
     /// For a definition `written` (a short name) finds, the declarations of
@@ -2064,6 +2081,14 @@ impl Elaborator {
                 name.span,
                 format!("`{}` has no `{}`", display(key), rest.join(".")),
             )),
+            // A `new` type's name, in a value or a pattern: its constructor.
+            Resolved::Ambiguous(keys, _) if self.new_type_pair(&keys) => {
+                let (_, ctor_key) = self
+                    .type_and_constructor(&keys)
+                    .expect("a `new` type's pair");
+                let (global, span) = self.scope.stored(ctor_key).expect("in scope");
+                Ok((*global, *span, ctor_key.to_string()))
+            }
             Resolved::Ambiguous(keys, level) => Err(self.ambiguous(name, &keys, level)),
             Resolved::Missing => Err(self.unknown(name, argc)),
         }

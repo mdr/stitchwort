@@ -40,6 +40,25 @@ fn indexed_families_have_indices_result_types_and_implicit_fields() {
 }
 
 #[test]
+fn a_new_type_is_a_record_named_by_its_constructor() {
+    let module = parse("type GuardId = new Nat with literals\n");
+    let Decl::Data {
+        ctors,
+        record: true,
+        new_type: Some(new_type),
+        ..
+    } = &module.decls[0]
+    else {
+        panic!("expected a `new` type");
+    };
+    assert!(new_type.literals);
+    assert_eq!(ctors.len(), 1);
+    assert_eq!(ctors[0].name.text, "GuardId");
+    assert_eq!(ctors[0].fields.len(), 1);
+    assert_eq!(ctors[0].fields[0].name.text, "value");
+}
+
+#[test]
 fn a_record_declaration_is_one_constructor() {
     let module = parse("type Person =\n  { name : Text\n  , age : Nat\n  }\n\ntype Empty = {}\n");
     let Decl::Data {

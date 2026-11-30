@@ -578,6 +578,230 @@ theorem Map.memMinKeysBy ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (
         Pair.fst
   }
 
+--| A map with an entry has a winner in `maxKeysBy`: `Map.maxBy` finds one.
+theorem Map.maxKeysByNotNil ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (there: m.get key = Some value):
+    m.maxKeysBy f ≠ [] :=
+  none =>
+    let wins: ∃ (winner: k) => winner ∈ m.maxKeysBy f := match found: m.maxBy f with
+      | None => (Map.maxByNotNone m f key value there found).impossible
+      | Some (best, bestValue) =>
+        let (Both bestThere most) := Map.maxBySome m f best bestValue found
+        (best, (Map.memMaxKeysBy m f best).backward (bestValue, bestThere, most))
+    match wins with | Witness winner member => (rewrite none at member then member)
+
+--| `maxKeysBy` is empty exactly when the map has no entries.
+theorem Map.maxKeysByNil ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b):
+    (m.maxKeysBy f = []) ↔ (m.size = 0) :=
+  {
+    forward = none =>
+      match entries: m.toList with
+        | [] => rewrite Map.sizeToList m, entries
+        | [(key, value), ..more] =>
+          (Map.maxKeysByNotNil m f key value
+            ((Map.memToList m key value).forward (rewrite entries then Inl byComputing))
+            none).impossible,
+    backward = zero =>
+      rewrite Map.maxKeysByToList m f then
+        match entries: m.toList with
+          | [] => byComputing
+          | [entry, ..more] =>
+            (Nat.succNotZero (List.length more) (rewrite <- zero, Map.sizeToList m, entries)).impossible
+  }
+
+--| `maxKeysBy` names no key twice: the map's keys are distinct
+--| ([`Map.keysDistinct`]), and the winners are some of them.
+theorem Map.maxKeysByDistinct ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b):
+    List.Distinct (m.maxKeysBy f) :=
+  rewrite Map.maxKeysByToList m f then
+    List.maxAllByDistinctMap m.toList (e => f e.fst e.snd) Pair.fst (Map.keysDistinct m)
+
+--| A lone winner of `maxKeysBy` scores strictly more than every other key
+--| of the map. A key scoring at least as much would be a winner too.
+theorem Map.maxKeysByLone ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
+    (winner other: k) (otherValue: v)
+    (lone: m.maxKeysBy f = [winner])
+    (there: m.get other = Some otherValue)
+    (differs: other ≠ winner):
+    ∃ (winnerValue: v) => m.get winner = Some winnerValue ∧ f other otherValue < f winner winnerValue :=
+  let (winnerValue, winnerThere, most) := (Map.memMaxKeysBy m f winner).forward (rewrite lone then Inl byComputing)
+  (
+    winnerValue,
+    winnerThere,
+    match Ord.lessOrLe (f other otherValue) (f winner winnerValue) with
+      | Inl beaten => beaten
+      | Inr atLeast =>
+        let alsoWins: other ∈ m.maxKeysBy f := (Map.memMaxKeysBy m f other).backward (
+          otherValue,
+          there,
+          (key keyValue present => Ord.leTrans _ _ _ (most key keyValue present) atLeast)
+        )
+        rewrite lone at alsoWins then
+          match alsoWins with
+            | Inl same => (differs same.flipped).impossible
+            | Inr never => never.impossible
+  )
+
+--| A key of the map that scores strictly more than every other key is the
+--| lone winner of `maxKeysBy`: it is a winner, and any other winner would
+--| score both less and at least as much.
+theorem Map.maxKeysByOfBeater ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
+    (best: k) (bestValue: v)
+    (there: m.get best = Some bestValue)
+    (beats: ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
+      → other ≠ best
+      → f other otherValue < f best bestValue):
+    m.maxKeysBy f = [best] :=
+  let bestWins: best ∈ m.maxKeysBy f := (Map.memMaxKeysBy m f best).backward (
+    bestValue,
+    there,
+    (other otherValue otherThere =>
+      match same: other == best with
+        | True =>
+          let sameKey: other = best := same.read
+          let sameValue: otherValue = bestValue :=
+            Option.someInjective (Eq.trans (rewrite sameKey at otherThere).flipped there)
+          rewrite sameKey, sameValue then Ord.leRefl (f best bestValue)
+        | False => Ord.lessLe _ _ (beats other otherValue otherThere same.read))
+  )
+  List.eqSingletonOfAll (m.maxKeysBy f) best (Map.maxKeysByDistinct m f) bestWins (winner won =>
+    let (winnerValue, winnerThere, most) := (Map.memMaxKeysBy m f winner).forward won
+    match same: winner == best with
+      | True => same.read
+      | False =>
+        let below := beats winner winnerValue winnerThere same.read
+        let above := most best bestValue there
+        (Ord.lessIrrefl _ (Ord.lessLeTrans _ _ _ below above)).impossible)
+
+--| With two or more winners tied, no key of the map scores strictly more
+--| than every other: such a key would be the lone winner
+--| ([`Map.maxKeysByOfBeater`]).
+theorem Map.maxKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
+    (first second: k) (rest: List k)
+    (tied: m.maxKeysBy f = [first, second, ..rest]):
+    ¬(∃ (best: k) => ∃ (bestValue: v) => m.get best = Some bestValue
+      ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
+        → other ≠ best
+        → f other otherValue < f best bestValue) :=
+  found =>
+    match found with
+      | Witness best (Witness bestValue (Both there beats)) =>
+        let lone := Map.maxKeysByOfBeater m f best bestValue there beats
+        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+
+--| A map with an entry has a winner in `minKeysBy`: `Map.minBy` finds one.
+theorem Map.minKeysByNotNil ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
+    (there: m.get key = Some value):
+    m.minKeysBy f ≠ [] :=
+  none =>
+    let wins: ∃ (winner: k) => winner ∈ m.minKeysBy f := match found: m.minBy f with
+      | None => (Map.minByNotNone m f key value there found).impossible
+      | Some (best, bestValue) =>
+        let (Both bestThere most) := Map.minBySome m f best bestValue found
+        (best, (Map.memMinKeysBy m f best).backward (bestValue, bestThere, most))
+    match wins with | Witness winner member => (rewrite none at member then member)
+
+--| `minKeysBy` is empty exactly when the map has no entries.
+theorem Map.minKeysByNil ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b):
+    (m.minKeysBy f = []) ↔ (m.size = 0) :=
+  {
+    forward = none =>
+      match entries: m.toList with
+        | [] => rewrite Map.sizeToList m, entries
+        | [(key, value), ..more] =>
+          (Map.minKeysByNotNil m f key value
+            ((Map.memToList m key value).forward (rewrite entries then Inl byComputing))
+            none).impossible,
+    backward = zero =>
+      rewrite Map.minKeysByToList m f then
+        match entries: m.toList with
+          | [] => byComputing
+          | [entry, ..more] =>
+            (Nat.succNotZero (List.length more) (rewrite <- zero, Map.sizeToList m, entries)).impossible
+  }
+
+--| `minKeysBy` names no key twice: the map's keys are distinct
+--| ([`Map.keysDistinct`]), and the winners are some of them.
+theorem Map.minKeysByDistinct ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b):
+    List.Distinct (m.minKeysBy f) :=
+  rewrite Map.minKeysByToList m f then
+    List.minAllByDistinctMap m.toList (e => f e.fst e.snd) Pair.fst (Map.keysDistinct m)
+
+--| A lone winner of `minKeysBy` scores strictly less than every other key
+--| of the map. A key scoring at most as much would be a winner too.
+theorem Map.minKeysByLone ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
+    (winner other: k) (otherValue: v)
+    (lone: m.minKeysBy f = [winner])
+    (there: m.get other = Some otherValue)
+    (differs: other ≠ winner):
+    ∃ (winnerValue: v) => m.get winner = Some winnerValue ∧ f winner winnerValue < f other otherValue :=
+  let (winnerValue, winnerThere, most) := (Map.memMinKeysBy m f winner).forward (rewrite lone then Inl byComputing)
+  (
+    winnerValue,
+    winnerThere,
+    match Ord.lessOrLe (f winner winnerValue) (f other otherValue) with
+      | Inl beaten => beaten
+      | Inr atLeast =>
+        let alsoWins: other ∈ m.minKeysBy f := (Map.memMinKeysBy m f other).backward (
+          otherValue,
+          there,
+          (key keyValue present => Ord.leTrans _ _ _ atLeast (most key keyValue present))
+        )
+        rewrite lone at alsoWins then
+          match alsoWins with
+            | Inl same => (differs same.flipped).impossible
+            | Inr never => never.impossible
+  )
+
+--| A key of the map that scores strictly less than every other key is the
+--| lone winner of `minKeysBy`: it is a winner, and any other winner would
+--| score both more and at most as much.
+theorem Map.minKeysByOfBeater ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
+    (best: k) (bestValue: v)
+    (there: m.get best = Some bestValue)
+    (beats: ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
+      → other ≠ best
+      → f best bestValue < f other otherValue):
+    m.minKeysBy f = [best] :=
+  let bestWins: best ∈ m.minKeysBy f := (Map.memMinKeysBy m f best).backward (
+    bestValue,
+    there,
+    (other otherValue otherThere =>
+      match same: other == best with
+        | True =>
+          let sameKey: other = best := same.read
+          let sameValue: otherValue = bestValue :=
+            Option.someInjective (Eq.trans (rewrite sameKey at otherThere).flipped there)
+          rewrite sameKey, sameValue then Ord.leRefl (f best bestValue)
+        | False => Ord.lessLe _ _ (beats other otherValue otherThere same.read))
+  )
+  List.eqSingletonOfAll (m.minKeysBy f) best (Map.minKeysByDistinct m f) bestWins (winner won =>
+    let (winnerValue, winnerThere, most) := (Map.memMinKeysBy m f winner).forward won
+    match same: winner == best with
+      | True => same.read
+      | False =>
+        let below := beats winner winnerValue winnerThere same.read
+        let above := most best bestValue there
+        (Ord.lessIrrefl _ (Ord.lessLeTrans _ _ _ below above)).impossible)
+
+--| With two or more winners tied, no key of the map scores strictly less
+--| than every other: such a key would be the lone winner
+--| ([`Map.minKeysByOfBeater`]).
+theorem Map.minKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b)
+    (first second: k) (rest: List k)
+    (tied: m.minKeysBy f = [first, second, ..rest]):
+    ¬(∃ (best: k) => ∃ (bestValue: v) => m.get best = Some bestValue
+      ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
+        → other ≠ best
+        → f best bestValue < f other otherValue) :=
+  found =>
+    match found with
+      | Witness best (Witness bestValue (Both there beats)) =>
+        let lone := Map.minKeysByOfBeater m f best bestValue there beats
+        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+
 --| `Map.maxBy` finds an entry of the map whose result of `f` no entry's
 --| beats.
 theorem Map.maxBySome ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)

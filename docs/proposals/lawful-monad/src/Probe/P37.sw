@@ -13,4 +13,6 @@ def quarter (n: Nat): Option Nat :=
 -- What a goal shows after unfolding a definition written with a method, and one written with `<-`.
 theorem shownC ∀ (x y: Nat): c x y = Less := match c x y with | _ => ?
 
-theorem shownArrow ∀ (n: Nat): quarter n = None := match half n with | None => ? | Some k => ?
+theorem shownArrow ∀ (n: Nat): quarter n = None := match half n with
+  | None => ?
+  | Some k => ?

@@ -34,13 +34,13 @@ theorem Seconds.plusAssoc ∀ (x y z: Seconds): Seconds.plus (Seconds.plus x y) 
 theorem Seconds.plusComm ∀ (x y: Seconds): Seconds.plus x y = Seconds.plus y x :=
   Seconds.ext _ _ (Nat.addComm x.value y.value)
 
-instance Seconds.instAdd: Add Seconds :=
-  { zero = { value = 0 }
-  , add = Seconds.plus
-  , zeroAdd = Seconds.zeroPlus
-  , assoc = Seconds.plusAssoc
-  , comm = Seconds.plusComm
-  }
+instance Seconds.instAdd: Add Seconds := {
+  zero = { value = 0 },
+  add = Seconds.plus,
+  zeroAdd = Seconds.zeroPlus,
+  assoc = Seconds.plusAssoc,
+  comm = Seconds.plusComm
+}
 
 instance Seconds.instShow: Show Seconds := Show.fromText (s => "${s.value} s")
 

@@ -71,6 +71,7 @@ mod missing;
 mod module;
 mod named;
 mod nav;
+mod new_types;
 mod no_effect;
 mod performs_memo;
 mod proof_chain;
@@ -2459,6 +2460,7 @@ impl Elaborator {
                 .collect(),
             record: false,
             interface: false,
+            new_type: None,
             attrs: Vec::new(),
             span: *span,
         };
@@ -3338,6 +3340,24 @@ impl Elaborator {
             self.bind_builtin_data(d)?;
         }
         self.data_attributes(decl, d)?;
+        if let Decl::Data {
+            new_type: Some(new_type),
+            ..
+        } = decl
+            && new_type.literals
+        {
+            // `with literals`, kept as a definition beside the type
+            // (`new_types.rs`).
+            let s = crate::derive_ord::Src {
+                span: new_type.span,
+            };
+            let name = format!("{}.{}", data_name.text, crate::new_types::LITERALS);
+            let zero = Expr::Num(0u32.into(), new_type.span);
+            self.definition(
+                &s.signature(&name, s.var("Std.Nat"), false),
+                &[s.equation(&name, Vec::new(), zero)],
+            )?;
+        }
         if self.kernel.data(d).record() {
             let interface = matches!(
                 decl,

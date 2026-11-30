@@ -257,6 +257,20 @@ fn a_header_has_its_parameters_result_type_and_body() {
 }
 
 #[test]
+fn new_types() {
+    assert_eq!(
+        sexp("type GuardId = new Nat"),
+        "(NewType type GuardId = new (Body Nat))"
+    );
+    assert_eq!(
+        sexp("type Tagged (a: Type) = new (List a) with literals"),
+        "(NewType type Tagged (Binder ( a : Type )) = new (Body (Paren ( (App List a) ))) with literals)"
+    );
+    // `new` is a name anywhere else.
+    assert_eq!(sexp("type T = new"), "(TypeSynonym type T (Body = new))");
+}
+
+#[test]
 fn data_types_records_and_abilities() {
     assert_eq!(
         sexp("type T = | A | B (x: Nat)"),
