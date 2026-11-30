@@ -1,5 +1,5 @@
 {
-  "next": 5262,
+  "next": 5263,
   "tickets": [
     {
       "id": 47,
@@ -31327,6 +31327,22 @@
       ],
       "epic": "performance",
       "body": "From SW-5255 (Sonnet, 30 Nov 2026). Profile first (STITCHWORT_TIMINGS=decls --no-cache).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5262,
+      "title": "W-NO-EFFECT ('this line does nothing') fires on a let's final expression after a type mismatch in that let: a misleading follow-on warning; check on main",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5233 (Opus, 30 Nov 2026), seen in a draft reject example (noneHeld). Reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
