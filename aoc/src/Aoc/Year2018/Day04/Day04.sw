@@ -118,23 +118,19 @@ def Nap.minutes (nap: Nap): List Nat := nap.asleep ..< nap.awake
 --| they were most often asleep. `None` if nobody slept. Ties go to the
 --| smallest guard ID, and to the earliest minute (`maxBy` keeps the first).
 def solvePart1 (naps: List Nap): Option Nat := Abort.toOption (() =>
-  let (guard, guardNaps) :=
-    naps.groupBy .guard |> .toList |> .maxBy (((_, guardNaps)) => guardNaps.sumBy .length) |> .orAbort
+  let (guard, guardNaps) := naps.groupBy .guard |> .maxBy (_ guardNaps => guardNaps.sumBy .length) |> .orAbort
   let minute := mostAsleepMinute guardNaps |> .orAbort
   guard * minute)
 
 --| The minute of the midnight hour that falls within the most of these naps.
 --| `None` if every nap is empty. Ties go to the earliest minute.
-def mostAsleepMinute (naps: NonEmptyList Nap): Option Nat := naps.flatMap .minutes |> Map.counts |> maxKeyBy .snd
-
---| The key of the entry with the largest `f (key, value)`, or `None` for an
---| empty map. Ties go to the smallest key, as `List.maxBy` keeps the first.
-def maxKeyBy [auto ord: Ord b] (m: Map k v [ord := o]) (f: (k, v) → b): Option k := m.toList.maxBy f |> .map .fst
+def mostAsleepMinute (naps: NonEmptyList Nap): Option Nat :=
+  naps.flatMap .minutes |> Map.counts |> .maxKeyBy (_ count => count)
 
 --| Strategy 2: of all guards, the one most often asleep on the same minute,
 --| times that minute. `None` if nobody slept.
 def solvePart2 (naps: List Nap): Option Nat :=
   [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
     |> Map.counts
-    |> maxKeyBy .snd
+    |> .maxKeyBy (_ count => count)
     |> .map (((guard, minute)) => guard * minute)
