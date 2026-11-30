@@ -32186,9 +32186,9 @@
     {
       "id": 5308,
       "title": "VS Code keywords coral in Dark 2026 read as error-red; Matt wants a subtler keyword colour; also in his screenshot let looks function-coloured and an ability row's names differ; find a standard scope that themes colour quietly, or propose options",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5308",
       "labels": [
         "kind:improvement",
         "impact:medium"
