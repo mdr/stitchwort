@@ -30295,7 +30295,10 @@
       "body": "Reported by Overmind during the SW-5175 sweep (30 Nov). Reproduce: on main, `stitchwort lint --fix=method-section aoc/src/Aoc/Year2020/Day17/Day17.sw` (one hint, line 50). Hand edit to `Ord.byKey .coordinates` makes all Day17 namespaces check uncached in 27 s at 0.78 GB, so the cost is inside the fixer's trial check, not the new term. Possibly what stalled the whole-project aoc runs (unproven: the 60-min run stopped in Year2021.Day12.Proofs.tracksFresh). Related: SW-5200 (whole-project --fix slow, all-or-nothing), SW-5194 (silent leftovers).\n\nFixed (Opus): the convertible trial counts a body unchanged outside proofs as convertible without evaluating it, evaluates changed bodies glued and within the check's limits. Day 17: >300 s and 1.9 GB before; 88 s cold, 5.2 s warm, 1.0 GB after. The fix is now refused for a different reason: Pocket (a data type over Set Cube) is never convertible (filed). Test lint_fix::a_convertible_fix_never_runs_what_uses_its_declaration hung before. Model result: Opus, worked, 22 min (est. 60).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "6a6f1a218",
+        "6fad4f1ac"
+      ]
     },
     {
       "id": 5204,
