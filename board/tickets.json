@@ -32076,9 +32076,9 @@
     {
       "id": 5302,
       "title": "Rename and the trial check namespaces in parallel, before and after the edit, as check does (up to STITCHWORT_JOBS workers): today the trial re-checks the users of a renamed namespace one at a time (Aoc.Common.adjacent: 119 users, ~28 s); same guarantee, every result still compared",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5302",
       "labels": [
         "kind:improvement",
         "impact:medium"
