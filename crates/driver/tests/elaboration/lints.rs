@@ -68,6 +68,8 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-match-some.sw",
         "lint-match-lambda.sw",
         "lint-matches.sw",
+        "lint-match-some-definition.sw",
+        "lint-matches-definition.sw",
         "lint-own-constructors.sw",
         "lint-named-arguments.sw",
         "lint-range.sw",
@@ -548,4 +550,49 @@ fn comprehension_fixes_write_the_comprehension_and_keep_every_hash() {
         assert!(fixed.contains(piece), "no `{piece}` in\n{fixed}");
     }
     assert_eq!(hashes(&before, &text), hashes(&after, &fixed), "{fixed}");
+}
+
+#[test]
+fn no_clause_lambda_lint_fires_on_a_definition_that_is_not_one() {
+    let (path, text) = example("lint-clause-definition-not-firing.sw");
+    let session = checked(&path, &text);
+    assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+/// A definition's arms fire the lint, but the fix is left out where the
+/// parameter's name is said elsewhere: in the doc comment above (a clause lambda names nothing).
+#[test]
+fn a_definition_whose_parameter_is_named_elsewhere_has_no_fix() {
+    let text = "import Std (Nat, Option)
+
+type Event = | BeginsShift (guard: Nat) | FallsAsleep
+
+--| The guard `event` begins a shift for.
+def Event.documented: (event: Event) → Option Nat
+  | BeginsShift guard => Some guard
+  | _ => None
+
+def Event.plain: (event: Event) → Option Nat
+  | BeginsShift guard => Some guard
+  | _ => None
+";
+    let session = checked("named.sw", text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 2, "{found:#?}");
+    let fixable: Vec<usize> = found
+        .iter()
+        .filter(|d| {
+            fixes_of(&session.sources, d)
+                .iter()
+                .any(|f| f.kind == FixKind::Lint)
+        })
+        .map(|d| {
+            text[..d.labels[0].span.start as usize]
+                .matches('\n')
+                .count()
+                + 1
+        })
+        .collect();
+    // Only the first has its name in the doc.
+    assert_eq!(fixable, [10], "{found:#?}");
 }

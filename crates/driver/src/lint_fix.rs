@@ -176,7 +176,8 @@ pub fn lint_candidates(live: &LiveProject, files: &dyn Fn(&str) -> bool) -> Vec<
         .find(|f| f.kind == FixKind::Lint);
         out.push(Candidate {
             lint: finding.lint.name,
-            class: finding.lint.class,
+            class: fixes::fix_class(finding.lint.code, text, finding.range)
+                .unwrap_or(finding.lint.class),
             level: finding.level,
             path: finding.path,
             at: finding.range,
