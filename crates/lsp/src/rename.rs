@@ -429,11 +429,31 @@ impl Checker {
             }
         }
         let edit = self.workspace_edit(key, &plan, document_changes);
+        self.say_notes(&plan);
         // The edit is what the answer carries; the checked state is what the
         // editor will have once it is applied.
         self.last = Some(key.to_path_buf());
         self.republish(key, answers);
         Ok(edit)
+    }
+
+    /// Tells the user what the rename changes besides names (a derived
+    /// `Show`'s output), which the trial allows.
+    fn say_notes(&self, plan: &RenamePlan) {
+        if plan.notes.is_empty() {
+            return;
+        }
+        let message = format!(
+            "Renamed `{}` to `{}`: {}.",
+            plan.old,
+            plan.new,
+            plan.notes.join("; ")
+        );
+        let n = Notification::new(
+            "window/showMessage".to_string(),
+            json!({ "type": lsp_types::MessageType::INFO, "message": message }),
+        );
+        let _ = self.sender.send(n.into());
     }
 
     /// The error for a rename refused but possible anyway: the plan is

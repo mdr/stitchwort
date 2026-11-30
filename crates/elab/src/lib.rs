@@ -2358,6 +2358,8 @@ impl Elaborator {
 
         // Each operation is `x : A -> {Ability params} B`.
         let mut sigs = Vec::new();
+        // The ability as each operation's row names it.
+        let mut own_rows: Vec<ast::Name> = Vec::new();
         for (op, ty) in ops {
             self.check_new_key(&Self::member_key(&ability_key, &op.text), op)?;
             let bad = || {
@@ -2387,18 +2389,21 @@ impl Elaborator {
                 },
                 _ => return Err(bad()),
             };
+            let head = row.abilities.first().map(|mut h| {
+                while let Expr::App(f, _) = h {
+                    h = f;
+                }
+                h
+            });
             let only_self = row.tail.is_none()
                 && row.abilities.len() == 1
-                && matches!(
-                    {
-                        let mut h = &row.abilities[0];
-                        while let Expr::App(f, _) = h {
-                            h = f;
-                        }
-                        h
-                    },
-                    Expr::Var(v) if v.text == ability.text
-                );
+                && matches!(head, Some(Expr::Var(v)) if v.text == ability.text);
+            if let Some(Expr::Var(v)) = head
+                && only_self
+            {
+                // Noted once the ability is declared, as a use of it.
+                own_rows.push(v.clone());
+            }
             if !only_self {
                 return Err(error(
                     "E-ABILITY",
@@ -2649,6 +2654,9 @@ impl Elaborator {
         for (i, (op, ..)) in sigs.iter().enumerate() {
             let key = Self::member_key(&ability_key, &op.text);
             self.scope.insert(&key, Global::Op(index, i), op.span, true);
+        }
+        for name in &own_rows {
+            self.note_name(name);
         }
         Ok(())
     }

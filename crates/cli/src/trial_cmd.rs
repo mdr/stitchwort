@@ -73,6 +73,7 @@ fn promise(args: &TrialArgs) -> Promise {
 pub(super) fn promise_name(promise: &Promise) -> &'static str {
     match promise {
         Promise::SameMeaning { .. } => "same-meaning",
+        Promise::SameMeaningRenamed { .. } => "same-meaning-renamed",
         Promise::SameStatement { .. } => "same-statement",
         Promise::ProofsOnly { .. } => "proofs-only",
         Promise::Convertible { .. } => "convertible",

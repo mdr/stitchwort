@@ -648,25 +648,48 @@ impl Elaborator {
         if self.present.nav.is_none() {
             return;
         }
-        if let Resolved::Found {
-            global,
-            span,
-            key,
-            rest,
-            ..
-        } = self.resolve(&name.text)
-            && rest.is_empty()
-            && !matches!(global, Global::Unchecked(_) | Global::Failed)
-        {
-            self.note(
-                name.span,
-                Noted {
-                    key: key.to_string(),
-                    target: span,
-                    global,
-                    dot: None,
-                },
-            );
+        match self.resolve(&name.text) {
+            Resolved::Found {
+                global,
+                span,
+                key,
+                rest,
+                ..
+            } if rest.is_empty() && !matches!(global, Global::Unchecked(_) | Global::Failed) => {
+                self.note(
+                    name.span,
+                    Noted {
+                        key: key.to_string(),
+                        target: span,
+                        global,
+                        dot: None,
+                    },
+                );
+            }
+            // A type and its constructor of the same name (a `new` type's):
+            // whichever the name means where it is written.
+            Resolved::Ambiguous(keys, _) => {
+                let Some((global, span)) = self.named(&name.text).copied() else {
+                    return;
+                };
+                let key = keys.iter().find(|k| {
+                    self.scope
+                        .stored(k)
+                        .is_some_and(|(g, s)| *g == global && *s == span)
+                });
+                if let Some(key) = key {
+                    self.note(
+                        name.span,
+                        Noted {
+                            key: key.clone(),
+                            target: span,
+                            global,
+                            dot: None,
+                        },
+                    );
+                }
+            }
+            _ => {}
         }
     }
 

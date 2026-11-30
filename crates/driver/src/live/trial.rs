@@ -24,7 +24,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use stitchwort_core::erase::proof_positions;
 use stitchwort_core::hash::{
-    ContentHash, data_hash, def_hash, proofless_data_hash, proofless_hash, type_hash,
+    ContentHash, Renaming, data_hash, def_hash, proofless_data_hash, proofless_hash,
+    renamed_data_hash, renamed_def_hash, type_hash,
 };
 use stitchwort_core::term::Term;
 use stitchwort_core::{DataId, DefId, Ev, Limits};
@@ -50,10 +51,7 @@ pub struct Edit {
 }
 
 /// What a refactoring promises about the meaning of the project
-/// (docs/proposals/refactoring.md §3.2). Only the promise renames of locals,
-/// functions and theorems make exists yet; renames of data types, fields
-/// and constructors, whose names are hashed, will need a variant that
-/// hashes through a name map (R7).
+/// (docs/proposals/refactoring.md §3.2).
 #[derive(Clone, Debug)]
 pub enum Promise {
     /// Every declaration keeps its content hash. Declarations are matched
@@ -61,6 +59,17 @@ pub enum Promise {
     /// (full names, old to new; a declaration generated from a renamed one,
     /// `f.eq1` or `f.induct`, follows it).
     SameMeaning { renames: BTreeMap<String, String> },
+    /// As `SameMeaning`, for a rename of data types, constructors, fields
+    /// or ability operations, whose names are hashed (data types are
+    /// nominal): the declarations after the edit are hashed with `names`
+    /// put back ([`stitchwort_core::hash::Renaming`]), and must have the
+    /// hashes they had. Declarations are matched as for `SameMeaning`, with
+    /// the generated declarations named after a renamed member following
+    /// it (`Shape.%Circle%0`, `Sized.%size`).
+    SameMeaningRenamed {
+        renames: BTreeMap<String, String>,
+        names: NameMap,
+    },
     /// Every statement stays what it is, and the proofs may change: for
     /// edits to a theorem's proof term that keep its statement (moving a
     /// `∀` variable before the colon turns `:= Nat.addZero` into
@@ -108,6 +117,7 @@ impl Promise {
         static NONE: BTreeMap<String, String> = BTreeMap::new();
         match self {
             Promise::SameMeaning { renames }
+            | Promise::SameMeaningRenamed { renames, .. }
             | Promise::SameStatement { renames }
             | Promise::ProofsOnly { renames }
             | Promise::Convertible { renames } => renames,
@@ -152,8 +162,50 @@ impl Promise {
         )
     }
 
+    /// The name map to hash the edited project with, if the promise has
+    /// one: by the declarations' names after the edit.
+    fn renaming(&self) -> Option<Renaming> {
+        let Promise::SameMeaningRenamed { names, .. } = self else {
+            return None;
+        };
+        let mut renaming = Renaming::default();
+        for (old, new) in &names.types {
+            renaming.data_type(new, old);
+        }
+        // A derived `Show` prints constructors' and fields' names
+        // (`crates/elab/src/derive_show.rs`), so its text changes with
+        // them: what it prints is the one thing such a rename changes,
+        // which the rename says (`RenamePlan::notes`).
+        for m in &names.ctors {
+            let owner = self.renamed(&m.owner);
+            renaming.ctor(&owner, &m.new, &m.old);
+            renaming.literal(&format!("{owner}.%show"), &m.new, &m.old);
+        }
+        for m in &names.ops {
+            let owner = self.renamed(&m.owner);
+            renaming.ctor(&owner, &format!("%{}", m.new), &format!("%{}", m.old));
+        }
+        for m in &names.fields {
+            let owner = self.renamed(&m.owner);
+            renaming.field(&owner, &m.new, &m.old);
+            for open in ["{ ", " { ", ", "] {
+                renaming.literal(
+                    &format!("{owner}.%show"),
+                    &format!("{open}{} = ", m.new),
+                    &format!("{open}{} = ", m.old),
+                );
+            }
+        }
+        Some(renaming)
+    }
+
     /// The name declaration `old` should have after the edit.
     pub(crate) fn renamed(&self, old: &str) -> String {
+        let member = match self {
+            Promise::SameMeaningRenamed { names, .. } => names.member_renamed(old),
+            _ => None,
+        };
+        let old = member.as_deref().unwrap_or(old);
         let renames = self.renames();
         // The longest renamed name that `old` is or is under.
         let mut best: Option<(&String, &String)> = None;
@@ -171,6 +223,96 @@ impl Promise {
             None => old.to_string(),
         }
     }
+}
+
+/// The hashed names a rename changes ([`Promise::SameMeaningRenamed`]), by
+/// their names before it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NameMap {
+    /// Data types (records, interfaces and abilities too), full names, old
+    /// to new.
+    pub types: BTreeMap<String, String>,
+    /// Constructors.
+    pub ctors: Vec<MemberRename>,
+    /// Ability operations: each is a constructor of the ability's data
+    /// type, named `%op` there.
+    pub ops: Vec<MemberRename>,
+    /// Fields of records, interfaces' methods, and constructors' named
+    /// fields.
+    pub fields: Vec<MemberRename>,
+    /// Segments of generated equations' names, old to new: a branch
+    /// through a constructor is named after it in lower case
+    /// (`unlink.eq.planned` for `Planned`).
+    pub segments: Vec<(String, String)>,
+}
+
+/// A member of a data type renamed: `owner` is the data type's full name
+/// before the rename, `old` and `new` the member's own names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemberRename {
+    pub owner: String,
+    pub old: String,
+    pub new: String,
+}
+
+impl NameMap {
+    /// The name after the rename of a declaration generated for a renamed
+    /// member, named after it: `Shape.%Circle%0` (a constructor's field),
+    /// `Pt.x` (a field's projection), `Sized.%size` (a method's).
+    fn member_renamed(&self, name: &str) -> Option<String> {
+        if let Some(renamed) = self
+            .segments
+            .iter()
+            .find_map(|(old, new)| equation_segment_renamed(name, old, new))
+        {
+            return Some(renamed);
+        }
+        for m in self.ctors.iter().chain(&self.ops).chain(&self.fields) {
+            let Some(rest) = name
+                .strip_prefix(m.owner.as_str())
+                .and_then(|r| r.strip_prefix('.'))
+            else {
+                continue;
+            };
+            let (component, after) = match rest.find('.') {
+                Some(dot) => rest.split_at(dot),
+                None => (rest, ""),
+            };
+            let renamed = if component == m.old {
+                m.new.clone()
+            } else if let Some(tail) = component
+                .strip_prefix('%')
+                .and_then(|c| c.strip_prefix(m.old.as_str()))
+                .filter(|tail| tail.is_empty() || tail.starts_with('%'))
+            {
+                format!("%{}{tail}", m.new)
+            } else {
+                continue;
+            };
+            return Some(format!("{}.{renamed}{after}", m.owner));
+        }
+        None
+    }
+}
+
+/// `name` with segment `old` of its equation branch renamed to `new`, if
+/// it is a generated equation's name (`f.eq2.planned`, `f.eq.some.planned`)
+/// with that segment after its `eq` or `eqK` one.
+pub fn equation_segment_renamed(name: &str, old: &str, new: &str) -> Option<String> {
+    let mut parts: Vec<&str> = name.split('.').collect();
+    let eq = (parts.iter().enumerate().skip(1)).find_map(|(i, p)| {
+        p.strip_prefix("eq")
+            .is_some_and(|d| d.chars().all(|c| c.is_ascii_digit()))
+            .then_some(i)
+    })?;
+    let mut changed = false;
+    for part in &mut parts[eq + 1..] {
+        if *part == old {
+            *part = new;
+            changed = true;
+        }
+    }
+    changed.then(|| parts.join("."))
 }
 
 /// Why edits can't be checked. None of these can be applied anyway: the
@@ -424,7 +566,7 @@ impl LiveProject {
     /// Every declaration of the project as checked, with its hashes:
     /// datas then definitions, namespace by namespace in checking order.
     pub fn declaration_hashes(&self) -> Vec<DeclHash> {
-        let hashed = self.hashes(|_, _| true, true, false);
+        let hashed = self.hashes(|_, _| true, true, false, None);
         let g = &self.session.elab.ev();
         let mut out = Vec::new();
         for step in &self.steps {
@@ -546,6 +688,7 @@ impl LiveProject {
             |_, name| affected.contains(name),
             promise.compares_statements(),
             terms,
+            None,
         );
         let diagnostics_before = self.diagnostic_keys(promise);
 
@@ -696,6 +839,7 @@ impl LiveProject {
         wanted: impl Fn(usize, &str) -> bool,
         statements: bool,
         terms: bool,
+        renaming: Option<&Renaming>,
     ) -> BTreeMap<String, Hashed> {
         let g = &self.session.elab.ev();
         let _op = g.machine.budget.operation(self.session.elab.options.limits);
@@ -708,7 +852,10 @@ impl LiveProject {
             let mut decls = Vec::new();
             for i in step.datas.clone() {
                 let mut ran_out = false;
-                let hash = settled(data_hash(g, DataId(i)), &mut ran_out);
+                let hash = match renaming {
+                    Some(r) => settled(renamed_data_hash(g, DataId(i), r), &mut ran_out),
+                    None => settled(data_hash(g, DataId(i)), &mut ran_out),
+                };
                 let proofless = statements
                     .then(|| settled(proofless_data_hash(g, DataId(i)), &mut ran_out))
                     .flatten();
@@ -727,7 +874,10 @@ impl LiveProject {
             }
             for i in step.defs.clone() {
                 let mut ran_out = false;
-                let hash = settled(def_hash(g, DefId(i)), &mut ran_out);
+                let hash = match renaming {
+                    Some(r) => settled(renamed_def_hash(g, DefId(i), r), &mut ran_out),
+                    None => settled(def_hash(g, DefId(i)), &mut ran_out),
+                };
                 let statement = statements.then(|| Statement {
                     theorem: g.env.defs()[i].theorem(),
                     ty: settled(type_hash(g, DefId(i)), &mut ran_out),
@@ -881,10 +1031,12 @@ impl LiveProject {
         before: &BTreeMap<String, Hashed>,
         promise: &Promise,
     ) -> (Vec<ChangedMeaning>, Accepted) {
+        let renaming = promise.renaming();
         let now = self.hashes(
             |_, name| before.contains_key(name),
             promise.compares_statements(),
             false,
+            renaming.as_ref(),
         );
         let g = &self.session.elab.ev();
         // The re-checked ids, by name: an edit that adds or removes a

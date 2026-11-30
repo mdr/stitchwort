@@ -346,6 +346,7 @@ fn result_json(
         "edits": edits,
         "problems": list,
         "overridden": overridden,
+        "notes": plan.notes,
         "refusals": [],
     })
 }
@@ -392,6 +393,9 @@ fn print_text(
         }
     }
     let _ = problems;
+    for note in &plan.notes {
+        println!("note: {note}");
+    }
     if !messages.is_empty() {
         println!();
         println!(

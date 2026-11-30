@@ -19,7 +19,10 @@ use std::collections::BTreeMap;
 
 use stitchwort_syntax::{SourceMap, Tok, keywords, lex};
 
-use crate::live::{Answers, Edit, LiveProject, Loc, Place, Progress, Promise, Scope};
+use crate::live::{
+    Answers, Edit, LiveProject, Loc, MemberRename, NameMap, Place, Progress, Promise, Scope,
+    equation_segment_renamed,
+};
 use crate::nav::Range;
 use crate::rewind::Cancelled;
 
@@ -56,6 +59,9 @@ pub struct RenamePlan {
     /// What is wrong with the rename as planned, short of making it
     /// impossible to write: refused unless forced, and listed afterwards.
     pub caveats: Vec<Caveat>,
+    /// What the rename changes besides names, which the trial allows: a
+    /// derived `Show` prints constructors' and fields' names.
+    pub notes: Vec<String>,
 }
 
 /// Something a forced rename leaves for the user: a refusal that the edits
@@ -118,7 +124,7 @@ impl RenameError {
                 format!("`{name}` is in the standard library and can't be renamed here")
             }
             RenameError::Unsupported { name, kind } => format!(
-                "can't rename `{name}` yet: renaming a {} is not supported (only locals, hypotheses, functions and theorems)",
+                "can't rename `{name}` yet: renaming a {} is not supported (only locals, hypotheses, functions, theorems, types, constructors, fields and ability operations)",
                 kind_word(kind)
             ),
             RenameError::BadName { name, why } => format!("`{name}` isn't a name for this: {why}"),
@@ -297,42 +303,62 @@ pub fn plan_rename(
     if matches!(loc.place, Place::Library(_)) {
         return Err(RenameError::Library(name));
     }
-    if !matches!(kind, "def" | "theorem" | "local") {
+    let Some(class) = Class::of(kind) else {
         return Err(RenameError::Unsupported { name, kind });
-    }
+    };
     let old = name.rsplit('.').next().unwrap_or(&name).to_string();
     if old == new {
         return Err(RenameError::SameName(old));
     }
+    // The data type a member is declared in, by full name.
+    let owner = name.rsplit_once('.').map_or("", |(owner, _)| owner);
+
+    // What else the rename renames: a `new` type's constructor, named as
+    // the type (`GuardId.GuardId`).
+    let ctor_name = format!("{name}.{old}");
+    let new_type_ctor = (class == Class::Type)
+        .then(|| {
+            (answers.values().flat_map(|f| &f.refs))
+                .find(|r| r.name == ctor_name && r.kind == "ctor")
+                .map(|r| r.target.clone())
+        })
+        .flatten();
 
     // Where the old name is written: every reference to the declaration
     // (matched by where it is declared) that writes the name itself, not an
     // alias, at its trailing component; and the declaration's own name.
-    // A punned field `{ name }` becomes `{ name = who }`.
+    // A punned field `{ name }` becomes `{ name = who }` for a local, and
+    // `{ label = name }` for the field.
     let mut sites: BTreeMap<(Place, Range), String> = BTreeMap::new();
     let mut caveats = Vec::new();
-    if upper && kind == "local" {
+    if let Some(case) = class.case_caveat(kind, upper, new) {
         caveats.push(Caveat {
             at: None,
-            message: format!(
-                "`{new}` starts with an uppercase letter, so where a local is bound it reads as a constructor, not a name"
-            ),
+            message: case,
         });
     }
-    let pun = format!("{old} = {new}");
+    let pun = if class == Class::Field {
+        format!("{new} = {old}")
+    } else {
+        format!("{old} = {new}")
+    };
     let generated_prefix = format!("{name}.");
     let mut texts: BTreeMap<String, Option<String>> = BTreeMap::new();
-    let mut slice_of = |path: &str, range: Range| -> Option<String> {
-        if range[0] != range[2] {
-            return None;
-        }
+    let mut line_of = |path: &str, line: u32| -> Option<String> {
         let text = texts
             .entry(path.to_string())
             .or_insert_with(|| text(path))
             .as_deref()?;
-        let line = text.split('\n').nth(range[0] as usize)?;
-        utf16_slice(line, range[1], range[3]).map(str::to_string)
+        text.split('\n').nth(line as usize).map(str::to_string)
     };
+    // Declarations under the target's name, written after it (`f.eq1`,
+    // `f.induct`, a type's `Pt.sum`, `Shape.Circle`): where each is
+    // written, by its full name.
+    let mut under: Vec<(String, String, Range)> = Vec::new();
+    // A constructor's generated equations, named after it in lower case
+    // (`unlink.eq.planned`), where they are written.
+    let segment = (class == Class::Ctor).then(|| (decapitalized(&old), decapitalized(new)));
+    let mut equations: Vec<(String, String, Range)> = Vec::new();
     for (place, file) in answers {
         let Place::Program(path) = place else {
             continue;
@@ -341,30 +367,100 @@ pub fn plan_rename(
             if r.alias {
                 continue;
             }
-            if r.target == loc {
+            let targeted =
+                r.target == loc || new_type_ctor.as_ref().is_some_and(|ctor| r.target == *ctor);
+            if targeted {
                 let text = if r.pun { &pun } else { new };
-                sites.insert((place.clone(), r.name_range), text.to_string());
-            } else if kind != "local" && r.kind != "local" && r.name.starts_with(&generated_prefix)
-            {
-                // A generated declaration (`f.eq1`, `f.induct`) written
-                // after its owner: the owner's component is edited.
-                let rest = &r.name[generated_prefix.len()..];
-                let written = format!("{old}.{rest}");
-                let at = slice_of(path, r.range)
-                    .and_then(|slice| ends_with_name(&slice, &written).map(|at| (slice, at)));
-                if let Some((slice, at)) = at {
-                    let start = r.range[3] - utf16_len(&slice[at..]);
-                    let range = [r.range[0], start, r.range[0], start + utf16_len(&old)];
-                    sites.insert((place.clone(), range), new.to_string());
-                } else {
-                    caveats.push(Caveat {
-                        at: Some((path.clone(), r.range)),
-                        message: format!(
-                            "`{}` is written here in a way rename can't edit, so `{old}` is left in it",
-                            r.name
-                        ),
-                    });
+                let mut range = r.name_range;
+                // A field given the local of the new name, `{ f = g }`
+                // renamed to `g`, is written as a pun, `{ g }`: the reverse
+                // of expanding one, so renaming back restores the text.
+                if class == Class::Field
+                    && !r.pun
+                    && range[0] == range[2]
+                    && let Some(line) = line_of(path, range[0])
+                    && let Some(after) = utf16_slice(&line, range[3], utf16_len(&line))
+                    && let Some(value) = pun_value(after, new)
+                {
+                    range[3] += value;
                 }
+                sites.insert((place.clone(), range), text.to_string());
+            } else if class != Class::Local
+                && r.kind != "local"
+                && r.name.starts_with(&generated_prefix)
+            {
+                under.push((path.clone(), r.name.clone(), r.range));
+            } else if let Some((old_seg, new_seg)) = &segment
+                && r.kind != "local"
+                && equation_segment_renamed(&r.name, old_seg, new_seg).is_some()
+            {
+                equations.push((path.clone(), r.name.clone(), r.range));
+            }
+        }
+        if class == Class::Type {
+            for item in &file.outline {
+                if item.parent.is_none() && item.name.starts_with(&generated_prefix) {
+                    under.push((path.clone(), item.name.clone(), item.range));
+                }
+            }
+        }
+    }
+    for (path, full, range) in under {
+        // The owner's component is edited where the name is written after
+        // it: the qualified name that ends where the reference does. A
+        // type's members are often written without it (`p.sum`, `Circle`),
+        // and then there is nothing to edit.
+        let rest = &full[generated_prefix.len()..];
+        let written = format!("{old}.{rest}");
+        let chain = line_of(&path, range[2])
+            .and_then(|line| utf16_slice(&line, 0, range[3]).map(written_chain));
+        let at = chain
+            .as_ref()
+            .and_then(|chain| ends_with_name(chain, &written).map(|at| (chain, at)));
+        if let Some((chain, at)) = at {
+            let start = range[3] - utf16_len(&chain[at..]);
+            let edit = [range[2], start, range[2], start + utf16_len(&old)];
+            sites.insert((Place::Program(path), edit), new.to_string());
+        } else if class != Class::Type || chain.is_none_or(|c| ends_with_name(&c, rest).is_none()) {
+            caveats.push(Caveat {
+                at: Some((path.clone(), range)),
+                message: format!(
+                    "`{full}` is written here in a way rename can't edit, so `{old}` is left in it"
+                ),
+            });
+        }
+    }
+    if let Some((old_seg, new_seg)) = &segment {
+        for (path, full, range) in equations {
+            // The written name ends where the reference does, and has the
+            // equation's segments, from the owner's last component on.
+            let parts: Vec<&str> = full.split('.').collect();
+            let eq = (parts.iter().enumerate().skip(1))
+                .find(|(_, p)| {
+                    p.strip_prefix("eq")
+                        .is_some_and(|d| d.chars().all(|c| c.is_ascii_digit()))
+                })
+                .map_or(1, |(i, _)| i);
+            let tail = parts[eq - 1..].join(".");
+            let chain = line_of(&path, range[2])
+                .and_then(|line| utf16_slice(&line, 0, range[3]).map(written_chain));
+            let Some(at) = chain.as_deref().and_then(|c| ends_with_name(c, &tail)) else {
+                caveats.push(Caveat {
+                    at: Some((path.clone(), range)),
+                    message: format!(
+                        "`{full}` is written here in a way rename can't edit, so `{old_seg}` is left in it"
+                    ),
+                });
+                continue;
+            };
+            let chain = chain.expect("found");
+            let mut column = range[3] - utf16_len(&chain[at..]);
+            for (k, part) in parts[eq - 1..].iter().enumerate() {
+                if k + eq - 1 > eq && part == old_seg {
+                    let edit = [range[2], column, range[2], column + utf16_len(part)];
+                    sites.insert((Place::Program(path.clone()), edit), new_seg.clone());
+                }
+                column += utf16_len(part) + 1;
             }
         }
     }
@@ -375,7 +471,10 @@ pub fn plan_rename(
             *p == loc.place && r[2] == loc.range[2] && r[3] == loc.range[3] && r[0] == loc.range[0]
         })
     {
-        let at = slice_of(path, loc.range)
+        let at = (loc.range[0] == loc.range[2])
+            .then(|| line_of(path, loc.range[0]))
+            .flatten()
+            .and_then(|line| utf16_slice(&line, loc.range[1], loc.range[3]).map(str::to_string))
             .and_then(|slice| ends_with_name(&slice, &old).map(|at| (slice, at)));
         if let Some((slice, at)) = at {
             let start = loc.range[3] - utf16_len(&slice[at..]);
@@ -402,7 +501,7 @@ pub fn plan_rename(
     edits.dedup();
 
     let mut renames = BTreeMap::new();
-    if kind == "local"
+    if class == Class::Local
         && let Some(file) = answers.get(&loc.place)
     {
         // A parameter's default is a declaration of its own, named after
@@ -420,12 +519,76 @@ pub fn plan_rename(
             );
         }
     }
-    if kind != "local" {
-        let renamed = match name.rfind('.') {
-            Some(dot) => format!("{}{new}", &name[..=dot]),
-            None => new.to_string(),
-        };
-        renames.insert(name.clone(), renamed);
+    let renamed = match name.rfind('.') {
+        Some(dot) => format!("{}{new}", &name[..=dot]),
+        None => new.to_string(),
+    };
+    if matches!(class, Class::Def | Class::Type) {
+        renames.insert(name.clone(), renamed.clone());
+    }
+    let member = |old: &str, new: &str| MemberRename {
+        owner: owner.to_string(),
+        old: old.to_string(),
+        new: new.to_string(),
+    };
+    let promise = match class {
+        Class::Local | Class::Def => Promise::SameMeaning { renames },
+        Class::Type => {
+            let mut names = NameMap::default();
+            names.types.insert(name.clone(), renamed);
+            // A constructor named as the type, which only a `new` type has
+            // and whose uses are edited with the type's; for any other
+            // type, a constructor of the new name would be one the user
+            // wrote, so this maps none.
+            names.ctors.push(MemberRename {
+                owner: name.clone(),
+                old: old.clone(),
+                new: new.to_string(),
+            });
+            Promise::SameMeaningRenamed { renames, names }
+        }
+        Class::Ctor => Promise::SameMeaningRenamed {
+            renames,
+            names: NameMap {
+                ctors: vec![member(&old, new)],
+                segments: vec![(decapitalized(&old), decapitalized(new))],
+                ..NameMap::default()
+            },
+        },
+        Class::Op => Promise::SameMeaningRenamed {
+            renames,
+            names: NameMap {
+                ops: vec![member(&old, new)],
+                ..NameMap::default()
+            },
+        },
+        Class::Field => Promise::SameMeaningRenamed {
+            renames,
+            names: NameMap {
+                fields: vec![member(&old, new)],
+                ..NameMap::default()
+            },
+        },
+    };
+    let mut notes = Vec::new();
+    let owner_kind = (answers.values().flat_map(|f| &f.outline))
+        .find(|i| i.name == owner)
+        .map(|i| i.kind);
+    let shown = match class {
+        Class::Ctor => true,
+        Class::Field => owner_kind != Some("interface"),
+        // A `new` type's constructor is named as it, so prints its name.
+        Class::Type => {
+            new_type_ctor.is_some()
+                || (answers.values().flat_map(|f| &f.refs))
+                    .any(|r| r.target == loc && r.kind == "ctor")
+        }
+        _ => false,
+    };
+    if shown {
+        notes.push(format!(
+            "a derived `Show` prints `{new}` where it printed `{old}`"
+        ));
     }
     Ok(RenamePlan {
         old,
@@ -433,10 +596,110 @@ pub fn plan_rename(
         name,
         kind,
         edits,
-        promise: Promise::SameMeaning { renames },
+        promise,
         place: loc.place,
         caveats,
+        notes,
     })
+}
+
+/// The kinds of name rename handles, by what a rename of one edits and
+/// promises.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Class {
+    Local,
+    /// A function or theorem: its name isn't hashed.
+    Def,
+    /// A data type, record, interface or ability: its name is hashed, and
+    /// its members are named under it.
+    Type,
+    /// A constructor.
+    Ctor,
+    /// An ability's operation: a constructor of the ability's data type,
+    /// named in lowercase.
+    Op,
+    /// A field of a record or an interface's method.
+    Field,
+}
+
+impl Class {
+    fn of(kind: &str) -> Option<Class> {
+        Some(match kind {
+            "local" => Class::Local,
+            "def" | "theorem" => Class::Def,
+            "data" | "record" | "interface" | "ability" => Class::Type,
+            "ctor" => Class::Ctor,
+            "op" => Class::Op,
+            "field" => Class::Field,
+            _ => return None,
+        })
+    }
+
+    /// What is wrong with the case of a new name, `upper` or not, for this
+    /// kind: the parser's rules, as a caveat, since the text can still be
+    /// written.
+    fn case_caveat(self, kind: &str, upper: bool, new: &str) -> Option<String> {
+        let what = match self {
+            Class::Local if upper => "where a local is bound it reads as a constructor, not a name",
+            Class::Type | Class::Ctor if !upper => "",
+            Class::Field | Class::Op if upper => "",
+            _ => return None,
+        };
+        Some(match self {
+            Class::Local => format!("`{new}` starts with an uppercase letter, so {what}"),
+            Class::Type => format!(
+                "`{new}` starts with a lowercase letter: {} {}'s name starts with an uppercase one",
+                if kind == "interface" || kind == "ability" {
+                    "an"
+                } else {
+                    "a"
+                },
+                kind_word(kind)
+            ),
+            Class::Ctor => format!(
+                "`{new}` starts with a lowercase letter: a constructor's name starts with an uppercase one"
+            ),
+            Class::Op => format!(
+                "`{new}` starts with an uppercase letter: an operation's name starts with a lowercase one"
+            ),
+            _ => format!(
+                "`{new}` starts with an uppercase letter: a field's name starts with a lowercase one"
+            ),
+        })
+    }
+}
+
+/// `name` with its first letter in lower case, as a branch of an equation
+/// through a constructor is named.
+fn decapitalized(name: &str) -> String {
+    let mut chars = name.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_lowercase().collect::<String>() + chars.as_str()
+    })
+}
+
+/// If `after`, the text after a field's name, is ` = name` and then the
+/// end of the field (`,` or `}`), the length of ` = name` in UTF-16 units.
+fn pun_value(after: &str, name: &str) -> Option<u32> {
+    let rest = after.trim_start_matches(' ').strip_prefix('=')?;
+    let rest = rest.trim_start_matches(' ').strip_prefix(name)?;
+    let end = rest.trim_start_matches(' ');
+    if !(end.starts_with(',') || end.starts_with('}')) {
+        return None;
+    }
+    Some(utf16_len(&after[..after.len() - rest.len()]))
+}
+
+/// The qualified name `before` ends with: its trailing run of name
+/// characters and dots.
+fn written_chain(before: &str) -> String {
+    let start = before
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| c.is_alphanumeric() || matches!(c, '_' | '\'' | '.' | '%'))
+        .last()
+        .map_or(before.len(), |(i, _)| i);
+    before[start..].to_string()
 }
 
 fn utf16_len(s: &str) -> u32 {
