@@ -6843,6 +6843,13 @@ fn call_tree(g: &Ev, value: &Value) -> (Rc<Term>, Vec<Value>, bool) {
     (Term::peel_lams_rc(body, def.arity), args, eta_held(g, *id))
 }
 
+/// Whether `term` has a `case` in it: evaluating it would run one outside
+/// a definition's case tree, where a stuck one is a bug.
+fn has_case_inside(term: &Term) -> bool {
+    term.subterms()
+        .any(|(t, _)| matches!(t, Term::Case(..) | Term::NumCase(..)))
+}
+
 /// [`walk_tree`], then on through a leaf that is a call opening by tree
 /// (delta unfolding of a definition without recursion), to the first stuck
 /// `case` or a leaf that is not such a call.
@@ -6862,11 +6869,17 @@ fn walk_open(g: &Ev, tree: Rc<Term>, env: Vec<Value>, held: bool) -> Result<(Tre
         {
             let mut inner = env.clone();
             for arg in &args {
+                if has_case_inside(arg) {
+                    return Ok((TreeEnd::Other, held));
+                }
                 inner.push(eval(g, env, arg)?);
             }
             let tree = Term::peel_lams_rc(&Rc::new(head.clone()), args.len());
             end = walk_tree(g, tree, inner, held)?;
             continue;
+        }
+        if has_case_inside(term) {
+            return Ok((TreeEnd::Other, held));
         }
         let value = force(g, eval(g, env, term)?)?;
         if !opens_by_tree(g, &value) {
