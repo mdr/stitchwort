@@ -4979,6 +4979,7 @@ pub fn pure_let(
     body: &Expr,
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
+    let queued = cx.e.attempt.queue.len();
     // The variable's type as written, for dot notation: the annotation, or
     // the value's.
     let (term, ty, ty_term, written) = match ann {
@@ -4998,6 +4999,10 @@ pub fn pure_let(
         }
     };
     cx.e.note_let_binder(cx, name, &ty);
+    // What the value left waiting (`e.snd` in `let big := e => e.snd > 1`,
+    // until `e`'s type is known) is resumed where `name` is used, as it
+    // would be with the value written there (D3819).
+    let owned = cx.e.owned_by_let(cx, queued, &term);
     let mark = cx.mark();
     let x: stitchwort_core::Name = name.text.as_str().into();
     let result = cx
@@ -5009,6 +5014,7 @@ pub fn pure_let(
             term.clone(),
         )
         .and_then(|()| {
+            cx.own_checks(owned);
             if let Some(w) = written {
                 cx.set_written(w);
             }

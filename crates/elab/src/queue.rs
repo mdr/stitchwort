@@ -17,15 +17,15 @@
 //!   once the step has said the chain's type, without defaults;
 //! - and a `rewrite` rule's own checks, settled before the rule is looked
 //!   for in the goal, defaults included, scoped to the rule
-//!   ([`Elaborator::settle_rule`]; D2087); and, for a tactic that failed
-//!   while a rule of it depended on a check queued before the rule (a
-//!   `let`'s `.field`, waiting for its lambda's parameter type), every
-//!   check from before the rule, in the rule, without defaults, when the
-//!   tactic is run again ([`retry_resuming_older`],
-//!   [`Elaborator::resume_rule_dependencies`]; SW-5239): an interim exception
-//!   (D3819: to be replaced by settling a `let`'s waiting checks where it is used)
-//!   to invariant 3's scoping, made only where the tactic's failure was
-//!   final without it.
+//!   ([`Elaborator::settle_rule`]; D2087).
+//!
+//! A check left waiting in a `let`'s value (`e.snd` in `let big := e =>
+//! e.snd > 1`, waiting for `e`'s type) belongs to the `let`'s scope and also
+//! to every application that uses its variable: W1 there resumes it, without
+//! defaults, as it would resume it with the value written in place of the
+//! variable ([`Elaborator::resume_adopting`]; invariant 3 by scope, D3819).
+//! So a `rewrite` rule, a fact, a `calc` step or a type that uses the `let`
+//! sees it settled once the use has said what it waits for.
 //!
 //! The queue is per declaration, like the obligations: `clear_metas` and
 //! `rewind` empty it, and a [`crate::undo::Snapshot`] restores it. What is
@@ -920,6 +920,43 @@ pub(crate) fn search_pending_in(cx: &Ctx, v: &Value) -> Result<Option<usize>> {
     }))
 }
 
+/// The checks a `let`'s value left waiting, which an application using its
+/// variable adopts ([`Elaborator::owned_by_let`]): each with its index and
+/// the item, so an index reused after an undo or a cleared queue isn't
+/// taken for it.
+#[derive(Clone, Default)]
+pub(crate) struct Owned(Rc<[(usize, Rc<Item>)]>);
+
+impl Owned {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// The levels of the `let`s in `cx` that own waiting checks
+/// ([`Owned`]) and whose variables `term`, a term in `cx`, uses. Cheap when
+/// no `let` owns any: a look at each level, without reading `term`.
+fn used_owning_lets(cx: &Ctx, term: &Term) -> Vec<usize> {
+    let level = cx.level();
+    let owning: Vec<usize> = (0..level)
+        .filter(|&l| cx.lets[l].as_ref().is_some_and(|d| !d.owned.is_empty()))
+        .collect();
+    if owning.is_empty() {
+        return owning;
+    }
+    let mut used: Vec<usize> = term
+        .subterms()
+        .filter_map(|(t, binders)| match t {
+            Term::Var(i) if *i >= binders && i - binders < level => Some(level - 1 - (i - binders)),
+            _ => None,
+        })
+        .filter(|l| owning.contains(l))
+        .collect();
+    used.sort_unstable();
+    used.dedup();
+    used
+}
+
 /// Whether `v`'s shape may still change once the queue settles an unknown
 /// it still has to ([`pending`]): `v` is one, applied, or is flexible (a
 /// call stuck, an unknown applied) and mentions one (`unify::on_pending`).
@@ -959,12 +996,11 @@ pub(crate) fn tactic_or_wait(
     run: Tactic,
 ) -> Result<Term> {
     let before = crate::undo::Snapshot::take(cx);
-    let (first, needed) = noting_rules(cx, |cx| run(cx, expr, expected));
-    match first {
+    match run(cx, expr, expected) {
         Err(e) if !crate::undo::fatal(&e) => {
             before.restore(cx);
             let Some(m) = search_pending_in(cx, expected)? else {
-                return retry_resuming_older(cx, needed, e, |cx| run(cx, expr, expected));
+                return Err(e);
             };
             let check = WaitingTactic {
                 expr: expr.clone(),
@@ -975,64 +1011,6 @@ pub(crate) fn tactic_or_wait(
             queue(cx, Rc::new(check), on(m), expected.clone(), e)
         }
         result => result,
-    }
-}
-
-/// `run`, a tactic or a `rewrite`, and whether one of the `rewrite` rules
-/// it elaborated depended on a check queued before the rule
-/// (`Decl::rule_needs_older`). The flag is the run's own: an enclosing
-/// run's is kept around it.
-pub(crate) fn noting_rules<T>(
-    cx: &mut Ctx,
-    run: impl FnOnce(&mut Ctx) -> Result<T>,
-) -> (Result<T>, bool) {
-    let outer = cx.e.decl.rule_needs_older.replace(false);
-    let result = run(cx);
-    (result, cx.e.decl.rule_needs_older.replace(outer))
-}
-
-/// A tactic or `rewrite` that failed with `error`, final (nothing in its
-/// goal is still to be settled, so it won't wait), its work undone: if one
-/// of its rules depended on a check queued before the rule (`needed`, from
-/// [`noting_rules`]), run once more as `again`, with each rule resuming the
-/// ready checks from before it ([`Elaborator::resume_rule_dependencies`]).
-/// The rule `List.lengthFilter xs big`, with `let big := e => e.snd > 1`
-/// before it, holds `big`'s `.snd`, which waits for `e`'s type: the rule
-/// fixes that type, or an earlier use of `big` has, but the `.snd` isn't
-/// the rule's own, so settling the rule doesn't resume it (invariant 3),
-/// and nothing can match through its placeholder (SW-5239). If the second
-/// run fails too, its work is undone and `error` is the one given.
-///
-/// Only an error that is final today runs again, so nothing that succeeds
-/// or waits today changes; but an error that reached an enclosing
-/// try-and-undo site (a record update checked with its type kept, then
-/// with a fresh parameter) sent it to its other reading, and with the
-/// second run succeeding the first reading is kept instead. So this turns
-/// some rejections into acceptances, and can change which reading such a
-/// site picks for a program that was rejected only at this tactic.
-pub(crate) fn retry_resuming_older<T>(
-    cx: &mut Ctx,
-    needed: bool,
-    error: Diagnostic,
-    again: impl FnOnce(&mut Ctx) -> Result<T>,
-) -> Result<T> {
-    if !needed || cx.e.decl.rule_resumes_older.get() {
-        return Err(error);
-    }
-    let before = crate::undo::Snapshot::take(cx);
-    cx.e.decl.rule_resumes_older.set(true);
-    let (result, _) = noting_rules(cx, again);
-    cx.e.decl.rule_resumes_older.set(false);
-    match result {
-        Ok(term) => {
-            count(&cx.e.session.stats.rule_resumed_older);
-            Ok(term)
-        }
-        Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => {
-            before.restore(cx);
-            Err(error)
-        }
     }
 }
 
@@ -1053,17 +1031,13 @@ impl Check for WaitingTactic {
         // stuck on the unknown computes now.
         let expected = cx.eval(&cx.quote_folded(&self.expected)?)?;
         let before = crate::undo::Snapshot::take(cx);
-        let (first, needed) = noting_rules(cx, |cx| (self.run)(cx, &self.expr, &expected));
-        match first {
+        match (self.run)(cx, &self.expr, &expected) {
             Ok(term) => Ok(Resumed::Done(term)),
             Err(e) if !crate::undo::fatal(&e) => {
                 before.restore(cx);
                 match search_pending_in(cx, &expected)? {
                     Some(m) => Ok(Resumed::Waiting(on(m))),
-                    None => retry_resuming_older(cx, needed, e, |cx| {
-                        (self.run)(cx, &self.expr, &expected)
-                    })
-                    .map(Resumed::Done),
+                    None => Err(e),
                 }
             }
             Err(e) => Err(e),
@@ -1463,6 +1437,122 @@ impl Elaborator {
         Ok(())
     }
 
+    /// The checks a `let`'s value, elaborated from `from` items queued, left
+    /// waiting, and those still waiting that the `let`s its value `term`
+    /// uses own: a later application that uses the `let`'s variable
+    /// resumes them ([`Elaborator::resume_adopting`]), as it would have
+    /// resumed them with the value written in its place (invariant 3, by
+    /// scope; D3819). Nothing when the value left nothing waiting.
+    pub(crate) fn owned_by_let(&self, cx: &Ctx, from: usize, term: &Term) -> Owned {
+        let q = &self.attempt.queue;
+        let mut owned: Vec<(usize, Rc<Item>)> = (from..q.len())
+            .filter(|&i| q.waiting(i).is_some())
+            .map(|i| (i, q.item(i)))
+            .collect();
+        for level in used_owning_lets(cx, term) {
+            if let Some(def) = &cx.lets[level] {
+                owned.extend(self.live(&def.owned).map(|i| (i, q.item(i))));
+            }
+        }
+        if owned.is_empty() {
+            return Owned::default();
+        }
+        owned.sort_by_key(|(i, _)| *i);
+        owned.dedup_by_key(|(i, _)| *i);
+        Owned(owned.into())
+    }
+
+    /// The items of `owned` still in the queue (not undone, the queue not
+    /// cleared since) and still waiting, in creation order.
+    fn live<'a>(&'a self, owned: &'a Owned) -> impl Iterator<Item = usize> + 'a {
+        let q = &self.attempt.queue;
+        owned.0.iter().filter_map(move |(i, item)| {
+            (*i < q.len() && Rc::ptr_eq(&q.items.borrow()[*i], item) && q.waiting(*i).is_some())
+                .then_some(*i)
+        })
+    }
+
+    /// W1 for an application `term`, which began with `from` items queued:
+    /// its own checks, as [`Elaborator::resume_application`] resumes them,
+    /// and the checks still waiting that the `let`s it uses own
+    /// ([`Elaborator::owned_by_let`]): the application is where such a
+    /// check would be resumed if the `let`'s value were written in place of
+    /// its variable, so this is its scope too (invariant 3, restated by
+    /// scope; D3819). In creation order, the adopted ones (older) first,
+    /// again while either kind makes progress; no defaults.
+    pub(crate) fn resume_adopting(&self, cx: &Ctx, from: usize, term: &Term) -> Result<()> {
+        let adopted = self.adopted(cx, from, term)?;
+        if !adopted.is_empty() {
+            loop {
+                let mut progress = false;
+                for &i in &adopted {
+                    if let Some(needs) = self.attempt.queue.waiting(i)
+                        && (ready(&self.ev(), &needs)?
+                            || self.attempt.queue.check(i).wakes(&self.ev())?)
+                    {
+                        self.resume_item(i)?;
+                        count(&self.session.stats.adopted);
+                        progress = true;
+                    }
+                }
+                progress |= self.resume_from(from)?;
+                if !progress {
+                    break;
+                }
+            }
+        }
+        self.resume_application(from)
+    }
+
+    /// The waiting checks owned by the `let`s the application `term`, which
+    /// began with `from` items queued, uses, in creation order: those whose
+    /// variables `term` mentions, and those one of whose checks a check of
+    /// the application's own waits for. The second is a use the term
+    /// doesn't show: the use is inside that check, which stands in the term
+    /// as its placeholder (`big` passed where a `Bool`-valued function is
+    /// expected, decided once its `.snd` is known). Free while nothing is
+    /// queued.
+    fn adopted(&self, cx: &Ctx, from: usize, term: &Term) -> Result<Vec<usize>> {
+        let q = &self.attempt.queue;
+        if q.len() == 0
+            || !(cx.lets.iter()).any(|d| d.as_ref().is_some_and(|d| !d.owned.is_empty()))
+        {
+            return Ok(Vec::new());
+        }
+        let mut levels = used_owning_lets(cx, term);
+        if from < q.len() {
+            let g = &self.ev();
+            let mut blockers = HashSet::default();
+            for j in from..q.len() {
+                if let Some(needs) = q.waiting(j)
+                    && let Some(m) = head_meta(g, &needs)?
+                {
+                    blockers.insert(m);
+                }
+            }
+            if !blockers.is_empty() {
+                for level in 0..cx.level() {
+                    if let Some(def) = &cx.lets[level]
+                        && !levels.contains(&level)
+                        && self
+                            .live(&def.owned)
+                            .any(|i| blockers.contains(&q.item(i).meta))
+                    {
+                        levels.push(level);
+                    }
+                }
+            }
+        }
+        let mut adopted: Vec<usize> = levels
+            .into_iter()
+            .filter_map(|level| cx.lets[level].as_ref())
+            .flat_map(|def| self.live(&def.owned).collect::<Vec<_>>())
+            .collect();
+        adopted.sort_unstable();
+        adopted.dedup();
+        Ok(adopted)
+    }
+
     /// W1: the end of an application, which began with `from` items
     /// queued. Resumes those queued since that can be, and only those
     /// (invariant 3).
@@ -1693,83 +1783,6 @@ impl Elaborator {
     /// defaulted.
     pub(crate) fn settle_rule(cx: &Ctx, from: usize, metas: usize) -> Result<bool> {
         Self::settle_closed(cx, from, Some(metas))
-    }
-
-    /// Whether a `rewrite` rule (whose own checks are those from `from` on,
-    /// settled, and whose own unknowns are those from `metas` on) depends
-    /// on a check queued before it that still waits: the rule's type `ty`
-    /// mentions its placeholder, or one of the rule's own checks waits on
-    /// that.
-    pub(crate) fn rule_depends_on_older(
-        &self,
-        cx: &Ctx,
-        ty: &Value,
-        from: usize,
-        metas: usize,
-    ) -> Result<bool> {
-        let q = &self.attempt.queue;
-        let older: HashSet<usize> = (0..from)
-            .filter(|&i| q.waiting(i).is_some())
-            .map(|i| q.item(i).meta)
-            .collect();
-        if older.is_empty() {
-            return Ok(false);
-        }
-        let g = &self.ev();
-        for i in from..q.len() {
-            if let Some(needs) = q.waiting(i)
-                && head_meta(g, &needs)?.is_some_and(|m| older.contains(&m))
-            {
-                return Ok(true);
-            }
-        }
-        let term = crate::interfaces::scanned(cx, ty)?;
-        let term = self.zonk_keeping(&term, cx.level(), &|_| true)?;
-        Ok(term
-            .subterms()
-            .any(|(t, _)| matches!(t, Term::Meta(m) if *m < metas && older.contains(m))))
-    }
-
-    /// For a tactic run again ([`retry_resuming_older`]): ladder step 1
-    /// for the checks queued before a `rewrite` rule (whose own checks are
-    /// those from `from` on, already settled, and whose own unknowns are
-    /// those from `metas` on), and for everything queued since the rule
-    /// began, until nothing more can be resumed: whether anything was.
-    /// What the rule depends on ([`Elaborator::rule_depends_on_older`]) can
-    /// be a chain through checks the rule's type doesn't show (a decision
-    /// waiting for a comparison's type, which waits for a `.field`), so all
-    /// the ready ones are resumed, as the next W3 would. No default is
-    /// applied: what an older check queues as it resumes (a literal in a
-    /// `.push 1`, waiting for an element type fixed later) lands after
-    /// `from` but isn't the rule's, and the rule's own were defaulted when
-    /// it was settled. A rule is a closed elaboration whose search reads
-    /// its pattern at once (invariant 7), so this is the one place checks
-    /// from outside it are resumed in it, and only for a tactic whose
-    /// failure was final without it. A check running (this rule is in it)
-    /// isn't selected (invariant 4).
-    pub(crate) fn resume_rule_dependencies(&self, from: usize, metas: usize) -> Result<bool> {
-        let mut any = false;
-        loop {
-            let mut progress = false;
-            for i in 0..from {
-                if let Some(needs) = self.attempt.queue.waiting(i)
-                    && (ready(&self.ev(), &needs)?
-                        || self.attempt.queue.check(i).wakes(&self.ev())?)
-                {
-                    self.resume_item(i)?;
-                    progress = true;
-                }
-            }
-            if !progress {
-                break;
-            }
-            any = true;
-            self.resume_from(from)?;
-        }
-        if any {
-            self.solve_rule_instances(metas)?;
-        }
-        Ok(any)
     }
 
     /// A fact given to `arithmetic` or `algebra` (`arithmetic [h]`, `algebra [2 * h]`),

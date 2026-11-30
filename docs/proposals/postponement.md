@@ -435,15 +435,21 @@ unifier that can't wait (D2016).
    available to that item in a non-postponing elaboration". Operationally, an item is resumed
    only inside the scope in which it was created: at the end of the application it was created
    in or of one that encloses it (W1, scoped), or at the declaration-level points W2-W4
-   ([§5.6](#56-resume-points-isolation-and-order)). *Interim exception (SW-5239), to be replaced (D3819, Matt, 30 Nov 2026: a waiting check in a `let`'s value settles where the `let` is used, piloted as SW-5259).
-   When a `rewrite` fails while one of its rules depends on a check queued before
-   the rule, and the failure would otherwise be final (its goal holds nothing the declaration
-   will still settle, so it doesn't wait), the rewrite is run once more with every ready check
-   from before the rule resumed inside the rule's elaboration, without defaults
-   (`queue::retry_resuming_older`). The older checks see what the declaration has fixed so far,
-   the rule included, as the next W3 would show them. Nothing that succeeds or waits today takes
-   this path; a program rejected only at such a `rewrite` may be accepted, and an enclosing
-   try-and-undo site then keeps the reading that reached it.*
+   ([§5.6](#56-resume-points-isolation-and-order)). **A `let`'s scope reaches its uses**
+   (D3819, Matt, 30 Nov 2026; built in SW-5259): a check left waiting in a `let`'s value is
+   also resumed, without defaults, at the end of an application that uses the `let`'s
+   variable, beside that application's own checks and before them (creation order). That is
+   the resume point it would have had if the value were written at the use, since the `let`
+   is transparent; so it runs only inside attempts that contain a use of its `let`, as an
+   inline lambda's checks do, and a failure there is one written in that attempt. A use is
+   the variable in the application's term, or in a check of the application's own that is
+   still waiting for one of the `let`'s checks (a `Prop`-valued `big` passed where a
+   `Bool`-valued function is expected is decided by a check that waits for `big`'s `.snd`,
+   and its placeholder stands for the use in the term). A `let` whose value uses another
+   such `let` owns that one's waiting checks too. This replaces
+   SW-5239's interim retry of a failed `rewrite`: a rule, a fact given to `arithmetic`, a
+   `calc` step and a type that use the `let` all go through such an application, so each
+   sees the check settled with no code of its own (`queue::Elaborator::resume_adopting`).
 4. **No re-entry.** An item has a state: *waiting* (on its blocker), *running*, *done* or
    *failed*. Only a waiting item whose blocker is solved is resumed; it is running until its
    check returns. A running item is never selected by a nested resume point
@@ -656,8 +662,9 @@ The prototype found W1 and W2 necessary **[run]**:
   `match` is resumed after its declaration's helpers were lifted.
 
 **Isolation (invariant 3).** At W1, only items created during the application are resumed
-(Lean's `withSynthesize`). An item created outside is resumed at the outer application's W1 or
-at W4. The review makes this non-negotiable, and the evidence supports it: unscoped, the
+(Lean's `withSynthesize`), and those a `let` the application uses left waiting in its value
+(D3819: the application is where they would be created with the value written in place). An
+item created outside otherwise is resumed at the outer application's W1 or at W4. The review makes this non-negotiable, and the evidence supports it: unscoped, the
 prototype accepts `postponed-lambda-second-error.sw`, because `c.size` is resumed three times
 inside attempts that are later undone, under three different transient states, and the one that
 survives is not the one an elaboration without postponement would reach; scoped, it stays
