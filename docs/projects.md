@@ -378,7 +378,8 @@ Each command's path argument:
 
 ```
 stitchwort check                  -- the whole project
-stitchwort check Day05            -- Day05 and what it depends on
+stitchwort check Day05            -- Day05, every namespace under it (Day05.Proofs,
+                                  -- not Day050) and what they depend on
 stitchwort check Day05.Proofs --only Day05.Proofs.sumSpec,...
                                   -- only those theorems and what they use
 stitchwort check path/file.sw     -- file mode
@@ -397,7 +398,7 @@ library's ([syntax.md](syntax.md#what-closes-this--stitchwort-search---at));
 and `stitchwort test path/file.sw` tests the file in its project, as above.
 
 `check` accepts several names at once. `test` and `run` take a single target.
-A namespace target may be dotted, as in `check Aoc.Year2025.Day05`. On success `check` prints one line to standard error, `checked 43 namespaces of aoc` (a file: `checked path/file.sw`); errors print as before and the exit status is unchanged.
+A namespace target may be dotted, as in `check Aoc.Year2025.Day05`. As with `test`, `lint` and `audit`, it means that namespace and every namespace under it (`Aoc.Year2025.Day05.Proofs`, not `Aoc.Year2025.Day050`), and what they use. `check --only` still takes its theorems from the namespaces named exactly. On success `check` prints one line to standard error, `checked 43 namespaces of aoc` (a file: `checked path/file.sw`); errors print as before and the exit status is unchanged.
 
 `stitchwort test Day05` runs the tests of `Day05`, of every namespace under
 it (`Day05.Tests`, `Day05.Proofs`), and of every namespace they depend on,
