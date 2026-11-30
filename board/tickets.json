@@ -30276,7 +30276,7 @@
     {
       "id": 5203,
       "title": "lint --fix=method-section hangs on aoc 2020 Day 17's one hint (Cube.instOrd, `Ord.byKey (cube => cube.coordinates)`, Day17.sw:50): past 14 min at 4.25 GB until killed, though the hand-made edit checks in 27 s at 0.78 GB",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -30285,7 +30285,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "Reported by Overmind during the SW-5175 sweep (30 Nov). Reproduce: on main, `stitchwort lint --fix=method-section aoc/src/Aoc/Year2020/Day17/Day17.sw` (one hint, line 50). Hand edit to `Ord.byKey .coordinates` makes all Day17 namespaces check uncached in 27 s at 0.78 GB, so the cost is inside the fixer's trial check, not the new term. Possibly what stalled the whole-project aoc runs (unproven: the 60-min run stopped in Year2021.Day12.Proofs.tracksFresh). Related: SW-5200 (whole-project --fix slow, all-or-nothing), SW-5194 (silent leftovers).",
+      "body": "Reported by Overmind during the SW-5175 sweep (30 Nov). Reproduce: on main, `stitchwort lint --fix=method-section aoc/src/Aoc/Year2020/Day17/Day17.sw` (one hint, line 50). Hand edit to `Ord.byKey .coordinates` makes all Day17 namespaces check uncached in 27 s at 0.78 GB, so the cost is inside the fixer's trial check, not the new term. Possibly what stalled the whole-project aoc runs (unproven: the 60-min run stopped in Year2021.Day12.Proofs.tracksFresh). Related: SW-5200 (whole-project --fix slow, all-or-nothing), SW-5194 (silent leftovers).\n\nLane (Opus, 30 Nov): reproduced (300 s cap hit at 1.9 GB). Cause: under the Convertible promise the trial evaluated, unglued and with no step limit, the bodies of every declaration whose hash moved, including unchanged dependents of the instance (sample: trial → convertible_definition → term_diff::convertible → value::eval). Fix 6a6f1a218: same-term-outside-proofs is convertible without evaluating; differing bodies are evaluated glued within the check's limits. Day 17 now finishes in 88 s cold / 5 s warm at 1.0 GB, but refuses the fix because `Pocket` (a data type over `Set Cube`) moves with the instance and a data type is never convertible: a separate limitation. Test lint_fix::a_convertible_fix_never_runs_what_uses_its_declaration (hung >224 s before, 0.9 s after).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
