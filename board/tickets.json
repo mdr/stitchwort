@@ -1,5 +1,5 @@
 {
-  "next": 5229,
+  "next": 5230,
   "tickets": [
     {
       "id": 47,
@@ -30729,6 +30729,22 @@
       ],
       "epic": "syntax-language",
       "body": "Found by SW-5224 (Sonnet), 30 Nov 2026.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5229,
+      "title": "L-NAMED-ARGUMENTS fires on symmetric operations whose arguments have no roles (Nat.xor 29 7, likewise and/or, gcd, max/min?): skip callees marked commutative or with interchangeable parameters, and since tests take no attributes, there's no way to allow it per test",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From the SW-5225 sweep, 30 Nov 2026: --fix turned Nat.xor 29 7 into Nat.xor (m := 29) (n := 7); reverted by hand, leaving 5 hints in 2024 Day 17 Tests. Changing what the lint flags is Matt's (D-question when ready). Options: an attribute on the callee (@[symmetric]) or a rule for parameters of the same type named m/n or a/b.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
