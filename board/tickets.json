@@ -1,5 +1,5 @@
 {
-  "next": 5259,
+  "next": 5260,
   "tickets": [
     {
       "id": 47,
@@ -31265,6 +31265,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5247 (DeepSeek, 30 Nov 2026): aoc/src/Aoc/Year2021/Day04/Proofs/Proofs.sw:110 and :129 (playFrom, winningScoresPlay). The fixer now reports them as skipped. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5259,
+      "title": "D3819 pilot: a check left waiting in a let's value is resumed, without defaults, at the end of an application that uses the let's variable (scope-based invariant 3); replaces SW-5239's rewrite retry if its predictions hold",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "D3819 (Matt, 30 Nov 2026: 'happy to go with Fable's plan'): docs/reviews/SW-5239-invariant-3-analysis.md. Predictions to compare (probes in docs/reviews/SW-5239-probes, docs/reviews/SW-5215-probes): rewrite rule (q5, r5238 p1), arithmetic fact (p2, SW-5254), calc step (q2, SW-5257), type written with the let (SW-5215 c.sw, SW-5240), a rule's own literal (q8b, SW-5256) all check with no retry and no tactic-specific code; postponed-lambda-second-error.sw unaffected. Opus, 1.5-2.5 h, stop at 3; if it fails, keep the retry with the review's accept-with-changes (drop the failure gate, resume older checks before the rule's defaults, share with facts and calc). Hashes may move: read every one.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
