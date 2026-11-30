@@ -1579,6 +1579,17 @@ impl Elaborator {
     /// application of its arguments.
     fn named_arguments(&self, expr: &Expr) -> Option<Diagnostic> {
         use stitchwort_core::term::{Icit, Term};
+        // The hint needs two literals passed by position. Most calls have
+        // fewer candidates, and are turned away before anything is built.
+        let mut candidates = 0;
+        let mut head = expr;
+        while let Expr::App(f, a) = head {
+            candidates += matches!(&**a, Expr::Num(..) | Expr::Neg(..) | Expr::Var(_)) as usize;
+            head = f;
+        }
+        if candidates < 2 {
+            return None;
+        }
         let (Expr::Var(head), args) = call_parts(expr) else {
             return None;
         };
