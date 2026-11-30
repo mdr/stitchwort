@@ -28,6 +28,11 @@ test "`calc` steps one a line at 2, a blank line kept, and in an arm below the `
       "theorem a: x = z := calc x\n  _ = y := h1\n  _ = z := rewrite h2 then rfl\ntheorem b: x <= z := calc f x y\n\n    -- step\n    _ < z := aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\ntheorem c: P := match x with\n  | A => calc a\n    _ = b := h\n  | B => cases then rfl\n"
       "theorem a: x = z := calc x\n  _ = y := h1\n  _ = z := rewrite h2 then rfl\ntheorem b: x <= z := calc f x y\n\n  -- step\n  _ < z :=\n    aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\ntheorem c: P := match x with\n  | A =>\n    calc a\n      _ = b := h\n  | B => cases then rfl\n"
 
+test "a `calc` after a comment ending the header puts `:=` at 2 and its steps at 4, as the golden `calc-after-result-comment` has it" :=
+  formats
+      "theorem a (x: Nat): x = x -- note\n:= calc x\n    _ = x\ntheorem b (x: Nat): x = x -- note\n:=\n  calc x\n    _ = x\n"
+      "theorem a ∀ (x: Nat): x = x -- note\n  := calc x\n    _ = x\ntheorem b ∀ (x: Nat): x = x -- note\n  := calc x\n    _ = x\n"
+
 test "`cases` with names to split, as the Rust formatter's golden `cases-named` has it" :=
   formats
       "theorem t ∀ (a b: Bool): (a || b) = (b || a) :=   cases   a ,b   then   byComputing\n\ntheorem u ∀ (a: Bool): (a || a) = a := cases   a\n\ntheorem v ∀ (a b: Bool): (a || b) = (b || a) :=\n  cases a,  b then\n    byComputing\n"

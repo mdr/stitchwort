@@ -901,6 +901,39 @@ def defDoc (header: Header) (colonEq: Comments) (value: Expr): Doc :=
 def defFrom (headerDoc: Doc) (breaks: Bool) (assignDoc below choice: Doc): Doc :=
   Doc.concat [IdGroup 0 headerDoc breaks, Doc.text " ", assignDoc, IfBroken 0 below choice]
 
+--| A declaration with a value, as `defDoc` prints it, except a `calc`
+--| after a comment that ends the header's last line, with none inside the
+--| header (SW-5334). The comment puts the `:=` on a line of its own at 2;
+--| displaced together with it, the steps go 2 in from that line, where at
+--| 2 from the declaration they would line up with the `:=` and end the
+--| body. Slice 1 has no `calc`, so its proofs keep to `defDoc`.
+def assignedDoc (header: Header) (colonEq: Comments) (value: Expr): Doc :=
+  let doc := defDoc header colonEq value
+  match value with
+    | Calc _ _ _ => if header.result.trails && !header.holdsComment then displacedBody doc else doc
+    | _ => doc
+
+--| Whether a comment ends a line inside the header before a body laid out
+--| from the header's last line, which then breaks: `defDoc`'s `inside`
+--| for a `match`, `if`, block or `calc` (`comment_inside`).
+def Header.holdsComment (header: Header): Bool :=
+  let headWords := [fixedWord header.kind.keywordText header.keyword, header.name] ++ optionWords header.forallKeyword
+  let lastItem := match header.params.reverse with
+    | [group, .._] => groupWords group
+    | [] => headWords
+  (headWords.reverse.drop 1 |> .any Word.trails)
+    || header.params.any groupHoldsComment
+    || (fixedWord ":" header.colon).trails
+    || (header.result.words.reverse.drop 1 |> .any Word.trails)
+    || (lastCode lastItem).trails
+
+--| `defFrom`'s document with the `:=` and the body displaced together;
+--| any other document as it is.
+def displacedBody: Doc → Doc
+  | Concat [header, space, assign, IfBroken id below choice] =>
+    Doc.concat [header, space, Displaced (Doc.concat [assign, IfBroken id below choice])]
+  | doc => doc
+
 --| A body whose layout is measured from the header's last line: a comment
 --| after the last parameter makes the header break, since the `:` can't
 --| join the comment's line.

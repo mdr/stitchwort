@@ -151,7 +151,7 @@ def Tok.within5a: Tok → Bool
 
 --| A declaration's document (slices 1 to 5a), or `None` for another.
 def Decl.doc5a: Decl → Option Doc
-  | Definition [] header (Assigned colonEq value) => Some (defDoc header colonEq value)
+  | Definition [] header (Assigned colonEq value) => Some (assignedDoc header colonEq value)
   | Definition [] header (Arms arms) => Some (defArmsDoc header arms)
   | Namespace keyword name => Some (namespaceDoc keyword name)
   | Import keyword path open imported close => Some (importDoc keyword path open imported close)

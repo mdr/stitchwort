@@ -32795,7 +32795,7 @@
     {
       "id": 5341,
       "title": "Self-hosted formatter (tools/fmt) prints unparseable output for a header comment before := calc (steps not indented past calc)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5341",
       "labels": [
@@ -32803,7 +32803,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5334 (30 Nov 2026). tools/fmt prints, for a theorem or def whose header ends in a line comment before := calc:\n\ntheorem bad ∀ (a: Nat): a = a -- note\n  := calc a\n  _ = a\n\nwhich doesn't parse (calc steps must be indented past calc). Target layout (the Rust formatter's after SW-5334, orchestrator's call): ':= calc a' at column 2, steps at column 4. Fix tools/fmt to print that, with its proofs extended (a bug fix, not a scope change: it must not start refusing this input). Opus (proved tool).\n",
+      "body": "From SW-5334 (30 Nov 2026). tools/fmt prints, for a theorem or def whose header ends in a line comment before := calc:\n\ntheorem bad ∀ (a: Nat): a = a -- note\n  := calc a\n  _ = a\n\nwhich doesn't parse (calc steps must be indented past calc). Target layout (the Rust formatter's after SW-5334, orchestrator's call): ':= calc a' at column 2, steps at column 4. Fix tools/fmt to print that, with its proofs extended (a bug fix, not a scope change: it must not start refusing this input). Opus (proved tool).\n\nProgress (Opus, 30 Nov): reproduced (twin 0 of 1 on the golden, steps at 2). Fixed in tools/fmt/src/Fmt/Rules.sw: assignedDoc (with Header.holdsComment and displacedBody) wraps the := and body in Displaced for a calc after a comment ending the header's last line with none inside, as SW-5334's Rust fix; Decl.doc5a (slices 2 to 6a) prints through it, slice 1's doc1 keeps defDoc, so no proof or statement changed and nothing new is refused. Twin: golden 1 of 1 identical; goldens 70 of 164 (68 before; the rest are outside slice 6a). New test in Fmt/Tests/Slice6a.sw (fails without the fix). check Fmt clean. Other bodies after a header comment (match, if, block, calc in an arm or block, comments inside the header) print as Rust does: no other mismatch found.\n\nAudit: stitchwort audit Fmt (tools/fmt): audited 2489 theorems and 3295 generated lemmas: 0 failed, 27 with warnings, 5757 passed (no theorem changed in this lane).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
