@@ -538,6 +538,29 @@ fn a_function_declaration_is_coloured_as_a_function_not_a_variable() {
 }
 
 #[test]
+fn a_qualified_name_is_a_namespace_and_the_name_it_qualifies() {
+    big_stack(|| {
+        // SW-5296: `List.length` was one `function` token, so the namespace
+        // took the function's colour.
+        let seen = decoded_tokens(USES_LIBRARY);
+        let has = |name: &str, ty: &str, modifier: Option<&str>| {
+            seen.iter().any(|(_, n, t, m)| {
+                n == name && t == ty && modifier.is_none_or(|w| m.iter().any(|x| x == w))
+            })
+        };
+        assert!(has("List", "namespace", None), "{seen:?}");
+        assert!(
+            has("length", "function", Some("defaultLibrary")),
+            "{seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|(_, n, _, _)| n == "List.length"),
+            "{seen:?}"
+        );
+    });
+}
+
+#[test]
 fn a_client_that_asks_is_told_when_tokens_and_hints_are_out_of_date() {
     big_stack(|| {
         let capabilities = json!({"workspace": {

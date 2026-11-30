@@ -25,6 +25,21 @@ impl<'a> Lines<'a> {
         Lines { text, starts }
     }
 
+    /// The byte offset of a position, or `None` past the end of its line.
+    fn offset(&self, line: u32, column: u32) -> Option<usize> {
+        let start = *self.starts.get(line as usize)?;
+        let rest = &self.text[start..];
+        let rest = &rest[..rest.find('\n').unwrap_or(rest.len())];
+        let mut units = 0;
+        for (i, c) in rest.char_indices() {
+            if units == column {
+                return Some(start + i);
+            }
+            units += c.len_utf16() as u32;
+        }
+        (units == column).then_some(start + rest.len())
+    }
+
     fn position(&self, offset: usize) -> (u32, u32) {
         let line = self.starts.partition_point(|&s| s <= offset) - 1;
         let column = self.text[self.starts[line]..offset]
@@ -113,6 +128,7 @@ pub const TOKEN_TYPES: &[&str] = &[
     "theorem",
     "ability",
     "keyword",
+    "namespace",
 ];
 
 /// The token modifiers, as bits in this order.
@@ -153,6 +169,20 @@ fn token_type(kind: &str, signature: bool) -> Option<u32> {
         .map(|i| i as u32)
 }
 
+/// The length in bytes of the namespace in a qualified name like
+/// `Map.counts` or `Std.List.length` (the text before the last `.`), if the
+/// name has one: every segment before the last must start with a capital.
+fn qualifier_len(name: &str) -> Option<usize> {
+    let last = name.rfind('.')?;
+    let qualifier = &name[..last];
+    let ok = !qualifier.is_empty()
+        && qualifier
+            .split('.')
+            .all(|s| s.chars().next().is_some_and(char::is_uppercase))
+        && !name[last + 1..].is_empty();
+    ok.then_some(last)
+}
+
 /// Every name in the file that resolved to something, and every
 /// declaration, in text order, and the keywords of list comprehensions
 /// (`for`, a generator's `some` and `in`), which only the parser can tell
@@ -160,16 +190,41 @@ fn token_type(kind: &str, signature: bool) -> Option<u32> {
 /// coloured by what it refers to; a declaration's own name carries the
 /// `declaration` modifier, a library name `defaultLibrary`.
 pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark> {
+    let lines = Lines::new(text);
+    let namespace = TOKEN_TYPES.iter().position(|t| *t == "namespace");
     let mut marks = Vec::new();
     let mut push = |range: Range, ty: Option<u32>, modifiers: u32| {
         if let Some(token_type) = ty
             && range[0] == range[2]
             && range[3] > range[1]
         {
+            // `Map.counts` is two tokens: the namespace, then the name it
+            // qualifies, which alone carries what the name resolved to. A
+            // leading `.` (a method call, `.groupBy`) stays with its name.
+            let mut start = range[1];
+            if let (Some(from), Some(to), Some(namespace)) = (
+                lines.offset(range[0], range[1]),
+                lines.offset(range[2], range[3]),
+                namespace,
+            ) && let Some(qualifier) = qualifier_len(&text[from..to])
+            {
+                let units: u32 = text[from..from + qualifier]
+                    .chars()
+                    .map(|c| c.len_utf16() as u32)
+                    .sum();
+                marks.push(Mark {
+                    line: range[0],
+                    start,
+                    length: units,
+                    token_type: namespace as u32,
+                    modifiers: modifiers & DEFAULT_LIBRARY,
+                });
+                start += units + 1;
+            }
             marks.push(Mark {
                 line: range[0],
-                start: range[1],
-                length: range[3] - range[1],
+                start,
+                length: range[3] - start,
                 token_type,
                 modifiers,
             });
@@ -194,7 +249,6 @@ pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark
             DECLARATION,
         );
     }
-    let lines = Lines::new(text);
     for span in crate::comprehension_hover::keyword_spans(text) {
         let (line, start) = lines.position(span.start);
         let (_, end) = lines.position(span.end);
