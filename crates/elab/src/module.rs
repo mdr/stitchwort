@@ -2809,6 +2809,7 @@ impl Elaborator {
                     let mut lints = self.lints(&[expr]);
                     if self.lints_on() {
                         lints.extend(self.shadowing_expr(expr));
+                        lints.extend(self.unused_patterns_expr(expr));
                     }
                     diagnostics.extend(lints.into_iter().map(|d| (item.position, d)));
                 }

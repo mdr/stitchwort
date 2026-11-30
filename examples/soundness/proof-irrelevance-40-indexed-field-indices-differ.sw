@@ -11,6 +11,6 @@ import Std (Eq, Nat)
 type Q2: Nat → Prop = | MkQ2 (w: 0 = 0): Q2 0
 
 def f (x: Nat): Q2 x → Nat
-  | MkQ2 w => 5
+  | MkQ2 _w => 5
 
 theorem apart ∀ (s: Q2 1): f 1 s = 5 := byComputing

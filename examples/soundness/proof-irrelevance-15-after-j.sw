@@ -6,7 +6,7 @@ import Std (Nat, Void)
 def fnEq (n: Nat) (h: Void → Void): (Nat → Nat) = (Nat → Nat) :=
   match n with
     | Zero => byComputing
-    | Succ m => byComputing
+    | Succ _m => byComputing
 
 def applyAt (f: Nat → Nat) (x: Nat): Nat := f x
 

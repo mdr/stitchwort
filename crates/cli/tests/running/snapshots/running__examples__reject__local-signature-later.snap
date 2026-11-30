@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
@@ -9,7 +9,7 @@ expression: output
     │                                                                            ─┬─  
     │                                                                             ╰─── expected `List Nat`, but this has type `Nat`
     │ 
-    │ Note: `reach.left` is a local definition with the signature `(rest: List Nat) -> (k: Nat) -> Nat -> Bool`; its leading parameters are the variables it uses, in the order they are written (the header's parameters, then the arm's pattern variables from left to right)
+    │ Note: `reach.left` is a local definition with the signature `(rest: List Nat) -> (_k: Nat) -> Nat -> Bool`; its leading parameters are the variables it uses, in the order they are written (the header's parameters, then the arm's pattern variables from left to right)
 ────╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/local-signature-later.sw:25:85 ]
@@ -18,5 +18,5 @@ expression: output
     │                                                                                     ─┬─  
     │                                                                                      ╰─── expected `List Nat`, but this has type `Nat`
     │ 
-    │ Note: `reach.left` is a local definition with the signature `(rest: List Nat) -> (k: Nat) -> Nat -> Bool`; its leading parameters are the variables it uses, in the order they are written (the header's parameters, then the arm's pattern variables from left to right)
+    │ Note: `reach.left` is a local definition with the signature `(rest: List Nat) -> (_k: Nat) -> Nat -> Bool`; its leading parameters are the variables it uses, in the order they are written (the header's parameters, then the arm's pattern variables from left to right)
 ────╯

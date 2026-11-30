@@ -5,8 +5,8 @@
 import Std (Nat)
 
 def reach: List Nat → Nat → Nat → Nat → Bool
-  | ls,             c, Zero,   d => c == d
-  | Nil,            c, Succ k, d => False
+  | _ls,             c, Zero,   d => c == d
+  | Nil,            _c, Succ _k, _d => False
   | Cons line rest, c, Succ k, d =>
     def left: Nat → Bool
       | Zero   => False

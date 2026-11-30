@@ -13,8 +13,8 @@ def chain (fuel: Nat) (lists: List (List Nat)): Nat := match fuel with
 
 def chainThrough (fuel: Nat): (xs: List Nat) → Nat
   | [] => 0
-  | [only] => chain fuel [] + 1
-  | [first, ..rest] => 0
+  | [_only] => chain fuel [] + 1
+  | [_first, .._rest] => 0
 
 def chainOf (more: Nat) (lists: List (List Nat)): Nat := chain (Succ more) lists
 

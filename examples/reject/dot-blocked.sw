@@ -4,6 +4,6 @@
 
 def Family: Nat → Type
   | Zero => Nat
-  | Succ n => Text
+  | Succ _n => Text
 
 def size (n: Nat) (x: Family n): Nat := x.size

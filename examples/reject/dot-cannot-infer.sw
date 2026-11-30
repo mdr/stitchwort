@@ -9,7 +9,7 @@ type Bag (a: Type): Type =
   | Put (x: a) (rest: Bag a)
 
 def Bag.map: Bag a → (f: a → b) → Bag b
-  | Empty, f => Empty
+  | Empty, _f => Empty
   | Put x xs, f => Put (f x) (Bag.map xs f)
 
 def names: Bag Text := Bag.map Empty (p => p.name)

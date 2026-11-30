@@ -10,6 +10,6 @@ def carry2 (x y: Nat) (h: Same Nat x y) (n: Nat): Nat := match x with
   | Zero =>
     (match h with
       | MkSame => n)
-  | Succ k => n
+  | Succ _k => n
 
 theorem mustRefuse ∀ (y: Nat) (h: Same Nat 0 y): carry2 0 y h 4 = 4 := byComputing

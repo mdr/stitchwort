@@ -1,0 +1,104 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:12:70 ]
+    │
+ 12 │ def firsts (pairs: List (Pair Nat Nat)): List Nat := pairs.map (((a, b)) => a)
+    │                                                                      ┬  
+    │                                                                      ╰── `b` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:15:10 ]
+    │
+ 15 │   | Some x => 0
+    │          ┬  
+    │          ╰── `x` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:19:11 ]
+    │
+ 19 │   let (a, b) := p
+    │           ┬  
+    │           ╰── `b` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:22:46 ]
+    │
+ 22 │ def age (p: Person): Nat := match p with | { name, age } => age
+    │                                              ──┬─  
+    │                                                ╰─── `name` is never used (a record field written by its name alone)
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:24:55 ]
+    │
+ 24 │ def named (p: Person): Nat := match p with | { name = n, age } => age
+    │                                                       ┬  
+    │                                                       ╰── `n` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:26:81 ]
+    │
+ 26 │ def clause (xs: List (Option Nat)): List Nat := xs.filterMap (match some | Some n => 1)
+    │                                                                                 ┬  
+    │                                                                                 ╰── `n` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:28:67 ]
+    │
+ 28 │ def comprehension (pairs: List (Pair Nat Nat)): List Nat := [for (a, b) in pairs => b]
+    │                                                                   ┬  
+    │                                                                   ╰── `a` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:31:10 ]
+    │
+ 31 │   | Some n, (a, b) => 1
+    │          ┬  
+    │          ╰── `n` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:31:14 ]
+    │
+ 31 │   | Some n, (a, b) => 1
+    │              ┬  
+    │              ╰── `a` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`
+[L-UNUSED-PATTERN] Hint: a pattern variable nothing uses
+    ╭─[ accept/lint-unused-pattern.sw:31:17 ]
+    │
+ 31 │   | Some n, (a, b) => 1
+    │                 ┬  
+    │                 ╰── `b` is never used
+    │ 
+    │ Note: write `_` where the name is, or a name starting with `_` to keep it for the reader (docs/syntax.md, "Lints"); the quick fix writes `_`
+────╯
+try: write `_`

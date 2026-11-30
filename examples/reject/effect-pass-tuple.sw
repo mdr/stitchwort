@@ -8,10 +8,10 @@ import Std (Effect, List)
 import Std.Effect.Comp (Done, Call)
 
 def IsDone [a: Type]: Effect.Comp Effect.NoOp Effect.NoRes a → Prop
-  | Done value => Unit
-  | Call () rest
+  | Done _value => Unit
+  | Call () _rest
 
 def pairDone: (Nat, Effect.Comp Effect.NoOp Effect.NoRes Nat) → Prop
-  | (label, inner) => IsDone inner
+  | (_label, inner) => IsDone inner
 
 theorem anyIsDone ∀ (computation: Effect.Comp Effect.NoOp Effect.NoRes Nat): pairDone (1, computation) := Trivial

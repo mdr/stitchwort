@@ -8,7 +8,7 @@
 type W: Type = | MkW (xs: List Nat)
 
 def tails: List Nat → (List Nat → Nat) → Nat
-  | [], k => 0
+  | [], _k => 0
   | [_, ..rest], k => k rest + tails rest k
 
 def f: W → Nat

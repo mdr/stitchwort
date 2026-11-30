@@ -9,7 +9,7 @@ type Command =
   | Up (units: Nat)
 
 def Command.down: Command → Int
-  | Forward units => 0
+  | Forward _units => 0
   | Up units => units.toInt
 
 theorem upAfter (depth: Int) (command: Command): depth + command.down = depth - (match command with | Forward u => 0 | Up u => u.toInt) := cases

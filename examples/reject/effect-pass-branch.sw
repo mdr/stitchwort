@@ -8,8 +8,8 @@ import Std (Effect, Bool)
 import Std.Effect.Comp (Done, Call)
 
 def IsDone [a: Type]: Effect.Comp Effect.NoOp Effect.NoRes a → Prop
-  | Done value => Unit
-  | Call () rest
+  | Done _value => Unit
+  | Call () _rest
 
 def pick (choice: Bool) (first second: Effect.Comp Effect.NoOp Effect.NoRes Nat): Effect.Comp Effect.NoOp Effect.NoRes Nat :=
   if choice then first else second

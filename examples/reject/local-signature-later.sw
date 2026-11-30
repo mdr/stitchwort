@@ -12,9 +12,9 @@ type P = { x: Nat }
 def apply (f: a → b) (v: a): b := f v
 
 def reach: List Nat → Nat → Nat → Bool
-  | ls, c, Zero => False
-  | Nil, c, Succ k => False
-  | Cons line rest, c, Succ k =>
+  | _ls, _c, Zero => False
+  | Nil, _c, Succ _k => False
+  | Cons _line rest, c, Succ k =>
     def left: Nat → Bool
       | Zero => False
       | Succ b => reach rest b k

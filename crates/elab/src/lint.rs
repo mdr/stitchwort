@@ -168,6 +168,7 @@ pub const SHADOW: &str = "L-SHADOW";
 pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
 pub const MEMBERSHIP: &str = "L-MEMBERSHIP";
 pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
+pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -461,6 +462,16 @@ pub const LINTS: &[Lint] = &[
         looks: "statements, definitions' and theorems' bodies, and tests",
         fix: Some("Write ∈"),
         doc: "a `Bool` test `xs.contains x` on a list is `x ∈ xs` (and `x ∉ xs` for `!xs.contains x`)",
+    },
+    Lint {
+        name: "unused-pattern",
+        code: UNUSED_PATTERN,
+        level: Level::Hint,
+        class: FixClass::Convertible,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write `_`"),
+        doc: "a name a pattern binds (a match arm's, a lambda's, a `let`'s, a record's, or inside \
+              a parameter's tuple) that nothing uses is written `_`",
     },
 ];
 
@@ -1708,7 +1719,18 @@ pub fn fix_data(d: &Diagnostic) -> Option<String> {
 }
 
 /// [`fix_data`] from the diagnostic's code and its labels' messages.
-pub fn fix_data_of<'a>(code: &str, labels: impl Iterator<Item = &'a str>) -> Option<String> {
+pub fn fix_data_of<'a>(code: &str, mut labels: impl Iterator<Item = &'a str>) -> Option<String> {
+    if code == UNUSED_PATTERN {
+        // The text written in the name's place: `_`, or `name = _` for a
+        // record field written by its name alone.
+        let first = labels.next()?;
+        let name = first.strip_prefix('`')?.split_once('`')?.0;
+        return Some(if first.ends_with(crate::lint_unused_pattern::PUNNED) {
+            format!("{name} = _")
+        } else {
+            "_".to_string()
+        });
+    }
     (code == NAMED_ARGUMENTS).then(|| {
         let items: Vec<String> = labels
             .skip(1)
