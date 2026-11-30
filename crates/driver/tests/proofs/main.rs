@@ -4,6 +4,9 @@
 // entry guards the elaborator's read-backs).
 #![allow(clippy::disallowed_methods)]
 
+#[path = "../support/diagnostics.rs"]
+mod diagnostics;
+
 mod call_fields;
 mod common;
 mod conv_shortcut;

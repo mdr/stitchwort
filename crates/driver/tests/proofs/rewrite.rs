@@ -2,6 +2,7 @@
 //! can't say, because it needs a setting of the elaborator or a look at the
 //! terms produced.
 
+use crate::diagnostics::{error_codes, first_error};
 use stitchwort_driver::driver::Session;
 
 /// The codes of the errors loading `text` gives, with the search budget set
@@ -11,7 +12,7 @@ fn codes(budget: Option<u64>, text: &str) -> Vec<&'static str> {
     session.elab.options.rewrite_budget = budget;
     match session.load("test.sw", text) {
         Ok(_) => Vec::new(),
-        Err(errors) => errors.iter().map(|e| e.code).collect(),
+        Err(errors) => error_codes(&errors),
     }
 }
 
@@ -34,7 +35,7 @@ fn the_budget_message_shows_both_terms_shortened() {
     let Err(errors) = session.load("test.sw", LONG_LEFT_SIDE) else {
         panic!("expected an error");
     };
-    let e = &errors[0];
+    let e = first_error(&errors).expect("an error");
     assert_eq!(e.code, "E-REWRITE-BUDGET");
     // The terms are in notes, not the message, and cut short with a pointer
     // to seeing them whole (SW-207).
@@ -143,7 +144,7 @@ fn codes_and_warnings(budget: Option<u64>, text: &str) -> (Vec<&'static str>, Ve
     session.elab.options.rewrite_budget = budget;
     let errors = match session.load("test.sw", text) {
         Ok(_) => Vec::new(),
-        Err(errors) => errors.iter().map(|e| e.code).collect(),
+        Err(errors) => error_codes(&errors),
     };
     let warnings = session.warnings.iter().map(|w| w.code).collect();
     (errors, warnings)

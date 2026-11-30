@@ -285,9 +285,12 @@ fn aoc() -> PathBuf {
     .clone()
 }
 
-fn codes(diagnostics: &[Value]) -> Vec<String> {
-    diagnostics
-        .iter()
+use crate::diagnostics::error_codes_json as codes;
+
+/// The codes of the errors and open goals (severity 3), without lint hints.
+fn codes_with_goals(diagnostics: &[Value]) -> Vec<String> {
+    (diagnostics.iter())
+        .filter(|d| matches!(d["severity"].as_i64(), Some(1 | 3)))
         .map(|d| d["code"].as_str().unwrap().to_string())
         .collect()
 }
@@ -2330,7 +2333,7 @@ fn goals_stay_while_their_declaration_does_not_parse() {
     let broken = with_goal.replace(":= ?", ":= (?");
     client.change(&uri, 2, &broken);
     let found = client.diagnostics(&uri, 2);
-    assert_eq!(codes(&found), ["E-PARSE", "GOAL"], "{found:?}");
+    assert_eq!(codes_with_goals(&found), ["E-PARSE", "GOAL"], "{found:?}");
     assert_eq!(goals(&found)[0], &before[0]);
 
     // Still broken, differently: still kept.
@@ -2357,7 +2360,7 @@ fn goals_stay_while_their_declaration_does_not_parse() {
         &with_goal.replace("def other: Nat := 1", "def other: Nat := (1"),
     );
     let found = client.diagnostics(&uri, 7);
-    assert_eq!(codes(&found), ["GOAL", "E-PARSE"], "{found:?}");
+    assert_eq!(codes_with_goals(&found), ["GOAL", "E-PARSE"], "{found:?}");
     client.change(
         &uri,
         8,

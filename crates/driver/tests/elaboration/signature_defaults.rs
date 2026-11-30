@@ -24,7 +24,7 @@ fn load(text: &str) -> Result<Session, String> {
     let mut session = Session::eager_for_stack(STACK);
     match session.load("defaults.sw", text) {
         Ok(_) => Ok(session),
-        Err(errors) => Err(errors
+        Err(errors) => Err(crate::diagnostics::errors(&errors)
             .iter()
             .map(|e| format!("{}: {} {:?}", e.code, e.message, e.notes))
             .collect::<Vec<_>>()

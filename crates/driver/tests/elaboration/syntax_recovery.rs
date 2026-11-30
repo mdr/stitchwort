@@ -3,6 +3,7 @@
 //! of its other lines, reports nothing about the gaps the error left, and is
 //! never admitted with a body.
 
+use crate::diagnostics::error_codes;
 use stitchwort_driver::driver::Session;
 use stitchwort_syntax::ast::Decl;
 use stitchwort_syntax::{DEFAULT_STACK, SourceMap, lex, parse_module_recovering};
@@ -12,7 +13,7 @@ fn codes(source: &str) -> Vec<&'static str> {
     let mut session = Session::new();
     match session.load("test.sw", source) {
         Ok(_) => Vec::new(),
-        Err(errors) => errors.iter().map(|d| d.code).collect(),
+        Err(errors) => error_codes(&errors),
     }
 }
 

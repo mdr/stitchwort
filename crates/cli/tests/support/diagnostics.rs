@@ -1,0 +1,28 @@
+//! Helpers shared by the CLI's integration tests. The server and tools test
+//! binaries include this with `#[path = "../support/diagnostics.rs"] mod
+//! diagnostics;`.
+
+#![allow(dead_code)] // each test binary uses some of these
+
+use serde_json::Value;
+use stitchwort_syntax::{Diagnostic, Severity};
+
+/// The codes of the errors among `diagnostics`, in order. Hints and warnings
+/// are left out: a lint hint is a diagnostic too, and a test about something
+/// else shouldn't have to name it. A test that asserts on a hint reads the
+/// hint itself.
+pub fn error_codes(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
+    (diagnostics.iter())
+        .filter(|d| d.severity == Severity::Error)
+        .map(|d| d.code)
+        .collect()
+}
+
+/// The codes of the errors among LSP JSON `diagnostics` (severity 1), in
+/// order. The language server's hints are severity 4 and warnings severity 2.
+pub fn error_codes_json(diagnostics: &[Value]) -> Vec<String> {
+    (diagnostics.iter())
+        .filter(|d| d["severity"] == 1)
+        .map(|d| d["code"].as_str().unwrap().to_string())
+        .collect()
+}

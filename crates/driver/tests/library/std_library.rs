@@ -3,6 +3,7 @@
 //! loader, and the invariant that lazy loading changes nothing a program can
 //! see (§4.0).
 
+use crate::diagnostics::{error_codes as codes, first_error};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -19,10 +20,6 @@ use stitchwort_syntax::Diagnostic;
 
 /// Examples run with this much stack, as from the command line.
 const STACK: usize = 16 * 1024 * 1024;
-
-fn codes(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
-    diagnostics.iter().map(|d| d.code).collect()
-}
 
 fn messages(diagnostics: &[Diagnostic]) -> String {
     diagnostics
@@ -406,14 +403,20 @@ fn diagnostics_and_suggestions_never_load_anything() {
         .load("t.sw", "def x : Nat := libTwice 1\n")
         .unwrap_err();
     assert_eq!(codes(&errors), ["E-UNKNOWN-NAME"]);
-    let text = errors[0].notes.join(" ");
+    let text = first_error(&errors).expect("an error").notes.join(" ");
     assert!(text.contains("Nat.libTwice"), "{text}");
     // A misspelt import item: a near miss.
     let errors = session
         .load("u.sw", "import Nat (libTwic)\ndef y : Nat := 1\n")
         .unwrap_err();
     assert_eq!(codes(&errors), ["E-IMPORT-UNKNOWN"]);
-    assert!(errors[0].notes.join(" ").contains("libTwice"));
+    assert!(
+        first_error(&errors)
+            .expect("an error")
+            .notes
+            .join(" ")
+            .contains("libTwice")
+    );
     // A misspelt qualified name.
     let errors = session
         .load("v.sw", "def z : Nat := Nat.libTwic 1\n")
@@ -817,8 +820,9 @@ fn a_library_file_that_doesnt_check_is_reported_as_a_broken_library() {
     let errors = session
         .load("t.sw", "import Std (Nat)\ndef x : Nat := Nat.bad 1\n")
         .unwrap_err();
-    assert_eq!(errors[0].code, "E-STD-BROKEN");
-    assert!(errors[0].message.contains("std/A.sw"));
+    let error = first_error(&errors).expect("an error");
+    assert_eq!(error.code, "E-STD-BROKEN");
+    assert!(error.message.contains("std/A.sw"));
     assert!(errors.len() > 1);
 }
 
@@ -868,11 +872,11 @@ fn no_library_file_declares_a_decision_procedure() {
                 "Std.List.decDistinct",
                 "Std.List.decLeHead",
                 "Std.List.decSorted",
+                "Std.NonEmptyList.decEq",
                 "Std.Float.decEqFrom",
                 "Std.Float.decEq",
                 "Std.Float.decLessEq",
                 "Std.Float.decLessThan",
-                "Std.NonEmptyList.decEq",
                 "Std.Map.decEq",
                 "Std.Set.decEq"
             ],

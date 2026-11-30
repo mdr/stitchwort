@@ -22,6 +22,7 @@
 //! elaborator, termination, hashing, printing, memory retention and the
 //! binding to the prelude.
 
+use crate::diagnostics::error_codes;
 use std::rc::Rc;
 use stitchwort_core::ProofMark;
 
@@ -92,7 +93,7 @@ fn load(session: &mut Session, source: &str) {
 fn codes(session: &mut Session, source: &str) -> Vec<&'static str> {
     match session.load("test.sw", source) {
         Ok(_) => Vec::new(),
-        Err(ds) => ds.iter().map(|d| d.code).collect(),
+        Err(ds) => error_codes(&ds),
     }
 }
 
