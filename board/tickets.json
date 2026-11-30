@@ -32247,9 +32247,9 @@
     {
       "id": 5310,
       "title": "stitchwort goal NAMESPACE and check --only still match a namespace exactly; take subtrees as check now does (SW-5304)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5310",
       "labels": [
         "kind:improvement",
         "impact:low"
