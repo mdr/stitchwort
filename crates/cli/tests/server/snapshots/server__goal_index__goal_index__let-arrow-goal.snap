@@ -1,0 +1,70 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "m",
+          "type": "List (Nat, Nat)"
+        },
+        {
+          "name": "a",
+          "type": "Nat"
+        },
+        {
+          "name": "b",
+          "type": "Nat"
+        },
+        {
+          "name": "v",
+          "type": "Nat"
+        },
+        {
+          "name": "h",
+          "type": "both m a b = Some v"
+        },
+        {
+          "name": "u",
+          "type": "Nat"
+        },
+        {
+          "name": "found",
+          "type": "m.lookup a = Some u"
+        },
+        {
+          "name": "rest",
+          "type": "(m.lookup b).map (y => u + y) = Some v"
+        }
+      ],
+      "lemma": "theorem bothFindsFirstGoal1 (m: List (Nat, Nat)) (a: Nat) (b: Nat) (v: Nat) (h: both m a b = Some v) (u: Nat) (found: m.lookup a = Some u) (rest: (m.lookup b).map (y => u + y) = Some v): m.lookup a ≠ None := ?",
+      "target": "m.lookup a ≠ None"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "m: List (Nat, Nat)\na: Nat\nb: Nat\nv: Nat\nh: both m a b = Some v\nu: Nat\nfound: m.lookup a = Some u\nrest: (m.lookup b).map (y => u + y) = Some v\n⊢ m.lookup a ≠ None",
+        "range": [
+          11,
+          94,
+          11,
+          95
+        ]
+      }
+    ],
+    "message": "in `bothFindsFirst`",
+    "notes": [],
+    "range": [
+      11,
+      94,
+      11,
+      95
+    ],
+    "severity": "goal"
+  }
+]

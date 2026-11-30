@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-179 lemmas, 52 goals without one
+180 lemmas, 52 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -151,6 +151,7 @@ interface-members goal 2: theorem equalSoundGoal1 (a: Type) (eq: DecEq a) (x: a)
 lambda-propagated-alias goal 1: def withGoalGoal1 (n: Nat) (counts: Counts): Nat := ?
 large-hypothesis-goal goal 1: no lemma
 lemma-used-later goal 1: theorem addZeroGoal1 (n: Nat): n + 0 = n := ?
+let-arrow-goal goal 1: theorem bothFindsFirstGoal1 (m: List (Nat, Nat)) (a: Nat) (b: Nat) (v: Nat) (h: both m a b = Some v) (u: Nat) (found: m.lookup a = Some u) (rest: (m.lookup b).map (y => u + y) = Some v): m.lookup a ≠ None := ?
 let-match-partial-unfold goal 1: no lemma
 let-name-in-hypotheses goal 1: no lemma
 let-proofs goal 1: no lemma

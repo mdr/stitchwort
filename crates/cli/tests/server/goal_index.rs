@@ -50,7 +50,7 @@ fn scratch(test: &str) -> PathBuf {
 
 /// The index `check --index -` writes for the file `name` in `dir`.
 fn index_of(dir: &Path, name: &str) -> Value {
-    let output = stitchwort(dir, &["check", "--index", "-", name]);
+    let output = stitchwort(dir, &["check", "--strict", "--index", "-", name]);
     let json = std::str::from_utf8(&output.stdout).unwrap();
     serde_json::from_str(json).unwrap_or_else(|e| panic!("{name}: {e}\n{json}"))
 }
