@@ -30010,7 +30010,7 @@
     {
       "id": 5187,
       "title": "lint --fix=range breaks the parse where the rewritten operand needs brackets: List.range 0 ((width + 1) / 5) and a multi-line List.range 0 grid.rows.length |> .sumBy (…) give E-PARSE 'expected the end of the declaration, but found )' (2021 Day13 Tests readLetters:117, 2024 Day04 Spec countPositions:62); three more refusals in 2024 Day04 Proofs (E-UNKNOWN-NAME Direction, part1Spec, part2Spec) may share the cause. Reproduce on one declaration first",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5187",
       "labels": [
@@ -30018,10 +30018,14 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Overmind's SW-5173 sweep, 29 Nov 2026: 5 declarations refused, holding the 34 L-RANGE hints left in aoc.\n\nPossibly the same bug in --fix=membership: 2024 Day06 Proofs/Part2.sw:245 trapSetsSame refused with E-PARSE 'expected the end of the declaration, but found :=' (Overmind SW-5174, 30 Nov 2026).",
+      "body": "Overmind's SW-5173 sweep, 29 Nov 2026: 5 declarations refused, holding the 34 L-RANGE hints left in aoc.\n\nPossibly the same bug in --fix=membership: 2024 Day06 Proofs/Part2.sw:245 trapSetsSame refused with E-PARSE 'expected the end of the declaration, but found :=' (Overmind SW-5174, 30 Nov 2026).\n\nFixed (DeepSeek): fixes take operands with the brackets their span starts inside (bracket_range); all named refusals now apply (Day 4 Proofs' three came from the broken Spec fix). Model result: DeepSeek, needed fixes (wrongly 'un-inverted' loose_in_range, bracketing arithmetic), 55 min (est. 40).\n",
       "created": "2026-11-29",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "15b3fa66a",
+        "35fb68e36",
+        "6b25ee1f0"
+      ]
     },
     {
       "id": 5188,
@@ -30419,7 +30423,10 @@
       "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Part1.sw part1Correct got by with a bare `rewrite found`. Check the converse/None form too (m.get key = None → m.getOr key d = d) and Set/other maps with getOr.\n\nDone in lane SW-5211 (Sonnet, 30 Nov): see the merge commit; statements checked by the orchestrator. Model result: Sonnet, worked, 11 min (est. 45).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "0c769673f",
+        "e520c2830"
+      ]
     },
     {
       "id": 5211,
@@ -30435,7 +30442,10 @@
       "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Both in Day03 Proofs/Part2.sw: i ≠ j with p (xs[i]) and p (xs[j]) → count p xs ≥ 2; and count p xs ≥ 2 with p (xs[i]) → ∃ j ≠ i, p (xs[j]). Needed for any 'exactly one' or 'no duplicates' proof. Move them to std with docs; replace the day's copies once merged.\n\nDone in lane SW-5211 (Sonnet, 30 Nov): see the merge commit; statements checked by the orchestrator. Model result: Sonnet, worked, 11 min (est. 45).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "0c769673f",
+        "e520c2830"
+      ]
     },
     {
       "id": 5212,
@@ -30451,7 +30461,10 @@
       "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Day03 Proofs/Rect.sw rangesShare, proved by arithmetic. Interval overlap recurs across AoC: grep aoc/ for other copies and point them at the std lemma.\n\nDone in lane SW-5211 (Sonnet, 30 Nov): see the merge commit; statements checked by the orchestrator. Model result: Sonnet, worked, 11 min (est. 45).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "0c769673f",
+        "e520c2830"
+      ]
     },
     {
       "id": 5213,
