@@ -32939,9 +32939,9 @@
     {
       "id": 5349,
       "title": "Rename types, constructors, fields, abilities and namespaces (refactoring R7)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5349",
       "labels": [
         "kind:feature",
         "impact:medium"
