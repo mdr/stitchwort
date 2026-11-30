@@ -25,7 +25,7 @@ theorem pairScores ∀ (naps: List Nap):
 --| tally's lone winner beats every other pair (`onlyWinnerBeats`).
 theorem part2Correct ∀ (naps: List Nap) (answer: Nat)
     (solved: Fail.toResult (() => solvePart2 naps) = Ok answer):
-    OnlyStrategy2 naps answer :=
+    Strategy2 naps answer :=
   let tally := Map.counts [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
   let scores := pairScores naps
   match mostOften: tally.maxKeysBy (_ count => count) with
@@ -49,7 +49,7 @@ theorem part2Correct ∀ (naps: List Nap) (answer: Nat)
 --| is the only one (`part2Correct`).
 theorem part2Fails ∀ (naps: List Nap):
     (∃ (message: Text) => Fail.toResult (() => solvePart2 naps) = Err message)
-      ↔ ¬(∃ (answer: Nat) => OnlyStrategy2 naps answer) :=
+      ↔ ¬(∃ (answer: Nat) => Strategy2 naps answer) :=
   let tally := Map.counts [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
   let scores := pairScores naps
   {

@@ -116,7 +116,7 @@ theorem beaterSlept ∀ (naps: List Nap) (best: GuardId)
 --| each lone winner beats every other (`onlyWinnerBeats`).
 theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
     (solved: Fail.toResult (() => solvePart1 naps) = Ok answer):
-    OnlyStrategy1 naps answer :=
+    Strategy1 naps answer :=
   let byGuard := naps.filter (.length > 0) |> .groupBy .guard
   match sleepiest: byGuard.toList.maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length) with
     | [(guard, guardNaps)] =>
@@ -151,7 +151,7 @@ theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
 --| either tie or are all empty, which can't be (`groupHasNap`).
 theorem part1Fails ∀ (naps: List Nap):
     (∃ (message: Text) => Fail.toResult (() => solvePart1 naps) = Err message)
-      ↔ ¬(∃ (answer: Nat) => OnlyStrategy1 naps answer) :=
+      ↔ ¬(∃ (answer: Nat) => Strategy1 naps answer) :=
   let byGuard := naps.filter (.length > 0) |> .groupBy .guard
   {
     forward = (message, failed) =>
