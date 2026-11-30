@@ -94,7 +94,7 @@ impl<'f> Lower<'f> {
     }
 
     /// `type GuardId = new Nat` (or `type Tagged (a: Type) = new a`, or with
-    /// `with literals`): the record `{ value: Nat }`, with its one
+    /// `with literals` or `with arithmetic`): the record `{ value: Nat }`, with its one
     /// constructor named as the type, so `GuardId 10` builds one and
     /// `| GuardId n` matches it (docs/proposals/microtypes-2.md §4 (a)).
     pub(super) fn new_type(&self, root: Node<'f>) -> Lowering<Decl> {
@@ -122,7 +122,12 @@ impl<'f> Lower<'f> {
         let body = required(root.child(NodeKind::Body), kind, "its base type")?;
         let base = required(body.children().next(), NodeKind::Body, "its base type")?;
         let base = self.expr(base)?;
-        let literals = root.leaf(&Tok::KwWith).is_some();
+        // The words after `with`, which the parser allows once each.
+        let literals = root.leaf(&Tok::KwWith).is_some()
+            && root
+                .own_leaves()
+                .any(|leaf| matches!(leaf.tok(), Tok::Lower(w) if w == "literals"));
+        let arithmetic = root.leaf(&Tok::KwArithmetic).is_some();
         let ctor = CtorDecl {
             attrs: Vec::new(),
             name: name.clone(),
@@ -152,6 +157,7 @@ impl<'f> Lower<'f> {
             interface: false,
             new_type: Some(crate::ast::NewType {
                 literals,
+                arithmetic,
                 span: word.span(),
             }),
             attrs,

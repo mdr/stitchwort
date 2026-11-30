@@ -27,8 +27,8 @@ from their docs where marked "docs", and otherwise written to match them, not co
 
 Add a one-line way to declare a distinct type around one value, `type GuardId = new Nat`,
 that is built and matched by its name (`GuardId 10`), prints as its value, costs nothing at
-run time, and can't be mixed with a `Nat` or with another id. Add a second word for units,
-`type Seconds = quantity Nat`, which gives the same thing plus the arithmetic that makes
+run time, and can't be mixed with a `Nat` or with another id. Add a clause for units,
+`type Seconds = new Nat with arithmetic` (D3832), which gives the same thing plus the arithmetic that makes
 sense for a unit: adding and subtracting seconds, scaling by a plain number, and dividing
 seconds by seconds to get a plain number, with seconds times seconds an error. Both are a
 one-field record underneath, so the kernel, hashes, the run-time unboxing and the JS
@@ -372,13 +372,14 @@ Three ways to say it:
   from Haskell, Rust and Lean. But Stitchwort has no `deriving` clause on purpose (the
   guide: "There's no `deriving` clause to write"), `Sub` and `Scale` don't exist as
   interfaces, and the user must know which set makes a sensible unit.
-- **(b2) A second word for the bundle**: `type Seconds = quantity Nat`. One line, nothing to
+- **(b2) A clause for the bundle**: `type Seconds = new Nat with arithmetic` (D3832; drafted
+  as a second word, `quantity Nat`). One line, nothing to
   choose, and it names Matt's second category.
 - **(b3) A library helper per instance**: `instance Seconds.instAdd: Add Seconds := Add.via
   …`. No syntax, but one line per operation, and it can't reach `-`, `/` or scaling, which
   aren't interfaces.
 
-What the bundle should contain, for `type Q = quantity B` with `B` one of `Nat`, `Int`,
+What the bundle should contain, for `type Q = new B with arithmetic` with `B` one of `Nat`, `Int`,
 `Float` (the app port's `Degrees` and `Km` are why `Float` is in):
 
 | Written | Type | Meaning |
@@ -469,8 +470,8 @@ Go, Kotlin or Python expect `a + b` and `a * 3` to work and are not surprised th
 ```
 type GuardId = new Nat
 type UserId = new Text
-type Seconds = quantity Nat
-type Minutes = quantity Nat
+type Seconds = new Nat with arithmetic
+type Minutes = new Nat with arithmetic
 
 def Minutes.toSeconds (m: Minutes): Seconds := Seconds (m.value * 60)
 
@@ -492,7 +493,7 @@ test "units" := Seconds 5 + Seconds 5 == Seconds 10 ∧ Seconds 90 / Seconds 60 
    stored and exported as the field. Type parameters are allowed (`type Id (tag: Type) = new
    Nat` gives one generic id type; in its record form today, `Id Guard` against `Id Badge` is
    already an `E-TYPE-MISMATCH` [run]).
-2. **`type Q = quantity B`** as in (b2), for `Nat`, `Int` and `Float`: everything `new`
+2. **`type Q = new B with arithmetic`** as in (b2), for `Nat`, `Int` and `Float`: everything `new`
    gives, plus the operator table of (b).
 3. **No bare literals**: `GuardId 10`, `Seconds 5`, `UserId "u1"`. A numeral where an id is
    expected stays an error, with a note naming the constructor. For ids this is the point
@@ -513,8 +514,8 @@ question, less pressing once ids aren't record literals. SW-3795 is answered by 
 | Stage | What | Model | Notes |
 |---|---|---|---|
 | 1. `new` | The declaration; the name as constructor and pattern; `Show`; through-the-field `DecEq` and `Ord`; the boundary default; the numeral note ("write `GuardId 10`"); guide, `docs/syntax.md`, a tour page; examples and rejects | Opus (syntax and core elaboration, D2506) | Then the six scalar records and 2018 day 4 can adopt it (the AoC 2018 session owns its days) |
-| 2. Proofs | `arithmetic` treats `new` and `quantity` types over `Nat`/`Int` as their numbers (atoms, equations by `ext`, the order) | Opus | Can start once stage 1's order is in; no syntax |
-| 3. `quantity` | The word; operator typing in `numbers.rs`; the generated `Add` instance and laws; the `Q * Q` message; docs | Opus | SW-3795 closes here |
+| 2. Proofs | `arithmetic` treats `new` types, with or without `with arithmetic`, over `Nat`/`Int` as their numbers (atoms, equations by `ext`, the order) | Opus | Can start once stage 1's order is in; no syntax |
+| 3. `with arithmetic` | The clause; operator typing in `numbers.rs`; the generated `Add` instance and laws; the `Q * Q` message; docs | Opus | SW-3795 closes here |
 | 4. Later, on demand | `Std.Units`: dimension-indexed quantities as a library ((c)) | Sonnet, after a short design | Only if a program asks |
 
 Stages 1 and 3 add grammar, so the formatters rule applies (Matt, 20 Nov): the Rust
@@ -539,7 +540,7 @@ In the order a first build lane needs them.
 3. **`${id}` prints the bare value (`10`), with `GuardId 10` only inside containers and
    test output?** Options: (i) that; (ii) always `GuardId 10`. **[Recommend (i)]**: messages
    such as `"guard #${guard}"` are the common use, and `Show` already has the two forms.
-4. **Units get one bundle of arithmetic, spelled `type Seconds = quantity Nat`: same-unit
+4. **Units get one bundle of arithmetic, spelled `type Seconds = new Nat with arithmetic` (D3832; drafted as `quantity Nat`): same-unit
    `+` and `-`, scaling by a plain number, a ratio giving a plain number, and `Seconds *
    Seconds` an error?** Options: (i) the bundle, word `quantity` (or `unit`, `measure`:
    the word is yours); (ii) a `deriving (Add, …)` list; (iii) every operator of the base
@@ -554,7 +555,7 @@ In the order a first build lane needs them.
 
 Not asked, taken as the orchestrator's calls unless Matt objects: the field stays named
 `value`; `new` types cross to JS as their field by default (D1065/D1066's rules unchanged);
-`new` allows type parameters; `quantity` covers `Nat`, `Int` and `Float`.
+`new` allows type parameters; `with arithmetic` covers `Nat`, `Int` and `Float`.
 
 ## 8. Sources
 
@@ -588,7 +589,8 @@ with each file's output in `microtypes-2/errors-today.txt`, `errors-more.txt`,
 
 Built in SW-5322 (Opus, 30 November 2026), after D3828 (`type GuardId = new Nat`), D3829 (c)
 (literals per type), D3830 (a) (print the bare value) and D3831 (`tools/fmt` refuses).
-`quantity` (stage 3) and `arithmetic` reading new types (stage 2) are not built.
+`with arithmetic` (stage 3) and `arithmetic` reading new types (stage 2) were built later
+(below).
 
 **Syntax.** `type T params = new B`, optionally followed by `with literals`. `new` is a word
 only right after `type T =` and before something that starts a type (a name or `(`), so
@@ -707,6 +709,99 @@ with ordinary proof terms that the kernel checks.
   omega-new-types-not-linear.sw`, and the guide (`03-data.md`, `data.sw#new-arithmetic`).
   Timed with `--no-project-cache` on AoC 2018 day 3's, 2024 day 6's and 2025 day 2's proofs
   (the heaviest users of `arithmetic`), no change past noise (user time within 0.1 s).
+
+## As built (stage 3: `with arithmetic`)
+
+Built in SW-5339 (Opus, 30 November 2026), after D3832 (`type Seconds = new Nat with
+arithmetic`, matching D3829's `with literals`, in place of a second word `quantity`).
+SW-3795 (arithmetic for unboxed unit records such as `Degrees` and `Km`) closes here: a
+`new` type over `Float` `with arithmetic` is that, and crosses to JS as a `number`.
+
+**Syntax.** After `with`, `literals` and `arithmetic`, each at most once, separated by a
+comma, in either order; anything else is `E-PARSE`. `arithmetic` is already a token (the
+tactic), so the parser reads it as `KwArithmetic` there. `NewType` gains `arithmetic: bool`.
+The Rust formatter prints the clause as written, one space after each comma (a golden, in
+`new-types`); `tools/fmt` still refuses the file at its first token, `type`, which is outside
+its alphabet, before reading what follows (D3831), so nothing there changed.
+
+**Declaration** (`new_types.rs`, `after_new_type`, after the record's helpers). The base must
+be `Nat`, `Int` or `Float` itself (after unfolding definitions), and the type must have no
+parameters; otherwise `E-TYPE-MISMATCH`, "`with arithmetic` needs a number underneath:
+`Nat`, `Int` or `Float`". The opt-in is a definition `T.%arithmetic : Nat := 0`, as
+`T.%literals` is, so an importer sees it. Over `Nat` and `Int` it also declares
+
+```
+instance T.%instAdd: Std.Add T := {
+  zero = T Std.Add.zero,
+  add = a b => T (Std.Add.add a.value b.value),
+  zeroAdd = x => T.ext _ _ (Std.Add.zeroAdd x.value),
+  assoc = x y z => T.ext _ _ (Std.Add.assoc x.value y.value z.value),
+  comm = x y => T.ext _ _ (Std.Add.comm x.value y.value)
+}
+```
+
+as source, elaborated and checked like any instance, so `xs.sum`, `xs.sumBy f` and
+`Add.zero` work. `Float` has no `Add` (its addition breaks the laws), so none there. No `Mul`.
+
+**Typing** (`numbers/quantity.rs`). A number group (§ "Numeric expressions" of
+integers.md) with an arithmetic operator or a prefix `-` switches to a path of its own as
+soon as it meets a value of such a type `T`: the expected type is one; a leaf inferred in
+the first pass is one; or, when a plain number type was decided first (`k * a`, `let n: Nat
+:= a / b`), a leaf fails to check at it and, inferred again with the attempt undone, is one.
+On that path every leaf that isn't a bare literal is inferred, and each part of the tree is
+a `T`, a plain `B` or not yet said (a literal), bottom up, by the §4 (b) table; then the
+parts are resolved top down from the expected type (or, for a comparison, from its sides),
+which says what each literal is: a `B` where it scales (`2 * a`, `a / 2`), a `T` beside one
+(`a + 5`, which then needs `with literals`, through stage 1's literal path and its note).
+`a * b` and `k / a` are errors on their own, before any leaf is checked:
+
+```
+[E-TYPE-MISMATCH] Error: `Seconds` times `Seconds` isn't `Seconds`: multiply the numbers, `a.value * b.value`
+ 8 │ def area (a b: Seconds): Seconds := a * b
+   │                                     ──┬──
+   │                                       ╰──── both sides of this `*` are `Seconds`
+   │ Note: a `Seconds` can be scaled by a plain `Nat`, as `2 * a`
+
+[E-TYPE-MISMATCH] Error: a plain `Nat` divided by a `Seconds` isn't a `Seconds` or a `Nat`: divide the numbers, `k / a.value`
+```
+
+A leaf that is the wrong one is checked again at what its place needs, so its message is the
+usual mismatch with stage 1's notes (`a + 1`: "a literal isn't a `Seconds` on its own: write
+`Seconds 1`"; `a + k`: "wrap it, `Seconds k`"; `a + m` with `m: Minutes`: "expected
+`Seconds`, but this has type `Minutes`"), and a plain-number side says what made it one
+("this `*` scales by a plain `Nat`, so this side is one"). `-a` over `Nat` is "a `Nat` can't
+be negative". The group-level "wrap it" note of stage 1 is no longer added to an arithmetic
+expression as a whole (it repeated the leaf's).
+
+**Terms.** Each operator is the base's operator (`operator`, as on plain numbers) on the
+operands' `.value` (`Term::Proj`), wrapped in `T` where the part is a `T`: `a + b` is
+`T (a.value + b.value)`, `2 * a` is `T (2 * a.value)`, `a / b` is `a.value / b.value`.
+Comparisons and equations of two `T`s go through the type's derived `Ord` and `DecEq`, as
+before this stage. Since `(T n).value` computes to `n`, stage 2's `arithmetic` needed no
+change: `(a + b).value = a.value + b.value` is `byComputing`, and `a + b = b + a`, `a < b →
+a + c < b + c` and `2 * a = a + a` are `arithmetic`, over `Nat` and `Int`.
+
+**Literals.** Stage 1 made numerals and text literals `T` with `with literals`; decimal
+literals now do the same over `Float` (`check_decimal`), so `def far: Km := 2.5` works.
+
+**JS.** The types are unboxed (stage 1), so the code is the base's arithmetic, with no
+wrapping left: `a + b` on `Seconds` compiles to `$Std$dNat$dadd`, `k * a - a / 2` to
+`$Std$dNat$dsub($Std$dNat$dmul(v0, v1), $Std$dNat$ddiv(v1, 2n))`, a `Km` expression to
+`$Std$dFloat$d…` calls, and `xs.sum` passes `$Main$dSeconds$d$ginstAdd`; the declarations are
+`export type Seconds = bigint;` and `export type Km = number;`.
+
+**Tests.** `examples/accept/new-type-arithmetic.sw` (every row of the table over `Nat`, `Int`
+and `Float`, mixed chains, comparisons, `sum`, `sumBy`, `Add.zero`, the proofs, both orders of
+the clause); `examples/reject/new-type-arithmetic-product.sw`, `-mixed.sw`, `-literal.sw`,
+`-text.sw`; parser and lowering unit tests; the fmt golden; the guide (`03-data.md`,
+"Units: `with arithmetic`", `data.sw#new-units`) and the tour (`web/guide/50-new-types.sw`).
+
+**Not done.** Types with parameters are refused (`type Tagged (a: Type) = new a with
+arithmetic` would need the instance quantified over the parameters and the base known only
+at use). A group whose type is known only later (`let minus := (x y => x - y)` then `minus a
+b`) waits for it as before, and takes this path when it resumes at a `T`; one with only `+`,
+built at once at an unknown type, goes through the `Add` dictionary, which computes to the
+same term.
 
 ## As built (ranges over `new` types)
 

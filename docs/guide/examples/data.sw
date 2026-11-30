@@ -258,6 +258,20 @@ theorem Seconds.sameValue ∀ (a b: Seconds) (h: a.value = b.value): a = b := ar
 theorem Seconds.gap ∀ (a b: Seconds) (h: a.value + 3 < b.value): a < b := arithmetic
 -- end new-arithmetic
 
+-- begin new-units
+type Metres = new Nat with literals, arithmetic
+
+def leg: Metres := 400
+def lap: Metres := 2 * leg + 200
+
+test "two of them add, and a number scales one" := lap - leg == 600
+test "one over another is a plain number" := lap / leg == 2
+test "a list of them sums" := [leg, lap].sum == 1400
+
+theorem Metres.addComm ∀ (a b: Metres): a + b = b + a := arithmetic
+theorem Metres.addLess ∀ (a b c: Metres) (h: a < b): a + c < b + c := arithmetic
+-- end new-units
+
 -- begin new-ranges
 def Seconds.upTo (a b: Seconds): List Seconds := a ..< b
 

@@ -584,4 +584,30 @@ theorem Seconds.sameValue ∀ (a b: Seconds) (h: a.value = b.value): a = b := ar
 theorem Seconds.gap ∀ (a b: Seconds) (h: a.value + 3 < b.value): a < b := arithmetic
 ```
 
+### Units: `with arithmetic`
+
+A unit such as metres or seconds wants arithmetic, but only the kind that makes sense: two lengths add to a length, a number scales one, and one length over another is a plain number. `with arithmetic` gives exactly that, over `Nat`, `Int` or `Float`:
+
+<!-- snippet: data.sw#new-units -->
+```stitchwort
+type Metres = new Nat with literals, arithmetic
+
+def leg: Metres := 400
+def lap: Metres := 2 * leg + 200
+
+test "two of them add, and a number scales one" := lap - leg == 600
+test "one over another is a plain number" := lap / leg == 2
+test "a list of them sums" := [leg, lap].sum == 1400
+
+theorem Metres.addComm ∀ (a b: Metres): a + b = b + a := arithmetic
+theorem Metres.addLess ∀ (a b c: Metres) (h: a < b): a + c < b + c := arithmetic
+```
+
+- `a + b`, `a - b` and `a % b` are `Metres`; `2 * a`, `a * 2` and `a / 2` scale by a plain number; `a / b` is a plain `Nat`; `-a` is `Metres` where the base has negatives.
+- `a * b` is an error, "`Metres` times `Metres` isn't `Metres`": an area isn't a length. Multiply the numbers, `a.value * b.value`, if that's what you mean.
+- Metres and seconds still don't mix: `lap + 10` needs `with literals` (as here), and `lap + time` is an error.
+- `.sum`, `.sumBy` and `Add.zero` work, through an `Add` instance made for the type; `arithmetic` proves things about them as about numbers.
+- At run time, and in the JavaScript, it is the number's own arithmetic: `lap` is `2n * leg + 200n`.
+- `with literals, arithmetic` may be written in either order.
+
 More: [syntax.md, Records](../syntax.md#records), [`new` types](../syntax.md#new-types), [Field defaults](../syntax.md#field-defaults), [`match`](../syntax.md#match), and the design notes [records.md](../proposals/records.md) and [variant-fields.md](../proposals/variant-fields.md).

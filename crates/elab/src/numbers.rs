@@ -23,6 +23,8 @@ use stitchwort_core::{DataId, DefId, Icit, Sort, Term, Value};
 use stitchwort_syntax::ast::{BinOp, Expr, NeForm, NegForm};
 use stitchwort_syntax::{Diagnostic, Span};
 
+mod quantity;
+
 use crate::check::{
     Ctx, PASS, Result, builtin_ctor, builtin_data, builtin_def, check, infer, insert, nat,
 };
@@ -278,6 +280,20 @@ pub(crate) fn check_decimal(
     match classify(cx, expected)? {
         Class::Num(Kind::Float) => {}
         Class::Unknown if cx.unify(&float, expected)? => {}
+        Class::Other
+            if let Some(term) = {
+                let shown = if negative {
+                    format!("(-{text})")
+                } else {
+                    text.to_string()
+                };
+                crate::new_types::literal(cx, expected, &shown, |cx, field| {
+                    check_decimal(cx, text, negative, field)
+                })?
+            } =>
+        {
+            return Ok(term);
+        }
         _ => {
             return Err(cx
                 .mismatch(expected, &float)
@@ -690,6 +706,9 @@ enum Decider {
     Leaf(usize),
     Minus(Span),
     Default,
+    /// A `*` or `/` that scales a quantity (`quantity.rs`): this side is a
+    /// plain number.
+    Scale(Span, &'static str),
 }
 
 pub(crate) fn is_arith(op: BinOp) -> bool {
@@ -1094,12 +1113,27 @@ fn group_with(
         && !g.arith
         && g.minus.is_none();
     let mut decided: Option<(Value, Decider)> = None;
+    // Whether it may be arithmetic on a quantity (`quantity.rs`).
+    let quantities = g.arith || g.minus.is_some();
 
     // 1. The expected type.
     if let Some(e) = expected {
         match classify(cx, e)? {
             Class::Num(kind) => decided = Some((num_type(cx, kind)?, Decider::Expected)),
             Class::Unknown => {}
+            Class::Other if quantities && let Some(q) = quantity::quantity_of(cx, e)? => {
+                return quantity::group(
+                    cx,
+                    expr,
+                    &mut g,
+                    top,
+                    sides,
+                    expected,
+                    &q,
+                    Decider::Expected,
+                    None,
+                );
+            }
             Class::Other => match g.unsupported(cx, e)? {
                 None => decided = Some((e.clone(), Decider::Expected)),
                 Some(notes) => {
@@ -1151,6 +1185,19 @@ fn group_with(
             decided = infer_leaf(cx, &mut g, i, equality)?;
         }
     }
+    if quantities && let Some((q, i)) = inferred_quantity(cx, &g)? {
+        return quantity::group(
+            cx,
+            expr,
+            &mut g,
+            top,
+            sides,
+            expected,
+            &q,
+            Decider::Leaf(i),
+            None,
+        );
+    }
 
     // 4. Minus signs: an otherwise undecided group is an `Int`.
     if let Some(span) = g.minus {
@@ -1174,13 +1221,60 @@ fn group_with(
             continue;
         }
         match &decided {
+            Some((t, decider)) if quantities && matches!(classify(cx, t)?, Class::Num(_)) => {
+                let (t, decider) = (t.clone(), *decider);
+                // A leaf that isn't the number this is on may be a quantity
+                // it scales or divides (`k * a`, `let n: Nat := a / b`).
+                let snapshot = crate::undo::Snapshot::take(cx);
+                let e = match check_leaf(cx, &g, i, &t, decider, what) {
+                    Ok(term) => {
+                        g.leaves[i].state = State::Done(term);
+                        continue;
+                    }
+                    Err(e)
+                        if e.code == "E-TYPE-MISMATCH"
+                            && !crate::undo::fatal(&e)
+                            && !snapshot.drafted_since(cx) =>
+                    {
+                        e
+                    }
+                    Err(e) => return Err(e),
+                };
+                snapshot.restore(cx);
+                if let Ok((term, ty)) = speculate(cx, g.leaves[i].expr, g.leaves[i].passed)?
+                    && let Some(q) = quantity::quantity_of(cx, &ty)?
+                {
+                    g.leaves[i].state = State::Inferred(term, ty);
+                    let decider = Decider::Leaf(i);
+                    return quantity::group(
+                        cx,
+                        expr,
+                        &mut g,
+                        top,
+                        sides,
+                        expected,
+                        &q,
+                        decider,
+                        Some(&t),
+                    );
+                }
+                return Err(e);
+            }
             Some((t, decider)) => {
                 let (t, decider) = (t.clone(), *decider);
                 let term = check_leaf(cx, &g, i, &t, decider, what)?;
                 g.leaves[i].state = State::Done(term);
             }
             None if g.waits(i) => {}
-            None => decided = infer_leaf(cx, &mut g, i, equality)?,
+            None => {
+                decided = infer_leaf(cx, &mut g, i, equality)?;
+                if quantities && let Some((q, i)) = inferred_quantity(cx, &g)? {
+                    let decider = Decider::Leaf(i);
+                    return quantity::group(
+                        cx, expr, &mut g, top, sides, expected, &q, decider, None,
+                    );
+                }
+            }
         }
     }
 
@@ -1265,6 +1359,19 @@ fn group_with(
         return Err(failed.expect("a group with no type has a leaf that failed"));
     };
     finish(cx, expr, g, top, sides, expected, &t, decider)
+}
+
+/// The first leaf inferred so far whose type is a quantity
+/// (`quantity.rs`), and which it is.
+fn inferred_quantity(cx: &Ctx, g: &Group) -> Result<Option<(quantity::Quantity, usize)>> {
+    for (i, leaf) in g.leaves.iter().enumerate() {
+        if let State::Inferred(_, ty) = &leaf.state
+            && let Some(q) = quantity::quantity_of(cx, ty)?
+        {
+            return Ok(Some((q, i)));
+        }
+    }
+    Ok(None)
 }
 
 /// A leaf's inferred type `ty` against the group's type `t`: they unify, or
@@ -1446,6 +1553,15 @@ impl crate::queue::Check for NumberGroup {
         // A type other than `Nat`, `Int` and `Float` must have what the
         // operators need, as when it is expected from the start (step 1).
         let equality = matches!(top, Some(BinOp::Eq | BinOp::Ne(_) | BinOp::EqEq)) && !g.arith;
+        if (g.arith || g.minus.is_some())
+            && let Some(q) = quantity::quantity_of(cx, &t)?
+        {
+            let expected = if top.is_none() { Some(&t) } else { None };
+            let (term, _) = quantity::group(
+                cx, &self.expr, &mut g, top, sides, expected, &q, decider, None,
+            )?;
+            return Ok(crate::queue::Resumed::Done(term));
+        }
         if !equality
             && matches!(classify(cx, &t)?, Class::Other)
             && let Some(notes) = g.unsupported(cx, &t)?
@@ -1614,6 +1730,12 @@ fn infer_leaf(
         Class::Num(kind) => Some((num_type(cx, kind)?, Decider::Leaf(i))),
         Class::Unknown => None,
         Class::Other if equality => Some((ty.clone(), Decider::Leaf(i))),
+        // Its own arithmetic (`quantity.rs`), which the caller takes over.
+        Class::Other
+            if (g.arith || g.minus.is_some()) && quantity::quantity_of(cx, &ty)?.is_some() =>
+        {
+            Some((ty.clone(), Decider::Leaf(i)))
+        }
         Class::Other => match g.unsupported(cx, &ty)? {
             None => Some((ty.clone(), Decider::Leaf(i))),
             Some(notes) => {
@@ -1879,6 +2001,10 @@ fn decided_by(
         }
         (Decider::Leaf(_), None) => d,
         (Decider::Minus(span), _) => d.with_label(span, "this `-` makes it an `Int`"),
+        (Decider::Scale(span, op), _) => d.with_label(
+            span,
+            format!("this `{op}` scales by a plain `{shown}`, so this side is one"),
+        ),
         (Decider::Default, _) => d.with_note(format!(
             "this {what} is on `Nat` because nothing in it says otherwise"
         )),

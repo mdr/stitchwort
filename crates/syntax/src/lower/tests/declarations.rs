@@ -52,6 +52,7 @@ fn a_new_type_is_a_record_named_by_its_constructor() {
         panic!("expected a `new` type");
     };
     assert!(new_type.literals);
+    assert!(!new_type.arithmetic);
     assert_eq!(ctors.len(), 1);
     assert_eq!(ctors[0].name.text, "GuardId");
     assert_eq!(ctors[0].fields.len(), 1);
@@ -816,4 +817,24 @@ fn an_unclosed_attribute_group_stops_at_the_next_declaration() {
     assert_eq!(errors.len(), 1);
     // `T`, and `f`'s signature and equation.
     assert_eq!(module.decls.len(), 3, "{module:?}");
+}
+
+#[test]
+fn a_new_type_with_arithmetic_says_so_in_either_order() {
+    for (source, literals) in [
+        ("type Seconds = new Nat with arithmetic\n", false),
+        ("type Seconds = new Nat with literals, arithmetic\n", true),
+        ("type Seconds = new Nat with arithmetic, literals\n", true),
+    ] {
+        let module = parse(source);
+        let Decl::Data {
+            new_type: Some(new_type),
+            ..
+        } = &module.decls[0]
+        else {
+            panic!("expected a `new` type");
+        };
+        assert!(new_type.arithmetic, "{source}");
+        assert_eq!(new_type.literals, literals, "{source}");
+    }
 }

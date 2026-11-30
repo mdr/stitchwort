@@ -2126,23 +2126,37 @@ impl<'t> Parser<'t> {
             )
     }
 
-    /// `new Nat` or `new Nat with literals`, after `type T =`: a one-field
-    /// record whose name is its constructor (docs/proposals/microtypes-2.md).
-    /// The base type is one application, in a [`NodeKind::Body`].
+    /// `new Nat`, `new Nat with literals`, `new Nat with arithmetic` or both
+    /// words, in either order, after `type T =`: a one-field record whose
+    /// name is its constructor (docs/proposals/microtypes-2.md). The base
+    /// type is one application, in a [`NodeKind::Body`].
     fn new_type(&mut self) -> Result<()> {
         self.bump();
         let base = self.mark();
         self.app()?;
         self.node(base, NodeKind::Body);
         if self.eat(&Tok::KwWith) {
-            match self.peek() {
-                Some(Tok::Lower(w)) if w == "literals" => {
-                    self.bump();
+            let (mut literals, mut arithmetic) = (false, false);
+            loop {
+                match self.peek() {
+                    Some(Tok::Lower(w)) if w == "literals" && !literals => {
+                        literals = true;
+                        self.bump();
+                    }
+                    Some(Tok::KwArithmetic) if !arithmetic => {
+                        arithmetic = true;
+                        self.bump();
+                    }
+                    _ => {
+                        return Err(self
+                            .unexpected(
+                                "`literals` or `arithmetic`: `type T = new Nat with literals, arithmetic`",
+                            )
+                            .into());
+                    }
                 }
-                _ => {
-                    return Err(self
-                        .unexpected("`literals`: `type T = new Nat with literals`")
-                        .into());
+                if !self.eat(&Tok::Comma) {
+                    break;
                 }
             }
         }

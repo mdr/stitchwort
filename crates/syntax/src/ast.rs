@@ -1544,6 +1544,9 @@ pub struct NewType {
     /// `with literals`: a numeral or text literal where a `T` is expected
     /// is `T` applied to the literal (as Lean's `OfNat`).
     pub literals: bool,
+    /// `with arithmetic`: `+`, `-`, `%` between two `T`s, scaling by a plain
+    /// base number, and an `Add` instance (microtypes-2.md, stage 3).
+    pub arithmetic: bool,
     /// The word `new`.
     pub span: Span,
 }

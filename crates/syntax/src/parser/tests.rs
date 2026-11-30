@@ -266,6 +266,14 @@ fn new_types() {
         sexp("type Tagged (a: Type) = new (List a) with literals"),
         "(NewType type Tagged (Binder ( a : Type )) = new (Body (Paren ( (App List a) ))) with literals)"
     );
+    assert_eq!(
+        sexp("type Metres = new Int with literals, arithmetic"),
+        "(NewType type Metres = new (Body Int) with literals , arithmetic)"
+    );
+    assert_eq!(
+        sexp("type Km = new Float with arithmetic, literals"),
+        "(NewType type Km = new (Body Float) with arithmetic , literals)"
+    );
     // `new` is a name anywhere else.
     assert_eq!(sexp("type T = new"), "(TypeSynonym type T (Body = new))");
 }

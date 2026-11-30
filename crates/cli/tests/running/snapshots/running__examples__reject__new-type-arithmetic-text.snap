@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `with arithmetic` needs a number underneath: `Nat`, `Int` or `Float`
+   ╭─[ reject/new-type-arithmetic-text.sw:5:17 ]
+   │
+ 5 │ type Name = new Text with arithmetic
+   │                 ──┬─  
+   │                   ╰─── this isn't one of them
+   │ 
+   │ Note: for other operations, write functions on the type, as `def T.combine (a b: T): T`
+───╯

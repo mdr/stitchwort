@@ -17,14 +17,18 @@ use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force};
 use stitchwort_core::{DataId, Term, Value};
 use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::{BinOp, Expr, Name, NodeId};
+use stitchwort_syntax::ast::{self, BinOp, Decl, Expr, Name, NodeId};
 
 use crate::Elaborator;
 use crate::Result;
 use crate::check::Ctx;
+use crate::derive_ord::Src;
 
 /// The name of the definition that records `with literals`.
 pub(crate) const LITERALS: &str = "%literals";
+
+/// The name of the definition that records `with arithmetic`.
+pub(crate) const ARITHMETIC: &str = "%arithmetic";
 
 /// `expected`, forced, if it is a `new` type: the type and its arguments.
 fn new_type_of(cx: &Ctx, expected: &Value) -> Result<Option<(DataId, Vec<Value>)>> {
@@ -46,6 +50,153 @@ impl Elaborator {
     pub(crate) fn takes_literals(&self, d: DataId) -> bool {
         let key = format!("{}.{LITERALS}", self.data_key(d));
         self.scope.get(&key).is_some()
+    }
+
+    /// Whether `new` type `d` was declared `with arithmetic`.
+    pub(crate) fn takes_arithmetic(&self, d: DataId) -> bool {
+        let key = format!("{}.{ARITHMETIC}", self.data_key(d));
+        self.scope.get(&key).is_some()
+    }
+
+    /// `T.%literals` or `T.%arithmetic` (`word`), the definition that
+    /// records a word after `with`, so an importer sees it with the type.
+    pub(crate) fn mark_new_type(
+        &mut self,
+        name: &Name,
+        new_type: &ast::NewType,
+        word: &str,
+    ) -> Result<()> {
+        let s = Src {
+            span: new_type.span,
+        };
+        let name = format!("{}.{word}", name.text);
+        let zero = Expr::Num(0u32.into(), new_type.span);
+        self.definition(
+            &s.signature(&name, s.var("Std.Nat"), false),
+            &[s.equation(&name, Vec::new(), zero)],
+        )
+    }
+
+    /// What `with arithmetic` declares beside `new` type `d`, declared by
+    /// `decl`: the definition that records it, and for a base of `Nat` or
+    /// `Int` the instance `T.%instAdd`, after the record's `T.ext`, which
+    /// its laws are proved with.
+    pub(crate) fn after_new_type(&mut self, decl: &Decl, d: DataId) -> Result<()> {
+        let Decl::Data {
+            name,
+            ctors,
+            new_type: Some(new_type),
+            ..
+        } = decl
+        else {
+            return Ok(());
+        };
+        let s = Src {
+            span: new_type.span,
+        };
+        if !new_type.arithmetic {
+            return Ok(());
+        }
+        let base_span = ctors[0].fields[0].ty.span();
+        let kind = {
+            let g = self.ev();
+            let data = g.data(d);
+            if !data.params().is_empty() {
+                return Err(Diagnostic::error(
+                    "E-TYPE-MISMATCH",
+                    "`with arithmetic` is for a type without parameters",
+                )
+                .with_label(base_span, "its base is a parameter's type here"));
+            }
+            let base = force(&g, eval(&g, &[], &data.ctors()[0].fields[0].1)?)?;
+            let builtins = g.env.builtins();
+            let registry = g.env.registry();
+            match &base {
+                Value::Data(b, args) if args.is_empty() && Some(*b) == builtins.nat => Some(true),
+                Value::Data(b, args)
+                    if args.is_empty() && Some(*b) == registry.data(Builtin::Int) =>
+                {
+                    Some(true)
+                }
+                Value::Data(b, args)
+                    if args.is_empty() && Some(*b) == registry.loaded_data(Builtin::Float) =>
+                {
+                    Some(false)
+                }
+                _ => None,
+            }
+        };
+        let Some(has_add) = kind else {
+            return Err(Diagnostic::error(
+                "E-TYPE-MISMATCH",
+                "`with arithmetic` needs a number underneath: `Nat`, `Int` or `Float`",
+            )
+            .with_label(base_span, "this isn't one of them")
+            .with_note(
+                "for other operations, write functions on the type, as `def T.combine (a b: T): T`",
+            ));
+        };
+        self.mark_new_type(name, new_type, ARITHMETIC)?;
+        if has_add && !self.unit.loading_prelude && self.has_member(d, "ext") {
+            self.derive_new_type_add(&s, &name.text)?;
+        }
+        Ok(())
+    }
+
+    /// `Add T` for a `new` type over `Nat` or `Int`, its laws the base's
+    /// through `T.ext`:
+    ///
+    /// ```text
+    /// instance T.%instAdd: Std.Add T := {
+    ///   zero = T Std.Add.zero,
+    ///   add = a b => T (Std.Add.add a.value b.value),
+    ///   zeroAdd = x => T.ext _ _ (Std.Add.zeroAdd x.value),
+    ///   assoc = x y z => T.ext _ _ (Std.Add.assoc x.value y.value z.value),
+    ///   comm = x y => T.ext _ _ (Std.Add.comm x.value y.value)
+    /// }
+    /// ```
+    ///
+    /// so `xs.sum`, `xs.sumBy f` and `Add.zero` work on `T`, and `Add.add a
+    /// b` computes to what `a + b` is (`T (a.value + b.value)`).
+    fn derive_new_type_add(&mut self, s: &Src, ty: &str) -> Result<()> {
+        let value = |x: &str| Expr::Field(Box::new(s.var(x)), s.n("value"), NodeId::fresh());
+        let wrap = |e: Expr| s.app(s.var(ty), vec![e]);
+        let law = |names: &[&str], lemma: &str| {
+            let args = names.iter().map(|x| value(x)).collect();
+            let ext = s.app(
+                s.var(&format!("{ty}.ext")),
+                vec![
+                    Expr::Hole(s.span),
+                    Expr::Hole(s.span),
+                    s.app(s.var(&format!("Std.Add.{lemma}")), args),
+                ],
+            );
+            s.lam(names, ext)
+        };
+        let fields = vec![
+            (s.n("zero"), wrap(s.var("Std.Add.zero"))),
+            (
+                s.n("add"),
+                s.lam(
+                    &["a", "b"],
+                    wrap(s.app(s.var("Std.Add.add"), vec![value("a"), value("b")])),
+                ),
+            ),
+            (s.n("zeroAdd"), law(&["x"], "zeroAdd")),
+            (s.n("assoc"), law(&["x", "y", "z"], "assoc")),
+            (s.n("comm"), law(&["x", "y"], "comm")),
+        ];
+        let body = Expr::Record {
+            base: None,
+            fields,
+            span: s.span,
+        };
+        let instance = format!("{ty}.%instAdd");
+        let signature = s.signature(&instance, s.app(s.var("Std.Add"), vec![s.var(ty)]), true);
+        self.clear_metas();
+        let result = self.definition(&signature, &[s.equation(&instance, Vec::new(), body)]);
+        self.clear_metas();
+        result
     }
 }
 
@@ -109,6 +260,11 @@ pub(crate) fn mismatch_note(
 ) -> Option<String> {
     if e.code != "E-TYPE-MISMATCH"
         || crate::numbers::literal(expr).is_some()
+        || crate::numbers::decimal(expr).is_some()
+        // A group's leaf has its own note; the group, a quantity's
+        // arithmetic, has none to add (`numbers/quantity.rs`).
+        || matches!(expr, Expr::Binary(op, ..) if crate::numbers::is_arith(*op))
+        || matches!(expr, Expr::Neg(..))
         || matches!(expr, Expr::Str(..))
     {
         return None;

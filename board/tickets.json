@@ -32752,7 +32752,7 @@
     {
       "id": 5339,
       "title": "Microtypes stage 3: type Seconds = new Nat with arithmetic (D3832)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5339",
       "labels": [
@@ -32760,7 +32760,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3832 (Matt, 30 Nov 2026: yes), spelled `type Seconds = new Nat with arithmetic` (and `with literals, arithmetic`), matching D3829's with literals; replaces the note's `quantity` word. Microtypes stage 3, docs/proposals/microtypes-2.md §4 (b) table: a + b, a - b → T (base's -, Nat stops at zero); k * a, a * k, a / k → T (scaling by a plain base number); a / b → base; a % b → T; -a → T for Int/Float; a * b error with the 'Seconds times Seconds isn't Seconds' message; a + 1, a + m (other type) errors as today; generated Add instance with its laws so xs.sum, sumBy, Add.zero work; over Nat, Int, Float. Each operator elaborates to the base's operation on .value, wrapped, so terms are ordinary and byComputing sees through them; stage 2's arithmetic covers them (check a + b < a + c-style goals). SW-3795 closes here. tools/fmt refuses type declarations already (D3831); the Rust formatter prints the new clause. Guide, syntax.md, tour page.\n",
+      "body": "D3832 (Matt, 30 Nov 2026: yes), spelled `type Seconds = new Nat with arithmetic` (and `with literals, arithmetic`), matching D3829's with literals; replaces the note's `quantity` word. Microtypes stage 3, docs/proposals/microtypes-2.md §4 (b) table: a + b, a - b → T (base's -, Nat stops at zero); k * a, a * k, a / k → T (scaling by a plain base number); a / b → base; a % b → T; -a → T for Int/Float; a * b error with the 'Seconds times Seconds isn't Seconds' message; a + 1, a + m (other type) errors as today; generated Add instance with its laws so xs.sum, sumBy, Add.zero work; over Nat, Int, Float. Each operator elaborates to the base's operation on .value, wrapped, so terms are ordinary and byComputing sees through them; stage 2's arithmetic covers them (check a + b < a + c-style goals). SW-3795 closes here. tools/fmt refuses type declarations already (D3831); the Rust formatter prints the new clause. Guide, syntax.md, tour page.\n\nBuilt (Opus, 30 Nov, ~45 min): `with arithmetic` / `with literals, arithmetic` (either order) over Nat, Int, Float; numbers/quantity.rs types each part of a group as T or plain B and elaborates each operator to the base's on .value, wrapped; a * b and k / a errors; generated T.%instAdd (Nat, Int) with laws via T.ext; T.%arithmetic marker; decimal literals for with literals over Float; waiting groups resumed at a quantity take the path. Stage 2's arithmetic needed no change. JS is the base's arithmetic. Types with parameters refused. SW-3795: covered (new Float with arithmetic is an unboxed unit with + - scaling). As built in docs/proposals/microtypes-2.md. Tests: example sweeps for new-type stems, hash_stability|warning_pins, number elaboration and omega unit tests, fmt golden, soundness, running examples:: all pass.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
