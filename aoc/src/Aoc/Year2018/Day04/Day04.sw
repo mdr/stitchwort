@@ -7,7 +7,7 @@
 --| The tests are in `Aoc.Year2018.Day04.Tests` (Tests/).
 
 namespace Aoc.Year2018.Day04
-import Std (Abort, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
+import Std (Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let naps := IO.readAll() |> parseRecords |> reconstructNaps
@@ -127,10 +127,10 @@ def Nap.minutes (nap: Nap): List Nat := nap.asleep ..< nap.awake
 --| Strategy 1: the guard asleep for the most minutes in all, times the minute
 --| they were most often asleep. `None` if nobody slept. Ties go to the
 --| smallest guard ID, and to the earliest minute (`maxBy` keeps the first).
-def solvePart1 (naps: List Nap): Option Nat := Abort.toOption (() =>
-  let (guard, guardNaps) := naps.groupBy .guard |> .maxBy (_ guardNaps => guardNaps.sumBy .length) |> .orAbort
-  let minute := mostAsleepMinute guardNaps |> .orAbort
-  guard * minute)
+def solvePart1 (naps: List Nap): Option Nat :=
+  let (guard, guardNaps) <- naps.groupBy .guard |> .maxBy (_ guardNaps => guardNaps.sumBy .length)
+  let minute <- mostAsleepMinute guardNaps
+  Some (guard * minute)
 
 --| The minute of the midnight hour that falls within the most of these naps.
 --| `None` if every nap is empty. Ties go to the earliest minute.
