@@ -54,8 +54,15 @@ def solvePart1 (polymer: Polymer): Nat := react polymer |> .length
 --| The shortest polymer left after taking out every unit of one type, of
 --| either polarity, and fully reacting the rest. Tries each type the polymer
 --| has; `None` if it has none.
+--|
+--| It reacts the whole polymer once first. Taking a type out keeps every
+--| reaction a reaction (or makes it nothing, if the pair was of that type), so
+--| the polymer with the type taken out reaches the reacted one with it taken
+--| out, and both react to the same polymer. The reacted polymer is much
+--| shorter, so each of the reactions after it is quicker.
 def solvePart2 (polymer: Polymer): Option Nat :=
-  polymer.map .kind |> .unique |> .map (kind => polymer.withoutType kind |> react |> .length) |> .minimum
+  let reacted := react polymer
+  polymer.map .kind |> .unique |> .map (kind => reacted.withoutType kind |> react |> .length) |> .minimum
 
 --| The polymer with every unit of type `kind` taken out, of either polarity.
 def Polymer.withoutType (polymer: Polymer) (kind: Char): Polymer := polymer.filter (.kind != kind)

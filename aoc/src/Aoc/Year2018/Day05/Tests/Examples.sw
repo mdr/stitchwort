@@ -41,3 +41,14 @@ test "without d/D, the example reacts to abCBAc, 6 units" := tryWithout 'd' "dab
 test "part 2, the example" := Fail.toResult (() => parsePolymer "dabAcCaCBAcCcaDA" |> solvePart2) == Ok (Some 4)
 
 test "part 2, an empty polymer has no answer" := solvePart2 [] == None
+
+--| Part 2 the direct way, taking each type out before any reaction: the
+--| reference the solution, which reacts first, must agree with.
+def shortestFilteringFirst (polymer: Polymer): Option Nat :=
+  polymer.map .kind |> .unique |> .map (kind => polymer.withoutType kind |> react |> .length) |> .minimum
+
+test "part 2, filtering first agrees on the example" :=
+  Fail.toResult (() => parsePolymer "dabAcCaCBAcCcaDA" |> shortestFilteringFirst) == Ok (Some 4)
+
+test "part 2, a polymer that reacts away entirely leaves 0" :=
+  Fail.toResult (() => parsePolymer "abBA" |> solvePart2) == Ok (Some 0)
