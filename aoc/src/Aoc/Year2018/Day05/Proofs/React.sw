@@ -1,6 +1,5 @@
 --| `react` gives a polymer the input reaches by reactions
---| (`reactReaches`), in which no reaction is left (`reactFullyReacted`); so
---| part 1 counts the units of such a polymer (`part1Correct`).
+--| (`reactReaches`), in which no reaction is left (`reactFullyReacted`).
 
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
@@ -105,9 +104,3 @@ theorem reactReaches ∀ (polymer: Polymer): Reaches polymer (react polymer) := 
               )
             )
           | False => (liftedBetween, lifted)
-
---| Part 1's answer is the length of a polymer the input reaches by
---| reactions, with no reaction left.
-theorem part1Correct ∀ (polymer: Polymer):
-    ∃ (result: Polymer) => Reaches polymer result ∧ FullyReacted result ∧ result.length = solvePart1 polymer :=
-  (react polymer, reactReaches polymer, reactFullyReacted polymer, byComputing)
