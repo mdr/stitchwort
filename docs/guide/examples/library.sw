@@ -75,6 +75,9 @@ test "group by" :=
   (["tea", "milk", "pot"].groupBy (word => word.length)).get 3 |> .map (group => group.toList) == Some ["tea", "pot"]
 test "from pairs" := [(2, "b"), (1, "a")].toMap == Map.fromList [(1, "a"), (2, "b")]
 test "equal however built" := Map.fromList [(1, "a"), (2, "b")] == Map.fromList [(2, "b"), (1, "a")]
+test "the most common word" := (wordCounts ["b", "a", "b"]).maxBy (word count => count) == Some ("b", 2)
+test "and only its key" := (wordCounts ["b", "a", "b"]).maxKeyBy (word count => count) == Some "b"
+test "the first of equals" := (wordCounts ["b", "a"]).maxKeyBy (word count => count) == Some "a"
 -- end map
 
 -- begin set
