@@ -30537,9 +30537,9 @@
     {
       "id": 5218,
       "title": "lint --fix's convertible trial never accepts a data type whose hash moved with an edited instance (2020 Day 17: Pocket = { active: Set Cube } over Cube.instOrd), so any convertible fix to an Ord/Eq instance a data type's fields mention is refused; accept a data type whose terms are unchanged outside proofs",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5218",
       "labels": [
         "kind:improvement",
         "impact:medium"
