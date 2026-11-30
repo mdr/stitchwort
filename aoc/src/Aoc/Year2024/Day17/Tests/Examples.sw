@@ -107,8 +107,11 @@ test "a jump to an odd position" :=
 --| Bits.
 test "XOR" := Nat.xor 29 7 == 26 && Nat.xor 2024 43690 == 44354 && Nat.xor 0 5 == 5 && Nat.xor 5 5 == 0
 test "XOR of large numbers" := Nat.xor 164279024971453 87768089491393 == 240493089167740
-test "shifting right" := Nat.shiftRight 117440 3 == 14680 && Nat.shiftRight 5 100 == 0 && Nat.shiftRight 7 0 == 7
-test "shifting by a huge count" := Nat.shiftRight 5 1000000000000 == 0
+test "shifting right" :=
+  Nat.shiftRight (n := 117440) (count := 3) == 14680
+    && Nat.shiftRight (n := 5) (count := 100) == 0
+    && Nat.shiftRight (n := 7) (count := 0) == 7
+test "shifting by a huge count" := Nat.shiftRight (n := 5) (count := 1000000000000) == 0
 test "bits" := [0, 1, 2, 3, 4].map (Nat.testBit 10) == [False, True, False, True, False]
 
 test "combo operands agree with the spec" :=

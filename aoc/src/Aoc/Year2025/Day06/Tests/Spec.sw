@@ -7,7 +7,14 @@ import Std (Option)
 
 test "spec on the example" := (part1Spec example, part2Spec example) == (4277556, 3263827)
 test "spec problem columns" :=
-  isProblem example 0 3 ∧ isProblem example 12 15 ∧ not (isProblem example 0 2) ∧ not (isProblem example 1 3)
+  isProblem example (lo := 0) (hi := 3)
+    ∧ isProblem example (lo := 12) (hi := 15)
+    ∧ not (isProblem example (lo := 0) (hi := 2))
+    ∧ not (isProblem example (lo := 1) (hi := 3))
 test "spec numbers" :=
-  (rowNumbers example 4 7, columnNumbers example 4 7, operatorOf example 4 7)
+  (
+    rowNumbers example (lo := 4) (hi := 7),
+    columnNumbers example (lo := 4) (hi := 7),
+    operatorOf example (lo := 4) (hi := 7)
+  )
     == ([328, 64, 98], [8, 248, 369], Some Add)

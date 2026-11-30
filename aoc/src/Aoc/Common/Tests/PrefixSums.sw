@@ -12,6 +12,7 @@ test "PrefixSums.block" :=
     ∧ (PrefixSums.of PrefixSums.example).block 1 3 1 3 == 22
     ∧ (PrefixSums.of PrefixSums.example).block 1 2 2 3 == 0
     ∧ (PrefixSums.of PrefixSums.example).block 2 2 0 3 == 0
-test "PrefixSums.blockSpec" := PrefixSums.blockSpec PrefixSums.example 1 3 1 3 == 22
+test "PrefixSums.blockSpec" :=
+  PrefixSums.blockSpec PrefixSums.example (top := 1) (bottom := 3) (left := 1) (right := 3) == 22
 test "PrefixSums.table" := PrefixSums.table [0, 0] [[0, 1], [0, 2]] == [[0, 0], [0, 1], [0, 3]]
 test "PrefixSums of no rows" := (PrefixSums.of []).block 0 0 0 0 == 0

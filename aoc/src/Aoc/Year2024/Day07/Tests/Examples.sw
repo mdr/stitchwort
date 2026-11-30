@@ -69,7 +69,10 @@ test "concatenate a number with zeros" := holds [Concatenate] 12100 [12, 100] &&
 test "concatenate then multiply" := holds allOperators 7290 [6, 8, 6, 15]
 test "a large test value" := holds allOperators 12863083290 [9, 72, 13, 7, 5, 3, 4, 2, 264, 90]
 
-test "concatenate" := concatenate 12 345 == 12345 && concatenate 0 5 == 5 && concatenate 5 0 == 50
+test "concatenate" :=
+  concatenate (left := 12) (right := 345) == 12345
+    && concatenate (left := 0) (right := 5) == 5
+    && concatenate (left := 5) (right := 0) == 50
 test "place value" := [placeValue 0, placeValue 9, placeValue 10, placeValue 345] == [10, 10, 100, 1000]
 test "evaluate, left to right" := evaluate 81 [(Add, 40), (Multiply, 27)] == 3267
 test "combinations" :=

@@ -18,7 +18,7 @@ def changesOf (first second third fourth: Int): Changes := { first, second, thir
 def best: Changes := changesOf (-2) 1 (-1) 3
 
 --| Secrets.
-test "mixing 15 into 42 gives 37" := mix 15 42 == 37
+test "mixing 15 into 42 gives 37" := mix (value := 15) (secret := 42) == 37
 test "pruning 100000000 gives 16113920" := prune 100000000 == 16113920
 test "the ten secrets after 123" :=
   (secrets 123).take 11
@@ -39,9 +39,12 @@ test "part 1 example" := (parsed """
 test "part 1 with no buyers" := solvePart1 [] == 0
 
 --| Part 2.
-test "the first ten prices of 123" := prices 9 123 == [3, 0, 6, 5, 4, 4, 6, 4, 4, 2]
-test "-1,-1,0,2 sells at 6 for 123" := (firstSales (prices 9 123)).get (changesOf (-1) (-1) 0 2) == Some 6
-test "a sale needs four changes" := (firstSales (prices 3 123)).size == 0 && (firstSales (prices 4 123)).size == 1
+test "the first ten prices of 123" := prices (count := 9) (buyer := 123) == [3, 0, 6, 5, 4, 4, 6, 4, 4, 2]
+test "-1,-1,0,2 sells at 6 for 123" :=
+  (firstSales (prices (count := 9) (buyer := 123))).get (changesOf (-1) (-1) 0 2) == Some 6
+test "a sale needs four changes" :=
+  (firstSales (prices (count := 3) (buyer := 123))).size == 0
+    && (firstSales (prices (count := 4) (buyer := 123))).size == 1
 test "the example sequence's sales" :=
   [1, 2, 3, 2024].map (buyer => (firstSales (prices 2000 buyer)).get best) == [Some 7, Some 7, None, Some 9]
 test "part 2 example" := (parsed """
@@ -54,7 +57,7 @@ test "its best sequence" := (bananasBySequence 2000 [1, 2, 3, 2024]).getOr best 
 test "part 2 on part 1's example" := solvePart2 [1, 10, 100, 2024] == 24
 test "part 2 with no buyers" := solvePart2 [] == 0
 test "a buyer whose prices never change" :=
-  bestTotal 2000 [0] == 0 && (firstSales (prices 2000 0)).toList == [(changesOf 0 0 0 0, 0)]
+  bestTotal 2000 [0] == 0 && (firstSales (prices (count := 2000) (buyer := 0))).toList == [(changesOf 0 0 0 0, 0)]
 test "the first occurrence, not the best" :=
   (firstSales [5, 4, 3, 2, 1, 9, 4, 3, 2, 1, 0]).get (changesOf (-1) (-1) (-1) (-1)) == Some 1
 

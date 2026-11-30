@@ -51,8 +51,9 @@ def tiledAgreeOn (cave: Cave) (rows columns: Nat): Bool :=
     |> .all (row =>
       0 ..< columns |> .all (column => tiledLevelAt cave (at row column) == cave.tiled.levelAt (at row column)))
 
-test "the example's levels" := parsed exampleText |> .map (cave => agreeOn cave 12 12) == Ok True
-test "the full example's levels" := parsed exampleText |> .map (cave => tiledAgreeOn cave 52 52) == Ok True
+test "the example's levels" := parsed exampleText |> .map (cave => agreeOn cave (rows := 12) (columns := 12)) == Ok True
+test "the full example's levels" :=
+  parsed exampleText |> .map (cave => tiledAgreeOn cave (rows := 52) (columns := 52)) == Ok True
 
 --| The puzzle's own illustration: a single 8, tiled, raises to 9, then
 --| wraps to 1, 2 and 3 along the top row; the bottom right tile is 8 + 8,
@@ -69,7 +70,8 @@ test "the full example's first row" :=
 
 --| Paths and their total risk, in the spec's terms.
 test "along the top, then down" :=
-  isPath (levelAt example) topLeft (route 10 10) (bottomRight 10 10) ∧ totalRisk (levelAt example) (route 10 10) == 75
+  isPath (levelAt example) topLeft (route (height := 10) (width := 10)) (bottomRight (height := 10) (width := 10))
+    ∧ totalRisk (levelAt example) (route (height := 10) (width := 10)) == 75
 test "a diagonal step isn't a path" := not (isPath (levelAt example) topLeft [at 1 1] (at 1 1))
 test "a step off the map isn't a path" := not (isPath (levelAt (caveOf [[1]])) topLeft [at 0 1] (at 0 1))
 

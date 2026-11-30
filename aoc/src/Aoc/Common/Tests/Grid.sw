@@ -34,11 +34,11 @@ test "touching" :=
     ∧ not (touching (at 1 1) (at 3 1))
 test "a path" :=
   isPath (.row == 0) (at 0 0) [at 0 1, at 0 2] (at 0 2) ∧ not (isPath (p => True) (at 0 0) [at 1 1] (at 1 1))
-test "positions" := positions 2 3 == [at 0 0, at 0 1, at 0 2, at 1 0, at 1 1, at 1 2]
+test "positions" := positions (height := 2) (width := 3) == [at 0 0, at 0 1, at 0 2, at 1 0, at 1 1, at 1 2]
 
 def small: Grid Nat := Grid.of [[1, 2, 3], [4, 5, 6]]
 
-test "a grid's size" := small.height == 2 ∧ small.width == 3 ∧ small.positions == positions 2 3
+test "a grid's size" := small.height == 2 ∧ small.width == 3 ∧ small.positions == positions (height := 2) (width := 3)
 test "cells" := small.cells == [(at 0 0, 1), (at 0 1, 2), (at 0 2, 3), (at 1 0, 4), (at 1 1, 5), (at 1 2, 6)]
 test "cells of ragged rows" := cells [[7], [], [8, 9]] == [(at 0 0, 7), (at 2 0, 8), (at 2 1, 9)]
 test "positionsWhere" := small.positionsWhere (n => n % 2 == 0) == [at 0 1, at 1 0, at 1 2]
@@ -80,13 +80,15 @@ def reached (grid: Grid Nat): List Position :=
 test "a grid's graph" :=
   reached (Grid.of [[1, 9, 1], [1, 9, 1], [1, 1, 1]]) == [at 0 0, at 0 2, at 1 0, at 1 2, at 2 0, at 2 1, at 2 2]
 test "a wall" := reached (Grid.of [[1, 9, 1], [9, 9, 1]]) == [at 0 0]
-test "a box's distances" := ((boxGraph 2 2 (p => p.row + p.column)).distances [(at 0 0, 0)]).get (at 1 1) == Some 3
+test "a box's distances" :=
+  ((boxGraph (height := 2) (width := 2) (p => p.row + p.column)).distances [(at 0 0, 0)]).get (at 1 1) == Some 3
 
 test "a box's distances with its index" :=
-  let graph := boxGraph 3 4 (p => p.row + p.column)
-  graph.distances (index := boxIndex 3 4) [(at 0 0, 0)] |> .toList == (graph.distances [(at 0 0, 0)] |> .toList)
+  let graph := boxGraph (height := 3) (width := 4) (p => p.row + p.column)
+  graph.distances (index := boxIndex (height := 3) (width := 4)) [(at 0 0, 0)] |> .toList
+    == (graph.distances [(at 0 0, 0)] |> .toList)
 
 test "a box numbers its positions row by row" :=
-  (boxIndex 3 4).number (at 2 1) == Some 9
-    ∧ (boxIndex 3 4).number (at 1 4) == None
-    ∧ (boxIndex 3 4).decode 9 == Some (at 2 1)
+  (boxIndex (height := 3) (width := 4)).number (at 2 1) == Some 9
+    ∧ (boxIndex (height := 3) (width := 4)).number (at 1 4) == None
+    ∧ (boxIndex (height := 3) (width := 4)).decode 9 == Some (at 2 1)
