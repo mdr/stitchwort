@@ -16,12 +16,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use stitchwort_cli::project::{DiskFiles, project_sources};
+use stitchwort_cli::project::project_sources;
 use stitchwort_driver::live::{Edit, LiveProject, Place, TrialOutcome};
 use stitchwort_driver::rename::{RenamePlan, Target};
 use stitchwort_syntax::{Severity, SourceMap};
 
-use super::{CacheArgs, locate_project, new_session, use_cache};
+use super::{CacheArgs, live_fill_ahead, locate_project, new_live_session, use_cache};
 
 pub(super) struct Args<'a> {
     pub target: &'a str,
@@ -72,14 +72,8 @@ fn run(args: &Args) -> u8 {
     // The library's name index and the core from the cache, as `check`
     // reads them, rather than made again: a third of a second.
     super::use_index_cache(args.cache, &project.dir);
-    let mut session = new_session(true);
-    // Nothing here reads the library's own files' navigation, so they load
-    // from the entries `check` writes.
-    session.elab.navigate_project_only();
+    let mut session = new_live_session(&project.dir);
     use_cache(&mut session, args.cache, &project.dir);
-    session.include_from(std::rc::Rc::new(DiskFiles {
-        root: project.dir.clone(),
-    }));
     let mut sources = SourceMap::new();
     let files: std::collections::BTreeMap<String, String> =
         match project_sources(&project.files, &project.name, &mut sources) {
@@ -109,6 +103,7 @@ fn run(args: &Args) -> u8 {
     if let Some(scan) = &scan {
         live.use_scan(scan);
     }
+    live.fill_ahead_with(live_fill_ahead(args.cache, &project.dir));
     let target = parse_target(args.target, &project.dir);
     let planned = live.rename_plan_scoped(&target, args.new_name);
     let plan = match planned {

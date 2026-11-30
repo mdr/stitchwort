@@ -1012,7 +1012,10 @@ enum Command {
     /// project (docs/proposals/refactoring.md). The renamed project is
     /// checked first, and compared with the project now: its diagnostics,
     /// and the meaning (content hash) of every declaration. Written only if
-    /// that finds no problem, or with `--anyway`. Exit status: 0 renamed
+    /// that finds no problem, or with `--anyway`. Where many namespaces
+    /// must be checked again, as many workers as `check` uses check them
+    /// side by side first (STITCHWORT_JOBS; not with --no-cache), with the
+    /// same result. Exit status: 0 renamed
     /// cleanly, 1 problems and nothing written, 2 refused or not understood
     /// (nothing written; `--anyway` doesn't override that), 3 written with
     /// problems left to fix
@@ -3480,6 +3483,46 @@ fn fill_in_parallel(
             .set_check_cache(std::rc::Rc::new(memory.clone()));
     }
     fill
+}
+
+/// A session for a live project's checks (`rename`, the trial commands),
+/// without its check cache: navigation for the project's files only (the
+/// library's files load from the entries `check` writes), and `include`
+/// reading the project's folder.
+fn new_live_session(dir: &Path) -> Session {
+    let mut session = new_session(true);
+    session.elab.navigate_project_only();
+    session.include_from(std::rc::Rc::new(DiskFiles {
+        root: dir.to_path_buf(),
+    }));
+    session
+}
+
+/// The fill ahead of a live project's checks (`rename`, the trial
+/// commands): as `check --jobs` fills before its check, with as many
+/// workers (`STITCHWORT_JOBS`, else `auto`), in sessions made as
+/// [`new_live_session`] makes the project's. None with one job, or
+/// without the project's check cache, where the workers would have
+/// nowhere to leave what they check.
+fn live_fill_ahead(cache: &CacheArgs, dir: &Path) -> Option<stitchwort_driver::live::FillAhead> {
+    let jobs = jobs_asked(None);
+    if jobs < 2 || cache.no_project_cache {
+        return None;
+    }
+    let store_dir = cache_dir(cache, dir)?;
+    let root = dir.to_path_buf();
+    Some(stitchwort_driver::parallel::fill_ahead(
+        stitchwort_driver::parallel::AheadJobs {
+            count: jobs,
+            stack: STACK,
+            make_session: Box::new(move |_| new_live_session(&root)),
+            make_store: Box::new(move || {
+                std::rc::Rc::new(stitchwort_driver::check_cache::CheckCache::at(&store_dir))
+            }),
+            // The process ends soon after: freeing them would take longer.
+            free_sessions: false,
+        },
+    ))
 }
 
 /// Whether `STITCHWORT_CARRY_OVER=1` turns carrying over on: only when

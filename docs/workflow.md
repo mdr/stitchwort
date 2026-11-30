@@ -667,7 +667,10 @@ cores, at most 8 and one per 2 GB of memory. Lanes and verifiers run it with
 `STITCHWORT_JOBS=2` (the repo's `.cargo/config.toml` sets it for tests, and
 the `sw:check`, `aoc:check` and `trace` tasks default to it); the load rules
 count such a check as two cores. `--jobs 1` or `STITCHWORT_JOBS=1` gives one
-job.
+job. `rename` and the commands built on the trial (`trial-edits`, `lint
+--fix`, the sweeps, `breaks`, `oracle`, `hash`) use as many workers once a
+namespace they check has six or more users left to check (SW-5302), so run
+them with `STITCHWORT_JOBS=2` too.
 
 ### Writing a brief
 

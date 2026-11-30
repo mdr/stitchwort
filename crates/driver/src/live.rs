@@ -614,6 +614,52 @@ pub struct LiveProject {
     /// The part of the project to check, if not all of it
     /// ([`LiveProject::set_scope`]).
     scope: Option<Scope>,
+    /// What fills the check cache ahead of the steps
+    /// ([`LiveProject::fill_ahead_with`]).
+    fill_ahead: Option<FillAhead>,
+    /// Whether the plan has been filled ahead already.
+    filled_ahead: bool,
+    /// What each fill ahead did.
+    fills: Vec<crate::parallel::Fill>,
+}
+
+/// Fills the check cache for checking the namespaces named, and what they
+/// use, of the project in the files given (its name for display second),
+/// as `check --jobs` does before its check ([`crate::parallel::fill`]):
+/// what [`LiveProject::fill_ahead_with`] takes. The host makes it
+/// ([`crate::parallel::fill_ahead`]), so starting threads is the host's
+/// choice, not this module's.
+pub type FillAhead = Box<
+    dyn FnMut(
+        &(dyn crate::project::Files + Sync),
+        &str,
+        &crate::project::Target,
+    ) -> crate::parallel::Fill,
+>;
+
+/// How many namespaces left to check must use the one a step has just
+/// written for [`LiveProject::fill_ahead_with`] to fill: they are the ones
+/// likely to lack an entry. A fill costs about 0.4 s more than its
+/// longest namespace (a session per worker, which loads the library files
+/// the namespaces use, and the project's analysis), and an AoC namespace
+/// takes about 0.2 s to elaborate, so a few are checked faster one at a
+/// time. An AoC day has at most four namespaces, so a rename within one
+/// day never fills (SW-5302).
+const MIN_FILL_AHEAD: usize = 6;
+
+/// A project's files as a [`LiveProject`] has them, for a fill: the texts
+/// and the configuration. `include` reads none of them: the sessions the
+/// host makes for the fill read its own files.
+struct LiveFiles(crate::project::MemoryFiles);
+
+impl crate::project::Files for LiveFiles {
+    fn entries(&self, dir: &str) -> std::io::Result<Vec<crate::project::Entry>> {
+        crate::project::Files::entries(&self.0, dir)
+    }
+
+    fn read(&self, path: &str) -> std::io::Result<String> {
+        crate::project::Files::read(&self.0, path)
+    }
 }
 
 /// A part of a project to check ([`LiveProject::set_scope`]): the
@@ -785,7 +831,72 @@ impl LiveProject {
             planned_ahead: false,
             exhausted: Default::default(),
             scope: None,
+            fill_ahead: None,
+            filled_ahead: false,
+            fills: Vec::new(),
         }
+    }
+
+    /// Fills the check cache in parallel with `fill` once a step has
+    /// elaborated a namespace and written its entry, and enough of the
+    /// namespaces left to check use it ([`MIN_FILL_AHEAD`]): once per plan
+    /// (a change of the texts or the scope makes a new one). The steps then
+    /// replay what the fill wrote, so what they report, declare and answer
+    /// is what they would without it, and the entries are those the steps
+    /// would write: the
+    /// fill's sessions must be made as this project's is (navigation, the
+    /// store, `include`), and checked namespaces that fail write nothing in
+    /// either. It only decides how many entries the steps find (as `check
+    /// --jobs` does, docs/proposals/parallel-checking.md §9.4). `None`, the
+    /// default, checks one namespace at a time. The session's cancellation
+    /// flag doesn't reach a fill, which runs to its end: not for a caller
+    /// that cancels steps (the language server).
+    ///
+    /// An elaboration is what starts it: until then every step has
+    /// replayed, so the rest likely will too, and a fill that only plans
+    /// costs more than their replays (a session and the project's
+    /// analysis). What uses a namespace just elaborated likely lacks an
+    /// entry, its key covering that namespace's interface. After an edit,
+    /// the first namespace elaborated is the edited one, below everything
+    /// the edit makes elaborate again.
+    pub fn fill_ahead_with(&mut self, fill: Option<FillAhead>) {
+        self.fill_ahead = fill;
+    }
+
+    /// What each fill ahead did, in order.
+    pub fn fills(&self) -> &[crate::parallel::Fill] {
+        &self.fills
+    }
+
+    /// Fills the check cache for the rest of the plan, if
+    /// [`LiveProject::fill_ahead_with`] says to, and enough of it uses the
+    /// namespace the last step wrote ([`MIN_FILL_AHEAD`]).
+    fn fill_rest(&mut self) {
+        if self.filled_ahead || self.fill_ahead.is_none() {
+            return;
+        }
+        let (Some(last), Some(analysis)) = (self.steps.last(), self.analysis.as_ref()) else {
+            return;
+        };
+        let users: BTreeSet<String> = dependents(analysis, &last.name).into_iter().collect();
+        if self.plan.iter().filter(|n| users.contains(*n)).count() < MIN_FILL_AHEAD {
+            return;
+        }
+        let (Some(fill), Some(config)) = (self.fill_ahead.as_mut(), self.config.as_ref()) else {
+            return;
+        };
+        self.filled_ahead = true;
+        let began = Instant::now();
+        let mut files = self.texts.clone();
+        files.insert(crate::project::CONFIG.to_string(), config.clone());
+        let files = LiveFiles(crate::project::MemoryFiles {
+            files,
+            reversed: false,
+        });
+        let target = crate::project::Target::Namespaces(self.plan.iter().cloned().collect());
+        let done = fill(&files, &self.project, &target);
+        self.fills.push(done);
+        phases::add("fill ahead", began.elapsed());
     }
 
     /// Checks only `scope` of the project from now on, or all of it with
@@ -955,8 +1066,10 @@ impl LiveProject {
         let result = self.step_inner();
         phases::end();
         let (stack, _) = stitchwort_syntax::stack::probe::take();
+        let mut wrote = false;
         if let Ok(Progress::Checked { .. }) = &result {
             let after = self.session.elab.check_cache_stats();
+            wrote = after.namespace_written > before.namespace_written;
             let how = if after.namespace_rechecked > before.namespace_rechecked {
                 "carried over, checked again by the kernel"
             } else if after.namespace_carried > before.namespace_carried {
@@ -995,6 +1108,9 @@ impl LiveProject {
             let name = format!("{} ({how}){why}", self.last_checked().unwrap_or_default());
             phases::step(&name, !why.is_empty(), stack, began.elapsed());
             phases::add(how, began.elapsed());
+        }
+        if wrote {
+            self.fill_rest();
         }
         result
     }
@@ -1328,6 +1444,7 @@ impl LiveProject {
     /// Rewinds to the steps that are still good, and plans the rest.
     fn plan_steps(&mut self) {
         self.dirty = false;
+        self.filled_ahead = false;
         self.parse_scratch();
         self.outlines_stale = true;
         self.declared = None;
