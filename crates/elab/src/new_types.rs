@@ -154,18 +154,29 @@ pub(crate) fn mismatch_note(
     })
 }
 
-/// `a ..< b` and `a ..= b` where an end is a `new` type over `Nat` (no
-/// parameters): the `Nat` range of the `.value`s, mapped through the
-/// constructor, `(a.value ..< b.value).map T`. The other end is checked
-/// at `T`, so a literal is `T`'s (the note, or `with literals`). `None`
-/// when neither end infers to such a type, so the ordinary range's error
-/// stands.
-pub(crate) fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<Option<(Term, Value)>> {
+/// Whether `ty` is a `new` type.
+pub(crate) fn is_new_type(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(new_type_of(cx, ty)?.is_some())
+}
+
+/// The `new` type over `Nat` (no parameters) that an end of the range
+/// `a ..< b` has, if one does: found by inferring the ends and then
+/// forgetting it, as `membership::container_kind` does, so the range is
+/// elaborated once, whichever way it goes. An end that doesn't infer
+/// decides nothing (its own error is reported when the range is built).
+fn range_type(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<Option<DataId>> {
     let nat = crate::check::builtin_data(cx, Builtin::Nat)?;
+    let snapshot = crate::undo::Snapshot::take(cx);
     let mut found = None;
     for end in [a, b] {
-        let Ok((_, ty)) = crate::check::infer(cx, end) else {
+        // A numeral's type comes from its other end.
+        if crate::numbers::literal(end).is_some() {
             continue;
+        }
+        let ty = match crate::check::infer(cx, end) {
+            Ok((_, ty)) => ty,
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => continue,
         };
         let Some((d, args)) = new_type_of(cx, &ty)? else {
             continue;
@@ -177,7 +188,18 @@ pub(crate) fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<Optio
             break;
         }
     }
-    let Some(d) = found else {
+    snapshot.restore(cx);
+    Ok(found)
+}
+
+/// `a ..< b` and `a ..= b` where an end is a `new` type over `Nat` (no
+/// parameters): the `Nat` range of the `.value`s, mapped through the
+/// constructor, `(a.value ..< b.value).map T`. The other end is checked
+/// at `T`, so a literal is `T`'s (the note, or `with literals`). `None`
+/// when neither end has such a type: the ordinary range, whose messages
+/// are unchanged.
+pub(crate) fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<Option<(Term, Value)>> {
+    let Some(d) = range_type(cx, a, b)? else {
         return Ok(None);
     };
     let span = a.span().to(b.span());

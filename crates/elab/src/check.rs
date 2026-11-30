@@ -8019,6 +8019,9 @@ fn warn_range_in_brackets(cx: &Ctx, items: &[Expr]) {
 /// unfolding, so goals and messages print them back as ranges. `Nat` only
 /// for now.
 fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
+    if let Some(ranged) = crate::new_types::range(cx, op, a, b)? {
+        return Ok(ranged);
+    }
     let span = a.span().to(b.span());
     let end = match op {
         BinOp::RangeThrough => Expr::Binary(
@@ -8038,14 +8041,7 @@ fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
         )),
         Box::new(end),
     );
-    let result = infer(cx, &call);
-    if let Err(e) = &result
-        && e.code == "E-TYPE-MISMATCH"
-        && let Some(ranged) = crate::new_types::range(cx, op, a, b)?
-    {
-        return Ok(ranged);
-    }
-    result.map_err(|e| {
+    infer(cx, &call).map_err(|e| {
         // Only an end that isn't a number: a mismatch inside an operand
         // (`xs ++ 0 ..< 2` reads as `(xs ++ 0) ..< 2`) is its own error.
         let at_operand = e
