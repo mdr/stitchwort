@@ -186,6 +186,7 @@ on unless noted (D3468):
 | `stitchwort.typeSearch.live` | Search by Type's results update as you type (on Enter when off) |
 | `stitchwort.goals.openAutomatically` | open the Goals panel when a `.sw` file with a `?` opens (off by default) |
 | `stitchwort.path` | the `stitchwort` program (restarts the server) |
+| `stitchwort.restartOnRebuild` | restart the server by itself when its program is rebuilt (on by default) |
 
 The first six are sent to the server in `initializationOptions` and, when one
 changes, in `workspace/didChangeConfiguration` (`{"settings": {"stitchwort":
@@ -204,6 +205,24 @@ folder as the working directory. It serves `.sw` files on disk and
 changes. Which project a file belongs to is the server's decision. The server's
 log is in the "Stitchwort" output channel. Changing `stitchwort.path` restarts
 it. If the program can't be run, a warning says so.
+
+### Restart on rebuild
+
+The extension watches the program it launches (the `stitchwort.path` setting,
+or `stitchwort` found on PATH, with symlinks followed) and restarts the server
+by itself, as "Stitchwort: Restart Server" does, when it is rebuilt: no window
+reload after `task build`. It watches the program's folder with `fs.watch` and
+also stats the file every 2 s, then waits until the file has stopped changing
+for half a second and is a non-empty executable: a build writes it in steps,
+and may replace it. If the program vanishes mid-build the running server stays
+until a complete one is back. A "Stitchwort: server restarted (new build)"
+note shows in the status bar for 5 s. Turn it off with
+`stitchwort.restartOnRebuild`. The logic is `rebuild.js`.
+
+When the installed extension is newer than the running one (a higher version
+folder, or this folder reinstalled), a notification offers "Reload Window".
+The extension never reloads the window itself: new extension code only loads
+on a reload.
 
 ## Recovery messages
 
@@ -254,15 +273,18 @@ machine-scoped setting, so a workspace can't redirect it.
 It installs the one npm dependency (`vscode-languageclient`, exact version in
 `package.json` and `package-lock.json`), packages this folder as a `.vsix` and
 runs `code --install-extension` (modern VS Code ignores folders symlinked into
-`~/.vscode/extensions`). Then run "Developer: Reload Window". Rerun it after
-changing the extension.
+`~/.vscode/extensions`). A window that has the extension open offers "Reload
+Window" in a notification a moment later; or run "Developer: Reload Window".
+Rerun it after changing the extension. A rebuilt `stitchwort` program needs no
+reload at all (see "Restart on rebuild").
 
 ## Tests
 
     task test:vscode    # or: node --test "editors/vscode/test/*.test.js"
 
-`client.js` (how the server is started, which documents it serves) doesn't
-import `vscode`, so it is tested directly. `test/fake-server.js` is a tiny LSP
+`client.js` (how the server is started, which documents it serves) and
+`rebuild.js` (the rebuild watcher, with a fake clock) don't
+import `vscode`, so they are tested directly. `test/fake-server.js` is a tiny LSP
 server over stdio with canned answers to the standard methods (full-text sync,
 publishDiagnostics, definition, hover, references, documentSymbol); the tests
 start it the way the client starts the real one. `task test:vscode` runs
