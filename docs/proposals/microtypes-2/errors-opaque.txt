@@ -1,0 +1,45 @@
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Opaque.sw:14:17 ]
+    │
+ 14 │ def e30: Nat := t1 + 1
+    │                 ─┬  
+    │                  ╰── expected `Nat`, but this has type `Token`
+    │ 
+    │ Note 1: `Probe.Opaque.Token` is opaque, so its body isn't used here
+    │ 
+    │ Note 2: make this an `opaque def` and add `unfolding Probe.Opaque.Token` after its signature, or rewrite with `Probe.Opaque.Token.unfold`
+    │ 
+    │ Note 3: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-INSTANCE-NONE] Error: no `DecEq` instance for `Token`
+    ╭─[ today/src/Probe/Opaque.sw:16:18 ]
+    │
+ 16 │ def e31: Bool := t1 == Token.of 7
+    │                  ────────┬───────  
+    │                          ╰───────── this needs `DecEq Token`
+────╯
+[E-INSTANCE-HEAD] Error: an instance must be for a type name applied to distinct variables, like `Show (List a)`; `Show Token` isn't
+    ╭─[ today/src/Probe/Opaque.sw:18:10 ]
+    │
+ 18 │ instance Token.instShow: Show Token := Show.fromText (t => "token")
+    │          ───────┬──────  
+    │                 ╰──────── an instance must be for a type name applied to distinct variables, like `Show (List a)`; `Show Token` isn't
+    │ 
+    │ Note 1: so two instances of one interface overlap exactly when they're for the same type name; use a named alternative (a `def` of the interface's type, passed by name) for anything more specific
+    │ 
+    │ Note 2: `Probe.Opaque.Token` is another name for a type, and the instance is for that type
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ today/src/Probe/Opaque.sw:20:58 ]
+    │
+ 20 │ theorem roundTrip ∀ (n: Nat): (Token.of n).number = n := byComputing
+    │                                                          ─────┬─────  
+    │                                                               ╰─────── `Token.number (Token.of n)` and `n` aren't equal
+    │ 
+    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 2: `Probe.Opaque.Token.number` and `Probe.Opaque.Token.of` are opaque, so their bodies aren't used here
+    │ 
+    │ Note 3: add `unfolding Probe.Opaque.Token.number` and `unfolding Probe.Opaque.Token.of` after this declaration's signature
+────╯
+4 errors: in `Probe.Opaque.Token.instShow`, `Probe.Opaque.e30`, `Probe.Opaque.e31` and 1 more

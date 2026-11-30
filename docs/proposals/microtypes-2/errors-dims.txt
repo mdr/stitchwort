@@ -1,0 +1,24 @@
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Dims.sw:42:34 ]
+    │
+ 42 │ def e22: Metres := distance.plus duration
+    │                                  ────┬───  
+    │                                      ╰───── expected `Quantity metre`, but this has type `Seconds`
+    │ 
+    │ Note: `Seconds` is `Quantity { length = 0, time = 1 }`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Dims.sw:44:19 ]
+    │
+ 44 │ def e23: Speed := distance.times duration
+    │                   ───────────┬───────────  
+    │                              ╰───────────── expected `Quantity (Dim.minus metre second)`, but this has type `Quantity (Dim.plus metre second)`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Dims.sw:47:77 ]
+    │
+ 47 │ def swap [d e: Dim] (a: Quantity d) (b: Quantity e): Quantity (d.plus e) := b.times a
+    │                                                                             ────┬────  
+    │                                                                                 ╰────── expected `Quantity (d.plus e)`, but this has type `Quantity (e.plus d)`
+────╯
+3 errors: in `Probe.Dims.e22`, `Probe.Dims.e23` and `Probe.Dims.swap`

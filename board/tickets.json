@@ -1,5 +1,5 @@
 {
-  "next": 5311,
+  "next": 5313,
   "tickets": [
     {
       "id": 47,
@@ -32174,7 +32174,7 @@
     {
       "id": 5307,
       "title": "Microtypes round 2 (D3825): ergonomic newtype-style types for isolated IDs (Nat or Text, no arithmetic: keys, equality) and units with arithmetic (no mixing seconds/minutes, feet/inches); research paper revisiting docs/proposals/microtypes.md (D1064-D1070), SW-578, SW-3795",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -32231,6 +32231,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5304 (30 Nov 2026). DeepSeek.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5311,
+      "title": "A derived order on a one-field record is opaque to proofs: h: a < b has type Seconds.%compare a b = Less, and neither h nor arithmetic reaches a.value < b.value; give derived Ord on records a lemma or unfolding so the order reads through the field",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-5307 (Fable, 30 Nov 2026), docs/proposals/microtypes-2.md probes. Independent of the microtypes design.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5312,
+      "title": "E-CANNOT-INFER on let g := { value = 10 } lists every one-field record in scope that has a value field; rank or trim the candidates",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5307 probes.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

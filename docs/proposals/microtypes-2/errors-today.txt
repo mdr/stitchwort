@@ -1,0 +1,148 @@
+[E-PARSE] Error: expected a parameter such as `(x: Nat)`, or `:` and the definition's type, but found `:=`
+    ╭─[ today/src/Probe/Errors.sw:10:8 ]
+    │
+ 10 │ def e2 := (10: GuardId)
+    │        ─┬  
+    │         ╰── here
+────╯
+[E-PARSE] Error: expected a parameter such as `(x: Nat)`, or `:` and the definition's type, but found `:=`
+    ╭─[ today/src/Probe/Errors.sw:21:8 ]
+    │
+ 21 │ def e5 := { value = 10 }
+    │        ─┬  
+    │         ╰── here
+────╯
+[E-PARSE] Error: expected a parameter such as `(x: Nat)`, or `:` and the definition's type, but found `:=`
+    ╭─[ today/src/Probe/Errors.sw:25:8 ]
+    │
+ 25 │ def e6 := five + twoMinutes
+    │        ─┬  
+    │         ╰── here
+────╯
+[E-PARSE] Error: expected a parameter such as `(x: Nat)`, or `:` and the definition's type, but found `:=`
+    ╭─[ today/src/Probe/Errors.sw:37:9 ]
+    │
+ 37 │ def e10 := five * five
+    │         ─┬  
+    │          ╰── here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ today/src/Probe/Errors.sw:7:20 ]
+   │
+ 7 │ def e1: GuardId := 10
+   │                    ─┬  
+   │                     ╰── expected `GuardId`, but this has type `Nat`
+   │ 
+   │ Note: a numeral can only be the prelude's `Nat` or `Int`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Errors.sw:14:24 ]
+    │
+ 14 │ def e3: Bool := ten == badge
+    │                 ─┬─    ──┬──  
+    │                  ╰──────────── this comparison is on `GuardId` because of this
+    │                          │    
+    │                          ╰──── expected `GuardId`, but this has type `BadgeId`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Errors.sw:18:23 ]
+    │
+ 18 │ def e4: Nat := lookup 10
+    │                       ─┬  
+    │                        ╰── expected `GuardId`, but this has type `Nat`
+    │ 
+    │ Note: (see the note above: "a numeral can only…")
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Errors.sw:28:27 ]
+    │
+ 28 │ def e7: Seconds := five + 1
+    │                           ┬  
+    │                           ╰── expected `Seconds`, but this has type `Nat`
+    │ 
+    │ Note 1: (see the note above: "a numeral can only…")
+    │ 
+    │ Note 2: for another type's zero or one, write `Add.zero` or `Mul.one`
+    │ 
+    │ Note 3: this arithmetic is on `Seconds` because `Seconds` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: `-` gives a `Nat` or an `Int`
+    ╭─[ today/src/Probe/Errors.sw:31:20 ]
+    │
+ 31 │ def e8: Seconds := five - five
+    │                    ─────┬─────  
+    │                         ╰─────── but `Seconds` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: `*` gives a `Nat` or an `Int`
+    ╭─[ today/src/Probe/Errors.sw:34:20 ]
+    │
+ 34 │ def e9: Seconds := five * 3
+    │                    ────┬───  
+    │                        ╰───── but `Seconds` is expected here
+    │ 
+    │ Note: on other types `*` is `Mul.mul`, and there's no `Mul` instance for `Seconds` here
+────╯
+[E-TYPE-MISMATCH] Error: `/` gives a `Nat` or an `Int`
+    ╭─[ today/src/Probe/Errors.sw:40:21 ]
+    │
+ 40 │ def e11: Seconds := five / 2
+    │                     ────┬───  
+    │                         ╰───── but `Seconds` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Errors.sw:46:17 ]
+    │
+ 46 │ def e13: Nat := ten * 3
+    │                 ─┬─  
+    │                  ╰─── expected `Nat`, but this has type `GuardId`
+    │ 
+    │ Note: this arithmetic is on `Nat` because `Nat` is expected here
+────╯
+[E-NOT-A-FUNCTION] Error: this isn't a function
+    ╭─[ today/src/Probe/Errors.sw:49:21 ]
+    │
+ 49 │ def e14: GuardId := GuardId 10
+    │                     ─────┬────  
+    │                          ╰────── it's applied to an argument, but its type is `Type`
+────╯
+[E-UNKNOWN-NAME] Error: no function `mk` in `Probe.Works.GuardId`
+    ╭─[ today/src/Probe/Errors.sw:52:21 ]
+    │
+ 52 │ def e15: GuardId := GuardId.mk 10
+    │                     ─────┬────  
+    │                          ╰────── `Probe.Works.GuardId` has no `mk`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Errors.sw:58:27 ]
+    │
+ 58 │ def e17: List GuardId := [1, 2, 3]
+    │                           ┬  
+    │                           ╰── expected `GuardId`, but this has type `Nat`
+    │ 
+    │ Note: (see the note above: "a numeral can only…")
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a.plus b = b.plus a`
+    ╭─[ today/src/Probe/Errors.sw:61:48 ]
+    │
+ 61 │ theorem e18 ∀ (a b: Seconds): a + b = b + a := arithmetic
+    │                                                ─────┬────  
+    │                                                     ╰────── unsupported structure: this goal isn't linear arithmetic on `Nat` or `Int`
+    │ 
+    │ Note 1: `arithmetic` proves `a <= b`, `a < b` and `a = b` between `Nat`s or `Int`s built from `+`, `-`, numbers, multiplication, division and remainder by a number, `Nat.toInt`, `Int.natAbs`, `Nat.max` and `Nat.min`, `Void`, and `Not`, `Or`, `&&`, `||`, `not` and `… = True`/`False` around comparisons
+    │ 
+    │ Note 2: for any other goal, `arithmetic` looks for facts that contradict each other, and found none
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a.value < b.value`
+    ╭─[ today/src/Probe/Errors.sw:64:63 ]
+    │
+ 64 │ theorem e19 ∀ (a b: Seconds) (h: a < b): a.value < b.value := arithmetic
+    │                                                               ─────┬────  
+    │                                                                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: none in scope
+    │ 
+    │ Note 2: atoms: `a.value`, `b.value`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): a.value = 0, b.value = 0
+────╯
+17 errors: in `Probe.Errors.e1`, `Probe.Errors.e3`, `Probe.Errors.e4` and 14 more

@@ -1,0 +1,48 @@
+[E-STD-NAMESPACE] Error: `Nat` is a namespace of the standard library, which a program can't add to
+   ╭─[ today/src/Probe/Ideas.sw:7:5 ]
+   │
+ 7 │ def Nat.seconds (n: Nat): Seconds := { value = n }
+   │     ─────┬─────  
+   │          ╰─────── `Nat` here means `Std.Nat`
+   │ 
+   │ Note: define it in your own namespace, or without one: `seconds`
+───╯
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `seconds`
+   ╭─[ today/src/Probe/Ideas.sw:9:23 ]
+   │
+ 9 │ test "5.seconds" := 5.seconds == five
+   │                       ───┬───  
+   │                          ╰───── looked in `Nat`
+───╯
+[E-INSTANCE-ORPHAN] Error: `Show Metres` must be declared in `Std` (which owns `Show`) or `Std` (which owns `Nat`)
+    ╭─[ today/src/Probe/Ideas.sw:26:10 ]
+    │
+ 26 │ instance Metres.instShow: Show Metres := Show.fromText (m => "${mixed} m")
+    │          ───────┬───────  
+    │                 ╰───────── `Show Metres` must be declared in `Std` (which owns `Show`) or `Std` (which owns `Nat`)
+    │ 
+    │ Note 1: this is `Probe.Ideas`; a named alternative (a `def` of type `Show Metres`) can be declared here and passed by name
+    │ 
+    │ Note 2: `Probe.Ideas.Metres` is another name for `Nat`, which `Std` owns
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Ideas.sw:31:33 ]
+    │
+ 31 │ def Token.of (n: Nat): Token := n
+    │                                 ┬  
+    │                                 ╰── expected `Token`, but this has type `Nat`
+    │ 
+    │ Note 1: `Probe.Ideas.Token` is opaque, so its body isn't used here
+    │ 
+    │ Note 2: make this an `opaque def` and add `unfolding Probe.Ideas.Token` after its signature, or rewrite with `Probe.Ideas.Token.unfold`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/Ideas.sw:44:27 ]
+    │
+ 44 │ def e21: Bool := g1.id == b1.id
+    │                  ──┬──    ──┬──  
+    │                    ╰───────────── this comparison is on `Id Guard` because of this
+    │                             │    
+    │                             ╰──── expected `Id Guard`, but this has type `Id Badge`
+────╯
+4 errors: in `Probe.Ideas.Metres.instShow`, `Probe.Ideas.test "5.seconds"`, `Probe.Ideas.Token.of` and 1 more

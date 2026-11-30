@@ -1,0 +1,92 @@
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ today/src/Probe/More.sw:6:21 ]
+   │
+ 6 │ def e2: GuardId := (10: GuardId)
+   │                     ─┬  
+   │                      ╰── expected `GuardId`, but this has type `Nat`
+   │ 
+   │ Note: a numeral can only be the prelude's `Nat` or `Int`
+───╯
+[E-CANNOT-INFER] Error: can't tell which record type this literal is
+   ╭─[ today/src/Probe/More.sw:9:12 ]
+   │
+ 9 │   let g := { value = 10 }
+   │            ───────┬──────  
+   │                   ╰──────── nothing here says what type it should have
+   │ 
+   │ Note 1: more than one record type has exactly these fields: `Probe.Works.GuardId`, `Probe.Works.BadgeId`, `Probe.Works.Seconds`, `Probe.Works.Minutes`
+   │ 
+   │ Note 2: pick one with a type annotation, as in `({ value = … }: Probe.Works.GuardId)`
+───╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/More.sw:13:27 ]
+    │
+ 13 │ def e6: Seconds := five + twoMinutes
+    │                           ─────┬────  
+    │                                ╰────── expected `Seconds`, but this has type `Minutes`
+    │ 
+    │ Note: this arithmetic is on `Seconds` because `Seconds` is expected here
+────╯
+[E-TYPE-MISMATCH] Error: `*` gives a `Nat` or an `Int`
+    ╭─[ today/src/Probe/More.sw:15:21 ]
+    │
+ 15 │ def e10: Seconds := five * five
+    │                     ─────┬─────  
+    │                          ╰─────── but `Seconds` is expected here
+    │ 
+    │ Note: on other types `*` is `Mul.mul`, and there's no `Mul` instance for `Seconds` here
+────╯
+[E-DUPLICATE] Error: `RoomId.number` is already defined
+    ╭─[ today/src/Probe/More.sw:24:5 ]
+    │
+ 18 │ type RoomId = | Room (number: Nat)
+    │ ─────────────────┬────────────────  
+    │                  ╰────────────────── first defined here
+    │ 
+ 24 │ def RoomId.number: RoomId → Nat
+    │     ──────┬──────  
+    │           ╰──────── `RoomId.number` is already defined
+    │ 
+    │ Note: `number` is a shared field of `Probe.More.RoomId`: its constructor `Room` has it, so `Probe.More.RoomId.number` is generated; delete this definition and use the field
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/More.sw:35:27 ]
+    │
+ 35 │ def e20: Bool := lobby == Door 1
+    │                  ──┬──    ───┬──  
+    │                    ╰────────────── this comparison is on `RoomId` because of this
+    │                              │    
+    │                              ╰──── expected `RoomId`, but this has type `DoorId`
+────╯
+[E-AMBIGUOUS] Error: `Feet` could mean `Probe.More.Feet` or `Probe.More.Feet.Feet`
+    ╭─[ today/src/Probe/More.sw:40:22 ]
+    │
+ 38 │ type Feet = | Feet (n: Nat)
+    │      ──┬─     ──┬─  
+    │        ╰──────────── `Probe.More.Feet` is declared here
+    │                 │   
+    │                 ╰─── `Probe.More.Feet.Feet` is declared here
+    │ 
+ 40 │ def sixFeet: Feet := Feet 6
+    │                      ──┬─  
+    │                        ╰─── `Feet` is both a type and its constructor
+    │ 
+    │ Note: `Probe.More.Feet` names both the type and its constructor `Probe.More.Feet.Feet`; where a type is written it means the type, and here a value is wanted, so write the constructor as `Probe.More.Feet.Feet`, or rename it, as in `| MkFeet`
+────╯
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ today/src/Probe/More.sw:47:67 ]
+    │
+ 47 │ theorem ltValue ∀ (a b: Seconds) (h: a < b): a.value < b.value := h
+    │                                                                   ┬  
+    │                                                                   ╰── expected `a.value < b.value`, but this has type `Probe.Works.Seconds.%compare a b = Less`
+────╯
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ today/src/Probe/More.sw:49:68 ]
+    │
+ 49 │ theorem ltValue2 ∀ (a b: Seconds) (h: a < b): a.value < b.value := byComputing
+    │                                                                    ─────┬─────  
+    │                                                                         ╰─────── `a.value < b.value` and `True` aren't equal
+    │ 
+    │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+────╯
+9 errors: in `Probe.More.e2`, `Probe.More.e5`, `Probe.More.e6` and 6 more
