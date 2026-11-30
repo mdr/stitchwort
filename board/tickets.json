@@ -30672,7 +30672,7 @@
     {
       "id": 5225,
       "title": "Named-arguments sweep in aoc tests: lint --fix=named-arguments per Tests namespace, then a hand pass on repeated tables (e.g. 2018 Day 18's nine solvePart1 7 … calls through a small test helper)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5225",
       "labels": [
@@ -30680,10 +30680,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026). 99 of 109 L-NAMED-ARGUMENTS hints are in tests; 64 of 86 sampled hide roles a reader can't see (List.rangeFrom 154 0 is count, start). DeepSeek or Sonnet, about 25 min.",
+      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026). 99 of 109 L-NAMED-ARGUMENTS hints are in tests; 64 of 86 sampled hide roles a reader can't see (List.rangeFrom 154 0 is count, start). DeepSeek or Sonnet, about 25 min.\n\nDone (DeepSeek): 97 auto + 5 hand fixes in 19 files; onExample helper in 2024 Day 18; Nat.xor reverted to positional by the orchestrator (SW-5229). The fixer silently left 5 hints (later bracketed argument or def body): add to SW-5194's 'every offered fix accounted for'. Model result: DeepSeek, needed fixes (named Nat.xor's arguments), 25 min (est. 30).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "5078138ea",
+        "60b5386c5"
+      ]
     },
     {
       "id": 5226,
