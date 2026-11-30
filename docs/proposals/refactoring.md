@@ -341,7 +341,7 @@ trial reports whatever follows. A local's binder must be lowercase: an
 uppercase name where one is bound reads as a constructor (the parser's
 "parameter names start with a lowercase letter"). Data types, constructors,
 abilities and namespaces must be uppercase, and fields and operations
-lowercase, but renaming those is R7 and not built.
+lowercase (R7, below, renames them, with the same rule as a caveat).
 
 **Refusal kinds.** Overridable by `--anyway` (exit 3, written, the rest
 listed): a local given an uppercase name; a site of the old name that rename
@@ -355,3 +355,99 @@ a library file or don't fit the text, and a project still being checked.
 Already overridable: a clash, a changed meaning, new diagnostics (the trial's
 problems, exit 3). The JSON marks each refusal with `overridable`, and lists
 what a forced rename leaves under `overridden`.
+
+## As built: types, constructors, fields, operations and namespaces (R7, SW-5349)
+
+`stitchwort rename` and the editor's rename now take every kind of name a
+project declares except a test: data types, records (a `new` type with its
+constructor, which is named as it), interfaces and their methods, abilities
+and their operations, constructors, fields, and namespaces. A member is
+named under its owner: `Shop.Shape.Circle`, `Shop.Pt.x`, `Shop.Ask.ask`.
+Instances rename as definitions.
+
+**How hashes treat these names.** Data types are nominal, so a data type's
+hash covers its full name (`data.path`), each constructor's name and each
+field's name (`hash.rs`, `ctors`); an interface is a record, so its methods
+are fields, and an ability is a data type whose operations are constructors
+named `%op`. A reference is hashed as its target's hash, so renaming any of
+these moves the hash of the type and of everything that mentions it,
+transitively. A data group is ordered by name, so a rename can also reorder
+one. Definitions' own names, binders and locals are not hashed. A derived
+`Show` writes constructors' and fields' names into text literals (`"Circle"`,
+`", radius = "`), so its body changes too.
+
+**The trial through a name map.** The promise is
+`Promise::SameMeaningRenamed { renames, names }`: `names` (`NameMap`) lists
+the renamed types (old to new full name), constructors, operations and
+fields (owner, old, new), and segments of equation names. The trial hashes
+the project *after* the edit with the new names mapped back to the old
+(`hash::Renaming`, a third mode of the hasher beside the content and
+proofless hashes, with its own caches), and compares with the content
+hashes from before: every hash must be equal, as for a function's rename.
+The map covers the data's full names (and so a group's order), constructor
+and field names, and, in the derived `T.%show` alone, the text literals
+derive_show writes for a renamed constructor or field. That is the one change
+of behaviour a rename of data makes, which the trial allows and the rename
+reports as a note ("a derived `Show` prints `Disc` where it printed
+`Circle`"; `notes` in the JSON, a message in the editor), as Q4 recommended.
+The exported JavaScript's field keys change too, which nothing reports yet.
+A theorem left stated by the check cache has no body to hash again: its
+recorded content hash is used, which is conservative (a false "changed
+meaning", never a missed one). A namespace that a namespace rename renames
+is compared with itself under its old name.
+
+**Derived names that follow.** Declarations are matched by position and by
+name through the promise: a renamed type's `T.*` (`T.%show`, `T.%instOrd`,
+`T.ext`, `T.%compare`, `Pt.sum`) by the type's rename; a constructor's
+`T.%Circle%0`, `%Circle%pack`, `%Circle%unpack`, `%Circle%0%at` and a
+field's `T.x`, `Sized.%size` by the member's; equation lemmas named after a
+constructor through a `match` (`unlink.eq.planned`, any segment after `eq`
+or `eqK`) by the decapitalised constructor. Where user code writes them, the
+text follows: a type's members written after it (`Pt.sum p`, `Shape.Circle`,
+`def Pt.sum`; written without it, `p.sum` or `Circle`, there is nothing to
+edit), `f.eq.planned` in a proof, and an interface's instance argument named
+at a call, `Area.area [area := linear]` (the method's instance parameter is
+named after the interface, lowercased). A punned field `{ x }` is written
+out as `{ across = x }`, and a field written `{ across = x }` renamed to `x`
+is punned again, so a rename and back restores the text.
+
+**References added.** The elaborator didn't note two uses: a `new` type's
+name (a type and its constructor of the same name resolve as an ambiguity,
+which `note_name` skipped; it now notes whichever `named` picks), and an
+ability's name in its own operations' rows (`ask: () -> {Ask} Nat`, checked
+by its text only; now noted once the ability is declared).
+
+**Namespaces and file moves.** A namespace is named by its full name or by a
+position in a `namespace` or `import` line's path (the namespace up to the
+component there); the new name replaces its last component, and the
+namespaces under it follow. Edited: the `namespace` lines of its files and
+those under it, the `import` lines naming any of them, and every name
+written qualified by them whose written form lines up with the full name.
+Types declared in them are in the name map. Projects don't require a file's
+path to match its namespace, so the trial needs no move; a file whose path
+follows its namespace (`src/Probe/Types.sw` for `Probe.Types`, or any file of
+a folder named after it, `src/Trip/Proofs/Order.sw` for `Trip.Proofs`)
+moves after the edits are written. The CLI moves it with a plain rename
+(version control sees a delete and an add until both are staged) and
+removes the folder it leaves if empty, and won't move onto an existing file;
+the server adds `rename` operations to `documentChanges`, and tells a client
+that takes only `changes` which files weren't moved. `RenamePlan::moves`
+and the JSON's `moves` list them.
+
+**Case.** As SW-5345: the parser's rules, as a caveat that `--anyway`
+overrides. Checked against the parser: a data type, record, interface,
+ability, constructor and namespace must start with an uppercase letter
+("expected a constructor name (starting with an uppercase letter)"), a field
+and an operation with a lowercase one ("expected a field name", "expected
+an operation name").
+
+**Not done.** A test can't be renamed. A `new` type's field is always
+`value`, which isn't written, so renaming it is refused as a site not found.
+A namespace rename can't move a namespace to another parent (`Day5` to
+`Year2021.Day05`), only rename its last component, and doesn't edit a
+namespace named as an import's item (`import Probe (Types)`). The equation
+segment rule maps a segment of the old constructor's name in any equation
+name, so a definition matching on another type with a constructor of the
+same name would be reported as changed (never silently passed). The server
+keeps the moved files' texts under their old paths until the client's file
+events arrive. Not measured on `aoc/`.

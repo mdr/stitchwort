@@ -982,7 +982,10 @@ impl LiveProject {
                 .declaration_at(&mut outlines, &placed.path, placed.range)
                 .map(|short_name| {
                     let namespace = outlines.namespace(&placed.path).unwrap_or_default();
-                    short(&namespace, &promise.renamed(&full(&namespace, &short_name)))
+                    short(
+                        &promise.renamed(&namespace),
+                        &promise.renamed(&full(&namespace, &short_name)),
+                    )
                 });
             *keys
                 .entry((placed.path, placed.diagnostic.code, decl))
@@ -1033,7 +1036,9 @@ impl LiveProject {
     ) -> (Vec<ChangedMeaning>, Accepted) {
         let renaming = promise.renaming();
         let now = self.hashes(
-            |_, name| before.contains_key(name),
+            |_, name| {
+                before.contains_key(name) || before.keys().any(|k| promise.renamed(k) == name)
+            },
             promise.compares_statements(),
             false,
             renaming.as_ref(),
@@ -1068,7 +1073,14 @@ impl LiveProject {
                         || same_data(g, &new_ids, was, id)))
         };
         for step in &self.steps {
-            let (Some(was), Some(is)) = (before.get(&step.name), now.get(&step.name)) else {
+            // A renamed namespace is compared with itself under its old
+            // name.
+            let was = before.get(&step.name).or_else(|| {
+                (before.iter())
+                    .find(|(name, _)| promise.renamed(name) == step.name)
+                    .map(|(_, hashed)| hashed)
+            });
+            let (Some(was), Some(is)) = (was, now.get(&step.name)) else {
                 continue;
             };
             if was.outcome != NamespaceOutcome::Checked || is.outcome != NamespaceOutcome::Checked {

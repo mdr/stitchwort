@@ -3,9 +3,13 @@
 //! the text edits that rename it everywhere and the [`Promise`] to check them
 //! against. [`LiveProject::trial`] then says what the edits would break.
 //!
-//! Covers locals, hypotheses, functions and theorems (R3). Fields,
-//! constructors, types and namespaces have hashed names and more places to
-//! edit (R7), and are refused with a message saying so.
+//! Covers locals, hypotheses, functions and theorems (R3), and data types,
+//! records, interfaces, abilities, constructors, fields, methods,
+//! operations and namespaces (R7, SW-5349). Data types' names, and their
+//! constructors' and fields', are hashed, so their promise carries a name
+//! map ([`NameMap`]) that the trial hashes the renamed project through. A
+//! namespace's rename also moves the files named after it
+//! ([`RenamePlan::moves`]). Tests aren't renamed.
 //!
 //! The new name may be written in either case (SW-5345): what a name's case
 //! means is up to the parser, so rename adds no convention of its own. It
@@ -62,6 +66,9 @@ pub struct RenamePlan {
     /// What the rename changes besides names, which the trial allows: a
     /// derived `Show` prints constructors' and fields' names.
     pub notes: Vec<String>,
+    /// Files to move once the edits are written (project paths, from and
+    /// to): a renamed namespace's files whose paths follow it.
+    pub moves: Vec<(String, String)>,
 }
 
 /// Something a forced rename leaves for the user: a refusal that the edits
@@ -218,6 +225,18 @@ impl LiveProject {
                     prefix.push_str(part);
                     scope.namespaces.insert(prefix.clone());
                 }
+                // The name may be a namespace's, which with those under it
+                // is renamed.
+                scope.namespaces.insert(name.clone());
+                let under = format!("{name}.");
+                let files: Vec<String> = (self.paths())
+                    .filter(|p| {
+                        self.namespace_of(p)
+                            .is_some_and(|n| n == name || n.starts_with(&under))
+                    })
+                    .map(str::to_string)
+                    .collect();
+                scope.files.extend(files);
             }
             Target::At { path, .. } => {
                 scope.files.insert(path.clone());
@@ -260,6 +279,20 @@ impl LiveProject {
                     .filter(|p| unchecked(p) && self.text(p).is_some_and(|t| t.contains(&link_end)))
                     .map(str::to_string),
             );
+            // A namespace's files, and those of the namespaces under it.
+            if found.kind == "namespace" {
+                let under = format!("{}.", found.name);
+                wider.extend(
+                    (self.paths())
+                        .filter(|p| {
+                            unchecked(p)
+                                && self
+                                    .namespace_of(p)
+                                    .is_some_and(|n| n == found.name || n.starts_with(&under))
+                        })
+                        .map(str::to_string),
+                );
+            }
             // Each round adds a file, so this ends.
             wider.retain(|p| !scope.files.contains(p));
             if wider.is_empty() {
@@ -299,7 +332,22 @@ pub fn plan_rename(
     new: &str,
 ) -> Result<RenamePlan, RenameError> {
     let upper = check_new_name(new)?;
-    let (loc, name, kind) = resolve(answers, target)?;
+    // A position in a `namespace` or `import` line's path names the
+    // namespace; a full name does when no declaration has it.
+    let at_header = matches!(target, Target::At { .. })
+        .then(|| namespace_target(answers, text, target))
+        .flatten();
+    let resolved = match at_header {
+        Some(ns) => return plan_namespace(answers, text, &ns, new, upper),
+        None => resolve(answers, target),
+    };
+    let (loc, name, kind) = match resolved {
+        Err(RenameError::NoSuchName(name)) => match namespace_target(answers, text, target) {
+            Some(ns) => return plan_namespace(answers, text, &ns, new, upper),
+            None => return Err(RenameError::NoSuchName(name)),
+        },
+        other => other?,
+    };
     if matches!(loc.place, Place::Library(_)) {
         return Err(RenameError::Library(name));
     }
@@ -406,6 +454,23 @@ pub fn plan_rename(
         }
     }
     for (path, full, range) in under {
+        // An interface's methods take the instance as a parameter named
+        // after the interface in lower case, which a call may name:
+        // `Area.area [area := linear]`.
+        if kind == "interface"
+            && let Some(line) = line_of(&path, range[2])
+            && let Some(after) = utf16_slice(&line, range[3], utf16_len(&line))
+            && let Some(offset) = named_instance(after, &decapitalized(&old))
+        {
+            let column = range[3] + offset;
+            let edit = [
+                range[2],
+                column,
+                range[2],
+                column + utf16_len(&decapitalized(&old)),
+            ];
+            sites.insert((Place::Program(path.clone()), edit), decapitalized(new));
+        }
         // The owner's component is edited where the name is written after
         // it: the qualified name that ends where the reference does. A
         // type's members are often written without it (`p.sum`, `Circle`),
@@ -600,7 +665,259 @@ pub fn plan_rename(
         place: loc.place,
         caveats,
         notes,
+        moves: Vec::new(),
     })
+}
+
+/// The namespace `target` names, if it names one and no declaration: a
+/// full name that is a namespace of a file (or a prefix of one), or a
+/// position in the path of a `namespace` or `import` line, which names
+/// the namespace up to the component there.
+fn namespace_target(
+    answers: &Answers,
+    text: &dyn Fn(&str) -> Option<String>,
+    target: &Target,
+) -> Option<String> {
+    match target {
+        Target::Name(name) => {
+            let under = format!("{name}.");
+            answers
+                .keys()
+                .filter_map(|place| match place {
+                    Place::Program(path) => text(path),
+                    Place::Library(_) => None,
+                })
+                .any(|t| {
+                    namespace_line(&t)
+                        .is_some_and(|(_, _, ns)| ns == *name || ns.starts_with(&under))
+                })
+                .then(|| name.clone())
+        }
+        Target::At { path, line, column } => {
+            let text = text(path)?;
+            let written = text.split('\n').nth(*line as usize)?;
+            let (start, ns) = header_path(written)?;
+            let mut at = start;
+            let mut parts = Vec::new();
+            for part in ns.split('.') {
+                parts.push(part);
+                let end = at + utf16_len(part);
+                if (at..=end).contains(column) {
+                    return Some(parts.join("."));
+                }
+                at = end + 1;
+            }
+            None
+        }
+    }
+}
+
+/// The path of a `namespace` or `import` line: where it starts (a UTF-16
+/// column) and the path.
+fn header_path(line: &str) -> Option<(u32, &str)> {
+    let rest = line
+        .strip_prefix("namespace ")
+        .or_else(|| line.strip_prefix("import "))?;
+    let trimmed = rest.trim_start_matches(' ');
+    let start = utf16_len(&line[..line.len() - trimmed.len()]);
+    let end = trimmed
+        .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.'))
+        .unwrap_or(trimmed.len());
+    let path = &trimmed[..end];
+    (!path.is_empty() && path.starts_with(|c: char| c.is_uppercase())).then_some((start, path))
+}
+
+/// A file's `namespace` line: its line number, the column its path starts
+/// at, and the path.
+fn namespace_line(text: &str) -> Option<(u32, u32, String)> {
+    text.split('\n').enumerate().find_map(|(i, line)| {
+        line.starts_with("namespace ")
+            .then(|| header_path(line))
+            .flatten()
+            .map(|(start, path)| (i as u32, start, path.to_string()))
+    })
+}
+
+/// The rename of namespace `ns` (and the namespaces under it) to have
+/// `new` as its last component: its files' `namespace` lines, the `import`
+/// lines that name it, every name written qualified by it, and the files
+/// whose paths follow their namespaces (`src/Probe/Types.sw` for
+/// `Probe.Types`), which move.
+fn plan_namespace(
+    answers: &Answers,
+    text: &dyn Fn(&str) -> Option<String>,
+    ns: &str,
+    new: &str,
+    upper: bool,
+) -> Result<RenamePlan, RenameError> {
+    let parts: Vec<&str> = ns.split('.').collect();
+    let k = parts.len() - 1;
+    let old = parts[k].to_string();
+    if old == new {
+        return Err(RenameError::SameName(old));
+    }
+    let renamed = match ns.rfind('.') {
+        Some(dot) => format!("{}{new}", &ns[..=dot]),
+        None => new.to_string(),
+    };
+    let under = format!("{ns}.");
+    let is_under = |name: &str| name == ns || name.starts_with(&under);
+    let mut caveats = Vec::new();
+    if !upper {
+        caveats.push(Caveat {
+            at: None,
+            message: format!(
+                "`{new}` starts with a lowercase letter: a namespace's name starts with an uppercase one"
+            ),
+        });
+    }
+    let mut sites: BTreeMap<(Place, Range), String> = BTreeMap::new();
+    let mut moves = Vec::new();
+    let mut first: Option<Place> = None;
+    let mut names = NameMap::default();
+    // The `old` component of a path written at `start` on `line`.
+    let component = |line: u32, start: u32, path: &str| {
+        let column = start
+            + (path.split('.').take(k))
+                .map(|p| utf16_len(p) + 1)
+                .sum::<u32>();
+        [line, column, line, column + utf16_len(&old)]
+    };
+    for (place, file) in answers {
+        let Place::Program(path) = place else {
+            continue;
+        };
+        let Some(source) = text(path) else {
+            continue;
+        };
+        let lines: Vec<&str> = source.split('\n').collect();
+        if let Some((line, start, declared)) = namespace_line(&source)
+            && is_under(&declared)
+        {
+            sites.insert(
+                (place.clone(), component(line, start, &declared)),
+                new.to_string(),
+            );
+            if first.is_none() {
+                first = Some(place.clone());
+            }
+            // A file named after its namespace (`src/Probe/Types.sw` for
+            // `Probe.Types`), or in a folder named after it
+            // (`src/Trip/Proofs/Order.sw` for `Trip.Proofs`), moves with it.
+            if let Some(moved) = moved_path(path, &declared, k, new) {
+                moves.push((path.clone(), moved));
+            }
+        }
+        for (i, line) in lines.iter().enumerate() {
+            if line.starts_with("import ")
+                && let Some((start, imported)) = header_path(line)
+                && is_under(imported)
+            {
+                sites.insert(
+                    (place.clone(), component(i as u32, start, imported)),
+                    new.to_string(),
+                );
+            }
+        }
+        // Names written qualified by the namespace: the qualifier's
+        // component, where the written name lines up with the full name
+        // (not a dot call, `p.sum`).
+        for r in &file.refs {
+            if r.alias || r.kind == "local" || !r.name.starts_with(&under) {
+                continue;
+            }
+            let Some(line) = lines.get(r.range[2] as usize) else {
+                continue;
+            };
+            let Some(chain) = utf16_slice(line, 0, r.range[3]).map(written_chain) else {
+                continue;
+            };
+            let full: Vec<&str> = r.name.split('.').collect();
+            let written: Vec<&str> = chain.split('.').collect();
+            let m = written.len();
+            if m > full.len() || full[full.len() - m..] != written[..] || full.len() - m > k {
+                continue;
+            }
+            let start = r.range[3] - utf16_len(&chain);
+            let column = start
+                + (written.iter().take(k - (full.len() - m)))
+                    .map(|p| utf16_len(p) + 1)
+                    .sum::<u32>();
+            sites.insert(
+                (
+                    place.clone(),
+                    [r.range[2], column, r.range[2], column + utf16_len(&old)],
+                ),
+                new.to_string(),
+            );
+        }
+        for item in &file.outline {
+            if matches!(item.kind, "data" | "record" | "interface" | "ability")
+                && item.name.starts_with(&under)
+            {
+                let moved = format!("{renamed}{}", &item.name[ns.len()..]);
+                names.types.insert(item.name.clone(), moved);
+            }
+        }
+    }
+    let Some(place) = first else {
+        return Err(RenameError::NoSuchName(ns.to_string()));
+    };
+    let edits: Vec<Edit> = sites
+        .into_iter()
+        .map(|((place, range), new_text)| Edit {
+            place,
+            range,
+            new_text,
+        })
+        .collect();
+    let mut renames = BTreeMap::new();
+    renames.insert(ns.to_string(), renamed);
+    Ok(RenamePlan {
+        old,
+        new: new.to_string(),
+        name: ns.to_string(),
+        kind: "namespace",
+        edits,
+        promise: Promise::SameMeaningRenamed { renames, names },
+        place,
+        caveats,
+        notes: Vec::new(),
+        moves,
+    })
+}
+
+/// Where file `path` of namespace `declared` goes when the namespace's
+/// component `k` is renamed to `new`, if its path follows the namespace:
+/// the file's path without `.sw`, or its folder, ends with the namespace's
+/// components.
+fn moved_path(path: &str, declared: &str, k: usize, new: &str) -> Option<String> {
+    let mut segments: Vec<String> = path.split('/').map(str::to_string).collect();
+    let parts: Vec<&str> = declared.split('.').collect();
+    let n = parts.len();
+    let last = segments.len() - 1;
+    let stem = segments[last].strip_suffix(".sw")?.to_string();
+    let ends_with = |names: &[String]| {
+        names.len() >= n
+            && names[names.len() - n..]
+                .iter()
+                .zip(&parts)
+                .all(|(a, b)| a == b)
+    };
+    let mut named = segments.clone();
+    named[last] = stem;
+    if ends_with(&named) {
+        let at = named.len() - n + k;
+        named[at] = new.to_string();
+        named[last].push_str(".sw");
+        return Some(named.join("/"));
+    }
+    if ends_with(&segments[..last]) {
+        let at = last - n + k;
+        segments[at] = new.to_string();
+        return Some(segments.join("/"));
+    }
+    None
 }
 
 /// The kinds of name rename handles, by what a rename of one edits and
@@ -626,7 +943,7 @@ impl Class {
     fn of(kind: &str) -> Option<Class> {
         Some(match kind {
             "local" => Class::Local,
-            "def" | "theorem" => Class::Def,
+            "def" | "theorem" | "instance" => Class::Def,
             "data" | "record" | "interface" | "ability" => Class::Type,
             "ctor" => Class::Ctor,
             "op" => Class::Op,
@@ -676,6 +993,18 @@ fn decapitalized(name: &str) -> String {
     chars.next().map_or_else(String::new, |first| {
         first.to_lowercase().collect::<String>() + chars.as_str()
     })
+}
+
+/// If `after`, the text after a call's head, starts with the named
+/// argument `[name := …]`, where `name` starts (in UTF-16 units).
+fn named_instance(after: &str, name: &str) -> Option<u32> {
+    let rest = after.trim_start_matches(' ').strip_prefix('[')?;
+    let at = rest.trim_start_matches(' ');
+    let tail = at.strip_prefix(name)?;
+    if !tail.trim_start_matches(' ').starts_with(":=") {
+        return None;
+    }
+    Some(utf16_len(&after[..after.len() - at.len()]))
 }
 
 /// If `after`, the text after a field's name, is ` = name` and then the

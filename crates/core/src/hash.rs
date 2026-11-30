@@ -155,7 +155,7 @@ pub struct Renaming {
     /// Text literals of generated definitions that spell a renamed name
     /// (a derived `Show`'s `"Circle"` and `", radius = "`), by the
     /// definition's new full name: each new text to the old.
-    literals: crate::collections::HashMap<String, Vec<(Vec<char>, Vec<char>)>>,
+    literals: crate::collections::HashMap<String, Vec<Literal>>,
     hashes: std::cell::RefCell<crate::collections::HashMap<HashKey, ContentHash>>,
     interfaces: std::cell::RefCell<crate::collections::HashMap<DefId, ContentHash>>,
 }
@@ -205,6 +205,9 @@ impl Renaming {
         Some(format!("{prefix}{old}"))
     }
 }
+
+/// A text literal to hash as another: the new text, then the old.
+type Literal = (Vec<char>, Vec<char>);
 
 /// [`def_hash`] with the names of `renaming` put back. For a stated
 /// theorem (whose proof isn't here), its content hash, if known: one
@@ -600,7 +603,7 @@ struct Hasher<'g> {
     unfinished: bool,
     /// The text literals to hash as others in the definition being hashed
     /// ([`Renaming::literal`]).
-    literals: &'g [(Vec<char>, Vec<char>)],
+    literals: &'g [Literal],
 }
 
 impl<'g> Hasher<'g> {
