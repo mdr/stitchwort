@@ -32864,9 +32864,9 @@
     {
       "id": 5346,
       "title": "Tests that expect only errors now see L-UNUSED-PATTERN hints (14 reds on main: ability_errors, function_induct, nat_add_rule)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5346",
       "labels": [
         "kind:bug",
         "impact:medium"
