@@ -679,3 +679,42 @@ fn range_fix_brackets_an_operand_whose_span_starts_inside_brackets() {
         assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
     })
 }
+
+const STATEMENTS: &str = "\
+namespace Statements
+
+import Std (Nat, Set, Eq, Bool)
+
+def seen: Set Nat := Set.empty
+
+theorem notSeen ∀ (key: Nat) (held: seen.contains key = True): seen.contains key = True := held
+
+theorem addZero ∀ (m: Nat): m = m -> (n: Nat) -> n + 0 = n := same n => byComputing
+";
+
+/// The same-term fixes that respell a statement (`L-MEMBERSHIP`,
+/// `L-FORALL-ARROW`) are applied; their trial proves every hash kept.
+#[test]
+fn same_term_fixes_in_a_theorem_statement_are_applied() {
+    run(|| {
+        let mut live = project(&[("src/statements.sw", STATEMENTS)], CONFIG);
+        let before = hashes(&live);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("membership"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.skipped.is_empty(), "{report:?}");
+        let text = &report.after["src/statements.sw"];
+        assert!(text.contains("(held: key ∈ seen)"), "{text}");
+        assert!(!text.contains("contains key = True"), "{text}");
+        assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("forall-arrow"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.skipped.is_empty(), "{report:?}");
+        assert_eq!(applied(&report), [("forall-arrow", Some("addZero"))]);
+        let text = &report.after["src/statements.sw"];
+        assert!(text.contains("m = m -> ∀ (n: Nat) => n + 0 = n"), "{text}");
+        assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+    })
+}

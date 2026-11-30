@@ -262,11 +262,13 @@ with a `Promise`.
 
 Rules that hold for every class:
 
-- **Statements are never edited by `--fix`.** A lint that fires inside a
-  theorem's statement offers its fix in the editor only. A statement is
-  what a proof promises, and its wording is chosen (the proving guide,
-  "Writing statements"); a mechanical rewrite of it changes what callers
-  see and, by the hash chain, every dependant's hash.
+- **`--fix` edits a statement only with a same-term fix** (D3814, 30 Nov
+  2026: the trial proves every hash kept, so the statement means what it
+  did; `theorem-binders` is also applied). A lint of another class that
+  fires inside a theorem's statement offers its fix in the editor only: a
+  statement is what a proof promises, and a rewrite that is not the same
+  term changes what callers see and, by the hash chain, every dependant's
+  hash.
 - **Untouched declarations keep their hashes** under every class but
   convertible and proved equal, where only the edited declarations and
   those that mention them may move. Any other hash that moves is a bug in

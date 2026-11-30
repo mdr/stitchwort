@@ -13,7 +13,9 @@
 //! fix accounts for is a bug in a lint and stops the run.
 //!
 //! Rules that hold for every class: a fix inside a theorem's statement is
-//! never applied (the editor offers it); a file `lint: exclude:` lists is
+//! applied only if it is same term (its trial keeps every hash, so the
+//! statement means what it did) or `theorem-binders` (it keeps the
+//! statement); the editor offers the others; a file `lint: exclude:` lists is
 //! never touched; and after the edits only the declarations they touched
 //! are formatted, so a fix never leaves layout the formatter would change
 //! and never reformats code it didn't touch.
@@ -354,9 +356,11 @@ fn fix_class(
             if refused.contains(&key) {
                 continue;
             }
-            // Moving `∀` before the colon rewrites the statement's spelling
-            // and keeps the statement itself (the class's promise).
-            if at.in_statement && c.lint != "theorem-binders" {
+            // A same-term fix only respells the statement: the trial refuses
+            // it if any hash moves. Moving `∀` before the colon rewrites the
+            // spelling and keeps the statement itself (the class's promise).
+            // Convertible and proved-equal fixes can change what callers see.
+            if at.in_statement && c.class != FixClass::SameTerm && c.lint != "theorem-binders" {
                 if skipped.insert((c.path.clone(), at.line, c.lint)) {
                     report.skipped.push(fixed(
                         &c,

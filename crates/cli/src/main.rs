@@ -598,8 +598,9 @@ enum Command {
         /// Apply the fixes, each tried first with the promise its class
         /// makes: alone, those of warning-level lints that keep meaning
         /// (same term, same statement, convertible); `--fix=NAME`, every
-        /// fix of that lint, proved-equal ones too. Fixes in a theorem's
-        /// statement and in excluded files are left alone. Exit status: 0
+        /// fix of that lint, proved-equal ones too. In a theorem's statement
+        /// only same-term fixes are applied (and `theorem-binders`); fixes in
+        /// excluded files are left alone. Exit status: 0
         /// done, 1 a problem no fix accounts for (nothing written), 2
         /// refused
         #[arg(long, value_name = "NAME", num_args = 0..=1, require_equals = true,
