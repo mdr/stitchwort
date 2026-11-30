@@ -5737,7 +5737,7 @@ fn audit(
                 let known: BTreeSet<String> = (analysis.namespaces.iter())
                     .map(|n| n.name.clone())
                     .collect();
-                let d = unknown_namespace(&project.name, target, &known);
+                let d = unknown_namespace(&project.name, target, &known, &analysis.file_namespaces);
                 report(&session.sources, &[d]);
                 return ExitCode::FAILURE;
             }
