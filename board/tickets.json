@@ -1,5 +1,5 @@
 {
-  "next": 5322,
+  "next": 5323,
   "tickets": [
     {
       "id": 47,
@@ -31754,9 +31754,9 @@
     {
       "id": 5283,
       "title": "Lint: a name bound in a pattern (a lambda's tuple pattern, a match arm, a let pattern) and never used gets a hint with the quick fix _ ; then consider unused lets; parameters only with care (instances, interface methods, deliberately unused hypotheses in proofs)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5283",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -32423,6 +32423,22 @@
       ],
       "epic": "performance",
       "body": "From SW-5302 (30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5322,
+      "title": "Microtypes stage 1 (D3828-D3831): type T = new B, a one-field record whose name is its constructor and pattern; Show prints the bare value (toText) and GuardId 10 in containers (toSource); DecEq and Ord stated through the field; constructor-only literals with the numeral note, plus a per-type opt-in to bare literals; crosses JS as its field; Rust formatter prints it, tools/fmt refuses it; guide, syntax.md, tour page",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5322",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "Design docs/proposals/microtypes-2.md (SW-5307, Fable). D3828 'yes, new Nat'; D3829 (c) literals opt-in per type; D3830 (a) print the bare value; D3831 tools/fmt refuses for now (Matt, 30 Nov 2026). Orchestrator's calls per the note: field named value, new types cross JS as their field, type parameters allowed. Opus. Don't edit aoc/src/Aoc/Year2018.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
