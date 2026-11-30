@@ -1,5 +1,5 @@
 {
-  "next": 5285,
+  "next": 5286,
   "tickets": [
     {
       "id": 47,
@@ -31758,6 +31758,22 @@
       ],
       "epic": "std-library",
       "body": "From SW-5278 (Sonnet, 30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5285,
+      "title": "Design analysis: direct-style syntax for Option and Result (and any ability): Lean do/←/(← e), Idris !, Haskell do and MonadComprehensions, Scala for, F# computation expressions, OCaml let*/let+, Rust/Swift/Roc ?, Koka/Effekt/Unison/Frank, Kotlin ?. ?:; fit to Stitchwort's abilities, proofs, formatters and comprehensions.md §4.4/§6",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): Fable paper lane, research and recommendation only; the decision is Matt's. From AoC 2018 day 4 part 1: 'there is the friction at every step where we have to go either into option or out of option'. Mock-ups A (do with ←), B (for over Option), C (postfix ? with handler implied by declared result type), D (prefix !e).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
