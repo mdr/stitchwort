@@ -1,13 +1,13 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-TYPE-MISMATCH] Error: type mismatch
-    ╭─[ reject/decreasing-measure-later.sw:13:34 ]
+    ╭─[ reject/decreasing-measure-later.sw:13:39 ]
     │
  13 │     decreasing (let size := r => r.x; size p)
-    │                                  ─┬─  
-    │                                   ╰─── expected `Nat`, but this has type `Text`
+    │                                       ───┬──  
+    │                                          ╰──── expected `Nat`, but this has type `Text`
     │ 
     │ Note: the measure after `decreasing` is a `Nat` that gets smaller at every recursive call
 ────╯

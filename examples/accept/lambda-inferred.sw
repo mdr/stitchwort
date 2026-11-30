@@ -36,3 +36,13 @@ test "used twice" :=
 test "passed on" :=
   let double := x => x * 2
   ([1, 2, 3] |> List.map double) == [2, 4, 6]
+
+-- Passed on in prefix form, and where a type is expected: the `2` waits
+-- while `x * 2`'s type is a call stuck on `x`'s unknown type.
+test "passed on, prefix" :=
+  let double := x => x * 2
+  List.map [1, 2, 3] double == [2, 4, 6]
+
+def doubled: List Nat :=
+  let double := x => x * 2
+  [1, 2, 3] |> List.map double
