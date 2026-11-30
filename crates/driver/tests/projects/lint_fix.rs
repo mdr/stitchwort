@@ -562,7 +562,7 @@ fn range_fix_brackets_an_operand_whose_span_starts_inside_brackets() {
         assert!(report.refused.is_empty(), "{report:?}");
         assert_eq!(applied(&report), [("range", Some("widths"))]);
         let text = &report.after["src/ranges.sw"];
-        assert!(text.contains("0 ..< ((width + 1) / 5)"), "{text}");
+        assert!(text.contains("0 ..< (width + 1) / 5"), "{text}");
         assert!(text.contains("|> .map (i => i)"), "{text}");
         assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
     })

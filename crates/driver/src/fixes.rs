@@ -636,25 +636,27 @@ fn through_brackets(text: &str, from: usize, to: usize) -> Option<usize> {
 }
 
 /// Whether an operand written as `e` needs brackets as the operand of a
-/// range, which binds more loosely than `++` and arithmetic: a name, a call
-/// or a literal takes none, and anything else (a `++`, arithmetic or another
-/// operator, a pipe, a lambda, a `match`) does.
+/// range, which binds more loosely than `++` and arithmetic.
 fn loose_in_range(e: &stitchwort_syntax::ast::Expr) -> bool {
-    use stitchwort_syntax::ast::Expr;
-    !matches!(
-        e,
+    use stitchwort_syntax::ast::{BinOp, Expr};
+    !match e {
+        Expr::Binary(op, ..) => matches!(
+            op,
+            BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div | BinOp::Mod | BinOp::Append
+        ),
         Expr::Var(_)
-            | Expr::Num(..)
-            | Expr::App(..)
-            | Expr::Field(..)
-            | Expr::List(..)
-            | Expr::Bracketed(..)
-            | Expr::Str(..)
-            | Expr::Char(..)
-            | Expr::Interpolated(..)
-            | Expr::Unit(_)
-            | Expr::Record { .. }
-    )
+        | Expr::Num(..)
+        | Expr::App(..)
+        | Expr::Field(..)
+        | Expr::List(..)
+        | Expr::Bracketed(..)
+        | Expr::Str(..)
+        | Expr::Char(..)
+        | Expr::Interpolated(..)
+        | Expr::Unit(_)
+        | Expr::Record { .. } => true,
+        _ => false,
+    }
 }
 
 /// The range for the call `List.range a b` at `from..to`: `a ..< b`, and
@@ -1813,7 +1815,7 @@ mod tests {
         let to = text.find(") / 5)").unwrap() + ") / 5)".len();
         assert_eq!(
             range_edit(text, from, to).unwrap().new_text,
-            "0 ..< ((width + 1) / 5)"
+            "0 ..< (width + 1) / 5"
         );
         // Likewise a membership's container.
         let text = "theorem t := Set.contains ((positions lab).toSet) position\n";

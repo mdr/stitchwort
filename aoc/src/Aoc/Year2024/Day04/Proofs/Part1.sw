@@ -253,8 +253,8 @@ theorem readsAtMissing ∀ (grid: Grid) (r c r0 c0 r1 c1 r2 c2 r3 c3: Nat)
 
 --| XMAS from every position in one direction, past the last row and column
 --| by 3.
-def inDirection (grid: Grid) (direction: Direction): Nat := List.sumBy (0 ..< (height grid + 3)) (r =>
-  List.sumBy (0 ..< (width grid + 3)) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))
+def inDirection (grid: Grid) (direction: Direction): Nat := List.sumBy (0 ..< height grid + 3) (r =>
+  List.sumBy (0 ..< width grid + 3) (c => Bool.toNat (spells ['X', 'M', 'A', 'S'] grid r c direction)))
 
 --| Along one row, a count that is 0 in the first three columns and is
 --| `readsAt` three columns on adds up to the `readsAt` count.
