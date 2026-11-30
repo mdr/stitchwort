@@ -31518,7 +31518,7 @@
     {
       "id": 5272,
       "title": "Std.Emit (D3821): emit plus handlers toList/items/fold/forEach and ~a dozen lemmas (incl. items of t-then-u = items t ++ items u), syntax.md section, guide's collectLog example fixed (quadratic), and the good candidates converted: AoC 2024 day 17 Machine.run's printed output (with its proofs), the roguelike's Outcome.add events (Turn.sw:97)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5272",
       "labels": [
@@ -31526,10 +31526,18 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "D3821 (Matt, 30 Nov 2026: 'yes, and update the places in the existing codebase which are good candidates to use it'). Design: docs/proposals/emit-ability.md (SW-5266), probes docs/proposals/emit/. Name Emit; pair order matching IO.simulate (orchestrator's call).\n\nLane done: Std.Emit (13 lemmas, 14 tests), docs, day 17 and roguelike converted; tests: hash/pin/import-cost set (22) and the guide quote test pass.",
+      "body": "D3821 (Matt, 30 Nov 2026: 'yes, and update the places in the existing codebase which are good candidates to use it'). Design: docs/proposals/emit-ability.md (SW-5266), probes docs/proposals/emit/. Name Emit; pair order matching IO.simulate (orchestrator's call).\n\nLane done: Std.Emit (13 lemmas, 14 tests), docs, day 17 and roguelike converted; tests: hash/pin/import-cost set (22) and the guide quote test pass.\n\nDone (Sonnet, 15 min of 60): Std.Emit (toList returns (items, result) like IO.simulate; items, toListIn, fold, forEach), 13 lemmas incl. itemsAppend via AlwaysTree; guide collectLog linear; 2024 day 17 Machine.run emits output (statements kept; runHalts drops its accumulator); roguelike actAll emits turn messages (actOutcome keeps theorem statements). Verified: pins/hashes/import_cost 22, extraction, Emit tests 14, uncached aoc 303, day 17 tests 37, rogue check and 100 tests.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "6cac7140b",
+        "bd3ff166e",
+        "e4eefd977",
+        "67807aa32",
+        "aa1bd793e",
+        "7e4de0f50",
+        "7d695c4ea"
+      ]
     },
     {
       "id": 5273,
