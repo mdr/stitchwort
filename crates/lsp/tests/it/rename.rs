@@ -574,3 +574,170 @@ fn a_name_that_is_not_one_identifier_is_refused_without_the_button() {
         assert!(error["data"].is_null(), "{reply}");
     });
 }
+
+/// Data types, a record, a constructor and an ability (SW-5349).
+const SHAPES: &str = "\
+namespace Shop
+
+type Shape =
+  | Circle (radius: Nat)
+  | Square (side: Nat)
+
+type Pt = { x: Nat, y: Nat }
+
+def area: Shape -> Nat
+  | Circle r => 3 * r * r
+  | Square s => s * s
+
+def mk (x: Nat): Pt := { x, y = 2 }
+
+ability Ask where
+  ask: () -> {Ask} Nat
+
+def twice(): {Ask} Nat := ask() + ask()
+";
+
+const DRAWING: &str = "\
+namespace Shop.Report
+
+import Shop (Shape, Circle, area)
+
+def unit: Nat := area (Circle 1)
+";
+
+fn shapes(capabilities: Value) -> Client {
+    Client::start_with(
+        capabilities,
+        [
+            ("src/shop.sw".to_string(), SHAPES.to_string()),
+            ("src/report.sw".to_string(), DRAWING.to_string()),
+        ]
+        .into(),
+    )
+}
+
+/// A type, a constructor, a field and an operation, renamed from the
+/// editor: every hash is kept through the names put back while hashing,
+/// so the rename is clean.
+#[test]
+fn types_constructors_fields_and_operations_are_renamed() {
+    big_stack(|| {
+        let cases = [
+            (
+                at(SHAPES, "Shape", 0),
+                "Form",
+                "def area: Form -> Nat",
+                "import Shop (Form, Circle",
+            ),
+            (
+                at(SHAPES, "Circle", 0),
+                "Disc",
+                "  | Disc r => 3 * r * r",
+                "area (Disc 1)",
+            ),
+            (
+                at(SHAPES, "x:", 0),
+                "across",
+                "{ across = x, y = 2 }",
+                "area (Circle 1)",
+            ),
+            (
+                at(SHAPES, "ask", 0),
+                "query",
+                "query() + query()",
+                "area (Circle 1)",
+            ),
+        ];
+        for (position, new, in_shop, in_report) in cases {
+            let mut c = shapes(json!({}));
+            let reply = c.rename(SHOP_URI, position, new);
+            let changes = &reply["result"]["changes"];
+            assert!(changes.is_object(), "{new}: {reply}");
+            let shop = applied(SHAPES, &changes[SHOP_URI]);
+            assert!(shop.contains(in_shop), "{new}: {shop}");
+            let report = match changes.get(REPORT_URI) {
+                Some(edits) => applied(DRAWING, edits),
+                None => DRAWING.to_string(),
+            };
+            assert!(report.contains(in_report), "{new}: {report}");
+        }
+    });
+}
+
+/// A field's name must start in lower case: an uppercase one is refused
+/// with the rule, and "rename anyway" writes it.
+#[test]
+fn a_field_named_in_uppercase_is_refused_and_can_be_renamed_anyway() {
+    big_stack(|| {
+        let mut c = shapes(json!({}));
+        let reply = c.rename(SHOP_URI, at(SHAPES, "x:", 0), "Across");
+        let message = reply["error"]["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{reply}"));
+        assert!(
+            message.contains("a field's name starts with a lowercase one"),
+            "{message}"
+        );
+        assert_eq!(reply["error"]["data"], json!({"renameAnyway": true}));
+        let reply = c.call(
+            "workspace/executeCommand",
+            json!({"command": "stitchwort.renameAnyway", "arguments": []}),
+        );
+        let edits = &reply["result"]["changes"][SHOP_URI];
+        assert!(
+            applied(SHAPES, edits).contains("type Pt = { Across: Nat, y: Nat }"),
+            "{reply}"
+        );
+    });
+}
+
+/// A constructor given the name of another: refused, with the clash.
+#[test]
+fn a_constructor_clash_is_refused_with_rename_anyway() {
+    big_stack(|| {
+        let mut c = shapes(json!({}));
+        let reply = c.rename(SHOP_URI, at(SHAPES, "Circle", 0), "Square");
+        let message = reply["error"]["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{reply}"));
+        assert!(message.contains("`Square` is already defined"), "{message}");
+        assert_eq!(reply["error"]["data"], json!({"renameAnyway": true}));
+    });
+}
+
+/// A namespace renamed from its `namespace` line: a file named after it
+/// moves, as a `rename` operation after the edits.
+#[test]
+fn a_namespace_rename_moves_the_file_named_after_it() {
+    big_stack(|| {
+        const NESTED_URI: &str = "file:///memory/proj/src/Shop/Report.sw";
+        let mut c = Client::start_with(
+            json!({"workspace": {"workspaceEdit": {"documentChanges": true}}}),
+            [
+                ("src/shop.sw".to_string(), SHOP.to_string()),
+                ("src/Shop/Report.sw".to_string(), REPORT.to_string()),
+            ]
+            .into(),
+        );
+        let reply = c.rename(NESTED_URI, at(REPORT, "Report", 0), "Summary");
+        let changes = reply["result"]["documentChanges"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{reply}"));
+        let edited = changes
+            .iter()
+            .find(|c| c["textDocument"]["uri"] == NESTED_URI)
+            .unwrap_or_else(|| panic!("{reply}"));
+        assert!(
+            applied(REPORT, &edited["edits"]).starts_with("namespace Shop.Summary\n"),
+            "{reply}"
+        );
+        assert_eq!(
+            changes.last().unwrap(),
+            &json!({
+                "kind": "rename",
+                "oldUri": NESTED_URI,
+                "newUri": "file:///memory/proj/src/Shop/Summary.sw",
+            })
+        );
+    });
+}

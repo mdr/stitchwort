@@ -1,5 +1,7 @@
 //! `stitchwort rename TARGET NEW-NAME` (SW-2630, docs/proposals/refactoring.md):
-//! renames a local, hypothesis, function or theorem of the project.
+//! renames a local, hypothesis, function, theorem, type, constructor,
+//! field, operation or namespace of the project, and moves the files named
+//! after a renamed namespace.
 //!
 //! The part of the project the rename can change is checked
 //! ([`LiveProject::rename_plan_scoped`]), the rename's edits made by
@@ -188,6 +190,7 @@ fn run(args: &Args) -> u8 {
     let clean = problems.is_empty() && overridden.is_empty();
     let write = !args.dry_run && (clean || args.anyway);
     let mut written = Vec::new();
+    let mut moved: Vec<(String, String)> = Vec::new();
     if write {
         let mut paths: Vec<&str> = plan
             .edits
@@ -211,6 +214,37 @@ fn run(args: &Args) -> u8 {
                 return REFUSED;
             }
             written.push(path.to_string());
+        }
+        // A renamed namespace's files that are named after it move with it.
+        // A plain move: version control sees a file deleted and one added,
+        // until the two are staged together.
+        let full = |path: &str| {
+            path.split('/')
+                .fold(project.dir.clone(), |dir, part| dir.join(part))
+        };
+        for (from, to) in &plan.moves {
+            let (from_full, to_full) = (full(from), full(to));
+            if to_full.exists() {
+                eprintln!(
+                    "error: can't move {from} to {to}: {to} exists; the file is renamed in place"
+                );
+                continue;
+            }
+            if let Some(parent) = to_full.parent()
+                && let Err(e) = std::fs::create_dir_all(parent)
+            {
+                eprintln!("error: can't make {}: {e}", parent.display());
+                return REFUSED;
+            }
+            if let Err(e) = std::fs::rename(&from_full, &to_full) {
+                eprintln!("error: can't move {from} to {to}: {e}");
+                return REFUSED;
+            }
+            // The folder it leaves, if that is now empty.
+            if let Some(parent) = from_full.parent() {
+                let _ = std::fs::remove_dir(parent);
+            }
+            moved.push((from.clone(), to.clone()));
         }
     }
     messages.extend(overridden.iter().cloned());
@@ -241,7 +275,7 @@ fn run(args: &Args) -> u8 {
             &overridden,
         ));
     } else {
-        print_text(&plan, status, &problems, &messages, &written, args);
+        print_text(&plan, status, &problems, &messages, &written, &moved, args);
     }
     code
 }
@@ -346,6 +380,8 @@ fn result_json(
         "edits": edits,
         "problems": list,
         "overridden": overridden,
+        "notes": plan.notes,
+        "moves": plan.moves.iter().map(|(from, to)| json!({ "from": from, "to": to })).collect::<Vec<_>>(),
         "refusals": [],
     })
 }
@@ -356,6 +392,7 @@ fn print_text(
     problems: &stitchwort_driver::live::Problems,
     messages: &[String],
     written: &[String],
+    moved: &[(String, String)],
     args: &Args,
 ) {
     let places = plan.edits.len();
@@ -386,12 +423,21 @@ fn print_text(
         for e in &plan.edits {
             println!("  {}:{}:{}", edit_path(e), e.range[0] + 1, e.range[1] + 1);
         }
+        for (from, to) in &plan.moves {
+            println!("  would move {from} to {to}");
+        }
     } else if !written.is_empty() {
         for file in written {
             println!("  wrote {file}");
         }
+        for (from, to) in moved {
+            println!("  moved {from} to {to}");
+        }
     }
     let _ = problems;
+    for note in &plan.notes {
+        println!("note: {note}");
+    }
     if !messages.is_empty() {
         println!();
         println!(

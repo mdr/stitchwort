@@ -1033,17 +1033,22 @@ enum Command {
         #[command(flatten)]
         cache: CacheArgs,
     },
-    /// Rename a local, hypothesis, function or theorem everywhere in the
-    /// project (docs/proposals/refactoring.md). The renamed project is
+    /// Rename a local, hypothesis, function, theorem, type, constructor,
+    /// field, interface method, ability operation or namespace everywhere in
+    /// the project, moving the files named after a renamed namespace
+    /// (docs/proposals/refactoring.md). The renamed project is
     /// checked first, and compared with the project now: its diagnostics,
     /// and the meaning (content hash) of every declaration. Written only if
     /// that finds no problem, or with `--anyway`. Where many namespaces
     /// must be checked again, as many workers as `check` uses check them
     /// side by side first (STITCHWORT_JOBS; not with --no-cache), with the
-    /// same result. A name may be written in either case (a local must be
-    /// lowercase: an uppercase one reads as a constructor). `--anyway` also
-    /// overrides the refusals where the edits can still be made as text (a
-    /// local named like a constructor, a project that can't be checked or
+    /// same result. A data type's, constructor's and field's names are part
+    /// of its hash, so for those the hashes are compared with the old names
+    /// put back; a derived `Show` prints the new names, which a note says.
+    /// The case of a name is the parser's (a local, field or operation
+    /// lowercase, a type, constructor or namespace uppercase). `--anyway`
+    /// also overrides the refusals where the edits can still be made as text
+    /// (a name in the wrong case, a project that can't be checked or
     /// has a file that doesn't parse, a place that can't be edited, which is
     /// listed). Exit status: 0 renamed
     /// cleanly, 1 problems and nothing written, 2 refused or not understood
@@ -1052,11 +1057,18 @@ enum Command {
     /// supported, or edits to the standard library), 3 written with
     /// problems or refusals left to fix
     Rename {
-        /// A declaration's full name (`Shop.step`), or a position in a
-        /// project file, `src/shop.sw:12:5` (line and column from 1): a
-        /// declaration's name, a use of it, or a local's binder or use
+        /// A declaration's full name (`Shop.step`, a type's `Shop.Shape`, a
+        /// constructor's `Shop.Shape.Circle`, a field's `Shop.Pt.x`, an
+        /// operation's `Shop.Ask.ask`), a namespace's (`Shop.Report`: its
+        /// files named after it move), or a position in a project file,
+        /// `src/shop.sw:12:5` (line and column from 1): a declaration's name,
+        /// a use of it, a local's binder or use, or a namespace in a
+        /// `namespace` or `import` line
         target: String,
-        /// The new name: one identifier, of either case, not a keyword
+        /// The new name: one identifier, not a keyword, in the case the
+        /// parser wants for its kind (lowercase for a local, field or
+        /// operation; uppercase for a type, constructor or namespace; either
+        /// for a function or theorem)
         new_name: String,
         /// Write the edits even if the check finds problems or the rename is
         /// refused where text can still be edited, and list them as what is

@@ -59,6 +59,48 @@ def double (n: Nat): Nat := n * 2
 def quad (n: Nat): Nat := double (double n)
 ";
 
+/// Data types, a record, a `new` type and an ability (SW-5349).
+const SHAPES: &str = "\
+namespace Shop.Shapes
+
+type Shape =
+  | Circle (radius: Nat)
+  | Square (side: Nat)
+
+type Pt = { x: Nat, y: Nat }
+
+type GuardId = new Nat
+
+def Pt.sum (p: Pt): Nat := p.x + p.y
+
+def area: Shape -> Nat
+  | Circle r => 3 * r * r
+  | Square s => s * s
+
+def first: GuardId := GuardId 10
+
+ability Ask where
+  ask: () -> {Ask} Nat
+
+def twice(): {Ask} Nat := ask() + ask()
+";
+
+const DRAWING: &str = "\
+namespace Shop.Drawing
+
+import Shop.Shapes (Shape, Circle, Pt, Ask, area, twice)
+
+def unit: Nat := area (Circle 1)
+
+def mk (x: Nat): Pt := { x, y = 2 }
+
+def total (p: Pt): Nat := Pt.sum p
+
+def run: Nat := handle twice() with
+  | ask (), k => k 3
+  | return n => n
+";
+
 fn project(test: &str) -> PathBuf {
     let base =
         std::env::temp_dir().join(format!("stitchwort-rename-{}-{test}", std::process::id()));
@@ -77,6 +119,10 @@ fn project(test: &str) -> PathBuf {
             "namespace Shop.Broken\n\ndef x: Nat := )\n",
         )
         .unwrap();
+    }
+    if test.starts_with("types") {
+        std::fs::write(dir.join("src/shapes.sw"), SHAPES).unwrap();
+        std::fs::write(dir.join("src/drawing.sw"), DRAWING).unwrap();
     }
     if test.starts_with("extra") {
         std::fs::write(dir.join("src/extra.sw"), EXTRA).unwrap();
@@ -246,12 +292,245 @@ fn a_punned_field_is_written_out() {
     );
 }
 
+/// A field's pun, `{ name, price }`, is written out with the field renamed.
 #[test]
-fn a_field_is_refused() {
+fn a_field_is_renamed_and_its_pun_written_out() {
     let dir = project("extra-field");
     let output = rename(&dir, &["Shop.Extra.Item.name", "title"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("field"));
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    let extra = read(&dir, "src/extra.sw");
+    assert!(
+        extra.contains("type Item = { title: Text, price: Nat }"),
+        "{extra}"
+    );
+    assert!(extra.contains("{ title = name, price }"), "{extra}");
+}
+
+/// A data type, a constructor, a field, an ability's operation and a `new`
+/// type: each renamed with every hash kept, through the names put back
+/// while hashing (SW-5349).
+#[test]
+fn types_constructors_fields_and_operations_are_renamed_keeping_every_hash() {
+    /// The target, the new name, and texts each file must then contain.
+    type Case<'a> = (&'a str, &'a str, &'a [(&'a str, &'a str)]);
+    let cases: [Case; 5] = [
+        (
+            "Shop.Shapes.Shape",
+            "Form",
+            &[
+                ("src/shapes.sw", "def area: Form -> Nat"),
+                ("src/drawing.sw", "import Shop.Shapes (Form, Circle"),
+            ],
+        ),
+        (
+            "Shop.Shapes.Shape.Circle",
+            "Disc",
+            &[
+                ("src/shapes.sw", "  | Disc r => 3 * r * r"),
+                ("src/drawing.sw", "def unit: Nat := area (Disc 1)"),
+            ],
+        ),
+        (
+            "Shop.Shapes.Pt.x",
+            "across",
+            &[
+                ("src/shapes.sw", "p.across + p.y"),
+                ("src/drawing.sw", "{ across = x, y = 2 }"),
+            ],
+        ),
+        (
+            "Shop.Shapes.Ask.ask",
+            "query",
+            &[
+                ("src/shapes.sw", "query() + query()"),
+                ("src/drawing.sw", "  | query (), k => k 3"),
+            ],
+        ),
+        (
+            "Shop.Shapes.GuardId",
+            "Guard",
+            &[("src/shapes.sw", "def first: Guard := Guard 10")],
+        ),
+    ];
+    for (i, (target, new, wanted)) in cases.iter().enumerate() {
+        let dir = project(&format!("types-{i}"));
+        let output = rename(&dir, &[target, new]);
+        assert_eq!(output.status.code(), Some(0), "{target}: {}", out(&output));
+        for (file, text) in *wanted {
+            let now = read(&dir, file);
+            assert!(now.contains(text), "{target}: {now}");
+        }
+    }
+}
+
+#[test]
+fn a_constructor_rename_says_what_show_prints() {
+    let dir = project("types-show");
+    let output = rename(&dir, &["Shop.Shapes.Shape.Circle", "Disc", "--json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    let json: serde_json::Value = serde_json::from_str(out(&output)).unwrap();
+    assert_eq!(
+        json["notes"],
+        serde_json::json!(["a derived `Show` prints `Disc` where it printed `Circle`"])
+    );
+}
+
+/// A constructor given the name of another is refused, and written with
+/// `--anyway`.
+#[test]
+fn a_constructor_clash_is_refused_unless_anyway() {
+    let dir = project("types-clash");
+    let output = rename(&dir, &["Shop.Shapes.Shape.Circle", "Square"]);
+    assert_eq!(output.status.code(), Some(1), "{}", out(&output));
+    assert!(
+        out(&output).contains("`Square` is already defined"),
+        "{}",
+        out(&output)
+    );
+    assert!(read(&dir, "src/shapes.sw").contains("| Circle (radius: Nat)"));
+    let output = rename(&dir, &["Shop.Shapes.Shape.Circle", "Square", "--anyway"]);
+    assert_eq!(output.status.code(), Some(3), "{}", out(&output));
+    assert!(read(&dir, "src/shapes.sw").contains("| Square (radius: Nat)"));
+}
+
+/// The parser wants a field's name in lower case and a constructor's or a
+/// type's in upper case: the other case is refused, and written anyway.
+#[test]
+fn a_name_in_the_wrong_case_for_its_kind_is_refused_unless_anyway() {
+    for (target, new, rule) in [
+        (
+            "Shop.Shapes.Pt.x",
+            "Across",
+            "a field's name starts with a lowercase one",
+        ),
+        (
+            "Shop.Shapes.Shape.Circle",
+            "disc",
+            "a constructor's name starts with an uppercase one",
+        ),
+        (
+            "Shop.Shapes.Ask",
+            "ask",
+            "an ability's name starts with an uppercase one",
+        ),
+    ] {
+        let dir = project("types-case");
+        let output = rename(&dir, &[target, new]);
+        assert_eq!(output.status.code(), Some(2), "{}", out(&output));
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains(rule), "{stderr}");
+        assert!(stderr.contains("add `--anyway`"), "{stderr}");
+        let output = rename(&dir, &[target, new, "--anyway"]);
+        assert_eq!(output.status.code(), Some(3), "{}", out(&output));
+    }
+}
+
+/// `src/Shop/Tools.sw`, named after its namespace `Shop.Tools`.
+const TOOLS: &str = "\
+namespace Shop.Tools
+
+import Shop (cap)
+
+def tool: Nat := cap 1
+";
+
+/// A namespace is renamed in its `namespace` line, the `import` lines and
+/// qualified names, and a file named after it moves with it; renamed back,
+/// every file is as it was.
+#[test]
+fn a_namespace_rename_moves_the_file_named_after_it_and_back() {
+    let dir = project("namespace");
+    std::fs::create_dir_all(dir.join("src/Shop")).unwrap();
+    std::fs::write(dir.join("src/Shop/Tools.sw"), TOOLS).unwrap();
+    std::fs::write(
+        dir.join("src/user.sw"),
+        "namespace Shop.User
+
+import Shop.Tools (tool)
+
+def twice: Nat := tool + Shop.Tools.tool
+",
+    )
+    .unwrap();
+    let output = rename(&dir, &["Shop.Tools", "Kit"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    assert!(
+        out(&output).contains("moved src/Shop/Tools.sw to src/Shop/Kit.sw"),
+        "{}",
+        out(&output)
+    );
+    assert!(read(&dir, "src/Shop/Kit.sw").starts_with("namespace Shop.Kit\n"));
+    let user = read(&dir, "src/user.sw");
+    assert!(user.contains("import Shop.Kit (tool)"), "{user}");
+    assert!(user.contains("tool + Shop.Kit.tool"), "{user}");
+    let output = rename(&dir, &["Shop.Kit", "Tools"]);
+    assert_eq!(output.status.code(), Some(0), "{}", out(&output));
+    assert_eq!(read(&dir, "src/Shop/Tools.sw"), TOOLS);
+    assert!(!dir.join("src/Shop/Kit.sw").exists());
+    assert!(read(&dir, "src/user.sw").contains("Shop.Tools.tool"));
+}
+
+/// Copies folder `from` into `to`.
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// Every file of a folder, by its path within it.
+fn files_of(dir: &Path) -> std::collections::BTreeMap<PathBuf, String> {
+    let mut out = std::collections::BTreeMap::new();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|n| n == ".stitchwort") {
+                continue;
+            }
+            for (p, text) in files_of(&path) {
+                out.insert(path.strip_prefix(dir).unwrap().join(p), text);
+            }
+        } else {
+            let name = path.strip_prefix(dir).unwrap().to_path_buf();
+            out.insert(name, std::fs::read_to_string(&path).unwrap());
+        }
+    }
+    out
+}
+
+/// An example project renamed and renamed back is as it was, byte for
+/// byte: an interface (whose instance parameter a call names,
+/// `[area := linear]`), a constructor and a namespace.
+#[test]
+fn an_example_project_renamed_and_back_is_unchanged() {
+    let example = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/projects/accept/instance-owners");
+    let base = std::env::temp_dir().join(format!(
+        "stitchwort-rename-{}-round-trip",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&base);
+    let dir = base.join("proj");
+    copy_dir(&example, &dir);
+    let before = files_of(&dir);
+    for (there, new, back, old) in [
+        ("Geometry.Area", "Region", "Geometry.Region", "Area"),
+        ("Shapes.Shape.Rect", "Box", "Shapes.Shape.Box", "Rect"),
+        ("Geometry", "Geo", "Geo", "Geometry"),
+    ] {
+        let output = rename(&dir, &[there, new]);
+        assert_eq!(output.status.code(), Some(0), "{there}: {}", out(&output));
+        assert_ne!(files_of(&dir), before, "{there}");
+        let output = rename(&dir, &[back, old]);
+        assert_eq!(output.status.code(), Some(0), "{back}: {}", out(&output));
+        assert_eq!(files_of(&dir), before, "{there} and back");
+    }
 }
 
 /// With the project's check cache, `rename` fills it with several workers

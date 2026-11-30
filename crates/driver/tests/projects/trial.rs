@@ -1299,3 +1299,82 @@ fn re_proving_a_theorem_in_a_group_moves_its_computing_definition() {
         live.restore(trial).unwrap();
     });
 }
+
+/// A data type with a constructor, a record and an ability, used from
+/// another namespace.
+const SHAPES: &str = "\
+namespace Shapes
+
+type Shape =
+  | Circle (radius: Nat)
+  | Square (side: Nat)
+
+type Pt = { x: Nat, y: Nat }
+
+def area: Shape -> Nat
+  | Circle r => 3 * r * r
+  | Square s => s * s
+
+ability Ask where
+  ask: () -> {Ask} Nat
+
+def twice(): {Ask} Nat := ask() + ask()
+";
+
+const DRAWING: &str = "\
+namespace Shapes.Drawing
+
+import Shapes (Shape, Circle, Pt, area)
+
+def unit: Nat := area (Circle 1)
+
+def origin: Pt := { x = 0, y = 0 }
+";
+
+/// Data types are nominal, so their names, their constructors' and their
+/// fields' are hashed (SW-5349): renaming one keeps every hash only through
+/// the rename's name map, which puts the old names back while hashing.
+#[test]
+fn a_rename_of_data_keeps_every_hash_through_the_name_map() {
+    run(|| {
+        for (name, new) in [
+            ("Shapes.Shape", "Form"),
+            ("Shapes.Shape.Circle", "Disc"),
+            ("Shapes.Pt.x", "across"),
+            ("Shapes.Ask.ask", "query"),
+            ("Shapes.Ask", "Query"),
+        ] {
+            let mut session = Session::navigable_for_stack(STACK);
+            session.use_test_std_cache();
+            let files = BTreeMap::from([
+                ("src/shapes.sw".to_string(), SHAPES.to_string()),
+                ("src/drawing.sw".to_string(), DRAWING.to_string()),
+            ]);
+            let mut live = LiveProject::new(
+                session,
+                "shapes",
+                Some("sources: [src]\n".to_string()),
+                files,
+            );
+            finish(&mut live);
+            let plan = live
+                .rename_plan(&Target::Name(name.to_string()), new)
+                .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            assert!(
+                matches!(plan.promise, Promise::SameMeaningRenamed { .. }),
+                "{name}"
+            );
+            let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+            assert_eq!(trial.problems, Problems::default(), "{name} to {new}");
+            live.restore(trial).unwrap();
+            // Without the name map, what the names are in changes.
+            let Promise::SameMeaningRenamed { renames, .. } = plan.promise.clone() else {
+                unreachable!()
+            };
+            let promise = Promise::SameMeaning { renames };
+            let trial = checked(live.trial(&plan.edits, &promise).unwrap());
+            assert!(!trial.problems.changed.is_empty(), "{name} to {new}");
+            live.restore(trial).unwrap();
+        }
+    });
+}

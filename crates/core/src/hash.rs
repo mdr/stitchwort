@@ -97,24 +97,129 @@ enum Itself<'a> {
 /// The name the hasher's depth guard reports.
 const PASS: &str = "hasher";
 
-/// Which hash is being computed: the content hash, or the one without
-/// proofs ([`proofless_hash`]).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Mode {
+/// Which hash is being computed: the content hash, the one without proofs
+/// ([`proofless_hash`]), or the content hash with names put back
+/// ([`renamed_def_hash`]).
+#[derive(Clone, Copy)]
+enum Mode<'r> {
     Content,
     Proofless,
+    Renamed(&'r Renaming),
 }
 
-impl Mode {
-    fn cache<'g>(
+impl<'r> Mode<'r> {
+    fn cache<'a>(
         self,
-        g: &'g Ev,
-    ) -> &'g std::cell::RefCell<crate::collections::HashMap<HashKey, ContentHash>> {
+        g: &'a Ev,
+    ) -> &'a std::cell::RefCell<crate::collections::HashMap<HashKey, ContentHash>>
+    where
+        'r: 'a,
+    {
         match self {
             Mode::Content => &g.caches.hashes,
             Mode::Proofless => &g.caches.proofless,
+            Mode::Renamed(r) => &r.hashes,
         }
     }
+
+    fn proofless(self) -> bool {
+        matches!(self, Mode::Proofless)
+    }
+
+    /// A data type's full name as hashed.
+    fn data_path(self, path: &'r str) -> &'r str {
+        match self {
+            Mode::Renamed(r) => r.types.get(path).map_or(path, String::as_str),
+            _ => path,
+        }
+    }
+}
+
+/// Names to put back while hashing, so that a rename of data types,
+/// constructors, fields or ability operations (whose names are hashed,
+/// since data types are nominal) can be checked to change nothing else:
+/// the project after the rename, hashed with its new names mapped to the
+/// old, has the hashes it had before (docs/proposals/refactoring.md §3.2,
+/// R7). The other names aren't hashed, so need no map. Hashes computed
+/// this way are kept here, apart from the content hashes.
+#[derive(Default)]
+pub struct Renaming {
+    /// Data types' full names, new to old.
+    types: crate::collections::HashMap<String, String>,
+    /// Constructors (and ability operations), by their data type's new full
+    /// name and their new name, to their old name.
+    ctors: crate::collections::HashMap<(String, String), String>,
+    /// Fields, by their data type's new full name and their new name, to
+    /// their old name, in every constructor that has one.
+    fields: crate::collections::HashMap<(String, String), String>,
+    /// Text literals of generated definitions that spell a renamed name
+    /// (a derived `Show`'s `"Circle"` and `", radius = "`), by the
+    /// definition's new full name: each new text to the old.
+    literals: crate::collections::HashMap<String, Vec<Literal>>,
+    hashes: std::cell::RefCell<crate::collections::HashMap<HashKey, ContentHash>>,
+    interfaces: std::cell::RefCell<crate::collections::HashMap<DefId, ContentHash>>,
+}
+
+impl Renaming {
+    /// Hashes data type `new` (its full name) as `old`.
+    pub fn data_type(&mut self, new: &str, old: &str) {
+        self.types.insert(new.to_string(), old.to_string());
+    }
+
+    /// Hashes constructor `new` of data type `data` (its new full name) as
+    /// `old`: the last component of the name, as declared.
+    pub fn ctor(&mut self, data: &str, new: &str, old: &str) {
+        (self.ctors).insert((data.to_string(), new.to_string()), old.to_string());
+    }
+
+    /// Hashes field `new` of data type `data` (its new full name) as `old`.
+    pub fn field(&mut self, data: &str, new: &str, old: &str) {
+        (self.fields).insert((data.to_string(), new.to_string()), old.to_string());
+    }
+
+    /// Hashes the text literal `new` in definition `def` (its new full
+    /// name) as `old`: for a generated definition that writes a renamed
+    /// name out, such as a derived `Show`, which prints constructors' and
+    /// fields' names.
+    pub fn literal(&mut self, def: &str, new: &str, old: &str) {
+        (self.literals.entry(def.to_string()).or_default())
+            .push((new.chars().collect(), old.chars().collect()));
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.types.is_empty() && self.ctors.is_empty() && self.fields.is_empty()
+    }
+
+    /// `name`, a member of data type `data` (its new full name), as hashed:
+    /// `name` may be the member's own name or end with it after a dot.
+    fn member(
+        map: &crate::collections::HashMap<(String, String), String>,
+        data: &str,
+        name: &str,
+    ) -> Option<String> {
+        let (prefix, last) = match name.rfind('.') {
+            Some(dot) => name.split_at(dot + 1),
+            None => ("", name),
+        };
+        let old = map.get(&(data.to_string(), last.to_string()))?;
+        Some(format!("{prefix}{old}"))
+    }
+}
+
+/// A text literal to hash as another: the new text, then the old.
+type Literal = (Vec<char>, Vec<char>);
+
+/// [`def_hash`] with the names of `renaming` put back. For a stated
+/// theorem (whose proof isn't here), its content hash, if known: one
+/// replayed from the check cache was checked against what it mentions
+/// unchanged.
+pub fn renamed_def_hash(g: &Ev, id: DefId, renaming: &Renaming) -> Result<Option<ContentHash>> {
+    def_hash_in(g, id, Mode::Renamed(renaming))
+}
+
+/// [`data_hash`] with the names of `renaming` put back.
+pub fn renamed_data_hash(g: &Ev, id: DataId, renaming: &Renaming) -> Result<Option<ContentHash>> {
+    data_hash_in(g, id, Mode::Renamed(renaming))
 }
 
 /// `None` for a definition that isn't final (pending, or failed). For a
@@ -155,7 +260,7 @@ pub fn proofless_data_hash(g: &Ev, id: DataId) -> Result<Option<ContentHash>> {
     data_hash_in(g, id, Mode::Proofless)
 }
 
-fn def_hash_in(g: &Ev, id: DefId, mode: Mode) -> Result<Option<ContentHash>> {
+fn def_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>> {
     if let Some(hash) = mode.cache(g).borrow().get(&HashKey::Def(id)) {
         return Ok(Some(*hash));
     }
@@ -209,7 +314,7 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode) -> Result<Option<ContentHash>> {
     // nobody knows its proof. A reader that asks has mistaken it for a
     // proved one, and "no hash" would read as "not final" (SW-4744).
     assert!(
-        !(def.unproved && mode == Mode::Content),
+        !(def.unproved && !mode.proofless()),
         "internal error: the full hash of `{}`, a theorem whose proof hasn't been checked",
         def.path
     );
@@ -220,7 +325,7 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode) -> Result<Option<ContentHash>> {
     // proof mark, which both makers checked: `Hasher::declaration` asks
     // `proof_positions`, which says "not a proof" when it runs out of
     // resources, and would then hash a body there isn't.
-    if def.stated && mode == Mode::Proofless {
+    if def.stated && mode.proofless() {
         debug_assert!(def.proof);
         let mut h = Hasher::new(g, Itself::Def(id), mode);
         h.tag("proof-def");
@@ -229,6 +334,9 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode) -> Result<Option<ContentHash>> {
         let hash = h.finish();
         mode.cache(g).borrow_mut().insert(HashKey::Def(id), hash);
         return Ok(Some(hash));
+    }
+    if let (Mode::Renamed(_), true, None) = (mode, def.stated, def.body.as_ref()) {
+        return Ok(g.caches.hashes.borrow().get(&HashKey::Def(id)).copied());
     }
     let (State::Final, Some(_)) = (def.state, def.body.as_ref()) else {
         return Ok(None);
@@ -239,7 +347,7 @@ fn def_hash_in(g: &Ev, id: DefId, mode: Mode) -> Result<Option<ContentHash>> {
     // `match` of a recursive theorem is then part of the theorem's proof.
     let members: Option<Vec<DefId>> = match (&def.group, mode) {
         (None, _) => None,
-        (Some(m), Mode::Content) => Some(m.to_vec()),
+        (Some(m), Mode::Content | Mode::Renamed(_)) => Some(m.to_vec()),
         (Some(m), Mode::Proofless) => {
             let mut computing = Vec::new();
             for &member in m.iter() {
@@ -279,18 +387,28 @@ pub fn has_interface(g: &Ev, id: DefId) -> bool {
 /// for the checker (rule I). For any other definition, its [`def_hash`]
 /// (`None` for one that isn't final).
 pub fn interface_hash(g: &Ev, id: DefId) -> Result<Option<ContentHash>> {
+    interface_hash_in(g, id, Mode::Content)
+}
+
+/// [`interface_hash`] in `mode`, which is the content hash or the renamed
+/// one.
+fn interface_hash_in(g: &Ev, id: DefId, mode: Mode<'_>) -> Result<Option<ContentHash>> {
     if !has_interface(g, id) {
-        return def_hash(g, id);
+        return def_hash_in(g, id, mode);
     }
-    if let Some(hash) = g.caches.interfaces.borrow().get(&id) {
+    let cache = match mode {
+        Mode::Renamed(r) => &r.interfaces,
+        _ => &g.caches.interfaces,
+    };
+    if let Some(hash) = cache.borrow().get(&id) {
         return Ok(Some(*hash));
     }
     g.machine.budget.nesting(PASS)?;
-    let mut h = Hasher::new(g, Itself::Def(id), Mode::Content);
+    let mut h = Hasher::new(g, Itself::Def(id), mode);
     h.tag("theorem");
     h.term(&g.def(id).ty)?;
     let hash = h.finish();
-    g.caches.interfaces.borrow_mut().insert(id, hash);
+    cache.borrow_mut().insert(id, hash);
     Ok(Some(hash))
 }
 
@@ -320,7 +438,7 @@ fn float_primitive_hash_in(
     g: &Ev,
     id: DefId,
     contract: u32,
-    mode: Mode,
+    mode: Mode<'_>,
 ) -> Result<Option<ContentHash>> {
     let Some(op) = g.env.builtins().float_primitive(id) else {
         return Ok(None);
@@ -341,7 +459,7 @@ pub fn data_hash(g: &Ev, id: DataId) -> Result<Option<ContentHash>> {
     data_hash_in(g, id, Mode::Content)
 }
 
-fn data_hash_in(g: &Ev, id: DataId, mode: Mode) -> Result<Option<ContentHash>> {
+fn data_hash_in(g: &Ev, id: DataId, mode: Mode<'_>) -> Result<Option<ContentHash>> {
     if let Some(hash) = mode.cache(g).borrow().get(&HashKey::Data(id)) {
         return Ok(Some(*hash));
     }
@@ -356,7 +474,7 @@ fn data_hash_in(g: &Ev, id: DataId, mode: Mode) -> Result<Option<ContentHash>> {
     }
     let mut h = Hasher::new(g, Itself::Data(id), mode);
     h.tag("data");
-    h.str(&data.path);
+    h.str(mode.data_path(&data.path));
     h.sort(data.sort);
     h.usize(data.params.len());
     for (_, ty) in &data.params {
@@ -373,7 +491,7 @@ fn data_hash_in(g: &Ev, id: DataId, mode: Mode) -> Result<Option<ContentHash>> {
 
 /// Hashes every member of a final group of two or more definitions, and
 /// stores their hashes.
-fn group_hashes(g: &Ev, members: &[DefId], mode: Mode) -> Result<()> {
+fn group_hashes(g: &Ev, members: &[DefId], mode: Mode<'_>) -> Result<()> {
     let declaration = |h: &mut Hasher, id: DefId| h.declaration(id);
     // Every member's shape, then the canonical order: by shape, and by full
     // name where shapes are the same.
@@ -429,11 +547,11 @@ fn group_hashes(g: &Ev, members: &[DefId], mode: Mode) -> Result<()> {
 
 /// Hashes every member of a final group of two or more data types, and
 /// stores their hashes.
-fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode) -> Result<()> {
+fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode<'_>) -> Result<()> {
     // The canonical order: by name, and as declared where names are the same.
     let mut order: Vec<usize> = (0..members.len()).collect();
     order.sort_by(|&a, &b| {
-        let name = |m: usize| &g.data(members[m]).path;
+        let name = |m: usize| mode.data_path(&g.data(members[m]).path);
         name(a).cmp(name(b)).then(a.cmp(&b))
     });
     let first = g.data(members[0]);
@@ -457,7 +575,7 @@ fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode) -> Result<()> {
     for &m in &order {
         let data = g.data(members[m]);
         h.tag("data");
-        h.str(&data.path);
+        h.str(mode.data_path(&data.path));
         h.no_eta(data);
         h.indices(data)?;
         h.ctors(data)?;
@@ -478,21 +596,25 @@ fn data_group_hashes(g: &Ev, members: &[DataId], mode: Mode) -> Result<()> {
 struct Hasher<'g> {
     g: &'g Ev<'g>,
     itself: Itself<'g>,
-    mode: Mode,
+    mode: Mode<'g>,
     inner: blake3::Hasher,
     /// Whether a reference met a declaration that isn't final, hashed as
     /// zeros: the hash then doesn't say what that declaration is.
     unfinished: bool,
+    /// The text literals to hash as others in the definition being hashed
+    /// ([`Renaming::literal`]).
+    literals: &'g [Literal],
 }
 
 impl<'g> Hasher<'g> {
-    fn new(g: &'g Ev<'g>, itself: Itself<'g>, mode: Mode) -> Self {
+    fn new(g: &'g Ev<'g>, itself: Itself<'g>, mode: Mode<'g>) -> Self {
         Hasher {
             g,
             itself,
             mode,
             inner: blake3::Hasher::new(),
             unfinished: false,
+            literals: &[],
         }
     }
 
@@ -500,7 +622,11 @@ impl<'g> Hasher<'g> {
     /// body. Without proofs, one whose result is a proof is its type alone.
     fn declaration(&mut self, id: DefId) -> Result<()> {
         let def = self.g.def(id);
-        if self.mode == Mode::Proofless && self.proof_result(id)? {
+        self.literals = match self.mode {
+            Mode::Renamed(r) => r.literals.get(&*def.path).map_or(&[], Vec::as_slice),
+            _ => &[],
+        };
+        if self.mode.proofless() && self.proof_result(id)? {
             self.tag("proof-def");
             self.bool(def.theorem);
             return self.term(&def.ty);
@@ -529,7 +655,7 @@ impl<'g> Hasher<'g> {
     /// out (a call of a definition whose result is a proof, `Quot.ind`,
     /// `Quot.sound`).
     fn is_proof(&self, term: &Term) -> Result<bool> {
-        if self.mode != Mode::Proofless {
+        if !self.mode.proofless() {
             return Ok(false);
         }
         Ok(match spine_head(term).0 {
@@ -542,7 +668,7 @@ impl<'g> Hasher<'g> {
     /// Without proofs: whether the argument of application `app` is at a
     /// proof position of the definition at the head of its spine.
     fn proof_argument(&self, app: &Term) -> Result<bool> {
-        if self.mode != Mode::Proofless {
+        if !self.mode.proofless() {
             return Ok(false);
         }
         let (head, args) = spine_head(app);
@@ -590,11 +716,21 @@ impl<'g> Hasher<'g> {
     fn ctors(&mut self, data: &Data) -> Result<()> {
         self.bool(data.record);
         self.usize(data.ctors.len());
+        let renaming = match self.mode {
+            Mode::Renamed(r) => Some(r),
+            _ => None,
+        };
         for ctor in &data.ctors {
-            self.str(&ctor.name);
+            match renaming.and_then(|r| Renaming::member(&r.ctors, &data.path, &ctor.name)) {
+                Some(old) => self.str(&old),
+                None => self.str(&ctor.name),
+            }
             self.usize(ctor.fields.len());
             for (name, ty) in &ctor.fields {
-                self.str(name);
+                match renaming.and_then(|r| Renaming::member(&r.fields, &data.path, name)) {
+                    Some(old) => self.str(&old),
+                    None => self.str(name),
+                }
                 self.term(ty)?;
             }
             // One per index, so none for a type without indices (whose hash
@@ -716,7 +852,7 @@ impl<'g> Hasher<'g> {
             }
             _ => {
                 let hash = match self.mode {
-                    Mode::Content => interface_hash(self.g, id)?,
+                    Mode::Content | Mode::Renamed(_) => interface_hash_in(self.g, id, self.mode)?,
                     Mode::Proofless => def_hash_in(self.g, id, self.mode)?,
                 };
                 self.unfinished |= hash.is_none();
@@ -791,7 +927,7 @@ impl<'g> Hasher<'g> {
             }
             // The parts of `term`, in order; reversed onto `pending` below.
             let first = pending.len();
-            let proofless = self.mode == Mode::Proofless;
+            let proofless = self.mode.proofless();
             // A part at a proof position, without proofs, is the marker.
             let part = |t, proof: bool| {
                 if proof {
@@ -851,8 +987,11 @@ impl<'g> Hasher<'g> {
                     self.tag("chars");
                     self.data_ref(text.list)?;
                     self.data_ref(text.char)?;
+                    let chars = (self.literals.iter())
+                        .find(|(new, _)| new.as_slice() == chars.as_slice())
+                        .map_or(chars.as_slice(), |(_, old)| old.as_slice());
                     self.usize(chars.len());
-                    for c in chars.as_slice() {
+                    for c in chars {
                         self.bytes(&u32::from(*c).to_le_bytes());
                     }
                 }

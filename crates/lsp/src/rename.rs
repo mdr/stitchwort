@@ -429,11 +429,42 @@ impl Checker {
             }
         }
         let edit = self.workspace_edit(key, &plan, document_changes);
+        self.say_notes(&plan, document_changes);
         // The edit is what the answer carries; the checked state is what the
         // editor will have once it is applied.
         self.last = Some(key.to_path_buf());
         self.republish(key, answers);
         Ok(edit)
+    }
+
+    /// Tells the user what the rename changes besides names (a derived
+    /// `Show`'s output), which the trial allows.
+    fn say_notes(&self, plan: &RenamePlan, document_changes: bool) {
+        let mut notes = plan.notes.clone();
+        if !document_changes && !plan.moves.is_empty() {
+            // Only `documentChanges` can move a file.
+            notes.push(format!(
+                "these files are named after the old namespace and weren't moved: {}",
+                (plan.moves.iter())
+                    .map(|(from, _)| from.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if notes.is_empty() {
+            return;
+        }
+        let message = format!(
+            "Renamed `{}` to `{}`: {}.",
+            plan.old,
+            plan.new,
+            notes.join("; ")
+        );
+        let n = Notification::new(
+            "window/showMessage".to_string(),
+            json!({ "type": lsp_types::MessageType::INFO, "message": message }),
+        );
+        let _ = self.sender.send(n.into());
     }
 
     /// The error for a rename refused but possible anyway: the plan is
@@ -477,7 +508,7 @@ impl Checker {
             }
         }
         if document_changes {
-            let changes: Vec<Value> = by_file
+            let mut changes: Vec<Value> = by_file
                 .into_iter()
                 .filter_map(|(path, edits)| {
                     let full = file_of(key, path);
@@ -488,6 +519,16 @@ impl Checker {
                     }))
                 })
                 .collect();
+            // A renamed namespace's files named after it move, after their
+            // edits.
+            for (from, to) in &plan.moves {
+                if let (Ok(old), Ok(new)) = (
+                    Url::from_file_path(file_of(key, from)),
+                    Url::from_file_path(file_of(key, to)),
+                ) {
+                    changes.push(json!({ "kind": "rename", "oldUri": old, "newUri": new }));
+                }
+            }
             json!({ "documentChanges": changes })
         } else {
             let changes: serde_json::Map<String, Value> = by_file
