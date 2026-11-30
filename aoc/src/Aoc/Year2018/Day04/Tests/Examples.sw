@@ -9,6 +9,10 @@ def tryParseRecords (input: Text): Result (List Record) Text := Fail.toResult ((
 --| The naps in `input`, or why it couldn't be read.
 def tryNaps (input: Text): Result (List Nap) Text := Fail.toResult (() => parseRecords input |> reconstructNaps)
 
+--| `solve`'s answer for the records in `input`, or why there is none.
+def trySolve (solve: List Nap → {Fail} Option Nat) (input: Text): Result (Option Nat) Text :=
+  Fail.toResult (() => parseRecords input |> reconstructNaps |> solve)
+
 --| Whether the records in `input` are refused as not making sense.
 def refused (input: Text): Bool := !(tryNaps input).isOk
 
@@ -84,8 +88,30 @@ test "naps, waking while awake is refused" :=
 test "naps, sleeping past the next midnight is refused" :=
   refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-02 00:01] wakes up"
 
-test "part 1, nobody sleeps" := solvePart1 [] == None
+test "part 1, nobody sleeps" := Fail.toResult (() => solvePart1 []) == Ok None
 
-test "part 1, the example" := tryNaps example |> .map solvePart1 == Ok (Some 240)
+test "part 1, the example" := trySolve solvePart1 example == Ok (Some 240)
 
-test "part 2, the example" := tryNaps example |> .map solvePart2 == Ok (Some 4455)
+test "part 1, guards with only empty naps count as nobody sleeping" :=
+  trySolve solvePart1
+      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:05] wakes up\n[1518-11-02 00:00] Guard #99 begins shift\n[1518-11-02 00:07] falls asleep\n[1518-11-02 00:07] wakes up"
+    == Ok None
+
+test "part 1, two guards asleep equally long is a tie" :=
+  trySolve solvePart1
+      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:10] wakes up\n[1518-11-02 00:00] Guard #99 begins shift\n[1518-11-02 00:20] falls asleep\n[1518-11-02 00:25] wakes up"
+    == Err "2 guards tie for the most minutes asleep"
+
+test "part 1, a guard's two equally common minutes is a tie" :=
+  trySolve solvePart1
+      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:07] wakes up"
+    == Err "2 minutes tie for the most asleep"
+
+test "part 2, nobody sleeps" := Fail.toResult (() => solvePart2 []) == Ok None
+
+test "part 2, the example" := trySolve solvePart2 example == Ok (Some 4455)
+
+test "part 2, two guards each asleep once at their own minute is a tie" :=
+  trySolve solvePart2
+      "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:06] wakes up\n[1518-11-02 00:00] Guard #99 begins shift\n[1518-11-02 00:20] falls asleep\n[1518-11-02 00:21] wakes up"
+    == Err "2 guard and minute pairs tie for the most asleep"
