@@ -90,7 +90,9 @@ type Values = Map Wire Bool
 
 --| A gate's output once both its inputs have values.
 def Gate.fire (gate: Gate) (values: Values): Option Bool :=
-  values.get gate.left |> .flatMap (left => values.get gate.right |> .map (right => gate.operation.apply left right))
+  let left <- values.get gate.left
+  let right <- values.get gate.right
+  Some (gate.operation.apply left right)
 
 def Gate.ready (gate: Gate) (values: Values): Bool := (gate.fire values).isSome
 

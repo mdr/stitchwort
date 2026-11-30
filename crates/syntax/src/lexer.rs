@@ -94,6 +94,11 @@ pub enum Tok {
     NotIn,
     /// `<->` (or `↔`): `p <-> q` is `Iff p q` (D1202).
     Iff,
+    /// `←`, the Unicode spelling of `<-` (D3823). `<-` itself is two tokens,
+    /// `<` and `-` with nothing between them, so that `a<-1` stays a
+    /// comparison; the parser reads either spelling where an arrow belongs:
+    /// a `rewrite` rule's direction, and `let p <- e`.
+    LeftArrow,
     /// `exists` (or `∃`), followed by a lambda: `exists (x: T) => P` is
     /// `Exists T ((x: T) => P)` (D1203). Right after a `.` it's an ordinary
     /// name: `x.exists` is a field or method called `exists`.
@@ -1412,6 +1417,7 @@ pub const UNICODE_ALIASES: &[(char, &str)] = &[
     ('∉', "!in"),
     ('→', "->"),
     ('↔', "<->"),
+    ('←', "<-"),
     ('∧', "&&"),
     ('∨', "||"),
     ('¬', "!"),
@@ -1429,6 +1435,7 @@ fn unicode_alias(ch: char) -> Option<Tok> {
         '∉' => Tok::NotIn,
         '→' => Tok::Arrow,
         '↔' => Tok::Iff,
+        '←' => Tok::LeftArrow,
         '∧' => Tok::AndAnd,
         '∨' => Tok::OrOr,
         '¬' => Tok::Bang,
@@ -1451,7 +1458,6 @@ const UNSUPPORTED: &[(char, &str)] = &[
     ('⟹', "write `->` for implication"),
     ('⇔', "write `<->`"),
     ('⟺', "write `<->`"),
-    ('←', "write `<-`, as in `rewrite <- h`"),
     ('λ', "a lambda is written `x => body`"),
     ('≡', "write `=`"),
     ('≢', "write `!=`"),
@@ -1892,10 +1898,16 @@ mod tests {
         ] {
             assert!(toks.contains(&tok), "{tok:?}");
         }
-        // Every alias is a token, and the table says what it stands for.
+        // Every alias is a token, and the table says what it stands for;
+        // `<-` is two tokens, which the parser reads as `←`.
         for (alias, ascii) in UNICODE_ALIASES {
-            assert_eq!(tokens(&alias.to_string()), tokens(ascii), "{alias}");
+            let expected = match *alias {
+                '←' => Ok(vec![Tok::LeftArrow]),
+                _ => tokens(ascii),
+            };
+            assert_eq!(tokens(&alias.to_string()), expected, "{alias}");
         }
+        assert_eq!(tokens("<-"), Ok(vec![Tok::Lt, Tok::Minus]));
     }
 
     #[test]

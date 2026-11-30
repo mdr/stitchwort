@@ -31888,7 +31888,7 @@
     {
       "id": 5291,
       "title": "let p <- e (D3823): a block step that binds the value inside an Option or Result, lowering to e.flatMap (p => rest) (Result forwards the error); last line written Some (…), no do, spelled <- with ← accepted; Rust formatter prints it, tools/fmt refuses it for now; guide, syntax.md, feature tour",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5291",
       "labels": [
@@ -31896,7 +31896,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "D3823 (Matt, 30 Nov 2026: 'Yeah, let's add that'). Design: docs/proposals/direct-style-option.md (SW-5285, Fable) — calls taken per its recommendations (written Some, no do, <- and ←, tools/fmt refuses). Opus (syntax/core language). Do not edit aoc/src/Aoc/Year2018 (AoC 2018 session adopts it).",
+      "body": "D3823 (Matt, 30 Nov 2026: 'Yeah, let's add that'). Design: docs/proposals/direct-style-option.md (SW-5285, Fable) — calls taken per its recommendations (written Some, no do, <- and ←, tools/fmt refuses). Opus (syntax/core language). Do not edit aoc/src/Aoc/Year2018 (AoC 2018 session adopts it).\n\nProgress (lane, 30 Nov): built in e43da2c32. Lowers to a dot call of a parser-only marker that dot lookup resolves on Std.Option/Std.Result only (flatMap; map when the rest is Some r / Ok r). Errors E-BIND-TYPE, E-BIND-END, E-LET-REFUTABLE, E-PARSE (comprehension let), last-line note. `<-` stays two tokens; `←` a new token (rewrite takes it too). crates/fmt prints as written; tools/fmt refuses (E-PARSE). Hover on the arrow names flatMap/map. Day 24 (2024) and Day 11 (2020) converted. Tests: syntax unit tests, fmt golden, test:example let-arrow, soundness examples, hash_stability+warning_pins (new let-arrow hash snapshot), guide test, tools/fmt check.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

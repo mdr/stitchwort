@@ -64,7 +64,9 @@ def directions: List Offset :=
 --| The cell `distance` steps from `at` in `direction`, with its position,
 --| if that is on the layout.
 def cellAlong (layout: Layout) (at: Position) (direction: Offset) (distance: Nat): Option (Position, Seat) :=
-  at.offset (direction.times distance.toInt) |> .flatMap (there => layout.grid.at there |> .map (seat => (there, seat)))
+  let there <- at.offset (direction.times distance.toInt)
+  let seat <- layout.grid.at there
+  Some (there, seat)
 
 --| What a passenger at `at` can see in `direction`: the cells 1, 2, 3, …
 --| steps away, nearest first, up to the edge of the layout. Each step

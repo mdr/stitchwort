@@ -5,7 +5,9 @@
 //! [`lambda_of`], [`forall_of`], [`exists_chain`], [`clause_lambda_of`]).
 
 use crate::Span;
-use crate::ast::{Alt, Expr, LocalDef, MatchKind, Mode, Name, Pattern, Scrutinee};
+use crate::ast::{
+    Alt, BIND, BIND_OK, BIND_SOME, Expr, LocalDef, MatchKind, Mode, Name, Pattern, Scrutinee,
+};
 use crate::lexer::Tok;
 use crate::tree::{Element, Leaf, Node, NodeKind};
 
@@ -20,9 +22,65 @@ pub(crate) enum Stmt {
     Let(Name, Option<Expr>, Expr, Span),
     /// `let (a, b) = e`: a pattern binding, desugared to a `match` in `block`.
     LetPattern(Pattern, Option<Expr>, Expr, Span),
+    /// `let p <- e`: the rest of the block, a function of what `e` holds
+    /// ([`bind_let`]); the span is the arrow's.
+    Bind(Pattern, Expr, Span),
     /// A local `def` or `theorem`; the span is where it starts.
     Def(LocalDef, Span),
     Expr(Expr),
+}
+
+/// `e.flatMap (p => rest)` for `let p <- e` and `rest`, its method named by
+/// a [`BIND`] marker at the arrow, or `e.map (p => r)` when `rest` is
+/// `Some r` or `Ok r`, so the term is the one usually written by hand.
+fn bind_arrow(pattern: Pattern, value: Expr, arrow: Span, mut rest: Expr) -> Expr {
+    let wrapped = match &rest {
+        Expr::App(head, _) => match &**head {
+            Expr::Var(n) if n.text == "Some" => Some(BIND_SOME),
+            Expr::Var(n) if n.text == "Ok" => Some(BIND_OK),
+            _ => None,
+        },
+        _ => None,
+    };
+    let (marker, body) = match (wrapped, &mut rest) {
+        (Some(marker), Expr::App(_, r)) => {
+            let r = std::mem::replace(&mut **r, Expr::Prop(Span::NOWHERE));
+            (marker, r)
+        }
+        _ => (BIND, rest),
+    };
+    let start = pattern.span();
+    let end = body.span();
+    let param = match &pattern {
+        Pattern::Var(name) => LamParam::Plain(name.clone(), None),
+        Pattern::Wildcard(span) => LamParam::Plain(
+            Name {
+                text: "_".to_string(),
+                span: *span,
+            },
+            None,
+        ),
+        _ => LamParam::Plain(
+            Name {
+                text: "%arg0".to_string(),
+                span: pattern.span(),
+            },
+            Some(pattern),
+        ),
+    };
+    let function = lambda_of(vec![param], body, start, end);
+    let method = Name {
+        text: marker.to_string(),
+        span: arrow,
+    };
+    Expr::App(
+        Box::new(Expr::Field(
+            Box::new(value),
+            method,
+            crate::ast::NodeId::fresh(),
+        )),
+        Box::new(function),
+    )
 }
 
 /// `let p := e` followed by `rest`: the `Let` (or, for a pattern, the
@@ -30,6 +88,7 @@ pub(crate) enum Stmt {
 /// `let` both make.
 pub(crate) fn bind_let(stmt: Stmt, rest: Expr) -> Expr {
     match stmt {
+        Stmt::Bind(pattern, value, arrow) => bind_arrow(pattern, value, arrow, rest),
         Stmt::LetPattern(pattern, ty, value, span) => {
             let expr = match ty {
                 Some(ty) => {
@@ -92,7 +151,7 @@ pub(crate) fn lines(stmts: Vec<Stmt>, mut rest: Expr) -> Expr {
                     }
                 }
             }
-            stmt @ (Stmt::LetPattern(..) | Stmt::Let(..)) => bind_let(stmt, rest),
+            stmt @ (Stmt::LetPattern(..) | Stmt::Let(..) | Stmt::Bind(..)) => bind_let(stmt, rest),
             Stmt::Expr(e) => Expr::Seq(Box::new(e), Box::new(rest)),
         };
     }
@@ -345,12 +404,26 @@ impl<'f> Lower<'f> {
         Ok(Stmt::Def(def, keyword.span()))
     }
 
-    /// `let p := e` or `let p : T := e`.
+    /// `let p := e`, `let p : T := e`, or `let p <- e`.
     pub(super) fn let_line(&self, node: Node<'f>) -> Lowering<Stmt> {
         let kind = NodeKind::Let;
         let keyword = required(node.first_leaf_is(&Tok::KwLet), kind, "`let`")?;
         let pattern = required(node.after(&Tok::KwLet), kind, "its pattern")?;
         let pattern = self.pattern(pattern)?;
+        // The arrow is the `let`'s own `<` and `-`, or `←`: a `<` in a type
+        // or a value is inside a node of its own.
+        let arrow = match (node.leaf(&Tok::LeftArrow), node.leaf(&Tok::Lt)) {
+            (Some(arrow), _) => Some((arrow.span(), Tok::LeftArrow)),
+            (None, Some(lt)) => {
+                let minus = required(node.leaf(&Tok::Minus), kind, "the `-` of `<-`")?;
+                Some((lt.span().to(minus.span()), Tok::Minus))
+            }
+            (None, None) => None,
+        };
+        if let Some((span, last)) = arrow {
+            let value = required(node.after(&last), kind, "its value")?;
+            return Ok(Stmt::Bind(pattern, self.expr(value)?, span));
+        }
         let ty = match node.leaf(&Tok::Colon) {
             Some(_) => {
                 let ty = required(node.after(&Tok::Colon), kind, "its type")?;

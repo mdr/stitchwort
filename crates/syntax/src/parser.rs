@@ -645,6 +645,45 @@ impl<'t> Parser<'t> {
             && !self.continues_with_operator(i, limit)
     }
 
+    /// How many tokens the arrow `<-` at `i` takes: 2 for `<` and `-` with
+    /// nothing between them, 1 for `←`, 0 if there is none there.
+    fn left_arrow_at(&self, i: usize) -> usize {
+        match (self.tokens.get(i), self.tokens.get(i + 1)) {
+            (Some(t), _) if t.tok == Tok::LeftArrow => 1,
+            (Some(lt), Some(minus))
+                if lt.tok == Tok::Lt
+                    && minus.tok == Tok::Minus
+                    && lt.span.end == minus.span.start =>
+            {
+                2
+            }
+            _ => 0,
+        }
+    }
+
+    /// The span of the `<-` of the `let` whose keyword is token `at`, read
+    /// already, if it binds with one rather than `:=`. A pattern has no `<`
+    /// in it, so the first arrow, `:` or `:=` after the keyword decides.
+    fn bind_arrow(&self, at: usize) -> Option<Span> {
+        let end = self.pos.min(self.tokens.len());
+        let j = (at + 1..end).find(|&j| {
+            matches!(self.tokens[j].tok, Tok::ColonEq | Tok::Colon) || self.left_arrow_at(j) > 0
+        })?;
+        match self.left_arrow_at(j) {
+            0 => None,
+            n => Some(self.tokens[j].span.to(self.tokens[j + n - 1].span)),
+        }
+    }
+
+    /// Reads the arrow `<-` (or `←`) if it is next: whether it was.
+    fn eat_left_arrow(&mut self) -> bool {
+        let n = self.left_arrow_at(self.pos);
+        for _ in 0..n {
+            self.bump();
+        }
+        n > 0
+    }
+
     /// Whether the token at `i` belongs to an enclosing construct, whatever
     /// its column: the next `calc` step, the `then` or `at` ending a `rewrite`
     /// rule, a guard's `=>`. No block starts there.
@@ -875,6 +914,7 @@ impl<'t> Parser<'t> {
             Tok::OrOr => "∨",
             Tok::Arrow => "→",
             Tok::Iff => "↔",
+            Tok::LeftArrow => "←",
             Tok::NotEq => "≠",
             Tok::Le => "≤",
             Tok::Ge => "≥",
@@ -2512,6 +2552,11 @@ impl<'t> Parser<'t> {
                 Tok::Lower(name) => Some(name),
                 _ => None,
             });
+        // `let p <- e`: the rest of the block is a function of what `e`
+        // holds (D3823, docs/proposals/direct-style-option.md).
+        if self.eat_left_arrow() {
+            return self.let_value(start_index, start);
+        }
         let typed = self.eat(&Tok::Colon);
         if typed {
             self.expr_inline()?;
@@ -2535,6 +2580,12 @@ impl<'t> Parser<'t> {
                 .into());
         }
         self.expect(Tok::ColonEq, "`:=`")?;
+        self.let_value(start_index, start)
+    }
+
+    /// The value of the `let` whose keyword is token `start_index`, at
+    /// `start`, after its `:=` or `<-`.
+    fn let_value(&mut self, start_index: usize, start: Span) -> Result<Span> {
         let outer = self.modes.let_value.replace(start_index);
         let value = self.expr();
         self.modes.let_value = outer;
@@ -2544,14 +2595,17 @@ impl<'t> Parser<'t> {
     }
 
     /// The pattern after `let`: a constructor may take arguments without
-    /// brackets (`let MkPair a b := p`), running to the `:=` or `:` (or a
-    /// mistaken `=`, reported by `let_statement`).
+    /// brackets (`let MkPair a b := p`), running to the `:=`, `<-` or `:`
+    /// (or a mistaken `=`, reported by `let_statement`).
     fn let_pattern(&mut self) -> Result<()> {
         if self.ctor_ahead() {
             let start = self.mark();
             self.ctor_name()?;
             return self.ctor_args(start, |t| {
-                matches!(t, Some(Tok::Equals | Tok::ColonEq | Tok::Colon) | None)
+                matches!(
+                    t,
+                    Some(Tok::Equals | Tok::ColonEq | Tok::Colon | Tok::Lt | Tok::LeftArrow) | None
+                )
             });
         }
         self.tuple_component_expected("a pattern or `:=`")
@@ -3342,13 +3396,7 @@ impl<'t> Parser<'t> {
         }
         loop {
             let rule_start = self.mark();
-            let reverse = self.peek() == Some(&Tok::Lt)
-                && self.peek_at(1) == Some(&Tok::Minus)
-                && self.tokens[self.pos].span.end == self.tokens[self.pos + 1].span.start;
-            if reverse {
-                self.bump();
-                self.bump();
-            }
+            self.eat_left_arrow();
             self.modes.rewrite_rule = Some(self.pos);
             self.modes.rewrite_at = true;
             let proof = self.append_expr();
@@ -3397,13 +3445,7 @@ impl<'t> Parser<'t> {
         }
         loop {
             let rule_start = self.mark();
-            let reverse = self.peek() == Some(&Tok::Lt)
-                && self.peek_at(1) == Some(&Tok::Minus)
-                && self.tokens[self.pos].span.end == self.tokens[self.pos + 1].span.start;
-            if reverse {
-                self.bump();
-                self.bump();
-            }
+            self.eat_left_arrow();
             self.expr()?;
             self.node(rule_start, NodeKind::RewriteRule);
             if !self.eat(&Tok::Comma) || self.peek() == Some(&Tok::RBracket) {
@@ -4938,10 +4980,20 @@ impl<'t> Parser<'t> {
                 }
                 Some(Tok::KwIf) => self.guard()?,
                 Some(Tok::KwLet) => {
+                    let at = self.pos;
                     let saved = self.modes.guard_start.replace(self.pos);
                     let statement = self.let_statement();
                     self.modes.guard_start = saved;
                     statement?;
+                    if let Some(arrow) = self.bind_arrow(at) {
+                        return Err(error(
+                            arrow,
+                            "a comprehension's `let` is written `let x := e`: `<-` binds only \
+                             in a block",
+                        )
+                        .with_note("to take each element of a list, write a generator, `x in xs`")
+                        .into());
+                    }
                 }
                 _ => self.generator()?,
             }
@@ -5332,6 +5384,7 @@ fn describe(tok: &Tok) -> String {
         Tok::KwIn => "`in`".into(),
         Tok::NotIn => "`!in`".into(),
         Tok::Iff => "`<->`".into(),
+        Tok::LeftArrow => "`<-`".into(),
         Tok::KwExists => "`exists`".into(),
         Tok::KwForall => "`forall`".into(),
         Tok::KwFor => "`for`".into(),

@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `bothFindsFirst`
+    ╭─[ goals/let-arrow-goal.sw:12:95 ]
+    │
+ 12 │   Option.flatMapEqSome (m.lookup a) (x => (m.lookup b).map (y => x + y)) v h (u found rest => ?)
+    │                                                                                               ┬  
+    │                                                                                               ╰── m: List (Nat, Nat)
+    │                                                                                                   a: Nat
+    │                                                                                                   b: Nat
+    │                                                                                                   v: Nat
+    │                                                                                                   h: both m a b = Some v
+    │                                                                                                   u: Nat
+    │                                                                                                   found: m.lookup a = Some u
+    │                                                                                                   rest: (m.lookup b).map (y => u + y) = Some v
+    │                                                                                                   ⊢ m.lookup a ≠ None
+────╯

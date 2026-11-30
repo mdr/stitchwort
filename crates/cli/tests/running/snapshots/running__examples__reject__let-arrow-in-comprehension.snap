@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a comprehension's `let` is written `let x := e`: `<-` binds only in a block
+   ╭─[ reject/let-arrow-in-comprehension.sw:4:61 ]
+   │
+ 4 │ def doubled (xs: List Nat): List Nat := [for x in xs, let y <- Some x => y * 2]
+   │                                                             ─┬  
+   │                                                              ╰── here
+   │ 
+   │ Note: to take each element of a list, write a generator, `x in xs`
+───╯

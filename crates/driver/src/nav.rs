@@ -1029,8 +1029,9 @@ pub fn index_of(session: &Session) -> NavIndex {
 }
 
 /// The operators whose span is a reference to the declaration they stand
-/// for, in both spellings.
-const LOGIC_OPERATORS: &[&str] = &["∈", "∉", "<->", "↔", "∃"];
+/// for, in both spellings: `let x <- e`'s arrow is the `flatMap` or `map`
+/// it calls.
+const LOGIC_OPERATORS: &[&str] = &["∈", "∉", "<->", "↔", "∃", "<-", "←"];
 
 /// [`index_of`], with only the references in the files `wanted` says.
 fn index_of_files(
