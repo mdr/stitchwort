@@ -5,7 +5,11 @@
 //! nothing: it keeps `h`'s name for the rewritten fact by design, and the
 //! syntax tree has no new binder there. A `match` alternative whose pattern
 //! binds the name of the variable it matches (`match k with | Succ k`) does
-//! not count: see `head_variable`.
+//! not count: see `head_variable`. In a theorem's proof a lambda parameter
+//! does not count either: it restates a program's function or a statement's
+//! variables, named as those are (D3815). A `let` and a pattern binder in a
+//! proof still do, and so does a lambda in a program, `Spec` definition or
+//! test; a local `def`'s body is a program body too.
 
 use stitchwort_syntax::ast::{Clause, Decl, Expr, MatchKind, Name, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
@@ -56,9 +60,11 @@ impl Scopes {
 
 /// What is left to look at.
 enum Work<'a> {
-    Expr(&'a Expr, Scope),
-    /// A local definition's equation, with its parameters to bind.
-    Equation(&'a Decl, Scope),
+    /// An expression, its scope, and whether it is in a theorem's proof.
+    Expr(&'a Expr, Scope, bool),
+    /// A local definition's equation, with its parameters to bind and
+    /// whether it is in a theorem's proof.
+    Equation(&'a Decl, Scope, bool),
 }
 
 impl Elaborator {
@@ -94,11 +100,14 @@ impl Elaborator {
         }
     }
 
-    /// The `L-SHADOW` hints of the equations of one definition.
-    pub(crate) fn shadowing(&self, equations: &[Decl]) -> Vec<Diagnostic> {
+    /// The `L-SHADOW` hints of the equations of one definition, whose body
+    /// is a theorem's proof when `theorem`.
+    pub(crate) fn shadowing(&self, equations: &[Decl], theorem: bool) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let mut scopes = Scopes::default();
-        let work: Vec<Work> = equations.iter().map(|e| Work::Equation(e, None)).collect();
+        let work: Vec<Work> = (equations.iter())
+            .map(|e| Work::Equation(e, None, theorem))
+            .collect();
         self.shadow_walk(work, &mut scopes, &mut found);
         found
     }
@@ -107,7 +116,7 @@ impl Elaborator {
     pub(crate) fn shadowing_expr(&self, expr: &Expr) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let mut scopes = Scopes::default();
-        self.shadow_walk(vec![Work::Expr(expr, None)], &mut scopes, &mut found);
+        self.shadow_walk(vec![Work::Expr(expr, None, false)], &mut scopes, &mut found);
         found
     }
 
@@ -184,6 +193,7 @@ impl Elaborator {
                         ..
                     },
                     scope,
+                    proof,
                 ) => {
                     let mut scope = scope;
                     for (i, p) in patterns.iter().enumerate() {
@@ -197,24 +207,34 @@ impl Elaborator {
                     if let Some(g) = guard {
                         let names: Vec<&Name> = g.binder.iter().collect();
                         let inner = self.bind(scopes, scope, &names, "pattern", found);
-                        children.push(Work::Expr(&g.cond, scope));
+                        children.push(Work::Expr(&g.cond, scope, proof));
                         scope = inner;
                     }
-                    children.extend(rhs.iter().map(|e| Work::Expr(e, scope)));
+                    children.extend(rhs.iter().map(|e| Work::Expr(e, scope, proof)));
                 }
                 Work::Equation(..) => {}
-                Work::Expr(expr, scope) => {
-                    self.shadow_expr_children(expr, scope, scopes, found, &mut children, &mut subs);
+                Work::Expr(expr, scope, proof) => {
+                    self.shadow_expr_children(
+                        expr,
+                        scope,
+                        proof,
+                        scopes,
+                        found,
+                        &mut children,
+                        &mut subs,
+                    );
                 }
             }
             work.extend(children.drain(..).rev());
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn shadow_expr_children<'a>(
         &self,
         expr: &'a Expr,
         scope: Scope,
+        proof: bool,
         scopes: &mut Scopes,
         found: &mut Vec<Diagnostic>,
         out: &mut Vec<Work<'a>>,
@@ -223,16 +243,19 @@ impl Elaborator {
         match expr {
             Expr::Lam(names, body, _) => {
                 // A lambda `L-METHOD-SECTION` rewrites loses its binder, so
-                // hiding a local with it is moot.
+                // hiding a local with it is moot. In a theorem's proof a
+                // lambda parameter restates a program's function or a
+                // statement's variables, named as those are (D3815).
                 let section = crate::lint::method_section_of(expr).is_some();
-                let names: Vec<(&Name, bool)> = names.iter().map(|n| (n, section)).collect();
+                let exempt = section || proof;
+                let names: Vec<(&Name, bool)> = names.iter().map(|n| (n, exempt)).collect();
                 let inner = self.bind_exempt(scopes, scope, &names, "lambda", found);
-                out.push(Work::Expr(body, inner));
+                out.push(Work::Expr(body, inner, proof));
             }
             Expr::TypedLam(name, _, ty, body, _) => {
-                out.push(Work::Expr(ty, scope));
-                let inner = self.bind(scopes, scope, &[name], "lambda", found);
-                out.push(Work::Expr(body, inner));
+                out.push(Work::Expr(ty, scope, proof));
+                let inner = self.bind_exempt(scopes, scope, &[(name, proof)], "lambda", found);
+                out.push(Work::Expr(body, inner, proof));
             }
             Expr::Let {
                 name,
@@ -241,10 +264,10 @@ impl Elaborator {
                 body,
                 ..
             } => {
-                out.extend(ty.iter().map(|t| Work::Expr(t, scope)));
-                out.push(Work::Expr(value, scope));
+                out.extend(ty.iter().map(|t| Work::Expr(t, scope, proof)));
+                out.push(Work::Expr(value, scope, proof));
                 let inner = self.bind(scopes, scope, &[name], "`let`", found);
-                out.push(Work::Expr(body, inner));
+                out.push(Work::Expr(body, inner, proof));
             }
             Expr::Match {
                 scrutinees,
@@ -252,7 +275,7 @@ impl Elaborator {
                 kind,
                 ..
             } => {
-                out.extend(scrutinees.iter().map(|s| Work::Expr(&s.expr, scope)));
+                out.extend(scrutinees.iter().map(|s| Work::Expr(&s.expr, scope, proof)));
                 let named: Vec<&Name> = scrutinees.iter().filter_map(|s| s.name.as_ref()).collect();
                 let scope = self.bind(scopes, scope, &named, "match arm", found);
                 let what = match kind {
@@ -261,6 +284,9 @@ impl Elaborator {
                     MatchKind::Generator => "comprehension",
                     _ => "match arm",
                 };
+                // A lambda written with a pattern binds its parameters as an
+                // arm of this `match`, so it is a lambda parameter too.
+                let lambda = matches!(kind, MatchKind::Lambda);
                 let matched: Vec<Option<&str>> =
                     scrutinees.iter().map(|s| head_variable(&s.expr)).collect();
                 for alt in alts {
@@ -271,45 +297,53 @@ impl Elaborator {
                         for n in own {
                             if !names.iter().any(|(o, _)| o.text == n.text) {
                                 let same = matched.get(i).copied().flatten() == Some(&n.text);
-                                names.push((n, same));
+                                names.push((n, same || (proof && lambda)));
                             }
                         }
                     }
                     let mut inner = self.bind_exempt(scopes, scope, &names, what, found);
                     if let Some(g) = &alt.guard {
-                        out.push(Work::Expr(&g.cond, inner));
+                        out.push(Work::Expr(&g.cond, inner, proof));
                         let names: Vec<&Name> = g.binder.iter().collect();
                         inner = self.bind(scopes, inner, &names, what, found);
                     }
-                    out.extend(alt.body.iter().map(|b| Work::Expr(b, inner)));
+                    out.extend(alt.body.iter().map(|b| Work::Expr(b, inner, proof)));
                 }
             }
             Expr::Handle { body, clauses, .. } => {
-                out.push(Work::Expr(body, scope));
-                self.shadow_clauses(clauses, scope, scopes, found, out);
+                out.push(Work::Expr(body, scope, proof));
+                self.shadow_clauses(clauses, scope, proof, scopes, found, out);
             }
             Expr::Reify { thunk, clauses, .. } => {
-                out.push(Work::Expr(thunk, scope));
-                self.shadow_clauses(clauses, scope, scopes, found, out);
+                out.push(Work::Expr(thunk, scope, proof));
+                self.shadow_clauses(clauses, scope, proof, scopes, found, out);
             }
             Expr::Induct { call, alts, .. } => {
-                out.push(Work::Expr(call, scope));
+                out.push(Work::Expr(call, scope, proof));
                 for alt in alts {
                     let names: Vec<&Name> = alt.binders.iter().collect();
                     let inner = self.bind(scopes, scope, &names, "match arm", found);
-                    out.push(Work::Expr(&alt.body, inner));
+                    out.push(Work::Expr(&alt.body, inner, proof));
                 }
             }
             Expr::LocalDefs { defs, body, .. } => {
                 for def in defs {
-                    out.extend(def.equations.iter().map(|e| Work::Equation(e, scope)));
+                    // A local theorem's body is a proof; a local `def`'s is a
+                    // program body, even when it is written in a proof.
+                    let local_proof =
+                        matches!(def.signature, Decl::Signature { theorem: true, .. });
+                    out.extend(
+                        def.equations
+                            .iter()
+                            .map(|e| Work::Equation(e, scope, local_proof)),
+                    );
                 }
-                out.push(Work::Expr(body, scope));
+                out.push(Work::Expr(body, scope, proof));
             }
             _ => {
                 subs.clear();
                 crate::proof_chain::sub_expressions(expr, subs);
-                out.extend(subs.drain(..).map(|e| Work::Expr(e, scope)));
+                out.extend(subs.drain(..).map(|e| Work::Expr(e, scope, proof)));
             }
         }
     }
@@ -318,6 +352,7 @@ impl Elaborator {
         &self,
         clauses: &'a [Clause],
         scope: Scope,
+        proof: bool,
         scopes: &mut Scopes,
         found: &mut Vec<Diagnostic>,
         out: &mut Vec<Work<'a>>,
@@ -326,12 +361,12 @@ impl Elaborator {
             match clause {
                 Clause::Return { var, body } => {
                     let inner = self.bind(scopes, scope, &[var], "handler clause", found);
-                    out.push(Work::Expr(body, inner));
+                    out.push(Work::Expr(body, inner, proof));
                 }
                 Clause::Op { arg, k, body, .. } => {
                     let inner = self.bind_pattern(scopes, scope, [arg], "handler clause", found);
                     let inner = self.bind(scopes, inner, &[k], "handler clause", found);
-                    out.push(Work::Expr(body, inner));
+                    out.push(Work::Expr(body, inner, proof));
                 }
             }
         }
