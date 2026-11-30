@@ -30647,9 +30647,9 @@
     {
       "id": 5224,
       "title": "lint --fix: apply same-term fixes inside theorem statements (L-MEMBERSHIP's 184 statement hints, L-FORALL-ARROW, which is never applied in a statement because lint_fix.rs:359 skips every statement fix but theorem-binders); the trial already proves hashes unchanged",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5224",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -30663,9 +30663,9 @@
     {
       "id": 5225,
       "title": "Named-arguments sweep in aoc tests: lint --fix=named-arguments per Tests namespace, then a hand pass on repeated tables (e.g. 2018 Day 18's nine solvePart1 7 … calls through a small test helper)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5225",
       "labels": [
         "kind:cleanup",
         "impact:low"
