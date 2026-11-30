@@ -143,15 +143,11 @@ theorem State.mapLength ∀ (f: a → {State s} b) (xs: List a) (init: s):
             (State.run init (() => f x)).fst then
         Eq.cong Succ (State.mapLength f rest (State.run init (() => f x)).fst)
 
-def State.tickForTests: () → {State Nat} Nat := () =>
-  let n := State.get ()
-  State.put (n + 1)
-  n
-
 test "run gives the final state, then the result" :=
-  State.run 5 (() => (State.tickForTests (); State.tickForTests ())) == (7, 6)
-test "eval is the result" := State.eval 5 (() => (State.tickForTests (); State.tickForTests ())) == 6
-test "exec is the final state" := State.exec 5 (() => (State.tickForTests (); State.tickForTests ())) == 7
+  State.run 5 (() => (State.update (n => (n, n + 1)); State.update (n => (n, n + 1)))) == (7, 6)
+test "eval is the result" := State.eval 5 (() => (State.update (n => (n, n + 1)); State.update (n => (n, n + 1)))) == 6
+test "exec is the final state" :=
+  State.exec 5 (() => (State.update (n => (n, n + 1)); State.update (n => (n, n + 1)))) == 7
 test "gets and update" :=
   State.run [1, 2] (() => (State.gets .length, State.update (xs => (xs.length, [0, ..xs])))) == ([0, 1, 2], (2, 2))
 test "modify counts the evens" :=
@@ -159,15 +155,17 @@ test "modify counts the evens" :=
 test "same type nested: the inner handler answers" :=
   State.run 1 (() => State.run 2 (() => (State.put 9; State.get ()))) == (1, (9, 9))
 
-def State.bumpForTests (fails: Bool): {State Nat, Fail} () :=
-  State.modify (n => n + 1)
-  Fail.ensure (!fails) "stop"
-
 test "fail outside state: the state is lost" :=
-  Fail.toResult (() => State.run 0 (() => State.bumpForTests True)) == (Err "stop": Result (Pair Nat ()) Text)
+  Fail.toResult (() => State.run 0 (() => (State.modify (n => n + 1); Fail.ensure False "stop")))
+    == (Err "stop": Result (Pair Nat ()) Text)
 test "fail inside state: the state is kept" :=
-  State.run 0 (() => Fail.toResult (() => State.bumpForTests True)) == (1, (Err "stop": Result () Text))
-test "no failure, either order" :=
-  Fail.toResult (() => State.run 0 (() => State.bumpForTests False)) == (Ok (1, ()): Result (Pair Nat ()) Text)
+  State.run 0 (() => Fail.toResult (() => (State.modify (n => n + 1); Fail.ensure False "stop")))
+    == (1, (Err "stop": Result () Text))
 test "a stateful map" :=
-  State.run 1 (() => ["a", "b"].map (line => "${State.tickForTests ()}: ${line}")) == (3, ["1: a", "2: b"])
+  State.run 1 (() => ["a", "b"].map (line => "${State.update (n => (n, n + 1))}: ${line}")) == (3, ["1: a", "2: b"])
+test "no failure, state outside" :=
+  Fail.toResult (() => State.run 0 (() => (State.modify (n => n + 1); Fail.ensure True "stop")))
+    == (Ok (1, ()): Result (Pair Nat ()) Text)
+test "no failure, fail outside" :=
+  State.run 0 (() => Fail.toResult (() => (State.modify (n => n + 1); Fail.ensure True "stop")))
+    == (1, (Ok (): Result () Text))
