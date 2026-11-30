@@ -52,3 +52,15 @@ def Strategy2 (naps: List Nap) (answer: Nat): Prop :=
 
 --| Nobody was asleep for a single minute.
 def NobodySlept (naps: List Nap): Prop := ∀ (nap: Nap) => nap ∈ naps → nap.awake ≤ nap.asleep
+
+--| A log in time order that keeps the rules: shifts, each a `begins shift`
+--| record followed by any number of naps, where a nap is a `falls asleep`
+--| record followed at once by a `wakes up` record, both in the midnight
+--| hour (as the puzzle promises) and on the same day (as we assume: a nap
+--| ends before the shift does). `onDuty` says whether a shift has begun.
+def KeepsRules (onDuty: Bool): (records: List Record) → Prop
+  | [] => True
+  | [{ time = _, event = BeginsShift _ }, ..rest] => KeepsRules True rest
+  | [{ time = sleep, event = FallsAsleep }, { time = wake, event = WakesUp }, ..rest] =>
+    onDuty = True ∧ sleep.hour = 0 ∧ wake.hour = 0 ∧ sleep.sameDay wake = True ∧ KeepsRules onDuty rest
+  | _ => False
