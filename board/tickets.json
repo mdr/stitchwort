@@ -32655,7 +32655,7 @@
     {
       "id": 5335,
       "title": "VS Code let-type inlay hints print fully qualified type names (Aoc.Year2018.Day04.GuardId); print them as the file would write them, short where in scope",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5335",
       "labels": [
@@ -32663,7 +32663,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 30 Nov 2026 (screenshot): `let guard: Aoc.Year2018.Day04.GuardId := …` — 'The VS Code type annotations that are shown for display purposes only show a fully qualified type, which is annoying and noisy. Can we make these show the abbreviated type, especially if that's in scope?'\n\nHints come from crates/driver/src/marks.rs let_hints, from the binder's printed type (crates/elab/src/nav.rs). Print names as the file would write them: unqualified when the short name resolves to the same declaration in this file's scope (own namespace, imports, opens, std prelude), otherwise the shortest qualification that does; never a name that would resolve to something else. Check whether hover and goals already have such a printer (live.rs names_in_scope, trial.rs short) and reuse it. Consider hover's types too, and say what it does.\n",
+      "body": "Matt, 30 Nov 2026 (screenshot): `let guard: Aoc.Year2018.Day04.GuardId := …` — 'The VS Code type annotations that are shown for display purposes only show a fully qualified type, which is annoying and noisy. Can we make these show the abbreviated type, especially if that's in scope?'\n\nHints come from crates/driver/src/marks.rs let_hints, from the binder's printed type (crates/elab/src/nav.rs). Print names as the file would write them: unqualified when the short name resolves to the same declaration in this file's scope (own namespace, imports, opens, std prelude), otherwise the shortest qualification that does; never a name that would resolve to something else. Check whether hover and goals already have such a printer (live.rs names_in_scope, trial.rs short) and reuse it. Consider hover's types too, and say what it does.\n\n\nLane (Sonnet): the printer was already scope-aware (value_for_message_in with the Elaborator as NameScope); the cause was that a new type's short name resolves Ambiguous (type + constructor), so NameScope::names refused it. Fixed in scope.rs; hover and goals share the path and are fixed too. Test: a_let_hint_writes_a_type_as_the_file_would.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
