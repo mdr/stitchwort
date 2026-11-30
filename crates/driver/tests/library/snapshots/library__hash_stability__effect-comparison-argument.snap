@@ -3,10 +3,10 @@ source: crates/driver/tests/library/hash_stability.rs
 expression: "lines(session, d, f)"
 ---
 Main.shortNumber 73c5787ebfb61b0021fdaf4e5d0fda3d3e6bb06a7a4963d3f94d83a3eb730e9a
-Main.test "three digits" 53d413d080ccdb3f89c98db931aa594cb01dffcb59d00f19255ca558feedce92
-Main.test "four digits" 62056550ea178d1fc7dde633cdc06e3fb0bf3ed78b9ffb04e07d598a5702b434
+Main.test "three digits" 73e19460c24204941f9f915f590bc066280994bd1a938eb6a2607d8f51d58be2
+Main.test "four digits" 5fea591559588ce89baecf9aeda4f03e77807caa9fa03048ffc73ea35c72763b
 Main.check 6205e3f6cfe2cc13a2b29aede2e06fb3976112c07f206fcdaf7af13d4f17303c
 Main.before d36e483bac7366b028f5e291c0448ee85a6852fd312617a889425e3e2bd27c31
 Main.after 5a90aa7a22a62ea84726544e4c4b8aa12bc0d9dc644723e8687a912445c04748
 Main.atStart a39dd78954afdd7c97bdd9c6e10868239b9858dd6ad49e0eb0e1f6973a0d2a90
-Main.test "at the start" 4f784825e5508b0385941895c8bd7aa5e870a01a7295d551e213453d37cd01e4
+Main.test "at the start" 8ceac61ffe9a5d4aa6d09549dfe4ea34eeebf58e369c1f04a107f75f7187bcdd

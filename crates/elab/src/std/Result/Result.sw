@@ -1,20 +1,22 @@
 --| Functions on `Result` (the type and `Result.getOrElse` are in the core,
 --| `core/Result.sw`). `Std.Fail` turns a failing computation into a `Result`
 --| and back.
+--| `map`, `mapError`, `flatMap` and `traverse` take a function that may
+--| perform abilities, which they perform, as `List.map` does.
 -- (docs/proposals/errors.md §3.2)
 
 --| `f` of the value; an error stays as it is.
-def Result.map: (result: Result a e) → (f: a → b) → Result b e
+def Result.map: (result: Result a err) → (f: a → {e} b) → {e} Result b err
   | Ok x, f => Ok (f x)
   | Err m, f => Err m
 
 --| `f` of the error; a value stays as it is.
-def Result.mapError: (result: Result a e) → (f: e → d) → Result a d
+def Result.mapError: (result: Result a err) → (f: err → {e} d) → {e} Result a d
   | Ok x, f => Ok x
   | Err m, f => Err (f m)
 
 --| `f` of the value, which may itself fail; an error stays as it is.
-def Result.flatMap: (result: Result a e) → (f: a → Result b e) → Result b e
+def Result.flatMap: (result: Result a err) → (f: a → {e} Result b err) → {e} Result b err
   | Ok x, f => f x
   | Err m, f => Err m
 
@@ -30,12 +32,12 @@ def Result.isOk: (result: Result a e) → Bool
 
 --| `f` of each element in turn: every value, or the first error. A loop, so
 --| it is stack-safe on long lists; [`Result.traverseCons`] is its step.
-def Result.traverse (xs: List a) (f: a → Result b e): Result (List b) e := Result.traverseLoop f [] xs
+def Result.traverse (xs: List a) (f: a → {e} Result b err): {e} Result (List b) err := Result.traverseLoop f [] xs
 
 --| The loop of `Result.traverse`: `done` holds the values so far, last first.
 --| It stops at the first error.
 @[tailrec]
-def Result.traverseLoop (f: a → Result b e) (done: List b): (xs: List a) → Result (List b) e
+def Result.traverseLoop (f: a → {e} Result b err) (done: List b): (xs: List a) → {e} Result (List b) err
   | [] => Ok (List.reverseOnto done [])
   | [x, ..xs] =>
     match f x with

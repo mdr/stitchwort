@@ -155,7 +155,7 @@ const TEXT_NATIVES: &[(Builtin, TextNative, &str)] = &[
     (
         Builtin::TextToNat,
         TextNative::TextToNat,
-        "1d1e755952df72b7a810de03191f63919a7f0ba30e607cd26db7968a48846b73",
+        "4a58422c99a9538f9ab15b4256fe5784a7e1bb099413cb74f48f481c9342daa4",
     ),
     (
         Builtin::TextRepeat,
@@ -539,7 +539,7 @@ const INT_NATIVES: &[(Builtin, IntNative, &str)] = &[
     (
         Builtin::TextToInt,
         IntNative::TextToInt,
-        "153e329374c7dbb2292ae8e68aabc8affc9aa52bcc23ea59a208c1bfb1fab7d5",
+        "594cbb6e0498e4d98266a52924ddbf7f36e05565e14f4d2fa5ca835d1e7bb109",
     ),
 ];
 

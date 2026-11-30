@@ -441,7 +441,7 @@ def twoDigits (first second: Char): Result Nat Text :=
 test "the first error passes on" := twoDigits '4' 'x' == Err "not a digit: x"
 ```
 
-It is shorthand for the `flatMap` and `map` you would write by hand, as `valueByHand` does, and it is exactly those calls: goals, hovers and messages show them, and the `Option` lemmas apply. A `Result` works the same way, passing the first `Err` on. Ordinary lines, `match`es and `let x := e` may sit between the steps, and the pattern after `let` may take the value apart, `let (name, count) <- …`, as long as it matches every value. `←` is the same arrow.
+It is shorthand for the `flatMap` and `map` you would write by hand, as `valueByHand` does, and it is exactly those calls: goals, hovers and messages show them, and the `Option` lemmas apply. A `Result` works the same way, passing the first `Err` on. Ordinary lines, `match`es and `let x := e` may sit between the steps, and the pattern after `let` may take the value apart, `let (name, count) <- …`, as long as it matches every value. `←` is the same arrow. In a function that may perform an ability, the steps after an arrow may perform it too ([chapter 8](08-abilities.md#failing-fail-and-abort)).
 
 The block gives an `Option` (or a `Result`) itself, so its last line is one, written out: `Some (…)`, `Ok (…)`, or a call that gives one. Leave the `Some` off and the compiler says so:
 
