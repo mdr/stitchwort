@@ -30487,7 +30487,7 @@
     {
       "id": 5214,
       "title": "Building a Bool fact a && b && c && d with a tuple (a, b, c, d) is refused, though the same tuple takes the fact apart as a pattern; 2018 Day 3 had to write Both a (Both b (Both c d))",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5214",
       "labels": [
@@ -30495,10 +30495,13 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). See Day03 Proofs/Rect.sw overlapsShares, where both sides appear. Related: SW-3559 (E-NO-READING names Both when the user wrote a tuple), SW-4484. Make the tuple build what it takes apart.\n\nLane: tuple now builds a Bool && test fact (check.rs tuple vs Eq case, reading::for_tuple); same hash as Both-nested; examples proof-tuple-build-test-fact*, docs/syntax.md + guide 10-proofs. Model result: Sonnet, worked, 12 min (est. 40).",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). See Day03 Proofs/Rect.sw overlapsShares, where both sides appear. Related: SW-3559 (E-NO-READING names Both when the user wrote a tuple), SW-4484. Make the tuple build what it takes apart.\n\nLane: tuple now builds a Bool && test fact (check.rs tuple vs Eq case, reading::for_tuple); same hash as Both-nested; examples proof-tuple-build-test-fact*, docs/syntax.md + guide 10-proofs. Model result: Sonnet, worked, 12 min (est. 40).\n\nDone (Sonnet): reading::for_tuple + a (Tuple, Eq) case in check.rs; same term as Both-nested (hash equal). Model result: Sonnet, worked, 14 min (est. 40).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "4ac5f3c5f",
+        "0d5d86522"
+      ]
     },
     {
       "id": 5215,
