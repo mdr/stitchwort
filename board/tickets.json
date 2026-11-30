@@ -1,5 +1,5 @@
 {
-  "next": 5204,
+  "next": 5205,
   "tickets": [
     {
       "id": 47,
@@ -30277,6 +30277,23 @@
       ],
       "epic": "dev-loop-speed",
       "body": "Reported by Overmind during the SW-5175 sweep (30 Nov). Reproduce: on main, `stitchwort lint --fix=method-section aoc/src/Aoc/Year2020/Day17/Day17.sw` (one hint, line 50). Hand edit to `Ord.byKey .coordinates` makes all Day17 namespaces check uncached in 27 s at 0.78 GB, so the cost is inside the fixer's trial check, not the new term. Possibly what stalled the whole-project aoc runs (unproven: the 60-min run stopped in Year2021.Day12.Proofs.tracksFresh). Related: SW-5200 (whole-project --fix slow, all-or-nothing), SW-5194 (silent leftovers).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5204,
+      "title": "Formatter fuzz: a comment between `then` and `else` inside a let in a sequence makes fmt print code that doesn't parse ('`;` needs an expression after it'); file left unchanged (Overmind batch 93, SEED=0x2611265d CASES=1000000 COMMENTS=0.3, case 393247)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug",
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Reported by Overmind, 30 Nov, at 891c4f2da. Reproducer (stitchwort check accepts it):\ndef ifValue (b: Bool): Nat := (let y := if b then 1\n-- c\n else 2; y + 10)\nstitchwort fmt: 'the output doesn't parse: `;` needs an expression after it' (file left unchanged). Without the comment, fmt joins it to `(let y := if b then 1 else 2; y + 10)`. Likely the line comment forces a break that ends the let/sequence early. Bad output not yet seen; cause not looked for. Check tools/fmt for the same case. Sibling: SW-5201 (comment in an ability row). Found in compute mode; triage in lanes mode.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
