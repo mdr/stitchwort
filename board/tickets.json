@@ -1,5 +1,5 @@
 {
-  "next": 5336,
+  "next": 5337,
   "tickets": [
     {
       "id": 47,
@@ -32669,6 +32669,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 30 Nov 2026 (screenshot): `let guard: Aoc.Year2018.Day04.GuardId := …` — 'The VS Code type annotations that are shown for display purposes only show a fully qualified type, which is annoying and noisy. Can we make these show the abbreviated type, especially if that's in scope?'\n\nHints come from crates/driver/src/marks.rs let_hints, from the binder's printed type (crates/elab/src/nav.rs). Print names as the file would write them: unqualified when the short name resolves to the same declaration in this file's scope (own namespace, imports, opens, std prelude), otherwise the shortest qualification that does; never a name that would resolve to something else. Check whether hover and goals already have such a printer (live.rs names_in_scope, trial.rs short) and reuse it. Consider hover's types too, and say what it does.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5336,
+      "title": "L-MATCH-SOME (and its matches twin) also fire on a definition's own Some/None arms and on a def whose whole body is a match on a parameter or its field; with --fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Matt via the AoC 2018 session, 30 Nov 2026: L-MATCH-SOME catches a lambda that only matches (x => match x with | p => Some e | _ => None) but not the same shape in a definition. Day 4 had three it never flagged, e.g.:\n\n  def Event.shiftGuard: (event: Event) → Option GuardId\n    | BeginsShift guard => Some guard\n    | _ => None\n\n  def Record.fellAsleep (record: Record): Option Timestamp := match record.event with\n    | FallsAsleep => Some record.time\n    | _ => None\n\nRewritten by hand to `def Event.shiftGuard: Event → Option GuardId := match some | BeginsShift guard => guard` and `record.event |> match some | FallsAsleep => record.time`.\n\nScope (orchestrator's call): (1) a definition's own equation arms when every arm is p => Some e except a final catch-all _ => None; (2) a definition whose whole body is `match x with` of that shape where x is a parameter or a field (chain) of one. Same for the matches | lint's Bool shape (p => true / _ => false) if L-MATCH-SOME has a twin for it; check. --fix if the fix class allows (trial-checked convertible, like the lambda case); say what class it is. Don't fire in proofs, or where an arm has a guard or the arms bind names used in the catch-all. Count firings on std / one AoC year / rogue, as SW-5283 did. Std and tools only: don't edit aoc/src/Aoc/Year2018.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
