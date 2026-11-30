@@ -42,9 +42,9 @@ test "parse, one of each event" :=
   tryParseRecords
       "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 23:58] wakes up"
     == Ok [
-      { time = { year = 1518, month = 11, day = 1, hour = 0, minute = 0 }, event = BeginsShift (GuardId 10) },
-      { time = { year = 1518, month = 11, day = 1, hour = 0, minute = 5 }, event = FallsAsleep },
-      { time = { year = 1518, month = 11, day = 1, hour = 23, minute = 58 }, event = WakesUp }
+      { time = { year = 1518, month = 11, day = 1, hour = 0, minute = Minute 0 }, event = BeginsShift (GuardId 10) },
+      { time = { year = 1518, month = 11, day = 1, hour = 0, minute = Minute 5 }, event = FallsAsleep },
+      { time = { year = 1518, month = 11, day = 1, hour = 23, minute = Minute 58 }, event = WakesUp }
     ]
 
 test "parse, the example has 17 records" := tryParseRecords example |> .map .length == Ok 17
@@ -54,12 +54,12 @@ test "parse, an unknown event is refused" := !(tryParseRecords "[1518-11-01 00:0
 test "naps, the example" :=
   tryNaps example
     == Ok [
-      { guard = GuardId 10, asleep = 5, awake = 25 },
-      { guard = GuardId 10, asleep = 30, awake = 55 },
-      { guard = GuardId 99, asleep = 40, awake = 50 },
-      { guard = GuardId 10, asleep = 24, awake = 29 },
-      { guard = GuardId 99, asleep = 36, awake = 46 },
-      { guard = GuardId 99, asleep = 45, awake = 55 }
+      { guard = GuardId 10, asleep = Minute 5, awake = Minute 25 },
+      { guard = GuardId 10, asleep = Minute 30, awake = Minute 55 },
+      { guard = GuardId 99, asleep = Minute 40, awake = Minute 50 },
+      { guard = GuardId 10, asleep = Minute 24, awake = Minute 29 },
+      { guard = GuardId 99, asleep = Minute 36, awake = Minute 46 },
+      { guard = GuardId 99, asleep = Minute 45, awake = Minute 55 }
     ]
 
 test "naps, the example's lines in reverse give the same naps" :=
