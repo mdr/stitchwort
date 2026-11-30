@@ -31708,7 +31708,7 @@
     },
     {
       "id": 5282,
-      "title": "Map.maxBy and Map.minBy: m.maxBy (key value => …) returns Option (k, v), first (smallest key) wins a tie as List.maxBy; with a lemma tying each to toList",
+      "title": "Map.maxBy, minBy, maxKeyBy, minKeyBy: f takes key and value (like Map.find); maxBy returns Option (k, v), maxKeyBy Option k; smallest key wins a tie, as List.maxBy; lemmas tying them to toList; day 4 switched to them",
       "status": "doing",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5282",
@@ -31717,7 +31717,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'Matt would like a Map.maxBy in std'. Day 4 part 1 goes through .toList twice (aoc/src/Aoc/Year2018/Day04/Day04.sw solvePart1). Shape as Map.find: f: k → v → b, Option (k, v). minBy added for symmetry (orchestrator's call).",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'Matt would like a Map.maxBy in std'. Day 4 part 1 goes through .toList twice (aoc/src/Aoc/Year2018/Day04/Day04.sw solvePart1). Shape as Map.find: f: k → v → b, Option (k, v). minBy added for symmetry (orchestrator's call).\n\nAlso Map.maxKeyBy / Map.minKeyBy (Matt via AoC 2018, 30 Nov 2026): the key of the entry with the largest (smallest) f key value, None when empty, smallest key wins a tie. Argument form: key and value as two arguments, like Map.find, filter, partition and filterMap (orchestrator's call, for consistency with the rest of Map): m.maxKeyBy (_ count => count). Day 4 defines maxKeyBy locally (aoc/src/Aoc/Year2018/Day04/Day04.sw); switch it to std's and drop the local one and the .toList detours in solvePart1.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
