@@ -7,7 +7,7 @@
 --| The tests are in `Aoc.Year2018.Day04.Tests` (Tests/).
 
 namespace Aoc.Year2018.Day04
-import Std (Abort, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, Text)
+import Std (Abort, Emit, Fail, IO, List, Map, Nat, NonEmptyList, Option, Parse, State, Text)
 
 def main(): {IO, Fail} () :=
   let naps := IO.readAll() |> parseRecords |> reconstructNaps
@@ -82,31 +82,31 @@ type Watch =
 --| happen in the midnight hour; we also assume each nap ends before the
 --| shift does. Records that break any of these fail, naming the first one.
 def reconstructNaps (records: List Record): {Fail} List Nap :=
-  let (final, naps) := records.sort.foldLeft (BeforeShifts, []) (((watch, naps)) record =>
-    let (next, nap) := watch.after record
-    (next, nap.toList ++ naps))
+  let (naps, final) := Emit.toListIn (() => State.exec BeforeShifts (() => records.sort.forEach observe))
   match final with
     | Asleep guard since => Fail.fail "guard #${guard} fell asleep at ${since.text} and never woke up"
-    | _ => naps.reverse
+    | _ => naps
 
---| Where the watch is after `record`, the next in time order, and the nap
---| it ends, if any.
-def Watch.after (watch: Watch) (record: Record): {Fail} (Watch, Option Nap) :=
+--| Moves the watch on past `record`, the next in time order, emitting the
+--| nap it ends, if any.
+def observe (record: Record): {State Watch, Emit Nap, Fail} () :=
   let at := record.time.text
-  match (record.event, watch) with
+  match (record.event, State.get()) with
     | (BeginsShift next, Asleep guard since) =>
       Fail.fail "guard #${next} began a shift at ${at} while guard #${guard} was still asleep, since ${since.text}"
-    | (BeginsShift guard, _) => (Awake guard, None)
+    | (BeginsShift guard, _) => State.put (Awake guard)
     | (_, BeforeShifts) => Fail.fail "a guard fell asleep or woke up at ${at}, before any shift began"
     | (_, _) if record.time.hour != 0 => Fail.fail "a guard fell asleep or woke up at ${at}, outside the midnight hour"
-    | (FallsAsleep, Awake guard) => (Asleep guard record.time, None)
+    | (FallsAsleep, Awake guard) => State.put (Asleep guard record.time)
     | (FallsAsleep, Asleep guard since) =>
       Fail.fail "guard #${guard} fell asleep at ${at} but was already asleep, since ${since.text}"
     | (WakesUp, Awake guard) => Fail.fail "guard #${guard} woke up at ${at} but wasn't asleep"
     | (WakesUp, Asleep guard since) =>
       if !since.sameDay record.time then
         Fail.fail "guard #${guard} fell asleep at ${since.text} and woke up on another day, at ${at}"
-      else (Awake guard, Some { guard, asleep = since.minute, awake = record.time.minute })
+      else
+        Emit.emit { guard, asleep = since.minute, awake = record.time.minute }
+        State.put (Awake guard)
 
 --| How many minutes the nap lasts.
 def Nap.length (nap: Nap): Nat := nap.awake - nap.asleep
