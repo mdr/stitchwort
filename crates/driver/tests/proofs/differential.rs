@@ -127,8 +127,13 @@ static SKIPPED_REPEATS: AtomicUsize = AtomicUsize::new(0);
 /// a parameter's type over a call that computes to 2^22 nodes) skips 19 and
 /// cast-ends-tested-once.sw (SW-4673; a tower of casts whose types are too
 /// big to write out) 13. The all tier on 27 Nov found 139 distinct skips
-/// (SW-4902), so the limit is that plus 5 of headroom.
-const MAX_SKIPPED: usize = 145;
+/// (SW-4902). Three examples added on 29 Nov hold large terms by design,
+/// each count from its own `STITCHWORT_DIFFERENTIAL_ONLY` run:
+/// by-computing-deep-count.sw (SW-4896; `count 2000000`) skips 1,
+/// rewrite-deep-folded-goal.sw (SW-1691; a 50,000-cell list) 5 and
+/// rewrite-deep-nested-calls.sw (SW-5120; 50,000 nested calls) 2. So 139 + 8,
+/// and 5 of headroom.
+const MAX_SKIPPED: usize = 152;
 
 /// Where a skipped comparison is counted: `std` when it involves only std's
 /// definitions, otherwise the example (or `prelude`) being swept.
