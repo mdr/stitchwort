@@ -1,5 +1,5 @@
 {
-  "next": 5227,
+  "next": 5228,
   "tickets": [
     {
       "id": 47,
@@ -30694,6 +30694,22 @@
       ],
       "epic": "syntax-language",
       "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5227,
+      "title": "Std Nat: bitLength (binary digits, 0 for 0) and ceilLog2 (smallest k with n ≤ 2^k), by halving like Nat.shiftRight, with n < 2^n.bitLength, 2^(n.bitLength - 1) ≤ n for n > 0, n ≤ 2^n.ceilLog2 and its minimality",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's quadtree needs its size; its old 0 ..< 64 |> .find (level => 2^level ≥ extent) |> .getOr 64 silently made the tree too small past 2^64 (fixed locally with a fuel-bounded levelFor in /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Quadtree.sw, read-only). No other copy in the repo; segment trees and range-halving structures want it. Place in std/Nat/Bits.sw; full API docs; std core rules apply if Nat core changes.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
