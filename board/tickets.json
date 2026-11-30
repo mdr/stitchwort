@@ -30593,7 +30593,7 @@
     {
       "id": 5220,
       "title": "A match inside a lambda argument (List.countCongMem … (claim _ => match …)), on values that appear in the goal only after computing, picks the wrong motive silently: the error is 'this step doesn't prove what its line says' with _p2 inferred as _p1; moving the match into its own lemma works. Want the right motive or an error naming the match",
-      "status": "review",
+      "status": "doing",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5220",
       "labels": [
@@ -30602,7 +30602,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). The workaround lemma is containsSplit. Reproduce on a small file first (copy the shape from Sweep.sw).\n\nLane (Opus, 30 Nov): reproduced on a copy of day 3 with containsSplit inlined (E-CALC-STEP, `_p2` for both predicates). Cause: the lemma's conclusion mentions `claims` (a variable), so D2342's `_` propagation didn't apply; the lambda was checked against `?p1 x = ?p2 x`, its `match` found nothing, and the first arm solved p2 := p1. Fix (7cce4f439): variables the conclusion mentions are checked first with the `_`s, so the goal is known before the lambda. Example examples/accept/match-in-lambda-argument-knows-goal.sw (fails on main, passes now); one std hash moves (List.sumByNestedAdd). Not done: a `match` whose goal really is unknown (argument not a variable, e.g. `xs.tail`) still picks a constant motive silently; W-MATCH-NOT-FOUND is skipped while the goal holds an unknown.\n",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). The workaround lemma is containsSplit. Reproduce on a small file first (copy the shape from Sweep.sw).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

@@ -10024,9 +10024,8 @@ fn propagation_plan<'a>(
     let metas_from = cx.metas().metas.borrow().len();
     let mut found = written_result(cx, &head.1, &args, false)?;
     // A result type that depends only on arguments written `_` (a lemma's
-    // conclusion, as `Parse.readsBind _ _ _ _ reads (x => …)`'s), or on
-    // those and variables (`List.countCongMem xs _ _ (x _ => …)`, SW-5220):
-    // the unknowns the `_`s get stand for them, so the conclusion is compared
+    // conclusion, as `Parse.readsBind _ _ _ _ reads (x => …)`'s): the
+    // unknowns the `_`s get stand for them, so the conclusion is compared
     // with the goal before the arguments are checked, and a lambda among
     // them is checked once, against a known type. Checked first, it would
     // be checked in place, fail, and be checked again after the
@@ -10040,15 +10039,7 @@ fn propagation_plan<'a>(
     if by_holes {
         snapshot.restore(cx);
         snapshot = crate::undo::Snapshot::take(cx);
-        let mut mentioned = Vec::new();
-        found = written_result_with(cx, &head.1, &args, true, &[], &mut mentioned)?;
-        // What it still mentions besides the `_`s are variables: checked
-        // first too, they say what they are as a `_` would.
-        if found.is_none() && !mentioned.is_empty() && mentioned_variables(cx, &args, &mentioned)? {
-            snapshot.restore(cx);
-            snapshot = crate::undo::Snapshot::take(cx);
-            found = written_result_with(cx, &head.1, &args, true, &mentioned, &mut Vec::new())?;
-        }
+        found = written_result(cx, &head.1, &args, true)?;
     }
     let Some((written, supply, doms, checked)) = found else {
         // A result that mentions an implicit argument given by name (`[j :=
@@ -10082,13 +10073,12 @@ fn propagation_plan<'a>(
         *applies = true;
         return Ok(None);
     }
-    // The arguments written `_`, with the unknowns they got, and the
-    // variables checked with them.
+    // The arguments written `_`, with the unknowns they got.
     let pipes: Vec<(usize, Piped)> = (checked.into_iter())
         .map(|(i, term)| {
             let span = match args[i] {
                 Arg::Explicit(hole) => hole.span(),
-                _ => unreachable!("only explicit `_`s and variables are checked first"),
+                _ => unreachable!("only arguments written `_` are checked first"),
             };
             let piped = Piped {
                 term,
@@ -10474,20 +10464,6 @@ fn written_result(
     args: &[Arg],
     holes: bool,
 ) -> Result<Option<WrittenResult>> {
-    written_result_with(cx, ty, args, holes, &[], &mut Vec::new())
-}
-
-/// [`written_result`], also checking first the arguments at `vars`, each a
-/// variable in scope (SW-5220), as a `_` is; and where the result mentions
-/// arguments, their places in `mentioned`.
-fn written_result_with(
-    cx: &mut Ctx,
-    ty: &Value,
-    args: &[Arg],
-    holes: bool,
-    vars: &[usize],
-    mentioned: &mut Vec<usize>,
-) -> Result<Option<WrittenResult>> {
     let g = cx.g();
     let base = cx.level();
     let mut ty = ty.clone();
@@ -10510,15 +10486,10 @@ fn written_result_with(
             return Ok(None);
         }
         doms.push((*dom).clone());
-        let first = match (holes, arg) {
-            (true, Arg::Explicit(hole @ Expr::Hole(_))) => Some(hole),
-            (_, Arg::Explicit(var @ Expr::Var(_))) if vars.contains(&i) => Some(var),
-            _ => None,
-        };
-        if let Some(early) = first
+        if let (true, Arg::Explicit(hole @ Expr::Hole(_))) = (holes, arg)
             && !mentions_any(&g, base + written, &dom, written)?
-            && let Some(term) = checked_early(cx, early, &dom)?
         {
+            let term = check(cx, hole, &dom)?;
             let value = cx.eval(&term)?;
             checked.push((i, term));
             ty = cod.apply(&g, value)?;
@@ -10543,57 +10514,14 @@ fn written_result_with(
             _ => break,
         }
     }
-    let term = quote_folded(&g, base + written, &ty)?;
-    mentioned.extend((0..written).filter(|&i| term.mentions(written - 1 - i)));
-    if !mentioned.is_empty() {
+    if mentions_any(&g, base + written, &ty, written)? {
         return Ok(None);
     }
     Ok(Some((ty, supply, doms, checked)))
 }
 
-/// Whether the arguments at `places` among `args` are all variables in
-/// scope (a parameter, a lambda's or a pattern's), not local definitions or
-/// globals.
-fn mentioned_variables(cx: &Ctx, args: &[Arg], places: &[usize]) -> Result<bool> {
-    for &i in places {
-        let Some(Arg::Explicit(Expr::Var(name))) = args.get(i) else {
-            return Ok(false);
-        };
-        if cx.lookup(&name.text).is_none() || cx.local(&name.text)?.is_some() {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-/// `arg`, a `_` or a variable, checked against `dom` before the other
-/// arguments by [`written_result`]; `None`, with nothing changed, if a
-/// variable doesn't check outright (it has another type, or its comparison
-/// would wait for an unknown and could fail later, past the point where the
-/// call can still be elaborated the ordinary way).
-fn checked_early(cx: &mut Ctx, arg: &Expr, dom: &Value) -> Result<Option<Term>> {
-    if matches!(arg, Expr::Hole(_)) {
-        return check(cx, arg, dom).map(Some);
-    }
-    let snapshot = crate::undo::Snapshot::take(cx);
-    let queued = cx.e.attempt.queue.len();
-    match check(cx, arg, dom) {
-        Ok(term) if cx.e.attempt.queue.len() == queued => Ok(Some(term)),
-        Ok(_) => {
-            snapshot.restore(cx);
-            Ok(None)
-        }
-        Err(e) if crate::undo::fatal(&e) => Err(e),
-        Err(_) => {
-            snapshot.restore(cx);
-            Ok(None)
-        }
-    }
-}
-
 /// [`written_result`]'s answer: the result type, the implicit arguments, the
-/// parameter types of `args`, and the arguments written `_` (and variables)
-/// checked already.
+/// parameter types of `args`, and the arguments written `_` checked already.
 type WrittenResult = (Value, Supply, Vec<Value>, Vec<(usize, Term)>);
 
 /// Whether `ty`, at `level`, mentions any of the `count` variables just
