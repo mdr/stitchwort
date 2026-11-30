@@ -406,6 +406,66 @@ fn a_let_without_a_type_gets_its_type_as_an_inlay_hint() {
     });
 }
 
+/// A let's hint names a type as the file would write it: short where the
+/// short name means the same type here (a `new` type of the file's own
+/// namespace, one it imports, inside a type argument), else the shortest
+/// name that does (SW-5335).
+#[test]
+fn a_let_hint_writes_a_type_as_the_file_would() {
+    big_stack(|| {
+        let files = [
+            (
+                "src/Left.sw",
+                "namespace Left\n\ntype Nap = new Nat\n\ntype Wake = new Nat\n\ndef nap (n: Nat): Nap := Nap n\n\ndef wake (n: Nat): Wake := Wake n\n",
+            ),
+            (
+                "src/Right.sw",
+                "namespace Right\n\ntype Nap = new Nat\n\ndef nap (n: Nat): Nap := Nap n\n",
+            ),
+            (
+                "src/Demo.sw",
+                "namespace Demo.Day\n\nimport Left (..)\nimport Right (..)\n\ntype GuardId = new Nat\n\ndef f (n: Nat): Nat :=\n  let guard := GuardId n\n  let guards := [guard]\n  let wake := Left.wake n\n  let left := Left.nap n\n  let right := Right.nap n\n  n\n",
+            ),
+        ];
+        let text = files[2].1;
+        let memory = cached_memory();
+        memory.add(MemoryProject {
+            root: "/memory/proj".into(),
+            sources: vec!["src".into()],
+            files: Arc::new(
+                files
+                    .iter()
+                    .map(|(p, t)| (p.to_string(), t.to_string()))
+                    .collect(),
+            ),
+        });
+        let mut s = Session::open_in(text, json!({}), Options::new(STACK), memory);
+        let hints = s.request(
+            "textDocument/inlayHint",
+            json!({"textDocument": {"uri": URI},
+                   "range": {"start": {"line": 0, "character": 0}, "end": {"line": 20, "character": 0}}}),
+        );
+        let labels: Vec<&str> = hints
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|h| h["label"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            labels,
+            [
+                ": GuardId",
+                ": List GuardId",
+                ": Wake",
+                ": Left.Nap",
+                ": Right.Nap"
+            ],
+            "{hints} {:?}",
+            s.diagnostics
+        );
+    });
+}
+
 /// A comprehension's `for`, a generator's `some` and `in` are keyword
 /// tokens from the parser; the same words in a call are not (SW-5101).
 #[test]

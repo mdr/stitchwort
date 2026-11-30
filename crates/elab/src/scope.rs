@@ -3333,11 +3333,23 @@ impl Elaborator {
 /// them, from its namespace and the current file's imports.
 impl NameScope for Elaborator {
     fn names(&self, written: &str, declaration: Declaration) -> bool {
-        let Resolved::Found {
-            global, key, rest, ..
-        } = self.resolve_any(written)
-        else {
-            return false;
+        let (global, key, rest) = match self.resolve_any(written) {
+            Resolved::Found {
+                global, key, rest, ..
+            } => (global, key, rest),
+            // A `new` type's name also names its constructor; a printed
+            // declaration is a type, and where a type is written the name
+            // means the type.
+            Resolved::Ambiguous(keys, _) => {
+                let Declaration::Data(d) = declaration else {
+                    return false;
+                };
+                return self.new_type_pair(&keys)
+                    && self.type_and_constructor(&keys).is_some_and(|(type_key, _)| {
+                        matches!(self.scope.stored(type_key), Some((Global::Data(t), _)) if *t == d)
+                    });
+            }
+            _ => return false,
         };
         if !rest.is_empty() {
             return false;
