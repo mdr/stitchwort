@@ -29802,7 +29802,7 @@
     {
       "id": 5175,
       "title": "Hint sweep, L-METHOD-SECTION (374): (x => x.f.g) -> .f.g, convertible (hashes change; D2303), over aoc/ and games/rogue with stitchwort lint --fix=method-section (D3808); run on Overmind between rolling checks, pushed as a branch for review; then check each touched namespace",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -29812,8 +29812,11 @@
       "epic": "syntax-language",
       "body": "D3808, Matt, 29 Nov 2026: 'D3808 yes'. Order: range, membership, method-section; one per Overmind idle gap (D3806). Named arguments wait for a sample review first; shadowing and list membership are not swept.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-11-30",
+      "commits": [
+        "57129e6f3",
+        "42d3a4fd9"
+      ]
     },
     {
       "id": 5176,
