@@ -32466,7 +32466,7 @@
     {
       "id": 5324,
       "title": "Red on main (Overmind, 9aeb1e4bf): dev tree --spans finds 36 'Expr::App is no node' / 'Expr::Lam is no node' at let p <- e lines: SW-5291's lowering gives the flatMap/map App and the continuation Lam spans that match no syntax node; mark them as the lowering's made-up spans (Generated/Added) or give them a real node's span",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5324",
       "labels": [
