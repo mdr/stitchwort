@@ -10,10 +10,13 @@ Syntax colouring for `.sw` files, and a thin client for the language server
   `"` strings with `${…}` interpolation and escapes, and `'` chars with escapes)
   and the playground highlighter in `web/index.html`. If the lexer changes,
   update `syntaxes/stitchwort.tmLanguage.json`.
-  Keywords use the scope `keyword.other` (not `keyword.control`, which
-  default themes paint pink, the colour Dark+ also gives some names).
+  Keywords use the scope `storage.modifier` (not `keyword`, which Dark 2026
+  paints coral, close to an error's red, and `keyword.control`, which default
+  themes paint pink): a muted blue (#569CD6) in Dark 2026, Dark Modern and
+  Dark+, and plain blue in the light themes. The `?` hole is its child,
+  `storage.modifier.hole`, so a theme can colour it apart.
 - **Colours come from your theme.** The extension only picks standard token
-  types and scopes, never colours: keywords are the theme's keyword colour;
+  types and scopes, never colours: keywords are the theme's modifier colour;
   functions and theorems get its function colour, whether defined in your
   project or in std; types, abilities and namespaces (the `List` of
   `List.length`) its type colour; constructors, fields and locals their own.

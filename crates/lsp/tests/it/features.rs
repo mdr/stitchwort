@@ -443,6 +443,33 @@ fn semantic_tokens_mark_a_comprehensions_keywords_and_only_those() {
     });
 }
 
+/// SW-5308: the grammar colours `let`, `def`, `if` and the other keywords;
+/// a semantic token on one would override that with a name's colour (a
+/// lavender `let`). Only a comprehension's keywords are tokens.
+#[test]
+fn semantic_tokens_leave_a_blocks_keywords_to_the_grammar() {
+    big_stack(|| {
+        let text = "namespace Demo\n\ndef f (x: Nat): Nat :=\n  let y := x + 1\n  let (a, b) := (x, y)\n  if a > b then a else b\n\ndef g (o: Option Nat): Option Nat :=\n  let x <- o\n  match x with\n    | 0 => None\n    | n => Some n\n";
+        let seen = decoded_tokens(text);
+        let words = [
+            "let",
+            "def",
+            "namespace",
+            "if",
+            "then",
+            "else",
+            "match",
+            "with",
+        ];
+        let wrong: Vec<_> = seen
+            .iter()
+            .filter(|(_, name, ..)| words.contains(&name.as_str()))
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:?}");
+        assert!(seen.iter().any(|(_, n, ..)| n == "y"), "{seen:?}");
+    });
+}
+
 #[test]
 fn semantic_tokens_colour_names_by_what_they_resolve_to() {
     big_stack(|| {
