@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `n <= x` here, but `x <= 9` is expected
+    ╭─[ reject/match-chooses-unknown-goal-argument.sw:14:3 ]
+    │
+ 14 │ ╭─▶   List.countCongMem (xs.drop 1) _ _ (x _ =>
+    ┆ ┆   
+ 19 │ ├─▶       | False, False => byComputing)
+    │ │                                          
+    │ ╰────────────────────────────────────────── this has the `found` type below
+    │     
+    │     Note: expected: … = (xs.drop 1).count (x => x <= 9 && n <= x)
+    │              found: … = (xs.drop 1).count (x => n <= x && x <= 9)
+────╯
+[W-MATCH-NOT-FOUND] Warning: this `match`'s goal wasn't known yet when it was checked, so an arm chose it
+    ╭─[ reject/match-chooses-unknown-goal-argument.sw:15:11 ]
+    │
+ 15 │     match n ≤ x, x < 10 with
+    │           ──┬──  
+    │             ╰──── looked for `n <= x`
+    │ 
+    │ Note 1: the goal was `_p1 x = _p2 x`; an arm made `_p1 x` be `_p2 x`
+    │ 
+    │ Note 2: a `match` in a lambda passed to a lemma sees only as much of the goal as the lemma's other arguments fix: write out the argument left to be inferred (the predicate, say), or move the `match` into a lemma of its own
+────╯

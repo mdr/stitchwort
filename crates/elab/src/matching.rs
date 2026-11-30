@@ -1951,6 +1951,20 @@ fn generalised_now(
     } else {
         Vec::new()
     };
+    let chosen = match skip {
+        None => goal_unknowns(
+            cx,
+            &exprs,
+            &normals,
+            &unread,
+            &copied,
+            &type_terms,
+            goal,
+            &goal_term,
+            base,
+        )?,
+        Some(_) => None,
+    };
     let today = as_written::Today {
         occurrences: &occurrences,
         copied: &copied,
@@ -1999,6 +2013,11 @@ fn generalised_now(
     let warn = move |cx: &mut Ctx, term: Result<Term>| {
         if refined_as_shown && term.is_ok() {
             warn_unconfirmed(cx, at);
+        }
+        if term.is_ok()
+            && let Some(chosen) = &chosen
+        {
+            chosen.warn_if_solved(cx)?;
         }
         term
     };
@@ -2881,6 +2900,161 @@ fn not_found(
         out.push((i, warning));
     }
     Ok(Some(out))
+}
+
+/// A `match` whose goal held an unknown applied to a variable one of its
+/// scrutinees uses, which wasn't found in the goal ([`goal_unknowns`]). If
+/// its arms solve one of those unknowns, an arm chose the goal: in
+/// `List.countNone xs _ (x m => match 10 ≤ x with …)` the goal is
+/// `?p x = False`, and the first arm's `byComputing` makes `?p x` be
+/// `False`, a predicate nobody wrote (SW-5233).
+struct ChosenGoal {
+    /// Each unknown, applied as the goal applies it.
+    applied: Vec<(usize, Term)>,
+    at: stitchwort_syntax::Span,
+    shown: String,
+    goal_shown: String,
+    base: usize,
+}
+
+impl ChosenGoal {
+    /// Adds the warning, once however often the `match` is elaborated, if
+    /// the arms solved one of the unknowns.
+    fn warn_if_solved(&self, cx: &mut Ctx) -> Result<()> {
+        let g = cx.g();
+        let Some((_, applied)) = (self.applied.iter()).find(|(m, _)| g.meta_solution(*m).is_some())
+        else {
+            return Ok(());
+        };
+        // The arms ran under the scrutinees' own variables, which may still
+        // be bound: the unknown, as the goal applied it, is read under them.
+        let level = cx.level();
+        let Some(by) = level.checked_sub(self.base) else {
+            return Ok(());
+        };
+        let Ok(applied) = applied.shift(&g, by, 0) else {
+            return Ok(());
+        };
+        let Ok(value) = cx.eval(&applied) else {
+            return Ok(());
+        };
+        let Ok(chosen) = quote_internal(&g, level, &value) else {
+            return Ok(());
+        };
+        let names = cx.shown_names(false);
+        let show = |t: &Term| pretty::term_for_message_in(&g, cx.e, &names, t);
+        let warning = Diagnostic::warning(
+            "W-MATCH-NOT-FOUND",
+            "this `match`'s goal wasn't known yet when it was checked, so an arm chose it",
+        )
+        .with_label(self.at, format!("looked for `{}`", self.shown))
+        .with_note(format!(
+            "the goal was `{}`; an arm made `{}` be `{}`",
+            self.goal_shown,
+            show(&applied),
+            show(&chosen)
+        ))
+        .with_generic_note(
+            "a `match` in a lambda passed to a lemma sees only as much of the goal as the \
+             lemma's other arguments fix: write out the argument left to be inferred (the \
+             predicate, say), or move the `match` into a lemma of its own",
+        );
+        let mut warnings = cx.e.attempt.lambda_warnings.borrow_mut();
+        if !(warnings.iter())
+            .any(|w| w.code == warning.code && w.labels.first().map(|l| l.span) == Some(self.at))
+        {
+            warnings.push(warning);
+        }
+        Ok(())
+    }
+}
+
+/// [`ChosenGoal`] for a `match` in a proof (a proposition goal) whose goal
+/// holds an unknown applied to a variable that a scrutinee not found in the
+/// goal uses: the case [`not_found`] passes over, since the unknown might
+/// still be filled in with the expression. `None` otherwise.
+#[allow(clippy::too_many_arguments)]
+fn goal_unknowns(
+    cx: &Ctx,
+    exprs: &[Scrut],
+    normals: &[Option<Term>],
+    unread: &[bool],
+    copied: &[usize],
+    type_terms: &[Term],
+    goal: &Value,
+    goal_term: &Term,
+    base: usize,
+) -> Result<Option<ChosenGoal>> {
+    if !goal_term
+        .subterms()
+        .any(|(t, _)| matches!(t, Term::Meta(_)))
+    {
+        return Ok(None);
+    }
+    let g = cx.g();
+    // Each unknown a call's argument stands for (not an instance), with the
+    // levels of the variables it is applied to beyond those in scope where
+    // it was made: `x` in `?p x`, the lambda's own variable. Under a binder
+    // in the goal its arguments aren't the `match`'s variables.
+    let store = cx.metas();
+    let mut applied: Vec<(usize, &Term, Vec<usize>)> = Vec::new();
+    for (t, under) in goal_term.subterms() {
+        if under != 0 || !matches!(t.strip_loc(), Term::App(..)) {
+            continue;
+        }
+        let (head, args) = t.spine();
+        if let Term::Meta(m) = head
+            && g.meta_solution(*m).is_none()
+            && store.meta_instance(*m).is_none()
+            && let Some(context) = store.meta_context(*m)
+            && !applied.iter().any(|(n, ..)| n == m)
+        {
+            let levels = (args.iter().skip(context))
+                .filter_map(|a| match a.strip_loc() {
+                    Term::Var(ix) => base.checked_sub(1 + ix),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            if !levels.is_empty() {
+                applied.push((*m, t, levels));
+            }
+        }
+    }
+    if applied.is_empty() || !crate::patlet::proposition(cx, goal)? {
+        return Ok(None);
+    }
+    for ((s, normal), &unread) in exprs.iter().zip(normals).zip(unread) {
+        // Without a normal form, it was seen not to occur anywhere
+        // without computing it ([`normals`]): as written, it uses the
+        // same variables.
+        let term = normal.as_ref().unwrap_or(&s.term);
+        let found = |t: &Term| normal.as_ref().is_some_and(|n| occurs(n, t));
+        if unread
+            || matches!(term.strip_loc(), Term::Var(_))
+            || copied.iter().any(|&l| found(&type_terms[l]))
+            || found(goal_term)
+        {
+            continue;
+        }
+        let uses = free_levels(term, base);
+        let applied: Vec<(usize, Term)> = (applied.iter())
+            .filter(|(_, _, levels)| levels.iter().any(|l| uses.contains(l)))
+            .map(|&(m, t, _)| (m, t.clone()))
+            .collect();
+        if applied.is_empty() {
+            continue;
+        }
+        let names = cx.shown_names(false);
+        let show = |t: &Term| pretty::term_for_message_in(&g, cx.e, &names, t);
+        return Ok(Some(ChosenGoal {
+            applied,
+            at: s.span,
+            shown: show(term),
+            goal_shown: show(goal_term),
+            base,
+        }));
+    }
+    Ok(None)
 }
 
 fn scrutinee_name(_: &Scrut) -> Name {
