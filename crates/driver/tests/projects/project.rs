@@ -587,7 +587,7 @@ fn config_errors_say_what_is_wrong() {
     assert!(d.message.ends_with("unknown key `source`"), "{}", d.message);
     assert_eq!(
         d.notes,
-        ["the known keys are `sources`, `audit` and `check`"]
+        ["the known keys are `sources`, `audit`, `check` and `lint`"]
     );
     let d = config("audit:\n  allowed-axiom: [Quot.sound]\n").unwrap_err();
     assert!(

@@ -159,8 +159,9 @@ fn diagnostics_json(project: &str, session: &Session, diagnostics: &[&Diagnostic
 /// the diagnostics of a load that failed.
 fn failed(project: &str, session: &Session, diagnostics: Vec<Diagnostic>) -> String {
     let (goals, others) = split_goals(diagnostics.clone());
-    let (warnings, errors): (Vec<_>, Vec<_>) =
-        others.iter().partition(|d| d.severity == Severity::Warning);
+    let (warnings, errors): (Vec<_>, Vec<_>) = others
+        .iter()
+        .partition(|d| matches!(d.severity, Severity::Warning | Severity::Hint));
     let each: Vec<String> = warnings
         .iter()
         .map(|w| {
