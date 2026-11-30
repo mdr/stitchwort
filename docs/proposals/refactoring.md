@@ -327,3 +327,31 @@ code. What its client needs:
   `Disc`"). A rename that only changes names stays meaning-preserving for
   the checker and the proofs; what changes is output, which the user can
   judge.
+
+## As built: case and force (SW-5345)
+
+D3467's `--anyway` and the editor's "Rename anyway" first covered only the
+problems the trial finds. Now they cover every refusal where the edits can
+still be written as text, and rename has no case rule of its own: what
+case a name may have is the parser's.
+
+**Case.** A `def` or `theorem` name may be upper or lower case
+(`def Positive (n: Nat): Prop`), so a rename to either is accepted and the
+trial reports whatever follows. A local's binder must be lowercase: an
+uppercase name where one is bound reads as a constructor (the parser's
+"parameter names start with a lowercase letter"). Data types, constructors,
+abilities and namespaces must be uppercase, and fields and operations
+lowercase, but renaming those is R7 and not built.
+
+**Refusal kinds.** Overridable by `--anyway` (exit 3, written, the rest
+listed): a local given an uppercase name; a site of the old name that rename
+can't locate in the text (listed as `file:line:col`, the rest renamed); a
+project that can't be checked or has a file that doesn't parse (written
+unchecked). Not overridable (exit 2, nothing coherent to write): a target not
+found or with no name at the position, a name only the standard library
+declares, a kind of name not renamed yet, a new name that is a keyword, has a
+dot or is not one identifier, the new name equal to the old, edits that land in
+a library file or don't fit the text, and a project still being checked.
+Already overridable: a clash, a changed meaning, new diagnostics (the trial's
+problems, exit 3). The JSON marks each refusal with `overridable`, and lists
+what a forced rename leaves under `overridden`.

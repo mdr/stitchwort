@@ -6,6 +6,14 @@
 //! Covers locals, hypotheses, functions and theorems (R3). Fields,
 //! constructors, types and namespaces have hashed names and more places to
 //! edit (R7), and are refused with a message saying so.
+//!
+//! The new name may be written in either case (SW-5345): what a name's case
+//! means is up to the parser, so rename adds no convention of its own. It
+//! refuses a new name that is not one identifier ([`RenameError::BadName`]),
+//! and records as a [`Caveat`] what it can still write but knows won't work
+//! (a local named like a constructor) or can't find (a site it can't
+//! locate). Callers with a force mode (`--anyway`, "Rename anyway") write
+//! the edits regardless and list the caveats.
 
 use std::collections::BTreeMap;
 
@@ -45,6 +53,30 @@ pub struct RenamePlan {
     pub promise: Promise,
     /// Where the declaration (or binder) is.
     pub place: Place,
+    /// What is wrong with the rename as planned, short of making it
+    /// impossible to write: refused unless forced, and listed afterwards.
+    pub caveats: Vec<Caveat>,
+}
+
+/// Something a forced rename leaves for the user: a refusal that the edits
+/// can still be written despite.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Caveat {
+    /// A place not renamed, if the caveat is about one (lines and columns
+    /// from 0).
+    pub at: Option<(String, Range)>,
+    pub message: String,
+}
+
+impl Caveat {
+    pub fn describe(&self) -> String {
+        match &self.at {
+            Some((path, range)) => {
+                format!("{path}:{}:{}: {}", range[0] + 1, range[1] + 1, self.message)
+            }
+            None => self.message.clone(),
+        }
+    }
 }
 
 /// Why there is no rename to check.
@@ -105,9 +137,11 @@ fn kind_word(kind: &str) -> &str {
     }
 }
 
-/// Whether `name` can be the name of a local, function or theorem: one
-/// lowercase identifier that isn't a keyword.
-pub fn check_new_name(name: &str) -> Result<(), RenameError> {
+/// Whether `name` can be written as the name of a local, function or
+/// theorem: one identifier (of either case) that isn't a keyword. Says
+/// whether it starts with an uppercase letter, which a definition or theorem
+/// may but a local may not (it would be read as a constructor).
+pub fn check_new_name(name: &str) -> Result<bool, RenameError> {
     let bad = |why| {
         Err(RenameError::BadName {
             name: name.to_string(),
@@ -123,10 +157,8 @@ pub fn check_new_name(name: &str) -> Result<(), RenameError> {
     let mut sources = SourceMap::new();
     let file = sources.add("name", name);
     match lex(file, name).as_deref() {
-        Ok([one]) if matches!(&one.tok, Tok::Lower(w) if w == name) => Ok(()),
-        Ok([one]) if matches!(one.tok, Tok::Upper(_)) => {
-            bad("it starts with an uppercase letter, which is for types and constructors")
-        }
+        Ok([one]) if matches!(&one.tok, Tok::Lower(w) if w == name) => Ok(false),
+        Ok([one]) if matches!(&one.tok, Tok::Upper(w) if w == name) => Ok(true),
         _ => bad("it is not a single identifier"),
     }
 }
@@ -260,7 +292,7 @@ pub fn plan_rename(
     target: &Target,
     new: &str,
 ) -> Result<RenamePlan, RenameError> {
-    check_new_name(new)?;
+    let upper = check_new_name(new)?;
     let (loc, name, kind) = resolve(answers, target)?;
     if matches!(loc.place, Place::Library(_)) {
         return Err(RenameError::Library(name));
@@ -278,6 +310,15 @@ pub fn plan_rename(
     // alias, at its trailing component; and the declaration's own name.
     // A punned field `{ name }` becomes `{ name = who }`.
     let mut sites: BTreeMap<(Place, Range), String> = BTreeMap::new();
+    let mut caveats = Vec::new();
+    if upper && kind == "local" {
+        caveats.push(Caveat {
+            at: None,
+            message: format!(
+                "`{new}` starts with an uppercase letter, so where a local is bound it reads as a constructor, not a name"
+            ),
+        });
+    }
     let pun = format!("{old} = {new}");
     let generated_prefix = format!("{name}.");
     let mut texts: BTreeMap<String, Option<String>> = BTreeMap::new();
@@ -308,13 +349,21 @@ pub fn plan_rename(
                 // A generated declaration (`f.eq1`, `f.induct`) written
                 // after its owner: the owner's component is edited.
                 let rest = &r.name[generated_prefix.len()..];
-                if let Some(slice) = slice_of(path, r.range) {
-                    let written = format!("{old}.{rest}");
-                    if let Some(at) = ends_with_name(&slice, &written) {
-                        let start = r.range[3] - utf16_len(&slice[at..]);
-                        let range = [r.range[0], start, r.range[0], start + utf16_len(&old)];
-                        sites.insert((place.clone(), range), new.to_string());
-                    }
+                let written = format!("{old}.{rest}");
+                let at = slice_of(path, r.range)
+                    .and_then(|slice| ends_with_name(&slice, &written).map(|at| (slice, at)));
+                if let Some((slice, at)) = at {
+                    let start = r.range[3] - utf16_len(&slice[at..]);
+                    let range = [r.range[0], start, r.range[0], start + utf16_len(&old)];
+                    sites.insert((place.clone(), range), new.to_string());
+                } else {
+                    caveats.push(Caveat {
+                        at: Some((path.clone(), r.range)),
+                        message: format!(
+                            "`{}` is written here in a way rename can't edit, so `{old}` is left in it",
+                            r.name
+                        ),
+                    });
                 }
             }
         }
@@ -325,12 +374,21 @@ pub fn plan_rename(
         && !sites.keys().any(|(p, r)| {
             *p == loc.place && r[2] == loc.range[2] && r[3] == loc.range[3] && r[0] == loc.range[0]
         })
-        && let Some(slice) = slice_of(path, loc.range)
-        && let Some(at) = ends_with_name(&slice, &old)
     {
-        let start = loc.range[3] - utf16_len(&slice[at..]);
-        let range = [loc.range[0], start, loc.range[0], start + utf16_len(&old)];
-        sites.insert((loc.place.clone(), range), new.to_string());
+        let at = slice_of(path, loc.range)
+            .and_then(|slice| ends_with_name(&slice, &old).map(|at| (slice, at)));
+        if let Some((slice, at)) = at {
+            let start = loc.range[3] - utf16_len(&slice[at..]);
+            let range = [loc.range[0], start, loc.range[0], start + utf16_len(&old)];
+            sites.insert((loc.place.clone(), range), new.to_string());
+        } else {
+            caveats.push(Caveat {
+                at: Some((path.clone(), loc.range)),
+                message: format!(
+                    "the declaration's name `{old}` can't be found here, so it isn't renamed"
+                ),
+            });
+        }
     }
     let mut edits: Vec<Edit> = sites
         .into_iter()
@@ -377,6 +435,7 @@ pub fn plan_rename(
         edits,
         promise: Promise::SameMeaning { renames },
         place: loc.place,
+        caveats,
     })
 }
 

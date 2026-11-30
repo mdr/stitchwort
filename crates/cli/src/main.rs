@@ -1018,19 +1018,27 @@ enum Command {
     /// that finds no problem, or with `--anyway`. Where many namespaces
     /// must be checked again, as many workers as `check` uses check them
     /// side by side first (STITCHWORT_JOBS; not with --no-cache), with the
-    /// same result. Exit status: 0 renamed
+    /// same result. A name may be written in either case (a local must be
+    /// lowercase: an uppercase one reads as a constructor). `--anyway` also
+    /// overrides the refusals where the edits can still be made as text (a
+    /// local named like a constructor, a project that can't be checked or
+    /// has a file that doesn't parse, a place that can't be edited, which is
+    /// listed). Exit status: 0 renamed
     /// cleanly, 1 problems and nothing written, 2 refused or not understood
-    /// (nothing written; `--anyway` doesn't override that), 3 written with
-    /// problems left to fix
+    /// (nothing written; `--anyway` doesn't override a target not found, a
+    /// new name that isn't one identifier or is a keyword, a kind of name not
+    /// supported, or edits to the standard library), 3 written with
+    /// problems or refusals left to fix
     Rename {
         /// A declaration's full name (`Shop.step`), or a position in a
         /// project file, `src/shop.sw:12:5` (line and column from 1): a
         /// declaration's name, a use of it, or a local's binder or use
         target: String,
-        /// The new name: one lowercase identifier, not a keyword
+        /// The new name: one identifier, of either case, not a keyword
         new_name: String,
-        /// Write the edits even if the check finds problems, and list them
-        /// as what is left to fix by hand
+        /// Write the edits even if the check finds problems or the rename is
+        /// refused where text can still be edited, and list them as what is
+        /// left to fix by hand
         #[arg(long)]
         anyway: bool,
         /// Write nothing: list the edits, and the problems
