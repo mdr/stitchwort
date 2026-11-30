@@ -30928,7 +30928,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis finding 2; probe f.sw. Reproduce first.\n\nLane (Opus, 30 Nov): cause: a rewrite rule's settle resumes only its own checks (invariant 3), so a let's `.snd` (and the decision waiting on it) stayed a placeholder in the rule, which matching can't see through. Fix: a rewrite rule notes that it depends on a check from before it; if the tactic fails, tactic_or_wait runs it once more with the rule resuming every ready check from before it (queue.rs resume_rule_dependencies); only failures retry, so accepted programs are unchanged. Test: examples/accept/let-lambda-waiting-rewrite.sw. SW-5240 has a different cause (see the lane report).",
+      "body": "D3816 Fable analysis finding 2; probe f.sw. Reproduce first.\n\nLane (Opus, 30 Nov): cause: a rewrite rule's settle resumes only its own checks (invariant 3), so a let's `.snd` (and the decision waiting on it) stayed a placeholder in the rule, which matching can't see through. Fix: a rewrite rule notes that it depends on a check from before it; if the tactic fails, tactic_or_wait runs it once more with the rule resuming every ready check from before it (queue.rs resume_rule_dependencies); only failures retry, so accepted programs are unchanged. Test: examples/accept/let-lambda-waiting-rewrite.sw. SW-5240 has a different cause (see the lane report).\n\nReview fixes F1-F3, F5-F7 committed (30 Nov). F2 has no example: no short reproducer found with std types; checked the examples and probes with a debug build (assertions on), no panic.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
