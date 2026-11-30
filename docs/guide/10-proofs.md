@@ -848,6 +848,31 @@ test "one that doesn't" := !bo.fits 4
 
 Write a `Bool` when the program has to run the question: in an `if`, a `filter`, a `test`. Write a statement when you want to prove something: a theorem's type, or the `∧`, `∨` and `¬` of a hypothesis. They share their symbols (`<=` and `≤`, `&&` and `∧`, `==` and `=`), and where a statement is expected a `Bool` is read as "it computes to `True`", as the previous section showed. So a theorem can take `booking.fits capacity` as a hypothesis: it says that the test came out `True`, and the rest of this section is about getting at what that tells you.
 
+### A proposition as a test
+
+A comparison is a statement until something asks for a `Bool`, so `let needsOne := booking => booking.wheelchair = True`, with nothing asking, is a function returning a statement. Where a function returning a `Bool` is wanted, as `filter` and `count` want, such a function is used as the test that decides it at each argument, as long as the statement can be decided: `bookings.count needsOne` is `bookings.count (booking => needsOne booking)`. The same goes for a definition that is a statement:
+
+<!-- snippet: tests-and-propositions.sw#predicate -->
+```stitchwort
+def Booking.IsGroup (booking: Booking): Prop := booking.seats ≥ 4
+
+def groups (bookings: List Booking): List Booking := bookings.filter Booking.IsGroup
+
+def wheelchairs (bookings: List Booking): Nat :=
+  let needsOne := booking => booking.wheelchair = True
+  bookings.count needsOne
+
+test "groups" := (groups [ada, bo]).map .name == ["Bo"]
+test "wheelchairs" := wheelchairs [ada, bo] == 0
+
+theorem groupKept ∀ (bookings: List Booking) (booking: Booking)
+    (member: booking ∈ bookings) (big: booking.IsGroup):
+    booking ∈ groups bookings :=
+  List.memFilterIntro bookings Booking.IsGroup member big
+```
+
+`Booking.IsGroup` stays a statement, so the proof uses the one name both ways: as the test `filter` ran, and for the hypothesis `big`. A statement with no way to decide it, such as an `exists` over all numbers, can't be used as a test: the error says so, and the answer is to write the test as a function returning `Bool`.
+
 ### Taking a fact apart
 
 `booking.fits capacity` is true only if both of its parts are. A pattern takes the fact apart as it would a statement `0 < booking.seats ∧ booking.seats ≤ capacity`, using `Both`, and a part can be picked out with `.left` and `.right`:

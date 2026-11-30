@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Even` can't be used as a `Bool` test
+   ╭─[ reject/prop-function-not-decidable.sw:8:49 ]
+   │
+ 8 │ def evens (xs: List Nat): List Nat := xs.filter Even
+   │                                                 ──┬─  
+   │                                                   ╰─── a function returning `Bool` is expected, and this has type `Nat → Prop`: nothing decides its proposition
+   │ 
+   │ Note 1: where a function returning `Bool` is expected, one returning a proposition is decided at each argument, but only if the proposition has a decision procedure: an `instance` returning `Decidable …`
+   │ 
+   │ Note 2: write the test as a function returning `Bool` instead
+───╯
