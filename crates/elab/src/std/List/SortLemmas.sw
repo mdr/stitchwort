@@ -1019,6 +1019,85 @@ theorem List.sortedHeadLe ∀ (le: a → a → Bool)
     | [y, ..ys], Both hxy s, Inl e => rewrite <- e then hxy
     | [y, ..ys], Both hxy s, Inr m => trans x y z hxy (List.sortedHeadLe le trans y z ys s m)
 
+--| For a reflexive, transitive `le`, the first element of a sorted list may
+--| come before every element ([`List.sortedHeadLe`], with the first itself).
+theorem List.sortedFirstLe ∀ (le: a → a → Bool)
+    (refl: ∀ (x: a) => le x x = True)
+    (trans: ∀ (x y z: a) => le x y = True → le y z = True → le x z = True)
+    (x e: a) (rest: List a)
+    (sorted: List.Sorted le [x, ..rest])
+    (member: e ∈ [x, ..rest]):
+    le x e = True :=
+  match member with
+    | Inl same => rewrite <- same then refl x
+    | Inr inRest => List.sortedHeadLe le trans x e rest sorted inRest
+
+--| For a reflexive, transitive `le`, every element of a sorted list may come
+--| before its last ([`List.last`]).
+theorem List.sortedLeLast ∀ (le: a → a → Bool)
+    (refl: ∀ (x: a) => le x x = True)
+    (trans: ∀ (x y z: a) => le x y = True → le y z = True → le x z = True)
+    (x e l: a) (rest: List a)
+    (sorted: List.Sorted le [x, ..rest])
+    (member: e ∈ [x, ..rest])
+    (last: List.last [x, ..rest] = Some l):
+    le e l = True :=
+  match rest with
+    | [] =>
+      let same: x = l := Option.someInjective last
+      match member with
+        | Inl isFirst => rewrite <- isFirst, <- same then refl x
+        | Inr nowhere => nowhere.impossible
+    | [next, ..more] =>
+      let (headLe, sortedRest) := sorted
+      match member with
+        | Inl isFirst =>
+          rewrite <- isFirst then
+            trans x next l headLe (List.sortedLeLast le refl trans next next l more sortedRest (Inl byComputing) last)
+        | Inr inRest => List.sortedLeLast le refl trans next e l more sortedRest inRest last
+
+--| Summing `piece` over the neighbouring pairs of a sorted list of numbers
+--| adds up `f` from its first element to its last, when each piece is `f`
+--| summed over its range wherever no element of `whole` lies strictly inside
+--| the range. `whole` is every number the pieces must not cut at, which may
+--| include some below the first. By induction on the list, joining each
+--| pair's range to the rest's.
+theorem List.sumByAdjacentRanges ∀ (whole: List Nat) (f: Nat → Nat) (piece: (Nat, Nat) → Nat)
+    (pieces: ∀ (left right: Nat) => (∀ (edge: Nat) => edge ∈ whole → edge ≤ left ∨ right ≤ edge)
+      → piece (left, right) = List.sumBy (List.range left right) f)
+    (first last: Nat) (rest: List Nat)
+    (sorted: List.Sorted Nat.leq [first, ..rest])
+    (outside: ∀ (edge: Nat) => edge ∈ whole → edge ≤ first ∨ edge ∈ rest)
+    (lastOf: List.last [first, ..rest] = Some last):
+    List.sumBy (List.zip [first, ..rest] rest) piece = List.sumBy (List.range first last) f :=
+  match rest with
+    | [] =>
+      let same: first = last := Option.someInjective lastOf
+      rewrite <- same, Nat.subSelf first
+    | [next, ..more] =>
+      let (headLe, sortedRest) := sorted
+      let thisPiece: piece (first, next) = List.sumBy (List.range first next) f := pieces first next (edge member =>
+        match outside edge member with
+          | Inl le => Inl le
+          | Inr inRest => Inr (List.sortedFirstLe Nat.leq Nat.leRefl Nat.leTrans next edge more sortedRest inRest))
+      let later :=
+        List.sumByAdjacentRanges whole f piece pieces next last more sortedRest
+          (edge member =>
+            match outside edge member with
+              | Inl le => Inl (Nat.leTrans edge first next le headLe)
+              | Inr (Inl same) => Inl (rewrite <- same then Nat.leRefl next)
+              | Inr (Inr inMore) => Inr inMore)
+          lastOf
+      let reaches: next ≤ last :=
+        List.sortedLeLast Nat.leq Nat.leRefl Nat.leTrans next next last more sortedRest (Inl byComputing) lastOf
+      calc List.sumBy (List.zip [first, next, ..more] [next, ..more]) piece
+        _ = piece (first, next) + List.sumBy (List.zip [next, ..more] more) piece :=
+          List.sumByCons (List.zip [next, ..more] more) (first, next) piece
+        _ = List.sumBy (List.range first next) f + List.sumBy (List.range next last) f := rewrite thisPiece, later
+        _ = List.sumBy (List.range first last) f :=
+          rewrite <- List.sumByAppend (List.range first next) (List.range next last) f,
+              List.rangeAppend first next last headLe reaches
+
 --| For a transitive `le`, sorted is pairwise.
 theorem List.pairwiseOfSorted ∀ (le: a → a → Bool)
     (trans: ∀ (x y z: a) => le x y = True → le y z = True → le x z = True) (xs: List a)
