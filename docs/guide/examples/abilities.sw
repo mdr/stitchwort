@@ -19,8 +19,8 @@ def checkout (items: Nat): {Log} Nat :=
 def collectLog (prog: () → {Log | e} a): {e} (a, List Text) :=
   let run: List Text → {e} (a, List Text) :=
     handle prog() with
-      | return result => said => (result, said)
-      | say message, resume => said => resume () (said ++ [message])
+      | return result => said => (result, said.reverse)
+      | say message, resume => said => resume () [message, ..said]
   run []
 
 test "collected" := collectLog (() => checkout 3) == (15, ["checking out 3 items", "the price is 15"])

@@ -581,6 +581,30 @@ program with two kinds of output needs a sum type, which a hand-written
 particular) are the part a user can't easily write, and having them in
 std is what makes a producer cheap to prove about.
 
+## As built (SW-5272, D3821)
+
+`Std.Emit` is `crates/elab/src/std/Emit/Emit.sw`, as sketched in §2.3, with
+these differences:
+
+- **Pair order (D-c): items first.** `Emit.toList` returns `(items, result)`,
+  as `IO.simulate` returns `(output, result)`; `fold` returns `(folded,
+  result)` to match. The orchestrator's call.
+- **`toList` conses in its clause** (closed row, so its lemmas compute) and
+  **`toListIn` keeps a reversed accumulator** and reverses once, as §2.6
+  recommends. They agree on the tests; no lemma relates them.
+- **`forEach` cannot forward to another `Emit`.** §2.3 said
+  `Emit.forEach (x => Emit.emit (f x))` re-emits to the next handler out. It
+  doesn't check: the program's row `{Emit a | e}` would have to hold an
+  `Emit b` in `e` (`E-DUPLICATE`). `forEach` is for other abilities (`IO`,
+  `Fail`); mapping a producer's items to another kind means emitting a sum
+  type.
+- **Lemmas:** `toListPure`, `itemsPure`, `itemsEmit`, `itemsTwo`,
+  `toListEmit`, `toListFst`, `itemsForEach`, `itemsThen`, `itemsAppend`,
+  `foldPure`, `foldEmit`, `foldItems`, `forEachPure`. The bind form
+  `toListThen` and `foldAppend` of §4 were not proved.
+- **Conversions:** 2024 day 17's `Machine.run` and the roguelike's `actAll`
+  (their `step` and `moved` stay pure); see the commits for SW-5272.
+
 ## Appendix A: the probe
 
 A small project (`stitchwort.yaml` and seven files) in the lane's scratch folder, checked and tested with

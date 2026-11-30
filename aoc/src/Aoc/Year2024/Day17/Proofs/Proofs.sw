@@ -29,13 +29,13 @@ import Std (And, Eq, Exists, List, Nat, Option, Void)
 
 --| Part 1: the output of a finished run is a halting run's.
 theorem part1Halts ∀ (debugger: Debugger) (output: List Nat)
-    (finished: outcome debugger.registers debugger.program = Finished output):
+    (finished: outcome debugger.registers debugger.program = (output, Finished)):
     Halts debugger.program (start debugger.registers) output :=
   outcomeHalts debugger.registers debugger.program output finished
 
 --| Part 1: and it is the only output a halting run has.
 theorem part1Output ∀ (debugger: Debugger) (output: List Nat)
-    (finished: outcome debugger.registers debugger.program = Finished output) (other: List Nat)
+    (finished: outcome debugger.registers debugger.program = (output, Finished)) (other: List Nat)
     (halts: Halts debugger.program (start debugger.registers) other):
     other = output :=
   haltsUnique debugger.program (start debugger.registers) other output halts (part1Halts debugger output finished)
@@ -49,10 +49,10 @@ theorem part2Sound ∀ (debugger: Debugger) (a: Nat)
     (0 < a) ∧ (OutputsItself debugger a) :=
   let facts := lowestSound debugger.outputFor debugger.program a found
   match finished: outcome { debugger.registers | a } debugger.program with
-    | Finished output =>
+    | (output, Finished) =>
       Both facts.left
         (rewrite And.right facts at outcomeHalts { debugger.registers | a } debugger.program output finished)
-    | Faulted | OutOfFuel =>
+    | (_, Faulted) | (_, OutOfFuel) =>
       Void.impossible (Option.noneNotSome a (rewrite Eq.flipped facts.right, lowestNil debugger.outputFor at found))
 
 --| Part 2, for a program whose output has the loop shape: the value found

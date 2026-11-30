@@ -31518,7 +31518,7 @@
     {
       "id": 5272,
       "title": "Std.Emit (D3821): emit plus handlers toList/items/fold/forEach and ~a dozen lemmas (incl. items of t-then-u = items t ++ items u), syntax.md section, guide's collectLog example fixed (quadratic), and the good candidates converted: AoC 2024 day 17 Machine.run's printed output (with its proofs), the roguelike's Outcome.add events (Turn.sw:97)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5272",
       "labels": [
@@ -31526,7 +31526,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "D3821 (Matt, 30 Nov 2026: 'yes, and update the places in the existing codebase which are good candidates to use it'). Design: docs/proposals/emit-ability.md (SW-5266), probes docs/proposals/emit/. Name Emit; pair order matching IO.simulate (orchestrator's call).",
+      "body": "D3821 (Matt, 30 Nov 2026: 'yes, and update the places in the existing codebase which are good candidates to use it'). Design: docs/proposals/emit-ability.md (SW-5266), probes docs/proposals/emit/. Name Emit; pair order matching IO.simulate (orchestrator's call).\n\nLane done: Std.Emit (13 lemmas, 14 tests), docs, day 17 and roguelike converted; tests: hash/pin/import-cost set (22) and the guide quote test pass.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

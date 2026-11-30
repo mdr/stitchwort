@@ -50,19 +50,21 @@ def checkout (items: Nat): {Log} Nat :=
 
 A handler runs a computation and says what each operation does. `handle prog() with` takes a `return` clause, for when the computation finishes with a value, and a clause per operation. In `| say message, resume =>`, `message` is the operation's argument and `resume` is the rest of the computation from that point: call it with the operation's result to carry on.
 
-This handler collects the messages in a list. Each clause returns a function that takes the messages said so far, which is how a handler keeps state:
+This handler collects the messages in a list. Each clause returns a function that takes the messages said so far, which is how a handler keeps state. Each new message goes on the front (adding at the end would walk the whole list every time), so `said` is newest first and the `return` clause turns it round once:
 
 <!-- snippet: abilities.sw#handle -->
 ```stitchwort
 def collectLog (prog: () → {Log | e} a): {e} (a, List Text) :=
   let run: List Text → {e} (a, List Text) :=
     handle prog() with
-      | return result => said => (result, said)
-      | say message, resume => said => resume () (said ++ [message])
+      | return result => said => (result, said.reverse)
+      | say message, resume => said => resume () [message, ..said]
   run []
 
 test "collected" := collectLog (() => checkout 3) == (15, ["checking out 3 items", "the price is 15"])
 ```
+
+Collecting what a computation reports is common enough that std has it ready made: `Std.Emit` is an ability with one operation, `Emit.emit`, and handlers such as `Emit.toList` that do what `collectLog` does for any kind of item ([syntax.md](../syntax.md#emit)). `Log` stays here because writing a handler is what this chapter teaches.
 
 A few things to notice:
 

@@ -1116,6 +1116,28 @@ def pairs (n: Nat): List (Nat, Nat) := Each.collect (() =>
 - The operations are `Each.fork: () -> {Each} Bool` (both answers) and `Each.stop: () -> {Each} Empty` (none); `each` is a loop of `fork`s. An operation can't be polymorphic, so there is no `each` operation of its own.
 - Proofs: `Each.collectEach k xs` (`collect (() => k (each xs)) = xs.flatMap (x => collect (() => k x))`, by induction), `Each.collectRequire k ok` (`collect` of `require ok` then `k()` is `if ok then collect k else []`, by `byComputing` on each case), `Each.collectPure v` (`[v]`, by `byComputing`) and `Each.collectEachSelf xs` (`xs`).
 
+### `Emit`
+
+`Std.Emit` (`crates/elab/src/std/Emit/Emit.sw`) is the ability for reporting values as a computation goes: it says `Emit.emit x` wherever it finds something worth reporting (a log line, a printed number, an event), and a handler outside decides what happens to the items, as Unison's `Stream.emit` does and as Haskell's `Writer` does for a list ([proposals/emit-ability.md](proposals/emit-ability.md)). It suits an interpreter that prints, a turn that produces messages, and logging a search; for a list built from other lists use a [comprehension](#list-comprehensions), and for something the computation reads back, use state.
+
+```
+import Std (Emit)
+
+def evensUpTo: Nat -> {Emit Nat} ()
+  | Zero => Emit.emit 0
+  | Succ m =>
+    evensUpTo m
+    if (Succ m) % 2 == 0 then Emit.emit (Succ m) else ()
+
+test "evens" := Emit.items (() => evensUpTo 8) == [0, 2, 4, 6, 8]
+```
+
+- `Emit.emit: a -> {Emit a} ()`. A row holds one `Emit` of one item type; to report two kinds of thing, emit a sum type.
+- `Emit.toList: (() -> {Emit a} r) -> (List a, r)` gives the items in emission order and the result, items first as in `IO.simulate`'s (output, result). `Emit.items` is just the items. `Emit.toListIn: (() -> {Emit a | e} r) -> {e} (List a, r)` is the same with other abilities passing through, and keeps the items in a reversed accumulator turned round once, so n items cost n steps.
+- `Emit.fold init step: (() -> {Emit a | e} r) -> {e} (s, r)` folds the items as they come (`Emit.fold 0 (+)` sums, `Emit.fold 0 (n _ => n + 1)` counts, `Emit.fold Set.empty Set.insert` collects a set). `Emit.forEach f: (() -> {Emit a | e} r) -> {e} r` runs `f` on each item as it is emitted, with any other abilities: `Emit.forEach IO.print`. `xs.forEach Emit.emit` turns a list into a producer.
+- The handler order decides what survives, as with `Each`: `Fail.toResult` inside `Emit.toList` keeps the items emitted before the failure, outside it loses them; `Emit.toList` outside `Each.collectIn` keeps what abandoned choices emitted, inside it each choice keeps its own.
+- Proofs: `Emit.itemsAppend t u` (`items (() => (t (); u ())) = items t ++ items u` for every `t` and `u`, by induction on `Effect.AlwaysTree`: the Writer law), `Emit.itemsForEach xs` (`xs`), `Emit.itemsTwo`, `Emit.itemsEmit`, `Emit.itemsPure`, `Emit.toListEmit` and `Emit.toListPure` (by `byComputing`), `Emit.foldItems t init step` (`fold` is `foldLeft` over the items), and `Emit.foldEmit`, `Emit.foldPure`, `Emit.forEachPure`.
+
 ### Proofs about effectful code
 
 A handler applied to a computation whose shape is known computes, so a proof about `Fail.toResult (() => need o msg)` splits on `o` and is `byComputing` in each case. A law about *any* computation `t: () -> {Fail} a` needs to split on what `t` does. `match reify t with` does that, with clauses written as a handler's ([proposals/proof-reification.md](proposals/proof-reification.md)):

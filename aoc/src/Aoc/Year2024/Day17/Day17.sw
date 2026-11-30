@@ -9,7 +9,7 @@
 --| `Aoc.Year2024.Day17.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2024.Day17
-import Std (Fail, IO, List, Nat, Option, Parse, Text)
+import Std (Emit, Fail, IO, List, Nat, Option, Parse, Text)
 import Std.Parse (blankLine, char, natDigits, newline, nat, sepBy1, text)
 
 def main(): {IO, Fail} () :=
@@ -42,9 +42,9 @@ type Machine = { registers: Registers, pointer: Nat }
 --| from another machine, having output a value or not.
 type Step = | Halt | Fault | Next (machine: Machine) (printed: Option Nat)
 
---| How a run ends: halted with what it output, on an invalid instruction,
---| or not halted within its steps.
-type Outcome = | Finished (output: List Nat) | Faulted | OutOfFuel
+--| How a run ends: halted, on an invalid instruction, or not halted within
+--| its steps. What it output is emitted along the way.
+type Outcome = | Finished | Faulted | OutOfFuel
 
 --| A digit from 0 to 7.
 def threeBit(): {Parse Char} Nat :=
@@ -124,34 +124,37 @@ def Machine.step (machine: Machine) (program: List Nat): Step := match program.g
       | Some instruction => machine.execute instruction
       | None => Fault
 
---| At most `fuel` steps; `printed` is what was output so far, newest first.
-def Machine.run (machine: Machine) (program printed: List Nat): (fuel: Nat) → Outcome
+--| At most `fuel` steps, emitting each value the program outputs.
+def Machine.run (machine: Machine) (program: List Nat): (fuel: Nat) → {Emit Nat} Outcome
   | Zero => OutOfFuel
   | Succ fuel =>
     match machine.step program with
-      | Halt => Finished printed.reverse
+      | Halt => Finished
       | Fault => Faulted
-      | Next after None => after.run program printed fuel
-      | Next after (Some value) => after.run program [value, ..printed] fuel
+      | Next after None => after.run program fuel
+      | Next after (Some value) =>
+        Emit.emit value
+        after.run program fuel
 
 --| Steps enough for a loop that shifts A right on each pass to finish.
 def fuelFor (registers: Registers) (program: List Nat): Nat := (registers.a + 1) * (program.length + 1)
 
---| The program run from `registers` at its first instruction.
-def outcome (registers: Registers) (program: List Nat): Outcome :=
-  ({ registers, pointer = 0 }: Machine).run program [] (fuelFor registers program)
+--| What the program outputs, and how it ends, run from `registers` at its
+--| first instruction.
+def outcome (registers: Registers) (program: List Nat): (List Nat, Outcome) :=
+  Emit.toList (() => ({ registers, pointer = 0 }: Machine).run program (fuelFor registers program))
 
 def solvePart1 (debugger: Debugger): {Fail} Text := match outcome debugger.registers debugger.program with
-  | Finished output => output.map (value => "${value}") |> .joinWith ","
-  | Faulted => Fail.fail "the program has an invalid instruction"
-  | OutOfFuel => Fail.fail "the program didn't halt"
+  | (output, Finished) => output.map (value => "${value}") |> .joinWith ","
+  | (_, Faulted) => Fail.fail "the program has an invalid instruction"
+  | (_, OutOfFuel) => Fail.fail "the program didn't halt"
 
 -- Part 2.
 
 --| What the program outputs when A starts at `a`; nothing if it doesn't halt.
 def Debugger.outputFor (debugger: Debugger) (a: Nat): List Nat :=
   match outcome { debugger.registers | a } debugger.program with
-    | Finished output => output
+    | (output, Finished) => output
     | _ => []
 
 --| Initial values for A that output `target`, built three bits at a time
