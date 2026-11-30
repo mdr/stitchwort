@@ -11,6 +11,7 @@ use stitchwort_driver::live::{
     Edit, LiveProject, Place, Problems, Progress, Promise, Refusal, Trial, TrialOutcome,
 };
 use stitchwort_driver::nav::Range;
+use stitchwort_driver::rename::{RenameError, Target};
 
 const STACK: usize = 16 * 1024 * 1024;
 
@@ -124,6 +125,116 @@ fn a_rename_of_a_function_passes_through_the_rename_map() {
         let trial = checked(live.trial(&edits, &same_meaning()).unwrap());
         assert!(!trial.problems.changed.is_empty());
         live.restore(trial).unwrap();
+    });
+}
+
+/// A namespace that uses neither `Shop` nor anything that does.
+const OTHER: &str = "\
+namespace Other
+
+def other (xs: List Nat): Nat := xs.length
+";
+
+/// A namespace using `Shop.Report`, so `Shop` only through it.
+const SUMMARY: &str = "\
+namespace Shop.Summary
+
+import Shop.Report (report)
+
+def summary: Nat := report + 1
+";
+
+/// The project above with `Other` and `Shop.Summary`, not checked yet.
+fn wider_project() -> LiveProject {
+    let mut session = Session::navigable_for_stack(STACK);
+    session.use_test_std_cache();
+    let files = BTreeMap::from([
+        ("src/shop.sw".to_string(), SHOP.to_string()),
+        ("src/report.sw".to_string(), REPORT.to_string()),
+        ("src/other.sw".to_string(), OTHER.to_string()),
+        ("src/summary.sw".to_string(), SUMMARY.to_string()),
+    ]);
+    LiveProject::new(session, "shop", Some("sources: [src]\n".to_string()), files)
+}
+
+/// A rename checks the namespace declaring the name and those that use it,
+/// not the rest of the project (SW-5276).
+#[test]
+fn a_rename_checks_only_what_it_can_change() {
+    run(|| {
+        let mut live = wider_project();
+        let target = Target::Name("Shop.step".to_string());
+        let plan = live
+            .rename_plan_scoped(&target, "advance")
+            .unwrap()
+            .unwrap();
+        assert_eq!(plan.edits.len(), 3, "{:?}", plan.edits);
+        assert_eq!(live.order(), ["Shop", "Shop.Report", "Shop.Summary"]);
+        let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+        assert_eq!(trial.problems, Problems::default());
+        assert_eq!(live.order(), ["Shop", "Shop.Report", "Shop.Summary"]);
+    });
+}
+
+/// A rename asked at a use of a name declared in a namespace the file
+/// uses: what else uses that namespace is checked too (SW-5276).
+#[test]
+fn a_rename_at_a_use_widens_to_the_declaring_namespace() {
+    run(|| {
+        let mut live = wider_project();
+        let [line, column, ..] = at(REPORT, "step", 1);
+        let target = Target::At {
+            path: "src/report.sw".to_string(),
+            line,
+            column,
+        };
+        let plan = live
+            .rename_plan_scoped(&target, "advance")
+            .unwrap()
+            .unwrap();
+        assert_eq!(plan.name, "Shop.step");
+        assert_eq!(plan.edits.len(), 3, "{:?}", plan.edits);
+        assert!(!live.order().contains(&"Other".to_string()));
+    });
+}
+
+/// A doc link names a declaration of a namespace its file doesn't use:
+/// the file is checked too, and its link renamed (SW-5276).
+#[test]
+fn a_doc_link_outside_what_uses_the_name_is_renamed() {
+    run(|| {
+        let mut live = wider_project();
+        let linked = OTHER.replace("def other", "--| Unlike [`Shop.step`], counts.\ndef other");
+        live.set_text("src/other.sw", Some(linked));
+        let target = Target::Name("Shop.step".to_string());
+        let plan = live
+            .rename_plan_scoped(&target, "advance")
+            .unwrap()
+            .unwrap();
+        assert!(
+            plan.edits
+                .iter()
+                .any(|e| e.place == Place::Program("src/other.sw".to_string())),
+            "{:?}",
+            plan.edits
+        );
+        assert!(live.order().contains(&"Other".to_string()));
+    });
+}
+
+/// A name the scope can't find is looked for in the whole project, so the
+/// refusal is the one a check of everything gives: here found from the use
+/// in `Other`, outside any scope a library name could have.
+#[test]
+fn a_rename_of_a_library_name_is_still_refused_as_one() {
+    run(|| {
+        let mut live = wider_project();
+        let target = Target::Name("Std.List.length".to_string());
+        let refused = live.rename_plan_scoped(&target, "count").unwrap();
+        assert_eq!(
+            refused.unwrap_err(),
+            RenameError::Library("Std.List.length".to_string())
+        );
     });
 }
 

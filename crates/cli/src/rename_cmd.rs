@@ -1,9 +1,9 @@
 //! `stitchwort rename TARGET NEW-NAME` (SW-2630, docs/proposals/refactoring.md):
 //! renames a local, hypothesis, function or theorem of the project.
 //!
-//! The project is checked, the rename's edits made by
-//! [`stitchwort_driver::rename`] and tried on the checked project
-//! ([`LiveProject::trial`]). Clean, the files are written. With problems
+//! The part of the project the rename can change is checked
+//! ([`LiveProject::rename_plan_scoped`]), the rename's edits made by
+//! [`stitchwort_driver::rename`] and tried on it ([`LiveProject::trial`]). Clean, the files are written. With problems
 //! nothing is written, unless `--anyway`: then the edits go in and the
 //! problems are listed as what is left to fix by hand (D3467).
 //!
@@ -17,7 +17,7 @@ use std::process::ExitCode;
 
 use serde_json::{Value, json};
 use stitchwort_cli::project::{DiskFiles, project_sources};
-use stitchwort_driver::live::{Edit, LiveProject, Place, Progress, TrialOutcome};
+use stitchwort_driver::live::{Edit, LiveProject, Place, TrialOutcome};
 use stitchwort_driver::rename::{RenamePlan, Target};
 use stitchwort_syntax::{Severity, SourceMap};
 
@@ -83,13 +83,20 @@ fn run(args: &Args) -> u8 {
         }
     };
     let config = std::fs::read_to_string(project.dir.join("stitchwort.yaml")).ok();
-    let mut live = LiveProject::new(session, &project.name, config, files);
-    while let Ok(Progress::Checked { .. }) = live.step() {}
-
+    // Dropping the checked project would take a second, for nothing: the
+    // process ends after this.
+    let mut live = std::mem::ManuallyDrop::new(LiveProject::new_loading_on_demand(
+        session,
+        &project.name,
+        config,
+        files,
+    ));
     let target = parse_target(args.target, &project.dir);
-    let plan = match live.rename_plan(&target, args.new_name) {
-        Ok(plan) => plan,
-        Err(e) => {
+    let planned = live.rename_plan_scoped(&target, args.new_name);
+    let plan = match planned {
+        Err(_) => return refused(args, vec!["the check was cancelled".to_string()]),
+        Ok(Ok(plan)) => plan,
+        Ok(Err(e)) => {
             let mut message = e.describe();
             if matches!(
                 e,

@@ -11,8 +11,9 @@ use std::collections::BTreeMap;
 
 use stitchwort_syntax::{SourceMap, Tok, keywords, lex};
 
-use crate::live::{Answers, Edit, LiveProject, Loc, Place, Promise};
+use crate::live::{Answers, Edit, LiveProject, Loc, Place, Progress, Promise, Scope};
 use crate::nav::Range;
+use crate::rewind::Cancelled;
 
 /// What to rename.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,6 +43,8 @@ pub struct RenamePlan {
     /// Sorted by file, then position.
     pub edits: Vec<Edit>,
     pub promise: Promise,
+    /// Where the declaration (or binder) is.
+    pub place: Place,
 }
 
 /// Why there is no rename to check.
@@ -129,6 +132,114 @@ pub fn check_new_name(name: &str) -> Result<(), RenameError> {
 }
 
 impl LiveProject {
+    /// Checks the part of the project a rename of `target` can change, and
+    /// plans the rename ([`LiveProject::rename_plan`]), for a project not
+    /// checked yet (the command line's `rename`, which would otherwise check
+    /// every namespace twice, before and after the edits).
+    ///
+    /// The part checked is the namespace declaring the target, every
+    /// namespace that uses it, directly or not, and what those use
+    /// ([`Scope`]). Every place the name is written is in one of them: a
+    /// namespace that writes a name resolving into another uses it. So are
+    /// the edits, and so is every namespace that uses an edited one, whose
+    /// declarations the trial compares. The others use nothing that
+    /// changes, so they keep their diagnostics and declarations, and the
+    /// trial would find nothing new in them.
+    ///
+    /// Which namespace declares the target is first guessed from the target
+    /// itself: every namespace its full name could be in, or the file's for
+    /// a position. A position on a use of a declaration from elsewhere
+    /// widens the scope to the declaring namespace's once it is resolved,
+    /// and a file outside it with a doc link that may name the target
+    /// (which needs no import) widens it to that file's namespace. When
+    /// nothing in the scope is found, the whole project is checked
+    /// and asked again, so a refusal says what it would have.
+    pub fn rename_plan_scoped(
+        &mut self,
+        target: &Target,
+        new: &str,
+    ) -> Result<Result<RenamePlan, RenameError>, Cancelled> {
+        let mut scope = Scope::default();
+        match target {
+            Target::Name(name) => {
+                let mut prefix = String::new();
+                for part in name
+                    .split('.')
+                    .collect::<Vec<_>>()
+                    .split_last()
+                    .map_or(&[][..], |(_, init)| init)
+                {
+                    if !prefix.is_empty() {
+                        prefix.push('.');
+                    }
+                    prefix.push_str(part);
+                    scope.namespaces.insert(prefix.clone());
+                }
+            }
+            Target::At { path, .. } => {
+                scope.files.insert(path.clone());
+            }
+        }
+        self.skip_library_answers();
+        self.set_scope(Some(scope.clone()));
+        self.check_all()?;
+        let mut plan = match self.rename_plan(target, new) {
+            Err(
+                RenameError::NoSuchName(_)
+                | RenameError::NothingAt { .. }
+                | RenameError::Library(_),
+            ) => {
+                self.set_scope(None);
+                self.check_all()?;
+                return Ok(self.rename_plan(target, new));
+            }
+            other => other,
+        };
+        loop {
+            let Ok(found) = &plan else {
+                return Ok(plan);
+            };
+            let checked: Vec<String> = self.order();
+            let unchecked = |path: &str| {
+                self.namespace_of(path)
+                    .is_none_or(|n| !checked.iter().any(|c| c == n))
+            };
+            let mut wider: Vec<String> = Vec::new();
+            // Declared in a namespace the scope didn't start from: what
+            // uses that one may write the name too.
+            if let Place::Program(path) = &found.place
+                && let Some(declaring) = self.namespace_of(path)
+                && !scope.namespaces.contains(declaring)
+                && !(scope.files.iter()).any(|f| self.namespace_of(f) == Some(declaring))
+            {
+                wider.push(path.clone());
+            }
+            // A doc link may name a declaration of a namespace its file
+            // doesn't use (`[`Shop.step`]`), so no import leads to it:
+            // every file outside the scope with a link that could be one.
+            let link_end = format!("{}`]", found.old);
+            wider.extend(
+                (self.paths())
+                    .filter(|p| unchecked(p) && self.text(p).is_some_and(|t| t.contains(&link_end)))
+                    .map(str::to_string),
+            );
+            // Each round adds a file, so this ends.
+            wider.retain(|p| !scope.files.contains(p));
+            if wider.is_empty() {
+                return Ok(plan);
+            }
+            scope.files.extend(wider);
+            self.set_scope(Some(scope.clone()));
+            self.check_all()?;
+            plan = self.rename_plan(target, new);
+        }
+    }
+
+    fn check_all(&mut self) -> Result<(), Cancelled> {
+        while let Progress::Checked { .. } = self.step()? {}
+        Ok(())
+    }
+
     /// The rename of `target` to `new`, from the answers of the project as
     /// checked now (which the caller has finished checking).
     pub fn rename_plan(&mut self, target: &Target, new: &str) -> Result<RenamePlan, RenameError> {
@@ -266,6 +377,7 @@ pub fn plan_rename(
         kind,
         edits,
         promise: Promise::SameMeaning { renames },
+        place: loc.place,
     })
 }
 

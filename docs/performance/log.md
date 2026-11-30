@@ -46,6 +46,59 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 30 Nov 2026
 
+### SW-5276: `stitchwort rename` checks only what the rename can change; one AoC day 7.4 s -> 1.1 s warm, 32 s -> 6 s after a rebuild
+
+- **Problem.** `stitchwort rename Aoc.Year2018.Day04.napsOf reconstructNaps`
+  (3 places in 2 files) took 31.6 s and 1.7 GB, reported by the AoC 2018
+  session.
+- **Profile (measured, release, `aoc/`, load average 12 to 60, so times
+  are rough; a rename of `Aoc.Year2018.Day02.parseBoxIds`, 4 places in 3
+  files, as Day04 isn't on `main`).** Warm cache, 7.4 s wall: making the
+  session (the core) 0.35 s; loading every library file 0.45 s; checking
+  all 303 namespaces 1.9 to 2.2 s (297 replayed, 6 elaborated every time);
+  answers 1.6 to 1.7 s (indexing the whole session, library included);
+  the trial 1.65 s (296 steps: the rewind to the day's namespace takes
+  every later namespace in the order with it, and they are replayed
+  again); dropping the checked project at the end about 1 s. After a
+  rebuild of the binary (a new build fingerprint, the cache otherwise warm
+  from `check`): 32.3 s user, the reporter's number. 24.5 s of it was the
+  library elaborated from source in the navigation session's mode (`+nav`
+  entries, which neither `check`'s nor the installed bundle's are), all
+  116 files, where the day needs about 45.
+- **Change.** (1) `LiveProject` takes a scope (`set_scope`): named
+  namespaces and files, every namespace using them, and what those use.
+  `rename_plan_scoped` scopes the check to the namespaces that may declare
+  the target (each prefix of its full name, or the file's for a position),
+  widens it to the declaring namespace for a position on a use, and to any
+  file outside it with a doc link that may name the target (a doc link
+  needs no import, so no edge leads to it); a name not found in the scope
+  is looked for in the whole project, so refusals are unchanged. Why the
+  rest can't change: a namespace outside the scope uses nothing in it
+  (writing a name that resolves into a namespace is an edge, as imports
+  are), so its diagnostics and declarations are what they were, and the
+  trial already compared hashes only for the edited namespaces and their
+  users. (2) Library files load when a namespace first needs them
+  (`LiveProject::new_loading_on_demand`), as in `check`. (3) The rename's
+  answers leave the library out (`skip_library_answers`); it only reads
+  the project's files. (4) The command doesn't drop the checked project
+  before exiting.
+- **Result (measured, wall, same machine).** Day02 rename, warm: 7.4 to
+  8.5 s and 1.45 GB -> 1.1 s and 350 MB (real renames back and forth, four
+  runs 1.10 to 1.11 s). After a rebuild, cache warm from `check`: 32.3 s
+  user -> 5.9 s user (6.3 s wall), 357 MB. A position on a use in another
+  namespace (`Tests/Input.sw:7:24`): 1.12 s, the same 4 places. A clash
+  (`parseBoxIds` to `solvePart1`) is still refused, 1.13 s. Worst case,
+  `Aoc.Common.adjacent` (32 places in 9 files, 119 namespaces in scope),
+  each binary's cache warm for the text before: 32.0 s and 1.46 GB ->
+  34.2 s and 1.22 GB, both 30.5 s user: the trial elaborates every
+  namespace using `Aoc.Common` again, as their entries miss once
+  `Aoc.Common`'s text changes.
+- **Left.** Of the 1.1 s: the session (the core) 0.35 s, which every
+  command pays; parsing every project file for the plan 0.2 s; the
+  library files the day loads, replayed once in the check and once more
+  in the trial, which rewinds past where they loaded; and elaborating the
+  renamed day.
+
 ### SW-5255: Float and `Nat.digitCount` stop loading List's proof files; Int 22.5M -> 9.6M, Float 24.8M -> 11.8M steps
 
 - **Problem.** Loading the Int and Float import-cost programs elaborated
