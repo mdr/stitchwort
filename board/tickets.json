@@ -30143,7 +30143,7 @@
     {
       "id": 5196,
       "title": "Full pack: SW-5157's std lemmas raised two pinned costs: warning_pins (std Map/Map.sw L-REWRITE-THEN-COMPUTING: 2, pinned 0) and import_cost (the List program 1,352,365 steps, over the recorded 1,210,272 by more than 10%); fix the proofs, never raise a pin",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5196",
       "labels": [
@@ -30151,7 +30151,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.\n\nDone on lane/SW-5196 (4b29be21d). Map pin: two rewrite-then-byComputing in Map.findKeyNone/findValueNone (SW-5133's, not SW-5157's) dropped. List import cost: SW-5157 did not cause it (the List program loads Ord/Toolkit/Arith/Bool/Option, not Zip/Distinct); measured by std snapshots it crossed 10% at SW-5058 (Pair.lessIff/leIff in Ord/Ord.sw, +55k), on a drift from 1.21M since 17 Nov. Moved those two (and their test) to new Ord/Pair.sw: List program 1352365 -> 1297064. Also made List/Zip proofs cheaper (arithmetic -> direct lemmas).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
