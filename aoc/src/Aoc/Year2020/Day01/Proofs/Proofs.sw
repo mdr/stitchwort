@@ -39,7 +39,7 @@ theorem pairAheadBack ∀ (before: List Nat) (x: Nat) (rest: List Nat) (a b: Nat
 --| What `findPairAfter` finds is a pair ahead summing to the target, when
 --| everything in `seen` was passed.
 theorem findPairAfterSound ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
-    (passed: ∀ (y: Nat) => seen.contains y = True → y ∈ before)
+    (passed: ∀ (y: Nat) => y ∈ seen → y ∈ before)
     (rest: List Nat) (a b: Nat)
     (found: findPairAfter target seen rest = Some (a, b)):
     (PairAhead before rest a b) ∧ (a + b = target) :=
@@ -62,7 +62,7 @@ theorem findPairAfterSound ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
 --| And it finds one if there is a pair ahead summing to the target, when
 --| everything passed is in `seen`.
 theorem findPairAfterComplete ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
-    (remembered: ∀ (y: Nat) => y ∈ before → seen.contains y = True)
+    (remembered: ∀ (y: Nat) => y ∈ before → y ∈ seen)
     (rest: List Nat) (a b: Nat)
     (ahead: PairAhead before rest a b)
     (sum: a + b = target):

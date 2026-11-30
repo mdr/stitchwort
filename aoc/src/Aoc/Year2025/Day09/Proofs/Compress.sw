@@ -31,22 +31,22 @@ def rowsOf (tiles: List Point): List Nat := tiles.map .y
 -- 1. Only comparisons with the red tiles matter ------------------------------
 
 theorem lessSame ∀ (values: List Nat) (u v w: Nat)
-    (m: List.Mem u values)
+    (m: u ∈ values)
     (s: SameSide values v w):
     Nat.leq (Succ v) u = Nat.leq (Succ w) u :=
   rewrite Nat.lessNotLe v u, Nat.lessNotLe w u, (s u m).left
 
 theorem fromSame ∀ (values: List Nat) (one other v w: Nat)
-    (m1: List.Mem one values)
-    (m2: List.Mem other values)
+    (m1: one ∈ values)
+    (m2: other ∈ values)
     (s: SameSide values v w):
     from one other v = from one other w :=
   rewrite (s one m1).left, (s one m1).right, (s other m2).left, (s other m2).right
 
 --| The ends of a straight line of the loop are red tiles.
 theorem connectionEnds ∀ (tiles: List Point) (ends: Line)
-    (m: List.Mem ends (connections tiles)):
-    (List.Mem ends.from tiles) ∧ (List.Mem ends.to tiles) :=
+    (m: ends ∈ connections tiles):
+    (ends.from ∈ tiles) ∧ (ends.to ∈ tiles) :=
   Exists.elim
     (List.memMapElim
       (pair => { from = pair.fst, to = pair.snd })
@@ -62,16 +62,16 @@ theorem connectionEnds ∀ (tiles: List Point) (ends: Line)
                 | Inl d => List.memDrop tiles pair.snd 1 d
                 | Inr t => List.memTake tiles pair.snd 1 t))
 
-theorem columnIn ∀ (tiles: List Point) (tile: Point) (m: List.Mem tile tiles): List.Mem tile.x (columnsOf tiles) :=
+theorem columnIn ∀ (tiles: List Point) (tile: Point) (m: tile ∈ tiles): tile.x ∈ columnsOf tiles :=
   List.memMap tiles tile m .x
 
-theorem rowIn ∀ (tiles: List Point) (tile: Point) (m: List.Mem tile tiles): List.Mem tile.y (rowsOf tiles) :=
+theorem rowIn ∀ (tiles: List Point) (tile: Point) (m: tile ∈ tiles): tile.y ∈ rowsOf tiles :=
   List.memMap tiles tile m .y
 
 theorem onStraightLineSame ∀ (tiles: List Point) (x y x2 y2: Nat)
     (sx: SameSide (columnsOf tiles) x x2)
     (sy: SameSide (rowsOf tiles) y y2) (ends: Line)
-    (m: List.Mem ends (connections tiles)):
+    (m: ends ∈ connections tiles):
     onStraightLine { x, y } ends = onStraightLine { x = x2, y = y2 } ends :=
   match connectionEnds tiles ends m with
     | Both first second =>
@@ -97,7 +97,7 @@ theorem onStraightLineSame ∀ (tiles: List Point) (x y x2 y2: Nat)
 theorem crossesRaySame ∀ (tiles: List Point) (x y x2 y2: Nat)
     (sx: SameSide (columnsOf tiles) x x2)
     (sy: SameSide (rowsOf tiles) y y2) (ends: Line)
-    (m: List.Mem ends (connections tiles)):
+    (m: ends ∈ connections tiles):
     crossesRay { x, y } ends = crossesRay { x = x2, y = y2 } ends :=
   match connectionEnds tiles ends m with
     | Both first second =>
@@ -121,14 +121,10 @@ theorem redOrGreenSame ∀ (tiles: List Point) (x y x2 y2: Nat)
 --| A value at or after the smallest of `values` compares with them as some
 --| key value does: a value or one just after one, from `low` up to it.
 theorem representative ∀ (values: List Nat) (v low: Nat)
-    (lowIn: List.Mem low values)
+    (lowIn: low ∈ values)
     (lowLe: low ≤ v)
     (goal: Prop)
-    (use: ∀ (w: Nat) => (List.Mem w values) ∨ (List.Mem w (values.map Succ))
-      → low ≤ w
-      → w ≤ v
-      → SameSide values v w
-      → goal):
+    (use: ∀ (w: Nat) => (w ∈ values) ∨ (w ∈ values.map Succ) → low ≤ w → w ≤ v → SameSide values v w → goal):
     goal :=
   let atMost := List.filter values (c => c ≤ v)
   let nearest := largest atMost
@@ -165,9 +161,7 @@ theorem keyLinesSorted ∀ (values: List Nat): List.Sorted Nat.leq (keyLines val
     (List.sortSortedNat (List.append values (List.map values Succ)))
 
 --| Each value, and each one just after a value, is a key value.
-theorem keyLinesHas ∀ (values: List Nat) (v: Nat)
-    (m: (List.Mem v values) ∨ (List.Mem v (values.map Succ))):
-    List.Mem v (keyLines values) :=
+theorem keyLinesHas ∀ (values: List Nat) (v: Nat) (m: (v ∈ values) ∨ (v ∈ values.map Succ)): v ∈ keyLines values :=
   let all := List.append values (List.map values Succ)
   let inAll: v ∈ all := match m with
     | Inl l => List.anyAppendLeft (w => w = v) values (List.map values Succ) l
@@ -180,8 +174,8 @@ theorem keyLinesHas ∀ (values: List Nat) (v: Nat)
 --| lower position first, are the smaller and the larger of them.
 theorem axisEnds ∀ (xs: List Nat)
     (s: List.Sorted Nat.leq xs) (u v: Nat)
-    (mu: List.Mem u xs)
-    (mv: List.Mem v xs):
+    (mu: u ∈ xs)
+    (mv: v ∈ xs):
     ((xs.getOr (Nat.min (xs.indexOf u) (xs.indexOf v)) 0 = Nat.min u v)
       ∧ (xs.getOr (Nat.max (xs.indexOf u) (xs.indexOf v)) 0 = Nat.max u v))
       ∧ (Nat.max (xs.indexOf u) (xs.indexOf v) < xs.length) :=
@@ -202,8 +196,8 @@ theorem axisEnds ∀ (xs: List Nat)
 --| The elements from one position to the other lie from the smaller value to the larger.
 theorem axisInside ∀ (xs: List Nat)
     (s: List.Sorted Nat.leq xs) (u v: Nat)
-    (mu: List.Mem u xs)
-    (mv: List.Mem v xs) (k: Nat)
+    (mu: u ∈ xs)
+    (mv: v ∈ xs) (k: Nat)
     (lo: Nat.min (xs.indexOf u) (xs.indexOf v) ≤ k)
     (hi: k ≤ Nat.max (xs.indexOf u) (xs.indexOf v)):
     Nat.min u v ≤ xs.getOr k 0 ≤ Nat.max u v :=
@@ -217,13 +211,13 @@ theorem axisInside ∀ (xs: List Nat)
 --| such a position: what holds at each holds for it.
 theorem axisCovers ∀ (xs: List Nat)
     (s: List.Sorted Nat.leq xs) (u v: Nat)
-    (mu: List.Mem u xs)
-    (mv: List.Mem v xs)
+    (mu: u ∈ xs)
+    (mv: v ∈ xs)
     (p: Nat → Prop)
     (each: ∀ (k: Nat) => Nat.min (xs.indexOf u) (xs.indexOf v) ≤ k
       → k ≤ Nat.max (xs.indexOf u) (xs.indexOf v)
       → p (xs.getOr k 0)) (w: Nat)
-    (mw: List.Mem w xs)
+    (mw: w ∈ xs)
     (lo: Nat.min u v ≤ w)
     (hi: w ≤ Nat.max u v):
     p w :=
@@ -241,10 +235,7 @@ theorem axisCovers ∀ (xs: List Nat)
         (arithmetic)
 
 --| The smaller of two values is one of them.
-theorem minIn ∀ (values: List Nat) (u v: Nat)
-    (mu: List.Mem u values)
-    (mv: List.Mem v values):
-    List.Mem (Nat.min u v) values :=
+theorem minIn ∀ (values: List Nat) (u v: Nat) (mu: u ∈ values) (mv: v ∈ values): Nat.min u v ∈ values :=
   match e: Nat.leq u v with
     | True => mu
     | False => mv
@@ -252,8 +243,8 @@ theorem minIn ∀ (values: List Nat) (u v: Nat)
 --| The rectangle between two red tiles is all red and green exactly when its
 --| key tiles are.
 theorem allKeysIsSpec ∀ (tiles: List Point) (a b: Point)
-    (ma: List.Mem a tiles)
-    (mb: List.Mem b tiles):
+    (ma: a ∈ tiles)
+    (mb: b ∈ tiles):
     allKeys tiles ((Floor.of tiles).corner a) ((Floor.of tiles).corner b)
       = allRedOrGreen tiles { corner = a, opposite = b } :=
   let floor := Floor.of tiles

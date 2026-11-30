@@ -22,7 +22,7 @@ def Represents (sightlines: Sightlines) (has: Position → Bool): Prop :=
 
 theorem lineAfterAdd ∀ (lines: Map Nat (Set Nat)) (line item key other: Nat):
     ((lines.insert line (lines.getOr line Set.empty |> .insert item)).getOr key Set.empty).contains other
-      = ((key == line && other == item) || (lines.getOr key Set.empty).contains other) :=
+      = ((key == line && other == item) || other ∈ lines.getOr key Set.empty) :=
   match onLine: key == line with
     | True =>
       rewrite onLine.read, Map.getInsert line (lines.getOr line Set.empty |> .insert item) lines then
@@ -80,7 +80,7 @@ theorem isAtSound ∀ (key position: Position) (here: isAt key.row key.column po
 --| A set has a position when one of its entries is at it.
 theorem containsEntries ∀ (obstructions: Set Position) (position: Position):
     (False || obstructions.items.toList.any (entry => isAt entry.fst.row entry.fst.column position))
-      = obstructions.contains position :=
+      = (position ∈ obstructions) :=
   match has: obstructions.contains position with
     | True => Witness (position, ()) (Both ((Set.containsToList obstructions position).forward has) (isAtSelf position))
     | False =>
@@ -100,7 +100,7 @@ theorem emptyRepresents: Represents ({ byRow = Map.empty, byColumn = Map.empty }
 
 --| The program's sightlines represent its obstructions.
 theorem ofRepresents ∀ (obstructions: Set Position):
-    Represents (Sightlines.of obstructions) (position => obstructions.contains position) :=
+    Represents (Sightlines.of obstructions) (position => position ∈ obstructions) :=
   let folded: Sightlines.of obstructions
     = Map.Spec.foldLeft
       (acc key unit => Sightlines.add acc key)
@@ -122,7 +122,7 @@ theorem ofRepresents ∀ (obstructions: Set Position):
 --| One step: turning at an obstruction ahead, and leaving past the edge.
 theorem stepTurns ∀ (lab: Lab) (guard: Guard) (ahead: Position)
     (inFront: lab.ahead guard = Some ahead)
-    (blocked: lab.obstructions.contains ahead = True):
+    (blocked: ahead ∈ lab.obstructions):
     lab.step guard = Some { guard | facing = guard.facing.turnRight } :=
   rewrite inFront, blocked
 
@@ -168,7 +168,7 @@ theorem walkFirst ∀ (lab: Lab) (guard next: Guard)
 --| Facing up, with an obstruction above in the column and none between: she
 --| walks to just below it and turns right.
 theorem walkUpTurn ∀ (lab: Lab) (column obstruction: Nat)
-    (blocked: lab.obstructions.contains { row = obstruction, column } = True) (moves row: Nat)
+    (blocked: { row = obstruction, column } ∈ lab.obstructions) (moves row: Nat)
     (distance: obstruction + Succ moves = row)
     (free: ∀ (other: Nat) => obstruction < other
       → other < row
@@ -220,7 +220,7 @@ theorem walkUpLeave ∀ (lab: Lab) (column row: Nat)
 --| she walks to just above it and turns right.
 theorem walkDownTurn ∀ (lab: Lab) (column obstruction: Nat)
     (fits: obstruction < lab.height)
-    (blocked: lab.obstructions.contains { row = obstruction, column } = True) (moves row: Nat)
+    (blocked: { row = obstruction, column } ∈ lab.obstructions) (moves row: Nat)
     (distance: row + Succ moves = obstruction)
     (free: ∀ (other: Nat) => row < other
       → other < obstruction
@@ -279,7 +279,7 @@ theorem walkDownLeave ∀ (lab: Lab) (column moves row: Nat)
 --| between: she walks to just before it and turns right.
 theorem walkRightTurn ∀ (lab: Lab) (row obstruction: Nat)
     (fits: obstruction < lab.width)
-    (blocked: lab.obstructions.contains { row, column = obstruction } = True) (moves column: Nat)
+    (blocked: { row, column = obstruction } ∈ lab.obstructions) (moves column: Nat)
     (distance: column + Succ moves = obstruction)
     (free: ∀ (other: Nat) => column < other
       → other < obstruction
@@ -340,7 +340,7 @@ theorem walkRightLeave ∀ (lab: Lab) (row moves column: Nat)
 --| Facing left, with an obstruction to the left in the row and none between:
 --| she walks to just after it and turns right.
 theorem walkLeftTurn ∀ (lab: Lab) (row obstruction: Nat)
-    (blocked: lab.obstructions.contains { row, column = obstruction } = True) (moves column: Nat)
+    (blocked: { row, column = obstruction } ∈ lab.obstructions) (moves column: Nat)
     (distance: obstruction + Succ moves = column)
     (free: ∀ (other: Nat) => obstruction < other
       → other < column
@@ -392,9 +392,8 @@ theorem walkLeftLeave ∀ (lab: Lab) (row column: Nat)
 --| From a guard on the map, `nextTurn` jumps to where the walk turns, and
 --| finds nothing exactly when she walks off: the four directions in turn.
 theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
-    (represents: Represents sightlines (position => lab.obstructions.contains position))
-    (mapped: ∀ (position: Position) => lab.obstructions.contains position = True → onMap lab position = True)
-    (guard: Guard)
+    (represents: Represents sightlines (position => position ∈ lab.obstructions))
+    (mapped: ∀ (position: Position) => position ∈ lab.obstructions → onMap lab position = True) (guard: Guard)
     (inside: onMap lab guard.position = True):
     (∀ (next: Guard) => sightlines.nextTurn guard = Some next
       → Exists Nat (steps => (0 < steps) ∧ (walk lab (Some guard) steps = Some next)))
@@ -502,15 +501,14 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
 --| Sightlines that represent a lab's obstructions, all on the map, simulate
 --| its walk.
 theorem sightlinesSimulate ∀ (lab: Lab) (sightlines: Sightlines)
-    (represents: Represents sightlines (position => lab.obstructions.contains position))
-    (mapped: ∀ (position: Position) => lab.obstructions.contains position = True → onMap lab position = True):
+    (represents: Represents sightlines (position => position ∈ lab.obstructions))
+    (mapped: ∀ (position: Position) => position ∈ lab.obstructions → onMap lab position = True):
     Simulates sightlines lab :=
   guard inside => simulateAt lab sightlines represents mapped guard inside
 
 --| What a set has after an insert, as `addRepresents` says it.
 theorem insertContains ∀ (obstructions: Set Position) (added position: Position):
-    (isAt added.row added.column position || obstructions.contains position)
-      = (obstructions.insert added).contains position :=
+    (isAt added.row added.column position || position ∈ obstructions) = (position ∈ obstructions.insert added) :=
   match here: isAt added.row added.column position with
     | True => rewrite isAtSound added position here then Eq.flipped (Set.containsInsert added obstructions)
     | False =>
@@ -521,8 +519,7 @@ theorem insertContains ∀ (obstructions: Set Position) (added position: Positio
 --| The program's sightlines with each new obstruction on the map simulate
 --| the walk in the lab with it, when the lab's obstructions are on the map.
 theorem programSimulates ∀ (lab: Lab)
-    (mapped: ∀ (position: Position) => lab.obstructions.contains position = True → onMap lab position = True)
-    (blocker: Position)
+    (mapped: ∀ (position: Position) => position ∈ lab.obstructions → onMap lab position = True) (blocker: Position)
     (blockerInside: onMap lab blocker = True):
     Simulates ((Sightlines.of lab.obstructions).add blocker) (lab.withObstruction blocker) :=
   sightlinesSimulate

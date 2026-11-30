@@ -21,10 +21,7 @@ import Std (And, Bool, Eq, Exists, Iff, List, Nat, Not, Option, Or, Set, Void)
 --| different members are neighbours.
 def Clique (network: Network) (set: Set Computer): Prop :=
   (∀ (member: Computer) => member ∈ set → member ∈ network.links.keySet)
-    ∧ (∀ (one other: Computer) => one ∈ set
-      → other ∈ set
-      → one ≠ other
-      → (network.links.neighbours one).contains other = True)
+    ∧ (∀ (one other: Computer) => one ∈ set → other ∈ set → one ≠ other → other ∈ network.links.neighbours one)
 
 --| Each candidate has links, isn't in the clique yet, and is a neighbour of
 --| all of it.
@@ -32,7 +29,7 @@ def Candidates (network: Network) (clique candidates: Set Computer): Prop :=
   ∀ (candidate: Computer) => candidate ∈ candidates
     → candidate ∈ network.links.keySet
       ∧ clique.contains candidate = False
-      ∧ (∀ (member: Computer) => member ∈ clique → (network.links.neighbours candidate).contains member = True)
+      ∧ (∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate)
 
 --| Every computer in `small` is in `big`.
 def Within (small big: Set Computer): Prop := ∀ (key: Computer) => key ∈ small → key ∈ big
@@ -60,8 +57,8 @@ theorem sizeCliqueAndCandidates ∀ (network: Network) (clique candidates: Set C
 
 --| In a union, a key is in one side or the other.
 theorem unionElim ∀ (one other: Set Computer) (key: Computer) (goal: Prop)
-    (held: (one.union other).contains key = True)
-    (left: one.contains key = True → goal) (right: other.contains key = True → goal):
+    (held: key ∈ one.union other)
+    (left: key ∈ one → goal) (right: key ∈ other → goal):
     goal :=
   match Eq.trans (Set.containsUnion one key other).flipped held with
     | Inl inOne => left inOne
@@ -69,24 +66,21 @@ theorem unionElim ∀ (one other: Set Computer) (key: Computer) (goal: Prop)
 
 --| After an insert, a set holds the key inserted or what it held before.
 theorem insertElim ∀ (set: Set Computer) (inserted key: Computer) (goal: Prop)
-    (held: (set.insert inserted).contains key = True)
-    (same: key = inserted → goal) (before: set.contains key = True → goal):
+    (held: key ∈ set.insert inserted)
+    (same: key = inserted → goal) (before: key ∈ set → goal):
     goal :=
   match Set.containsInsertElim set inserted key held with
     | Inl isInserted => same isInserted
     | Inr wasThere => before wasThere
 
 theorem intersectElim ∀ (one other: Set Computer) (key: Computer)
-    (held: (one.intersect other).contains key = True):
-    one.contains key = True ∧ other.contains key = True :=
+    (held: key ∈ one.intersect other):
+    key ∈ one ∧ key ∈ other :=
   let (Both inOne inOther) := Eq.trans (Eq.flipped (Set.containsIntersect one key other)) held
   Both inOne inOther
 
 --| With nothing to pop, a set holds nothing.
-theorem noneHeld ∀ (set: Set Computer)
-    (found: set.popMin = None) (key: Computer)
-    (held: set.contains key = True):
-    Void :=
+theorem noneHeld ∀ (set: Set Computer) (found: set.popMin = None) (key: Computer) (held: key ∈ set): Void :=
   let least := Set.popMinNone set found
   let listed: key ∈ set.toList := held.read
   match keys: set.toList with
@@ -103,8 +97,8 @@ theorem sizeNone ∀ (set: Set Computer) (found: set.popMin = None): set.size = 
 --| The other candidates are the candidates other than the smallest.
 theorem othersElim ∀ (candidates: Set Computer) (candidate: Computer) (others: Set Computer)
     (othersAre: others = candidates.remove candidate) (key: Computer)
-    (held: others.contains key = True):
-    candidates.contains key = True ∧ key ≠ candidate :=
+    (held: key ∈ others):
+    key ∈ candidates ∧ key ≠ candidate :=
   if same: key = candidate then
     Void.impossible
       (Bool.falseNotTrue
@@ -113,17 +107,16 @@ theorem othersElim ∀ (candidates: Set Computer) (candidate: Computer) (others:
 
 theorem othersIntro ∀ (candidates: Set Computer) (candidate: Computer) (others: Set Computer)
     (othersAre: others = candidates.remove candidate) (key: Computer)
-    (held: candidates.contains key = True)
+    (held: key ∈ candidates)
     (different: key ≠ candidate):
-    others.contains key = True :=
+    key ∈ others :=
   rewrite othersAre, Set.containsRemoveOther candidates candidate key different then held
 
 --| A candidate added to the clique keeps it a clique.
 theorem cliqueInsert ∀ (network: Network) (clique: Set Computer) (candidate: Computer)
     (cliqueOk: Clique network clique)
-    (candidateLinked: network.links.keySet.contains candidate = True)
-    (candidateNeighbours: ∀ (member: Computer) => clique.contains member = True
-      → (network.links.neighbours candidate).contains member = True):
+    (candidateLinked: candidate ∈ network.links.keySet)
+    (candidateNeighbours: ∀ (member: Computer) => member ∈ clique → member ∈ network.links.neighbours candidate):
     Clique network (clique.insert candidate) :=
   Both
     (member held =>
@@ -134,17 +127,17 @@ theorem cliqueInsert ∀ (network: Network) (clique: Set Computer) (candidate: C
         (inClique => cliqueOk.left member inClique))
     (one other heldOne heldOther different =>
       insertElim clique candidate one
-        ((network.links.neighbours one).contains other = True)
+        (other ∈ network.links.neighbours one)
         heldOne
         (oneIs =>
           insertElim clique candidate other
-            ((network.links.neighbours one).contains other = True)
+            (other ∈ network.links.neighbours one)
             heldOther
             (otherIs => Void.impossible (different (Eq.trans oneIs otherIs.flipped)))
             (otherInClique => rewrite oneIs then candidateNeighbours other otherInClique))
         (oneInClique =>
           insertElim clique candidate other
-            ((network.links.neighbours one).contains other = True)
+            (other ∈ network.links.neighbours one)
             heldOther
             (otherIs =>
               rewrite otherIs then linkedSymmetric network candidate one (candidateNeighbours one oneInClique))
@@ -164,7 +157,7 @@ theorem candidatesNarrowed ∀ (network: Network) (clique candidates: Set Comput
     Both keyLinked
       (Both (rewrite Set.containsInsertOther clique candidate key notCandidate then keyOutside) (member inserted =>
         insertElim clique candidate member
-          ((network.links.neighbours key).contains member = True)
+          (member ∈ network.links.neighbours key)
           inserted
           (memberIs => rewrite memberIs then linkedSymmetric network candidate key neighbour)
           (inClique => keyNeighbours member inClique)))
@@ -175,13 +168,13 @@ theorem withinWithCandidate ∀ (network: Network) (clique candidates: Set Compu
     (candidate: Computer) (others: Set Computer)
     (othersAre: others = candidates.remove candidate) (other: Set Computer)
     (otherOk: Clique network other)
-    (has: other.contains candidate = True)
+    (has: candidate ∈ other)
     (within: Within other (clique.union candidates)):
     Within other ((clique.insert candidate).union (network.links.neighbours candidate |> .intersect others)) :=
   key held =>
     let narrowed := network.links.neighbours candidate |> .intersect others
     unionElim clique candidates key
-      (((clique.insert candidate).union narrowed).contains key = True)
+      (key ∈ (clique.insert candidate).union narrowed)
       (within key held)
       (inClique =>
         Set.containsUnionLeft
@@ -214,7 +207,7 @@ theorem withinWithoutCandidate ∀ (clique candidates: Set Computer) (candidate:
     Within other (clique.union others) :=
   key held =>
     unionElim clique candidates key
-      ((clique.union others).contains key = True)
+      (key ∈ clique.union others)
       (within key held)
       (inClique => Set.containsUnionLeft clique others key inClique)
       (wasCandidate =>

@@ -20,12 +20,12 @@ def madeSets (links: Links): List Party := links.keySet.toList.flatMap links.set
 
 --| A set the program makes is three computers, each pair neighbours.
 theorem madeElim ∀ (network: Network) (party: Party)
-    (made: List.Mem party (madeSets network.links))
+    (made: party ∈ madeSets network.links)
     (goal: Prop)
     (found: ∀ (first second third: Computer) => party.members = Set.fromList [first, second, third]
-      → (network.links.neighbours first).contains second = True
-      → (network.links.neighbours first).contains third = True
-      → (network.links.neighbours second).contains third = True
+      → second ∈ network.links.neighbours first
+      → third ∈ network.links.neighbours first
+      → third ∈ network.links.neighbours second
       → goal):
     goal :=
   List.anyElim
@@ -79,16 +79,14 @@ theorem madeElim ∀ (network: Network) (party: Party)
 
 --| The sets the program makes are all connected.
 theorem madeConnected ∀ (network: Network) (party: Party)
-    (made: List.Mem party (madeSets network.links)):
+    (made: party ∈ madeSets network.links):
     AllConnected network party :=
   madeElim network party made
     (AllConnected network party)
     (first second third isSet firstSecond firstThird secondThird one other heldOne heldOther different =>
-      let pair: ∀ (one other: Computer) => (network.links.neighbours one).contains other = True
-        → connected network one other = True :=
+      let pair: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network one other = True :=
         one other held => (linkedIff network one other).forward held
-      let back: ∀ (one other: Computer) => (network.links.neighbours one).contains other = True
-        → connected network other one = True :=
+      let back: ∀ (one other: Computer) => other ∈ network.links.neighbours one → connected network other one = True :=
         one other held => (linkedIff network other one).forward (linkedSymmetric network one other held)
       let same: ∀ (member: Computer) => one = member → other = member → connected network one other = True :=
         member isOne isOther => Void.impossible (different (Eq.trans isOne isOther.flipped))
@@ -148,7 +146,7 @@ theorem threeListed ∀ (set: Set Computer)
 
 --| The program's sets of three are the puzzle's.
 theorem setsOfThreeIff ∀ (network: Network) (party: Party):
-    (network.links.setsOfThree.contains party = True) ↔ (InterConnectedThree network party) :=
+    (party ∈ network.links.setsOfThree) ↔ (InterConnectedThree network party) :=
   {
     forward = held =>
       let kept := Eq.trans (Eq.flipped (Set.containsFilter ((madeSets network.links).toSet) party (.size == 3))) held
@@ -165,7 +163,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
           let linked: ∀ (one other: Computer) => one ∈ [first, second, third]
             → other ∈ [first, second, third]
             → one ≠ other
-            → (network.links.neighbours one).contains other = True :=
+            → other ∈ network.links.neighbours one :=
             one other oneListed otherListed different =>
               (linkedIff network one other).backward
                 (connected one other (inSet one oneListed) (inSet other otherListed) different)

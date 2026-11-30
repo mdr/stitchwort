@@ -49,7 +49,7 @@ theorem sixFit ∀ [room0 room1 room2 room3 room4 room5: Area]
 
 theorem roomsFitMem ∀ (rooms: List Area)
     (fit: RoomsFit rooms) (area: Area)
-    (listed: List.Mem area rooms):
+    (listed: area ∈ rooms):
     OnMap area
     unfolding RoomsFit :=
   List.allMem (area => OnMap area) area rooms fit listed

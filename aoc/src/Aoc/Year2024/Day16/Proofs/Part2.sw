@@ -164,7 +164,7 @@ theorem joinedPath ∀ (maze: Maze) (reindeer: Reindeer) (fromStart toEnd: Nat)
 --| A tile counted for `best` is where the reindeer stands some way whose
 --| scores from the start and to the end add up to `best`...
 theorem tileScoring ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (tile: Position)
-    (there: (tilesScoring fromStart toEnd best).contains tile = True):
+    (there: tile ∈ tilesScoring fromStart toEnd best):
     Exists Reindeer (reindeer =>
       Exists Nat (first =>
         Exists Nat (second =>
@@ -187,7 +187,7 @@ theorem scoringTile ∀ (fromStart toEnd: Map Reindeer Nat) (best: Nat) (reindee
     (gotFirst: fromStart.get reindeer = Some first)
     (gotSecond: toEnd.get reindeer = Some second)
     (sum: first + second = best):
-    (tilesScoring fromStart toEnd best).contains reindeer.position = True :=
+    reindeer.position ∈ tilesScoring fromStart toEnd best :=
   let passes := (entry: (Reindeer, Nat)) =>
     toEnd.get entry.fst |> .map (rest => entry.snd + rest == best) |> .getOrElse False
   let passed: passes (reindeer, first) = True := rewrite gotSecond, <- sum then DecEq.refl (first + second)
@@ -201,7 +201,7 @@ theorem bestTilesCorrect ∀ (maze: Maze)
     (startOpen: maze.isOpen maze.start = True)
     (endOpen: maze.isOpen maze.end = True) (best: Nat)
     (lowest: IsLowestScore maze best) (tile: Position):
-    (maze.bestTiles.contains tile = True) ↔ (OnBestPath maze best tile) :=
+    (tile ∈ maze.bestTiles) ↔ (OnBestPath maze best tile) :=
   let reachable: Exists (List Move) (moves => Exists (List Reindeer) (standings => IsPath maze moves standings)) :=
     Exists.elim lowest.left (moves rest =>
       Exists.elim rest (standings both => Witness moves (Witness standings both.left)))

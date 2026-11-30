@@ -104,7 +104,7 @@ theorem renderMonster ∀ (state: State) (position: Position) (found: Monster)
 --| shares it (`Apart`), and the player is never on it (`Clear`).
 theorem renderEveryMonster ∀ (state: State)
     (valid: Valid state) (monster: Monster)
-    (listed: List.Mem monster state.monsters)
+    (listed: monster ∈ state.monsters)
     (tall: monster.position.row < state.level.terrain.length)
     (wide: monster.position.column < (state.level.terrain.getOr monster.position.row []).length):
     render state |> .getOr monster.position.row "" |> .toList |> .getOr monster.position.column ' '

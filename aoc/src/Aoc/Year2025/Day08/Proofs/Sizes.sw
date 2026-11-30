@@ -41,7 +41,7 @@ theorem getOrLabelCounts ∀ (c: Circuits) (n label: Nat): Map.getOr (labelCount
 
 --| Each entry of the histogram is a label and its count.
 theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat))
-    (m: List.Mem e (Map.toList (labelCounts c n))):
+    (m: e ∈ Map.toList (labelCounts c n)):
     e.snd = labelCount c n e.fst :=
   match e with
     | (label, v) =>
@@ -52,7 +52,7 @@ theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat))
 --| A label is counted once at least exactly when some box has it.
 theorem memOfCount ∀ (c: Circuits) (n label: Nat)
     (h: 0 < labelCount c n label):
-    List.Mem label (List.map (List.range 0 n) c.labelOf) :=
+    label ∈ List.map (List.range 0 n) c.labelOf :=
   let found: (List.map (0 ..< n) c.labelOf).any (x => x == label) = True :=
     rewrite List.anyOccurrences (List.map (0 ..< n) c.labelOf) (x => x == label),
         <- List.countOccurrences _ (x => x == label) then
@@ -61,15 +61,15 @@ theorem memOfCount ∀ (c: Circuits) (n label: Nat)
   rewrite <- e.read then m
 
 theorem countOfMem ∀ (c: Circuits) (n label: Nat)
-    (m: List.Mem label (List.map (List.range 0 n) c.labelOf)):
+    (m: label ∈ List.map (List.range 0 n) c.labelOf):
     0 < labelCount c n label :=
   rewrite List.countOccurrences _ (x => x == label), <- List.anyOccurrences _ (x => x == label) then
     Witness label (Both m (DecEq.refl label))
 
 --| The histogram's keys are the labels.
 theorem keyOfLabel ∀ (c: Circuits) (n label: Nat)
-    (m: List.Mem label (List.map (List.range 0 n) c.labelOf)):
-    List.Mem label (Map.keys (labelCounts c n)) :=
+    (m: label ∈ List.map (List.range 0 n) c.labelOf):
+    label ∈ Map.keys (labelCounts c n) :=
   let positive: 0 < Map.getOr (labelCounts c n) label 0 :=
     rewrite getOrLabelCounts c n label then countOfMem c n label m
   match g: Map.get (labelCounts c n) label with
@@ -81,8 +81,8 @@ theorem keyOfLabel ∀ (c: Circuits) (n label: Nat)
         Pair.fst
 
 theorem labelOfKey ∀ (c: Circuits) (n label: Nat)
-    (m: List.Mem label (Map.keys (labelCounts c n))):
-    List.Mem label (List.map (List.range 0 n) c.labelOf) :=
+    (m: label ∈ Map.keys (labelCounts c n)):
+    label ∈ List.map (List.range 0 n) c.labelOf :=
   List.anyElim
     ((e: (Nat, Nat)) => e.fst = label)
     (label ∈ List.map (0 ..< n) c.labelOf)
@@ -139,7 +139,7 @@ theorem firstsDistinct ∀ (c: Circuits) (k s: Nat):
 theorem firstOf ∀ (c: Circuits) (n fuel b: Nat)
     (h: b < fuel)
     (hb: b < n):
-    List.Mem (c.labelOf b) (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf) :=
+    c.labelOf b ∈ List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf :=
   match fuel with
     | Succ fuel =>
       match g: List.any (0 ..< b) (other => c.labelOf other == c.labelOf b) with
@@ -153,8 +153,8 @@ theorem firstOf ∀ (c: Circuits) (n fuel b: Nat)
           rewrite <- same.read then firstOf c n fuel other arithmetic arithmetic
 
 theorem labelOfFirst ∀ (c: Circuits) (n label: Nat)
-    (m: List.Mem label (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf)):
-    List.Mem label (List.map (List.range 0 n) c.labelOf) :=
+    (m: label ∈ List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf):
+    label ∈ List.map (List.range 0 n) c.labelOf :=
   List.anyElim
     (b => c.labelOf b = label)
     (label ∈ List.map (0 ..< n) c.labelOf)
@@ -164,8 +164,8 @@ theorem labelOfFirst ∀ (c: Circuits) (n label: Nat)
       rewrite <- e then List.memMap (0 ..< n) b (And.left (List.memFilter (0 ..< n) (firstBox c) mb)) c.labelOf)
 
 theorem firstOfLabel ∀ (c: Circuits) (n label: Nat)
-    (m: List.Mem label (List.map (List.range 0 n) c.labelOf)):
-    List.Mem label (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf) :=
+    (m: label ∈ List.map (List.range 0 n) c.labelOf):
+    label ∈ List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf :=
   List.anyElim
     (b => c.labelOf b = label)
     (label ∈ List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf)

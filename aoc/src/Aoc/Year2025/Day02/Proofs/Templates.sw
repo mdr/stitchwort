@@ -55,7 +55,7 @@ theorem templateEta ∀ (template: RepetitionTemplate):
 
 --| Membership: a template is listed exactly when it fits.
 theorem listedIffFits ∀ (range: Range) (template: RepetitionTemplate):
-    List.Mem template (allTemplatesForRange range) ↔ Fits range template :=
+    template ∈ allTemplatesForRange range ↔ Fits range template :=
   let size := range.to.digitCount
   let listing :=
     List.memFlatMapFilterMapIf
@@ -92,14 +92,14 @@ theorem listedIffFits ∀ (range: Range) (template: RepetitionTemplate):
 
 --| Membership (1): a listed template fits.
 theorem templateFits ∀ (range: Range) (template: RepetitionTemplate)
-    (listed: List.Mem template (allTemplatesForRange range)):
+    (listed: template ∈ allTemplatesForRange range):
     Fits range template :=
   (listedIffFits range template).forward listed
 
 --| Membership (2): a template that fits is listed.
 theorem fittingTemplateListed ∀ (range: Range) (template: RepetitionTemplate)
     (fits: Fits range template):
-    List.Mem template (allTemplatesForRange range) :=
+    template ∈ allTemplatesForRange range :=
   (listedIffFits range template).backward fits
 
 --| Coverage: every invalid id in the range has its template listed. If `x` is
@@ -107,10 +107,10 @@ theorem fittingTemplateListed ∀ (range: Range) (template: RepetitionTemplate)
 --| `copies` (two or more) times, the template of that block length and that
 --| many copies is in `allTemplatesForRange`.
 theorem writtenIdTemplateListed ∀ (range: Range) (x: Nat)
-    (inRange: List.Mem x range.ids) (blockLength copies: Nat)
+    (inRange: x ∈ range.ids) (blockLength copies: Nat)
     (written: writtenAs x.digits.toList blockLength copies = True)
     (atLeastTwo: 2 ≤ copies):
-    List.Mem ({ blockLength, copies }: RepetitionTemplate) (allTemplatesForRange range) :=
+    (({ blockLength, copies }: RepetitionTemplate)) ∈ allTemplatesForRange range :=
   -- An x in the range is at most the range's end,
   let notAfterEnd: x ≤ range.to := match List.memRangeFrom x range.size range.from inRange with
     | Both afterStart beforeEnd => arithmetic

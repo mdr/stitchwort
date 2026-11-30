@@ -8,7 +8,7 @@ import Std (Bool, Char, Eq, List, NonEmptyList, Set, Void)
 
 --| The people's answer sets, asked about a question, say what their lines say.
 theorem anyAnswers: ∀ (lines: List (List Char)) (people: List Person) => List.All2 PersonWritten lines people
-      → ∀ (question: Char) => (people.map .answers).any (answers => answers.contains question)
+      → ∀ (question: Char) => (people.map .answers).any (answers => question ∈ answers)
         = lines.any (line => line.contains question)
   | [], [], all, question => byComputing
   | [line, ..lines], [person, ..people], Both (Both nonEmpty (Both questions same)) rest, question =>
@@ -17,7 +17,7 @@ theorem anyAnswers: ∀ (lines: List (List Char)) (people: List Person) => List.
   | [_, .._], [], impossible, question => impossible.impossible
 
 theorem allAnswers: ∀ (lines: List (List Char)) (people: List Person) => List.All2 PersonWritten lines people
-      → ∀ (question: Char) => (people.map .answers).all (answers => answers.contains question)
+      → ∀ (question: Char) => (people.map .answers).all (answers => question ∈ answers)
         = lines.all (line => line.contains question)
   | [], [], all, question => byComputing
   | [line, ..lines], [person, ..people], Both (Both nonEmpty (Both questions same)) rest, question =>

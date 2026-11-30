@@ -132,7 +132,7 @@ theorem sourceDirectly ∀ (rules: Rules) (inner source: Colour)
 --| The colours the search finds are exactly those that can eventually
 --| contain `inner`.
 theorem outsideCanContain ∀ (rules: Rules) (inner colour: Colour):
-    ((rules.outside inner).contains colour = True) ↔ Spec.CanContain rules.all colour inner :=
+    (colour ∈ rules.outside inner) ↔ Spec.CanContain rules.all colour inner :=
   let graph := rules.graph
   let sources := (graph.edges inner).map Pair.fst
   {

@@ -12,8 +12,8 @@ import Std (Bool, Eq, Exists, List, Map, Nat, Option, Ord, Void)
 
 --| Firing gates keeps every wire that had a value.
 theorem fireOntoKeeps ∀ (values: Values) (wire: Wire) (ready: List Gate) (settled: Values)
-    (there: settled.contains wire = True):
-    (fireOnto values settled ready).contains wire = True :=
+    (there: wire ∈ settled):
+    wire ∈ fireOnto values settled ready :=
   match ready with
     | [] => there
     | [gate, ..rest] =>
@@ -23,7 +23,7 @@ theorem fireOntoKeeps ∀ (values: Values) (wire: Wire) (ready: List Gate) (sett
 --| Every gate fired puts a value on its output.
 theorem fireOntoAdds ∀ (values: Values) (gate: Gate) (ready: List Gate) (settled: Values)
     (member: gate ∈ ready):
-    (fireOnto values settled ready).contains gate.output = True :=
+    gate.output ∈ fireOnto values settled ready :=
   match ready, member with
     | [], member => member.impossible
     | [first, ..rest], Inl same =>
@@ -53,8 +53,8 @@ theorem filterFull ∀ (keep: a → Bool):
 
 --| Settling keeps every wire that had a value.
 theorem settleKeeps ∀ (wire: Wire) (values: Values) (waiting: List Gate)
-    (there: values.contains wire = True):
-    (settle values waiting).contains wire = True
+    (there: wire ∈ values):
+    wire ∈ settle values waiting
     decreasing waiting.length
 :=
   match fewer: (waiting.filter (gate => ¬(gate.ready values))).length < waiting.length with
@@ -70,9 +70,9 @@ theorem settleKeeps ∀ (wire: Wire) (values: Values) (waiting: List Gate)
 --| When the gates have settled, each gate either has put a value on its
 --| output or isn't ready: one of its inputs has no value.
 theorem settleCovers ∀ (device: Device) (values: Values) (waiting: List Gate)
-    (covered: ∀ (gate: Gate) => gate ∈ device.gates → gate ∈ waiting ∨ values.contains gate.output = True) (gate: Gate)
+    (covered: ∀ (gate: Gate) => gate ∈ device.gates → gate ∈ waiting ∨ gate.output ∈ values) (gate: Gate)
     (wired: gate ∈ device.gates):
-    (settle values waiting).contains gate.output = True ∨ gate.ready (settle values waiting) = False
+    gate.output ∈ settle values waiting ∨ gate.ready (settle values waiting) = False
     decreasing waiting.length
 :=
   match fewer: (waiting.filter (gate => ¬(gate.ready values))).length < waiting.length with
@@ -128,7 +128,7 @@ theorem lookupLastFound ∀ [auto ord: Ord k] (key: k) (value: v) (pairs: List (
 
 --| Every wire that carries a value has one once the gates settle.
 theorem containsComplete ∀ (device: Device) (wire: Wire) (value: Bool):
-    Carries device wire value → device.settled.contains wire = True
+    Carries device wire value → wire ∈ device.settled
   | Starts given =>
     match lookupLastFound wire value device.initial given with
       | Witness found isFound =>
