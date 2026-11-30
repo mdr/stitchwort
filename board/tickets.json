@@ -30446,9 +30446,9 @@
     {
       "id": 5213,
       "title": "A proof can't name a clause lambda from the program: `xs.find (match | (p, c) => …)` compiles to a hidden helper, and the same lambda written in a proof is a different function, so 2018 Day 3 had to extract a named def (isApart); works against the house style preferring clause lambdas",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5213",
       "labels": [
         "kind:design",
         "impact:medium"
