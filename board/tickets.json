@@ -1,5 +1,5 @@
 {
-  "next": 5349,
+  "next": 5350,
   "tickets": [
     {
       "id": 47,
@@ -32913,6 +32913,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5342 (30 Nov 2026). Blocks part of SW-5343 (e.g. match-some's whole-body fix for Parse.Tests.wordOf/numberOf).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5349,
+      "title": "Rename types, constructors, fields, abilities and namespaces (refactoring R7)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 30 Nov 2026: 'I was expecting that we could rename any name, whether it was a type or a definition that returns prop or whatever.' SW-5345 made defs/theorems/locals renamable to either case, but types, constructors, fields, abilities and namespaces still can't be renamed at all (docs/proposals/refactoring.md R7: 'Rename fields, constructors, types and namespaces, with file moves; data hashes through a name map'). Build R7: rename of types, constructors, fields, ability operations and namespaces (with file moves), CLI and editor, with --anyway as SW-5345. Read the R7 design first; check whether data hashes depend on names (the 'name map' note) and what that implies; stop and report if the design needs a decision.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
