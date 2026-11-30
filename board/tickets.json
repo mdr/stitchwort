@@ -1,5 +1,5 @@
 {
-  "next": 5235,
+  "next": 5238,
   "tickets": [
     {
       "id": 47,
@@ -30845,6 +30845,54 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5220 (Opus, 30 Nov 2026), seen on 2018 Day 3's columnCover. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5235,
+      "title": "Clause-lambda reuse: let the match c: search treat two identical helpers (same type and body) as the same, so a proof's copy finds either program's helper (SW-5213 review finding 3, lasting fix)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 3.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5236,
+      "title": "stitchwort uses: credit a reused clause-lambda helper's references to the declaration whose text wrote the lambda, not only the helper's owner (SW-5213 review finding 5)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 5: a theorem writing xs.find (match | p => isBig2 p) drops out of uses isBig2 once its lambda is firstBig's helper. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5237,
+      "title": "Clause-lambda reuse: also reuse the matches in another theorem's statement (public; only its proof is private, D3736) (SW-5213 review finding 8)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 8.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
