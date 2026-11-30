@@ -440,14 +440,14 @@ theorem Map.findValueSome ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Boo
 --| `findKey` finds nothing exactly when no entry passes the test.
 theorem Map.findKeyNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findKey p = None ↔ m.any p = False := {
   forward = none => (Map.findNone m p).forward (match c: m.find p with | None => byComputing),
-  backward = no => rewrite (Map.findNone m p).backward no then byComputing
+  backward = no => rewrite (Map.findNone m p).backward no
 }
 
 --| `findValue` finds nothing exactly when no entry passes the test.
 theorem Map.findValueNone ∀ [auto ord: Ord k] (m: Map k v) (p: k → v → Bool): m.findValue p = None ↔ m.any p = False :=
   {
     forward = none => (Map.findNone m p).forward (match c: m.find p with | None => byComputing),
-    backward = no => rewrite (Map.findNone m p).backward no then byComputing
+    backward = no => rewrite (Map.findNone m p).backward no
   }
 
 --| What `findMap` finds, `f` gives for some entry of the map.
