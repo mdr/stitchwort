@@ -78,11 +78,7 @@ type Nap = { guard: GuardId, asleep: Nat, awake: Nat }
 --| nap is a `FallsAsleep` record then a `WakesUp`.
 def reconstructNaps (records: List Record): {Fail} List Nap :=
   let sorted := records.sort
-  let log := () =>
-    let shifts := Parse.many shift
-    Parse.end()
-    shifts
-  match Parse.run sorted log with
+  match Parse.whole sorted (() => Parse.many shift) with
     | Ok shifts => shifts.flatMap (naps => naps)
     | Err failure =>
       let at := sorted.get failure.offset |> .map (record => "at ${record.time.text}") |> .getOrElse "at the end"
@@ -99,14 +95,23 @@ def shift(): {Parse Record} List Nap :=
 --| One nap of `guard`'s: falling asleep, then waking up, in the same
 --| midnight hour.
 def nap (guard: GuardId): {Parse Record} Nap :=
-  let asleep :=
-    Parse.one "a guard falling asleep" (record => if record.event == FallsAsleep then Some record.time else None)
-  let awake := Parse.one "a guard waking up" (record => if record.event == WakesUp then Some record.time else None)
+  let asleep := Parse.one "a guard falling asleep" .fellAsleep
+  let awake := Parse.one "a guard waking up" .wokeUp
   if asleep.hour != 0 || awake.hour != 0 then
     Parse.fail "guard #${guard} slept from ${asleep.text} to ${awake.text}, outside the midnight hour"
   else if !asleep.sameDay awake then
     Parse.fail "guard #${guard} fell asleep at ${asleep.text} and woke up on another day, at ${awake.text}"
   else { guard, asleep = asleep.minute, awake = awake.minute }
+
+--| When the record says the guard on duty fell asleep, if it says so.
+def Record.fellAsleep (record: Record): Option Timestamp := match record.event with
+  | FallsAsleep => Some record.time
+  | _ => None
+
+--| When the record says the guard on duty woke up, if it says so.
+def Record.wokeUp (record: Record): Option Timestamp := match record.event with
+  | WakesUp => Some record.time
+  | _ => None
 
 --| The guard whose shift this event begins, if it begins one.
 def Event.shiftGuard: (event: Event) → Option GuardId
