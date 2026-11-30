@@ -32455,9 +32455,9 @@
     {
       "id": 5323,
       "title": "Effect-polymorphic Option and Result combinators: Option.flatMap/map/filter/any/all, Result.flatMap/map/mapError (and similar) take f: a → {e} … and return {e} …, as List.flatMap does, so let p <- e works in effectful blocks ({Fail} Option Nat) and the plain combinators improve; lemmas keep working; the <- lowering unchanged",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5323",
       "labels": [
         "kind:improvement",
         "impact:high"
@@ -32491,9 +32491,9 @@
     {
       "id": 5325,
       "title": "Std winner lemmas from AoC 2018 day 4 (Winners.sw), Ord-general, for Map.maxKeysBy and List.maxAllBy (and min versions where cheap): List.distinctMapFilter; Map.maxKeysByDistinct; a lone winner strictly beats every other key; a tie (two or more winners) means no key strictly beats all others; a key that strictly beats all others is the lone winner; maxKeysBy f = [] ↔ the map is empty",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5325",
       "labels": [
         "kind:proof",
         "impact:low"
