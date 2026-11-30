@@ -1,5 +1,5 @@
 {
-  "next": 5326,
+  "next": 5328,
   "tickets": [
     {
       "id": 47,
@@ -32462,9 +32462,9 @@
     {
       "id": 5324,
       "title": "Red on main (Overmind, 9aeb1e4bf): dev tree --spans finds 36 'Expr::App is no node' / 'Expr::Lam is no node' at let p <- e lines: SW-5291's lowering gives the flatMap/map App and the continuation Lam spans that match no syntax node; mark them as the lowering's made-up spans (Generated/Added) or give them a real node's span",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5324",
       "labels": [
         "kind:bug",
         "impact:high"
@@ -32487,6 +32487,38 @@
       ],
       "epic": "std-library",
       "body": "AoC 2018 session relaying Matt, 30 Nov 2026 (aoc/src/Aoc/Year2018/Day04/Proofs/Winners.sw, Nat-only, phrased via a day-local score). Std versions quantify over keys in the map (m.get k = Some v), Ord-general. Names in std's style (see SW-5290's Map.memMaxKeysBy, maxBySome). Std only; don't edit Year2018; message the AoC 2018 session on merge. Sonnet.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5326,
+      "title": "Core: a glued call forced while stuck keeps that stuck unfolding after its unknowns are solved (CompD Total Empty Pt for Pt), breaking 'a call's unfolding doesn't depend on who forced it first' (SW-1782, D2570); SW-5305's refresh_call works around it in the queue only; fix in core with care for speed",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5305 (Opus, 30 Nov 2026). Opus or Fable.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5327,
+      "title": "Queue: dot calls, sections, decisions and match wait on a bare unknown with its arguments dropped; if its solution is a function the item counts as ready before seeing what it computes to (not seen failing yet)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5305. Needs a reproducer first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
