@@ -10,3 +10,5 @@ Main.test "fixed by the body" a4349ae246f5ba56f9fd99c35bd275dba3e216233df8ac1992
 Main.test "several parameters" 30037acbfcf7333ab6b94bbb96a5409d143344dbf6bef14db002b86a2c75b5d8
 Main.test "used twice" 5a34edcdb49d6025161f5b7df9f0a8182544b529d0b59d0062d3c40baf5de151
 Main.test "passed on" 33fad84824b638f72e1ba6df2656fc3ff7982edc8c43237c295319392480624d
+Main.test "passed on, prefix" 33fad84824b638f72e1ba6df2656fc3ff7982edc8c43237c295319392480624d
+Main.doubled cc933abf2e975f2f58ff6874755bd85225124eb535da4cc8100f2aad7335c536

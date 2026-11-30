@@ -1,10 +1,9 @@
 -- A `rewrite` rule that uses a `let`-bound lambda whose parameter's type
--- only a use says: the `let`'s `e.snd` waits for that type, and isn't one
--- of the rule's own checks, so settling the rule doesn't resume it. When
--- the rewrite fails while the rule still depends on such a check, it is
--- run again with those checks resumed in the rule, once what they wait for
--- is known (SW-5239), so the rule's equation is the one the `let`
--- annotated in full would give.
+-- only a use says: the `let`'s `e.snd` waits for that type. An application
+-- that uses the `let` (`big e`, or `List.lengthFilter xs big` itself)
+-- resumes it once the type is known, as it would with the lambda written
+-- there (D3819), so the rule's equation is the one the `let` annotated in
+-- full would give.
 
 import Std (List)
 
@@ -24,3 +23,13 @@ theorem countsAfterUse ∀ (xs: List (Nat, Nat)): (xs.filter (e => e.snd > 1)).l
   let big := e => (e.snd > 1: Bool)
   let kept := xs.filter big
   rewrite List.lengthFilter xs big
+
+-- Another `let` waiting beside it is resumed by its own uses, not by the
+-- rule's.
+theorem countsBeside ∀ (xs: List (Nat, Nat)) (i: Int):
+    (xs.filter (e => e.snd > 1)).length = xs.count (e => e.snd > 1) :=
+  let other := v => v.fst + 1
+  let big := e => e.snd > 1
+  let used := other (i, 0)
+  let again: Int := other (i, 0)
+  rewrite List.lengthFilter xs (e => big e)

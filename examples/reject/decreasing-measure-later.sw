@@ -1,9 +1,9 @@
 -- expect-error: E-TYPE-MISMATCH
 -- A `decreasing` measure that waits: `r.x` waits for `r`'s type, which only
--- `size p` fixes, and fails when the measure is finished, after its check
--- has returned. It still gets the note on what a measure is, as when `r` is
--- annotated (`annotated`): the check carries the measure's error frame
--- (docs/proposals/postponement.md, step 4.1, D2091).
+-- `size p` fixes. `size p` resumes it (D3819), and the measure is then a
+-- `Text`, reported at `size p` with the note on what a measure is, as when
+-- `r` is annotated (`annotated`): the check carries the measure's error
+-- frame (docs/proposals/postponement.md, step 4.1, D2091).
 
 import Std (Nat, Text)
 
