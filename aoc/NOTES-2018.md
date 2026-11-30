@@ -135,3 +135,79 @@ it would repeat day 1's. The community survey is in
 - **General lemmas proved locally,** not yet in std: about 25 in
   `Proofs/Lemmas.sw`, on `groupByMulti`, `zip` and `count`, `List.set` with a
   blank, and distinct lists.
+
+## Day 3: No Matter How You Slice It
+
+Each line is an Elf's claim on a rectangle of fabric, `#123 @ 3,2: 5x4`.
+Part 1 counts the square inches within two or more claims; part 2 finds the
+one claim that overlaps no other. On Matt's input (1,253 claims) the
+answers are 103806 and claim 625.
+
+The day was a tour of ways to solve one puzzle, so it has six:
+
+- **Map** (`Day03.sw`, the main one): `Map.counts` over every claim's
+  inches, then the counts above 1, and the claim whose inches all count 1.
+- **Array** (`Fabric.sw`): the same counts in a flat array indexed
+  `y * width + x`.
+- **Quadtree** (`Quadtree.sw`): regions with one count stay whole; a claim
+  covering a whole region adds 1 without visiting its inches.
+- **Tiles** (`Tiles.sw`): rectangles that don't overlap, each with one
+  count; a new claim cuts the tiles it lands on (`Rect.minus`).
+- **Sweep line** (`Sweep.sw`, part 1): strips between claim edges, and a
+  one-dimensional sweep down each strip.
+- **Pairwise** (`Rect.sw`, part 2): every claim against every other with
+  `Rect.overlaps`, which compares edges, not inches.
+
+Work after start-up, native builds on Matt's machine: pairwise 0.02 s,
+sweep 0.07 s, quadtree 0.17 s, array 0.19 s, tiles 0.46 s, map 1.24 s
+(measured under load; the map version was 2.69 s before SW-5164).
+
+Proved (`Proofs/`), against one spec (`Spec/Spec.sw`: `coveredBy`,
+`Overlapping`, `Intact`, which reuse the program's `Rect.contains`): part 1
+for the map, array, quadtree and sweep versions (`part1Correct`,
+`part1ArrayCorrect`, `part1QuadtreeCorrect`, `part1SweepCorrect`: the
+answer is the length of a list of the inches within two or more claims,
+each once, and any two such lists are the same length), and part 2 sound
+and complete for the map, array, quadtree and pairwise versions. The tiles
+version and the parser aren't proved. The community survey is in
+[docs/comparisons/aoc-2018-day03-community.md](../docs/comparisons/aoc-2018-day03-community.md).
+
+### Bugs the proofs found
+
+- **The sweep put ends before starts at the same place,** to keep touching
+  claims apart. They never needed it (length only grows between places),
+  and it broke a claim with no height: its end came first, `0 - 1` on `Nat`
+  is 0, and the depth stayed one too high. Three claims overlapping nowhere
+  gave 2. Starts now come first, so `depth - 1` is always exact.
+- **The quadtree stopped growing at 64 levels,** so claims past `2 ^ 64`
+  were partly ignored. It now uses `Nat.ceilLog2` (SW-5227, asked for by
+  this day).
+
+Both have regression tests. Neither shows on real inputs.
+
+### Friction, and what became of it
+
+- **A proof can't name a program's clause lambda:** each `match | … => …`
+  becomes its own hidden helper, so the pairwise test and the sweep's strip
+  were pulled out as named functions (`isApart`, `strip`). Design note
+  under way (SW-5213).
+- **Building an `&&` fact needed `Both a (Both b (Both c d))`,** though a
+  tuple took it apart. A tuple now builds it too (SW-5214).
+- **Comparing `Point`s through `Ord.byKey` built pairs on every
+  comparison,** over half of the map version's time (SW-5164, done;
+  `Map` rebalancing is SW-5183).
+- **Lemmas proved here moved into std:** `Map.getOrSome` (SW-5210),
+  `List.countTwoPlaces` and `List.otherPlace` (SW-5211), `List.rangesShare`
+  (SW-5212), the sweep's counting, sum and sorted-list lemmas (SW-5221,
+  SW-5222) and `Nat.bitLength`/`Nat.ceilLog2` (SW-5227). The day uses them.
+- **Proof friction**, filed: a `match` inside a lambda argument gets the
+  wrong motive (SW-5220); or-patterns across several scrutinees (SW-5148,
+  again); a `.fst` on an `∧` proof should suggest `.left` (SW-1593);
+  comparison lambdas in an untyped `let` come out as `Prop` (SW-5215,
+  D3816). Sent but not yet filed when this was written: `%` computed away
+  before `rewrite` can find it, `algebra` seeing through a `let`, the
+  audit's vacuity warning on easy membership hypotheses (`claimInside`
+  carries one), and impossible arms not removed for record-literal
+  corners.
+- **General lemmas proved locally,** not yet in std: a `getOr` lemma for
+  `Array.modify`, the converse of `List.countPositive`, and `lastSome`.
