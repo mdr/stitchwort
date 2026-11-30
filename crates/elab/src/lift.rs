@@ -1482,7 +1482,7 @@ impl Elaborator {
             return Ok(None);
         };
         let found = same_type.into_iter().find(|&id| {
-            (self.kernel.def(id).body())
+            (self.kernel.def(id).computing_body())
                 .is_some_and(|b| stitchwort_core::value::same_term(b, &body))
         });
         Ok(found.map(|id| (id, args)))
@@ -1521,7 +1521,7 @@ impl Elaborator {
         }
         // Only lifted `match`es are walked into beyond the roots.
         while let Some(id) = walk.pop() {
-            let Some(body) = self.kernel.def(id).body().cloned() else {
+            let Some(body) = self.kernel.def(id).computing_body().cloned() else {
                 continue;
             };
             for d in defs(&body) {
