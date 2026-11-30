@@ -33030,7 +33030,7 @@
     {
       "id": 5353,
       "title": "Std.Relation: reflexive-transitive closure, its basic lemmas, mapping through a function, and normal-form ⇒ confluence (from AoC 2018 day 5)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5353",
       "labels": [
@@ -33041,7 +33041,11 @@
       "body": "AoC 2018 session relaying Matt, 30 Nov 2026: 'general concepts and basic properties of relations are standard-library fodder'. Source: aoc/src/Aoc/Year2018/Day05/Spec/Spec.sw and Proofs/ (pushed d853c20a4), which defines, for polymers: Chain/Reaches (reflexive-transitive closure of a step relation; Chain as an explicit list of intermediates; Reaches p q := ∃ between, Chain p between q) with chainAppend and reflexivity; stepCons (a step in context; generalise to prefix ++ _ and suffix); removingChain/removingReaches (f with Step p q → Step (f p) (f q) ∨ f p = f q preserves the closure); the confluence shape (nf with Step p q → nf p = nf q and Normal q → nf q = q gives unique normal forms and confluence: fullyReactedUnique, reachesConfluent in Proofs/Unique.sw); unitEq (record equality from equal fields) maybe generic.\n\nStd has no relation module today (checked 30 Nov). Build Std.Relation for any r: a → a → Prop: the reflexive-transitive closure (and transitive closure if cheap) as an inductive with refl, single, trans (and head/tail induction), map through a function (step-to-step, and step-to-step-or-equal), and the normal-form-function ⇒ unique normal forms ⇒ confluence lemmas; plus Reflexive, Symmetric, Transitive, Confluent (and Terminating/well-founded only if it fits the existing well-founded-recursion design, docs/proposals/well-founded-recursion.md). Naming: readable Stitchwort names over Lean's ReflTransGen (e.g. Relation.Reaches r a b), with Lean's names in the docs; check existing std naming (Graph/Search, Logic) and say what you chose. Full API docs. Std only; don't edit Year2018; message the AoC 2018 session on merge (orchestrator).\n\nLane (Opus, 30 Nov 23:06-23:20): crates/elab/src/std/Relation/Relation.sw, commit d06cbdd79. Relation.Reaches (def over the indexed inductive Relation.ReachesOf a r with Refl and Head, since a type header can't take an implicit [a: Type]); reachesRefl/Single/Head/Trans/Tail, Reflexive/Transitive/Symmetric of the closure, reachesOfReflexiveTransitive, head and tail induction, reachesKeeps, reachesSameImage; ReachesAfterStep (transitive closure, as ∃ first step ∧ Reaches); reachesMap, reachesMapOrSame; Normal, Confluent, reachesFromNormal, reachesNormalIsNf, normalFormUnique, confluentOfNormalForm (needs ∀ x, Reaches r x (nf x) as well as nf constant under steps: the brief's 'same + fixes ⇒ confluent' is false, counterexample 0→1, 0→2, 1→1, 2→2 with constant nf), normalUniqueOfConfluent; four toy examples on n → n-1. Terminating left out (std has no Acc; well-founded recursion is fuel-based). Day 5's unitEq is Unit.ext, generated for brace records (checked in a probe). audit Std.Relation: 29 theorems, 0 failed, 0 warnings, 29 passed. Library hash/pin/import tests pass after re-recording the prelude snapshot (40 lines added, none removed).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "29df8f13f",
+        "d06cbdd79",
+        "b0556fe42"
+      ]
     },
     {
       "id": 5354,
