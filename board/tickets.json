@@ -1,5 +1,5 @@
 {
-  "next": 5231,
+  "next": 5232,
   "tickets": [
     {
       "id": 47,
@@ -29802,7 +29802,9 @@
       "updated": "2026-11-30",
       "commits": [
         "146ffc3d8",
-        "3b3e76cda"
+        "3b3e76cda",
+        "63102d989",
+        "640ae938e"
       ]
     },
     {
@@ -30138,7 +30140,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Overmind's SW-5174 sweep, 30 Nov 2026. A second E-PARSE refusal (2024 Day06 Part2.sw:245 trapSetsSame) is noted on SW-5187.\n\nSW-5223: 11 sampled L-MEMBERSHIP leftovers are inside proofs (not statements), e.g. Year2018/Day01/Proofs/Modular.sw:186, Year2024/Day23/Proofs/Part2.sw:137.\n",
+      "body": "Overmind's SW-5174 sweep, 30 Nov 2026. A second E-PARSE refusal (2024 Day06 Part2.sw:245 trapSetsSame) is noted on SW-5187.\n\nSW-5223: 11 sampled L-MEMBERSHIP leftovers are inside proofs (not statements), e.g. Year2018/Day01/Proofs/Modular.sw:186, Year2024/Day23/Proofs/Part2.sw:137.\n\nSW-5174b statement sweep (Overmind, 30 Nov): still refused 2020 Day01 Proofs.sw:94 findPairSound (Set.contains Set.empty y = True → y ∈ [], E-TYPE-MISMATCH); two silent multi-line List.Mem leftovers in 2024 Day23 Proofs/Part1.sw:40 and :179 (no refusal or skip).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -30770,6 +30772,22 @@
       ],
       "epic": "syntax-language",
       "body": "D3815 (Matt, 30 Nov 2026: 'I'm happy with that'), from docs/reviews/SW-5223-hint-triage.md section 1: in the sample 63 of 71 proof hints were lambdas restating a program's function (S1) or introducing a statement's variables (S2), where renaming reads worse. D3803 and D3805 stand. Implementation in crates/elab/src/lint_shadow.rs; update docs (lint docs, docs/syntax.md); test both directions; then a Sonnet rename sweep of what's left (S3 may become rewrite … at h then).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5231,
+      "title": "Formatter: a long implication chain or ∧-of-∀ in a statement that fits in 120 columns is joined onto one line (e.g. 111 chars), which reads worse than one hypothesis per line; break such chains at → / ∧ above a shorter width or when they have 3+ links (both formatters)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Seen in the SW-5174b membership sweep (Overmind, 30 Nov 2026): Day23/Proofs/Part2.sw:24 (4-line ∧ (∀ … → → →) chain to one 111-char line), Year2025/Day09/Proofs/Compress.sw:127 (5-line implication chain to 109 chars), Year2024/Day06/Proofs/Sightlines.sw:395 and :522 (two hypotheses share a line), Common/Proofs/Life.sw:46 (lhs / = rhs split to one 120-char line). The formatters keep in sync (Matt, 20 Nov); a layout rule change is user-visible style, so it may need a D question.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
