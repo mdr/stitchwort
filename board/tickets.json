@@ -30653,7 +30653,7 @@
     {
       "id": 5224,
       "title": "lint --fix: apply same-term fixes inside theorem statements (L-MEMBERSHIP's 184 statement hints, L-FORALL-ARROW, which is never applied in a statement because lint_fix.rs:359 skips every statement fix but theorem-binders); the trial already proves hashes unchanged",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5224",
       "labels": [
@@ -30661,7 +30661,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026). D3814 (orchestrator's call: same-term fixes keep every hash, so statements mean the same). Then a membership sweep on Overmind like SW-5174.",
+      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026). D3814 (orchestrator's call: same-term fixes keep every hash, so statements mean the same). Then a membership sweep on Overmind like SW-5174.\n\nLane: lint_fix.rs now lets a same-term fix through in a statement (class check, plus theorem-binders as before); test same_term_fixes_in_a_theorem_statement_are_applied fails before, passes after; docs/syntax.md, lint.md and --fix help updated. Dry run on aoc Day23 Proofs/Part2.sw: 25 membership fixes, 0 refused.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
