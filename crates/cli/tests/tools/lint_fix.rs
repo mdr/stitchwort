@@ -167,45 +167,45 @@ fn repository() -> PathBuf {
 }
 
 /// SW-5342: the library's lints are listed by `lint --std`, which `check`
-/// never shows for it. `Parse.Tests.wordOf` is a `match` of its parameter
-/// whose arms are `Some e` and `None` (SW-5336).
+/// never shows for it. `Parse.Tokens` has pattern variables nothing uses.
 #[test]
 fn lint_std_lists_a_hint_of_a_library_file() {
     let out = stitchwort(&repository(), &["lint", "--std", "Parse.Tokens"]);
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(
-        table.contains("L-MATCH-SOME\tstd/Parse/Tokens.sw\t"),
+        table.contains("L-UNUSED-PATTERN\tstd/Parse/Tokens.sw\t"),
         "{table}\n{report}"
     );
     assert!(report.contains("library file"), "{report}");
     let found = stitchwort(&repository(), &["check", "--std", "Parse.Tokens"]);
     assert!(
-        !String::from_utf8_lossy(&found.stderr).contains("L-MATCH-SOME"),
+        !String::from_utf8_lossy(&found.stderr).contains("L-UNUSED-PATTERN"),
         "check shows no library hint"
     );
 }
 
 /// SW-5342: `--std --fix=NAME --dry-run` finds the library's fixes and
-/// writes nothing. `wordOf`'s fix moves its hash (convertible), which the
-/// library's trial, comparing hashes, refuses.
+/// writes nothing. `Parse.readsInt`'s method sections move its hash
+/// (convertible), which the library's trial, comparing hashes, refuses.
 #[test]
 fn lint_std_fix_refuses_a_fix_that_moves_a_hash_and_writes_nothing() {
-    let path = repository().join("crates/elab/src/std/Parse/Tokens.sw");
+    let path = repository().join("crates/elab/src/std/Parse/ReadsChars.sw");
     let before = std::fs::read_to_string(&path).unwrap();
     let out = stitchwort(
         &repository(),
         &[
             "lint",
             "--std",
-            "--fix=match-some",
+            "--fix=method-section",
             "--dry-run",
-            "Parse.Tokens",
+            "Parse.ReadsChars",
         ],
     );
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(
-        text.contains("refused match-some: Parse/Tokens.sw:") && text.contains("would change"),
+        text.contains("refused method-section: Parse/ReadsChars.sw:")
+            && text.contains("its hash moved"),
         "{text}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -240,6 +240,86 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(after.contains("| [token, .._] => token.offset"), "{after}");
+}
+
+/// SW-5356: one site the library's trial refuses (`List.decMem`, whose fix
+/// breaks the library's load) is skipped and listed, and the run still
+/// writes the other fixes; it says what each round is doing on stderr.
+#[test]
+fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
+    let copy =
+        std::env::temp_dir().join(format!("stitchwort-lint-std-refuse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&copy);
+    copy_dir(&repository().join("crates/elab/src/std"), &copy);
+    let out = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "--fix=membership",
+            "--std-root",
+            copy.to_str().unwrap(),
+            "List.Toolkit",
+        ],
+    );
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let progress = String::from_utf8_lossy(&out.stderr).to_string();
+    let after = std::fs::read_to_string(copy.join("List/Toolkit.sw")).unwrap();
+    let _ = std::fs::remove_dir_all(&copy);
+    assert!(
+        text.contains("refused membership: List/Toolkit.sw:639 (`List.decMem`)"),
+        "{text}\n{progress}"
+    );
+    assert!(
+        text.contains("fixed membership (same term): List/Toolkit.sw:"),
+        "{text}\n{progress}"
+    );
+    assert!(after.contains("(m: x ∈ xs) => p1 x = p2 x"), "{text}");
+    assert!(
+        progress.contains("same term fixes, round 1: trying"),
+        "{progress}"
+    );
+}
+
+/// SW-5356: a clause lambda whose last arm ends in a bracketed argument keeps
+/// the bracket, so the fixed text parses.
+#[test]
+fn a_clause_lambda_fix_keeps_the_bracket_its_last_arm_ends_in() {
+    let dir = scratch("bracket-arm");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        dir.join("src/p.sw"),
+        "namespace P
+
+import Std (List, Bool)
+
+type Op = | Add | Multiply
+
+def flags (ops: List Op): List Bool := ops.map (h =>
+  match h with
+    | Add => True
+    | Multiply => ops.any (k => k = Add))
+",
+    )
+    .unwrap();
+    let out = stitchwort(&dir, &["lint", "--fix"]);
+    let report = String::from_utf8_lossy(&out.stdout).to_string();
+    let after = read(&dir, "src/p.sw");
+    assert!(
+        out.status.success(),
+        "{report}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        after.contains("ops.map (match\n  | Add => True\n  | Multiply => ops.any (k => k = Add))"),
+        "{after}"
+    );
+    let check = stitchwort(&dir, &["check"]);
+    assert!(
+        check.status.success(),
+        "{after}\n{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
 }
 
 fn copy_dir(from: &Path, to: &Path) {

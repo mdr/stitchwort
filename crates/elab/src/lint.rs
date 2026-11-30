@@ -639,6 +639,19 @@ fn definition_alts_kind(
     None
 }
 
+/// Whether the type `ty` of a definition ends in `Prop`, after its
+/// parameters.
+fn result_is_prop(ty: &Expr) -> bool {
+    let mut layer = ty;
+    loop {
+        match layer {
+            Expr::Pi { cod, .. } | Expr::Arrow(_, cod) => layer = cod,
+            Expr::Prop(_) => return true,
+            _ => return false,
+        }
+    }
+}
+
 fn definition_clause_diagnostic(code: &'static str, span: Span, whole: bool) -> Diagnostic {
     let (message, label, note) = match (code, whole) {
         (MATCH_SOME, true) => (
@@ -727,6 +740,7 @@ impl Elaborator {
             instance: false,
             decreasing: None,
             span: signature_span,
+            ty,
             ..
         } = signature
         else {
@@ -776,8 +790,12 @@ impl Elaborator {
             header_len = Some(*h);
             arms.push((&patterns[*h], guard.is_some(), rhs.as_ref()));
         }
+        // `matches` checks a `Bool`: a `Prop` whose conditions it can't
+        // decide stays a `match`.
+        let prop = result_is_prop(ty);
         if equations.len() == arms.len()
             && let Some(code) = definition_alts_kind(self, &arms)
+            && !(prop && code == MATCHES)
         {
             let span = signature_span.to(*last_span);
             return vec![definition_clause_diagnostic(code, span, true)];
@@ -825,7 +843,7 @@ impl Elaborator {
             };
             written.push((pattern, alt.guard.is_some(), alt.body.as_ref()));
         }
-        match definition_alts_kind(self, &written) {
+        match definition_alts_kind(self, &written).filter(|&code| !(prop && code == MATCHES)) {
             Some(code) => vec![definition_clause_diagnostic(code, *span, false)],
             None => Vec::new(),
         }

@@ -255,6 +255,10 @@ pub trait FixHost {
         class: FixClass,
     ) -> Result<(Problems, Self::Attempt), FixError>;
 
+    /// Tells whoever waits what the run is doing (a long run over the
+    /// library shows nothing otherwise); by default nothing.
+    fn progress(&self, _message: &str) {}
+
     /// Keeps the edits of an attempt that found no problem.
     fn keep(&mut self, attempt: Self::Attempt);
 
@@ -456,12 +460,13 @@ fn fix_class<H: FixHost>(
     let mut skipped: BTreeSet<(String, u32, &'static str)> = BTreeSet::new();
     // Once a trial finds a problem no fix's declaration accounts for (a
     // proof about a declaration that a proved-equal fix changed, say), the
-    // fixes are tried one at a time, so the problem has a fix to blame.
-    let mut alone = false;
+    // fixes are tried in smaller groups, halving the group each time, down
+    // to one, so the problem has a fix to blame without a round per fix.
+    let mut limit = usize::MAX;
     let mut rounds = 0;
     loop {
         rounds += 1;
-        if (rounds > MAX_ROUNDS && !alone) || rounds > 50 * MAX_ROUNDS {
+        if (rounds > MAX_ROUNDS && limit == usize::MAX) || rounds > 50 * MAX_ROUNDS {
             report.leftover.push(format!(
                 "the {} fixes didn't settle in {MAX_ROUNDS} rounds",
                 class.name()
@@ -525,6 +530,18 @@ fn fix_class<H: FixHost>(
                 }
                 continue;
             }
+            // A fix whose text wouldn't parse is a bug in the fix, and a
+            // library trial can't blame it: it is left out and reported.
+            if layout.is_some() && !edited_text_parses(&text, &c) {
+                if skipped.insert((c.path.clone(), at.line, c.lint)) {
+                    report.skipped.push(fixed(
+                        &c,
+                        &at,
+                        "the text the fix would write doesn't parse: not applied (a bug in the fix)",
+                    ));
+                }
+                continue;
+            }
             by_file.entry(c.path.clone()).or_default().push((c, at));
         }
         // Of overlapping fixes the first is tried; the others are found
@@ -532,7 +549,7 @@ fn fix_class<H: FixHost>(
         let mut tried: Vec<(Candidate, Located)> = Vec::new();
         let mut edits = Vec::new();
         for (path, mut found) in by_file {
-            if alone && !tried.is_empty() {
+            if tried.len() >= limit {
                 break;
             }
             found.sort_by_key(|(_, at)| (at.start, at.end));
@@ -543,9 +560,7 @@ fn fix_class<H: FixHost>(
                 }
                 kept.push((c, at));
             }
-            if alone {
-                kept.truncate(1);
-            }
+            kept.truncate(limit - tried.len());
             let text = host.text(&path).expect("found in it");
             let Some(new) = apply(&text, &kept, layouts[&path].as_deref()) else {
                 continue;
@@ -564,7 +579,25 @@ fn fix_class<H: FixHost>(
             return Ok(());
         }
         report.rounds += 1;
+        host.progress(&format!(
+            "{} fixes, round {}: trying {} fixes in {} files",
+            class.name(),
+            report.rounds,
+            tried.len(),
+            edits.len()
+        ));
         let (problems, attempt) = host.attempt(&edits, class)?;
+        host.progress(&format!(
+            "  {}",
+            if problems.is_empty() {
+                "kept".to_string()
+            } else {
+                format!(
+                    "refused: {} problems",
+                    problems.diagnostics.len() + problems.changed.len()
+                )
+            }
+        ));
         if problems.is_empty() {
             host.keep(attempt);
             for (c, at) in &tried {
@@ -579,14 +612,17 @@ fn fix_class<H: FixHost>(
         if blamed.is_empty() {
             // A same-term or same-statement fix changes nothing outside
             // its own declaration: a problem elsewhere is a bug in a lint.
-            let elsewhere_allowed = !class.needs_no_trial();
+            // A library that no longer loads (`E-STD`) can be broken by any
+            // fix, since its files use each other: it is not a bug in a lint.
+            let elsewhere_allowed =
+                !class.needs_no_trial() || problems.diagnostics.iter().any(|d| d.code == "E-STD");
             match tried.len() {
                 1 if elsewhere_allowed => {
                     let reason = problems.describe(&doing).join("; ");
                     blamed.push((0, reason));
                 }
-                n if n > 1 && elsewhere_allowed && !alone => {
-                    alone = true;
+                n if n > 1 && elsewhere_allowed => {
+                    limit = n / 2;
                     continue;
                 }
                 _ => {
@@ -665,6 +701,34 @@ fn blame(
         }
     }
     out.into_iter().collect()
+}
+
+/// Whether `text` still parses with the edits of `c` applied.
+fn edited_text_parses(text: &str, c: &Candidate) -> bool {
+    let mut edits: Vec<(usize, usize, &str)> = c
+        .edits
+        .iter()
+        .map(|e| {
+            (
+                offset_at(text, e.range[0], e.range[1]),
+                offset_at(text, e.range[2], e.range[3]),
+                e.new_text.as_str(),
+            )
+        })
+        .collect();
+    edits.sort_by_key(|&(start, end, _)| (start, end));
+    if edits
+        .iter()
+        .any(|&(start, end, _)| end < start || end > text.len())
+    {
+        return false;
+    }
+    let mut out = text.to_string();
+    for (start, end, new) in edits.into_iter().rev() {
+        out.replace_range(start..end, new);
+    }
+    let file = SourceMap::new().add("fix.sw", &out);
+    parse_module_within(file, &out, DEFAULT_STACK).is_ok()
 }
 
 /// `text` with the fixes `kept` applied, then the declarations they are

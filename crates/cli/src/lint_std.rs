@@ -283,6 +283,9 @@ impl FixHost for StdHost {
                     .iter()
                     .map(|(path, new)| (path.clone(), lint_fix::declaration_names(new)))
                     .collect();
+                // Declarations are named as the files write them, so a fix is
+                // blamed for the one it is in.
+                let written = |decl: &str| decl.strip_prefix("Std.").unwrap_or(decl).to_string();
                 let file_of = |decl: &str| {
                     let decl = decl.strip_prefix("Std.").unwrap_or(decl);
                     names
@@ -301,7 +304,7 @@ impl FixHost for StdHost {
                     let path = file_of(&c.name);
                     problems.changed.push(ChangedMeaning {
                         namespace: path.clone().unwrap_or_default(),
-                        name: c.name.clone(),
+                        name: written(&c.name),
                         path,
                         range: None,
                         uses: c.uses.clone(),
@@ -317,13 +320,17 @@ impl FixHost for StdHost {
                         severity: Severity::Error,
                         code: "E-STD",
                         message: format!("`{n}` was added or removed"),
-                        declaration: Some(n.clone()),
+                        declaration: Some(written(n)),
                     });
                 }
                 Some(found)
             }
         };
         Ok((problems, (before, found)))
+    }
+
+    fn progress(&self, message: &str) {
+        eprintln!("{message}");
     }
 
     fn keep(&mut self, (_, found): Self::Attempt) {
