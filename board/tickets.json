@@ -1,5 +1,5 @@
 {
-  "next": 5351,
+  "next": 5352,
   "tickets": [
     {
       "id": 47,
@@ -32967,6 +32967,22 @@
         "af5faf050",
         "d02a4b601"
       ]
+    },
+    {
+      "id": 5351,
+      "title": "Hidden lint hints still print their 'try: write matches |' line to stderr (run, check); a red in build::fmt_answers_for_a_folder_of_files_under_run_and_built",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5351",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Overmind at a2d72411b (30 Nov 2026): stitchwort-cli::running build::fmt_answers_for_a_folder_of_files_under_run_and_built fails at build.rs:1696: stdout and exit match but stderr has 11 lines, all 'try: write `matches |`'. Since SW-5336, L-MATCHES fires on 11 definitions in tools/fmt. The hint itself isn't shown, but its 'try:' line is printed to stderr anyway: also visible in 'stitchwort check' over aoc ('try: write `matches |`' before 'checked 309 namespaces'). Fix the CLI so a hidden hint prints nothing (find where the 'try:' suggestion line is emitted separately from the diagnostic, probably a fix suggestion printed for L-MATCHES/L-MATCH-SOME's definition shape). Test: a check/run of a file with a hidden hint has empty stderr. Don't hide it by fixing tools/fmt's 11 hints (that's a separate sweep, and tools/fmt is proved: leave it).\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
     }
   ]
 }
