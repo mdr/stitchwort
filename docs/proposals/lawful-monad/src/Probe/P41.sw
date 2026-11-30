@@ -9,7 +9,9 @@ def traverse [f: Type → Type] [a b: Type] (m: Monad f) (g: a → f b): List a 
 
 --| Proved once, for every lawful monad, by induction on the list and the left
 --| identity law: traversing with `pure` gives the list back.
-theorem traversePure ∀ [f: Type → Type] [a: Type] (m: Monad f) (xs: List a): traverse m (x => m.pure x) xs = m.pure xs :=
+theorem traversePure ∀ [f: Type → Type] [a: Type]
+    (m: Monad f) (xs: List a):
+    traverse m (x => m.pure x) xs = m.pure xs :=
   match xs with
     | [] => byComputing
     | [x, ..rest] =>

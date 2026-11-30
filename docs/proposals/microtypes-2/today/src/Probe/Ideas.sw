@@ -44,4 +44,3 @@ def b1: Badge := { id = { value = 10 } }
 def e21: Bool := g1.id == b1.id
 
 test "phantom key" := (Map.fromList [(g1.id, 1)]).get { value = 10 } == Some 1
-

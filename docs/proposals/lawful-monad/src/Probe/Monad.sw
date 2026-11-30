@@ -9,8 +9,8 @@ type Monad (f: Type → Type): Type 1 = {
   flatMap: [a b: Type] → f a → (a → f b) → f b,
   pureFlatMap: ∀ [a b: Type] (x: a) (k: a → f b) => flatMap (pure x) k = k x,
   flatMapPure: ∀ [a: Type] (m: f a) => flatMap m (x => pure x) = m,
-  flatMapAssoc: ∀ [a b c: Type] (m: f a) (k: a → f b) (h: b → f c) =>
-    flatMap (flatMap m k) h = flatMap m (x => flatMap (k x) h)
+  flatMapAssoc: ∀ [a b c: Type] (m: f a) (k: a → f b) (h: b → f c) => flatMap (flatMap m k) h
+    = flatMap m (x => flatMap (k x) h)
 }
 
 def optionMonad: Monad (a => Option a) := {

@@ -9,16 +9,18 @@ type Monad (f: Type → Type): Type 1 = {
 
 def optionMonad: Monad Option := {
   pure = x => Some x,
-  flatMap = o k => match o with
-    | None => None
-    | Some x => k x
+  flatMap = o k =>
+    match o with
+      | None => None
+      | Some x => k x
 }
 
 def resultMonad [e: Type]: Monad (Result e) := {
   pure = x => Ok x,
-  flatMap = r k => match r with
-    | Err x => Err x
-    | Ok x => k x
+  flatMap = r k =>
+    match r with
+      | Err x => Err x
+      | Ok x => k x
 }
 
 def listMonad: Monad List := { pure = x => [x], flatMap = xs k => List.concatMap xs k }

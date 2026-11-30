@@ -16,7 +16,8 @@ theorem goalShape2 ∀ (n: Nat) (h: half n = None): optionMonad.flatMap (half n)
 
 theorem goalShape3 ∀ (xs: List Nat): listMonad.flatMap xs (x => listMonad.pure x) = xs := ?
 
-theorem goalGeneric ∀ [f: Type → Type] (m: Monad f) (x: f Nat): m.flatMap (m.pure 1) (y => m.pure (y + 1)) = m.pure 2 := ?
+theorem goalGeneric ∀ [f: Type → Type] (m: Monad f) (x: f Nat): m.flatMap (m.pure 1) (y => m.pure (y + 1)) = m.pure 2 :=
+  ?
 
 -- rewrite with a law at an instance
 theorem useLaw ∀ (x: Option Nat): Option.flatMap (Option.flatMap x (y => Some y)) (y => Some y) = x :=

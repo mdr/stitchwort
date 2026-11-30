@@ -55,7 +55,7 @@ impl std::error::Error for Error {}
 /// as written, and their exact text and error positions are tested (D1019).
 /// `stitchwort fmt DIR` skips them, and so does `stitchwort fmt --check FILE`
 /// (a plain `fmt FILE` formats what it's told to).
-pub const DELIBERATELY_UNFORMATTED: [&str; 11] = [
+pub const DELIBERATELY_UNFORMATTED: [&str; 12] = [
     // D1019: files that exist to be rejected.
     "examples/reject/",
     "examples/soundness/",
@@ -67,6 +67,8 @@ pub const DELIBERATELY_UNFORMATTED: [&str; 11] = [
     "docs/repros/",
     "docs/reviews/repros/",
     "dev/fuzz-findings/",
+    // A design note's probe of spellings that don't parse today (SW-5307).
+    "docs/proposals/microtypes-2/today/src/Probe/Errors.sw",
     // Formatter test data.
     "crates/fmt/tests/it/golden/",
     // Exercises layouts the formatter normalises.
