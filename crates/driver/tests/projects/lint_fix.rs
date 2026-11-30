@@ -466,6 +466,54 @@ fn option_map_is_refused_while_the_trial_cannot_compare_a_case_tree() {
     })
 }
 
+const KEYS: &str = "\
+namespace Keys
+
+import Std (Bool, Int, List, Nat, Ord)
+
+type Cube = { coordinates: List Int }
+
+instance Cube.instOrd: Ord Cube := Ord.byKey (cube => cube.coordinates) (a b same => Cube.ext a b same)
+
+def spin (n: Nat) (smaller: Bool): Bool := match n with
+  | 0 => smaller
+  | Succ k => spin k ({ coordinates = [1] } < { coordinates = [k.toInt] })
+
+def answer: Bool := spin 1000000000 (smaller := False)
+";
+
+#[test]
+fn a_convertible_fix_never_runs_what_uses_its_declaration() {
+    run(|| {
+        // `answer` uses the instance, so its hash moves with it, but its
+        // term is the same: the trial once evaluated both bodies to compare
+        // them, running a billion comparisons (SW-5203).
+        let mut live = project(&[("src/keys.sw", KEYS)], CONFIG);
+        let before = hashes(&live);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("method-section"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(applied(&report), [("method-section", Some("Cube.instOrd"))]);
+        assert!(
+            report.after["src/keys.sw"].contains("Ord.byKey (.coordinates)"),
+            "{:?}",
+            report.after
+        );
+        assert_eq!(
+            moved(&before, &hashes(&live)),
+            [
+                "Keys.Cube.instOrd",
+                "Keys.answer",
+                "Keys.spin",
+                "Keys.spin.eq1",
+                "Keys.spin.eq2",
+                "Keys.spin.induct"
+            ]
+        );
+    })
+}
+
 const CALLS: &str = "\
 namespace Calls
 

@@ -44,6 +44,36 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 30 Nov 2026
+
+### SW-5203: the convertible trial doesn't run what uses the edited declaration
+
+- **Problem.** `lint --fix=method-section` on AoC 2020 day 17 (one hint,
+  `Cube.instOrd`'s `Ord.byKey (cube => cube.coordinates)`) ran past 14 min
+  at 4.25 GB (Overmind); here, 300 s and 1.9 GB before `timeout` stopped
+  it (measured). `sample` put all of the main thread's time under
+  `LiveProject::trial` → `convertible_definition` →
+  `term_diff::convertible` → `value::eval` (`run_on`, `resume`): the
+  Convertible promise compares every declaration whose hash moved, and
+  every declaration that uses the instance moves with it, so the trial
+  evaluated whole bodies of unchanged dependents, unglued and with no
+  operation running, so with no step limit: a closed constant is run to
+  its value.
+- **Change** (`crates/driver/src/live/term_diff.rs`, `convertible`): a
+  body that is the old one outside proofs (the walk the proofless hash
+  makes) is convertible without evaluating anything (rule I); a body that
+  differs is evaluated glued, as the kernel checks one, so calls are
+  compared by their arguments before they are unfolded, and inside an
+  operation with the check's limits, so a comparison that would run a
+  long computation runs out and the fix is refused instead.
+- **Result** (measured, Speedwell, under load): the day 17 run finishes
+  in 88 s cold and 5.2 s warm at 1.0 GB, refusing the fix for a separate
+  reason (`Pocket`, a data type over `Set Cube`, moves with the instance
+  and a data type is never convertible). The test
+  `lint_fix::a_convertible_fix_never_runs_what_uses_its_declaration`
+  (a dependent that would make a billion comparisons) passes in 0.9 s and
+  was still running at 224 s before, when a 240 s cap stopped it.
+
 ## 29 Nov 2026
 
 ### SW-5164: an instance built by `Ord.byKey` is a known constructor
