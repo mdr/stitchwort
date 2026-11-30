@@ -30808,7 +30808,7 @@
     {
       "id": 5232,
       "title": "Sweep aoc's remaining auto-fixable hints: L-METHOD-SECTION (58), L-OPTION-MAP (29), L-NAMED-ARGUMENTS (12) with --fix per file; account for each one not applied (refused or skipped, with the reason)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5232",
       "labels": [
@@ -30816,10 +30816,16 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Count at b57ad40da (30 Nov 2026, after SW-5230): aoc 215 hints: L-MEMBERSHIP-LIST 64, L-METHOD-SECTION 58, L-SHADOW 39, L-OPTION-MAP 29, L-NAMED-ARGUMENTS 12, L-CONJUNCTION-RECORD 8, L-MEMBERSHIP 3, L-NONEMPTY-BRACKETS 2. DeepSeek when a slot frees; file targets (namespace targets find 0 fixes, SW-5217).",
+      "body": "Count at b57ad40da (30 Nov 2026, after SW-5230): aoc 215 hints: L-MEMBERSHIP-LIST 64, L-METHOD-SECTION 58, L-SHADOW 39, L-OPTION-MAP 29, L-NAMED-ARGUMENTS 12, L-CONJUNCTION-RECORD 8, L-MEMBERSHIP 3, L-NONEMPTY-BRACKETS 2. DeepSeek when a slot frees; file targets (namespace targets find 0 fixes, SW-5217).\n\nDone (DeepSeek): 14 fixes applied (1 method-section, 2 option-map, 11 named arguments; Nat.xor reverted to positional); aoc hints 215 → 203. Leftovers in docs/reviews/SW-5232-fix-leftovers.md, fixer gaps SW-5247 (method-section silent, span one byte short when the lambda ends in ')' or spans lines) and SW-5248 (option-map refusals). Model result: DeepSeek, worked, 45 min (est. 40).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "5a1e2c71a",
+        "21e65f72e",
+        "84e18f581",
+        "e5316cec8",
+        "37f172e3f"
+      ]
     },
     {
       "id": 5233,
