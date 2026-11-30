@@ -29,27 +29,27 @@ def recordedNaps (onDuty: Option GuardId): (records: List Record) → List Nap
 
 --| How many minutes `guard` spent asleep, over all the naps.
 def minutesAsleep (naps: List Nap) (guard: GuardId): Nat :=
-  naps.filter (.guard == guard) |> .sumBy (nap => nap.awake - nap.asleep)
+  naps.filter (.guard == guard) |> .sumBy (nap => nap.awake.value - nap.asleep.value)
 
 --| How many of `guard`'s naps include `minute`: with one nap a night, the
 --| number of nights `guard` was asleep at that minute.
-def timesAsleep (naps: List Nap) (guard: GuardId) (minute: Nat): Nat :=
+def timesAsleep (naps: List Nap) (guard: GuardId) (minute: Minute): Nat :=
   naps.count (nap => nap.guard == guard && nap.asleep ≤ minute && minute < nap.awake)
 
 --| Strategy 1: `answer` is the only guard with the most minutes
 --| asleep, times the only minute that guard was asleep at most often.
 def Strategy1 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
+  ∃ (guard: GuardId) (minute: Minute) => answer = guard.value * minute.value
     ∧ (∀ (other: GuardId) => other ≠ guard → minutesAsleep naps other < minutesAsleep naps guard)
-    ∧ (∀ (otherMinute: Nat) => otherMinute ≠ minute
+    ∧ (∀ (otherMinute: Minute) => otherMinute ≠ minute
       → timesAsleep naps guard otherMinute < timesAsleep naps guard minute)
     ∧ timesAsleep naps guard minute > 0
 
 --| Strategy 2: `answer` is the only guard and minute pair asleep
 --| most often, multiplied.
 def Strategy2 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
-    ∧ (∀ (other: GuardId) (otherMinute: Nat) => (other, otherMinute) ≠ (guard, minute)
+  ∃ (guard: GuardId) (minute: Minute) => answer = guard.value * minute.value
+    ∧ (∀ (other: GuardId) (otherMinute: Minute) => (other, otherMinute) ≠ (guard, minute)
       → timesAsleep naps other otherMinute < timesAsleep naps guard minute)
     ∧ timesAsleep naps guard minute > 0
 

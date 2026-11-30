@@ -10,11 +10,11 @@ import Std (Eq, Fail, List, Map, Nat, NonEmptyList, Option, Result)
 --| A guard's minutes asleep in all, from their group of naps.
 theorem minutesAsleepGroup ∀ (naps: List Nap) (guard: GuardId):
     minutesAsleep naps guard = (NonEmptyList.orEmpty (Map.get (naps.groupBy .guard) guard)).sumBy .length :=
-  rewrite groupNaps naps guard
+  rewrite groupNaps naps guard then List.sumByCong _ _ _ (nap => (napLength nap).flipped)
 
 --| How often a guard was asleep at a minute, from their group of naps.
 theorem timesAsleepGroup ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyList Nap)
-    (there: Map.get (naps.groupBy .guard) guard = Some guardNaps) (minute: Nat):
+    (there: Map.get (naps.groupBy .guard) guard = Some guardNaps) (minute: Minute):
     (guardNaps.flatMap .minutes).count (== minute) = timesAsleep naps guard minute :=
   let own := groupNaps naps guard
   rewrite there at own then
@@ -26,10 +26,10 @@ theorem timesAsleepGroup ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEm
 --| A nap counts towards its guard's minutes asleep.
 theorem napInMinutesAsleep ∀ (naps: List Nap) (nap: Nap)
     (inNaps: nap ∈ naps):
-    nap.awake - nap.asleep ≤ minutesAsleep naps nap.guard :=
+    nap.awake.value - nap.asleep.value ≤ minutesAsleep naps nap.guard :=
   let own := (each: Nap) => each.guard == nap.guard
   List.memLeSumBy
-    (each => each.awake - each.asleep)
+    (each => each.awake.value - each.asleep.value)
     (naps.filter own)
     nap
     (List.memFilterIntro naps own inNaps arithmetic)
@@ -55,7 +55,7 @@ theorem minuteScores ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyL
     (there: Map.get (naps.filter (.length > 0) |> .groupBy .guard) guard = Some guardNaps):
     Scores (Map.counts (guardNaps.flatMap .minutes)) (_ count => count) (timesAsleep naps guard) :=
   let minutes := guardNaps.flatMap .minutes
-  let times: ∀ (minute: Nat) => minutes.count (== minute) = timesAsleep naps guard minute := minute =>
+  let times: ∀ (minute: Minute) => minutes.count (== minute) = timesAsleep naps guard minute := minute =>
     Eq.trans
       (timesAsleepGroup (naps.filter (.length > 0)) guard guardNaps there minute)
       (timesAsleepSlept naps guard minute)
@@ -72,10 +72,13 @@ theorem groupHasNap ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyLi
     ∃ (nap: Nap) => nap ∈ naps ∧ nap.guard = guard ∧ nap.asleep < nap.awake :=
   let own := groupNaps (naps.filter (.length > 0)) guard
   rewrite there at own then
-    let first: guardNaps.head ∈ guardNaps.toList := Inl byComputing
-    let (inSlept, mine) := List.memFilter _ _ (rewrite own at first then first)
+    let first: guardNaps.head ∈ (naps.filter (.length > 0)).filter (.guard == guard) :=
+      rewrite <- own then Inl byComputing
+    let (inSlept, mine) := List.memFilter _ _ first
     let (inNaps, long) := List.memFilter naps _ inSlept
-    (guardNaps.head, inNaps, mine.read, arithmetic)
+    let sameValue := mine.read
+    let lasts := napLength guardNaps.head
+    (guardNaps.head, inNaps, arithmetic, arithmetic)
 
 --| `solvePart1` picks among its guard groups' entries; their keys are
 --| `maxKeysBy`'s winners.

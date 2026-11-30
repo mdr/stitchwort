@@ -17,12 +17,15 @@ def main(): {IO, Fail} () :=
 --| A guard's ID, the number after `#` in `Guard #10 begins shift`.
 type GuardId = new Nat
 
+--| A minute of the hour, 0 to 59: a moment, not a length of time.
+type Minute = new Nat
+
 --| One line of the input: when something happened, and what.
 type Record = { time: Timestamp, event: Event }
 
 --| A moment to the minute, `1518-11-01 00:05`. The fields run from the
 --| largest unit to the smallest.
-type Timestamp = { year: Nat, month: Nat, day: Nat, hour: Nat, minute: Nat }
+type Timestamp = { year: Nat, month: Nat, day: Nat, hour: Nat, minute: Minute }
 
 type Event =
   --| `Guard #10 begins shift`.
@@ -44,7 +47,7 @@ def timestamp(): {Parse Char} Timestamp := {
   month = (Parse.char '-'; Parse.nat()),
   day = (Parse.char '-'; Parse.nat()),
   hour = (Parse.char ' '; Parse.nat()),
-  minute = (Parse.char ':'; Parse.nat())
+  minute = Minute (Parse.char ':'; Parse.nat())
 }
 
 --| `Guard #10 begins shift`, `falls asleep` or `wakes up`.
@@ -56,7 +59,7 @@ def event(): {Parse Char} Event := Parse.oneOf [
 --| `1518-11-01 00:05`, as the input writes it.
 def Timestamp.text (time: Timestamp): Text :=
   let twoDigits := (number: Nat) => Text.padLeft "${number}" 2 '0'
-  "${time.year}-${twoDigits time.month}-${twoDigits time.day} ${twoDigits time.hour}:${twoDigits time.minute}"
+  "${time.year}-${twoDigits time.month}-${twoDigits time.day} ${twoDigits time.hour}:${twoDigits time.minute.value}"
 
 --| Whether two moments fall on the same calendar day.
 def Timestamp.sameDay (time other: Timestamp): Bool :=
@@ -65,7 +68,7 @@ def Timestamp.sameDay (time other: Timestamp): Bool :=
 --| A spell of one guard asleep at their post, in minutes of the midnight
 --| hour: asleep from `asleep` up to but not including `awake`, the minute
 --| they wake up counting as awake.
-type Nap = { guard: GuardId, asleep: Nat, awake: Nat }
+type Nap = { guard: GuardId, asleep: Minute, awake: Minute }
 
 --| The naps the records describe, in time order. The records may come in
 --| any order. The puzzle promises that a `falls asleep` or `wakes up`
@@ -113,10 +116,10 @@ def Record.wokeUp (record: Record): Option Timestamp := record.event |> match so
 def Event.shiftGuard: Event → Option GuardId := match some | BeginsShift guard => guard
 
 --| How many minutes the nap lasts.
-def Nap.length (nap: Nap): Nat := nap.awake - nap.asleep
+def Nap.length (nap: Nap): Nat := nap.minutes.length
 
 --| The minutes of the midnight hour the guard was asleep.
-def Nap.minutes (nap: Nap): List Nat := nap.asleep ..< nap.awake
+def Nap.minutes (nap: Nap): List Minute := (nap.asleep.value ..< nap.awake.value).map Minute
 
 --| Strategy 1: the guard asleep for the most minutes in all, times the minute
 --| they were most often asleep. Fails if nobody slept, or on a tie for
@@ -128,11 +131,11 @@ def solvePart1 (naps: List Nap): {Fail} Nat :=
       |> .toList
       |> .maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length)
       |> theOne "guards tie for the most minutes asleep"
-  guard.value * mostAsleepMinute guardNaps
+  guard.value * (mostAsleepMinute guardNaps).value
 
 --| The minute of the midnight hour that falls within the most of these naps.
 --| Fails if every nap is empty, or on a tie.
-def mostAsleepMinute (naps: NonEmptyList Nap): {Fail} Nat :=
+def mostAsleepMinute (naps: NonEmptyList Nap): {Fail} Minute :=
   naps.flatMap .minutes |> Map.counts |> .maxKeysBy (_ count => count) |> theOne "minutes tie for the most asleep"
 
 --| Strategy 2: of all guards, the one most often asleep on the same minute,
@@ -143,7 +146,7 @@ def solvePart2 (naps: List Nap): {Fail} Nat :=
       |> Map.counts
       |> .maxKeysBy (_ count => count)
       |> theOne "guard and minute pairs tie for the most asleep"
-  guard.value * minute
+  guard.value * minute.value
 
 --| The one winner. Fails if there is none, since then nobody slept, or if
 --| several tie, saying how many and over what.
