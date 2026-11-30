@@ -20,6 +20,7 @@ mod breaks_cmd;
 mod build;
 mod doc_cmd;
 mod lint_cmd;
+mod lint_std;
 mod oracle_cmd;
 mod oracle_sites;
 mod rename_cmd;
@@ -592,8 +593,26 @@ enum Command {
     Lint {
         /// Files (a name ending in `.sw`, or with a `/`), or namespaces of
         /// the project, each with every namespace under it (all of them if
-        /// none are named); not both
+        /// none are named); not both. With --std: library files or folders
+        /// (`Nat/Arith.sw`, `Nat` or `Std.Nat.Arith`, with everything
+        /// under them), all of the library if none are named
         targets: Vec<String>,
+        /// The targets are the standard library's: list the lints its files
+        /// give, which `check` never shows (they are pinned for programs),
+        /// without the check cache; the files they need are loaded but
+        /// their lints not listed. Reads the library `--std-dir` names (or
+        /// the usual one). With --fix, changes the library's source (see
+        /// --std-root), each fix tried on an edited copy of it, as the
+        /// fix's class promises but judged by declaration hashes alone: a
+        /// fix that moves a hash is refused (convertible ones can't be
+        /// shown), and proved-equal ones are skipped unless the whole
+        /// library is the target
+        #[arg(long, conflicts_with = "project")]
+        std: bool,
+        /// With --std --fix: the library's source folder (default:
+        /// `crates/elab/src/std` here or above)
+        #[arg(long, value_name = "DIR", requires = "std")]
+        std_root: Option<PathBuf>,
         /// The project folder, if not the folder you're in or the nearest
         /// one above it
         #[arg(long)]
@@ -617,8 +636,9 @@ enum Command {
         /// With --fix: print the diff, and write nothing
         #[arg(long, requires = "fix")]
         dry_run: bool,
-        /// With --fix: print the result as JSON (version 1)
-        #[arg(long, requires = "fix")]
+        /// With --fix: print the result as JSON (version 1). With --std
+        /// alone: print the library's lints and declaration hashes as JSON
+        #[arg(long)]
         json: bool,
     },
     /// Print the version, where the standard library is read from, and a
@@ -1608,6 +1628,29 @@ fn run(cli: Cli) -> ExitCode {
             (carry_over || carry_over_from_environment(), recheck),
             jobs_asked(jobs),
         ),
+        Command::Lint {
+            targets,
+            std: true,
+            std_root,
+            cache,
+            fix,
+            dry_run,
+            json,
+            ..
+        } => lint_std::run(&lint_std::Args {
+            targets: &targets,
+            fix: &fix,
+            dry_run,
+            json,
+            std_root: std_root.as_deref(),
+            cache: &cache,
+        }),
+        Command::Lint {
+            json: true, fix, ..
+        } if fix.is_empty() => {
+            eprintln!("error: `lint --json` is for `--fix` or `--std`");
+            ExitCode::from(2)
+        }
         Command::Lint {
             targets,
             project,

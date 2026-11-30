@@ -161,3 +161,96 @@ fn fix_names_a_lint_with_a_fix() {
     assert_eq!(out.status.code(), Some(2));
     assert_eq!(read(&dir, "src/fixes.sw"), fixes);
 }
+
+fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// SW-5342: the library's lints are listed by `lint --std`, which `check`
+/// never shows for it. `Parse.Tests.wordOf` is a `match` of its parameter
+/// whose arms are `Some e` and `None` (SW-5336).
+#[test]
+fn lint_std_lists_a_hint_of_a_library_file() {
+    let out = stitchwort(&repository(), &["lint", "--std", "Parse.Tokens"]);
+    let table = String::from_utf8_lossy(&out.stdout);
+    let report = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        table.contains("L-MATCH-SOME\tstd/Parse/Tokens.sw\t"),
+        "{table}\n{report}"
+    );
+    assert!(report.contains("library file"), "{report}");
+    let found = stitchwort(&repository(), &["check", "--std", "Parse.Tokens"]);
+    assert!(
+        !String::from_utf8_lossy(&found.stderr).contains("L-MATCH-SOME"),
+        "check shows no library hint"
+    );
+}
+
+/// SW-5342: `--std --fix=NAME --dry-run` finds the library's fixes and
+/// writes nothing. `wordOf`'s fix moves its hash (convertible), which the
+/// library's trial, comparing hashes, refuses.
+#[test]
+fn lint_std_fix_refuses_a_fix_that_moves_a_hash_and_writes_nothing() {
+    let path = repository().join("crates/elab/src/std/Parse/Tokens.sw");
+    let before = std::fs::read_to_string(&path).unwrap();
+    let out = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "--fix=match-some",
+            "--dry-run",
+            "Parse.Tokens",
+        ],
+    );
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("refused match-some: Parse/Tokens.sw:") && text.contains("would change"),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+/// SW-5342: `--std --fix=NAME` writes a fix its trial accepted into the
+/// library's source folder (a copy here), with the hashes kept.
+#[test]
+fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
+    let copy =
+        std::env::temp_dir().join(format!("stitchwort-lint-std-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&copy);
+    copy_dir(&repository().join("crates/elab/src/std"), &copy);
+    let out = stitchwort(
+        &repository(),
+        &[
+            "lint",
+            "--std",
+            "--fix=unused-pattern",
+            "--std-root",
+            copy.to_str().unwrap(),
+            "Parse.Tokens",
+        ],
+    );
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let after = std::fs::read_to_string(copy.join("Parse/Tokens.sw")).unwrap();
+    let _ = std::fs::remove_dir_all(&copy);
+    assert!(
+        text.contains("fixed unused-pattern (convertible): Parse/Tokens.sw:"),
+        "{text}\n{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(after.contains("| [token, .._] => token.offset"), "{after}");
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), &target).unwrap();
+        }
+    }
+}

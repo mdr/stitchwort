@@ -1152,7 +1152,7 @@ fn std_sweep(args: &Args, files: &[PathBuf]) -> ExitCode {
 
 /// The line numbers a report gives after `path:`, each with the error
 /// it's under.
-fn lines_named<'a>(report: &'a str, path: &str) -> Vec<(u32, &'a str)> {
+pub(super) fn lines_named<'a>(report: &'a str, path: &str) -> Vec<(u32, &'a str)> {
     let mut out = Vec::new();
     let needle = format!("{path}:");
     let mut error = "";

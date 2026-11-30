@@ -38,7 +38,7 @@ fn print_json(value: Value) {
     println!("{}", serde_json::to_string_pretty(&value).expect("JSON"));
 }
 
-fn refused(json: bool, message: String) -> ExitCode {
+pub(super) fn refused(json: bool, message: String) -> ExitCode {
     if json {
         print_json(json!({ "version": 1, "status": "refused", "message": message }));
     } else {
@@ -53,22 +53,24 @@ fn is_file(target: &str) -> bool {
     target.ends_with(".sw") || target.contains('/')
 }
 
-pub(super) fn fix(args: &Args) -> ExitCode {
-    let selection = match args.only {
+/// The fixes `--fix` asks for, or what is wrong with the options.
+pub(super) fn selection(only: &[String]) -> Result<Selection, String> {
+    match only {
         [] => unreachable!("`--fix` was given"),
-        [name] if name.is_empty() => Selection::Unasked,
-        [name] => match lint_fix::named(name) {
-            Ok(lint) => Selection::Named(lint.name),
-            Err(message) => return refused(args.json, message),
-        },
-        _ => {
-            return refused(
-                args.json,
-                "`--fix` takes one lint at a time: `--fix=NAME`, not a list or repeated; \
-                 run it again for another lint"
-                    .to_string(),
-            );
-        }
+        [name] if name.is_empty() => Ok(Selection::Unasked),
+        [name] => lint_fix::named(name).map(|lint| Selection::Named(lint.name)),
+        _ => Err(
+            "`--fix` takes one lint at a time: `--fix=NAME`, not a list or repeated; \
+                  run it again for another lint"
+                .to_string(),
+        ),
+    }
+}
+
+pub(super) fn fix(args: &Args) -> ExitCode {
+    let selection = match selection(args.only) {
+        Ok(selection) => selection,
+        Err(message) => return refused(args.json, message),
     };
     let (project, mut live) =
         match super::trial_cmd::load(args.project, args.cache, "fix the lints of", "lint --fix") {
@@ -128,7 +130,7 @@ pub(super) fn fix(args: &Args) -> ExitCode {
             }
         }
     }
-    print_report(args, &report, write);
+    print_report(args.json, args.dry_run, &report, write);
     ExitCode::from(if clean { CLEAN } else { PROBLEMS })
 }
 
@@ -153,17 +155,17 @@ fn where_(f: &Fixed) -> String {
     }
 }
 
-fn print_report(args: &Args, report: &Report, written: bool) {
+pub(super) fn print_report(json: bool, dry_run: bool, report: &Report, written: bool) {
     let status = if !report.clean() {
         "problems"
     } else if written {
         "written"
-    } else if args.dry_run {
+    } else if dry_run {
         "dry-run"
     } else {
         "clean"
     };
-    if args.json {
+    if json {
         let diffs: Vec<Value> = report
             .after
             .iter()
@@ -186,7 +188,7 @@ fn print_report(args: &Args, report: &Report, written: bool) {
         }));
         return;
     }
-    if args.dry_run {
+    if dry_run {
         for (path, after) in &report.after {
             print!("{}", lint_fix::diff(path, &report.before[path], after));
         }

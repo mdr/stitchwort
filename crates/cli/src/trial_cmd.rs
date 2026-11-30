@@ -360,7 +360,7 @@ fn read_edits(path: &Path, live: &LiveProject, dir: &Path) -> Result<Vec<Edit>, 
     Ok(edits)
 }
 
-fn decl_json(d: &DeclHash, uses: bool) -> Value {
+pub(super) fn decl_json(d: &DeclHash, uses: bool) -> Value {
     let mut v = json!({
         "kind": d.kind.word(),
         "name": d.name,

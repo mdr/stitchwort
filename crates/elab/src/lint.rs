@@ -832,7 +832,18 @@ impl Elaborator {
     }
 
     fn recording_facts(&self) -> bool {
-        !self.unit.loading_prelude && self.library_stack_is_empty()
+        self.lints_reach_here()
+    }
+
+    /// Whether the code being elaborated is a program's, or a library
+    /// file's under `stitchwort lint --std`.
+    fn lints_reach_here(&self) -> bool {
+        if self.library_stack_is_empty() {
+            !self.unit.loading_prelude
+        } else {
+            // A library file loads as the prelude does (`Unit::nested`).
+            self.options.library_lints
+        }
     }
 
     /// The field written at `field` found the definition `id`.
@@ -1279,13 +1290,14 @@ impl Elaborator {
     /// Whether lints are reported: programs only. The core's warnings reach
     /// every program, and the library's are pinned (`warning_pins.tsv`) at
     /// the style warnings it had, so the new lints wait for the library's
-    /// sweep (docs/proposals/lint.md §7, L5). `STITCHWORT_LINTS=0` turns
+    /// sweep (docs/proposals/lint.md §7, L5); `stitchwort lint --std` asks
+    /// for them (`Options::library_lints`). `STITCHWORT_LINTS=0` turns
     /// them off, to measure what they cost.
     pub(crate) fn lints_on(&self) -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let on =
             *ON.get_or_init(|| stitchwort_core::env_flag::env_flag_or("STITCHWORT_LINTS", true));
-        !self.unit.loading_prelude && self.library_stack_is_empty() && on
+        self.lints_reach_here() && on
     }
 
     /// The lints a declaration that checked has of its own, found in the
