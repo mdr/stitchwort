@@ -32768,7 +32768,7 @@
     {
       "id": 5340,
       "title": "VS Code extension restarts its language server by itself when the server binary is rebuilt (no window reload; retire keystroke-driven vscode:reload)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5340",
       "labels": [
@@ -32779,7 +32779,11 @@
       "body": "\nMatt via the AoC 2018 session, 30 Nov 2026: the extension should notice when the server binary is rebuilt (target/release/stitchwort) and restart its language server itself, so no window reload is needed. task vscode:reload drives the window with keystroke automation: it interferes when Matt is typing, has twice closed the aoc window instead of reloading it, and once left the old server running.\n\nShape (orchestrator's call): watch the resolved server binary (whatever path the extension launches; follow a symlink) with fs.watch plus an mtime/size/inode check, debounce until the file stops changing (a build writes it in steps; a few hundred ms of quiet and a successful stat), then do what stitchwort.restartServer does, cancelling pending requests cleanly. Status-bar note 'Stitchwort: server restarted (new build)' for a few seconds. A setting to turn it off (default on). If the binary disappears mid-build, wait rather than restart onto nothing. If the .vsix itself changed (extension version), show a notification offering Reload Window instead of automation. Tests in editors/vscode/test (node --test) for the debounce and decision logic. Then: decide whether task vscode:install still needs RELOAD/vscode:reload; prefer dropping the keystroke automation from vscode:install's default and say so in editors/vscode/README.md.\n\n\n\nLane note (Sonnet, 30 Nov): rebuild.js (watcher, debounce, decisions, tested with a fake clock), extension.js wiring, setting stitchwort.restartOnRebuild, Reload Window notice for a newer extension; vscode:reload and RELOAD=1 removed (nothing else used them). Needs a check in VS Code by Matt.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "16a781ea9",
+        "56d23eea9",
+        "9434bc4ad"
+      ]
     },
     {
       "id": 5341,
