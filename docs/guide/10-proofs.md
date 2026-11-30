@@ -935,6 +935,8 @@ theorem fitsOrBigger ∀ (booking: Booking) (capacity: Nat) (h: booking.fits cap
 
 So a lemma can be stated about the test, which is what programs hand you, and proved from the statements you already have.
 
+Where the reading is a `∧`, a tuple builds it as it takes it apart: `(positive, small)` for `fitsFrom`, and for a longer test `a && b && c`, `(ha, hb, hc)`, which is `Both ha (Both hb hc)`.
+
 A proof of the whole reading builds the fact too, with no constructor: where a test fact is expected, the compiler accepts a proof of what it reads as, and a function where the reading is a "for all", a `≠` or a `¬`:
 
 <!-- snippet: tests-and-propositions.sw#build-from-proof -->

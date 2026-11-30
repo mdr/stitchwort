@@ -1485,6 +1485,36 @@ pub(crate) fn for_ctor(cx: &Ctx, d: DataId, expected: &Value, span: Span) -> Res
     }
 }
 
+/// For a tuple checked against a test fact `expected`: the reading it is
+/// checked against, or `None` where `expected` isn't a test fact. A tuple
+/// builds a proof of `∧` or `∃` (docs/proposals/proof-tuples.md), so the
+/// reading must be one, as `Both` and `Witness` need.
+pub(crate) fn for_tuple(cx: &Ctx, expected: &Value, span: Span) -> Result<Option<Found>> {
+    let Some((test, polarity)) = test_fact(cx, &expected_as_written(cx, expected)?)? else {
+        return Ok(None);
+    };
+    let read = read_through(cx, &test, polarity)?;
+    match read {
+        Read::Found(found)
+            if matches!(force(&cx.g(), found.prop.clone())?,
+                Value::Data(d, _) if cx.g().env.registry().is_data(Builtin::And, d)
+                    || cx.g().env.registry().is_data(Builtin::Exists, d)) =>
+        {
+            Ok(Some(found))
+        }
+        read => {
+            let error = no_reading(cx, span, &test, polarity, "built with a tuple", &read, None);
+            Err(match read {
+                Read::Found(found) => error.with_note(format!(
+                    "a tuple builds a proof of `∧` or `∃`, and `{}` isn't one",
+                    cx.show(&found.prop)
+                )),
+                _ => error,
+            })
+        }
+    }
+}
+
 /// For a record literal checked against a test fact `expected` (§6.6):
 /// the reading it is checked against, or `None` where `expected` isn't a
 /// test fact.
