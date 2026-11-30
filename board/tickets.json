@@ -1,5 +1,5 @@
 {
-  "next": 5210,
+  "next": 5216,
   "tickets": [
     {
       "id": 47,
@@ -29987,9 +29987,9 @@
     {
       "id": 5186,
       "title": "stitchwort lint NAME: when NAME is a file's stem or path rather than its declared namespace (Aoc.Year2024.Day18.Tests.Examples), say which namespace the file declares",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5186",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -29997,7 +29997,7 @@
       "epic": "diagnostics",
       "body": "SW-5176 friction, 29 Nov 2026.",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-11-30",
       "commits": []
     },
     {
@@ -30391,6 +30391,102 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Reported by Overmind, 30 Nov, at 2a0bd2cbb. Reproducer: `def f: Int := g (- 1 algebra)`; `- 1 algebra` alone fails too. Fine: `- 1 y`, `- 1 2`, `- 1 (y)`, `- 1 [y]`, `- 1 _`, `- 1 ?`, `-1 algebra`, `- x algebra`. Of the lexer keywords tried in that position, only algebra and arithmetic fail. Overmind's guess (unconfirmed): the check that keeps the space in `- 1 y` doesn't count these keywords as arguments, so the output reads as `-1 algebra`. Unlikely to type-check, but the formatter must keep the tree. Check tools/fmt for the same. Siblings: SW-5201, SW-5204.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5210,
+      "title": "Std Map: a lemma linking get to getOr, m.get key = Some v → m.getOr key d = v (2018 Day 3 used a bare rewrite)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Part1.sw part1Correct got by with a bare `rewrite found`. Check the converse/None form too (m.get key = None → m.getOr key d = d) and Set/other maps with getOr.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5211,
+      "title": "Std List: two places give count ≥ 2, and count ≥ 2 plus one passing place gives another (2018 Day 3's countTwoPlaces and otherPlace), the step up from List.countPositive",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Both in Day03 Proofs/Part2.sw: i ≠ j with p (xs[i]) and p (xs[j]) → count p xs ≥ 2; and count p xs ≥ 2 with p (xs[i]) → ∃ j ≠ i, p (xs[j]). Needed for any 'exactly one' or 'no duplicates' proof. Move them to std with docs; replace the day's copies once merged.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5212,
+      "title": "Std Nat: two ranges a ..< b and c ..< d share a number exactly when Nat.max a c < Nat.min b d (2018 Day 3's rangesShare)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Day03 Proofs/Rect.sw rangesShare, proved by arithmetic. Interval overlap recurs across AoC: grep aoc/ for other copies and point them at the std lemma.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5213,
+      "title": "A proof can't name a clause lambda from the program: `xs.find (match | (p, c) => …)` compiles to a hidden helper, and the same lambda written in a proof is a different function, so 2018 Day 3 had to extract a named def (isApart); works against the house style preferring clause lambdas",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:design",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). AoC 2018 session rates this the most important of its six. Needs design: e.g. clause lambdas with the same text and context elaborate to the same helper (hash-consed), or the helper's name is reachable, or conversion unfolds the helpers so two copies are definitionally equal. Opus design note first (docs/proposals/), then Matt's decision.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5214,
+      "title": "Building a Bool fact a && b && c && d with a tuple (a, b, c, d) is refused, though the same tuple takes the fact apart as a pattern; 2018 Day 3 had to write Both a (Both b (Both c d))",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). See Day03 Proofs/Rect.sw overlapsShares, where both sides appear. Related: SW-3559 (E-NO-READING names Both when the user wrote a tuple), SW-4484. Make the tuple build what it takes apart.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5215,
+      "title": "Inference needs annotations in proofs: `entry => entry.snd > 1` comes out as a Prop until typed (Point, Nat) → Bool, and a record literal ({ x = …, y = … }: Point) passed to List.memMapElim needs its type written each time (four times in 2018 Day 3 Part1.sw)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Two cases: (1) a lambda whose body is a comparison defaults to Prop where the expected type (a predicate for List.filter/count, Bool) should decide; (2) a record literal argument where the parameter's type is known (or unifiable) should take it. Reproduce each on a small file first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
