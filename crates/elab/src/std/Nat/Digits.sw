@@ -263,13 +263,14 @@ theorem Nat.fromDigitsAcc ∀ (n: Nat) (acc: List Nat):
     | False =>
       calc Nat.fromDigits (n.digitsAcc acc)
         _ = Nat.fromDigits ((n / 10).digitsAcc [n % 10, ..acc]) := Eq.cong Nat.fromDigits (Nat.digitsAccBig n acc e)
-        _ = n / 10 * (Nat.pow 10 acc.length * 10) + Nat.fromDigits [n % 10, ..acc] :=
+        _ = n / 10 * (Nat.pow 10 (List.length acc) * 10) + Nat.fromDigits [n % 10, ..acc] :=
           Nat.fromDigitsAcc (n / 10) [n % 10, ..acc] [decreasing := Nat.divTenLess n e]
-        _ = n / 10 * (Nat.pow 10 acc.length * 10) + (n % 10 * Nat.pow 10 acc.length + Nat.fromDigits acc) :=
+        _ = n / 10 * (Nat.pow 10 (List.length acc) * 10)
+            + (n % 10 * Nat.pow 10 (List.length acc) + Nat.fromDigits acc) :=
           Eq.cong (t => (n / 10) * Nat.pow 10 (Succ (List.length acc)) + t) (Nat.fromDigitsCons (n % 10) acc)
-        _ = (n / 10 * 10 + (n % 10)) * Nat.pow 10 acc.length + Nat.fromDigits acc :=
+        _ = (n / 10 * 10 + (n % 10)) * Nat.pow 10 (List.length acc) + Nat.fromDigits acc :=
           Nat.shiftDigitArith (n / 10) (n % 10) (Nat.pow 10 (List.length acc)) (Nat.fromDigits acc)
-        _ = n * Nat.pow 10 acc.length + Nat.fromDigits acc :=
+        _ = n * Nat.pow 10 (List.length acc) + Nat.fromDigits acc :=
           Eq.cong (t => t * Nat.pow 10 (List.length acc) + Nat.fromDigits acc) (Nat.divModEq n 10).flipped
 
 theorem Nat.fromDigitsDigitsAcc ∀ (n: Nat): Nat.fromDigits (Nat.digitsAcc n []) = n :=
@@ -335,8 +336,8 @@ theorem Nat.digitsShift ∀ (ds: List Nat) (a: Nat)
         (Eq.cong (n => (Nat.digits n).toList) (algebra: a * 1 + 0 = a))
         (Eq.flipped (List.appendNil (Nat.digits a).toList))
     | [d, ..ds], Both hd hds =>
-      calc (a * (Nat.pow 10 ds.length * 10) + Nat.fromDigits [d, ..ds]).digits.toList
-        _ = ((a * 10 + d) * Nat.pow 10 ds.length + Nat.fromDigits ds).digits.toList :=
+      calc (a * (Nat.pow 10 (List.length ds) * 10) + Nat.fromDigits [d, ..ds]).digits.toList
+        _ = ((a * 10 + d) * Nat.pow 10 (List.length ds) + Nat.fromDigits ds).digits.toList :=
           Eq.cong
             (n => (Nat.digits n).toList)
             (Eq.trans

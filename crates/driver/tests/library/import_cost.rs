@@ -38,7 +38,7 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        22520801,
+        9577824,
     ),
     (
         "Text",
@@ -53,7 +53,7 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        24845344,
+        11784036,
     ),
 ];
 

@@ -1284,3 +1284,12 @@ theorem List.countCongMem ∀ (xs: List a) (p1 p2: a → Bool)
     List.count xs p1 = List.count xs p2 :=
   List.foldLeftCongMem xs 0 (n x => Nat.succIf n (p1 x)) (n x => Nat.succIf n (p2 x)) (acc x m =>
     Eq.cong (b => Nat.succIf acc b) (ep x m))
+
+--| Two lists with the same head are equal only if their tails are.
+theorem List.consInjective ∀ (x: a) (ys zs: List a) (p: [x, ..ys] = [x, ..zs]): ys = zs :=
+  Eq.cong (xs => List.drop xs 1) p
+
+--| Two equal non-empty lists have the same head: the complement of
+--| [`List.consInjective`], which gives the tails when the heads are the same.
+theorem List.consInjectiveHead ∀ [x y: a] [xs ys: List a] (p: [x, ..xs] = [y, ..ys]): x = y :=
+  Eq.cong (list => (list.get 0).getOrElse x) p
