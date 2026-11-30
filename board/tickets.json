@@ -1,5 +1,5 @@
 {
-  "next": 5283,
+  "next": 5284,
   "tickets": [
     {
       "id": 47,
@@ -31695,6 +31695,22 @@
       ],
       "epic": "std-library",
       "body": "Matt via the AoC 2018 session (30 Nov 2026): 'Matt would like a Map.maxBy in std'. Day 4 part 1 goes through .toList twice (aoc/src/Aoc/Year2018/Day04/Day04.sw solvePart1). Shape as Map.find: f: k → v → b, Option (k, v). minBy added for symmetry (orchestrator's call).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5283,
+      "title": "Lint: a name bound in a pattern (a lambda's tuple pattern, a match arm, a let pattern) and never used gets a hint with the quick fix _ ; then consider unused lets; parameters only with care (instances, interface methods, deliberately unused hypotheses in proofs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'warn about a name bound in a pattern but never used, with the quick fix of writing _ instead'. AoC 2018 day 4: .maxBy (((guard, own)) => own.sumBy .length), .map (((minute, times)) => guard * minute). Today lint reports nothing for: let spare := n + 1; n / pairs.map (((a, b)) => a) / match o with | Some x => 0 | None => 1 / def paramUnused (n m: Nat): Nat := n. Pattern case is the ask; lets may fit the same lint; parameters need a D question if pursued. Count firings over aoc/std before choosing hint vs warning; fixer via lint --fix; editor quick fix.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
