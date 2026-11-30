@@ -93,8 +93,8 @@ test "a U-turn round one wall" :=
     #####
     """
   onTrack uTurn (solvePart1 1) == Ok 2
-    && savingExactly 2 uTurn 4 == Ok 1
-    && savingExactly 2 uTurn 2 == Ok 1
+    && savingExactly (length := 2) uTurn (saving := 4) == Ok 1
+    && savingExactly (length := 2) uTurn (saving := 2) == Ok 1
     && onTrack uTurn (solvePart2 1) == Ok 4
 test "a wall two thick needs three picoseconds" :=
   let thick := """
@@ -105,7 +105,7 @@ test "a wall two thick needs three picoseconds" :=
     ######
     """
   onTrack thick (track => (track.countCheats 2 1, track.countCheats 3 1)) == Ok (0, 2)
-    && savingExactly 3 thick 4 == Ok 1
+    && savingExactly (length := 3) thick (saving := 4) == Ok 1
 test "a short row is walled beyond its end" := onTrack """
   #####
   #S#E#

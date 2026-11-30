@@ -13,7 +13,12 @@ import Aoc.Year2025.Day02.Spec (..)
 import Std (Bool, List, Nat)
 
 test "written as" :=
-  (writtenAs [1, 2, 1, 2] 2 2, writtenAs [1, 2, 1, 2] 1 4, writtenAs [1, 1, 1] 1 3) == (True, False, True)
+  (
+    writtenAs [1, 2, 1, 2] (k := 2) (n := 2),
+    writtenAs [1, 2, 1, 2] (k := 1) (n := 4),
+    writtenAs [1, 1, 1] (k := 1) (n := 3)
+  )
+    == (True, False, True)
 
 def bruteSum (invalid: Nat → Bool) (r: Range): Nat := r.ids |> .filter invalid |> .sum
 
@@ -23,7 +28,7 @@ def agrees (r: Range): Bool :=
 --| Ranges of 40 ids starting every 13 up to 2000, and some that cross into
 --| more digits.
 def checkRanges: List Range :=
-  (List.rangeFrom 154 0 |> .map (i => range (13 * i) (13 * i + 39)))
+  (List.rangeFrom (count := 154) (start := 0) |> .map (i => range (13 * i) (13 * i + 39)))
     ++ [range 95 115, range 990 1010, range 9990 10010, range 99990 100010, range 111100 111200, range 999990 1000010]
 
 test "brute force agrees" := checkRanges.all agrees

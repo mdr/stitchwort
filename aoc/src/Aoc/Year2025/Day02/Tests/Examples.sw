@@ -29,7 +29,7 @@ test "a missing number" := parsed "11-" == Err "line 1, column 4: expected a num
 test "a trailing comma" := parsed "11-22," == Err "line 1, column 7: expected a number, got the end of the input"
 test "backwards" := parsed "22-11" == Err "line 1, column 6: the range 22-11 ends before it starts"
 
-test "weights" := (List.rangeFrom 11 2).map copiesWeight == [1, 1, 0, 1, -1, 1, 0, 0, -1, 1, 0]
+test "weights" := (List.rangeFrom (count := 11) (start := 2)).map copiesWeight == [1, 1, 0, 1, -1, 1, 0, 0, -1, 1, 0]
 
 test "single range" := sumOfIdsWrittenTwice (range 11 22) == 33
 test "no double counting" := sumOfIdsWrittenRepeatedly (range 111110 111112) == 111111

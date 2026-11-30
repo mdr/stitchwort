@@ -171,17 +171,18 @@ def inputs (bits x y: Nat): List (Wire, Bool) :=
 def sumOf (bits: Nat) (gates: List Gate) (x y: Nat): Option Nat := solvePart1 { initial = inputs bits x y, gates }
 
 def withSwaps (bits: Nat) (swaps: List (Text, Text)): Device := {
-  initial = inputs bits 0 0,
+  initial = inputs bits (x := 0) (y := 0),
   gates = applySwaps (adder bits) (swaps.map (((first, second)) => (Wire.ofName first, Wire.ofName second)))
 }
 
 test "the adder adds" :=
   [(0, 0), (1, 1), (13, 11), (255, 1), (170, 85), (255, 255)].all (((x, y)) => sumOf 8 (adder 8) x y == Some (x + y))
 
-test "a 45-bit adder adds" := sumOf 45 (adder 45) 35184372088831 12345678901 == Some (35184372088831 + 12345678901)
+test "a 45-bit adder adds" :=
+  sumOf (bits := 45) (adder 45) (x := 35184372088831) (y := 12345678901) == Some (35184372088831 + 12345678901)
 
 test "the adder is an adder" := [1, 2, 3, 8, 45].all (bits => isAdder (adder bits) bits)
-test "a one-bit adder" := sumOf 1 (adder 1) 1 1 == Some 2
+test "a one-bit adder" := sumOf (bits := 1) (adder 1) (x := 1) (y := 1) == Some 2
 test "no swaps needed" := solvePart2 (withSwaps 8 []) == Some ""
 test "an adder of no bits isn't one" := !(isAdder [] 0)
 
@@ -201,19 +202,20 @@ test "swaps across bits" :=
 --| Swapped outputs that leave the adder adding can't be found.
 test "swaps that change nothing" :=
   let swapped := withSwaps 8 [("g03", "t03"), ("p05", "c04")]
-  solvePart2 swapped == Some "" && sumOf 8 swapped.gates 200 100 == Some 300
+  solvePart2 swapped == Some "" && sumOf (bits := 8) swapped.gates (x := 200) (y := 100) == Some 300
 
 test "a swap that makes a loop" :=
   let looped := withSwaps 8 [("p03", "t03")]
-  sumOf 8 looped.gates 200 100 == None && solvePart2 looped == Some "p03,t03"
+  sumOf (bits := 8) looped.gates (x := 200) (y := 100) == None && solvePart2 looped == Some "p03,t03"
 
 test "more than four swaps" :=
   solvePart2 (withSwaps 16 [("z01", "c01"), ("z03", "c03"), ("z05", "c05"), ("z07", "c07"), ("z09", "c09")]) == None
 
 test "the repaired adder adds" :=
   let broken := withSwaps 16 [("z03", "g03"), ("p07", "t07"), ("c11", "t11"), ("p13", "z13")]
-  let fixed := applySwaps broken.gates (repair 4 16 broken.gates [] |> .getOrElse [])
-  sumOf 16 broken.gates 4660 22136 != Some 26796 && sumOf 16 fixed 4660 22136 == Some 26796
+  let fixed := applySwaps broken.gates (repair (budget := 4) (bits := 16) broken.gates [] |> .getOrElse [])
+  sumOf (bits := 16) broken.gates (x := 4660) (y := 22136) != Some 26796
+    && sumOf (bits := 16) fixed (x := 4660) (y := 22136) == Some 26796
 
 --| Three-bit adders where none of the swaps suggested for the first fault
 --| leads anywhere, so the swap comes from the wires of the faulty bit.

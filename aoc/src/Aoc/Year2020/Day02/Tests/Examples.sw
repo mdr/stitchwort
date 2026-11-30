@@ -30,8 +30,11 @@ test "a space in the password" := parsed "1-3 a: ab c" == Err "line 1, column 10
 
 def policy (low high: Nat) (password: Text): Entry := { low, high, letter = 'a', password }
 
-test "part 2 counts from 1" := (policy 1 2 "ab").validByPosition ∧ not (policy 0 1 "ba").validByPosition
-test "part 2, both positions hold the letter" := not (policy 1 2 "aa").validByPosition
-test "part 2, a position past the end" := (policy 1 5 "ab").validByPosition ∧ not (policy 4 5 "ab").validByPosition
-test "part 2, the same position twice" := not (policy 1 1 "a").validByPosition
-test "part 1, the bounds are inclusive" := (policy 2 2 "aab").validByCount ∧ not (policy 3 4 "aab").validByCount
+test "part 2 counts from 1" :=
+  (policy (low := 1) (high := 2) "ab").validByPosition ∧ not (policy (low := 0) (high := 1) "ba").validByPosition
+test "part 2, both positions hold the letter" := not (policy (low := 1) (high := 2) "aa").validByPosition
+test "part 2, a position past the end" :=
+  (policy (low := 1) (high := 5) "ab").validByPosition ∧ not (policy (low := 4) (high := 5) "ab").validByPosition
+test "part 2, the same position twice" := not (policy (low := 1) (high := 1) "a").validByPosition
+test "part 1, the bounds are inclusive" :=
+  (policy (low := 2) (high := 2) "aab").validByCount ∧ not (policy (low := 3) (high := 4) "aab").validByCount

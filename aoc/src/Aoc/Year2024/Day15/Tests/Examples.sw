@@ -93,18 +93,22 @@ test "large example, part 2" := documentOf largeExample |> .map solvePart2 == Ok
 test "wide example, part 2" := documentOf wideExample |> .map solvePart2 == Ok 618
 
 test "large example, the final map" :=
-  documentOf largeExample |> .map (document => draw False (document.warehouse.moveAll document.moves) 10 10)
+  documentOf largeExample
+    |> .map (document => draw (wide := False) (document.warehouse.moveAll document.moves) (height := 10) (width := 10))
     == Ok ["##########", "#.O.O.OOO#", "#........#", "#OO......#", "#OO@.....#", "#O#.....O#", "#O.....OO#",
       "#O.....OO#", "#OO....OO#", "##########"]
 
 test "large example, the widened map" :=
-  documentOf largeExample |> .map (document => draw True document.warehouse.widen 10 20)
+  documentOf largeExample
+    |> .map (document => draw (wide := True) document.warehouse.widen (height := 10) (width := 20))
     == Ok ["####################", "##....[]....[]..[]##", "##............[]..##", "##..[][]....[]..[]##",
       "##....[]@.....[]..##", "##[]##....[]......##", "##[]....[]....[]..##", "##..[][]..[]..[][]##",
       "##........[]......##", "####################"]
 
 test "large example, part 2's final map" :=
-  documentOf largeExample |> .map (document => draw True (document.warehouse.widen.moveAllWide document.moves) 10 20)
+  documentOf largeExample
+    |> .map (document =>
+      draw (wide := True) (document.warehouse.widen.moveAllWide document.moves) (height := 10) (width := 20))
     == Ok ["####################", "##[].......[].[][]##", "##[]...........[].##", "##[]........[][][]##",
       "##[]......[]....[]##", "##..##......[]....##", "##..[]............##", "##..@......[].[][]##",
       "##......[][]..[]..##", "####################"]
@@ -114,7 +118,8 @@ test "small example, each move" :=
   documentOf smallExample
     |> .map (document =>
       let maps :=
-        document.moves.scanLeft document.warehouse Warehouse.move |> .map (warehouse => draw False warehouse 8 8)
+        document.moves.scanLeft document.warehouse Warehouse.move
+          |> .map (warehouse => draw (wide := False) warehouse (height := 8) (width := 8))
       (maps.get 4, maps.get 7, maps.get 15))
     == Ok (
       Some ["########", "#..@OO.#", "##..O..#", "#...O..#", "#.#.O..#", "#...O..#", "#......#", "########"],
@@ -128,7 +133,7 @@ test "wide example, each move" :=
     |> .map (document =>
       let maps :=
         document.moves.scanLeft document.warehouse.widen Warehouse.moveWide
-          |> .map (warehouse => draw True warehouse 7 14)
+          |> .map (warehouse => draw (wide := True) warehouse (height := 7) (width := 14))
       (maps.get 0, maps.get 1, maps.get 6, maps.get 7 == maps.get 6, maps.get 11))
     == Ok (
       Some ["##############", "##......##..##", "##..........##", "##....[][]@.##", "##....[]....##", "##..........##",
@@ -165,18 +170,23 @@ test "the GPS of a box" := (at 1 4).gps == 104
 --| Edge cases, part 2.
 def wideOf (rows: Text): Result Warehouse Text := warehouseOf rows |> .map .widen
 
-test "widening" := wideOf "#O@." |> .map (warehouse => draw True warehouse 1 8) == Ok ["##[]@..."]
+test "widening" :=
+  wideOf "#O@." |> .map (warehouse => draw (wide := True) warehouse (height := 1) (width := 8)) == Ok ["##[]@..."]
 test "pushing a wide box left" :=
-  wideOf ".O@" |> .map (warehouse => draw True (warehouse.moveWide Left |> .moveWide Left) 1 6) == Ok ["[]@..."]
+  wideOf ".O@"
+    |> .map (warehouse => draw (wide := True) (warehouse.moveWide Left |> .moveWide Left) (height := 1) (width := 6))
+    == Ok ["[]@..."]
 test "pushing a wide box right" :=
-  wideOf "@O.." |> .map (warehouse => draw True (warehouse.moveWide Right) 1 8) == Ok [".@[]...."]
+  wideOf "@O.." |> .map (warehouse => draw (wide := True) (warehouse.moveWide Right) (height := 1) (width := 8))
+    == Ok [".@[]...."]
 --| A box under two others, the robot under its right half, and `walls`: the
 --| push up meets both boxes above.
 def stacked (walls: List Cell): Warehouse :=
   { walls = walls.toSet, boxes = [at 1 2, at 1 4, at 2 3].toSet, robot = at 3 4 }
 
 test "pushing a box up pushes both boxes on it" :=
-  draw True ((stacked []).moveWide Up) 4 8 == ["..[][]..", "...[]...", "....@...", "........"]
+  draw (wide := True) ((stacked []).moveWide Up) (height := 4) (width := 8)
+    == ["..[][]..", "...[]...", "....@...", "........"]
 test "a push up blocked above the right box moves nothing" := (stacked [at 0 5]).moveWide Up == stacked [at 0 5]
 test "a push up blocked above the left box moves nothing" := (stacked [at 0 2]).moveWide Up == stacked [at 0 2]
 test "a push up beside a wall moves" := (stacked [at 0 1]).moveWide Up |> .robot == at 2 4

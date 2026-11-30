@@ -72,7 +72,12 @@ test "example reversed" := example.map (tiles => (solvePart1 tiles.reverse, solv
 test "loop lines" :=
   loopLines [tile 1 1, tile 6 1, tile 6 4]
     == [line (tile 1 1) (tile 6 1), line (tile 6 1) (tile 6 4), line (tile 6 4) (tile 1 1)]
-test "is between" := isBetween 3 7 5 ∧ isBetween 7 3 5 ∧ isBetween 3 3 3 ∧ ¬(isBetween 3 7 8) ∧ ¬(isBetween 7 3 2)
+test "is between" :=
+  isBetween (one := 3) (other := 7) (value := 5)
+    ∧ isBetween (one := 7) (other := 3) (value := 5)
+    ∧ isBetween (one := 3) (other := 3) (value := 3)
+    ∧ ¬(isBetween (one := 3) (other := 7) (value := 8))
+    ∧ ¬(isBetween (one := 7) (other := 3) (value := 2))
 test "is on line" :=
   (tile 4 1).isOnLine (line (tile 1 1) (tile 6 1))
     ∧ (tile 6 1).isOnLine (line (tile 1 1) (tile 6 1))
@@ -90,7 +95,7 @@ def drawn (lines: List Line) (width height: Nat): List Text :=
     |> .map (y => 0 ..< width |> .map (x => if isRedOrGreen lines (tile x y) then '#' else '.') |> Text.fromList)
 
 test "red or green" :=
-  example.map (tiles => drawn (loopLines tiles) 14 9)
+  example.map (tiles => drawn (loopLines tiles) (width := 14) (height := 9))
     == Ok ["..............", ".......#####..", ".......#####..", "..##########..", "..##########..", "..##########..",
       ".........###..", ".........###..", ".............."]
 
