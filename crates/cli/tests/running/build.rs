@@ -141,21 +141,31 @@ fn build(dir: &Path, args: &[&str]) {
 }
 
 /// `stderr` without the lint diagnostics (`[L-NAME] ...`, up to the line
-/// that closes their snippet): style suggestions about the program, which
-/// build and run print before anything else. What's left is the runtime's
-/// and the linker's words, and every other diagnostic.
+/// that closes their snippet, and the `try:` line after it): style
+/// suggestions about the program, which build and run print before anything
+/// else. What's left is the runtime's and the linker's words, and every other
+/// diagnostic.
 fn without_lints(stderr: &str) -> String {
     let mut kept = String::new();
     let mut in_lint = false;
+    // A warning's `try:` line follows its box, outside it.
+    let mut after_box = false;
     for line in stderr.split_inclusive('\n') {
+        if after_box && line.starts_with("try:") {
+            after_box = false;
+            continue;
+        }
         if line.starts_with("[L-") {
             in_lint = true;
         }
         if !in_lint {
             kept.push_str(line);
-        } else if line.starts_with("────╯") {
+        } else if line.trim_end().trim_start_matches('─') == "╯" {
             in_lint = false;
+            after_box = true;
+            continue;
         }
+        after_box = false;
     }
     kept
 }

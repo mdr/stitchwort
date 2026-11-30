@@ -941,6 +941,33 @@ fn lint(dir: &Path, args: &[&str]) -> Output {
     with_caches(dir, &all)
 }
 
+/// A definition-shaped `L-MATCHES` at level hint is hidden by `check` whole,
+/// its `try:` line too: only the count is printed. `lint` shows both
+/// (SW-5351).
+#[test]
+fn a_hidden_definition_lint_hint_prints_only_its_count_under_check() {
+    let dir = project(
+        "hidden_definition_hint",
+        &[
+            ("stitchwort.yaml", "lint:\n  levels:\n    matches: hint\n"),
+            (
+                "src/t.sw",
+                "namespace T\n\ndef f: Nat → Bool\n  | 0 => True\n  | _ => False\n",
+            ),
+        ],
+    );
+    let checked = with_caches(&dir, &["check", "T", "--no-cache"]);
+    assert_eq!(checked.status.code(), Some(0), "{}", err(&checked));
+    assert_eq!(
+        err(&checked).trim_end(),
+        "checked 1 namespace of proj\n1 lint hint, not shown: `stitchwort lint` lists them",
+    );
+    let linted = lint(&dir, &["T"]);
+    let message = err(&linted);
+    assert!(message.contains("[L-MATCHES]"), "{message}");
+    assert!(message.contains("try: write `matches |`"), "{message}");
+}
+
 #[test]
 fn lint_an_unknown_namespace_is_an_error_with_no_hint_count() {
     let dir = lint_project("lint_unknown");
