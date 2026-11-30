@@ -30704,7 +30704,7 @@
     {
       "id": 5227,
       "title": "Std Nat: bitLength (binary digits, 0 for 0) and ceilLog2 (smallest k with n ≤ 2^k), by halving like Nat.shiftRight, with n < 2^n.bitLength, 2^(n.bitLength - 1) ≤ n for n > 0, n ≤ 2^n.ceilLog2 and its minimality",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5227",
       "labels": [
@@ -30712,10 +30712,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's quadtree needs its size; its old 0 ..< 64 |> .find (level => 2^level ≥ extent) |> .getOr 64 silently made the tree too small past 2^64 (fixed locally with a fuel-bounded levelFor in /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Quadtree.sw, read-only). No other copy in the repo; segment trees and range-halving structures want it. Place in std/Nat/Bits.sw; full API docs; std core rules apply if Nat core changes.\n\nStd already has a private fuel-based bit length: Float.Model.bitLengthSlow / bitLengthBy (std/Float/Model.sw:34-48). Consider having Float.Model use Nat.bitLength once it exists, if it keeps Float's costs (check its pins).\n",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's quadtree needs its size; its old 0 ..< 64 |> .find (level => 2^level ≥ extent) |> .getOr 64 silently made the tree too small past 2^64 (fixed locally with a fuel-bounded levelFor in /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Quadtree.sw, read-only). No other copy in the repo; segment trees and range-halving structures want it. Place in std/Nat/Bits.sw; full API docs; std core rules apply if Nat core changes.\n\nStd already has a private fuel-based bit length: Float.Model.bitLengthSlow / bitLengthBy (std/Float/Model.sw:34-48). Consider having Float.Model use Nat.bitLength once it exists, if it keeps Float's costs (check its pins).\n\nAdded Nat.bitLength, Nat.ceilLog2 and lemmas ltPowBitLength, bitLengthLeOfLt, powBitLengthLe, lePowCeilLog2, ceilLog2LeOfLe in Nat/Bits.sw; hash snapshot additions only; library pins and audit Std.Nat pass. Float.Model not changed.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "4e814150a"
+      ]
     },
     {
       "id": 5228,
