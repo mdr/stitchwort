@@ -1,5 +1,5 @@
 {
-  "next": 5355,
+  "next": 5356,
   "tickets": [
     {
       "id": 47,
@@ -33040,6 +33040,22 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5349's report (30 Nov 2026): (1) the equation-lemma rule renames a lowercased constructor segment in any equation name, so another type's same-named constructor's lemmas give a false 'changed' report; (2) a type rename always maps a constructor with the type's name, so a type with a constructor named like the new name may give a false 'changed'; (3) a named instance argument [area := …] has no reference of its own (found by position); (4) named fields on ordinary constructors are untested for rename; (5) rename can't: tests, a new type's value field, a namespace to another parent, import items (import Probe (Types)); changed JS export keys not reported; (6) after a parse error a diagnostic was attributed to the wrong declaration ('error in Shape'). Also friction: stitchwort uses doesn't take a constructor's name; docs/syntax.md doesn't say how a file's path relates to its namespace.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5355,
+      "title": "check_decimal recurses once per new-type layer without a guard (recursion test red since SW-5339)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Overmind at 1e2c172ab (30 Nov 2026): stitchwort-core::it recursion::self_recursion_is_guarded_or_stated fails: 'New (add a guard, a // Depth: reason, or an allowlist entry): crates/elab/src/numbers.rs:check_decimal'. Since SW-5339 (f7825ae9e), check_decimal calls new_types::literal(cx, expected, &shown, |cx, field| check_decimal(cx, text, negative, field)), recursing once per new-type layer between expected and Float; the depth is user-set (types nested with new). Check whether the integer-literal path in check.rs:7352 does the same (it passed the test, so find out why: maybe through a different function). Fix: a real guard (the elaborator's existing depth guard, as other recursive checks use), not only a comment, unless nesting new over a new type is impossible (say which). Test: a deep nest (e.g. 200 layers of new over Float, generated) gives a clean error or checks, never a stack overflow; and the recursion test passes.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
