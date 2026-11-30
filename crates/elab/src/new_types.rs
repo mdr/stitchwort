@@ -360,11 +360,17 @@ pub(crate) fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<Optio
     };
     let span = a.span().to(b.span());
     let name = |text: String| Name { text, span };
-    let ctor = written(cx, d);
+    // Both by exact key: a `new` type and its constructor share a short
+    // name, and a qualified one means the type, so no written name could
+    // pick the constructor.
+    let type_key = cx.e.data_key(d);
+    let ctor_key = Elaborator::member_key(&type_key, cx.g().data(d).ctors()[0].name.as_ref());
+    let exact = |key: &str| format!("{}{key}", crate::scope::EXACT_KEY);
+    let (ty, ctor) = (exact(&type_key), exact(&ctor_key));
     let var = |text: &str| Expr::Var(name(text.to_string()));
     let value = |e: &Expr| {
         Expr::Field(
-            Box::new(Expr::Ann(Box::new(e.clone()), Box::new(var(&ctor)), span)),
+            Box::new(Expr::Ann(Box::new(e.clone()), Box::new(var(&ty)), span)),
             name("value".into()),
             NodeId::fresh(),
         )
