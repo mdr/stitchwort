@@ -6,9 +6,9 @@
 --| guard's ID times the minute.
 --|
 --| The proofs (Proofs/) show that `reconstructNaps` gives the naps the log
---| records, and that `solvePart1` and `solvePart2` give none exactly when
---| nobody slept, fail only on a tie, and otherwise give the only answer the
---| strategy allows (`OnlyStrategy1`, `OnlyStrategy2`).
+--| records, and that `solvePart1` and `solvePart2` give the only answer the
+--| strategy allows (`OnlyStrategy1`, `OnlyStrategy2`), and fail exactly when
+--| there is no such answer: nobody slept, or a tie.
 
 namespace Aoc.Year2018.Day04.Spec
 import Aoc.Year2018.Day04 (..)
@@ -36,21 +36,6 @@ def minutesAsleep (naps: List Nap) (guard: GuardId): Nat :=
 def timesAsleep (naps: List Nap) (guard: GuardId) (minute: Nat): Nat :=
   naps.count (nap => nap.guard == guard && nap.asleep ≤ minute && minute < nap.awake)
 
---| Strategy 1: `answer` is a guard with the most minutes asleep, times a
---| minute that guard was asleep at most often.
-def Strategy1 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
-    ∧ (∀ (other: GuardId) => minutesAsleep naps other ≤ minutesAsleep naps guard)
-    ∧ (∀ (otherMinute: Nat) => timesAsleep naps guard otherMinute ≤ timesAsleep naps guard minute)
-    ∧ timesAsleep naps guard minute > 0
-
---| Strategy 2: `answer` is a guard times a minute such that no guard was
---| asleep at any minute more often.
-def Strategy2 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
-    ∧ (∀ (other: GuardId) (otherMinute: Nat) => timesAsleep naps other otherMinute ≤ timesAsleep naps guard minute)
-    ∧ timesAsleep naps guard minute > 0
-
 --| Strategy 1 with no tie: `answer` is the only guard with the most minutes
 --| asleep, times the only minute that guard was asleep at most often.
 def OnlyStrategy1 (naps: List Nap) (answer: Nat): Prop :=
@@ -67,9 +52,6 @@ def OnlyStrategy2 (naps: List Nap) (answer: Nat): Prop :=
     ∧ (∀ (other: GuardId) (otherMinute: Nat) => (other, otherMinute) ≠ (guard, minute)
       → timesAsleep naps other otherMinute < timesAsleep naps guard minute)
     ∧ timesAsleep naps guard minute > 0
-
---| Nobody was asleep for a single minute.
-def NobodySlept (naps: List Nap): Prop := ∀ (nap: Nap) => nap ∈ naps → nap.awake ≤ nap.asleep
 
 --| A log in time order that keeps the rules: shifts, each a `begins shift`
 --| record followed by any number of naps, where a nap is a `falls asleep`
