@@ -430,7 +430,9 @@ pub const LINTS: &[Lint] = &[
         fix: None,
         doc: "a lambda parameter, a match or pattern binder or a `let` that hides a local of \
               the same definition (a parameter, a pattern variable or a `let`) reads as the \
-              same name for two things; give the inner one its own name",
+              same name for two things; give the inner one its own name. A lambda parameter in \
+              a theorem's proof is exempt: it restates a program's function or a statement's \
+              variables, named as those are (D3815)",
     },
     Lint {
         name: "nonempty-brackets",

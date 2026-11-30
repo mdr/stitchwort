@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-SHADOW] Hint: `n` hides the `n` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow-proof.sw:14:7 ]
+    │
+ 13 │ theorem letInProof ∀ (n: Nat): n = n :=
+    │                       ┬  
+    │                       ╰── the `n` it hides
+ 14 │   let n := n
+    │       ┬  
+    │       ╰── this `let` binds `n` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯
+[L-SHADOW] Hint: `n` hides the `n` bound by the enclosing parameter (see the second label); give it its own name
+    ╭─[ accept/lint-shadow-proof.sw:17:51 ]
+    │
+ 17 │ def lambdaInDef (n: Nat): List Nat := [1, 2].map (n => n + 1)
+    │                  ┬                                ┬  
+    │                  ╰─────────────────────────────────── the `n` it hides
+    │                                                   │  
+    │                                                   ╰── this lambda binds `n` again
+    │ 
+    │ Note: two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, "Lints")
+────╯

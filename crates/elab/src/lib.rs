@@ -3727,7 +3727,12 @@ impl Elaborator {
                     .map(|d| (*index, d)),
             );
             if self.lints_on() {
-                found.extend(self.shadowing(equations).into_iter().map(|d| (*index, d)));
+                let theorem = matches!(decl, Decl::Signature { theorem: true, .. });
+                found.extend(
+                    self.shadowing(equations, theorem)
+                        .into_iter()
+                        .map(|d| (*index, d)),
+                );
             }
         }
         for (index, _, equations) in members {

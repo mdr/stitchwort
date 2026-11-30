@@ -337,6 +337,30 @@ fn shadow_names_the_binder_it_hides_and_has_no_fix() {
     );
 }
 
+/// A lambda parameter in a theorem's proof restates a program's function or
+/// a statement's variables, named as those are, so it is exempt (D3815); a
+/// `let` in a proof and a lambda in a `def` still fire.
+#[test]
+fn a_lambda_in_a_theorem_proof_is_left_alone() {
+    let (path, text) = example("lint-shadow-proof.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    let lines: Vec<usize> = found
+        .iter()
+        .map(|d| {
+            assert_eq!(d.code, "L-SHADOW", "{d:?}");
+            let at = d.labels[0].span.start as usize;
+            text[..at].matches('\n').count() + 1
+        })
+        .collect();
+    let first = |needle: &str| text.lines().position(|l| l.contains(needle)).unwrap() + 1;
+    let mut want = vec![first("let n := n"), first("def lambdaInDef")];
+    want.sort_unstable();
+    let mut lines = lines;
+    lines.sort_unstable();
+    assert_eq!(lines, want, "{found:#?}");
+}
+
 #[test]
 fn a_users_own_some_and_false_are_not_options_and_bools() {
     let (path, text) = example("lint-own-constructors.sw");
