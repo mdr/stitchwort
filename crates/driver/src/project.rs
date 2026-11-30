@@ -1514,6 +1514,17 @@ impl Scan {
         })
     }
 
+    /// The paths, texts and encoded sketches (none for a file with syntax
+    /// errors), sorted by path.
+    pub(crate) fn sketches(&self) -> impl Iterator<Item = (&str, &str, Option<&[u8]>)> {
+        (self.files.iter()).map(|f| (f.path.as_str(), f.text.as_str(), f.sketch.as_deref()))
+    }
+
+    /// The stack limit the files were parsed under.
+    pub(crate) fn stack(&self) -> usize {
+        self.stack
+    }
+
     /// The paths and texts, sorted by path.
     pub fn texts(&self) -> impl Iterator<Item = (&str, &str)> {
         self.files

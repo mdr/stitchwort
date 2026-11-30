@@ -576,6 +576,15 @@ pub struct LiveProject {
     /// later answers leave them out, which halves their cost.
     library_answered: bool,
     parsed: BTreeMap<String, ParsedFile>,
+    /// Each file's sketch as a scan through the check cache had it
+    /// ([`LiveProject::use_scan`]): by path, the hash of the text it was
+    /// made from and the sketch, encoded.
+    scanned: BTreeMap<String, ([u8; 32], Vec<u8>)>,
+    /// The files of `parsed` read from `scanned` alone: their `module` is
+    /// empty and their outline missing until something reads their syntax
+    /// ([`LiveProject::parse_sketched`], [`LiveProject::syntax`]). A scan
+    /// keeps no sketch of a file with syntax errors, so they have none.
+    sketched_only: BTreeSet<String>,
     /// What the project analysis reads of each of `parsed`'s files that has
     /// no syntax errors, made when it was parsed.
     sketches: BTreeMap<String, FileSketch>,
@@ -761,6 +770,8 @@ impl LiveProject {
             scratch: SourceMap::new(),
             library_answered: false,
             parsed: BTreeMap::new(),
+            scanned: BTreeMap::new(),
+            sketched_only: BTreeSet::new(),
             sketches: BTreeMap::new(),
             outlines: BTreeMap::new(),
             outlines_stale: true,
@@ -789,6 +800,56 @@ impl LiveProject {
     /// project's files, which saves indexing the whole library.
     pub fn skip_library_answers(&mut self) {
         self.library_answered = true;
+    }
+
+    /// What the session's check cache has done so far.
+    pub fn check_cache_stats(&self) -> stitchwort_elab::cache::Stats {
+        self.session.elab.check_cache_stats()
+    }
+
+    /// Reads the project's files from `scan` where their text is the same,
+    /// before the first step: a file whose sketch it has is parsed only if
+    /// something reads more of its syntax than the analysis does (for the
+    /// command line's `rename`, whose scope is a few namespaces of many).
+    pub fn use_scan(&mut self, scan: &crate::project::Scan) {
+        if scan.stack() != self.session.elab.options.limits.stack {
+            return;
+        }
+        for (path, text, sketch) in scan.sketches() {
+            if let Some(sketch) = sketch {
+                let hash = *blake3::hash(text.as_bytes()).as_bytes();
+                self.scanned
+                    .insert(path.to_string(), (hash, sketch.to_vec()));
+            }
+        }
+    }
+
+    /// Parses the files read from their sketches alone.
+    fn parse_sketched(&mut self) {
+        let stack = self.session.elab.options.limits.stack;
+        for path in std::mem::take(&mut self.sketched_only) {
+            let file = self.parsed.get_mut(&path).expect("kept with its file");
+            let (module, errors) = parse_module_recovering(file.id, &file.text, stack);
+            file.module = module;
+            file.errors = errors;
+            self.outlines.insert(path, syntactic_outline(file, None));
+        }
+    }
+
+    /// The file at `path` as parsed, parsing it now if it was read from
+    /// its sketch alone.
+    pub(crate) fn syntax(&self, path: &str) -> Option<std::borrow::Cow<'_, ParsedFile>> {
+        let file = self.parsed.get(path)?;
+        if !self.sketched_only.contains(path) {
+            return Some(std::borrow::Cow::Borrowed(file));
+        }
+        let stack = self.session.elab.options.limits.stack;
+        let (module, errors) = parse_module_recovering(file.id, &file.text, stack);
+        Some(std::borrow::Cow::Owned(ParsedFile {
+            module,
+            errors,
+            ..file.clone()
+        }))
     }
 
     /// The scope set ([`LiveProject::set_scope`]).
@@ -1086,7 +1147,11 @@ impl LiveProject {
         let mut answers = answers_from_with(&index, &wanted, "stitchwort.yaml", |path| {
             self.texts.get(path).map(String::as_str)
         });
-        self.declared_names();
+        if (answers.keys())
+            .any(|p| matches!(p, Place::Program(path) if self.names.contains_key(path)))
+        {
+            self.declared_names();
+        }
         for (place, file) in answers.iter_mut() {
             if let Place::Program(path) = place
                 && let Some(names) = self.names.get(path)
@@ -1157,6 +1222,7 @@ impl LiveProject {
         if self.declared.is_some() {
             return;
         }
+        self.parse_sketched();
         let mut declared: BTreeMap<String, Vec<Declared>> = BTreeMap::new();
         for (path, parsed) in &self.parsed {
             let Some(namespace) = &parsed.module.namespace else {
@@ -1193,6 +1259,7 @@ impl LiveProject {
         if !std::mem::take(&mut self.outlines_stale) {
             return None;
         }
+        self.parse_sketched();
         Some(
             self.outlines
                 .iter()
@@ -1261,8 +1328,10 @@ impl LiveProject {
         self.declared = None;
         let mut namespace_files: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
         for (path, parsed) in &self.parsed {
-            let name = if parsed.errors.is_empty() {
-                parsed.module.namespace.clone()
+            let name = if self.sketched_only.contains(path) {
+                (self.sketches[path].namespace.as_ref()).map(|(name, _)| name.text.clone())
+            } else if parsed.errors.is_empty() {
+                (parsed.module.namespace.as_ref()).map(|n| n.path.text.clone())
             } else {
                 parse_namespace_line(
                     parsed.id,
@@ -1271,10 +1340,11 @@ impl LiveProject {
                 )
                 .ok()
                 .flatten()
+                .map(|n| n.path.text)
             };
             if let Some(name) = name {
                 namespace_files
-                    .entry(name.path.text)
+                    .entry(name)
                     .or_default()
                     .push((path.clone(), parsed.text.clone()));
             }
@@ -1490,6 +1560,8 @@ impl LiveProject {
             .retain(|path, _| self.parsed.contains_key(path));
         self.outlines
             .retain(|path, _| self.parsed.contains_key(path));
+        self.sketched_only
+            .retain(|path| self.parsed.contains_key(path));
         let stack = self.session.elab.options.limits.stack;
         for (path, text) in &self.texts {
             if self.parsed.contains_key(path) {
@@ -1497,6 +1569,28 @@ impl LiveProject {
             }
             let display = format!("{}/{path}", self.project);
             let id = self.scratch.add(display.clone(), text.clone());
+            let scanned = (self.scanned.get(path))
+                .filter(|(hash, _)| *hash == *blake3::hash(text.as_bytes()).as_bytes())
+                .and_then(|(_, bytes)| {
+                    let mut rest = bytes.as_slice();
+                    FileSketch::decode(&mut rest, id).filter(|_| rest.is_empty())
+                });
+            if let Some(sketch) = scanned {
+                self.sketches.insert(path.clone(), sketch);
+                self.sketched_only.insert(path.clone());
+                self.parsed.insert(
+                    path.clone(),
+                    ParsedFile {
+                        path: path.clone(),
+                        display,
+                        id,
+                        text: text.clone(),
+                        module: Default::default(),
+                        errors: Vec::new(),
+                    },
+                );
+                continue;
+            }
             let (module, errors) = parse_module_recovering(id, text, stack);
             if errors.is_empty() {
                 self.sketches.insert(path.clone(), sketch_of(&module));

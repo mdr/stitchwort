@@ -46,6 +46,68 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 30 Nov 2026
 
+### SW-5289: `stitchwort rename`, second stage: one AoC day 10.0G -> 4.8G instructions (1.06 s -> about 0.6 s), a missing name 62 s -> 0.4 s, after a rebuild 4.9 s -> 0.9 to 1.3 s
+
+- **Problem.** After SW-5276, Matt's bar (sub-second, ideally a few
+  hundred ms) was met only warm and only just: AoC 2018 day 4's
+  `reconstructNaps` <-> `napsOf` took 1.0 to 1.1 s; the first run after a
+  rebuild 5 to 6 s; a target that no longer exists 62 s; and
+  `Aoc.Common.adjacent` (32 places, 119 namespaces) 30 s.
+- **Profile (measured, release, a copy of `aoc/` warmed with `check`,
+  load average 15 to 30, a temporary per-phase timer in the command).**
+  Day 4 warm, 1.06 s: making the session 343 ms (the library's name
+  index built and the core loaded from source: `rename` never read
+  their caches, as `check` does); planning 190 ms, of it 170 ms parsing
+  all 600 project files to find the namespaces and their imports; the
+  day's two namespaces replayed 320 ms, mostly the library files they
+  load; answers 50 ms; the trial 306 ms, nearly all elaborating the
+  edited day (which no change can avoid). After a rebuild (no `+nav`
+  library entries for the new build, as after a kernel change): 4.9 s,
+  4 s of it the day's library files elaborated from source, because the
+  rename session records navigation, so its library entries are `+nav`
+  ones `check` never writes. A missing name: 62 s, the not-found
+  fallback checking all 305 namespaces with the rename session's keys.
+  `adjacent`: the trial elaborates all 119 users of `Aoc.Common` again
+  (26 to 28 s), since each one's key covers `Aoc.Common`'s interface
+  digest and declared names, which the rename changes.
+- **Change.** (1) A name not found in the namespaces that could declare
+  it is refused at once (a declaration's full name starts with its
+  namespace's, and a position is answered by its file's namespace),
+  as the library's when the library's index has the name. (2) The
+  elaborator can leave navigation off while a library file loads
+  (`navigate_project_only`); `rename` and the trial-based commands
+  (`trial-edits`, `lint --fix`, sweeps, `breaks`, `oracle`, `hash`) use
+  it, so they read and write the library entries `check` does. A
+  program's reference to a library declaration still finds it: where a
+  declaration is comes from the name table. (3) Those commands read the
+  name index and the core from the cache. (4) `LiveProject::use_scan`
+  reads a file whose text matches `check`'s scan from its sketch alone,
+  and parses it only if something reads more of its syntax.
+- **Result (measured; instructions retired from `/usr/bin/time -l`, as
+  the load average reached 97 during the runs).** Day 4, warm: 9.9 to
+  10.1G instructions -> 4.7 to 5.0G; wall at load 15 to 30, 1.06 s ->
+  0.58 to 0.72 s (0.46 to 0.50 s user). A position on a use: 10.2G ->
+  5.0G. After a rebuild, `check` run first: 4.9 s -> 0.9 s (1.3 s with
+  the scan's change too, measured at load 28). A missing name: 62 s -> 0.37 to
+  0.61 s (2.7G). A library name: 0.11 s. A clash (`parseRecords`),
+  still refused: 9.5G -> 4.3G. `adjacent`: 30.9 s -> 28.1 s, unchanged
+  in substance.
+- **Left, and why.** `adjacent`'s 26 s trial: avoiding it needs either
+  a cache key that survives the rename or replaying a user that doesn't
+  write the old or new name without its key matching; the second rests
+  on elaboration being invariant under renaming a name the user never
+  writes, which no check enforces (an ordering by name in a search could
+  change a proof), so it weakens the guarantee: not done, a question for
+  Matt. A dry run's trial still evicts the on-disk text's `+nav` entries
+  (one entry per unit, D283), so a dry run followed by the real rename
+  elaborates the users twice; keeping two entries per unit would make
+  the second run replay. The day's library files are still replayed
+  twice across the trial's rewind (about 0.1 s; loading every library
+  file before the base mark instead costs 0.55 s). The session (the
+  core) is now about 20 ms. SW-5276's six namespaces that never replayed
+  (`Aoc.Year2021.Day12.Proofs`, `Aoc.Year2024.Day17.Tests`) replay in a
+  scoped rename's second run; not reproduced.
+
 ### SW-5276: `stitchwort rename` checks only what the rename can change; one AoC day 7.4 s -> 1.1 s warm, 32 s -> 6 s after a rebuild
 
 - **Problem.** `stitchwort rename Aoc.Year2018.Day04.napsOf reconstructNaps`

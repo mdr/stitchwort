@@ -115,7 +115,13 @@ pub(super) fn load(
     let Some(project) = locate_project(project_flag, what, example) else {
         return Err(Vec::new());
     };
+    // The library's name index and the core from the cache, as `check`
+    // reads them, rather than made again: a third of a second.
+    super::use_index_cache(cache, &project.dir);
     let mut session = new_session(true);
+    // Nothing here reads the library's own files' navigation, so they load
+    // from the entries `check` writes.
+    session.elab.navigate_project_only();
     use_cache(&mut session, cache, &project.dir);
     session.include_from(std::rc::Rc::new(DiskFiles {
         root: project.dir.clone(),

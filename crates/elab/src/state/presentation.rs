@@ -9,6 +9,8 @@
 //!   journal (put back by the journal's rewind, through [`Presentation::logged`]);
 //!   its lists are cut back by length at a rewind (`Mark`); it is encoded in
 //!   the check cache (`cache`) and dumped.
+//! - `library_unnavigated`: a setting, kept by a rewind; not encoded or
+//!   dumped.
 //! - `goal_snapshots`: the latest goals printed, as terms. Emptied by a
 //!   rewind (their terms may name what is forgotten); not encoded or dumped.
 //! - `counterexample_log`: only filled when `Options::log_counterexamples`
@@ -28,6 +30,10 @@ use crate::{Global, counterexample, goals, nav};
 pub struct Presentation {
     /// What the code navigation index records, when it's on (`nav.rs`).
     pub(crate) nav: Option<RefCell<nav::Recorder>>,
+    /// Navigation records nothing while a library file loads: its files'
+    /// entries are then the check cache's plain ones, which `check` shares
+    /// ([`crate::Elaborator::navigate_project_only`]).
+    pub(crate) library_unnavigated: bool,
     /// The latest goals printed, as terms, by where their `?` is: what
     /// `search --at` searches (SW-989).
     pub(crate) goal_snapshots: RefCell<Vec<(Span, Rc<goals::GoalSnapshot>)>>,
@@ -53,6 +59,8 @@ impl Presentation {
     pub(crate) fn mark(&self) -> Mark {
         let Presentation {
             nav,
+            // A setting.
+            library_unnavigated: _,
             // Emptied by a rewind, so nothing to keep.
             goal_snapshots: _,
             // Only grows.
@@ -69,6 +77,7 @@ impl Presentation {
     pub(crate) fn rewind(&mut self, mark: &Mark) {
         let Presentation {
             nav,
+            library_unnavigated: _,
             goal_snapshots,
             // Kept: the log is for tests, the memo is by content.
             counterexample_log: _,
@@ -95,6 +104,7 @@ impl Presentation {
     pub(crate) fn dump(&self, out: &mut String, now: &dyn Fn(&str) -> Option<Global>) {
         let Presentation {
             nav,
+            library_unnavigated: _,
             goal_snapshots: _,
             counterexample_log: _,
             counterexample_memo: _,
