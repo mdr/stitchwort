@@ -31872,9 +31872,9 @@
     {
       "id": 5290,
       "title": "List.maxAllBy/minAllBy and Map.maxKeysBy/minKeysBy: every tied winner, in list or key order (empty for empty input); lemmas x ∈ xs.maxAllBy f ↔ x ∈ xs ∧ ∀ y ∈ xs, f y ≤ f x, maxBy is maxAllBy's head, and List.maxBy's result has a key no smaller than any element's (and min versions)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5290",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -32122,9 +32122,9 @@
     {
       "id": 5304,
       "title": "A namespace named to check, lint or audit means it and every namespace under it, as test already does (stitchwort check Aoc.Year2018.Day04 checks only Day04 today, not .Spec/.Proofs/.Tests, so proofs look checked when they weren't); help texts and docs say so; an exact match on a namespace boundary only (Day04 doesn't take Day040)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5304",
       "labels": [
         "kind:improvement",
         "impact:medium"
