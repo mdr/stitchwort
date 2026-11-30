@@ -105,12 +105,8 @@ test "a jump to an odd position" :=
   part1 (debuggerOf 9 0 0 [0, 3, 5, 4, 3, 1]) == part1 (debuggerOf 9 0 0 [0, 3, 5, 4, 3, 1])
 
 --| Bits.
-test "XOR" :=
-  Nat.xor (m := 29) (n := 7) == 26
-    && Nat.xor (m := 2024) (n := 43690) == 44354
-    && Nat.xor (m := 0) (n := 5) == 5
-    && Nat.xor (m := 5) (n := 5) == 0
-test "XOR of large numbers" := Nat.xor (m := 164279024971453) (n := 87768089491393) == 240493089167740
+test "XOR" := Nat.xor 29 7 == 26 && Nat.xor 2024 43690 == 44354 && Nat.xor 0 5 == 5 && Nat.xor 5 5 == 0
+test "XOR of large numbers" := Nat.xor 164279024971453 87768089491393 == 240493089167740
 test "shifting right" :=
   Nat.shiftRight (n := 117440) (count := 3) == 14680
     && Nat.shiftRight (n := 5) (count := 100) == 0
