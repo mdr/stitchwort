@@ -1,5 +1,5 @@
 {
-  "next": 5357,
+  "next": 5358,
   "tickets": [
     {
       "id": 47,
@@ -33077,6 +33077,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5343 (30 Nov 2026), running lint --std --fix over std: (1) a fix on a multi-line clause lambda (h => match h with … over multi-line arms; a := x |> matches body) emits unparseable text ('expected ), found }'), and since the trial can't blame it the whole run writes nothing (List/Toolkit.sw, List/Sort.sw, others); (2) L-MATCHES is offered for Prop-valued definitions, where matches can't check (E-AUTO-NONE: Doc.Proofs.WaitsParts and others); (3) --fix=method-section over std ran 30+ min of trial rounds without output: needs a per-round cost fix or progress output; (4) the membership fix at List.decMem is refused with E-STD and that refusal stalls every other fix in the same run (one refused site should be skipped, not stop the rest). Each gets a test.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5357,
+      "title": "E-UNKNOWN-NAME on an unimported constructor of the file's own type points at byComputing; snap:hashes NAME=prelude does nothing silently",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5353 (30 Nov 2026): (1) inside a std file, matching on the file's own type's constructors unqualified (Refl, Head of Relation.ReachesOf) needs import Relation.ReachesOf (Head, Refl); without it a bare Refl is E-UNKNOWN-NAME with a note pointing at byComputing, misleading when a constructor named Refl is in the file: the note should suggest the qualified constructor or the import. (2) task snap:hashes NAME=prelude silently does nothing (it runs only the examples/projects tests): it should either update the prelude snapshot for NAME=prelude or say NAME doesn't match the prelude; document how to update the prelude snapshot alone (INSTA_UPDATE=always … -E 'test(=hash_stability::prelude)') in Writing a brief.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
