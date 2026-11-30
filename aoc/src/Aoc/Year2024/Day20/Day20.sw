@@ -49,7 +49,7 @@ def parseRacetrack (input: Text): {Fail} Racetrack :=
 -- Positions, directions and a step (none above the top row or left of
 -- the left column) are the shared grid code's (`Aoc.Common`).
 
-def Racetrack.isTrack (racetrack: Racetrack) (position: Position): Bool := racetrack.track.contains position
+def Racetrack.isTrack (racetrack: Racetrack) (position: Position): Bool := position ∈ racetrack.track
 
 --| The position one step in `direction`, if it's track.
 def Racetrack.move (racetrack: Racetrack) (position: Position) (direction: Direction): Option Position :=

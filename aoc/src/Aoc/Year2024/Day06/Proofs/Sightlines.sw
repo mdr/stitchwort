@@ -404,7 +404,7 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
       match found: (sightlines.byColumn.getOr column Set.empty).below row with
         | Some obstruction =>
           let nearest := Set.belowSome (sightlines.byColumn.getOr column Set.empty) row obstruction found
-          let blocked: lab.obstructions.contains { row = obstruction, column } = True :=
+          let blocked: { row = obstruction, column } ∈ lab.obstructions :=
             Eq.trans (Eq.flipped (represents obstruction column).right) nearest.left
           let free := (other: Nat) (above: obstruction < other) (below: other < row) =>
             Eq.trans (Eq.flipped (represents other column).right) (And.right nearest.right other above below)
@@ -424,7 +424,7 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
       match found: (sightlines.byRow.getOr row Set.empty).above column with
         | Some obstruction =>
           let nearest := Set.aboveSome (sightlines.byRow.getOr row Set.empty) column obstruction found
-          let blocked: lab.obstructions.contains { row, column = obstruction } = True :=
+          let blocked: { row, column = obstruction } ∈ lab.obstructions :=
             Eq.trans (Eq.flipped (represents row obstruction).left) nearest.left
           let fits: obstruction < lab.width := arithmetic [mapped { row, column = obstruction } blocked]
           let free := (other: Nat) (after: column < other) (before: other < obstruction) =>
@@ -451,7 +451,7 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
       match found: (sightlines.byColumn.getOr column Set.empty).above row with
         | Some obstruction =>
           let nearest := Set.aboveSome (sightlines.byColumn.getOr column Set.empty) row obstruction found
-          let blocked: lab.obstructions.contains { row = obstruction, column } = True :=
+          let blocked: { row = obstruction, column } ∈ lab.obstructions :=
             Eq.trans (Eq.flipped (represents obstruction column).right) nearest.left
           let fits: obstruction < lab.height := arithmetic [mapped { row = obstruction, column } blocked]
           let free := (other: Nat) (after: row < other) (before: other < obstruction) =>
@@ -478,7 +478,7 @@ theorem simulateAt ∀ (lab: Lab) (sightlines: Sightlines)
       match found: (sightlines.byRow.getOr row Set.empty).below column with
         | Some obstruction =>
           let nearest := Set.belowSome (sightlines.byRow.getOr row Set.empty) column obstruction found
-          let blocked: lab.obstructions.contains { row, column = obstruction } = True :=
+          let blocked: { row, column = obstruction } ∈ lab.obstructions :=
             Eq.trans (Eq.flipped (represents row obstruction).left) nearest.left
           let free := (other: Nat) (after: obstruction < other) (before: other < column) =>
             Eq.trans (Eq.flipped (represents row other).left) (And.right nearest.right other after before)
@@ -532,7 +532,7 @@ theorem programSimulates ∀ (lab: Lab)
       (insertContains lab.obstructions blocker)
       (addRepresents
         (Sightlines.of lab.obstructions)
-        (position => lab.obstructions.contains position)
+        (position => position ∈ lab.obstructions)
         (ofRepresents lab.obstructions)
         blocker))
     (position has =>

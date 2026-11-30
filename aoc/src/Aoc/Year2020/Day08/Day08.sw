@@ -84,7 +84,7 @@ def Code.runFrom (code: Code) (unvisited: Set Nat) (state: State): Outcome
       match code.byPosition.get position with
         | None => if position == code.length then Terminates state.accumulator else JumpsAway state.accumulator
         | Some instruction =>
-          if fresh: unvisited.contains position = True then
+          if fresh: position ∈ unvisited then
             Code.runFrom code
               (unvisited.remove position)
               (instruction.execute state)

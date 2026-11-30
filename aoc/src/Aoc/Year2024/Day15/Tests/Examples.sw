@@ -82,9 +82,9 @@ def draw (wide: Bool) (warehouse: Warehouse) (height width: Nat): List Text :=
         |> .map (column =>
           let here := at row.toInt column.toInt
           if here == warehouse.robot then '@'
-          else if warehouse.walls.contains here then '#'
-          else if warehouse.boxes.contains here then if wide then '[' else 'O'
-          else if wide && warehouse.boxes.contains (here.step Left) then ']'
+          else if here ∈ warehouse.walls then '#'
+          else if here ∈ warehouse.boxes then if wide then '[' else 'O'
+          else if wide && here.step Left ∈ warehouse.boxes then ']'
           else '.')
         |> Text.fromList)
 

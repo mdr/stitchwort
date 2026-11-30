@@ -77,7 +77,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
   let rows := image.rows.length + 1 - monster.rows.length
   let columns := (image.rows.headOr [] |> .length) + 1 - (monster.rows.headOr [] |> .length)
   let starts := [for row in 0 ..< rows, column in 0 ..< columns => [row, column]]
-  let isMonster := (start: List Nat) => monster.roughAt.all (at => rough.contains (shift start at))
+  let isMonster := (start: List Nat) => monster.roughAt.all (at => shift start at ∈ rough)
   {
     forward = member =>
       match List.memFilter starts isMonster member with
@@ -152,8 +152,8 @@ theorem roughnessExactly ∀ (image monster: Image) (cells: List (List Nat))
     Spec.Roughness image monster cells answer ↔ answer = image.roughnessWith monster :=
   let rough := image.roughAt.toSet
   let covered := image.monsterPixels monster
-  let free := (at: List Nat) => not (covered.contains at)
-  let roughCell: ∀ (at: List Nat) => at ∈ cells → rough.contains at = True := at member =>
+  let free := (at: List Nat) => not (at ∈ covered)
+  let roughCell: ∀ (at: List Nat) => at ∈ cells → at ∈ rough := at member =>
     (Set.containsFromListIff image.roughAt at).backward
       ((roughAtIff image at).backward ((listed.right at).forward member))
   let decides: ∀ (at: List Nat) => free at = True ↔ ¬Spec.Covered image monster at := at =>
@@ -168,7 +168,7 @@ theorem roughnessExactly ∀ (image monster: Image) (cells: List (List Nat))
           | False => byComputing
     }
   let counted := List.countWithIff free decides cells answer
-  let subset: ∀ (at: List Nat) => covered.contains at = True → rough.contains at = True := at isCovered =>
+  let subset: ∀ (at: List Nat) => at ∈ covered → at ∈ rough := at isCovered =>
     match (monsterPixelsIff image monster at).forward isCovered with
       | Witness row
           (Witness column

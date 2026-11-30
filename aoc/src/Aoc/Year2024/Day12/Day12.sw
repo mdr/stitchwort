@@ -56,7 +56,7 @@ def Garden.neighboursGrowing (garden: Garden) (plant: Char) (position: Position)
 --| How many positions the fill has still to visit: it gets smaller each time
 --| the fill takes a plot.
 def Garden.unvisited (garden: Garden) (visited: Set Position): Nat :=
-  garden.positions.count (position => !visited.contains position)
+  garden.positions.count (position => position ∉ visited)
 
 --| A position growing a plant is on the list.
 theorem Garden.positionsComplete ∀ (garden: Garden) (position: Position) (plant: Char)
@@ -70,8 +70,8 @@ theorem Garden.unvisitedInsert ∀ (garden: Garden) (visited: Set Position) (pos
     (fresh: visited.contains position = False):
     garden.unvisited (visited.insert position) < garden.unvisited visited :=
   List.countLtMem garden.positions
-    (other => !(visited.insert position).contains other)
-    (other => !visited.contains other)
+    (other => other ∉ visited.insert position)
+    (other => other ∉ visited)
     (other member kept =>
       match same: visited.contains other with
         | True => rewrite Set.containsInsertMono visited position other same at kept then kept
@@ -113,7 +113,7 @@ def Garden.regionOf (garden: Garden) (start: Position): Region := match garden.p
 def Garden.regionsFrom (garden: Garden): (starts: List Position) → (seen: Set Position) → List Region
   | [], seen => []
   | [start, ..rest], seen =>
-    if seen.contains start then garden.regionsFrom rest seen
+    if start ∈ seen then garden.regionsFrom rest seen
     else
       let region := garden.regionOf start
       [region, ..garden.regionsFrom rest (region.plots.foldLeft seen Set.insert)]

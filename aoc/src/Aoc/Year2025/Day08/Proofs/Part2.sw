@@ -261,8 +261,8 @@ theorem lastJoinFinds ∀ (points: List Point) (ps: List (Nat, Nat)) (k: Nat) (d
                   countOneOf n (List.append done [(f, s)]) (c.join f s) inv2 counted2 some after
             | Succ k =>
               -- A later connection: after this one, not yet one circuit.
-              let moreAfter: ∀ (e: (Nat, Nat)) => List.Mem e (List.append done [(f, s)])
-                → List.Mem e (List.append done [(f, s), ..List.take ps k]) :=
+              let moreAfter: ∀ (e: (Nat, Nat)) => e ∈ List.append done [(f, s)]
+                → e ∈ List.append done [(f, s), ..List.take ps k] :=
                 e m =>
                   rewrite <- List.appendAssoc done [(f, s)] (List.take ps k) then
                     List.anyAppendLeft (y => y = e) (List.append done [(f, s)]) (List.take ps k) m

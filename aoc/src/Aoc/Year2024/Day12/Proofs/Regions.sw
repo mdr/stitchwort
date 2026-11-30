@@ -34,7 +34,7 @@ theorem containsInsertAll ∀ (seen: Set Position) (plots: List Position) (posit
 
 --| A set of positions that has every plot joined to one it has.
 def Closed (garden: Garden) (seen: Set Position): Prop :=
-  ∀ (plot other: Position) => seen.contains plot = True → Joined garden plot other → seen.contains other = True
+  ∀ (plot other: Position) => plot ∈ seen → Joined garden plot other → other ∈ seen
 
 --| The region of a plot has every plot joined to one it has.
 theorem regionClosed ∀ (garden: Garden) (start: Position) (plant: Char)
@@ -109,7 +109,7 @@ theorem covered ∀ (garden: Garden) (position: Position) (starts: List Position
           let after := region.plots.foldLeft seen Set.insert
           rewrite List.countCons (garden.regionsFrom rest after) region (region => region.contains position) then
             let inRegion: position ∈ region.plots
-              → (seen.contains position = True)
+              → (position ∈ seen)
                 ∨ (1 ≤ Bool.toNat (region.contains position) + regionsWith (garden.regionsFrom rest after) position) :=
               isIn => Inr (rewrite (List.memContains region.plots position).backward isIn then arithmetic)
             match member with

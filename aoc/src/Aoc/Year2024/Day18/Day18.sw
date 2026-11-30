@@ -55,7 +55,7 @@ def MemorySpace.after (size: Nat) (bytes: List Position) (fallen: Nat): MemorySp
 
 --| Inside the memory space and not corrupted.
 def MemorySpace.isSafe (memory: MemorySpace) (position: Position): Bool :=
-  position.within memory.size memory.size && !memory.corrupted.contains position
+  position.within memory.size memory.size && position ∉ memory.corrupted
 
 --| Entering a safe position takes one step; nothing else can be entered.
 def MemorySpace.enter (memory: MemorySpace) (position: Position): Option Nat :=

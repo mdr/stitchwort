@@ -20,23 +20,22 @@ import Std (And, Bool, Eq, Exists, Iff, List, Nat, Not, Option, Or, Set, Void)
 --| The program's reading of a clique: every member has links, and every two
 --| different members are neighbours.
 def Clique (network: Network) (set: Set Computer): Prop :=
-  (∀ (member: Computer) => set.contains member = True → network.links.keySet.contains member = True)
-    ∧ (∀ (one other: Computer) => set.contains one = True
-      → set.contains other = True
+  (∀ (member: Computer) => member ∈ set → member ∈ network.links.keySet)
+    ∧ (∀ (one other: Computer) => one ∈ set
+      → other ∈ set
       → one ≠ other
       → (network.links.neighbours one).contains other = True)
 
 --| Each candidate has links, isn't in the clique yet, and is a neighbour of
 --| all of it.
 def Candidates (network: Network) (clique candidates: Set Computer): Prop :=
-  ∀ (candidate: Computer) => candidates.contains candidate = True
-    → network.links.keySet.contains candidate = True
+  ∀ (candidate: Computer) => candidate ∈ candidates
+    → candidate ∈ network.links.keySet
       ∧ clique.contains candidate = False
-      ∧ (∀ (member: Computer) => clique.contains member = True
-        → (network.links.neighbours candidate).contains member = True)
+      ∧ (∀ (member: Computer) => member ∈ clique → (network.links.neighbours candidate).contains member = True)
 
 --| Every computer in `small` is in `big`.
-def Within (small big: Set Computer): Prop := ∀ (key: Computer) => small.contains key = True → big.contains key = True
+def Within (small big: Set Computer): Prop := ∀ (key: Computer) => key ∈ small → key ∈ big
 
 --| What `Links.largestFrom` returns: a clique, no smaller than `best`, and no
 --| smaller than any clique holding `clique` within `clique` and the
@@ -89,7 +88,7 @@ theorem noneHeld ∀ (set: Set Computer)
     (held: set.contains key = True):
     Void :=
   let least := Set.popMinNone set found
-  let listed: List.Mem key set.toList := held.read
+  let listed: key ∈ set.toList := held.read
   match keys: set.toList with
     | [first, ..rest] => Option.someNotNone first (Eq.trans (Eq.flipped (rewrite Set.minToList set, keys)) least)
 
@@ -129,7 +128,7 @@ theorem cliqueInsert ∀ (network: Network) (clique: Set Computer) (candidate: C
   Both
     (member held =>
       insertElim clique candidate member
-        (network.links.keySet.contains member = True)
+        (member ∈ network.links.keySet)
         held
         (same => rewrite same then candidateLinked)
         (inClique => cliqueOk.left member inClique))
@@ -247,7 +246,7 @@ theorem largestFromAnswers ∀ (network: Network) (clique candidates best: Set C
               (Both (arithmetic [fits, sizeNone candidates found]) (other otherOk inside within =>
                 Set.sizeSubset clique other (key held =>
                   unionElim clique candidates key
-                    (clique.contains key = True)
+                    (key ∈ clique)
                     (within key held)
                     (inClique => inClique)
                     (isCandidate => Void.impossible (noneHeld candidates found key isCandidate)))))
@@ -280,11 +279,8 @@ theorem largestFromAnswers ∀ (network: Network) (clique candidates best: Set C
                 match has: other.contains candidate with
                   | True =>
                     let insideWith: Within (clique.insert candidate) other := key held =>
-                      insertElim clique candidate key
-                        (other.contains key = True)
-                        held
-                        (same => rewrite same then has)
-                        (inClique => inside key inClique)
+                      insertElim clique candidate key (key ∈ other) held (same => rewrite same then has) (inClique =>
+                        inside key inClique)
                     arithmetic [
                       withItOk.right.right other otherOk insideWith
                         (withinWithCandidate network clique candidates candidate others othersAre other otherOk has

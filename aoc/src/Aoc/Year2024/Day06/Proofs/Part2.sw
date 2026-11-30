@@ -74,7 +74,7 @@ theorem offRouteFree ∀ (lab: Lab)
 
 --| On the map, and free unless it is the start.
 def settledAt (lab: Lab) (position: Position): Bool :=
-  onMap lab position && (position == lab.start || !lab.obstructions.contains position)
+  onMap lab position && (position == lab.start || position ∉ lab.obstructions)
 
 def settledIfAny (lab: Lab): Option Guard → Bool
   | None => True
@@ -172,7 +172,7 @@ def keeps (lab: Lab) (sightlines: Sightlines) (position: Position): Bool :=
 
 --| What the spec's filter keeps.
 def trapsAt (lab: Lab) (trapped: Position → Bool) (position: Position): Bool :=
-  position != lab.start && !lab.obstructions.contains position && trapped position
+  position != lab.start && position ∉ lab.obstructions && trapped position
 
 --| The Boolean shape of `keepsTrapsAt` on the route: the start is out on
 --| both sides, and elsewhere a route position is free.

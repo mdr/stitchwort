@@ -21,8 +21,8 @@ def connected (network: Network) (one other: Computer): Bool := network.connecti
 --| "each computer in the set is connected to the other two computers" (or,
 --| in part 2, "to every other computer").
 def AllConnected (network: Network) (party: Party): Prop :=
-  ∀ (one other: Computer) => party.members.contains one = True
-    → party.members.contains other = True
+  ∀ (one other: Computer) => one ∈ party.members
+    → other ∈ party.members
     → one ≠ other
     → connected network one other = True
 
@@ -37,7 +37,7 @@ def hasT (party: Party): Bool := party.members.any (computer => computer.name.st
 --| least one computer with a name that starts with t?": `count` is the number
 --| of such sets, the size of the set holding exactly them.
 def IsPart1 (network: Network) (count: Nat): Prop :=
-  ∃ (parties: Set Party) => (∀ (party: Party) => (parties.contains party = True)
+  ∃ (parties: Set Party) => (∀ (party: Party) => (party ∈ parties)
     ↔ (InterConnectedThree network party ∧ hasT party = True))
     ∧ parties.size = count
 
@@ -48,8 +48,7 @@ def computers (network: Network): List Computer :=
 --| "a set of computers that are all connected to each other": computers on
 --| the map, each connected to every other one in the set.
 def IsClique (network: Network) (party: Party): Prop :=
-  (∀ (member: Computer) => party.members.contains member = True → member ∈ computers network)
-    ∧ AllConnected network party
+  (∀ (member: Computer) => member ∈ party.members → member ∈ computers network) ∧ AllConnected network party
 
 --| "the largest set of computers that are all connected to each other": no
 --| such set has more computers. The puzzle says "the", but nothing in the

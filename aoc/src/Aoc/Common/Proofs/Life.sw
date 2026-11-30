@@ -48,10 +48,10 @@ theorem stepActive ∀ [auto ord: Ord c] (neighbours: c → List c) (adjacent: c
   let counts := lifeCounts neighbours alive
   let near := countsActive neighbours adjacent once alive cell
   calc (lifeStep neighbours rule alive).contains cell
-    _ = (counts.filter (cell count => rule (alive.contains cell) count)).contains cell :=
-      Map.containsKeySet (counts.filter (cell count => rule (alive.contains cell) count)) cell
-    _ = (counts.get cell).any (rule (alive.contains cell)) :=
-      Map.containsFilter counts cell (cell count => rule (alive.contains cell) count)
-    _ = rule (alive.contains cell) (alive.count (other => adjacent other cell)) := match found: counts.get cell with
-      | Some count => ruleOfCount rule (alive.contains cell) count (alive.count (other => adjacent other cell)) near
-      | None => ruleOfNone rule (alive.contains cell) (alive.count (other => adjacent other cell)) near dies
+    _ = (counts.filter (cell count => rule (cell ∈ alive) count)).contains cell :=
+      Map.containsKeySet (counts.filter (cell count => rule (cell ∈ alive) count)) cell
+    _ = (counts.get cell).any (rule (cell ∈ alive)) :=
+      Map.containsFilter counts cell (cell count => rule (cell ∈ alive) count)
+    _ = rule (cell ∈ alive) (alive.count (other => adjacent other cell)) := match found: counts.get cell with
+      | Some count => ruleOfCount rule (cell ∈ alive) count (alive.count (other => adjacent other cell)) near
+      | None => ruleOfNone rule (cell ∈ alive) (alive.count (other => adjacent other cell)) near dies

@@ -21,7 +21,7 @@ def Ended (program: Program) (executed: List Int) (last: State): (outcome: Outco
 
 --| `unvisited` holds the positions in the code that `done` hasn't run.
 def Unvisited (length: Nat) (done: List Int) (unvisited: Set Nat): Prop :=
-  ∀ (position: Nat) => unvisited.contains position = True ↔ (position < length ∧ position.toInt ∉ done)
+  ∀ (position: Nat) => position ∈ unvisited ↔ (position < length ∧ position.toInt ∉ done)
 
 theorem executeSteps ∀ (program: Program) (state: State) (instruction: Instruction)
     (at: instructionAt program state.next = Some instruction):

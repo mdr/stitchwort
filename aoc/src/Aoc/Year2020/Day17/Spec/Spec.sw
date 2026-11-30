@@ -27,7 +27,7 @@ def RowWritten (line: List Char) (row: List CubeState): Prop := line = row.map s
 --| active cube in the slice, and every further coordinate 0 ("z=0"), is
 --| active; no other cube is.
 def Starts (slice: Slice) (dimensions: Nat) (start: Set Cube): Prop :=
-  ∀ (cube: Cube) => (start.contains cube = True)
+  ∀ (cube: Cube) => (cube ∈ start)
     ↔ (∃ (x: Nat) => ∃ (y: Nat) => slice.grid.at { row = y, column = x } = Some Active
       ∧ cube.coordinates = [x.toInt, y.toInt, ..List.replicate (dimensions - 2) 0])
 
@@ -54,7 +54,7 @@ def activeNeighbours (active: Set Cube) (cube: Cube): Nat := active.count (other
 --| cube becomes active. Otherwise, the cube remains inactive."
 def activeAfter (active: Set Cube) (cube: Cube): Bool :=
   let near := activeNeighbours active cube
-  if active.contains cube then near == 2 || near == 3 else near == 3
+  if cube ∈ active then near == 2 || near == 3 else near == 3
 
 --| "During a cycle, all cubes simultaneously change their state": a cube
 --| is active after the cycle exactly when the rules make it so, from the

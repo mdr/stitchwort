@@ -37,7 +37,7 @@ type Window = { numbers: List Nat }
 --| values: some `a` whose partner `number - a` is in the window too.
 def Window.sumsTo (window: Window) (number: Nat): Bool :=
   let present := window.numbers.toSet
-  window.numbers.any (a => a <= number && a + a != number && present.contains (number - a))
+  window.numbers.any (a => a <= number && a + a != number && number - a ∈ present)
 
 --| The first number of `front.drop preamble` that its `preamble` numbers
 --| before it don't sum to.

@@ -17,4 +17,4 @@ def lifeCounts [auto ord: Ord c] (neighbours: c → List c) (alive: Set c): Map 
 --| whether a cell that is (or isn't) `alive` and has `count` live
 --| neighbours is alive next.
 def lifeStep [auto ord: Ord c] (neighbours: c → List c) (survives: Bool → Nat → Bool) (alive: Set c): Set c :=
-  lifeCounts neighbours alive |> .filter (cell count => survives (alive.contains cell) count) |> .keySet
+  lifeCounts neighbours alive |> .filter (cell count => survives (cell ∈ alive) count) |> .keySet

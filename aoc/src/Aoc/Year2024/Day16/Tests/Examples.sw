@@ -156,7 +156,7 @@ test "scores from the start of the one-turn maze" :=
       (at 2 2, West, 2001)
     ]
 test "the best tiles of the first example" :=
-  onMaze first (found => (found.bestTiles.contains (at 13 1), found.bestTiles.contains (at 1 1))) == Ok (True, False)
+  onMaze first (found => (at 13 1 ∈ found.bestTiles, at 1 1 ∈ found.bestTiles)) == Ok (True, False)
 
 test "parse" := (parsed """
   ####

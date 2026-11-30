@@ -79,8 +79,7 @@ def Lab.ahead (lab: Lab) (guard: Guard): Option Position :=
 def Lab.step (lab: Lab) (guard: Guard): Option Guard :=
   lab.ahead guard
     |> .map (next =>
-      if lab.obstructions.contains next then { guard | facing = guard.facing.turnRight }
-      else { guard | position = next })
+      if next ∈ lab.obstructions then { guard | facing = guard.facing.turnRight } else { guard | position = next })
 
 --| How many states the guard can be in: a walk this long has repeated one.
 def Lab.stateCount (lab: Lab): Nat := lab.height * lab.width * 4
@@ -138,7 +137,7 @@ def Sightlines.loopsFrom (sightlines: Sightlines) (guard: Guard) (seen: Set Guar
   | Succ budget =>
     match sightlines.nextTurn guard with
       | None => False
-      | Some next => seen.contains next || sightlines.loopsFrom next (seen.insert next) budget
+      | Some next => next ∈ seen || sightlines.loopsFrom next (seen.insert next) budget
 
 --| Whether the guard walks forever in `lab`, with `sightlines` as its
 --| obstructions.

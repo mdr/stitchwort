@@ -29,7 +29,7 @@ theorem madeElim ∀ (network: Network) (party: Party)
       → goal):
     goal :=
   List.anyElim
-    (first => List.Mem party (network.links.setsWith first))
+    (first => party ∈ network.links.setsWith first)
     goal
     network.links.keySet.toList
     (List.memFlatMapElim network.links.setsWith party network.links.keySet.toList made)
@@ -161,21 +161,20 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
         (madeConnected network party ((Set.memToListFromList (madeSets network.links) party).forward inMade.read)),
     backward = (Both three connected) =>
       threeListed party.members three
-        (network.links.setsOfThree.contains party = True)
+        (party ∈ network.links.setsOfThree)
         (first second third isSet firstSecond firstThird secondThird =>
-          let inSet: ∀ (member: Computer) => List.Mem member [first, second, third]
-            → party.members.contains member = True :=
+          let inSet: ∀ (member: Computer) => member ∈ [first, second, third] → member ∈ party.members :=
             member listed => rewrite isSet then (Set.containsFromListIff [first, second, third] member).backward listed
-          let linked: ∀ (one other: Computer) => List.Mem one [first, second, third]
-            → List.Mem other [first, second, third]
+          let linked: ∀ (one other: Computer) => one ∈ [first, second, third]
+            → other ∈ [first, second, third]
             → one ≠ other
             → (network.links.neighbours one).contains other = True :=
             one other oneListed otherListed different =>
               (linkedIff network one other).backward
                 (connected one other (inSet one oneListed) (inSet other otherListed) different)
-          let firstListed: List.Mem first [first, second, third] := Inl byComputing
-          let secondListed: List.Mem second [first, second, third] := Inr (Inl byComputing)
-          let thirdListed: List.Mem third [first, second, third] := Inr (Inr (Inl byComputing))
+          let firstListed: first ∈ [first, second, third] := Inl byComputing
+          let secondListed: second ∈ [first, second, third] := Inr (Inl byComputing)
+          let thirdListed: third ∈ [first, second, third] := Inr (Inr (Inl byComputing))
           let firstSecondLinked := linked first second firstListed secondListed firstSecond
           let firstThirdLinked := linked first third firstListed thirdListed firstThird
           let secondThirdLinked := linked second third secondListed thirdListed secondThird
@@ -190,7 +189,7 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
               (rewrite Set.containsIntersect (network.links.neighbours second) third (network.links.neighbours first),
                   secondThirdLinked,
                   firstThirdLinked)
-          let made: List.Mem ({ members = Set.fromList [first, second, third] }) (madeSets network.links) :=
+          let made: { members = Set.fromList [first, second, third] } ∈ madeSets network.links :=
             List.memFlatMapIntro network.links.setsWith first
               ({ members = Set.fromList [first, second, third] })
               network.links.keySet.toList
