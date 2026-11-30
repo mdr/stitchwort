@@ -98,6 +98,14 @@ def pushed (code: Code) (done: Nat): (aims: List Position) → (key: DirectionKe
 
 def stateKey (state: State): List Nat := [state.done, ..state.aims.flatMap (aim => [aim.row, aim.column])]
 
+--| Whether `state` is new: the keys seen so far are the `Std.State` ability's state (named in full, since
+--| this namespace has its own `State`), and a new one is added to them.
+def firstSight (state: State): {Std.State (Set (List Nat))} Bool :=
+  if stateKey state ∈ Std.State.get () then False
+  else
+    Std.State.modify (.insert (stateKey state))
+    True
+
 --| Breadth first: the number of presses after which some state has the
 --| whole code, giving up after `fuel` presses.
 def searchFrom (code: Code) (fuel presses: Nat) (frontier: List State) (seen: Set (List Nat)): Option Nat :=
@@ -107,9 +115,7 @@ def searchFrom (code: Code) (fuel presses: Nat) (frontier: List State) (seen: Se
       let reached := frontier.flatMap (state => directionKeys.filterMap (pushed code state.done state.aims))
       if reached.any (.done == code.length) then Some (presses + 1)
       else
-        let (fresh, seenNow) := reached.foldLeft ([], seen) (((kept, seenSoFar)) state =>
-          if stateKey state ∈ seenSoFar then (kept, seenSoFar)
-          else ([state, ..kept], seenSoFar.insert (stateKey state)))
+        let (seenNow, fresh) := Std.State.run seen (() => reached.filter firstSight)
         searchFrom code fuel (presses + 1) fresh seenNow
 
 def bruteForce (robots: Nat) (code: Code): Option Nat :=
