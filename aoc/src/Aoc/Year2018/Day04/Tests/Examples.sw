@@ -92,3 +92,5 @@ test "naps, sleeping past the next midnight is refused" :=
 test "part 1, nobody sleeps" := solvePart1 [] == None
 
 test "part 1, the example" := tryNaps example |> .map solvePart1 == Ok (Some 240)
+
+test "part 2, the example" := tryNaps example |> .map solvePart2 == Ok (Some 4455)
