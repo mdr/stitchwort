@@ -32011,7 +32011,7 @@
     {
       "id": 5299,
       "title": "VS Code colours, scheme A (D3824): one colour per kind: keywords on a scope no default theme makes pink; every function, own or std, the theme's function colour (package.json semanticTokenScopes); fix declarations coloured as variables (SW-5295); split qualified names (SW-5296); grammar picks the method name in def T.m (SW-5297); guide's bold-declarations line (SW-5298); extension sets scopes and font styles only, never colours",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5299",
       "labels": [
@@ -32019,7 +32019,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "D3824 (Matt, 30 Nov 2026: 'yes, A, one color per kind'). Design docs/proposals/vscode-colours.md (SW-5293). Std functions look the same as own; no colours set by the extension (orchestrator's calls per the note). Verified against Matt's VS Code 1.147 Dark 2026 via Inspect Editor Tokens: own functions #D2A8FF (entity.name.function), std #DCDCAA (support.function via defaultLibrary).",
+      "body": "D3824 (Matt, 30 Nov 2026: 'yes, A, one color per kind'). Design docs/proposals/vscode-colours.md (SW-5293). Std functions look the same as own; no colours set by the extension (orchestrator's calls per the note). Verified against Matt's VS Code 1.147 Dark 2026 via Inspect Editor Tokens: own functions #D2A8FF (entity.name.function), std #DCDCAA (support.function via defaultLibrary).\n\nLane done: commits SW-5295 (declaration is a function via Pi signature), SW-5296 (namespace token), SW-5299 (scheme A scopes), SW-5297 (grammar def rule), SW-5298 (guide). Colour table in docs/proposals/vscode-colours.md 'As built'. Model result: Sonnet, worked, ~45 min (est. 50).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
