@@ -211,6 +211,74 @@ fn check_one_namespace() {
     succeeds(&dir, &["check", "Day"]);
 }
 
+/// `A`, `A.B`, `A.B.C` and `AB`, each with one theorem and one lint warning
+/// (`bool-compare`), none using another.
+fn nested_namespaces(test: &str) -> PathBuf {
+    let namespace = |name: &str| {
+        format!(
+            "namespace {name}\n\ndef f (b: Bool): Bool := b == True\n\n\
+             theorem t (n: Nat): n + 0 = n := arithmetic\n"
+        )
+    };
+    let files: Vec<(String, String)> = [
+        ("src/A.sw", "A"),
+        ("src/A/B.sw", "A.B"),
+        ("src/A/B/C.sw", "A.B.C"),
+        ("src/AB.sw", "AB"),
+    ]
+    .iter()
+    .map(|(path, name)| (path.to_string(), namespace(name)))
+    .collect();
+    let mut all: Vec<(&str, &str)> = vec![("stitchwort.yaml", "")];
+    all.extend(files.iter().map(|(p, t)| (p.as_str(), t.as_str())));
+    project(test, &all)
+}
+
+/// A namespace named to `check`, `lint` or `audit` means it and every
+/// namespace under it, as for `test`, but not one that only starts with
+/// its name (SW-5304).
+#[test]
+fn check_lint_and_audit_include_the_namespaces_under_a_target() {
+    let dir = nested_namespaces("targets_children");
+    let checked = stitchwort(&dir, &["check", "A"]);
+    assert!(checked.status.success(), "{}", err(&checked));
+    assert!(
+        err(&checked).contains("checked 3 namespaces of proj"),
+        "{}",
+        err(&checked)
+    );
+    let checked = stitchwort(&dir, &["check", "A.B"]);
+    assert!(
+        err(&checked).contains("checked 2 namespaces of proj"),
+        "{}",
+        err(&checked)
+    );
+    let checked = stitchwort(&dir, &["check", "AB"]);
+    assert!(
+        err(&checked).contains("checked 1 namespace of proj"),
+        "{}",
+        err(&checked)
+    );
+    let linted = stitchwort(&dir, &["lint", "A", "--no-cache"]);
+    assert!(
+        err(&linted).contains("lints: 0 errors, 3 warnings, 0 hints"),
+        "{}",
+        err(&linted)
+    );
+    let audited = stitchwort(&dir, &["audit", "A"]);
+    assert!(
+        out(&audited).contains("audited 3 theorems"),
+        "{}",
+        out(&audited)
+    );
+    let audited = stitchwort(&dir, &["audit", "A.B.t"]);
+    assert!(
+        out(&audited).contains("audited 1 theorem"),
+        "{}",
+        out(&audited)
+    );
+}
+
 #[test]
 fn check_an_unknown_namespace() {
     let message = fails(

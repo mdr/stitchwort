@@ -456,11 +456,12 @@ enum DevCommand {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Type-check source files, or namespaces of the project (all of them
-    /// if none are named)
+    /// Type-check source files, or namespaces of the project, each with every
+    /// namespace under it (all of them if none are named)
     Check {
         /// Files (a name ending in `.sw`, or with a `/`), or namespaces of
-        /// the project; not both
+        /// the project, each with every namespace under it (`Day04` also
+        /// checks `Day04.Proofs`, not `Day040`); not both
         targets: Vec<String>,
         /// Make an open goal (`?`) an error, so a check with one fails. By
         /// default an open goal is a warning (D3817); `check: open-goals:
@@ -590,7 +591,8 @@ enum Command {
     /// a clean run can be required
     Lint {
         /// Files (a name ending in `.sw`, or with a `/`), or namespaces of
-        /// the project (all of them if none are named); not both
+        /// the project, each with every namespace under it (all of them if
+        /// none are named); not both
         targets: Vec<String>,
         /// The project folder, if not the folder you're in or the nearest
         /// one above it
@@ -787,8 +789,9 @@ enum Command {
     /// hypotheses (it may be vacuous). Exits with status 1 if any theorem
     /// fails, or with --strict if any warns
     Audit {
-        /// Files, or namespaces or full theorem names of the project (all
-        /// of its theorems if none are named); `Std` or `Std.List` for the
+        /// Files, or namespaces (each with every namespace under it) or full
+        /// theorem names of the project (all of its theorems if none are
+        /// named); `Std` or `Std.List` for the
         /// standard library's. After one file, names of theorems in it
         targets: Vec<String>,
         /// Print JSON (one object: `ok`, `allowed_axioms`, `theorems`,
@@ -2563,7 +2566,7 @@ fn locate_project(flag: Option<&Path>, what: &str, example: &str) -> Option<Proj
 /// [`DEPENDENCY_LINTS`]: they are not what was asked for, and a count of the
 /// named ones must not include them.
 fn leave_out_dependency_lints(session: &Session, target: &Target, reported: &mut Vec<Diagnostic>) {
-    let Target::Namespaces(named) = target else {
+    let (Target::Namespaces(named) | Target::Subtrees(named)) = target else {
         return;
     };
     let named_file = |d: &Diagnostic| {
@@ -2572,7 +2575,7 @@ fn leave_out_dependency_lints(session: &Session, target: &Target, reported: &mut
         };
         let text = &session.sources.get(span.file).text;
         match parse_namespace_line(span.file, text, STACK) {
-            Ok(Some(line)) => named.contains(&line.path.text),
+            Ok(Some(line)) => named.iter().any(|n| is_under(&line.path.text, n)),
             _ => true,
         }
     };
@@ -2963,7 +2966,7 @@ fn check(
     } else if targets.is_empty() {
         Target::Everything
     } else {
-        Target::Namespaces(targets.to_vec())
+        Target::Subtrees(targets.to_vec())
     };
     let Some(config) = read_project_config(&project) else {
         return ExitCode::FAILURE;
