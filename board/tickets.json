@@ -1,5 +1,5 @@
 {
-  "next": 5337,
+  "next": 5338,
   "tickets": [
     {
       "id": 47,
@@ -32685,6 +32685,22 @@
       ],
       "epic": "diagnostics",
       "body": "Matt via the AoC 2018 session, 30 Nov 2026: L-MATCH-SOME catches a lambda that only matches (x => match x with | p => Some e | _ => None) but not the same shape in a definition. Day 4 had three it never flagged, e.g.:\n\n  def Event.shiftGuard: (event: Event) → Option GuardId\n    | BeginsShift guard => Some guard\n    | _ => None\n\n  def Record.fellAsleep (record: Record): Option Timestamp := match record.event with\n    | FallsAsleep => Some record.time\n    | _ => None\n\nRewritten by hand to `def Event.shiftGuard: Event → Option GuardId := match some | BeginsShift guard => guard` and `record.event |> match some | FallsAsleep => record.time`.\n\nScope (orchestrator's call): (1) a definition's own equation arms when every arm is p => Some e except a final catch-all _ => None; (2) a definition whose whole body is `match x with` of that shape where x is a parameter or a field (chain) of one. Same for the matches | lint's Bool shape (p => true / _ => false) if L-MATCH-SOME has a twin for it; check. --fix if the fix class allows (trial-checked convertible, like the lambda case); say what class it is. Don't fire in proofs, or where an arm has a guard or the arms bind names used in the catch-all. Count firings on std / one AoC year / rogue, as SW-5283 did. Std and tools only: don't edit aoc/src/Aoc/Year2018.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5337,
+      "title": "Microtypes stage 2: arithmetic treats new types over Nat/Int as their numbers (atoms via .value, = via ext, order via the field)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5337",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "proof-automation",
+      "body": "Matt, 30 Nov 2026: 'Yeah, start stage two'. docs/proposals/microtypes-2.md §6 stage 2 and §4 (b) 'Proofs': arithmetic treats new types (and later quantity types) over Nat/Int as their numbers: a.value is the atom for a; an equation a = b between them is a.value = b.value (by ext, both directions, hypotheses and goal); < and ≤ are the base's (stage 1 made derived Ord go through the field); constructor applications T n are n. Produces ordinary proof terms (preprocessing in the tactic). No syntax.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
