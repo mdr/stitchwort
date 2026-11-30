@@ -30982,7 +30982,7 @@
     {
       "id": 5242,
       "title": "Std lemmas from 2018 Day 3 (third batch): Array.getOrModify ((array.modify j f).getOr i d = if j == i then f (array.getOr i d) else array.getOr i d, for i in range), the converse of List.countPositive (0 < xs.count p → ∃ x => x ∈ xs ∧ p x = True), and List.lastSome (∃ last => List.last [first, ..rest] = Some last)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5242",
       "labels": [
@@ -30990,7 +30990,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "AoC 2018 session, 30 Nov 2026. Local copies: getOrBump, coveredSomewhere (/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Fabric.sw), lastSome (/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw). Check std for existing equivalents first.",
+      "body": "AoC 2018 session, 30 Nov 2026. Local copies: getOrBump, coveredSomewhere (/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Fabric.sw), lastSome (/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw). Check std for existing equivalents first.\n\nLane: added Array.getOrModify (Array/Array.sw), List.existsOfCountPositive (List/Count.sw), List.lastSome (List/Filter.sw); prelude snapshot +8 lines; audited. import_cost Int/Float already over bounds before this change (+0.13% from it); Nat/Text under.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

@@ -245,6 +245,27 @@ theorem Array.sizeModify ∀ (array: Array a) (i: Nat) (f: a → a): (array.modi
     | Some x => Array.sizeSet array i (f x)
     | None => byComputing
 
+--| In range, `getOr` after a `modify` finds `f` of the old element at the
+--| modified index, and the old element elsewhere.
+theorem Array.getOrModify ∀ (array: Array a) (j: Nat) (f: a → a) (i: Nat) (d: a)
+    (inside: i < array.size):
+    (array.modify j f).getOr i d = if j == i then f (array.getOr i d) else array.getOr i d :=
+  match found: array.get j with
+    | Some x =>
+      match same: j == i with
+        | True =>
+          let e: j = i := arithmetic [same]
+          let before: array.getOr j d = x := List.getOrOfGet array.toList j d x found
+          rewrite <- e, Array.getOrSet array j (f x) d (arithmetic [inside, e]), before
+        | False => rewrite Array.getOrSetOther array j (f x) i d (e => arithmetic [same, e])
+    | None =>
+      match same: j == i with
+        | False => byComputing
+        | True =>
+          let e: j = i := arithmetic [same]
+          let there := Array.getLtGet array i inside
+          rewrite e, there at found then (Option.someNotNone _ found).impossible
+
 --| `replicate` has `count` elements.
 theorem Array.sizeReplicate ∀ (count: Nat) (x: a): (Array.replicate count x).size = count :=
   List.lengthReplicate x count

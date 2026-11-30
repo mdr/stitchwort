@@ -103,6 +103,20 @@ theorem List.countPositive ∀ (xs: List a) (p: a → Bool) (x: a)
     | [y, ..rest], Inr later =>
       rewrite List.countCons rest y p then arithmetic [List.countPositive rest p x later passes]
 
+--| A positive count has an element that passes: the converse of
+--| [`List.countPositive`], for any test.
+theorem List.existsOfCountPositive ∀ (xs: List a) (p: a → Bool)
+    (positive: 0 < List.count xs p):
+    ∃ (x: a) => x ∈ xs ∧ p x = True :=
+  match xs with
+    | [y, ..rest] =>
+      match passes: p y with
+        | True => (y, Inl byComputing, passes)
+        | False =>
+          let (x, member, ok) :=
+            List.existsOfCountPositive rest p (arithmetic [List.countCons rest y p, passes, positive])
+          (x, Inr member, ok)
+
 theorem List.memOfCountPositive ∀ [auto eq: DecEq a] (c: a) (xs: List a) (positive: 0 < List.count xs (== c)): c ∈ xs :=
   match xs with
     | [x, ..rest] =>

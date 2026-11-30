@@ -717,6 +717,12 @@ theorem List.lastMem ∀ (xs: List a) (x: a) (h: List.last xs = Some x): x ∈ x
 theorem List.lastMemExample: 3 ∈ [1, 2, 3] := List.lastMem [1, 2, 3] 3 byComputing
 
 --| The last element of a list with `x` added at the end is `x`.
+--| A list with a first element has a last one.
+theorem List.lastSome ∀ (first: a) (rest: List a): ∃ (last: a) => List.last [first, ..rest] = Some last :=
+  match rest with
+    | [] => (first, byComputing)
+    | [next, ..more] => List.lastSome next more
+
 theorem List.lastSnoc ∀ (x: a) (xs: List a): List.last (List.append xs [x]) = Some x := match xs with
   | [] | [_] => byComputing
   | [y, z, ..zs] => List.lastSnoc x [z, ..zs]
