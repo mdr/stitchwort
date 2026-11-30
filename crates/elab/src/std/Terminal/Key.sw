@@ -125,9 +125,9 @@ def Key.ss3: (bytes: List Nat) → Key.Decoded
 
 --| A byte of 128 or more, leading a UTF-8 character of two to four bytes.
 def Key.utf8Lead (lead: Nat) (rest: List Nat): Key.Decoded :=
-  if 194 ≤ lead ≤ 223 then Key.utf8More 128 (lead - 192) 1 rest
-  else if 224 ≤ lead ≤ 239 then Key.utf8More 2048 (lead - 224) 2 rest
-  else if 240 ≤ lead ≤ 244 then Key.utf8More 65536 (lead - 240) 3 rest
+  if 194 ≤ lead ≤ 223 then Key.utf8More (minimum := 128) (lead - 192) (remaining := 1) rest
+  else if 224 ≤ lead ≤ 239 then Key.utf8More (minimum := 2048) (lead - 224) (remaining := 2) rest
+  else if 240 ≤ lead ≤ 244 then Key.utf8More (minimum := 65536) (lead - 240) (remaining := 3) rest
   else Got Unknown rest
 
 --| `count` more continuation bytes (128 to 191), each adding six bits to

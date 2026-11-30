@@ -59,7 +59,7 @@ def Float.Model.bitLength (n: Nat): Nat := Float.Model.bitLengthWhen (Nat.leq n 
 --| The number of binary digits of `n`, given whether `n` is at most 65535.
 def Float.Model.bitLengthWhen: (small: Bool) → (n: Nat) → Nat
   | True, n => Float.Model.bitLengthSlow 16 n
-  | False, n => Float.Model.bitLengthBy (Float.Model.squaresFrom 13 2 []) 4096 n
+  | False, n => Float.Model.bitLengthBy (Float.Model.squaresFrom (count := 13) (base := 2) []) 4096 n
 
 --| The sign bit is set: `signBit` of `-0.0` is `True`.
 def Float.Model.signBit (bits: Nat): Bool := Nat.leq 9223372036854775808 bits
@@ -188,7 +188,7 @@ def Float.Model.mulBits (a b: Nat): Nat :=
       (Bool.xor (Float.Model.signBit a) (Float.Model.signBit b))
 
 --| The double nearest the integer `i`; `0.0` for 0.
-def Float.Model.ofIntBits (i: Int): Nat := Float.Model.roundScaled i 0 False
+def Float.Model.ofIntBits (i: Int): Nat := Float.Model.roundScaled i (e := 0) (zeroSign := False)
 
 --| `x / y`: the NaN if either is, for two infinities or two zeros; an
 --| infinity for an infinity over a finite double, or a nonzero finite one
@@ -313,7 +313,10 @@ def Float.Model.sqrtBits (a: Nat): Nat :=
   else
     let radicand: Nat := Int.natAbs (Float.Model.units a) * Float.Model.pow2 1074
     let root: Nat := Float.Model.isqrt radicand
-    Float.Model.roundScaled (OfNat (if Nat.equal radicand (root * root) then 2 * root else 2 * root + 1)) (-1075) False
+    Float.Model.roundScaled
+      (OfNat (if Nat.equal radicand (root * root) then 2 * root else 2 * root + 1))
+      ((e := -1075))
+      (zeroSign := False)
 
 test "Float.Model.pow2" :=
   Float.Model.pow2 0 == 1 ∧ Float.Model.pow2 1 == 2 ∧ Float.Model.pow2 64 == 18446744073709551616
