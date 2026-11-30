@@ -1,5 +1,5 @@
 {
-  "next": 5303,
+  "next": 5305,
   "tickets": [
     {
       "id": 47,
@@ -31875,7 +31875,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'it forces you to be more honest'; maxBy picks the first on a tie silently. Map versions take key and value as SW-5282. Std only: the AoC 2018 session adopts it in day 4 (make it fail on a tie).",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'it forces you to be more honest'; maxBy picks the first on a tie silently. Map versions take key and value as SW-5282. Std only: the AoC 2018 session adopts it in day 4 (make it fail on a tie).\n\nInput from AoC 2018 day 4 (30 Nov 2026, aoc/src/Aoc/Year2018/Day04/Proofs/MaxBy.sw, Nat-only, 'local until SW-5290 lands'): maxByFacts (xs.maxBy f = Some best → best ∈ xs ∧ ∀ y ∈ xs, f y ≤ f best), maxByNone (y ∈ xs → xs.maxBy f ≠ None), and Map versions for maxBy and maxKeyBy (result is in the map; non-empty map gives Some). Give Ord-general versions of these in std beside the new functions. Don't edit Year2018; message the AoC 2018 session on merge (it deletes MaxBy.sw).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -32074,6 +32074,38 @@
       ],
       "epic": "performance",
       "body": "Matt, 30 Nov 2026: 'It seems a reasonable idea for us to do checking in parallel, both before and after the rename.' From SW-5289's profile (adjacent's trial 26 s, all 119 users of Aoc.Common re-elaborated because their cache keys cover its interface). Profile first; reuse check's worker scheduler rather than a new one; measure adjacent and one day's rename before and after (instruction counts and wall, noting load). Opus (driver, caching). Every lane-run respects STITCHWORT_JOBS=2 except the agreed before/after measurements.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5303,
+      "title": "Std lemmas from AoC 2018 day 4: Map.counts countsGet (get (counts xs) k = Some n → n = xs.count (== k)) and countsPresent (0 < xs.count (== k) → get (counts xs) k = Some (xs.count (== k))); and the ..< phrasing (a ..< b).count (== x) = Bool.toNat (a ≤ x && x < b) (via List.countRangeFromEq)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "AoC 2018 session, 30 Nov 2026 (Day04/Proofs/Counting.sw). Std only; don't edit aoc/src/Aoc/Year2018; message it on merge. DeepSeek or Sonnet.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5304,
+      "title": "A namespace named to check, lint or audit means it and every namespace under it, as test already does (stitchwort check Aoc.Year2018.Day04 checks only Day04 today, not .Spec/.Proofs/.Tests, so proofs look checked when they weren't); help texts and docs say so; an exact match on a namespace boundary only (Day04 doesn't take Day040)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "AoC 2018 session relaying Matt, 30 Nov 2026: asked the orchestrator to pick the best fix. Orchestrator's call: same convention as test (a namespace target includes its children), no flag; audit's full-theorem-name targets unchanged. Check axioms too. Update docs/syntax.md or the CLI docs and the guide where they describe targets. Sonnet.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
