@@ -1,5 +1,5 @@
 {
-  "next": 5249,
+  "next": 5251,
   "tickets": [
     {
       "id": 47,
@@ -31079,6 +31079,38 @@
       ],
       "epic": "syntax-language",
       "body": "SW-5232 (DeepSeek, 30 Nov 2026); list in docs/reviews/SW-5232-fix-leftovers.md. Two also refused because the result would need Option.flatMapCong (2021 Day16 andThen) or broke .some/.none lookups (2021 Day18 split). Reproduce first; the convertibility refusals may be the clause-lambda helper identity question (SW-5213).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5249,
+      "title": "Clause-lambda reuse: look reuse candidates up by key or an index instead of walking every referenced definition's body (SW-5213 review finding 9; measured no cost on 2024 Day 06 proofs, revisit if a profile shows it)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 9. Lane timing 30 Nov: 1.68 s main vs 1.65 s lane on Aoc.Year2024.Day06.Proofs; 2.28 vs 2.36 s on refl-note-huge-parser-unfolding.sw.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5250,
+      "title": "Clause-lambda reuse: reusing a helper made by cases (or the reverse) drops its column data, changing what walk and the equation lemmas see for that call (SW-5213 review finding 10)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 10. Reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
