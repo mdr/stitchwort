@@ -11,7 +11,7 @@
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
 import Aoc.Year2018.Day05.Spec (..)
-import Std (Bool, Eq, List, Option)
+import Std (Bool, Eq, List, Option, Relation)
 
 --| Part 1's answer is the length of the fully reacted polymer the input
 --| reaches, whichever order the reactions happen in.
@@ -22,14 +22,14 @@ theorem part1Correct ∀ (polymer result: Polymer)
   rewrite reactIsTheFullyReacted polymer result reaches done
 
 --| Taking a type out of a polymer and of the polymer after one reaction:
---| either the reacting pair was of that type, and the two are the same, or
---| it's still one reaction.
+--| either it's still one reaction, or the reacting pair was of that type,
+--| and the two are the same.
 --|
 --| The pair have the same type, so both stay or both go: if both go, what's
 --| left is the same; if both stay, they are still neighbours.
 theorem removingStep ∀ (polymer result: Polymer) (kind: Char)
     (step: Step polymer result):
-    Removing polymer kind = Removing result kind ∨ Step (Removing polymer kind) (Removing result kind) :=
+    Step (Removing polymer kind) (Removing result kind) ∨ Removing polymer kind = Removing result kind :=
   let (before, after, unit, other, shape, reacts, left) := step
   let keep := (u: Unit) => u.kind != kind
   let whole: Removing (before ++ [unit, other, ..after]) kind
@@ -39,8 +39,8 @@ theorem removingStep ∀ (polymer result: Polymer) (kind: Char)
     List.filterAppend before after keep
   rewrite shape, left, whole, rest then
     match kept: unit.kind != kind with
-      | False => Inl (rewrite Eq.flipped reacts.left, kept)
-      | True => Inr (
+      | False => Inr (rewrite Eq.flipped reacts.left, kept)
+      | True => Inl (
         List.filter before keep,
         List.filter after keep,
         unit,
@@ -52,34 +52,17 @@ theorem removingStep ∀ (polymer result: Polymer) (kind: Char)
         byComputing
       )
 
---| Reactions one after another, with a type taken out, are reactions
---| still.
-theorem removingChain ∀ (polymer: Polymer) (between: List Polymer) (result: Polymer) (kind: Char)
-    (chain: Chain polymer between result):
-    Reaches (Removing polymer kind) (Removing result kind) :=
-  match between, polymer, chain with
-    | [], polymer, same => rewrite same then ([], byComputing)
-    | [next, ..rest], polymer, chain =>
-      let (step, more) := chain
-      let (later, laterChain) := removingChain next rest result kind more
-      match removingStep polymer next kind step with
-        | Inl same => rewrite same then (later, laterChain)
-        | Inr one => ([Removing next kind, ..later], (one, laterChain))
-
 --| If a polymer reaches another, it does with a type taken out of both.
 theorem removingReaches ∀ (polymer result: Polymer) (kind: Char)
     (reaches: Reaches polymer result):
     Reaches (Removing polymer kind) (Removing result kind) :=
-  let (between, chain) := reaches
-  removingChain polymer between result kind chain
+  Relation.reachesMapOrSame Step Step (p => Removing p kind) (a b step => removingStep a b kind step) reaches
 
 --| Taking a type out after reacting, then reacting again, gives what taking
 --| it out first and reacting does.
 theorem removingAfterReacting ∀ (polymer: Polymer) (kind: Char):
     react (Removing (react polymer) kind) = react (Removing polymer kind) :=
-  (reachesSameReact
-    (Removing polymer kind)
-    (Removing (react polymer) kind)
+  (Relation.reachesSameImage Step react stepSameReact
     (removingReaches polymer (react polymer) kind (reactReaches polymer))).flipped
 
 --| Part 2's answer is the shortest polymer the puzzle asks for.

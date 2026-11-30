@@ -8,7 +8,7 @@
 
 namespace Aoc.Year2018.Day05.Spec
 import Aoc.Year2018.Day05 (..)
-import Std (List)
+import Std (List, Relation)
 
 --| Two units react: "r and R are units with the same type but opposite
 --| polarity, whereas r and s are entirely different types and do not
@@ -22,14 +22,9 @@ def Step (polymer result: Polymer): Prop :=
     ∧ Reacts unit other
     ∧ result = before ++ after
 
---| `polymer` becomes `result` through the reactions in between, in order: each
---| polymer in the list is one reaction after the one before it.
-def Chain (polymer: Polymer): (between: List Polymer) → (result: Polymer) → Prop
-  | [], result => polymer = result
-  | [next, ..rest], result => Step polymer next ∧ Chain next rest result
-
---| `polymer` can become `result` by reactions, none at all included.
-def Reaches (polymer result: Polymer): Prop := ∃ (between: List Polymer) => Chain polymer between result
+--| `polymer` can become `result` by reactions, none at all included: the
+--| reflexive-transitive closure of `Step`.
+def Reaches (polymer result: Polymer): Prop := Relation.Reaches Step polymer result
 
 --| No two adjacent units react: "no further actions can be taken".
 def FullyReacted: (polymer: Polymer) → Prop

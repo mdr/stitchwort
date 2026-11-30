@@ -1,6 +1,7 @@
 --| Reactions can happen in any order and still end the same: a reaction
 --| doesn't change what `react` gives (`stepSameReact`), and `react` leaves a
---| fully reacted polymer as it is (`reactFullyReactedSame`). So every fully
+--| polymer no reaction leads on from as it is (`reactNormalSame`); std's
+--| `Relation` turns those into the results. So every fully
 --| reacted polymer the input reaches is `react`'s (`reactIsTheFullyReacted`),
 --| there is only one (`fullyReactedUnique`), and any two ways of reacting can
 --| be carried on to meet (`reachesConfluent`).
@@ -8,7 +9,7 @@
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
 import Aoc.Year2018.Day05.Spec (..)
-import Std (Bool, DecEq, Eq, List)
+import Std (Bool, DecEq, Eq, List, Relation)
 
 --| What `react` does with a unit in front of an already reacted polymer:
 --| the unit and the polymer's first unit go if they react, and otherwise the
@@ -20,13 +21,6 @@ def pushUnit (unit: Unit): (reacted: Polymer) → Polymer
 --| `react` on a polymer with a unit in front is `pushUnit` of the rest's.
 theorem reactCons ∀ (unit: Unit) (rest: Polymer): react [unit, ..rest] = pushUnit unit (react rest) := byComputing
 
---| Two units with the same type and polarity are the same unit.
-theorem unitEq ∀ (unit other: Unit)
-    (kind: unit.kind = other.kind)
-    (polarity: unit.polarity = other.polarity):
-    unit = other :=
-  match unit, other with | { kind = k, polarity = p }, { kind = k2, polarity = p2 } => rewrite kind, polarity
-
 --| Polarity has two values: opposite of opposite is the same.
 theorem polarityBack ∀ (a b c: Polarity) (ab: a ≠ b) (bc: b ≠ c): a = c := match a, b, c with
   | Lower, Lower, _ => (ab byComputing).impossible
@@ -36,22 +30,10 @@ theorem polarityBack ∀ (a b c: Polarity) (ab: a ≠ b) (bc: b ≠ c): a = c :=
   | Lower, Upper, Lower => byComputing
   | Upper, Lower, Upper => byComputing
 
---| `react` leaves a fully reacted polymer as it is.
-theorem reactFullyReactedSame ∀ (polymer: Polymer) (done: FullyReacted polymer): react polymer = polymer :=
-  match polymer, done with
-    | [], _ => byComputing
-    | [unit], _ => byComputing
-    | [unit, other, ..rest], done =>
-      let same := reactFullyReactedSame [other, ..rest] done.right
-      rewrite reactCons unit [other, ..rest], same then
-        match r: unit.reactsWith other with
-          | True => (done.left ((reactsWithIff unit other).forward r)).impossible
-          | False => byComputing
-
 --| A unit that reacts with one that reacts with a third is the third: the
 --| same type, and polarity has only two values.
 theorem reactsTwice ∀ (unit other third: Unit) (first: Reacts unit other) (second: Reacts other third): unit = third :=
-  unitEq unit third
+  Unit.ext unit third
     (first.left.trans second.left)
     (polarityBack unit.polarity other.polarity third.polarity first.right second.right)
 
@@ -93,27 +75,18 @@ theorem stepSameReact ∀ (polymer result: Polymer) (step: Step polymer result):
   let (before, after, unit, other, shape, reacts, left) := step
   rewrite shape, left then reactStepAt before after unit other reacts
 
---| Reactions one after another don't change what `react` gives.
-theorem chainSameReact ∀ (polymer: Polymer) (between: List Polymer) (result: Polymer)
-    (chain: Chain polymer between result):
-    react polymer = react result :=
-  match between, polymer, chain with
-    | [], polymer, same => rewrite same
-    | [next, ..rest], polymer, chain =>
-      let (step, more) := chain
-      (stepSameReact polymer next step).trans (chainSameReact next rest result more)
-
---| A polymer and any it reaches have the same `react`.
-theorem reachesSameReact ∀ (polymer result: Polymer) (reaches: Reaches polymer result): react polymer = react result :=
-  let (between, chain) := reaches
-  chainSameReact polymer between result chain
+--| `react` leaves a polymer no reaction leads on from as it is: it reaches
+--| `react`'s result, and can't move.
+theorem reactNormalSame ∀ (polymer: Polymer) (normal: Relation.Normal Step polymer): react polymer = polymer :=
+  (Relation.reachesFromNormal Step normal (reactReaches polymer)).flipped
 
 --| Any fully reacted polymer the input reaches is the one `react` gives.
 theorem reactIsTheFullyReacted ∀ (polymer result: Polymer)
     (reaches: Reaches polymer result)
     (done: FullyReacted result):
     result = react polymer :=
-  (reactFullyReactedSame result done).flipped.trans (reachesSameReact polymer result reaches).flipped
+  Relation.reachesNormalIsNf Step react stepSameReact reactNormalSame reaches
+    ((fullyReactedIffNormal result).forward done)
 
 --| However the reactions happen, they end in the same polymer: a polymer
 --| reaches only one fully reacted polymer.
@@ -123,8 +96,10 @@ theorem fullyReactedUnique ∀ (polymer first second: Polymer)
     (toSecond: Reaches polymer second)
     (secondDone: FullyReacted second):
     first = second :=
-  (reactIsTheFullyReacted polymer first toFirst firstDone).trans
-    (reactIsTheFullyReacted polymer second toSecond secondDone).flipped
+  Relation.normalFormUnique Step react stepSameReact reactNormalSame toFirst
+    ((fullyReactedIffNormal first).forward firstDone)
+    toSecond
+    ((fullyReactedIffNormal second).forward secondDone)
 
 --| Reactions are confluent: two ways of reacting a polymer can always be
 --| carried on until they meet, in what `react` gives.
@@ -132,6 +107,4 @@ theorem reachesConfluent ∀ (polymer first second: Polymer)
     (toFirst: Reaches polymer first)
     (toSecond: Reaches polymer second):
     ∃ (meet: Polymer) => Reaches first meet ∧ Reaches second meet :=
-  let firstMeets := rewrite Eq.flipped (reachesSameReact polymer first toFirst) at reactReaches first
-  let secondMeets := rewrite Eq.flipped (reachesSameReact polymer second toSecond) at reactReaches second
-  (react polymer, firstMeets, secondMeets)
+  Relation.confluentOfNormalForm Step react stepSameReact reactReaches polymer first second toFirst toSecond

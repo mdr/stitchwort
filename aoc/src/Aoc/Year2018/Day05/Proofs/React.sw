@@ -4,7 +4,7 @@
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
 import Aoc.Year2018.Day05.Spec (..)
-import Std (Bool, DecEq, List)
+import Std (Bool, DecEq, Eq, List, Relation)
 
 --| `reactsWith` tests what the puzzle calls reacting.
 theorem reactsWithIff ∀ (unit other: Unit): unit.reactsWith other ↔ Reacts unit other := {
@@ -23,16 +23,6 @@ theorem fullyReactedTail ∀ (unit: Unit) (rest: Polymer) (fully: FullyReacted [
   match rest, fully with
     | [], _ => Std.Unit.Trivial
     | [other, ..more], fully => fully.right
-
---| A unit in front of a fully reacted polymer leaves it fully reacted, if it
---| doesn't react with the polymer's first unit.
-theorem fullyReactedCons ∀ (unit: Unit) (reacted: Polymer)
-    (fully: FullyReacted reacted)
-    (calm: ∀ (next: Unit) (remaining: Polymer) => reacted = [next, ..remaining] → unit.reactsWith next = False):
-    FullyReacted [unit, ..reacted] :=
-  match reacted, fully, calm with
-    | [], _, _ => Std.Unit.Trivial
-    | [next, ..remaining], fully, calm => (notReacts unit next (calm next remaining byComputing), fully)
 
 --| No reaction is left in what `react` gives.
 --|
@@ -57,50 +47,44 @@ theorem stepCons ∀ (unit: Unit) (polymer result: Polymer)
   let (before, after, first, second, shape, reacts, left) := step
   ([unit, ..before], after, first, second, (rewrite shape), reacts, rewrite left)
 
---| Reactions in a polymer are still reactions with a unit in front.
-theorem chainCons ∀ (unit: Unit) (polymer: Polymer) (between: List Polymer) (result: Polymer)
-    (chain: Chain polymer between result):
-    Chain [unit, ..polymer] (between.map (p => [unit, ..p])) [unit, ..result] :=
-  match between, polymer, chain with
-    | [], polymer, same => rewrite same
-    | [next, ..rest], polymer, chain =>
-      let (step, more) := chain
-      (stepCons unit polymer next step, chainCons unit next rest result more)
-
---| Reactions one after another.
-theorem chainAppend ∀ (polymer: Polymer) (first: List Polymer) (middle: Polymer)
-    (second: List Polymer) (result: Polymer)
-    (one: Chain polymer first middle)
-    (two: Chain middle second result):
-    Chain polymer (first ++ second) result :=
-  match first, polymer, one with
-    | [], polymer, same => rewrite same then two
-    | [next, ..rest], polymer, one =>
-      let (step, more) := one
-      (step, chainAppend next rest middle second result more two)
-
 --| The input reaches what `react` gives, by reactions.
 --|
 --| By induction on the polymer: the tail's reactions happen with the head
 --| in front, and then, if the head reacts with its new neighbour, one more.
 theorem reactReaches ∀ (polymer: Polymer): Reaches polymer (react polymer) := match polymer with
-  | [] => ([], byComputing)
+  | [] => Relation.reachesRefl Step []
   | [unit, ..rest] =>
-    let (between, chain) := reactReaches rest
-    let lifted := chainCons unit rest between (react rest) chain
-    let liftedBetween := between.map (p => [unit, ..p])
+    let lifted: Reaches [unit, ..rest] [unit, ..react rest] :=
+      Relation.reachesMap Step Step (p => [unit, ..p]) (a b step => stepCons unit a b step) (reactReaches rest)
     match found: react rest with
-      | [] => (liftedBetween, lifted)
+      | [] => lifted
       | [next, ..remaining] =>
         match r: unit.reactsWith next with
           | True =>
             let last: Step [unit, next, ..remaining] remaining :=
               ([], remaining, unit, next, byComputing, (reactsWithIff unit next).forward r, byComputing)
-            (
-              liftedBetween ++ [remaining],
-              chainAppend [unit, ..rest] liftedBetween [unit, next, ..remaining] [remaining] remaining lifted (
-                last,
-                byComputing
-              )
-            )
-          | False => (liftedBetween, lifted)
+            Relation.reachesTail Step lifted last
+          | False => lifted
+
+--| No reacting pair sits anywhere in a fully reacted polymer.
+theorem fullyReactedNoPair ∀ (before after: Polymer) (unit other: Unit)
+    (fully: FullyReacted (before ++ [unit, other, ..after])):
+    ¬Reacts unit other :=
+  match before, fully with
+    | [], fully => fully.left
+    | [first, ..rest], fully =>
+      fullyReactedNoPair rest after unit other (fullyReactedTail first (rest ++ [unit, other, ..after]) fully)
+
+--| "No further actions can be taken" is what `Relation` calls a normal form:
+--| a fully reacted polymer is one no reaction leads on from.
+--|
+--| Forward, a reaction would need a reacting pair, and a fully reacted
+--| polymer has none. Back, a polymer no reaction leads on from is the one
+--| `react` gives for it, which is fully reacted.
+theorem fullyReactedIffNormal ∀ (polymer: Polymer): FullyReacted polymer ↔ Relation.Normal Step polymer := {
+  forward = (fully result step =>
+    let (before, after, unit, other, shape, reacts, _) := step
+    fullyReactedNoPair before after unit other (rewrite Eq.flipped shape then fully) reacts),
+  backward = (normal =>
+    rewrite Relation.reachesFromNormal Step normal (reactReaches polymer) then reactFullyReacted polymer)
+}
