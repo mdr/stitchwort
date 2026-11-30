@@ -1,5 +1,5 @@
 {
-  "next": 5347,
+  "next": 5348,
   "tickets": [
     {
       "id": 47,
@@ -32848,9 +32848,9 @@
     {
       "id": 5345,
       "title": "Rename: any valid name whatever its case (OnlyStrategy1 → Strategy1), and --anyway / Rename anyway overrides refusals too, renaming what it can and listing the rest",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5345",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -32873,6 +32873,22 @@
       ],
       "epic": "diagnostics",
       "body": "Overmind at 1dedc1cad (30 Nov 2026): 14 reds, all from L-UNUSED-PATTERN (SW-5283) appearing among diagnostics where tests expect only errors:\n- stitchwort-driver::elaboration ability_errors:: (12 tests; e.g. a_block_ends_with_an_expression: left L-UNUSED-PATTERN, right E-PARSE, ability_errors.rs:177)\n- stitchwort-driver::proofs function_induct::using_them_and_their_names (codes include two L-UNUSED-PATTERN; function_induct.rs:710)\n- stitchwort-driver::proofs nat_add_rule::a_chain_of_sums_past_the_pending_read_cap_is_refused (nat_add_rule.rs:648)\n\nFix: the helpers that take 'the first diagnostic' or 'all codes' should take errors (or filter out hints), unless a test is about hints; don't rename test sources to dodge the hint unless the name is incidental and the helper approach doesn't fit. Grep the driver's test helpers for others hit the same way (and by SW-5336's extended L-MATCH-SOME/L-MATCHES, now on main locally). Run the named tests, and the elaboration and proofs binaries' affected modules by name. Last passing 1352dcac4.\n\nProgress: fixed in the test helpers (ability_errors::refused and its message check, nesting::first_error, and the two proofs tests now pick the first Severity::Error instead of diagnostics[0]); 14 reproduced red before, green after. Commit 89d33289d. Other codes() helpers (resources, syntax_recovery, compact_text, rewrite, ...) left as they are: Overmind's run found no other reds.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5347,
+      "title": "Test helpers that collect all diagnostic codes (resources.rs codes(), syntax_recovery, compact_text, rewrite, decision_search, std_library, projects namespaces/project/include, signature_defaults::refused; cli lsp.rs/scope.rs codes) break when a test's source triggers a hint; give the test crates one shared errors-only helper and use it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5346 (30 Nov 2026).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
