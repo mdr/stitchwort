@@ -462,6 +462,12 @@ enum Command {
         /// Files (a name ending in `.sw`, or with a `/`), or namespaces of
         /// the project; not both
         targets: Vec<String>,
+        /// Make an open goal (`?`) an error, so a check with one fails. By
+        /// default an open goal is a warning (D3817); `check: open-goals:
+        /// error` in `stitchwort.yaml` does the same for a project. Only
+        /// open goals: other warnings stay warnings
+        #[arg(long)]
+        strict: bool,
         /// The targets are standard library files or folders, not a
         /// project's: `Nat/Arith.sw`, `Nat`, or `Std.Nat.Arith`. Each is
         /// checked in full, theorem bodies included, with the files it
@@ -631,6 +637,12 @@ enum Command {
     Test {
         /// A file, or a namespace of the project
         target: Option<String>,
+        /// Make an open goal (`?`) an error, so a check with one fails. By
+        /// default an open goal is a warning (D3817); `check: open-goals:
+        /// error` in `stitchwort.yaml` does the same for a project. Only
+        /// open goals: other warnings stay warnings
+        #[arg(long)]
+        strict: bool,
         #[command(flatten)]
         cache: CacheArgs,
         /// The project folder, if not the folder you're in or the nearest
@@ -692,6 +704,12 @@ enum Command {
     Run {
         /// A file, or the full name of a function in the project
         target: String,
+        /// Make an open goal (`?`) an error, so a check with one fails. By
+        /// default an open goal is a warning (D3817); `check: open-goals:
+        /// error` in `stitchwort.yaml` does the same for a project. Only
+        /// open goals: other warnings stay warnings
+        #[arg(long)]
+        strict: bool,
         /// Compile the program to JavaScript and run it with Node.js (`node`
         /// on the PATH), which is much faster
         #[arg(long)]
@@ -1141,6 +1159,12 @@ enum Command {
         /// A file, a project folder, or the full name of a function in the
         /// project; with --js, a file or a namespace of the project
         target: String,
+        /// Refuse to build while an open goal (`?`) is among what is
+        /// built. By default a program with holes is built, with a
+        /// warning, and stops with a message if it reaches one that stands
+        /// for data (D3818). Only open goals: other warnings stay warnings
+        #[arg(long)]
+        strict: bool,
         /// Generate an ES module and TypeScript declarations
         #[arg(long)]
         js: bool,
@@ -1532,6 +1556,15 @@ fn overflow_stack() -> ExitCode {
 /// shared one frame of 21 KiB, under whichever command ran (SW-3180).
 fn run(cli: Cli) -> ExitCode {
     let std_dir_given = cli.std_dir.is_some();
+    match &cli.command {
+        Command::Check { strict: true, .. }
+        | Command::Test { strict: true, .. }
+        | Command::Build { strict: true, .. }
+        | Command::Run { strict: true, .. } => {
+            STRICT_GOALS.store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        _ => {}
+    }
     match cli.command {
         Command::Check {
             targets,
@@ -1543,6 +1576,7 @@ fn run(cli: Cli) -> ExitCode {
         Command::Check {
             targets,
             std: false,
+            strict: _,
             project,
             warnings: _,
             index,
@@ -1640,6 +1674,7 @@ fn run(cli: Cli) -> ExitCode {
             only,
             json,
             std: false,
+            strict: _,
         } => test(
             target.as_deref(),
             &cache,
@@ -1671,6 +1706,7 @@ fn run(cli: Cli) -> ExitCode {
             alloc_trace,
             cache,
             args,
+            strict: _,
         } => {
             stitchwort_rt::host::set_args(args);
             run_target(
@@ -1982,6 +2018,7 @@ fn run(cli: Cli) -> ExitCode {
         }
         Command::Build {
             target,
+            strict: _,
             js: true,
             out,
             source_map,
@@ -1997,6 +2034,7 @@ fn run(cli: Cli) -> ExitCode {
         ),
         Command::Build {
             target,
+            strict: _,
             js: false,
             out,
             native,
@@ -2275,6 +2313,31 @@ fn catch_check_signals() {
 
 // ---- Goals -------------------------------------------------------------
 
+/// `--strict`: open goals are errors whatever the project says (D3817).
+static STRICT_GOALS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// What an open goal is for this run: `configured` is the project's
+/// `check: open-goals:`, if it has one.
+fn open_goals_mode(
+    configured: Option<stitchwort_cli::project::OpenGoals>,
+) -> stitchwort_cli::project::OpenGoals {
+    if STRICT_GOALS.load(std::sync::atomic::Ordering::Relaxed) {
+        stitchwort_cli::project::OpenGoals::Fail
+    } else {
+        configured.unwrap_or_default()
+    }
+}
+
+/// Under `Warn`, turns the open goals among `reported` into warnings, which
+/// don't fail a check; under `Fail` they stay goals, which do.
+fn soften_goals(reported: &mut [Diagnostic], mode: stitchwort_cli::project::OpenGoals) {
+    if mode == stitchwort_cli::project::OpenGoals::Warn {
+        for d in reported.iter_mut().filter(|d| d.severity == Severity::Goal) {
+            d.severity = Severity::Warning;
+        }
+    }
+}
+
 /// How many open goals (`?`) are among `reported`.
 fn goals_open(reported: &[Diagnostic]) -> usize {
     reported
@@ -2298,11 +2361,14 @@ fn read_project_config(project: &Project) -> Option<stitchwort_cli::project::Con
     }
 }
 
-/// "N goals open, allowed by `check: open-goals: warn`": the start of the
-/// line `check` and the REPL print for a project that allows open goals.
+/// "N goals open, reported as warnings": the start of the line `check` and
+/// the REPL print when open goals don't fail the check.
 fn open_goals_allowed(goals: usize) -> String {
     let s = if goals == 1 { "" } else { "s" };
-    format!("{goals} goal{s} open, allowed by `check: open-goals: warn`")
+    format!(
+        "{goals} goal{s} open, reported as warnings (`--strict` or `check: open-goals: error` \
+         makes them errors)"
+    )
 }
 
 /// The error lines of the summary (docs/proposals/tests-with-errors.md
@@ -2548,18 +2614,14 @@ fn load_project_counting(
     config: Option<&stitchwort_cli::project::Config>,
     reported: &mut Vec<Diagnostic>,
 ) -> Option<(usize, Option<TheoremCount>)> {
-    let open_goals = config.map_or(Default::default(), |c| c.open_goals);
+    let open_goals = open_goals_mode(config.and_then(|c| c.open_goals));
     match session.load_project_for(files, &project.name, target, load) {
         Ok(loaded) => {
             reported.extend(std::mem::take(&mut session.warnings));
             if lint_mode() {
                 leave_out_dependency_lints(session, target, reported);
             }
-            if open_goals == stitchwort_cli::project::OpenGoals::Warn {
-                for d in reported.iter_mut().filter(|d| d.severity == Severity::Goal) {
-                    d.severity = Severity::Warning;
-                }
-            }
+            soften_goals(reported, open_goals);
             report(&session.sources, reported);
             Some((loaded.checked.len(), loaded.theorems))
         }
@@ -2691,6 +2753,7 @@ fn load_file_into(
     match session.load_file(&path.display().to_string(), &text, context) {
         Ok(_) => {
             reported.extend(std::mem::take(&mut session.warnings));
+            soften_goals(reported, open_goals_mode(None));
             report(&session.sources, reported);
             true
         }
@@ -4101,6 +4164,10 @@ fn load_main(
             report(&session.sources, &analysis.diagnostics);
             return Err(ExitCode::FAILURE);
         }
+        let Some(config) = read_project_config(&project) else {
+            return Err(ExitCode::FAILURE);
+        };
+        let configured = config.open_goals;
         let Some(namespace) = namespace_of(&analysis, target).map(str::to_string) else {
             let d = run_unknown_namespace(&project.name, target, &analysis);
             report(&session.sources, &[d]);
@@ -4112,7 +4179,8 @@ fn load_main(
             &Target::Namespaces(vec![namespace]),
         ) {
             Ok(_) => {
-                let reported = std::mem::take(&mut session.warnings);
+                let mut reported = std::mem::take(&mut session.warnings);
+                soften_goals(&mut reported, open_goals_mode(configured));
                 report(&session.sources, &reported);
                 goals = goals_open(&reported);
                 report_goals(&session, &reported);
@@ -4204,10 +4272,20 @@ fn run_target(
             trace: false,
         }
     };
-    let (mut session, main, _) = match load_main(target, project, cache) {
+    let (mut session, main, goals) = match load_main(target, project, cache) {
         Ok(loaded) => loaded,
         Err(code) => return code,
     };
+    // Open goals are still goals (not warnings) only under `--strict` or
+    // `open-goals: error`, which refuse to run what has them.
+    if goals > 0 {
+        eprintln!(
+            "error: nothing was run: {goals} goal{} open, and `--strict` or `check: \
+             open-goals: error` wants everything run checked; fill in every `?`",
+            if goals == 1 { "" } else { "s" }
+        );
+        return ExitCode::FAILURE;
+    }
     let native_cache = native_code_cache(target, project, cache);
     if let Some(line) = session.running_with_goals(&main) {
         eprintln!("warning: {line}");
@@ -6758,7 +6836,9 @@ fn load_for_evaluation(session: &mut Session, path: &Path) -> bool {
         Ok(_) => {
             let mut reported = std::mem::take(&mut session.warnings);
             let goals = goals_open(&reported);
-            if config.open_goals == stitchwort_cli::project::OpenGoals::Warn && goals > 0 {
+            if open_goals_mode(config.open_goals) == stitchwort_cli::project::OpenGoals::Warn
+                && goals > 0
+            {
                 // A project that allows open goals (a course's exercises)
                 // would otherwise print a box for each one on every start.
                 reported.retain(|d| d.severity != Severity::Goal);
@@ -7096,8 +7176,9 @@ fn build_namespace(
     }
 }
 
-/// `build` doesn't write JavaScript while goals are open: only checked code
-/// is built (D636). Says so if there are any.
+/// Under `--strict` (or `open-goals: error`), `build` doesn't write JavaScript
+/// while goals are open: only checked code is built (D636). Says so if there
+/// are any.
 fn refuse_goals(reported: &[Diagnostic]) -> bool {
     refuse_open_goals(goals_open(reported))
 }
@@ -7107,8 +7188,8 @@ fn refuse_open_goals(goals: usize) -> bool {
     if goals > 0 {
         let s = if goals == 1 { "" } else { "s" };
         eprintln!(
-            "error: nothing was built: {goals} goal{s} open; fill in every `?` first, so that \
-             everything built is checked"
+            "error: nothing was built: {goals} goal{s} open, and `--strict` or `check: \
+             open-goals: error` wants everything built checked; fill in every `?`"
         );
     }
     goals > 0

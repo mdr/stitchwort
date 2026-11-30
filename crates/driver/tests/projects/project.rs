@@ -544,7 +544,8 @@ fn config_booleans_and_numbers_are_text() {
     assert_eq!(d.labels.len(), 1);
 }
 
-/// `check: open-goals:` is `warn` or `fail`, and `fail` when left out.
+/// `check: open-goals:` is `warn`, or `error` (or `fail`); the project says
+/// nothing when it's left out (the default is a warning, D3817).
 #[test]
 fn config_open_goals_is_warn_or_fail() {
     use stitchwort_driver::project::OpenGoals;
@@ -554,14 +555,18 @@ fn config_open_goals_is_warn_or_fail() {
         parse_config(id, "proj/stitchwort.yaml", text).map(|c| c.open_goals)
     };
     let open_goals_ok = |text: &str| open_goals(text).unwrap();
-    assert_eq!(open_goals_ok(""), OpenGoals::Fail);
+    assert_eq!(open_goals_ok(""), None);
+    assert_eq!(
+        open_goals_ok("check:\n  open-goals: error\n"),
+        Some(OpenGoals::Fail)
+    );
     assert_eq!(
         open_goals_ok("check:\n  open-goals: fail\n"),
-        OpenGoals::Fail
+        Some(OpenGoals::Fail)
     );
     assert_eq!(
         open_goals_ok("check:\n  open-goals: warn\n"),
-        OpenGoals::Warn
+        Some(OpenGoals::Warn)
     );
     let d = open_goals("check:\n  open-goals: maybe\n").unwrap_err();
     assert!(
@@ -571,7 +576,7 @@ fn config_open_goals_is_warn_or_fail() {
     );
     assert_eq!(
         d.notes,
-        ["the settings are `warn` and `fail` (the default)"]
+        ["the settings are `warn` (the default) and `error` (or `fail`)"]
     );
 }
 

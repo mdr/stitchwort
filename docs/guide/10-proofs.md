@@ -89,7 +89,7 @@ theorem timesOne ∀ (n: Nat): n * 1 = n := match n with
 
 ## Goals: `?`
 
-You don't have to know what a case needs before writing it. Put `?` where a proof (or any expression) is missing, and the checker reports the **goal**: the names in scope with their types, and after `⊢`, what has to go there:
+You don't have to know what a case needs before writing it. Put `?` where a proof (or any expression) is missing, and the checker reports the **goal**: the names in scope with their types, and after `⊢`, what has to go there (the outputs in this chapter are from `stitchwort check --strict`, which makes an open goal an error; without `--strict` the same message is a warning and `check` passes):
 
 <!-- snippet: errors/hole.sw -->
 ```stitchwort
@@ -100,7 +100,7 @@ theorem timesOne ∀ (n: Nat): n * 1 = n := match n with
   | Succ k => ?
 ```
 
-<!-- output: check errors/hole.sw -->
+<!-- output: check --strict errors/hole.sw -->
 ```text
 [GOAL] Goal: in `timesOne`
    ╭─[ errors/hole.sw:5:15 ]
@@ -114,12 +114,14 @@ theorem timesOne ∀ (n: Nat): n * 1 = n := match n with
 1 goal open
 ```
 
-A declaration with a `?` isn't an error, but it isn't finished either: it is checked assuming the goal holds, and so is what uses it, so a mistake in them shows now, but none of them is finished, and `check` fails until every goal is closed (unless the project's `stitchwort.yaml` says `check: open-goals: warn`, which makes `check` report each as a warning and pass; `audit` still fails them).
+A declaration with a `?` isn't an error, but it isn't finished either: it is checked assuming the goal holds, and so is what uses it, so a mistake in them shows now, but none of them is finished, and `audit` fails them until every goal is closed. `check` reports each open goal as a warning and passes, so you can keep working; `stitchwort check --strict`, or `check: open-goals: error` in the project's `stitchwort.yaml`, makes each an error and `check` fails, which is how to be sure nothing is left.
+
+`stitchwort run` and `build` go ahead with a program that has holes too, after a warning listing them. A `?` standing for a proof is erased when the program runs, so it costs nothing, but its statement may be false: a cast along a proof that relies on a `?` (a `J`, or a `rewrite` in a function's code) stops the run there if it is reached, with ``reached `?` at …``, as a `?` standing for data does, rather than treating a value as the wrong type.
 
 `check` says what depends on the goals, in the same breath as it counts them. A declaration that *relies on* a goal was checked, assuming the goal holds; one that has to compute through a `?` (`half 1 = 0` by `byComputing`, while `half`'s `Succ` case is still `?`) *can't be checked until the goal is filled*, so it wasn't checked at all, and `check` names it and the goal it waits for:
 
 ```text
-2 goals open
+2 goals open, reported as warnings (`--strict` or `check: open-goals: error` makes them errors); `stitchwort audit` fails what relies on them
 3 declarations rely on open goals, checked assuming they hold (`stitchwort goal` lists them)
 1 declaration can't be checked until a goal is filled (not checked at all):
   Demo.halfOne  needs `half`'s goal (src/Demo/Demo.sw:11:17)
@@ -541,7 +543,7 @@ theorem countAboveLe ∀ (k: Nat) (xs: List Nat): countAbove k xs ≤ xs.length 
   | eq2IfFalse y ys h ih => arithmetic
 ```
 
-<!-- output: check errors/induct.sw -->
+<!-- output: check --strict errors/induct.sw -->
 ```text
 [GOAL] Goal: in `countAboveLe`
    ╭─[ errors/induct.sw:7:28 ]
@@ -650,7 +652,7 @@ theorem countBigAtMost ∀ (xs: List Nat): countBig xs ≤ xs.length := match in
   | eq3 x rest small ih => arithmetic
 ```
 
-<!-- output: check errors/guard-induct.sw -->
+<!-- output: check --strict errors/guard-induct.sw -->
 ```text
 [GOAL] Goal: in `countBigAtMost`
    ╭─[ errors/guard-induct.sw:8:26 ]
@@ -770,7 +772,7 @@ theorem clampToAtMost ∀ (limit n: Nat): clampTo limit n ≤ limit := match fit
   | False => ?
 ```
 
-<!-- output: check errors/split-goals.sw -->
+<!-- output: check --strict errors/split-goals.sw -->
 ```text
 [GOAL] Goal: in `clampToAtMost`
    ╭─[ errors/split-goals.sw:6:13 ]

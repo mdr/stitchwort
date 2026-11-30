@@ -1043,9 +1043,10 @@ fn a_test_that_casts_along_a_gap_is_not_run() {
     }
 }
 
-/// A program whose `main` casts along a gap isn't run, by `run`, `eval` or
-/// `build --js`, instead of printing what a cast along a false proof makes
-/// of `7`: each says what `main` relies on.
+/// A program whose `main` casts along a gap never prints what a cast along
+/// a false proof makes of `7`: `run` goes ahead and stops at the cast,
+/// naming the `?` (D3820); `run --strict`, `eval` and `build --strict --js`
+/// don't run or build it, and each says what `main` relies on.
 #[test]
 fn a_main_that_casts_along_a_gap_is_not_run() {
     let source = "theorem natIsBool: Nat = Bool := ?\n\
@@ -1065,14 +1066,17 @@ fn a_main_that_casts_along_a_gap_is_not_run() {
         assert!(output.stdout.is_empty(), "{args:?}");
         String::from_utf8(output.stderr).unwrap()
     };
-    let ran = call(&["run", "t.sw"]);
+    let stopped = call(&["run", "t.sw"]);
+    let ran = call(&["run", "--strict", "t.sw"]);
     let evaluated = call(&["eval", "t.sw", "if cast natIsBool 7 then 1 else 2"]);
-    let built = call(&["build", "--js", "t.sw"]);
+    let built = call(&["build", "--strict", "--js", "t.sw"]);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(
-        ran.contains("`main` relies on an open goal: `natIsBool`'s"),
-        "{ran}"
+        stopped.contains("[E-UNREACHABLE]")
+            && stopped.contains("reached `?` at t.sw:1:34 (`natIsBool` isn't written yet)"),
+        "{stopped}"
     );
+    assert!(ran.contains("nothing was run: 1 goal open"), "{ran}");
     assert!(evaluated.contains("[E-UNFINISHED]"), "{evaluated}");
     assert!(built.contains("1 goal open"), "{built}");
 }

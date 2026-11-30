@@ -1642,6 +1642,7 @@ impl Session {
     pub fn extract(&self) -> Result<stitchwort_js::Output, Diagnostic> {
         let g = &self.elab.ev();
         self.refuse_unfinished((0..g.env.defs().len()).map(stitchwort_core::DefId))?;
+        let _stops = self.register_goal_messages();
         stitchwort_js::generate(&self.elab.backend(), self.elab.options.limits)
     }
 
@@ -1655,7 +1656,7 @@ impl Session {
         let g = &self.elab.ev();
         for id in ids {
             let def = g.def(id);
-            if def.export() && self.elab.is_unfinished(id) {
+            if def.export() && self.elab.is_unfinished(id) && !self.elab.runs_with_holes(id) {
                 return Err(Diagnostic::error(
                     "E-UNFINISHED",
                     format!(
@@ -1680,6 +1681,7 @@ impl Session {
             .filter(|id| g.def(*id).export())
             .collect();
         self.refuse_unfinished(ids.iter().copied())?;
+        let _stops = self.register_goal_messages();
         stitchwort_js::generate_exports(
             &self.elab.backend(),
             self.elab.options.limits,
@@ -1704,6 +1706,7 @@ impl Session {
                 "run it without `--js`: `stitchwort run` and built executables perform `Files`",
             ));
         }
+        let _stops = self.register_goal_messages();
         stitchwort_js::run::generate_program(
             &self.elab.backend(),
             self.elab.options.limits,

@@ -47,9 +47,16 @@ replace_dir() {
 }
 
 # The playground reads only the .sw files, so the config must say nothing
-# else (D112).
-if [ "$(cat "$root/aoc/stitchwort.yaml")" != "sources: [src]" ]; then
-  echo "bundle-projects: aoc/stitchwort.yaml must be exactly 'sources: [src]'" >&2
+# else (D112) but that open goals are errors for the repo's own checks
+# (D3817), which the playground ignores.
+plain_config() {
+  local text
+  text="$(cat "$1/stitchwort.yaml")"
+  [ "$text" = "sources: [src]" ] ||
+    [ "$text" = "$(printf 'sources: [src]\ncheck:\n  open-goals: error')" ]
+}
+if ! plain_config "$root/aoc"; then
+  echo "bundle-projects: aoc/stitchwort.yaml must be 'sources: [src]', optionally with 'check:' and '  open-goals: error' under it" >&2
   exit 1
 fi
 
@@ -151,8 +158,8 @@ echo "bundled the AoC project into $dest"
 
 # ---- The roguelike (games/rogue): its sources only. --------------------------
 rogue_dest="$(dirname "$dest")/rogue"
-if [ "$(cat "$root/games/rogue/stitchwort.yaml")" != "sources: [src]" ]; then
-  echo "bundle-projects: games/rogue/stitchwort.yaml must be exactly 'sources: [src]'" >&2
+if ! plain_config "$root/games/rogue"; then
+  echo "bundle-projects: games/rogue/stitchwort.yaml must be 'sources: [src]', optionally with 'check:' and '  open-goals: error' under it" >&2
   exit 1
 fi
 cd "$root/games/rogue"

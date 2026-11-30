@@ -2133,20 +2133,23 @@ pub struct Config {
     /// the project lists them; `None` means the default
     /// (`audit::DEFAULT_ALLOWED`).
     pub allowed_axioms: Option<Vec<String>>,
-    /// What `stitchwort check` does with an open goal (`check: open-goals:`).
-    pub open_goals: OpenGoals,
+    /// What `stitchwort check` does with an open goal (`check: open-goals:`),
+    /// if the project says; `None` leaves it to the command (a warning, but
+    /// `--strict` and `build` make it an error).
+    pub open_goals: Option<OpenGoals>,
     /// The lints' levels and the files they skip (`lint:`).
     pub lint: crate::lint::LintConfig,
 }
 
-/// How `stitchwort check` treats an open goal (`?`), per project
-/// (D3489, D3494). `audit` fails unfinished theorems either way.
+/// How `stitchwort check` treats an open goal (`?`), per project (D3489,
+/// D3817). `audit` fails what relies on an open goal either way.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OpenGoals {
-    /// An open goal fails the check.
-    #[default]
+    /// An open goal fails the check (`open-goals: error`, or `fail`).
     Fail,
-    /// An open goal is reported as a warning, and the check can still pass.
+    /// An open goal is reported as a warning, and the check can still pass
+    /// (the default).
+    #[default]
     Warn,
 }
 
@@ -2200,14 +2203,15 @@ pub fn parse_config(file: FileId, display: &str, text: &str) -> Result<Config, D
         }
     }
     let open_goals = match raw.check.and_then(|c| c.open_goals).as_deref() {
-        None | Some("fail") => OpenGoals::Fail,
-        Some("warn") => OpenGoals::Warn,
+        None => None,
+        Some("error" | "fail") => Some(OpenGoals::Fail),
+        Some("warn") => Some(OpenGoals::Warn),
         Some(other) => {
             return Err(config_error(
                 display,
                 format!("`check: open-goals:` is `{other}`, which isn't a setting"),
             )
-            .with_note("the settings are `warn` and `fail` (the default)"));
+            .with_note("the settings are `warn` (the default) and `error` (or `fail`)"));
         }
     };
     let raw_lint = raw.lint.unwrap_or_default();

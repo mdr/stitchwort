@@ -133,6 +133,9 @@ pub struct Erasure {
     ///
     /// [`ResourceError::Unreachable`]: crate::ResourceError::Unreachable
     reached: Cell<Option<DefId>>,
+    /// The casts a running program stops at, if it was told of any
+    /// ([`Erasure::set_cast_stops`]).
+    cast_stops: std::cell::RefCell<Option<Rc<crate::cast_stops::CastStops>>>,
 }
 
 /// Erasure in effect until dropped.
@@ -209,6 +212,18 @@ impl Erasure {
 
     pub(crate) fn note_reached(&self, at: Option<DefId>) {
         self.reached.set(at);
+    }
+
+    /// Makes the casts along a proof that relies on an open goal stop the
+    /// runs that reach them, in every runtime that reads this (D3820): the
+    /// driver sets it before running or lowering a program with holes.
+    pub fn set_cast_stops(&self, stops: Option<Rc<crate::cast_stops::CastStops>>) {
+        *self.cast_stops.borrow_mut() = stops;
+    }
+
+    /// The casts runs stop at, if any ([`Erasure::set_cast_stops`]).
+    pub fn cast_stops(&self) -> Option<Rc<crate::cast_stops::CastStops>> {
+        self.cast_stops.borrow().clone()
     }
 
     /// Turns erasure off (or back on) for later runs: for tests comparing

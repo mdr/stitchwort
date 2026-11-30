@@ -12,19 +12,35 @@ pub(crate) fn slot(level: usize) -> String {
 /// with no runtime parameters is a [`Convention::Thunk`]), so it throws
 /// when it's called, never when the module loads.
 pub(crate) fn goal_stopper(g: &View<'_>, id: DefId) -> String {
+    let path = g.def(id).path();
+    format!(
+        "const {} = () => {{ {} }};\n",
+        def_name(path),
+        goal_throw(g, id)
+    )
+}
+
+/// An expression that throws as reaching open goal `id` does
+/// ([`goal_stopper`]): for a cast along a proof that relies on it (D3820).
+pub(crate) fn goal_stop(g: &View<'_>, id: DefId) -> String {
+    format!("(() => {{ {} }})()", goal_throw(g, id))
+}
+
+/// The statement that throws for open goal `id`.
+fn goal_throw(g: &View<'_>, id: DefId) -> String {
     let def = g.def(id);
     let path = def.path();
     let at = js_string_literal(path);
     let message = match stitchwort_rt::host::goal_of(path) {
+        Some(_) if let Some(message) = stitchwort_rt::host::goal_message(path) => {
+            js_string_literal(&message)
+        }
         Some((owner, hole)) => js_string_literal(&format!(
             "the program reached open goal {hole} of `{owner}` (a `?`), which has no value to run"
         )),
         None => at.clone(),
     };
-    let throw = format!(
-        "throw Object.assign(new Error({message}), {{ name: \"Unreachable\", at: {at} }});"
-    );
-    format!("const {} = () => {{ {throw} }};\n", def_name(path))
+    format!("throw Object.assign(new Error({message}), {{ name: \"Unreachable\", at: {at} }});")
 }
 
 /// A definition's JS name, from its full logical name (`Std.List.length`):

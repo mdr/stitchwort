@@ -220,7 +220,7 @@ impl Session {
         // that relies only on `?`s standing for data runs until it reaches
         // one (D3777).
         let id = stitchwort_core::DefId(index);
-        if self.elab.is_unfinished(id) && !self.elab.runs_to_its_goals(id) {
+        if self.elab.is_unfinished(id) && !self.elab.runs_with_holes(id) {
             let (ids, waits) = if self.elab.relies_on_goal(id) {
                 (self.elab.goals_relied_on(id), false)
             } else {
@@ -261,7 +261,7 @@ impl Session {
             let expr = self
                 .parse_internal("<main>", &call)
                 .map_err(CallError::Other)?;
-            match self.elab.infer_expr(&expr) {
+            match self.elab.infer_expr_to_run(&expr) {
                 Ok((term, _)) => {
                     return Ok(Main {
                         term,
@@ -280,18 +280,57 @@ impl Session {
         Err(CallError::Type { span, ty })
     }
 
-    /// The warning before running `main` when it relies on `?`s standing
-    /// for data (D3777): it stops if it reaches one. `None` if it relies on
-    /// none.
+    /// Tells the runtimes what a program with holes does at them, until the
+    /// guard is dropped: what to say when a run reaches each `?` (D3818),
+    /// so that a built executable or a JS module, which has no sources,
+    /// says as `run` does; and which casts stop the run because their proof
+    /// relies on one (D3820, `stitchwort_core::cast_stops`). A program with
+    /// no holes is lowered and run as if this weren't called.
+    #[must_use]
+    pub fn register_goal_messages(&self) -> CastStopsSet<'_> {
+        for (index, def) in self.elab.kernel.env.defs().iter().enumerate() {
+            if def.is_open_goal() {
+                let id = stitchwort_core::DefId(index);
+                stitchwort_rt::host::register_goal_message(def.path(), self.reached_goal(id));
+            }
+        }
+        let g = self.elab.ev();
+        let erasure = &g.machine.erasure;
+        erasure.set_cast_stops(stitchwort_core::cast_stops::CastStops::of(&g));
+        CastStopsSet(erasure)
+    }
+
+    /// The warning before running or building `main` when it relies on
+    /// `?`s (D3777, D3818): "this program contains holes", naming each and
+    /// saying which stand for data, which stop the run if it reaches one,
+    /// and which for proofs or types, which are erased (but a cast along one
+    /// stops the run if it's reached, D3820). `None` if it
+    /// relies on none.
     pub fn running_with_goals(&self, main: &Main) -> Option<String> {
         let goals = self.goal_places(&main.goals);
-        let (n, it) = match goals.len() {
-            0 => return None,
-            1 => ("1 open goal".to_string(), "it"),
-            n => (format!("{n} open goals"), "one"),
+        if goals.is_empty() {
+            return None;
+        }
+        let data = main
+            .goals
+            .iter()
+            .filter(|g| self.elab.is_data_goal(**g))
+            .count();
+        let kinds = match (data, goals.len() - data) {
+            (_, 0) => "all stand for data: the run stops if it reaches one".to_string(),
+            (0, _) => "all stand for proofs or types, which are erased, but a cast along one \
+                       stops the run if it's reached"
+                .to_string(),
+            (d, e) => format!(
+                "{d} stand{} for data (the run stops if it reaches one), {e} for proofs or \
+                 types (erased, but a cast along one stops the run if it's reached)",
+                if d == 1 { "s" } else { "" }
+            ),
         };
+        let s = if goals.len() == 1 { "" } else { "s" };
         Some(format!(
-            "running with {n}: {}; the run stops if it reaches {it}",
+            "this program contains {} hole{s}: {}; {kinds}",
+            goals.len(),
             crate::reliance::describe_goals(&goals, false)
         ))
     }
@@ -303,21 +342,19 @@ impl Session {
     /// reaches.
     pub fn unreachable_diagnostic(&self, at: Option<&str>, span: Span) -> Diagnostic {
         let g = &self.elab.ev();
+        let at = at.map(|name| stitchwort_rt::host::split_goal_name(name).0);
         let id = at.and_then(|name| {
             (g.env.defs().iter())
                 .rposition(|d| **d.path() == *name)
                 .map(stitchwort_core::DefId)
         });
+        // A `?` standing for data, or one a cast's proof relies on (D3820).
         if let Some(id) = id
-            && self.elab.is_data_goal(id)
+            && g.def(id).is_open_goal()
         {
-            let place = self.goal_place(id);
-            return Diagnostic::error(
-                "E-UNREACHABLE",
-                format!("reached a `?`: `{}` isn't written yet", place.short()),
-            )
-            .with_label(g.def(id).span(), "this `?` was reached")
-            .with_label(span, "while running this");
+            return Diagnostic::error("E-UNREACHABLE", self.reached_goal(id))
+                .with_label(g.def(id).span(), "this `?` was reached")
+                .with_label(span, "while running this");
         }
         let place = id.map_or(String::new(), |id| format!(" in `{}`", g.def(id).name()));
         Diagnostic::error(
@@ -504,6 +541,7 @@ impl Session {
     /// Lowers `main` for the machine of `stitchwort-rt`, as
     /// [`Session::run_main_fast`] does before running it.
     pub fn lower_fast(&self, main: &Main) -> Result<stitchwort_rt::Program, RunError> {
+        let _stops = self.register_goal_messages();
         stitchwort_rt::lower_main(
             &self.elab.ev(),
             self.elab.options.limits,
@@ -637,6 +675,7 @@ impl Session {
     ) -> Result<Outcome, RunError> {
         let g = &self.elab.ev();
         let s = Shapes::new(self);
+        let _stops = self.register_goal_messages();
         // Proofs and types aren't computed (`erase.rs`).
         let _erasing = g.machine.erasure.running();
         let mut lines = 0;
@@ -1073,5 +1112,16 @@ impl Shapes {
             list = expand_step(g, force(g, cell[1].clone())?);
         }
         Ok(out)
+    }
+}
+
+/// The casts runs stop at, set for as long as it lives
+/// ([`Session::register_goal_messages`]): tests don't stop at them, but
+/// note them instead (`test_run.rs`).
+pub struct CastStopsSet<'s>(&'s stitchwort_core::erase::Erasure);
+
+impl Drop for CastStopsSet<'_> {
+    fn drop(&mut self) {
+        self.0.set_cast_stops(None);
     }
 }

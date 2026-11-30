@@ -70,6 +70,9 @@ impl fmt::Display for RunError {
             RunError::Failed(msg) => write!(f, "{msg}"),
             RunError::Exit(code) => write!(f, "exit status {code}"),
             RunError::Unreachable { at } => match at.as_deref().and_then(goal_of) {
+                Some(_) if let Some(message) = at.as_deref().and_then(|a| split_goal_name(a).1) => {
+                    write!(f, "{message}")
+                }
                 Some((owner, hole)) => write!(
                     f,
                     "the program reached open goal {hole} of `{owner}` (a `?`), which has no \
@@ -113,8 +116,42 @@ impl RunError {
 /// The declaration and number of the open goal whose assumption is named
 /// `name` (`half.?1`: `half`'s first `?`), if it is one.
 pub fn goal_of(name: &str) -> Option<(&str, u32)> {
-    let (owner, hole) = name.rsplit_once(".?")?;
+    let (owner, hole) = split_goal_name(name).0.rsplit_once(".?")?;
     Some((owner, hole.parse().ok()?))
+}
+
+/// The messages of the open goals standing for data, by the goal's full
+/// name: "reached `?` at a.sw:3:10 (`half` isn't written yet)". The driver
+/// registers them before lowering a program ([`register_goal_message`]), so
+/// that a program that no longer has the sources (a built executable, a JS
+/// module) says where it stopped.
+static GOAL_MESSAGES: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// Remembers that reaching the goal named `name` (`half.?1`) is reported
+/// as `message`.
+pub fn register_goal_message(name: &str, message: String) {
+    let mut all = GOAL_MESSAGES.lock().unwrap_or_else(|e| e.into_inner());
+    all.retain(|(n, _)| n != name);
+    all.push((name.to_string(), message));
+}
+
+/// What [`register_goal_message`] remembered for the goal named `name`.
+pub fn goal_message(name: &str) -> Option<String> {
+    let all = GOAL_MESSAGES.lock().unwrap_or_else(|e| e.into_inner());
+    all.iter().find(|(n, _)| n == name).map(|(_, m)| m.clone())
+}
+
+/// Separates a lowered open goal's global name from its message (the unit
+/// separator), so that the message goes wherever the name does: into a
+/// built program's tables.
+pub const GOAL_MESSAGE_SEPARATOR: char = '\u{1f}';
+
+/// A global's name without the message a lowered open goal carries.
+pub fn split_goal_name(name: &str) -> (&str, Option<&str>) {
+    match name.split_once(GOAL_MESSAGE_SEPARATOR) {
+        Some((name, message)) => (name, Some(message)),
+        None => (name, None),
+    }
 }
 
 impl From<ResourceError> for RunError {

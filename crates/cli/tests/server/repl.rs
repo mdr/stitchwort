@@ -134,7 +134,8 @@ fn open_goals_allowed_by_the_project_print_one_line() {
     assert_eq!(String::from_utf8_lossy(&evaluated.stdout).trim(), "1: Nat");
     assert_eq!(
         stderr.trim(),
-        "2 goals open, allowed by `check: open-goals: warn`; `stitchwort goal` lists them"
+        "2 goals open, reported as warnings (`--strict` or `check: open-goals: error` makes them \
+         errors); `stitchwort goal` lists them"
     );
 }
 

@@ -2828,6 +2828,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
             match value {
                 Value::Refl => Control::Eval(base.clone(), env),
                 v if erase::is_erased(&v) => {
+                    stop_at_cast(g, &term)?;
                     g.machine.erasure.note_transport();
                     Control::Eval(base.clone(), env)
                 }
@@ -2874,6 +2875,7 @@ fn resume_rare(g: &Ev, frame: Frame, value: Value, stack: &mut Stack) -> Result<
                 Value::Refl => Control::Eval(base.clone(), env),
                 // Every closed proof of an equation is `refl` (`erase.rs`).
                 v if erase::is_erased(&v) => {
+                    stop_at_cast(g, &term)?;
                     g.machine.erasure.note_transport();
                     Control::Eval(base.clone(), env)
                 }
@@ -4692,6 +4694,20 @@ pub fn is_folded(g: &Ev, value: &Value) -> bool {
         }
         _ => folded_call(g, value),
     }
+}
+
+/// Stops the run at cast `j`, taken on an erased proof, if its proof
+/// relies on an open goal the program was told to stop at (D3820,
+/// `cast_stops.rs`): the run reaches that goal, as it would one standing
+/// for data.
+fn stop_at_cast(g: &Ev, j: &Term) -> Result<()> {
+    if let Some(stops) = g.machine.erasure.cast_stops()
+        && let Some(hole) = stops.stop(g, j)
+    {
+        g.machine.erasure.note_reached(Some(hole));
+        return Err(ResourceError::Unreachable);
+    }
+    Ok(())
 }
 
 /// Whether `value` is a folded call that the machine unfolds to take it

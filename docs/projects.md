@@ -35,13 +35,14 @@ exist, or a source path that is absolute or contains `..`, is an error. So is
 a `stitchwort.yaml` inside another project. `sources` must be a list:
 `sources: src` (a bare string) is `E-PROJECT-CONFIG`. The other keys are
 `audit:`, whose `allowed-axioms:` lists the axioms `stitchwort audit` allows
-(default `Quot.sound`), and `check:`, whose `open-goals:` is `warn` or `fail`
-(default): with `warn`, `stitchwort check` reports each open goal `?` as a
-warning and exits 0 if nothing else fails, and `stitchwort test` runs the tests
-that don't use an unfinished declaration and reports the others as skipped,
-naming the declaration with the open goal, exiting 0 if nothing else fails
-(`audit` still fails unfinished theorems). An unknown key, or a value other
-than those, is an error.
+(default `Quot.sound`), and `check:`, whose `open-goals:` is `warn` (default) or `error` (`fail` is the
+same): by default `stitchwort check` reports each open goal `?` as a warning
+and exits 0 if nothing else fails, `stitchwort test` runs every test (one that
+reaches a `?` standing for data fails there, naming it), and `run` and `build`
+go ahead with a warning that lists the holes. With `error`, or `--strict` on
+the command, an open goal is an error and the command exits 1 (`audit` fails
+unfinished theorems either way). An unknown key, or a value other than those,
+is an error.
 
 A flat layout uses `sources: [.]`.
 
