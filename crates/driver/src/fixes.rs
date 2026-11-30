@@ -666,7 +666,7 @@ fn loose_in_range(e: &stitchwort_syntax::ast::Expr) -> bool {
 /// (it has changed since), or runs over several lines.
 fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_syntax::ast::{BinOp, Expr};
-    let to = through_brackets(text, from, to)?;
+    let (from, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
     if written.contains('\n') {
         return None;
@@ -683,7 +683,7 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     };
     let operand = |e: &Expr| -> Option<String> {
         let (a, b) = (e.span().start as usize, e.span().end as usize);
-        let b = through_brackets(written, a, b)?;
+        let (a, b) = bracket_range(written, a, b)?;
         let t = written.get(a..b)?;
         Some(if loose_in_range(e) {
             format!("({t})")
@@ -722,7 +722,7 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
 /// runs over several lines.
 fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_syntax::ast::Expr;
-    let to = through_brackets(text, from, to)?;
+    let (from, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
     if written.contains('\n') {
         return None;
@@ -733,7 +733,7 @@ fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     let m = stitchwort_elab::lint::membership_parts(&expr)?;
     let operand = |e: &Expr| -> Option<String> {
         let (a, b) = (e.span().start as usize, e.span().end as usize);
-        let b = through_brackets(written, a, b)?;
+        let (a, b) = bracket_range(written, a, b)?;
         let t = written.get(a..b)?;
         Some(if loose_in_range(e) {
             format!("({t})")
@@ -1804,6 +1804,27 @@ mod tests {
     fn nothing_to_add_when_imported() {
         assert!(add_import("import Std (Eq, ..)\n", "Std", "List").is_none());
         assert!(add_import("import Std (Eq)\n", "Std", "Eq").is_none());
+    }
+
+    #[test]
+    fn a_rewritten_operand_keeps_brackets_its_span_starts_inside() {
+        // The end operand's span starts after its opening bracket but keeps
+        // the closing one; taken as written it loses a `(` and doesn't parse.
+        let text = "def f (width: Nat) := List.range 0 ((width + 1) / 5)\n";
+        let from = text.find("List.range").unwrap();
+        let to = text.find(") / 5)").unwrap() + ") / 5)".len();
+        assert_eq!(
+            range_edit(text, from, to).unwrap().new_text,
+            "0 ..< (width + 1) / 5"
+        );
+        // Likewise a membership's container.
+        let text = "theorem t := Set.contains ((positions lab).toSet) position\n";
+        let from = text.find("Set.contains").unwrap();
+        let to = text.find(" position").unwrap() + " position".len();
+        assert_eq!(
+            membership_edit(text, from, to).unwrap().new_text,
+            "position ∈ (positions lab).toSet"
+        );
     }
 
     #[test]

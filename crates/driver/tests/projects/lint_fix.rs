@@ -586,3 +586,32 @@ fn insert_new_passes_its_trial_and_is_only_applied_when_named() {
         );
     })
 }
+
+const RANGES: &str = "\
+namespace Ranges
+
+import Std (List, Nat)
+
+def widths (width: Nat): List Nat :=
+  List.range 0 ((width + 1) / 5)
+    |> .map (i => i)
+";
+
+#[test]
+fn range_fix_brackets_an_operand_whose_span_starts_inside_brackets() {
+    run(|| {
+        // The end operand's span starts after its opening bracket but keeps
+        // the closing one: taken as written it would lose a `(`, and
+        // `0 ..< width + 1) / 5` doesn't parse, so the trial refused the fix.
+        let mut live = project(&[("src/ranges.sw", RANGES)], CONFIG);
+        let before = hashes(&live);
+        let report = lint_fix::fix(&mut live, Selection::Named("range"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(applied(&report), [("range", Some("widths"))]);
+        let text = &report.after["src/ranges.sw"];
+        assert!(text.contains("0 ..< (width + 1) / 5"), "{text}");
+        assert!(text.contains("|> .map (i => i)"), "{text}");
+        assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+    })
+}
