@@ -1,5 +1,5 @@
 {
-  "next": 5254,
+  "next": 5255,
   "tickets": [
     {
       "id": 47,
@@ -30958,7 +30958,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.",
+      "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.\n\nCause (SW-5238 lane, 30 Nov): the comparison meant to wait on pending placeholders compares Nat.leq x 2 with Nat.leq (Succ x) ?lit argument by argument and answers no instead of waiting. Fixes: the unifier says waiting when either side unfolded is stuck on a pending placeholder (core unification, Opus), or resume ready older checks before reporting a mismatch (risky: can change try-and-undo readings).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -31173,6 +31173,22 @@
       ],
       "epic": "diagnostics",
       "body": "Relayed from Matt via the AoC 2018 session, 30 Nov 2026 (his words: 'I think the default should be that we just warn ... there's a strict mode you can run if you really need rock solid confidence ... we should be running that as part of our regular checks ... Standard lib, obviously, but also completed days and the other example projects'). Overturns D3494's default (check: open-goals: warn | fail, default fail); keeps D3489, D3500, D3525 (tests cite gaps), and audit's rule that what relies on an open goal fails (docs/syntax.md ~2037). Open sub-question for later: build --native's refuse_open_goals (crates/cli/src/build.rs) warn or stay strict (AoC session recommends warn). Unblocks dropping the 'not for main' open-goals: warn commit on Matt's AoC branch.\n\nD3817 (Matt, 30 Nov 2026): yes — 'default to warning and then you can do strict on demand, and then ... the repo's own checks should be strict.'\n\nD3818 (Matt, 30 Nov 2026): run and build (native and JS) also go ahead by default with a warning that the program contains holes; reaching a hole at run time aborts like a panic ('reached ? at …', non-zero exit); --strict refuses. ('you can still run it and maybe you only trigger the hole on a particular input, but you never hit that input, it's fine'.) Runtime already lowers open goals to Unreachable / JS goal_stopper. Added to this lane; estimate 100 min.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5254,
+      "title": "arithmetic and cases go through tactic_or_wait without recording rule dependencies: a fact given to them that uses a let whose lambda had a waiting part probably has SW-5239's gap (found no …) — reproduce, then extend SW-5239's retry if so",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the SW-5238/5239 lane (Opus, 30 Nov 2026). Untested; reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
