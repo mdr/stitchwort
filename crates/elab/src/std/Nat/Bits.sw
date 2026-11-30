@@ -39,6 +39,107 @@ theorem Nat.shiftRightDiv ∀ (n count: Nat): Nat.shiftRight n count = n / Nat.p
   | Zero => rewrite Nat.shiftRightNone n then Eq.flipped (Nat.divOne n)
   | Succ count => rewrite Nat.shiftRightSucc n count, Nat.shiftRightDiv (n / 2) count then Nat.halfDivPow n count
 
+--| Halving a positive number makes it smaller.
+theorem Nat.halfLess ∀ (n: Nat) (some: Nat.leq n 0 = False): n / 2 < n :=
+  Nat.divLt n 2 (Nat.leqFalse n 0 some) (arithmetic)
+
+--| The number of binary digits of `n`, 0 for 0: the number of halvings it takes
+--| to reach 0 ([`Nat.bitLengthSome`]). It is the smallest `k` with `n < 2 ^ k`
+--| ([`Nat.ltPowBitLength`], [`Nat.bitLengthLeOfLt`]), so `Nat.bitLength 255` is 8 and
+--| `Nat.bitLength 256` is 9. One step per bit, so about 10,000 steps for a number
+--| of 3,000 decimal digits.
+def Nat.bitLength (n: Nat): Nat
+    decreasing n
+:=
+  if some: Nat.leq n 0 = False then Succ (Nat.bitLength (n / 2) [decreasing := Nat.halfLess n some]) else 0
+
+theorem Nat.bitLengthZero ∀ (n: Nat) (none: Nat.leq n 0 = True): Nat.bitLength n = 0 :=
+  rewrite Nat.bitLength.unfold n, none
+
+theorem Nat.bitLengthSome ∀ (n: Nat) (some: Nat.leq n 0 = False): Nat.bitLength n = Succ (Nat.bitLength (n / 2)) :=
+  rewrite Nat.bitLength.unfold n, some
+
+--| A number is below 2 to its own bit length.
+theorem Nat.ltPowBitLength ∀ (n: Nat): n < Nat.pow 2 (Nat.bitLength n)
+    decreasing n
+:=
+  match some: Nat.leq n 0 with
+    | True => rewrite Nat.bitLengthZero n some, (arithmetic: n = 0)
+    | False =>
+      rewrite Nat.bitLengthSome n some then
+        arithmetic [
+          Nat.ltPowBitLength (n / 2) [decreasing := Nat.halfLess n some],
+          Nat.powSucc 2 (Nat.bitLength (n / 2)),
+          Nat.divModEq n 2,
+          Nat.modLess n 2 (Nat.succNotZero 1)
+        ]
+
+--| A number below `2 ^ k` has a bit length of at most `k`.
+theorem Nat.bitLengthLeOfLt ∀ (n k: Nat) (h: n < Nat.pow 2 k): Nat.bitLength n ≤ k
+    decreasing n
+:=
+  match some: Nat.leq n 0 with
+    | True => rewrite Nat.bitLengthZero n some then arithmetic
+    | False =>
+      match k with
+        | Zero => arithmetic [h, Nat.leqFalse n 0 some]
+        | Succ k =>
+          rewrite Nat.bitLengthSome n some then
+            arithmetic [
+              Nat.bitLengthLeOfLt
+                (n / 2)
+                k
+                (arithmetic [h, Nat.powSucc 2 k, Nat.divModEq n 2, Nat.modLess n 2 (Nat.succNotZero 1)])
+                [decreasing := Nat.halfLess n some]
+            ]
+
+--| A positive number is at least 2 to one less than its bit length.
+theorem Nat.powBitLengthLe ∀ (n: Nat) (positive: 0 < n): Nat.pow 2 (Nat.bitLength n - 1) ≤ n
+    decreasing n
+:=
+  let some := Nat.leqFalseOfLess 0 n positive
+  rewrite Nat.bitLengthSome n some then
+    match half: Nat.leq (n / 2) 0 with
+      | True => rewrite Nat.bitLengthZero (n / 2) half then arithmetic
+      | False =>
+        let below := Nat.powBitLengthLe (n / 2) (Nat.leqFalse (n / 2) 0 half) [decreasing := Nat.halfLess n some]
+        let split := Nat.bitLengthSome (n / 2) half
+        let step := Nat.powSucc 2 (Nat.bitLength (n / 2 / 2))
+        rewrite split at below then rewrite split then arithmetic [below, step, Nat.divModEq n 2]
+
+test "Nat.bitLength" :=
+  Nat.bitLength 0 == 0
+    ∧ Nat.bitLength 1 == 1
+    ∧ Nat.bitLength 2 == 2
+    ∧ Nat.bitLength 3 == 2
+    ∧ Nat.bitLength 4 == 3
+    ∧ Nat.bitLength 255 == 8
+    ∧ Nat.bitLength 256 == 9
+    ∧ Nat.bitLength (Nat.pow 2 64 - 1) == 64
+    ∧ Nat.bitLength (Nat.pow 2 64) == 65
+    ∧ Nat.bitLength (Nat.pow 2 10000) == 10001
+
+--| The smallest `k` with `n ≤ 2 ^ k` ([`Nat.lePowCeilLog2`], [`Nat.ceilLog2LeOfLe`]),
+--| the number of levels of a binary tree with `n` leaves: 0 for 0 and 1, and 3 for 5 to 8.
+def Nat.ceilLog2 (n: Nat): Nat := Nat.bitLength (n - 1)
+
+--| A number is at most 2 to its ceiling log.
+theorem Nat.lePowCeilLog2 ∀ (n: Nat): n ≤ Nat.pow 2 (Nat.ceilLog2 n) := arithmetic [Nat.ltPowBitLength (n - 1)]
+
+--| The ceiling log is the smallest exponent: if `n ≤ 2 ^ k` then `Nat.ceilLog2 n ≤ k`.
+theorem Nat.ceilLog2LeOfLe ∀ (n k: Nat) (h: n ≤ Nat.pow 2 k): Nat.ceilLog2 n ≤ k :=
+  Nat.bitLengthLeOfLt (n - 1) k (arithmetic [h, Nat.powSuccPos 1 k])
+
+test "Nat.ceilLog2" :=
+  Nat.ceilLog2 0 == 0
+    ∧ Nat.ceilLog2 1 == 0
+    ∧ Nat.ceilLog2 2 == 1
+    ∧ Nat.ceilLog2 3 == 2
+    ∧ Nat.ceilLog2 4 == 2
+    ∧ Nat.ceilLog2 5 == 3
+    ∧ Nat.ceilLog2 (Nat.pow 2 64) == 64
+    ∧ Nat.ceilLog2 (Nat.pow 2 64 + 1) == 65
+
 --| Bit `i` of `n`, counting from 0 for the lowest: whether `n / 2 ^ i` is odd.
 def Nat.testBit (n i: Nat): Bool := Nat.shiftRight n i % 2 == 1
 
