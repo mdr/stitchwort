@@ -1004,7 +1004,7 @@ pub fn unknown_namespace(
         [] => {}
         [(file, namespace)] => {
             d = d.with_note(format!(
-                "`{file}` declares the namespace {namespace}: run `stitchwort lint {namespace}`"
+                "`{file}` declares the namespace `{namespace}`: name that instead"
             ));
         }
         matches => {
@@ -1012,7 +1012,7 @@ pub fn unknown_namespace(
             if namespaces.len() == 1 {
                 let (file, namespace) = matches[0];
                 d = d.with_note(format!(
-                    "`{file}` declares the namespace {namespace}: run `stitchwort lint {namespace}`"
+                    "`{file}` declares the namespace `{namespace}`: name that instead"
                 ));
             } else {
                 let shown: Vec<String> = (matches.iter().take(3))

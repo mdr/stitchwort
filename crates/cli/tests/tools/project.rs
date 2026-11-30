@@ -925,7 +925,7 @@ fn an_unknown_namespace_naming_a_project_file_says_its_namespace() {
             let message = fails(&dir, &[command, name], "E-NAMESPACE-UNKNOWN");
             assert!(
                 message.contains(&format!(
-                    "`{file}` declares the namespace {namespace}: run `stitchwort lint {namespace}`"
+                    "`{file}` declares the namespace `{namespace}`: name that instead"
                 )),
                 "{command} {name}: {message}"
             );
