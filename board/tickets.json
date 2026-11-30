@@ -1,5 +1,5 @@
 {
-  "next": 5247,
+  "next": 5249,
   "tickets": [
     {
       "id": 47,
@@ -31041,6 +31041,38 @@
       ],
       "epic": "proof-automation",
       "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw (AoC 2018 session, 30 Nov 2026). Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5247,
+      "title": "lint --fix=method-section offers no fix for 57 of aoc's 58 L-METHOD-SECTION hints and says nothing (0 fixes, 0 refused, 0 skipped): find why and account for every hint, as SW-5194 did for membership",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5232 (DeepSeek, 30 Nov 2026): the full list with file:line is in docs/reviews/SW-5232-fix-leftovers.md. Possibly a span bug in the method-section edit. Reproduce on e.g. Year2024/Day07/Tests/Examples.sw:37 first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5248,
+      "title": "lint --fix=option-map: 21 of 29 hints refused as 'new term isn't convertible with the old' (Option.map is defined by match; the hidden helper differs?), 6 not mentioned by the fix log; and --fix accepts only one lint name (comma lists and repeats refused)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5232 (DeepSeek, 30 Nov 2026); list in docs/reviews/SW-5232-fix-leftovers.md. Two also refused because the result would need Option.flatMapCong (2021 Day16 andThen) or broke .some/.none lookups (2021 Day18 split). Reproduce first; the convertibility refusals may be the clause-lambda helper identity question (SW-5213).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
