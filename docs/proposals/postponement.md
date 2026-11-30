@@ -435,8 +435,8 @@ unifier that can't wait (D2016).
    available to that item in a non-postponing elaboration". Operationally, an item is resumed
    only inside the scope in which it was created: at the end of the application it was created
    in or of one that encloses it (W1, scoped), or at the declaration-level points W2-W4
-   ([§5.6](#56-resume-points-isolation-and-order)). *Restated (SW-5239, pending D3819): one
-   exception. When a `rewrite` fails while one of its rules depends on a check queued before
+   ([§5.6](#56-resume-points-isolation-and-order)). *Interim exception (SW-5239), to be replaced (D3819, Matt, 30 Nov 2026: a waiting check in a `let`'s value settles where the `let` is used, piloted as SW-5259).
+   When a `rewrite` fails while one of its rules depends on a check queued before
    the rule, and the failure would otherwise be final (its goal holds nothing the declaration
    will still settle, so it doesn't wait), the rewrite is run once more with every ready check
    from before the rule resumed inside the rule's elaboration, without defaults

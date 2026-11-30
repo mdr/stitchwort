@@ -22,7 +22,8 @@
 //!   `let`'s `.field`, waiting for its lambda's parameter type), every
 //!   check from before the rule, in the rule, without defaults, when the
 //!   tactic is run again ([`retry_resuming_older`],
-//!   [`Elaborator::resume_rule_dependencies`]; SW-5239): the one exception
+//!   [`Elaborator::resume_rule_dependencies`]; SW-5239): an interim exception
+//!   (D3819: to be replaced by settling a `let`'s waiting checks where it is used)
 //!   to invariant 3's scoping, made only where the tactic's failure was
 //!   final without it.
 //!
