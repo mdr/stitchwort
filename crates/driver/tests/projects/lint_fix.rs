@@ -195,6 +195,43 @@ theorem doubleIsFour: double = 4 := byComputing
 theorem otherIsSeven: other = 7 := byComputing
 ";
 
+/// SW-5356: a fix whose text wouldn't parse is skipped and reported, and the
+/// run still writes the others.
+#[test]
+fn a_fix_whose_text_does_not_parse_is_skipped_and_the_rest_written() {
+    run(|| {
+        let mut live = project(&[("src/numbers.sw", NUMBERS)], CONFIG);
+        let broken = rewrite(
+            "test-same-term",
+            FixClass::SameTerm,
+            "src/numbers.sw",
+            "1 + 1",
+            "(1 +",
+        );
+        let good = rewrite(
+            "test-same-term",
+            FixClass::SameTerm,
+            "src/numbers.sw",
+            "other: Nat := 7",
+            "other: Nat := (7)",
+        );
+        let find = move |live: &LiveProject| {
+            let mut all = broken(live);
+            all.extend(good(live));
+            all
+        };
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert_eq!(applied(&report), [("test-same-term", Some("other"))]);
+        let skipped: Vec<_> = (report.skipped.iter())
+            .map(|f| (f.declaration.as_deref(), f.reason.as_str()))
+            .collect();
+        assert_eq!(skipped.len(), 1, "{skipped:?}");
+        assert_eq!(skipped[0].0, Some("limit"));
+        assert!(skipped[0].1.contains("doesn't parse"), "{skipped:?}");
+    })
+}
+
 #[test]
 fn a_same_statement_fix_moves_only_the_reproved_theorem() {
     run(|| {
