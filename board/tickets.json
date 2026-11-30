@@ -31148,9 +31148,9 @@
     {
       "id": 5252,
       "title": "import_cost out of bounds on main after 30 Nov merges: Int 22.52M and Float 24.85M steps (recorded 20.46M, 22.57M: +10%), Nat 9.42M and Text 7.78M (recorded 14.59M, 12.87M: −35%). Find which merge moved each (suspects SW-5220 variables_retried / argument order, SW-5213 helper reuse), profile the Int/Float rise, fix it if it's a cost we don't want, then re-record BOUNDS with the reason",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5252",
       "labels": [
         "kind:perf",
         "impact:medium"
