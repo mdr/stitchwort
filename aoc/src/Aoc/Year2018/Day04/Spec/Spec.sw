@@ -39,7 +39,7 @@ def timesAsleep (naps: List Nap) (guard: GuardId) (minute: Nat): Nat :=
 --| Strategy 1: `answer` is a guard with the most minutes asleep, times a
 --| minute that guard was asleep at most often.
 def Strategy1 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard * minute
+  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
     ∧ (∀ (other: GuardId) => minutesAsleep naps other ≤ minutesAsleep naps guard)
     ∧ (∀ (otherMinute: Nat) => timesAsleep naps guard otherMinute ≤ timesAsleep naps guard minute)
     ∧ timesAsleep naps guard minute > 0
@@ -47,14 +47,14 @@ def Strategy1 (naps: List Nap) (answer: Nat): Prop :=
 --| Strategy 2: `answer` is a guard times a minute such that no guard was
 --| asleep at any minute more often.
 def Strategy2 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard * minute
+  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
     ∧ (∀ (other: GuardId) (otherMinute: Nat) => timesAsleep naps other otherMinute ≤ timesAsleep naps guard minute)
     ∧ timesAsleep naps guard minute > 0
 
 --| Strategy 1 with no tie: `answer` is the only guard with the most minutes
 --| asleep, times the only minute that guard was asleep at most often.
 def OnlyStrategy1 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard * minute
+  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
     ∧ (∀ (other: GuardId) => other ≠ guard → minutesAsleep naps other < minutesAsleep naps guard)
     ∧ (∀ (otherMinute: Nat) => otherMinute ≠ minute
       → timesAsleep naps guard otherMinute < timesAsleep naps guard minute)
@@ -63,7 +63,7 @@ def OnlyStrategy1 (naps: List Nap) (answer: Nat): Prop :=
 --| Strategy 2 with no tie: `answer` is the only guard and minute pair asleep
 --| most often, multiplied.
 def OnlyStrategy2 (naps: List Nap) (answer: Nat): Prop :=
-  ∃ (guard: GuardId) (minute: Nat) => answer = guard * minute
+  ∃ (guard: GuardId) (minute: Nat) => answer = guard.value * minute
     ∧ (∀ (other: GuardId) (otherMinute: Nat) => (other, otherMinute) ≠ (guard, minute)
       → timesAsleep naps other otherMinute < timesAsleep naps guard minute)
     ∧ timesAsleep naps guard minute > 0
