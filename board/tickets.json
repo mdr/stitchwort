@@ -1,5 +1,5 @@
 {
-  "next": 5299,
+  "next": 5300,
   "tickets": [
     {
       "id": 47,
@@ -31909,7 +31909,7 @@
     {
       "id": 5293,
       "title": "VS Code colours rethink: the pink/purple is used for keywords and for some functions and methods but not others (mostAsleepMinute and .minutes pink; .maxBy, Map.counts, .length yellow; .guard plain), with no visible rule; audit what the LSP's semantic tokens and the TextMate grammar emit and propose a consistent colour scheme",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -31998,6 +31998,22 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5293; may be settled by D3824.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5299,
+      "title": "VS Code colours, scheme A (D3824): one colour per kind: keywords on a scope no default theme makes pink; every function, own or std, the theme's function colour (package.json semanticTokenScopes); fix declarations coloured as variables (SW-5295); split qualified names (SW-5296); grammar picks the method name in def T.m (SW-5297); guide's bold-declarations line (SW-5298); extension sets scopes and font styles only, never colours",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "D3824 (Matt, 30 Nov 2026: 'yes, A, one color per kind'). Design docs/proposals/vscode-colours.md (SW-5293). Std functions look the same as own; no colours set by the extension (orchestrator's calls per the note). Verified against Matt's VS Code 1.147 Dark 2026 via Inspect Editor Tokens: own functions #D2A8FF (entity.name.function), std #DCDCAA (support.function via defaultLibrary).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
