@@ -583,9 +583,9 @@ pub(crate) struct Stats {
     pub(crate) match_waited: AtomicUsize,
     pub(crate) motive_later: AtomicUsize,
     pub(crate) rule_settled: AtomicUsize,
-    /// Checks a `let`'s value left waiting, resumed at the end of an
-    /// application using the `let`'s variable (D3819).
-    pub(crate) adopted: AtomicUsize,
+    /// Tactics that failed with a rule depending on a check waiting from
+    /// before it, and succeeded run again resuming it (SW-5239).
+    pub(crate) rule_resumed_older: AtomicUsize,
     pub(crate) rule_defaulted: AtomicUsize,
     pub(crate) tactic_waited: AtomicUsize,
     pub(crate) omega_pending: AtomicUsize,
@@ -628,7 +628,7 @@ impl Stats {
             match_waited,
             motive_later,
             rule_settled,
-            adopted,
+            rule_resumed_older,
             rule_defaulted,
             tactic_waited,
             omega_pending,
@@ -658,7 +658,10 @@ impl Stats {
             ("match waited", match_waited.load(Ordering::Relaxed)),
             ("motive later", motive_later.load(Ordering::Relaxed)),
             ("rule settled", rule_settled.load(Ordering::Relaxed)),
-            ("adopted", adopted.load(Ordering::Relaxed)),
+            (
+                "rule resumed older",
+                rule_resumed_older.load(Ordering::Relaxed),
+            ),
             ("rule defaulted", rule_defaulted.load(Ordering::Relaxed)),
             ("tactic waited", tactic_waited.load(Ordering::Relaxed)),
             (

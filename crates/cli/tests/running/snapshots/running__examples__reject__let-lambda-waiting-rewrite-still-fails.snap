@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-REWRITE-NOTHING] Error: `rewrite` found no `(xs.filter (e => 2 <= e.snd)).length` in the goal
+[E-REWRITE-NOTHING] Error: `rewrite` found no `(xs.filter (e => _)).length` in the goal
     ╭─[ reject/let-lambda-waiting-rewrite-still-fails.sw:10:11 ]
     │
  10 │   rewrite List.lengthFilter xs (e => big e)
     │           ────────────────┬───────────────  
-    │                           ╰───────────────── looking for `(xs.filter (e => 2 <= e.snd)).length`
+    │                           ╰───────────────── looking for `(xs.filter (e => _)).length`
     │ 
     │ Note 1: goal: `(xs.filter (e => 3 <= e.snd)).length = xs.count (e => 3 <= e.snd)`
     │ 

@@ -257,9 +257,6 @@ pub(crate) struct ReifyDisplay {
 pub(crate) struct LetDef {
     pub ty: Term,
     pub value: Term,
-    /// The checks its value left waiting, which an application using the
-    /// variable resumes (`queue::Owned`; D3819).
-    pub owned: crate::queue::Owned,
 }
 
 /// A local definition's name in scope: what it means, as a term in the
@@ -805,28 +802,11 @@ impl<'e> Ctx<'e> {
         self.names.0.push(shown);
         self.written.0.push(None);
         self.kinds.0.push(Icit::Explicit);
-        self.lets.0.push(Some(Rc::new(LetDef {
-            ty: ty_term,
-            value,
-            owned: crate::queue::Owned::default(),
-        })));
+        self.lets
+            .0
+            .push(Some(Rc::new(LetDef { ty: ty_term, value })));
         self.identity = fresh_identity();
         Ok(())
-    }
-
-    /// Gives the `let` just defined ([`Ctx::define`]) the checks its value
-    /// left waiting ([`crate::Elaborator::owned_by_let`]).
-    pub(crate) fn own_checks(&mut self, owned: crate::queue::Owned) {
-        if owned.is_empty() {
-            return;
-        }
-        if let Some(Some(def)) = self.lets.0.last_mut() {
-            *def = Rc::new(LetDef {
-                ty: def.ty.clone(),
-                value: def.value.clone(),
-                owned,
-            });
-        }
     }
 
     /// `value`, a term in the context, computed when it's forced: see
@@ -5260,10 +5240,9 @@ fn finish_application(
         term = fill_placeholder(&term, id, &checked).unwrap_or(term);
     }
     // The application's end, before its type is compared with the type
-    // expected of it: the checks queued while it was elaborated, and those
-    // the values of the `let`s it uses left waiting, are resumed if they
-    // can be (W1, scoped; D2014, D3819).
-    cx.e.resume_adopting(cx, queued_from, &term)?;
+    // expected of it: the checks queued while it was elaborated, and only
+    // those, are resumed if they can be (W1, scoped; D2014).
+    cx.e.resume_application(queued_from)?;
     if !searches.is_empty() {
         let from = (queued_from, metas_from);
         check_searches_last(cx, (&mut term, &mut ty), searches, expecting.as_ref(), from)?;
@@ -5473,7 +5452,7 @@ fn check_searches_last(
             *term = filled;
         }
     }
-    cx.e.resume_adopting(cx, queued_from, term)
+    cx.e.resume_application(queued_from)
 }
 
 /// Whether `expr` is a number literal or a list of numbers: what it is
