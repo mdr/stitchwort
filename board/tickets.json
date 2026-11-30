@@ -30487,9 +30487,9 @@
     {
       "id": 5214,
       "title": "Building a Bool fact a && b && c && d with a tuple (a, b, c, d) is refused, though the same tuple takes the fact apart as a pattern; 2018 Day 3 had to write Both a (Both b (Both c d))",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5214",
       "labels": [
         "kind:bug",
         "impact:medium"
