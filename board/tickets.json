@@ -30188,7 +30188,7 @@
     {
       "id": 5198,
       "title": "Full pack: examples_wide::rewinding_changes_nothing_for_the_examples timed out at 3,600 s (stitchwort-driver projects); check how long it took on 27 Nov and whether it should run in the all tier",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -30196,7 +30196,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.\n\nLane: not a regression, the known cost grown. Per-item cost flat (19-item sample, 1 thread, all tier, load 10-20: 33.5 s now vs 37.4 s at e7a18fd4d of 13 Nov). Items grew 1,718 -> 2,286 (+33%) since 13 Nov, +3% since 27 Nov (3,382 s). Estimate ~6,000 s CPU / pool of 5 = ~1,200 s quiet, 3,400-3,700 s at load 50-97. Cap raised 3,600 -> 7,200 s for this test only (coverage unchanged); sampling/split is D3538/D3539 (Matt's).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
