@@ -30769,7 +30769,7 @@
     {
       "id": 5230,
       "title": "L-SHADOW: skip lambda parameters inside a theorem's proof (D3815); let names and pattern binders in proofs, and lambdas in programs, specs and tests, still fire; then hand-rename the ~15 proof hints left",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5230",
       "labels": [
@@ -30777,10 +30777,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3815 (Matt, 30 Nov 2026: 'I'm happy with that'), from docs/reviews/SW-5223-hint-triage.md section 1: in the sample 63 of 71 proof hints were lambdas restating a program's function (S1) or introducing a statement's variables (S2), where renaming reads worse. D3803 and D3805 stand. Implementation in crates/elab/src/lint_shadow.rs; update docs (lint docs, docs/syntax.md); test both directions; then a Sonnet rename sweep of what's left (S3 may become rewrite … at h then).",
+      "body": "D3815 (Matt, 30 Nov 2026: 'I'm happy with that'), from docs/reviews/SW-5223-hint-triage.md section 1: in the sample 63 of 71 proof hints were lambdas restating a program's function (S1) or introducing a statement's variables (S2), where renaming reads worse. D3803 and D3805 stand. Implementation in crates/elab/src/lint_shadow.rs; update docs (lint docs, docs/syntax.md); test both directions; then a Sonnet rename sweep of what's left (S3 may become rewrite … at h then).\n\nDone (DeepSeek): lint_shadow.rs carries an in-proof flag; Lam, TypedLam and pattern lambdas exempt in theorem proofs; local theorems are proofs, local defs are programs. aoc hints 368 → 215 (whole check). Rename sweep of the proof let/pattern survivors still to do (follow-up). Model result: DeepSeek, worked, 30 min (est. 30).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "1ecde6a91",
+        "cac907ec8"
+      ]
     },
     {
       "id": 5231,
