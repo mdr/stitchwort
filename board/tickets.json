@@ -31611,7 +31611,7 @@
     {
       "id": 5276,
       "title": "stitchwort rename takes 32 s (one core, 1.7 GB) to rename a function used in 3 places in one AoC day (Aoc.Year2018.Day04.napsOf); target sub-second, ideally a few hundred ms: probably re-checks the whole project before and after instead of only the namespaces that can change",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5276",
       "labels": [
@@ -31619,7 +31619,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "Reported by the AoC 2018 session for Matt (30 Nov 2026): 'Matt asks you to prioritize a fix; his bar is sub-second, ideally a few hundred ms'. Repro in aoc/: stitchwort rename Aoc.Year2018.Day04.napsOf reconstructNaps (3 places in 2 files). /usr/bin/time -l: 31.6 s wall, 30.2 s user, 1.7 GB peak. Profile first.",
+      "body": "Reported by the AoC 2018 session for Matt (30 Nov 2026): 'Matt asks you to prioritize a fix; his bar is sub-second, ideally a few hundred ms'. Repro in aoc/: stitchwort rename Aoc.Year2018.Day04.napsOf reconstructNaps (3 places in 2 files). /usr/bin/time -l: 31.6 s wall, 30.2 s user, 1.7 GB peak. Profile first.\n\nLane (Opus, 30 Nov): profiled. Warm (Day02 stand-in, Day04 not on main): 7.4 s = session 0.35 + all-library preload 0.45 + whole-project check 2 + whole-session answers 1.7 + trial replaying 296 later namespaces 1.65 + drop 1. The reporter's 32 s is the first run after a rebuild: 24.5 s of it the library elaborated from source in +nav mode (check's entries and the installed bundle's don't match), all 116 files. Fix: LiveProject scope (declaring namespace, its users, their deps; widened for a use in another namespace and for doc links; whole project when the scope finds nothing), library on demand, no library answers, no drop. After: 1.1 s / 350 MB warm, 6 s after a rebuild; worst case (Aoc.Common.adjacent, 119 namespaces) unchanged at about 32 s, the trial re-elaborating every user of Aoc.Common. Commit d5c7a36df; perf log entry.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

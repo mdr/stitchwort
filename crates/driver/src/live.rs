@@ -597,6 +597,20 @@ pub struct LiveProject {
     planned_ahead: bool,
     /// Namespaces to leave unchecked: see [`Exhausted`].
     exhausted: std::sync::Arc<Exhausted>,
+    /// The part of the project to check, if not all of it
+    /// ([`LiveProject::set_scope`]).
+    scope: Option<Scope>,
+}
+
+/// A part of a project to check ([`LiveProject::set_scope`]): the
+/// namespaces named, those of the files named, every namespace that uses
+/// one of these, directly or not, and everything those use. Names that are
+/// no namespace of the project, and paths that are no file of it, add
+/// nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scope {
+    pub namespaces: BTreeSet<String>,
+    pub files: BTreeSet<String>,
 }
 
 /// Namespaces whose check ran the host's own stack out (the playground's
@@ -691,6 +705,24 @@ impl LiveProject {
         Self::new_except(session, project, config, files, &BTreeSet::new())
     }
 
+    /// [`LiveProject::new`], loading each library file only when a
+    /// namespace first needs it, as `check` does: for a project checked once
+    /// and rewound at most once or twice (the command line's `rename`), where
+    /// loading the files no namespace in reach needs would cost more than
+    /// loading a few again after a rewind. On a cold check cache, every
+    /// library file is elaborated from source, which takes seconds each.
+    pub fn new_loading_on_demand(
+        session: Session,
+        project: &str,
+        config: Option<String>,
+        files: BTreeMap<String, String>,
+    ) -> Self {
+        let all: BTreeSet<String> = (stitchwort_elab::library_files().iter())
+            .map(|(path, _)| path.to_string())
+            .collect();
+        Self::new_except(session, project, config, files, &all)
+    }
+
     /// [`LiveProject::new`], leaving the library files `skip` (paths under
     /// `std/`) and those that need them to load when a namespace needs
     /// them: those that don't check under the session's limits (a
@@ -736,7 +768,32 @@ impl LiveProject {
             names: BTreeMap::new(),
             planned_ahead: false,
             exhausted: Default::default(),
+            scope: None,
         }
+    }
+
+    /// Checks only `scope` of the project from now on, or all of it with
+    /// `None` (the default). A namespace outside the scope uses nothing in
+    /// it, so what it reports and declares is the same whatever happens
+    /// inside. A scope only widens what is checked: namespaces checked
+    /// already stay checked, and answered.
+    pub fn set_scope(&mut self, scope: Option<Scope>) {
+        if self.scope != scope {
+            self.scope = scope;
+            self.dirty = true;
+        }
+    }
+
+    /// Leaves the library files out of [`LiveProject::answers`], as every
+    /// answers after the first do: for a caller that asks only about the
+    /// project's files, which saves indexing the whole library.
+    pub fn skip_library_answers(&mut self) {
+        self.library_answered = true;
+    }
+
+    /// The scope set ([`LiveProject::set_scope`]).
+    pub fn scope(&self) -> Option<&Scope> {
+        self.scope.as_ref()
     }
 
     /// The text of the file at `path` is now `text`; `None` removes it.
@@ -1273,7 +1330,23 @@ impl LiveProject {
             // Rewinding puts back the project's tables, so read it again.
             self.rewind_to(0);
         };
-        let all: BTreeSet<String> = self.namespace_files.keys().cloned().collect();
+        let mut all: BTreeSet<String> = self.namespace_files.keys().cloned().collect();
+        if let Some(scope) = &self.scope {
+            let roots = (scope.namespaces.iter())
+                .filter(|n| all.contains(*n))
+                .chain(
+                    scope
+                        .files
+                        .iter()
+                        .filter_map(|f| analysis.file_namespaces.get(f)),
+                );
+            let users: Vec<String> = roots.flat_map(|r| dependents(&analysis, r)).collect();
+            let mut wanted: BTreeSet<String> = closure(&analysis, &users).into_iter().collect();
+            // Kept steps use only steps before them, so this stays closed
+            // under what each namespace uses.
+            wanted.extend(self.steps.iter().map(|s| s.name.clone()));
+            all = wanted;
+        }
         let Ok(canonical) = canonical_order(&analysis, &all) else {
             return self.fail();
         };
