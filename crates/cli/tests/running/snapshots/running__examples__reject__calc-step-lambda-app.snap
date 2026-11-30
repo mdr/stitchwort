@@ -1,0 +1,22 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CALC-STEP] Error: this step has no proof, and `byComputing` doesn't prove it
+    ╭─[ reject/calc-step-lambda-app.sw:11:3 ]
+    │
+ 11 │   _ = False
+    │   ────┬────  
+    │       ╰────── `xs.all (r => r.corner.y <= y) = False` doesn't hold by computation
+    │ 
+    │ Note 1: this statement is false; a counterexample:
+    │           xs = []
+    │           y = 0
+    │         `xs.all (r => r.corner.y <= y) = False` is false:
+    │           left:  True
+    │           right: False
+    │ 
+    │ Note 2: the line says `xs.all (r => r.corner.y <= y) = False`, which computes to `xs.all (r => r.corner.y <= y) = False`
+    │ 
+    │ Note 3: a step without `:=` must hold by computation alone
+────╯

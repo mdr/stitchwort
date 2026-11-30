@@ -2,7 +2,7 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-CALC-GOAL] Error: the chain proves `[(x, y), ..rest].count (pair => (x1 x2 => x1 != x2) pair.fst pair.snd) = 1 + m`, but `rest.foldLeft 1 (n x => n.succIf (x.fst.equal x.snd).not) = Succ m` is expected
+[E-CALC-GOAL] Error: the chain proves `[(x, y), ..rest].count (pair => pair.fst != pair.snd) = 1 + m`, but `rest.foldLeft 1 (n x => n.succIf (x.fst.equal x.snd).not) = Succ m` is expected
     ╭─[ reject/calc-goal-after-match.sw:12:12 ]
     │
   9 │   match h: x == y with
@@ -11,7 +11,7 @@ expression: output
     │ 
  12 │       calc [(x, y), ..rest].count (pair => pair.fst != pair.snd)
     │            ──────────────────────────┬─────────────────────────  
-    │                                      ╰─────────────────────────── the first line, `[(x, y), ..rest].count (pair => (x1 x2 => x1 != x2) pair.fst pair.snd)`, differs from the goal's left side `rest.foldLeft 1 (n x => n.succIf (x.fst.equal x.snd).not)`
+    │                                      ╰─────────────────────────── the first line, `[(x, y), ..rest].count (pair => pair.fst != pair.snd)`, differs from the goal's left side `rest.foldLeft 1 (n x => n.succIf (x.fst.equal x.snd).not)`
     │ 
     │ Note: what's expected was refined by the `match`: it has `False` where this has the scrutinee. The goal, the hypotheses and the `let`-bound lemmas from before the `match` are refined; the `match`'s own equation and terms written in the branch aren't
 ────╯
