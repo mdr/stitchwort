@@ -31839,7 +31839,7 @@
     {
       "id": 5289,
       "title": "rename, second stage to sub-second: the rename session's library cache entries match neither check's nor the installed bundle's, so a new build's first rename checks all 116 library files (~25 s); one cache entry per namespace means a dry run's trial overwrites the original's, so renaming a widely used name re-checks every user (Aoc.Common.adjacent 34 s); planning parses every project file (0.2 s; reuse check's per-file summaries); library files replayed twice across the trial's rewind",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5289",
       "labels": [
@@ -31847,7 +31847,7 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "From SW-5276 (Opus, 30 Nov 2026), docs/performance/log.md entry. Matt's bar: sub-second, ideally a few hundred ms. After SW-5276: one day warm 1.1 s, first run after a rebuild 5.4-5.9 s, worst case 34 s. Also: session start ~0.35 s for every command; six namespaces never replay from cache (Aoc.Year2021.Day12.Proofs 0.5 s each time, Aoc.Year2024.Day17.Tests); the installed bundle's std.cache seemed unused in the lane's setup (verify). Profile first.\n\nAlso (orchestrator, verifying SW-5276): a rename whose target doesn't exist (Aoc.Year2018.Day04.napsOf after it was renamed) took 67 s warm, because the not-found fallback checks the whole project with the rename session's own cache keys; a not-found name should be refused fast.\n",
+      "body": "From SW-5276 (Opus, 30 Nov 2026), docs/performance/log.md entry. Matt's bar: sub-second, ideally a few hundred ms. After SW-5276: one day warm 1.1 s, first run after a rebuild 5.4-5.9 s, worst case 34 s. Also: session start ~0.35 s for every command; six namespaces never replay from cache (Aoc.Year2021.Day12.Proofs 0.5 s each time, Aoc.Year2024.Day17.Tests); the installed bundle's std.cache seemed unused in the lane's setup (verify). Profile first.\n\nAlso (orchestrator, verifying SW-5276): a rename whose target doesn't exist (Aoc.Year2018.Day04.napsOf after it was renamed) took 67 s warm, because the not-found fallback checks the whole project with the rename session's own cache keys; a not-found name should be refused fast.\n\nLane (Opus, 30 Nov 2026, 16:00-16:45): three commits. (1) A name not found where it could be declared is refused at once (62 s -> 0.4 s), as the library's when the library index has it. (2) rename and the trial-based commands record navigation for the project only (Elaborator::navigate_project_only), so library files load from check's entries (after a rebuild 4.9 s -> 0.9 s), and read the name index and core from the cache (session 343 ms -> 20 ms). (3) LiveProject::use_scan reads files outside the scope from check's scan, unparsed (170 ms). Day 4 warm: 10.0G -> 4.8G instructions, 1.06 s -> about 0.6 s. Not done: adjacent's 26 s trial (needs a weaker guarantee or a new key: question for Matt); keeping two cache entries per unit so a dry run doesn't evict (reopens D283: question for Matt); the double library replay (~0.1 s). Perf log entry added.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
