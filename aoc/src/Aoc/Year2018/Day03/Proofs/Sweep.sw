@@ -401,7 +401,7 @@ theorem part1SweepCorrect ∀ (claims: List Claim):
     List.memLeSumBy .rect.right claims claim member
   let tall: ∀ (claim: Claim) => claim ∈ claims → claim.rect.bottom ≤ height := claim member =>
     List.memLeSumBy .rect.bottom claims claim member
-  let twice: Point → Bool := point => coveredBy claims point ≥ 2
+  let twice := (point: Point) => coveredBy claims point ≥ 2
   let column: Nat → List Point := x => (0 ..< height).map (y => ({ x, y }: Point))
   let inches := (grid width height).filter twice
   let distinctGrid: List.Distinct (grid width height) :=

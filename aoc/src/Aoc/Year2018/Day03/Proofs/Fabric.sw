@@ -248,8 +248,8 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
   let height := fabricHeight claims
   let cells := width * height
   let counts := (Fabric.of claims).counts
-  let twice: Point → Bool := point => coveredBy claims point > 1
-  let big: Nat → Bool := covering => covering > 1
+  let twice := (point: Point) => coveredBy claims point > 1
+  let big := (covering: Nat) => covering > 1
   let inches := ((0 ..< cells).map (inchAt width)).filter twice
   let size: counts.toList.length = cells := calc counts.toList.length
     _ = (Array.replicate cells 0).size := sizeBumps width (claims.flatMap .rect.points) (Array.replicate cells 0)
