@@ -72,7 +72,11 @@ pub struct Candidate {
     pub level: Level,
     /// The file, as the project names it.
     pub path: String,
-    /// The edits, in the file's text as it is now; they don't overlap.
+    /// Where the lint fired, for a fix with no edits.
+    pub at: crate::nav::Range,
+    /// The edits, in the file's text as it is now; they don't overlap. None
+    /// if the lint has a fix but not for this code (its text is laid out in
+    /// a way the fix doesn't handle): the candidate is reported as skipped.
     pub edits: Vec<fixes::Edit>,
 }
 
@@ -170,15 +174,14 @@ pub fn lint_candidates(live: &LiveProject, files: &dyn Fn(&str) -> bool) -> Vec<
         )
         .into_iter()
         .find(|f| f.kind == FixKind::Lint);
-        if let Some(fix) = fix {
-            out.push(Candidate {
-                lint: finding.lint.name,
-                class: finding.lint.class,
-                level: finding.level,
-                path: finding.path,
-                edits: fix.edits,
-            });
-        }
+        out.push(Candidate {
+            lint: finding.lint.name,
+            class: finding.lint.class,
+            level: finding.level,
+            path: finding.path,
+            at: finding.range,
+            edits: fix.map(|f| f.edits).unwrap_or_default(),
+        });
     }
     out
 }
@@ -282,16 +285,19 @@ fn units(text: &str) -> Option<Vec<Unit>> {
 }
 
 fn locate(units: Option<&[Unit]>, text: &str, c: &Candidate) -> Located {
-    let start = c
-        .edits
+    let ranges: Vec<crate::nav::Range> = if c.edits.is_empty() {
+        vec![c.at]
+    } else {
+        c.edits.iter().map(|e| e.range).collect()
+    };
+    let start = ranges
         .iter()
-        .map(|e| offset_at(text, e.range[0], e.range[1]))
+        .map(|r| offset_at(text, r[0], r[1]))
         .min()
         .unwrap_or(0);
-    let end = c
-        .edits
+    let end = ranges
         .iter()
-        .map(|e| offset_at(text, e.range[2], e.range[3]))
+        .map(|r| offset_at(text, r[2], r[3]))
         .max()
         .unwrap_or(start);
     let found = units.and_then(|units| units.iter().enumerate().rfind(|(_, u)| u.span.0 <= start));
@@ -353,7 +359,24 @@ fn fix_class(
             let layout = layouts.entry(c.path.clone()).or_insert_with(|| units(text));
             let at = locate(layout.as_deref(), text, &c);
             let key = (c.path.clone(), c.lint, at.declaration.clone());
+            if c.edits.is_empty() {
+                if skipped.insert((c.path.clone(), at.line, c.lint)) {
+                    report.skipped.push(fixed(
+                        &c,
+                        &at,
+                        "the lint has no fix for the code written here: the editor offers none either",
+                    ));
+                }
+                continue;
+            }
             if refused.contains(&key) {
+                if skipped.insert((c.path.clone(), at.line, c.lint)) {
+                    report.refused.push(fixed(
+                        &c,
+                        &at,
+                        "refused with the other fixes of its lint in this declaration",
+                    ));
+                }
                 continue;
             }
             // A same-term fix only respells the statement: the trial refuses
@@ -451,6 +474,7 @@ fn fix_class(
         }
         for (index, reason) in blamed {
             let (c, at) = &tried[index];
+            skipped.insert((c.path.clone(), at.line, c.lint));
             if refused.insert((c.path.clone(), c.lint, at.declaration.clone())) {
                 report.refused.push(fixed(c, at, &reason));
             }

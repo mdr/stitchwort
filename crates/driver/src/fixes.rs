@@ -718,15 +718,13 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
 /// way at `from..to` (`List.Mem x xs`, `c.contains x`, `c.contains x =
 /// True`, each possibly under `!`). Operands that bind more loosely than the
 /// operator, and the whole where an operator next to it binds tighter, get
-/// brackets. `None` if the text there isn't one (it has changed since), or
-/// runs over several lines.
+/// brackets. An operand keeps the layout it is written in, over several
+/// lines too: the formatter lays out the declaration after. `None` if the
+/// text there isn't one (it has changed since).
 fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     use stitchwort_syntax::ast::Expr;
     let (from, to) = bracket_range(text, from, to)?;
     let written = text.get(from..to)?;
-    if written.contains('\n') {
-        return None;
-    }
     let mut sources = SourceMap::new();
     let file = sources.add("fix", written.to_string());
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;

@@ -74,6 +74,7 @@ fn rewrite(
                     class,
                     level: Level::Warning,
                     path: path.to_string(),
+                    at: [line, column, line, column + from.len() as u32],
                     edits: vec![fixes::Edit {
                         range: [line, column, line, column + from.len() as u32],
                         new_text: to.to_string(),
@@ -716,5 +717,51 @@ fn same_term_fixes_in_a_theorem_statement_are_applied() {
         let text = &report.after["src/statements.sw"];
         assert!(text.contains("m = m -> ∀ (n: Nat) => n + 0 = n"), "{text}");
         assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+    })
+}
+
+const MEMBERSHIP_CASES: &str = "\
+namespace MembershipCases
+
+import Std (Nat, Set, List, Eq, Bool)
+
+theorem nothingSeen ∀ (z: Nat): z = z :=
+  let none: ∀ (y: Nat) => Set.contains Set.empty y = True → y ∈ [] := y contained => cases
+  byComputing
+
+theorem spread ∀ (xs: List Nat) (y: Nat)
+    (held: List.Mem y (xs
+      |> .map (n => n + 1)
+      |> .map (n => n))): y = y := byComputing
+
+theorem inProof ∀ (xs: List Nat) (y: Nat) (held: y ∈ xs): y ∈ xs :=
+  let again: List.Mem y xs := held
+  again
+";
+
+/// Every membership hint the fix is asked for ends as applied, skipped or
+/// refused, and none is rewritten to a text that doesn't check.
+#[test]
+fn every_membership_hint_is_accounted_for() {
+    run(|| {
+        let mut live = project(&[("src/cases.sw", MEMBERSHIP_CASES)], CONFIG);
+        let hints = live
+            .lint_findings()
+            .iter()
+            .filter(|f| f.lint.name == "membership")
+            .count();
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("membership"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        let text = report
+            .after
+            .get("src/cases.sw")
+            .map_or(MEMBERSHIP_CASES, |t| t.as_str());
+        assert!(text.contains("y ∈ Set.empty"), "{report:?}");
+        assert!(!text.contains("Set.contains Set.empty"), "{text}");
+        assert!(text.contains("again: y ∈ xs"), "{text}");
+        let accounted = report.applied.len() + report.skipped.len() + report.refused.len();
+        assert_eq!(accounted, hints, "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
     })
 }
