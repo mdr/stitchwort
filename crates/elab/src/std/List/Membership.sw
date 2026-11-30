@@ -260,14 +260,6 @@ theorem List.distinctAppendApart: ∀ (xs ys: List a) => List.Distinct (List.app
   | [x, ..rest], ys, Both out d, z, Inl e, inYs => out (List.memAppendRight x rest ys (rewrite e then inYs))
   | [x, ..rest], ys, Both out d, z, Inr inRest, inYs => List.distinctAppendApart rest ys d z inRest inYs
 
---| Two lists with the same head are equal only if their tails are.
-theorem List.consInjective ∀ (x: a) (ys zs: List a) (p: [x, ..ys] = [x, ..zs]): ys = zs := Eq.cong (.drop 1) p
-
---| Two equal non-empty lists have the same head: the complement of
---| [`List.consInjective`], which gives the tails when the heads are the same.
-theorem List.consInjectiveHead ∀ [x y: a] [xs ys: List a] (p: [x, ..xs] = [y, ..ys]): x = y :=
-  Eq.cong (list => (list.get 0).getOrElse x) p
-
 --| Two non-empty lists are `==` when their heads are and their tails are.
 theorem List.beqCons ∀ [auto eq: DecEq a] (x: a) (xs: List a) (y: a) (ys: List a):
     ([x, ..xs] == [y, ..ys]) = (x == y ∧ xs == ys) :=

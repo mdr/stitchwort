@@ -46,6 +46,41 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 30 Nov 2026
 
+### SW-5255: Float and `Nat.digitCount` stop loading List's proof files; Int 22.5M -> 9.6M, Float 24.8M -> 11.8M steps
+
+- **Problem.** Loading the Int and Float import-cost programs elaborated
+  `List/SortLemmas`, `Zip`, `Filter` and `Membership` (about 1.4 s of 5.5 s
+  elaboration, `STITCHWORT_TIMINGS=decls`), against nothing for Nat.
+- **Profile (no change made; edges from `ns_graph --std`, shortest path).**
+  Int itself was not the cause: `Int.neg`, `Int.abs`, `Nat.toInt` load only
+  `Int/Basics.sw` (about 0.8 ms). The Int program's `Nat.digitCount` is in
+  `Nat/Digits.sw`, which used `NonEmptyList` (`Nat.digits`) and so loaded
+  `NonEmptyList/NonEmptyList.sw`, whose `sort` and `join` need
+  `List/SortLemmas` and `Text/Text.sw`. Float's path was `Float.pointed` using
+  `Text.contains`, defined in `Text/Text.sw` beside 700 lines of Text lemmas,
+  which load `SortLemmas`, `Membership`, `Result`, `Zip`.
+- **Change (statements and names unchanged).** `NonEmptyList/Basics.sw` (new)
+  holds the type, `singleton`, `cons`, `toList`, `toNonEmpty`, `nonEmpty`,
+  `orEmpty`, `List.toNonEmptyToList` (from `Lemmas.sw`) and the Show, DecEq and
+  Ord instances (orphan rule: they must sit with the type). `Text/Basics.sw`
+  gets `sameChar`, `startsWithChars`, `containsChars` and `contains`.
+  `List.consInjective`/`consInjectiveHead` move from `Membership.sw` to
+  `Toolkit.sw`. `Nat/Digits.sw` writes `List.length acc` for `acc.length`:
+  the loader links a dot call to every file defining a function of that
+  name, whether or not the receiver's type is known, so `acc.length` linked
+  `NonEmptyList.length`.
+- **Result (measured, `IMPORT_COST_PRINT=1`, release).** Steps before ->
+  after: Nat 9,416,939 -> 9,422,364 (std growth only), Text 7,778,858 ->
+  7,784,283, Int 22,520,801 -> 9,577,824 (-57%), Float 24,845,344 ->
+  11,784,036 (-53%); List and Map unchanged within 0.5%. Elaboration (`STITCHWORT_TIMINGS=decls`, `--no-cache`): the Int
+  program 5,516 ms before (one run, while another job ran), its
+  `Nat.digitCount` core 656 ms after; the Float program 772 ms after.
+  `SortLemmas`, `Membership`, `Zip`, `Filter` and `Text` are gone from both unit lists. BOUNDS re-recorded for Int and Float only. What is left in
+  both is `Omega/Omega.sw` and `Ring/Ring.sw` (about 0.2 s and 0.06 s), loaded
+  by the Int lemmas' tactics.
+
+---
+
 ### SW-5252: import-cost bounds re-recorded; the drift is std's, not the elaborator's
 
 - **Problem.** `import_cost::importing_std_namespaces_stays_within_recorded_step_counts`

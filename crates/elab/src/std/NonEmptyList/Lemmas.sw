@@ -19,10 +19,6 @@ theorem NonEmptyList.consToList ∀ (x: a) (rest: List a): (NonEmptyList.cons x 
 
 --| The bridges from `List`.
 
-theorem List.toNonEmptyToList ∀ (xs: List a) [auto nonEmpty: xs ≠ []]: (List.toNonEmpty xs).toList = xs := match xs with
-  | [] => (nonEmpty byComputing).impossible
-  | [x, ..rest] => byComputing
-
 theorem NonEmptyList.toListToNonEmpty ∀ (xs: NonEmptyList a):
     List.toNonEmpty xs.toList [nonEmpty := NonEmptyList.toListNotNil xs] = xs :=
   match xs with | { head = x, tail = rest } => byComputing

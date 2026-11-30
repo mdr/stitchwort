@@ -847,7 +847,7 @@ fn no_library_file_declares_a_decision_procedure() {
         // helper `List.decLeHead` (SW-1273), which decide `List.Sorted` and
         // `List.LeHead`, declared beside them in std/List/Sort.sw. And
         // `NonEmptyList.decEq`, which decides equality of `NonEmptyList`s: an
-        // equation between them needs std/NonEmptyList/NonEmptyList.sw loaded.
+        // equation between them needs std/NonEmptyList/Basics.sw loaded.
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
         let procedures: Vec<String> = session
