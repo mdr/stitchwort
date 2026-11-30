@@ -23,7 +23,7 @@ use stitchwort_core::erase::proof_positions;
 use stitchwort_core::pretty;
 use stitchwort_core::term::{Branch, Icit, Name, NumArm, QuotForm, Term};
 use stitchwort_core::value::{proof_field, proof_param};
-use stitchwort_core::{DataId, DefId, Ev};
+use stitchwort_core::{DataId, DefId, Ev, Limits};
 use stitchwort_elab::shown::cut_to;
 
 /// The longest each side of a difference is shown.
@@ -196,6 +196,7 @@ pub(crate) fn convertible(
     new_body: Option<&Term>,
     new_proof_result: bool,
     ids: &NewIds,
+    limits: Limits,
 ) -> bool {
     let Ok(old_ty) = translate(g, &old.ty, &old.names, ids, &mut Vec::new()) else {
         return false;
@@ -212,6 +213,13 @@ pub(crate) fn convertible(
             let Ok(old_body) = translate(g, old_body, &old.names, ids, &mut Vec::new()) else {
                 return false;
             };
+            // The same term outside proofs is convertible (rule I), and is
+            // what a declaration that only uses an edited one has: its hash
+            // moved with the edited one's. Evaluating such a body could run
+            // a whole computation (`answer := solve input`, SW-5203).
+            if compare(g, &old_body, new_body).is_none() {
+                return true;
+            }
             // A body's case tree runs only inside its own definition: on
             // a variable it gets stuck, which the machine treats as a bug.
             // The old body isn't a definition any more, so what has a case
@@ -219,11 +227,19 @@ pub(crate) fn convertible(
             if has_case(&old_body) || has_case(new_body) {
                 return false;
             }
+            // Glued, as the kernel checks a body, so a call is compared by
+            // its arguments before its unfolding is computed; and within
+            // the check's limits, so a comparison that would run a long
+            // computation runs out instead (SW-5203).
+            let _op = g.machine.budget.operation(limits);
+            let was = g.machine.glue.replace(true);
             let values = stitchwort_core::value::eval(g, &[], &old_body)
                 .and_then(|a| stitchwort_core::value::eval(g, &[], new_body).map(|b| (a, b)));
-            values
+            let same = values
                 .and_then(|(a, b)| stitchwort_core::value::conv(g, 0, &a, &b))
-                .unwrap_or(false)
+                .unwrap_or(false);
+            g.machine.glue.set(was);
+            same
         }
         _ => false,
     }

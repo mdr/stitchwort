@@ -26,7 +26,7 @@ use stitchwort_core::erase::proof_positions;
 use stitchwort_core::hash::{
     ContentHash, data_hash, def_hash, proofless_data_hash, proofless_hash, type_hash,
 };
-use stitchwort_core::{DataId, DefId, Ev};
+use stitchwort_core::{DataId, DefId, Ev, Limits};
 use stitchwort_elab::search::{constants, data_types};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
@@ -843,6 +843,7 @@ impl LiveProject {
         // The re-checked ids, by name: an edit that adds or removes a
         // declaration shifts the ids after it.
         let new_ids = term_diff::NewIds::of(g);
+        let limits = self.session.elab.options.limits;
         // (namespace, full name, the declaration now, if there is one, and
         // where its terms first differ outside proofs).
         let mut changed: Vec<(String, String, Option<Id>, Option<Difference>)> = Vec::new();
@@ -860,7 +861,7 @@ impl LiveProject {
                 || (matches!(promise, Promise::Convertible { .. })
                     && !was.ran_out
                     && !now.ran_out
-                    && convertible_definition(g, &new_ids, was, id))
+                    && convertible_definition(g, &new_ids, was, id, limits))
         };
         for step in &self.steps {
             let (Some(was), Some(is)) = (before.get(&step.name), now.get(&step.name)) else {
@@ -1122,7 +1123,13 @@ fn definition_difference(
 
 /// Under [`Promise::Convertible`]: whether definition `id` is the one
 /// `was` was, up to conversion. A data type never is.
-fn convertible_definition(g: &Ev, ids: &term_diff::NewIds, was: &Decl, id: Id) -> bool {
+fn convertible_definition(
+    g: &Ev,
+    ids: &term_diff::NewIds,
+    was: &Decl,
+    id: Id,
+    limits: Limits,
+) -> bool {
     let (Id::Def(i), Some(old)) = (id, was.terms.as_ref()) else {
         return false;
     };
@@ -1135,6 +1142,7 @@ fn convertible_definition(g: &Ev, ids: &term_diff::NewIds, was: &Decl, id: Id) -
         def.body().map(|body| body.as_ref()),
         proof_result,
         ids,
+        limits,
     )
 }
 
