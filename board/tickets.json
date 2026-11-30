@@ -1,5 +1,5 @@
 {
-  "next": 5218,
+  "next": 5223,
   "tickets": [
     {
       "id": 47,
@@ -3365,9 +3365,9 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Small message additions (And fields, Succ n for n + 1). Size S. Evidence: no commit; not re-run",
+      "body": "Filed overnight 6 Nov 2026 from SW-1580 (2020 day 20).\n\nAudit note (22 Nov): Audit 22 Nov: no commit touches it; not re-run.\n\nTriage (D3799, 2026-11-29): Small message additions (And fields, Succ n for n + 1). Size S. Evidence: no commit; not re-run\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: a proof of a ∧ b used as h.fst gave 'And has no field fst', and the session took every conjunction apart with a pattern let instead of h.left/h.right. The message should name left and right (and suggest them for fst/snd, as tuples use).\n",
       "created": "2026-11-06",
-      "updated": "2026-11-29",
+      "updated": "2026-11-30",
       "commits": []
     },
     {
@@ -29315,9 +29315,9 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 3. Syntax change: Matt decides; tools/fmt must refuse or match (formatters in sync).",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 3. Syntax change: Matt decides; tools/fmt must refuse or match (formatters in sync).\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: | True, True | True, False => … read as one arm with four patterns.\n",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-11-30",
       "commits": []
     },
     {
@@ -30527,6 +30527,87 @@
       ],
       "epic": "syntax-language",
       "body": "Found by DeepSeek on SW-5187, 30 Nov 2026, in aoc/ with --fix=range. Reproduce on main before the SW-5187 fix lands, or with any fixable hint.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5218,
+      "title": "lint --fix's convertible trial never accepts a data type whose hash moved with an edited instance (2020 Day 17: Pocket = { active: Set Cube } over Cube.instOrd), so any convertible fix to an Ord/Eq instance a data type's fields mention is refused; accept a data type whose terms are unchanged outside proofs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Found by SW-5203 (Opus), 30 Nov 2026. After its fix, Day 17's method-section fix runs in 5 s but is refused: 'would change what Pocket means'. Keep the data type's terms in the trial and accept it when they're unchanged outside proofs (as definitions now are), relying on the edited instance's own comparison. Makes the fixer accept more, not less. Blocks method-section and to-set fixes on instances across AoC.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5219,
+      "title": "lint --fix: when the convertible trial's comparison runs out of steps, the refusal says 'its new term isn't convertible with the old'; say it ran out of steps instead",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by SW-5203 (Opus), 30 Nov 2026: crates/driver/src/live/term_diff.rs convertible now runs within the check's limits and treats running out as not convertible.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5220,
+      "title": "A match inside a lambda argument (List.countCongMem … (claim _ => match …)), on values that appear in the goal only after computing, picks the wrong motive silently: the error is 'this step doesn't prove what its line says' with _p2 inferred as _p1; moving the match into its own lemma works. Want the right motive or an error naming the match",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "bug",
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). The workaround lemma is containsSplit. Reproduce on a small file first (copy the shape from Sweep.sw).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5221,
+      "title": "Std List counting and sums from 2018 Day 3's sweep: countAll (xs.count (_ => True) = xs.length), sumByConstant (xs.sumBy (_ => c) = xs.length * c), countFilterAnd ((xs.filter q).count p = xs.count (x => q x && p x)), countPast/sumPast/sumBefore (cut a count or sum over a range where terms are zero past or before a point), sumAdjacent (telescoping a sum over a sorted list's neighbouring pairs of sums over [l, r) to the sum over [first, last))",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Check std for equivalents first; adapt names and statements to std's conventions; full API docs.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5222,
+      "title": "Std sorted lists and pair ordering from 2018 Day 3's sweep: firstLe/leLast with lastOf (a sorted list's first and last elements bound all its elements); Pair Ord facts: isLessEq (compare (p, t) (q, u)) gives p ≤ q, and (p, t) ≤ (q, 0) with t ≠ 0 gives p < q (eventLePlace, endBeforeStart)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Pair's order theorems now live in Ord/Pair.sw (SW-5196). Check std for equivalents first; full API docs.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
