@@ -1,5 +1,5 @@
 {
-  "next": 5290,
+  "next": 5291,
   "tickets": [
     {
       "id": 47,
@@ -31848,6 +31848,22 @@
       ],
       "epic": "performance",
       "body": "From SW-5276 (Opus, 30 Nov 2026), docs/performance/log.md entry. Matt's bar: sub-second, ideally a few hundred ms. After SW-5276: one day warm 1.1 s, first run after a rebuild 5.4-5.9 s, worst case 34 s. Also: session start ~0.35 s for every command; six namespaces never replay from cache (Aoc.Year2021.Day12.Proofs 0.5 s each time, Aoc.Year2024.Day17.Tests); the installed bundle's std.cache seemed unused in the lane's setup (verify). Profile first.\n\nAlso (orchestrator, verifying SW-5276): a rename whose target doesn't exist (Aoc.Year2018.Day04.napsOf after it was renamed) took 67 s warm, because the not-found fallback checks the whole project with the rename session's own cache keys; a not-found name should be refused fast.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5290,
+      "title": "List.maxAllBy/minAllBy and Map.maxKeysBy/minKeysBy: every tied winner, in list or key order (empty for empty input); lemmas x ∈ xs.maxAllBy f ↔ x ∈ xs ∧ ∀ y ∈ xs, f y ≤ f x, maxBy is maxAllBy's head, and List.maxBy's result has a key no smaller than any element's (and min versions)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'it forces you to be more honest'; maxBy picks the first on a tie silently. Map versions take key and value as SW-5282. Std only: the AoC 2018 session adopts it in day 4 (make it fail on a tie).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
