@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TUPLE-PARTS] Error: this gives 3 parts, but the goal takes 2
+   ╭─[ reject/proof-tuple-build-test-fact-parts.sw:4:76 ]
+   │
+ 4 │ theorem t ∀ (x y: Nat) (hx: x < 5) (hy: y < 5): (x < 5 && y < 5) = True := (hx, hy, hy)
+   │                                                                            ──────┬─────  
+   │                                                                                  ╰─────── this proves `x ≤ 4 ∧ y ≤ 4`
+   │ 
+   │ Note: a tuple proves a chain of `∃` and `∧` one part at a time, from the outside in:
+   │         1. a proof of `x ≤ 4`
+   │         2. a proof of `y ≤ 4`
+───╯

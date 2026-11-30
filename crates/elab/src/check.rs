@@ -7157,6 +7157,14 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
         {
             pair_literal(cx, a, b, params)
         }
+        // A tuple where a test fact is expected builds what the test reads
+        // as, as `Both` does: `(pa, pb, pc)` for `(a && b && c) = True`.
+        (Expr::Tuple(..), Value::Eq(..))
+            if let Some(found) = crate::reading::for_tuple(cx, &expected, expr.span())? =>
+        {
+            let term = check_inner(cx, expr, &found.prop)?;
+            found.backward(cx, term)
+        }
         // `(p, q)` where a proof of `p ∧ q` or `∃ (x: T) => p x` is wanted
         // is `Both p q` or `Witness p q` (docs/proposals/proof-tuples.md).
         (Expr::Tuple(..), Value::Data(d, _)) if proof_chain(cx, *d).is_some() => {
@@ -7430,6 +7438,9 @@ fn proof_tuple(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
     if let Expr::Tuple(..) = unbracket(rest)
         && !matches!(forced, Value::Neutral(Head::Meta(_), _))
         && !matches!(&forced, Value::Pi(_, icit, _, _, _) if icit.is_implicit())
+        // A test fact that reads as a chain takes the rest as a tuple too.
+        && !matches!(&forced, Value::Eq(..)
+            if matches!(crate::reading::for_tuple(cx, &forced, expr.span()), Ok(Some(_))))
     {
         let takes = links.len() + 1;
         let error = cx.error(
