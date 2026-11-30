@@ -30918,7 +30918,7 @@
     {
       "id": 5238,
       "title": "A decision made on a let body that still has something waiting (an untyped lambda parameter) gives a different term from the annotated one, which proofs can't match (expected e => 1 < e.snd, found e => 2 <= e.snd)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5238",
       "labels": [
@@ -30926,15 +30926,22 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis (docs/reviews/SW-5215-comparison-let.md) finding 1; probes d.sw, e.sw copied from /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/d3816/probe. Reproduce first.",
+      "body": "D3816 Fable analysis (docs/reviews/SW-5215-comparison-let.md) finding 1; probes d.sw, e.sw copied from /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/d3816/probe. Reproduce first.\n\nMerged with review fixes F1-F3, F5-F7 (Opus). SW-5239's rewrite retry is an interim exception to invariant 3 (D3819: to be replaced by SW-5259). Verified: hashes/pins/import_cost 22/22, soundness, elab queue/decide/rewrite 56, examples 7, uncached aoc 303 and rogue.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "3cb120e3f",
+        "6e5c546b8",
+        "298542124",
+        "f2b16bec4",
+        "ee90ef48c",
+        "ffb57c4b4"
+      ]
     },
     {
       "id": 5239,
       "title": "A rewrite rule mentioning a let whose lambda had a waiting part never sees it settled: 'found no (entries.filter (e => _)).length'",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5238",
       "labels": [
@@ -30942,10 +30949,17 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis finding 2; probe f.sw. Reproduce first.",
+      "body": "D3816 Fable analysis finding 2; probe f.sw. Reproduce first.\n\nMerged with review fixes F1-F3, F5-F7 (Opus). SW-5239's rewrite retry is an interim exception to invariant 3 (D3819: to be replaced by SW-5259). Verified: hashes/pins/import_cost 22/22, soundness, elab queue/decide/rewrite 56, examples 7, uncached aoc 303 and rogue.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "3cb120e3f",
+        "6e5c546b8",
+        "298542124",
+        "f2b16bec4",
+        "ee90ef48c",
+        "ffb57c4b4"
+      ]
     },
     {
       "id": 5240,
