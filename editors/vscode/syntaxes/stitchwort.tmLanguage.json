@@ -21,10 +21,12 @@
       "match": "--.*$"
     },
     "definition": {
-      "match": "\\b(def|theorem)\\b\\s+([A-Za-z][A-Za-z0-9_']*)",
+      "comment": "`def Nap.minutes`: the namespace part is a type's name, the last segment is the function",
+      "match": "\\b(def|theorem)\\b\\s+((?:[A-Za-z][A-Za-z0-9_']*\\.)*)([A-Za-z][A-Za-z0-9_']*)",
       "captures": {
         "1": { "name": "keyword.other.stitchwort" },
-        "2": { "name": "entity.name.function.stitchwort" }
+        "2": { "name": "entity.name.type.stitchwort" },
+        "3": { "name": "entity.name.function.stitchwort" }
       }
     },
     "auto": {

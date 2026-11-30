@@ -104,3 +104,28 @@ test('a comprehension\'s for, in and if are keywords; some is left to the server
   assert.deepStrictEqual(trimmed('[for some x in xs => x]'), ['for', 'in']);
   assert.deepStrictEqual(trimmed('f(a, some b)'), []);
 });
+
+// SW-5297: in `def Nap.minutes` the function is `minutes`; `Nap` names a type.
+test('a dotted definition name colours its last segment as the function', () => {
+  const rule = grammar.repository.definition;
+  const re = new RegExp(rule.match);
+  const scopes = (text) => {
+    const m = re.exec(text);
+    return Object.entries(rule.captures).map(([i, c]) => [m[i], c.name]);
+  };
+  assert.deepStrictEqual(scopes('def Nap.minutes (n: Nap)'), [
+    ['def', 'keyword.other.stitchwort'],
+    ['Nap.', 'entity.name.type.stitchwort'],
+    ['minutes', 'entity.name.function.stitchwort'],
+  ]);
+  assert.deepStrictEqual(scopes('theorem Std.List.length_nil: x'), [
+    ['theorem', 'keyword.other.stitchwort'],
+    ['Std.List.', 'entity.name.type.stitchwort'],
+    ['length_nil', 'entity.name.function.stitchwort'],
+  ]);
+  assert.deepStrictEqual(scopes('def pick (c: Color)'), [
+    ['def', 'keyword.other.stitchwort'],
+    ['', 'entity.name.type.stitchwort'],
+    ['pick', 'entity.name.function.stitchwort'],
+  ]);
+});
