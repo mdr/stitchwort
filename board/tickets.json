@@ -1,5 +1,5 @@
 {
-  "next": 5232,
+  "next": 5233,
   "tickets": [
     {
       "id": 47,
@@ -30797,6 +30797,22 @@
       ],
       "epic": "editor-playground",
       "body": "Seen in the SW-5174b membership sweep (Overmind, 30 Nov 2026): Day23/Proofs/Part2.sw:24 (4-line ∧ (∀ … → → →) chain to one 111-char line), Year2025/Day09/Proofs/Compress.sw:127 (5-line implication chain to 109 chars), Year2024/Day06/Proofs/Sightlines.sw:395 and :522 (two hypotheses share a line), Common/Proofs/Life.sw:46 (lhs / = rhs split to one 120-char line). The formatters keep in sync (Matt, 20 Nov); a layout rule change is user-visible style, so it may need a D question.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5232,
+      "title": "Sweep aoc's remaining auto-fixable hints: L-METHOD-SECTION (58), L-OPTION-MAP (29), L-NAMED-ARGUMENTS (12) with --fix per file; account for each one not applied (refused or skipped, with the reason)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Count at b57ad40da (30 Nov 2026, after SW-5230): aoc 215 hints: L-MEMBERSHIP-LIST 64, L-METHOD-SECTION 58, L-SHADOW 39, L-OPTION-MAP 29, L-NAMED-ARGUMENTS 12, L-CONJUNCTION-RECORD 8, L-MEMBERSHIP 3, L-NONEMPTY-BRACKETS 2. DeepSeek when a slot frees; file targets (namespace targets find 0 fixes, SW-5217).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
