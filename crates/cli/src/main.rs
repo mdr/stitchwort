@@ -4265,9 +4265,7 @@ fn run_target(
         Runner::Reference
     } else if let Some(top) = profile {
         Runner::Profile { top }
-    } else if machine {
-        Runner::Machine
-    } else if alloc_trace.is_some() {
+    } else if machine || alloc_trace.is_some() {
         Runner::Machine
     } else {
         Runner::NativeIfPossible {
