@@ -1,5 +1,5 @@
 {
-  "next": 5341,
+  "next": 5342,
   "tickets": [
     {
       "id": 47,
@@ -32757,6 +32757,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt via the AoC 2018 session, 30 Nov 2026: the extension should notice when the server binary is rebuilt (target/release/stitchwort) and restart its language server itself, so no window reload is needed. task vscode:reload drives the window with keystroke automation: it interferes when Matt is typing, has twice closed the aoc window instead of reloading it, and once left the old server running.\n\nShape (orchestrator's call): watch the resolved server binary (whatever path the extension launches; follow a symlink) with fs.watch plus an mtime/size/inode check, debounce until the file stops changing (a build writes it in steps; a few hundred ms of quiet and a successful stat), then do what stitchwort.restartServer does, cancelling pending requests cleanly. Status-bar note 'Stitchwort: server restarted (new build)' for a few seconds. A setting to turn it off (default on). If the binary disappears mid-build, wait rather than restart onto nothing. If the .vsix itself changed (extension version), show a notification offering Reload Window instead of automation. Tests in editors/vscode/test (node --test) for the debounce and decision logic. Then: decide whether task vscode:install still needs RELOAD/vscode:reload; prefer dropping the keystroke automation from vscode:install's default and say so in editors/vscode/README.md.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5341,
+      "title": "Self-hosted formatter (tools/fmt) prints unparseable output for a header comment before := calc (steps not indented past calc)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5334 (30 Nov 2026). tools/fmt prints, for a theorem or def whose header ends in a line comment before := calc:\n\ntheorem bad ∀ (a: Nat): a = a -- note\n  := calc a\n  _ = a\n\nwhich doesn't parse (calc steps must be indented past calc). Target layout (the Rust formatter's after SW-5334, orchestrator's call): ':= calc a' at column 2, steps at column 4. Fix tools/fmt to print that, with its proofs extended (a bug fix, not a scope change: it must not start refusing this input). Opus (proved tool).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
