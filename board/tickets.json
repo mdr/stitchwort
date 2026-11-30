@@ -28794,7 +28794,10 @@
       "body": "Overmind rolling check, 29 Nov 2026, first cycle since f7fa390b4. Bisect with the bench's allocation counter (cheap: one bench case). If the cause is an intended change (e.g. SW-5107's retry bookkeeping, SW-3356's length pass, SW-1635's output buffer), re-record the baseline with the reason; otherwise fix. Perf-log entry either way.\n\n29 Nov 2026, Overmind at 17b3592d2: grown to +15.3% (78,604 -> 90,650). Today's new check-time lints (SW-5134 range, SW-5135 shadow, SW-5141 membership, SW-5131 method section) are likely candidates for the extra 4,000; bisect over today's merges first.\n\nLane note (30 Nov): cause is two merges, 23eb69ca8 (SW-5069 named-arguments, +8,002) and 55d023b25 (SW-5134/5135/5136 shadow walk, +4,025); fixed by early exit and buffer reuse, 90,650 -> 78,649, baseline kept. Perf-log entry added. Commit 642592366.\nModel result: Sonnet, worked, 29 min (est. 40).\n",
       "created": "2026-11-29",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "642592366",
+        "c30e29eda"
+      ]
     },
     {
       "id": 5122,
