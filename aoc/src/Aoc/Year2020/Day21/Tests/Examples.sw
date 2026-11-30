@@ -12,7 +12,7 @@ def example: Text := include "../../../../../examples/2020/day21.txt"
 def names (ingredients: List Ingredient): List Text := ingredients.map .name
 
 test "the example has four foods" :=
-  (parsed example).map (list => list.foods.map (food => (food.ingredients.length, food.allergens.length)))
+  (parsed example).map (.foods.map (food => (food.ingredients.length, food.allergens.length)))
     == Ok [(4, 2), (4, 1), (2, 1), (3, 1)]
 
 test "the example's allergens, alphabetically" :=
