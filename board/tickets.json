@@ -30838,9 +30838,9 @@
     {
       "id": 5233,
       "title": "W-MATCH-NOT-FOUND variant: a match in a lambda argument whose goal held an unknown applied to a variable the scrutinee uses, and an arm then solved that unknown, warns ('this match's goal wasn't known yet; write the predicates out or move it into a lemma') — the case SW-5220's reordering doesn't reach (an argument that isn't a plain variable, e.g. xs.tail)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5233",
       "labels": [
         "kind:improvement",
         "impact:medium"
