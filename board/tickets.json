@@ -1,5 +1,5 @@
 {
-  "next": 5282,
+  "next": 5283,
   "tickets": [
     {
       "id": 47,
@@ -31679,6 +31679,22 @@
       ],
       "epic": "syntax-language",
       "body": "SW-5248 review F5, from SW-5263 (Opus, 30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5282,
+      "title": "Map.maxBy and Map.minBy: m.maxBy (key value => …) returns Option (k, v), first (smallest key) wins a tie as List.maxBy; with a lemma tying each to toList",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5282",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'Matt would like a Map.maxBy in std'. Day 4 part 1 goes through .toList twice (aoc/src/Aoc/Year2018/Day04/Day04.sw solvePart1). Shape as Map.find: f: k → v → b, Option (k, v). minBy added for symmetry (orchestrator's call).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
