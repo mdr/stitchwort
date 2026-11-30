@@ -1,5 +1,5 @@
 {
-  "next": 5342,
+  "next": 5343,
   "tickets": [
     {
       "id": 47,
@@ -32785,6 +32785,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5334 (30 Nov 2026). tools/fmt prints, for a theorem or def whose header ends in a line comment before := calc:\n\ntheorem bad ∀ (a: Nat): a = a -- note\n  := calc a\n  _ = a\n\nwhich doesn't parse (calc steps must be indented past calc). Target layout (the Rust formatter's after SW-5334, orchestrator's call): ':= calc a' at column 2, steps at column 4. Fix tools/fmt to print that, with its proofs extended (a bug fix, not a scope change: it must not start refusing this input). Opus (proved tool).\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5342,
+      "title": "Std lints are invisible: check --std --warnings never reports lint hints (library lints are pinned), so std sweeps (SW-5329 unused-pattern, L-MATCH-SOME's Parse.Tests.wordOf/numberOf) have no counter; give std a lint report (e.g. stitchwort lint --std NAMESPACE) that lists them without changing the pins",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5283 and SW-5336 (30 Nov 2026): both lanes had to copy std files into a probe project to count firings.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
