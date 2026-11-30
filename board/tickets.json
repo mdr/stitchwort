@@ -1,5 +1,5 @@
 {
-  "next": 5192,
+  "next": 5199,
   "tickets": [
     {
       "id": 47,
@@ -29503,7 +29503,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "SW-5153 recommendation, 29 Nov 2026: this snapshot broke twice today as std gained lemmas (SW-5128, SW-5153).",
+      "body": "SW-5153 recommendation, 29 Nov 2026: this snapshot broke twice today as std gained lemmas (SW-5128, SW-5153).\n\nRed again 29 Nov 2026 at 7eb638d6c: search::what_closes_a_goal_in_a_project '51 declarations match' -> 52 after SW-5157 added std lemmas. Re-record now, and do this ticket's masking so std growth stops breaking it.",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": []
@@ -29720,7 +29720,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.\n\nD3810, Matt, 29 Nov 2026: \"happy to go with Fable's recommendation on this one\": design A from docs/proposals/function-induct-scrutinee.md.\n\nLane (29 Nov, Opus, ~30 min, est. 45): design A done in 590500b72. Premise calls get IHs before the right side's, folded; de-dup by same_term on the statement; SW-2877 reason removed. Premise whose calls are under a dependent binder adds no IH (status quo) instead of refusing, so nothing is lost (D3688). Pinned: count/settle/tally/flag/weave in function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses; sizeLength in examples/accept/function-induct-scrutinee-only.sw uses the new ih. readPackets.induct: cases 10-13 gain the Filling IH, 16-19 the Packets count.value IH, as §2.5. Tests: function_induct::/function_equations:: (19), hash_stability function-induct + prelude, examples (function-induct,induct), examples::soundness (all), recursion audit, the_function_in_match_induct, check Day16.Spec/Proofs/Day18: all pass.\n\nMerged 29 Nov 2026. Opus, worked, 23 min (est. 45). Opus review: merge, no blocking findings (docs/reviews/SW-5170-induct-scrutinee-review.md). Lambda case kept (no hypothesis, principle stays) as the orchestrator's call: not a narrowing. Overmind job 4 counts principles before/after. Follow-ups SW-5180, SW-5181; nits on SW-5171.",
+      "body": "SW-2877 option (a), 29 Nov 2026. Patch at the orchestrator scratchpad option-a-2877.patch. Generated for the probe: count.induct gains motive rest (count rest) in each case. Then (b), splitting lifted matches on several expressions, is still needed for transmissionBits and sumMagnitudes (design, >150 lines).\n\nDesign: docs/proposals/function-induct-scrutinee.md (SW-5172). Adds de-duplication to the SW-2877 patch. Waiting on D3810.\n\nD3810, Matt, 29 Nov 2026: \"happy to go with Fable's recommendation on this one\": design A from docs/proposals/function-induct-scrutinee.md.\n\nLane (29 Nov, Opus, ~30 min, est. 45): design A done in 590500b72. Premise calls get IHs before the right side's, folded; de-dup by same_term on the statement; SW-2877 reason removed. Premise whose calls are under a dependent binder adds no IH (status quo) instead of refusing, so nothing is lost (D3688). Pinned: count/settle/tally/flag/weave in function_induct::calls_in_a_scrutinee_or_condition_get_hypotheses; sizeLength in examples/accept/function-induct-scrutinee-only.sw uses the new ih. readPackets.induct: cases 10-13 gain the Filling IH, 16-19 the Packets count.value IH, as §2.5. Tests: function_induct::/function_equations:: (19), hash_stability function-induct + prelude, examples (function-induct,induct), examples::soundness (all), recursion audit, the_function_in_match_induct, check Day16.Spec/Proofs/Day18: all pass.\n\nMerged 29 Nov 2026. Opus, worked, 23 min (est. 45). Opus review: merge, no blocking findings (docs/reviews/SW-5170-induct-scrutinee-review.md). Lambda case kept (no hypothesis, principle stays) as the orchestrator's call: not a narrowing. Overmind job 4 counts principles before/after. Follow-ups SW-5180, SW-5181; nits on SW-5171.\n\nOvermind count (job 4), e7dc252e7 vs a5cb2d2c3: library 309 -> 310 principles, aoc 142 -> 146; none lost, none newly skipped; 5 gained (Map.lookupLast, 2021 Day16.readGroups, Day18.split, Day18.Spec.firstDeep, Day18.Spec.splitLeaves).",
       "created": "2026-11-29",
       "updated": "2026-11-29",
       "commits": [
@@ -30005,9 +30005,9 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Overmind's SW-5173 sweep, 29 Nov 2026: 5 declarations refused, holding the 34 L-RANGE hints left in aoc.",
+      "body": "Overmind's SW-5173 sweep, 29 Nov 2026: 5 declarations refused, holding the 34 L-RANGE hints left in aoc.\n\nPossibly the same bug in --fix=membership: 2024 Day06 Proofs/Part2.sw:245 trapSetsSame refused with E-PARSE 'expected the end of the declaration, but found :=' (Overmind SW-5174, 30 Nov 2026).",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
+      "updated": "2026-11-30",
       "commits": []
     },
     {
@@ -30075,6 +30075,118 @@
       "commits": [
         "f2ac79025f479a1a6e9c21155a90b6819a9f1faf"
       ]
+    },
+    {
+      "id": 5192,
+      "title": "The kernel refuses Aoc.Year2020.Day09.firstInvalidFrom.induct (E-TERMINATION: can't show it terminates), so the ignored test a_projects_inducts fails at e7dc252e7 and after; generating a principle the kernel then refuses should be a skip with a reason, and the termination proof is likely wrong for this shape. Reproduce first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "Overmind's SW-5170 principle count, 29 Nov 2026.",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5193,
+      "title": "SW-5176's is_builder (crates/elab/src/lint.rs) reads another definition's body with bare Def::body(); use computing_body() (rule 6, docs/core.md 'Opaque definitions'), so body_reads_tests::bare_body_reads_are_pinned passes again (red since 4f35808a6, Overmind)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Overmind rolling check at 7eb638d6c, 29 Nov 2026. Fix after the full test pack ends (don't change main under it).",
+      "created": "2026-11-29",
+      "updated": "2026-11-29",
+      "commits": []
+    },
+    {
+      "id": 5194,
+      "title": "lint --fix=membership: (1) refused at 2020 Day01 Proofs.sw:95 findPairSound with E-TYPE-MISMATCH ('in needs a list, a set or a map on its right'); (2) 26 leftover L-MEMBERSHIP hints are in declarations the fix log never mentions (not fixed, skipped or refused), e.g. 2018 Day01 Proofs/Modular.sw:101 (a hypothesis's type) and :186 (a let's annotation in a proof); every offered fix should be accounted for in --json",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Overmind's SW-5174 sweep, 30 Nov 2026. A second E-PARSE refusal (2024 Day06 Part2.sw:245 trapSetsSame) is noted on SW-5187.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5195,
+      "title": "Full pack: five tests' expectations predate today's new hints: lsp::a_newer_edit_cancels_the_check_running (an L-SHADOW now comes back), readings::a_decision_with_another_test_is_warned_about (an L-METHOD-SECTION hint in the list), project::config_errors_say_what_is_wrong (known keys now include lint), stitchwort-web tests::the_playground_examples_check_and_pass_their_tests (ex-division: L-NAMED-ARGUMENTS on average 12 3), stitchwort-web project::tests::an_error_in_a_shared_file_comes_with_its_file_and_line (hints in errors)",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5195",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5196,
+      "title": "Full pack: SW-5157's std lemmas raised two pinned costs: warning_pins (std Map/Map.sw L-REWRITE-THEN-COMPUTING: 2, pinned 0) and import_cost (the List program 1,352,365 steps, over the recorded 1,210,272 by more than 10%); fix the proofs, never raise a pin",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5196",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5197,
+      "title": "Full pack: resources::a_proof_that_recurses_too_deeply_is_rejected_for_that_reason now gets Ok (byComputing on List.length (replicate 100000 1) succeeds with few frames, likely since SW-5127 made unfold walks iterative); and differential::the_evaluators_agree… has 147 too-big comparisons, over the expected 145",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5197",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5198,
+      "title": "Full pack: examples_wide::rewinding_changes_nothing_for_the_examples timed out at 3,600 s (stitchwort-driver projects); check how long it took on 27 Nov and whether it should run in the all tier",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
     }
   ]
 }
