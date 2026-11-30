@@ -517,6 +517,79 @@ fn every_option_map_hint_is_accounted_for() {
     })
 }
 
+/// Scrutinees are parameters here: a `match` on a call is lifted to a helper
+/// whose name the rewrite keeps, which the trial doesn't tell apart yet
+/// (SW-5263).
+const WRONG_REWRITES: &str = "\
+namespace Wrong
+
+import Std (Bool, Nat, Option)
+
+def bumped (o: Option Nat) (p: Option Nat): Option Nat :=
+  match o with | None => None | Some k => Some (k + 1)
+
+def small (o: Option Nat) (p: Option Nat): Option Nat :=
+  match o with | Some k => if k == 3 then Some k else None | None => None
+";
+
+/// The convertible trial refuses a rewrite of a `match` whose case tree
+/// differs from the `match`'s, and accepts the right one (SW-5248, F3): each
+/// of these is what `conv_open_bodies` must tell apart.
+#[test]
+fn the_convertible_trial_refuses_a_rewrite_with_another_case_tree() {
+    run(|| {
+        let bumped = "match o with | None => None | Some k => Some (k + 1)";
+        let small = "match o with | Some k => if k == 3 then Some k else None | None => None";
+        let cases: [(&'static str, &'static str, bool); 6] = [
+            (bumped, "o.map (k => k + 1)", true),
+            (
+                small,
+                "o.flatMap (k => if k == 3 then Some k else None)",
+                true,
+            ),
+            // The arms swapped.
+            (
+                bumped,
+                "match o with | None => Some 0 | Some k => None",
+                false,
+            ),
+            // `Some (f x)` against `map g`.
+            (bumped, "o.map (k => k + 2)", false),
+            // Another scrutinee.
+            (bumped, "p.map (k => k + 1)", false),
+            // The leaf's own case tests another number.
+            (
+                small,
+                "o.flatMap (k => if k == 4 then Some k else None)",
+                false,
+            ),
+        ];
+        for (from, to, ok) in cases {
+            let mut live = project(&[("src/wrong.sw", WRONG_REWRITES)], CONFIG);
+            let find = rewrite(
+                "test-convertible",
+                FixClass::Convertible,
+                "src/wrong.sw",
+                from,
+                to,
+            );
+            let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+            if ok {
+                assert_eq!(report.applied.len(), 1, "{to}: {report:?}");
+                assert!(report.refused.is_empty(), "{to}: {report:?}");
+            } else {
+                assert!(report.applied.is_empty(), "{to}: {report:?}");
+                assert_eq!(report.refused.len(), 1, "{to}: {report:?}");
+                assert_eq!(
+                    report.refused[0].reason, "its new term isn't convertible with the old",
+                    "{to}"
+                );
+                assert_eq!(live.text("src/wrong.sw"), Some(WRONG_REWRITES));
+            }
+        }
+    })
+}
+
 #[test]
 fn fix_names_one_lint_not_a_list() {
     let error = lint_fix::named("option-map,to-set").expect_err("a list");
