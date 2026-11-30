@@ -9673,6 +9673,28 @@ fn propagate(
     match plan.apply(cx, expr.span(), expected) {
         Ok(term) => Ok(Some(Ok(term))),
         Err(e) if crate::undo::fatal(&e) => Err(e),
+        // Without that rule the call has no plan: put back as it was, it is
+        // elaborated exactly as it would be without the rule, inside too, so
+        // the rule never rejects a call the ordinary order accepts. (Not
+        // `propagate_failed`, which turns off propagation by `_`s inside,
+        // which the ordinary order uses: AoC 2020 day 16's `Parse.runsBind
+        // range _ secondRead [] _ after …`.)
+        Err(_) if plan.by_variables => {
+            let Propagation { snapshot, .. } = *plan;
+            snapshot.restore(cx);
+            let off = &cx.e.decl.no_variable_propagation;
+            off.set(off.get() + 1);
+            // Depth: one level, as `no_variable_propagation` keeps the call
+            // from being planned this way again.
+            let result = match propagate(cx, expr, expected, named) {
+                Ok(Some(result)) => result,
+                Ok(None) => fallback_inferred(cx, expr, expected, named),
+                Err(e) => Err(e),
+            };
+            let off = &cx.e.decl.no_variable_propagation;
+            off.set(off.get() - 1);
+            Ok(Some(result))
+        }
         Err(_) if plan.by_arguments => {
             let Propagation { snapshot, .. } = *plan;
             snapshot.restore(cx);
@@ -9935,6 +9957,9 @@ struct Propagation<'a> {
     /// Matched not by `_`s but by the arguments of the two calls, the plain
     /// comparison having failed.
     by_arguments: bool,
+    /// Matched only because variables the result type mentions were checked
+    /// first with the `_`s (SW-5220).
+    by_variables: bool,
 }
 
 /// `args` with those at the positions in `pipes` (written `_`, and checked
@@ -10037,6 +10062,7 @@ fn propagation_plan<'a>(
         && args
             .iter()
             .any(|a| matches!(a, Arg::Explicit(Expr::Hole(_))));
+    let mut by_variables = false;
     if by_holes {
         snapshot.restore(cx);
         snapshot = crate::undo::Snapshot::take(cx);
@@ -10044,10 +10070,18 @@ fn propagation_plan<'a>(
         found = written_result_with(cx, &head.1, &args, true, &[], &mut mentioned)?;
         // What it still mentions besides the `_`s are variables: checked
         // first too, they say what they are as a `_` would.
-        if found.is_none() && !mentioned.is_empty() && mentioned_variables(cx, &args, &mentioned)? {
+        if found.is_none()
+            && !mentioned.is_empty()
+            && cx.e.decl.variable_propagation.get()
+            && cx.e.decl.no_variable_propagation.get() == 0
+            && mentioned_variables(cx, &args, &mentioned)?
+        {
             snapshot.restore(cx);
             snapshot = crate::undo::Snapshot::take(cx);
             found = written_result_with(cx, &head.1, &args, true, &mentioned, &mut Vec::new())?;
+            by_variables = found.is_some();
+            let plans = &cx.e.decl.variable_plans;
+            plans.set(plans.get() + usize::from(by_variables));
         }
     }
     let Some((written, supply, doms, checked)) = found else {
@@ -10147,6 +10181,7 @@ fn propagation_plan<'a>(
         by_holes,
         by_named,
         by_arguments: by_arguments && !by_holes,
+        by_variables,
     })))
 }
 
