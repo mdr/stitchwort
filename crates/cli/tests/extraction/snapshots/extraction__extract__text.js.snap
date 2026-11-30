@@ -862,6 +862,30 @@ const $Std$dOrdering$disLess = (v0) => {
   }
   throw new Error("unreachable");
 };
+const $Std$dNonEmptyList$dhead = (v1) => {
+  const v2 = v1.head;
+  const v3 = v1.tail;
+  return v2;
+};
+const $Std$dNonEmptyList$dtail = (v1) => {
+  const v2 = v1.head;
+  const v3 = v1.tail;
+  return v3;
+};
+const $Std$dNonEmptyList$dtoList = (v1) => ({ tag: "Cons", head: $Std$dNonEmptyList$dhead(v1), tail: $Std$dNonEmptyList$dtail(v1) });
+const $Std$dList$dtoNonEmpty = (v1) => {
+  switch (v1.tag) {
+    case "Nil": {
+      return $Std$dVoid$dabsurd();
+    }
+    case "Cons": {
+      const v3 = v1.head;
+      const v4 = v1.tail;
+      return { head: v3, tail: v4 };
+    }
+  }
+  throw new Error("unreachable");
+};
 const $Std$dText$dlength = (t) => {
   let n = 0;
   for (let i = 0; i < t.length; i++, n++) {
@@ -911,6 +935,7 @@ const $Std$dText$djoin = (ts, s) => {
   for (let l = ts; l.tag === "Cons"; l = l.tail) parts.push(l.head);
   return parts.join(encodeChar(s));
 };
+const $Std$dText$dcontains = (t, needle) => ({ tag: t.includes(needle) ? "True" : "False" });
 const $Std$dText$dless = (v0, v1) => $Std$dOrdering$disLess($Std$dText$dcompare(v0, v1));
 const $Std$dText$dtake = (t, n) => {
   if (n >= BigInt(t.length)) return t;
@@ -931,31 +956,6 @@ const $Std$dText$ddrop = (t, n) => {
     i += unit >= 0xd800 && unit <= 0xdbff ? 2 : 1;
   }
   return t.slice(i);
-};
-const $Std$dText$dcontains = (t, needle) => ({ tag: t.includes(needle) ? "True" : "False" });
-const $Std$dNonEmptyList$dhead = (v1) => {
-  const v2 = v1.head;
-  const v3 = v1.tail;
-  return v2;
-};
-const $Std$dNonEmptyList$dtail = (v1) => {
-  const v2 = v1.head;
-  const v3 = v1.tail;
-  return v3;
-};
-const $Std$dNonEmptyList$dtoList = (v1) => ({ tag: "Cons", head: $Std$dNonEmptyList$dhead(v1), tail: $Std$dNonEmptyList$dtail(v1) });
-const $Std$dList$dtoNonEmpty = (v1) => {
-  switch (v1.tag) {
-    case "Nil": {
-      return $Std$dVoid$dabsurd();
-    }
-    case "Cons": {
-      const v3 = v1.head;
-      const v4 = v1.tail;
-      return { head: v3, tail: v4 };
-    }
-  }
-  throw new Error("unreachable");
 };
 const $Std$dText$dsplit = (v0, v1) => $Std$dList$dtoNonEmpty($Std$dText$dsplitList(v0, v1));
 const $Main$dlen = $Std$dText$dlength;

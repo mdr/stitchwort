@@ -1033,6 +1033,63 @@ const $Std$dList$dany$e = (v3, v4) => {
   }
 };
 const $Std$dList$dcontains = (v1, v2, v3) => $Std$dList$dany$e(v2, ((v4) => (v1)(v4)(v3)));
+const $Std$dText$dsameChar = (v0, v1) => $Std$dNat$dequal($Std$dChar$dtoNat(v0), $Std$dChar$dtoNat(v1));
+const $Std$dText$dstartsWithChars = (v0, v1) => {
+  let s0 = v0, s1 = v1;
+  for (;;) {
+    const v0 = s0, v1 = s1;
+    switch (v0.tag) {
+      case "Nil": {
+        return { tag: "True" };
+      }
+      case "Cons": {
+        const v2 = v0.head;
+        const v3 = v0.tail;
+        switch (v1.tag) {
+          case "Nil": {
+            return { tag: "False" };
+          }
+          case "Cons": {
+            const v4 = v1.head;
+            const v5 = v1.tail;
+            if ($Std$dText$dsameChar(v2, v4).tag === "True") {
+              s0 = v3;
+              s1 = v5;
+              continue;
+            } else {
+              return { tag: "False" };
+            }
+          }
+        }
+        throw new Error("unreachable");
+      }
+    }
+    throw new Error("unreachable");
+  }
+};
+const $Std$dText$dcontainsChars = (v0, v1) => {
+  let s0 = v0, s1 = v1;
+  for (;;) {
+    const v0 = s0, v1 = s1;
+    switch (v1.tag) {
+      case "Nil": {
+        return $Std$dText$dstartsWithChars(v0, { tag: "Nil" });
+      }
+      case "Cons": {
+        const v2 = v1.head;
+        const v3 = v1.tail;
+        if ($Std$dText$dstartsWithChars(v0, { tag: "Cons", head: v2, tail: v3 }).tag === "True") {
+          return { tag: "True" };
+        } else {
+          s0 = v0;
+          s1 = v3;
+          continue;
+        }
+      }
+    }
+    throw new Error("unreachable");
+  }
+};
 const $Std$dMap$dTree$dsize = (v2) => {
   switch (v2.tag) {
     case "Tip": {
@@ -1466,63 +1523,6 @@ const $Std$dMap$dRaw$dfromListChecked = (v2, v3, v4) => {
   throw new Error("unreachable");
 };
 const $Std$dMap$dRaw$dfromListFast = (v2, v3) => $Std$dMap$dRaw$dfromListChecked(v2, v3, $Std$dMap$dSpec$disAscending(v2, { tag: "None" }, v3));
-const $Std$dText$dsameChar = (v0, v1) => $Std$dNat$dequal($Std$dChar$dtoNat(v0), $Std$dChar$dtoNat(v1));
-const $Std$dText$dstartsWithChars = (v0, v1) => {
-  let s0 = v0, s1 = v1;
-  for (;;) {
-    const v0 = s0, v1 = s1;
-    switch (v0.tag) {
-      case "Nil": {
-        return { tag: "True" };
-      }
-      case "Cons": {
-        const v2 = v0.head;
-        const v3 = v0.tail;
-        switch (v1.tag) {
-          case "Nil": {
-            return { tag: "False" };
-          }
-          case "Cons": {
-            const v4 = v1.head;
-            const v5 = v1.tail;
-            if ($Std$dText$dsameChar(v2, v4).tag === "True") {
-              s0 = v3;
-              s1 = v5;
-              continue;
-            } else {
-              return { tag: "False" };
-            }
-          }
-        }
-        throw new Error("unreachable");
-      }
-    }
-    throw new Error("unreachable");
-  }
-};
-const $Std$dText$dcontainsChars = (v0, v1) => {
-  let s0 = v0, s1 = v1;
-  for (;;) {
-    const v0 = s0, v1 = s1;
-    switch (v1.tag) {
-      case "Nil": {
-        return $Std$dText$dstartsWithChars(v0, { tag: "Nil" });
-      }
-      case "Cons": {
-        const v2 = v1.head;
-        const v3 = v1.tail;
-        if ($Std$dText$dstartsWithChars(v0, { tag: "Cons", head: v2, tail: v3 }).tag === "True") {
-          return { tag: "True" };
-        } else {
-          s0 = v0;
-          s1 = v3;
-          continue;
-        }
-      }
-    }
-    throw new Error("unreachable");
-  }
-};
 const $Std$dMap$draw = (v2, v3) => {
   const v4 = v3;
   return v4;
