@@ -151,9 +151,14 @@ impl LiveProject {
     /// a position. A position on a use of a declaration from elsewhere
     /// widens the scope to the declaring namespace's once it is resolved,
     /// and a file outside it with a doc link that may name the target
-    /// (which needs no import) widens it to that file's namespace. When
-    /// nothing in the scope is found, the whole project is checked
-    /// and asked again, so a refusal says what it would have.
+    /// (which needs no import) widens it to that file's namespace.
+    ///
+    /// A name the scope doesn't find is in no other namespace either: a
+    /// declaration's full name starts with its namespace's, so only the
+    /// namespaces the scope starts from can declare it, and what is written
+    /// at a position is answered by its file's namespace and what that
+    /// uses. So a target not found is refused at once, as the library's if
+    /// the library's index has the name.
     pub fn rename_plan_scoped(
         &mut self,
         target: &Target,
@@ -183,18 +188,12 @@ impl LiveProject {
         self.skip_library_answers();
         self.set_scope(Some(scope.clone()));
         self.check_all()?;
-        let mut plan = match self.rename_plan(target, new) {
-            Err(
-                RenameError::NoSuchName(_)
-                | RenameError::NothingAt { .. }
-                | RenameError::Library(_),
-            ) => {
-                self.set_scope(None);
-                self.check_all()?;
-                return Ok(self.rename_plan(target, new));
-            }
-            other => other,
-        };
+        let mut plan = self.rename_plan(target, new);
+        if let Err(RenameError::NoSuchName(name)) = &plan
+            && self.session.elab.library_declares(name)
+        {
+            return Ok(Err(RenameError::Library(name.clone())));
+        }
         loop {
             let Ok(found) = &plan else {
                 return Ok(plan);

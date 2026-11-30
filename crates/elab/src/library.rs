@@ -1126,6 +1126,13 @@ impl Elaborator {
         self.session.library.as_ref().map(|lib| lib.index.clone())
     }
 
+    /// Whether the core or a library file declares the full name `path`,
+    /// loaded or not.
+    pub fn library_declares(&self, path: &str) -> bool {
+        self.library_index()
+            .is_some_and(|index| index.owner(path).is_some())
+    }
+
     /// Whether `auto` may try `arithmetic` now (the unit's setting; for tests).
     #[doc(hidden)]
     pub fn omega_for_auto(&self) -> bool {
@@ -1529,7 +1536,15 @@ impl Elaborator {
         // it depends on the thread.
         let user_limits = self.options.limits;
         self.options.limits = user_limits.at_least_default_resources();
+        let nav = if self.present.library_unnavigated {
+            self.present.nav.take()
+        } else {
+            None
+        };
         let loaded = self.load_library_file_in_unit(f);
+        if nav.is_some() {
+            self.present.nav = nav;
+        }
         self.options.limits = user_limits;
         self.session.owners.leave(self.ids(), outer);
         self.unit_changed();

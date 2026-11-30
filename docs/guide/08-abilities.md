@@ -136,6 +136,19 @@ def labelWithState (names: List Text): {State Nat} List Text :=
 test "numbered with State" := State.eval 1 (() => labelWithState ["tea", "milk"]) == ["1. tea", "2. milk"]
 ```
 
+The library's random numbers work this way. `Random.drawBetween 1 6`, `drawBelow`, `drawChance` and `draw` are `{State Nat}` functions, the state being the seed, and `Random.run seed prog` or `Random.eval seed prog` runs a computation from a seed. The same seed gives the same numbers, so a test can replay a game; in a program, `IO.randomSeed ()` gives a fresh seed ([syntax.md](../syntax.md#random)):
+
+<!-- snippet: abilities.sw#std-random -->
+```stitchwort
+def twoRolls (): {State Nat} (Nat, Nat) := (Random.drawBetween 1 6, Random.drawBetween 1 6)
+
+test "rolls are from 1 to 6" := (Random.eval 42 twoRolls).fst in 1 ..= 6 ∧ (Random.eval 42 twoRolls).snd in 1 ..= 6
+test "the same seed replays" := Random.eval 42 twoRolls == Random.eval 42 twoRolls
+test "the second draw starts from the first's seed" :=
+  let (first, next) := Random.between 42 1 6
+  Random.eval 42 twoRolls == (first, (Random.between next 1 6).fst)
+```
+
 ## Effect polymorphism: `{e}`
 
 A function that takes a callback can be polymorphic in the callback's abilities. `applyTwice` says its result performs whatever `f` performs, so it works for pure functions and effectful ones alike:

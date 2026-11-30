@@ -409,7 +409,16 @@ impl crate::queue::Check for Number {
     }
 
     fn resume(&self, cx: &mut Ctx) -> Result<crate::queue::Resumed> {
-        let term = check_literal_with(cx, &self.k, false, &self.expected, || self.k.clone())?;
+        // Evaluated afresh, as a waiting tactic's goal is: a call stuck on an
+        // unknown solved since computes now. One still stuck on an unknown
+        // (`x * 2`'s type through `x`'s, before a later argument has fixed
+        // it) isn't the literal's type yet: it waits for that unknown, as
+        // it did for the unknown it was queued on.
+        let expected = cx.eval(&cx.quote_folded(&self.expected)?)?;
+        if let Some(m) = stuck_on_unknown(cx, &expected)? {
+            return Ok(crate::queue::Resumed::Waiting(crate::queue::on(m)));
+        }
+        let term = check_literal_with(cx, &self.k, false, &expected, || self.k.clone())?;
         Ok(crate::queue::Resumed::Done(term))
     }
 
@@ -435,6 +444,21 @@ impl crate::queue::Check for Number {
         }
         Ok(true)
     }
+}
+
+/// An unsolved unknown that `ty`, a call of a definition stuck on it, waits
+/// for: the first in `ty` read back. `None` for any other type, including
+/// an unknown itself (the queue's readiness sees that).
+fn stuck_on_unknown(cx: &Ctx, ty: &Value) -> Result<Option<usize>> {
+    let g = cx.g();
+    if !matches!(force(&g, ty.clone())?, Value::Neutral(Head::Def(_), _)) {
+        return Ok(None);
+    }
+    let term = cx.quote_folded(ty)?;
+    Ok(term.subterms().find_map(|(t, _)| match t {
+        Term::Meta(m) if g.meta_solution(*m).is_none() => Some(*m),
+        _ => None,
+    }))
 }
 
 /// The bound `n` of `ty` if `ty` is the library's `Fin n`: `Some(Some(n))`

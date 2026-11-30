@@ -521,6 +521,17 @@ impl Elaborator {
         self.present.nav = Some(RefCell::new(Recorder::default()));
     }
 
+    /// Records navigation for the program's files only, not for the
+    /// library files loaded meanwhile: for a caller that never asks about
+    /// the library's own files (the command line's `rename`). A library
+    /// file then loads as without navigation, from and into the check
+    /// cache's entries `check` makes and reads, not the `+nav` ones. A
+    /// program's reference to a library declaration still finds it: where
+    /// a declaration is comes from the name table, not from navigation.
+    pub fn navigate_project_only(&mut self) {
+        self.present.library_unnavigated = true;
+    }
+
     /// Also records the type of every expression elaborated, for the
     /// language server's hover over a selection. Call right after
     /// [`Elaborator::enable_navigation`].

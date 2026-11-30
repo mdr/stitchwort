@@ -3,11 +3,11 @@
 **Date:** 30 November 2026. **Our version:** `aoc/src/Aoc/Year2018/Day04/`.
 A `Parse` combinator parser turns each line into a `Record` (a `Timestamp`
 record and an `Event`: `BeginsShift guard`, `FallsAsleep` or `WakesUp`).
-`reconstructNaps` sorts the records by the derived order on records and runs
-`observe` on each, in direct style with abilities: the `Watch` (before any
-shift, a guard awake, a guard asleep since a time) is `Std.State`, and each
-`Nap` (a guard and a half-open range of minutes) is sent out with
-`Std.Emit` as it ends. It fails, naming the record, if the
+`reconstructNaps` sorts the records by the derived order on records and
+parses them, as mstksg's Haskell does (below): the log is any number of
+shifts, a shift is a `BeginsShift` record and any number of naps, and a nap
+is a `FallsAsleep` record then a `WakesUp`, giving `Nap`s: a guard and a
+half-open range of minutes. It fails, naming the record, if the
 records don't make sense (a nap before any shift, a shift starting while the
 last guard sleeps, waking while awake, sleeping or waking outside the
 midnight hour, a nap crossing days, a guard still asleep at the end). Part 1
@@ -162,14 +162,14 @@ approximate.
 | `Counter`, `Bag` with `⊎` (multiset union) | Python, Perl 6 | `Map.counts`; `Map.unionWith m n Nat.add` adds two count maps |
 | `max(d, key=...)`, `maxBy`, `max_by_key`, `maximumBy` | most languages | `List.maxBy`, `Map.maxBy`, `Map.maxKeyBy`: `Option`, first (smallest key) wins ties |
 | Argmax returning every tie | Coq (Lysxia) | None; `maxBy` then a `filter` on the key |
-| Parser combinators over a stream of records, not characters | Haskell Parsec (mstksg) | `Parse.run (input: List t)` is generic in the token type, so `Parse.many` over the sorted `List Record` would work; ours walks them with `observe` |
+| Parser combinators over a stream of records, not characters | Haskell Parsec (mstksg) | `Parse.run (input: List t)` is generic in the token type, so `Parse.many` over the sorted `List Record` would work; ours now does this: `Parse.one` reads a record of a kind |
 | `Finite 60` for minutes, `newtype Guard` | Haskell (mstksg) | `Fin n` exists (positions in a `Vec`); no newtypes: `type GuardId = Nat` is a synonym, so a guard and a minute can be mixed up |
 | Fill a column forward (`fills`), running count over a window (`sum() over (order by dt)`) | q (will_bui), PostgreSQL | No `fillForward`; `List.scanLeft` can carry the last guard; ours carries it in `Watch` |
 | Split before each shift line, keeping it (`keepDelimsL`, q `cut`) | Haskell, q | `List.splitBy` drops the separators; `List.span` splits once. No split that keeps the delimiter |
 | 60-slot array per guard, or a guards × minutes matrix with argmax | Python, Kotlin, Rust, APL, numpy | `Array.replicate 60 0` and `Array.modify`; no 2D arrays and no argmax over an array |
 | numpy `a[m:] += 1` / `-= 1` (a running difference) | Python (orgodemir) | No array slicing |
 | One solver taking `sum` or `max` for the two parts | Ruby (p_tseng), Haskell (TheMuffinMan616) | Passing `List.sum` or a maximum as an argument works; ours keeps the parts separate |
-| State monad for the walk through the log | Haskell (marxist_lemonist) | `Std.State`, with `Std.Emit` for the naps: ours |
+| State monad for the walk through the log | Haskell (marxist_lemonist) | `Std.State`, with `Std.Emit` for the naps (an earlier version of ours) |
 | `check`, `error` on a bad sequence | Kotlin, Haskell, Coq | `Fail` with a message naming the record |
 | `re.findall`, `Regex`, `Scanf.sscanf`, `awk -v FS=...` | most languages | `Parse` combinators, no regex or scanf |
 
@@ -181,18 +181,18 @@ approximate.
   Sorting by a derived order on parsed records rather than on raw text
   matches the typed Haskell solutions; text sorting would also work, since
   `Ord Text` exists.
-- **The log as data:** our `Watch` with three states is the explicit form
-  of what most solutions keep in two variables. It is closest to
-  marxist_lemonist's `begin`/`sleep`/`wake` states and ephemient's
-  Kotlin `check`s, and checks more than any solution found: those two
-  reject bad sequences, but none checks the midnight hour or naps crossing
-  days, and none names the record. mstksg's token-stream parser is the
-  other tidy way, and std's `Parse` could do it: a shift is a
-  `BeginsShift` record and `Parse.many` of naps, which removes the
-  `BeforeShifts` state, though its failures would be parser messages rather
-  than our wording. (Ours was first a `foldLeft` through a transition
-  function, `Watch.after`, then rewritten with `Std.State` and `Std.Emit`,
-  the shape of marxist_lemonist's State monad.)
+- **The log as data:** ours is now mstksg's token-stream parser, in
+  std's `Parse`: `Parse.one` reads a record of a kind, a shift is a
+  `BeginsShift` record and `Parse.many` of naps, and the guard is a
+  parameter of `nap`, with no state written out. It still rejects every
+  bad sequence and checks the midnight hour and naps crossing days, more
+  than any solution found (marxist_lemonist and ephemient's Kotlin reject
+  bad sequences, but check neither), though most failures now read as the
+  parser's "expected a guard waking up" rather than in the puzzle's words.
+  Ours went through two earlier shapes: a `foldLeft` through a transition
+  function over three states (`Watch.after`, the explicit form of what most
+  solutions keep in two variables), then the same walk with `Std.State`
+  and `Std.Emit`, marxist_lemonist's State monad in direct style.
 - **Pitfalls:** none of the thread's applies. Ours sorts, ranges are
   half-open (`asleep ..< awake`), shift start times are ignored except for
   their order, and the hour and day checks turn any assumption the thread

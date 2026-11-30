@@ -1,5 +1,5 @@
 {
-  "next": 5293,
+  "next": 5305,
   "tickets": [
     {
       "id": 47,
@@ -31321,7 +31321,7 @@
     {
       "id": 5259,
       "title": "D3819 pilot: a check left waiting in a let's value is resumed, without defaults, at the end of an application that uses the let's variable (scope-based invariant 3); replaces SW-5239's rewrite retry if its predictions hold",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5259",
       "labels": [
@@ -31329,7 +31329,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3819 (Matt, 30 Nov 2026: 'happy to go with Fable's plan'): docs/reviews/SW-5239-invariant-3-analysis.md. Predictions to compare (probes in docs/reviews/SW-5239-probes, docs/reviews/SW-5215-probes): rewrite rule (q5, r5238 p1), arithmetic fact (p2, SW-5254), calc step (q2, SW-5257), type written with the let (SW-5215 c.sw, SW-5240), a rule's own literal (q8b, SW-5256) all check with no retry and no tactic-specific code; postponed-lambda-second-error.sw unaffected. Opus, 1.5-2.5 h, stop at 3; if it fails, keep the retry with the review's accept-with-changes (drop the failure gate, resume older checks before the rule's defaults, share with facts and calc). Hashes may move: read every one.",
+      "body": "D3819 (Matt, 30 Nov 2026: 'happy to go with Fable's plan'): docs/reviews/SW-5239-invariant-3-analysis.md. Predictions to compare (probes in docs/reviews/SW-5239-probes, docs/reviews/SW-5215-probes): rewrite rule (q5, r5238 p1), arithmetic fact (p2, SW-5254), calc step (q2, SW-5257), type written with the let (SW-5215 c.sw, SW-5240), a rule's own literal (q8b, SW-5256) all check with no retry and no tactic-specific code; postponed-lambda-second-error.sw unaffected. Opus, 1.5-2.5 h, stop at 3; if it fails, keep the retry with the review's accept-with-changes (drop the failure gate, resume older checks before the rule's defaults, share with facts and calc). Hashes may move: read every one.\n\nProgress (Opus, 30 Nov): built as e0797543d. Each let records the checks its value left waiting (LetDef.owned); W1 of an application that uses the let (its variable in the term, or an own waiting check that waits on one of the let's checks) resumes them first, without defaults (queue::Elaborator::resume_adopting). SW-5239's retry removed. Predictions: all five hold with no retry (rewrite rule p1/p1a/q5, arithmetic fact p2, calc step q2 viaCalc, type c.sw, rule literal q8b); q1 still refused as predicted; postponed-lambda-second-error unchanged; still-fails keeps E-REWRITE-NOTHING, now naming the settled pattern. New accept examples let-lambda-waiting-{fact,calc,type,rule-literal}.sw. Hashes moved: keptIsBig, keptIsBigAfterUse, bigOnesAreBig (pattern let now binds projections, %match1 gone; keptIsBig's new hash equals the annotated-let program's). Debug CLI: no assertion on probes/examples. Pre-existing on main: core self_recursion_is_guarded_or_stated fails on cast_stops.rs:walk (SW-5253).\n\nVerifier fix (Opus, 30 Nov): ebed9b427. lambda-inferred 'passed on' failed because a waiting number literal counted a type stuck on an unknown (x * 2's result type) as ready; Number::resume now reads its type afresh and waits again on that unknown. Same bug hit the prefix and expected-type forms on main already; both added to lambda-inferred.sw. decreasing-measure-later's span moved to size p (13:39), as its annotated twin; re-recorded. Full examples:: of binary(running) green after.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -31563,7 +31563,7 @@
     {
       "id": 5273,
       "title": "Std Random ability over State (the 4 std functions returning a value plus the next seed), with the roguelike's hand-written Random handler moved onto it",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5273",
       "labels": [
@@ -31571,10 +31571,16 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-5265 (Opus) docs/proposals/state-ability.md; after Std.State if Matt says yes.\n\nD3822 yes (Matt, 30 Nov 2026): port good candidates; this is one, after SW-5278.\n\nLane done (Sonnet): std Random.draw/drawBelow/drawBetween/drawChance/run/eval in the {State Nat} row, with run lemmas; roguelike's Random ability and handler removed (its LCG kept, so same games), withSeed = State.eval. rogue test 100/100; PlayThrough pins (turn 228, hp 8, 229 frames) unchanged.",
+      "body": "From SW-5265 (Opus) docs/proposals/state-ability.md; after Std.State if Matt says yes.\n\nD3822 yes (Matt, 30 Nov 2026): port good candidates; this is one, after SW-5278.\n\nLane done (Sonnet): std Random.draw/drawBelow/drawBetween/drawChance/run/eval in the {State Nat} row, with run lemmas; roguelike's Random ability and handler removed (its LCG kept, so same games), withSeed = State.eval. rogue test 100/100; PlayThrough pins (turn 228, hp 8, 229 frames) unchanged.\n\nDone (Sonnet, 8 min of 50): Random.draw/drawBelow/drawBetween/drawChance in {State Nat} with run/eval and *Run lemmas; roguelike's Random ability and handler replaced by Std.State (own LCG kept, same games: seed-2026 playthrough pins unchanged). Follow-up SW-5292. Verified: pins/hashes 22, rogue running tests 4, extraction, examples 7, Random tests 15, uncached rogue + 100 tests, aoc 305.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "1da08f316",
+        "73c034213",
+        "5ac854682",
+        "7d9eb3744",
+        "602af1974"
+      ]
     },
     {
       "id": 5274,
@@ -31839,7 +31845,7 @@
     {
       "id": 5289,
       "title": "rename, second stage to sub-second: the rename session's library cache entries match neither check's nor the installed bundle's, so a new build's first rename checks all 116 library files (~25 s); one cache entry per namespace means a dry run's trial overwrites the original's, so renaming a widely used name re-checks every user (Aoc.Common.adjacent 34 s); planning parses every project file (0.2 s; reuse check's per-file summaries); library files replayed twice across the trial's rewind",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5289",
       "labels": [
@@ -31847,10 +31853,16 @@
         "impact:high"
       ],
       "epic": "performance",
-      "body": "From SW-5276 (Opus, 30 Nov 2026), docs/performance/log.md entry. Matt's bar: sub-second, ideally a few hundred ms. After SW-5276: one day warm 1.1 s, first run after a rebuild 5.4-5.9 s, worst case 34 s. Also: session start ~0.35 s for every command; six namespaces never replay from cache (Aoc.Year2021.Day12.Proofs 0.5 s each time, Aoc.Year2024.Day17.Tests); the installed bundle's std.cache seemed unused in the lane's setup (verify). Profile first.\n\nAlso (orchestrator, verifying SW-5276): a rename whose target doesn't exist (Aoc.Year2018.Day04.napsOf after it was renamed) took 67 s warm, because the not-found fallback checks the whole project with the rename session's own cache keys; a not-found name should be refused fast.\n",
+      "body": "From SW-5276 (Opus, 30 Nov 2026), docs/performance/log.md entry. Matt's bar: sub-second, ideally a few hundred ms. After SW-5276: one day warm 1.1 s, first run after a rebuild 5.4-5.9 s, worst case 34 s. Also: session start ~0.35 s for every command; six namespaces never replay from cache (Aoc.Year2021.Day12.Proofs 0.5 s each time, Aoc.Year2024.Day17.Tests); the installed bundle's std.cache seemed unused in the lane's setup (verify). Profile first.\n\nAlso (orchestrator, verifying SW-5276): a rename whose target doesn't exist (Aoc.Year2018.Day04.napsOf after it was renamed) took 67 s warm, because the not-found fallback checks the whole project with the rename session's own cache keys; a not-found name should be refused fast.\n\nLane (Opus, 30 Nov 2026, 16:00-16:45): three commits. (1) A name not found where it could be declared is refused at once (62 s -> 0.4 s), as the library's when the library index has it. (2) rename and the trial-based commands record navigation for the project only (Elaborator::navigate_project_only), so library files load from check's entries (after a rebuild 4.9 s -> 0.9 s), and read the name index and core from the cache (session 343 ms -> 20 ms). (3) LiveProject::use_scan reads files outside the scope from check's scan, unparsed (170 ms). Day 4 warm: 10.0G -> 4.8G instructions, 1.06 s -> about 0.6 s. Not done: adjacent's 26 s trial (needs a weaker guarantee or a new key: question for Matt); keeping two cache entries per unit so a dry run doesn't evict (reopens D283: question for Matt); the double library replay (~0.1 s). Perf log entry added.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "a1e602ed7",
+        "c3f61bf9b",
+        "b493df816",
+        "484ac7579",
+        "e500a3087"
+      ]
     },
     {
       "id": 5290,
@@ -31863,7 +31875,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'it forces you to be more honest'; maxBy picks the first on a tie silently. Map versions take key and value as SW-5282. Std only: the AoC 2018 session adopts it in day 4 (make it fail on a tie).",
+      "body": "Matt via the AoC 2018 session (30 Nov 2026): 'it forces you to be more honest'; maxBy picks the first on a tie silently. Map versions take key and value as SW-5282. Std only: the AoC 2018 session adopts it in day 4 (make it fail on a tie).\n\nInput from AoC 2018 day 4 (30 Nov 2026, aoc/src/Aoc/Year2018/Day04/Proofs/MaxBy.sw, Nat-only, 'local until SW-5290 lands'): maxByFacts (xs.maxBy f = Some best → best ∈ xs ∧ ∀ y ∈ xs, f y ≤ f best), maxByNone (y ∈ xs → xs.maxBy f ≠ None), and Map versions for maxBy and maxKeyBy (result is in the map; non-empty map gives Some). Give Ord-general versions of these in std beside the new functions. Don't edit Year2018; message the AoC 2018 session on merge (it deletes MaxBy.sw).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -31896,6 +31908,210 @@
       ],
       "epic": "std-library",
       "body": "From SW-5273 (Sonnet, 30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5293,
+      "title": "VS Code colours rethink: the pink/purple is used for keywords and for some functions and methods but not others (mostAsleepMinute and .minutes pink; .maxBy, Map.counts, .length yellow; .guard plain), with no visible rule; audit what the LSP's semantic tokens and the TextMate grammar emit and propose a consistent colour scheme",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 30 Nov 2026, with a screenshot of AoC 2018 day 4: 'I find the sort of pinky purplish color a bit confusing. It's used for keywords, but also sometimes for methods or functions and sometimes not. It's not really clear what the rule is. Can we have a bit of a rethink about how we use color in the VS Code extension?' Paper lane first (Opus): diagnose, propose; the scheme is Matt's (user-visible).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5294,
+      "title": "Docs catch-up for the last week's language and std changes: language reference (docs/syntax.md), language guide (docs/guide/) and feature tour (web/guide/): find every user-visible change since 23 Nov from git log and the board, check each is documented accurately, fix gaps and stale text, add tour pages for the newcomer-friendly ones",
+      "status": "done",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5294",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 30 Nov 2026: 'we've been making language changes in the last few days and today. Can we make sure we update the language reference ... or the language guide? ... anything that might be nice to have in the feature tour should be updated.' Excludes let p <- e (SW-5291 documents it). Std additions the AoC 2018 session asked for are fine to document; don't edit aoc/src/Aoc/Year2018.\n\nLane (Sonnet): reference (Random, Nat.bitLength/ceilLog2, Map.maxBy family, dedupAdjacent, three lemmas, E-INTERNAL), guide (Random over State, Map.maxBy, hint list), tour (47-emit-state, 48-holes, 14 maxBy, 39 Prop as Bool). Tests: guide 3 of 4 pass; the_guide_examples_check_and_pass_their_tests fails on main since SW-5253 (errors/*.sw expected to fail without --strict). Web tour test and web-guide pins pass.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": [
+        "b7642bea5",
+        "3ace6ebf3",
+        "fced5634d",
+        "795020194",
+        "e1eafe56d"
+      ]
+    },
+    {
+      "id": 5295,
+      "title": "Semantic tokens colour every function declaration as a plain variable: semantic_marks (crates/driver/src/marks.rs) looks for -> in the printed type, which uses →; the test checks only a use; the playground has the same bug",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293 (Opus, 30 Nov 2026), docs/proposals/vscode-colours.md. Reproduce first; add a test on a declaration.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5296,
+      "title": "Semantic tokens: a qualified name like Map.counts or IO.print is one token, so the namespace part takes the function's colour; split it (namespace/type + function)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5297,
+      "title": "TextMate grammar's definition rule picks Nap, not minutes, as the function name in def Nap.minutes (shows before semantic tokens arrive)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5298,
+      "title": "docs/guide/01-getting-started.md says VS Code shows declarations in bold; only the playground does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293; may be settled by D3824.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5299,
+      "title": "VS Code colours, scheme A (D3824): one colour per kind: keywords on a scope no default theme makes pink; every function, own or std, the theme's function colour (package.json semanticTokenScopes); fix declarations coloured as variables (SW-5295); split qualified names (SW-5296); grammar picks the method name in def T.m (SW-5297); guide's bold-declarations line (SW-5298); extension sets scopes and font styles only, never colours",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5299",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "D3824 (Matt, 30 Nov 2026: 'yes, A, one color per kind'). Design docs/proposals/vscode-colours.md (SW-5293). Std functions look the same as own; no colours set by the extension (orchestrator's calls per the note). Verified against Matt's VS Code 1.147 Dark 2026 via Inspect Editor Tokens: own functions #D2A8FF (entity.name.function), std #DCDCAA (support.function via defaultLibrary).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5300,
+      "title": "self_recursion_is_guarded_or_stated fails on crates/core/src/cast_stops.rs:walk (SW-5253's D3820 analysis): walk recurses over a term with no stack guard; add a Budget::nesting guard (or a stated // Depth: bound if one truly holds), never an allowlist entry",
+      "status": "done",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5300",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by the SW-5259 lane (30 Nov 2026); red on main since SW-5253's merge (its verifier didn't run that test). A deep input could overflow the stack in run/build with holes.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": [
+        "a70eb38dc",
+        "4a54976d8",
+        "3baeb5959",
+        "3bdca90ef",
+        "43b20e226"
+      ]
+    },
+    {
+      "id": 5301,
+      "title": "Commands that make a session without use_index_cache pay ~0.33 s at start (rename and the trial did until SW-5289); grep the driver for other session builders and give them the cache",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-5289 (Opus, 30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5302,
+      "title": "Rename and the trial check namespaces in parallel, before and after the edit, as check does (up to STITCHWORT_JOBS workers): today the trial re-checks the users of a renamed namespace one at a time (Aoc.Common.adjacent: 119 users, ~28 s); same guarantee, every result still compared",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Matt, 30 Nov 2026: 'It seems a reasonable idea for us to do checking in parallel, both before and after the rename.' From SW-5289's profile (adjacent's trial 26 s, all 119 users of Aoc.Common re-elaborated because their cache keys cover its interface). Profile first; reuse check's worker scheduler rather than a new one; measure adjacent and one day's rename before and after (instruction counts and wall, noting load). Opus (driver, caching). Every lane-run respects STITCHWORT_JOBS=2 except the agreed before/after measurements.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5303,
+      "title": "Std lemmas from AoC 2018 day 4: Map.counts countsGet (get (counts xs) k = Some n → n = xs.count (== k)) and countsPresent (0 < xs.count (== k) → get (counts xs) k = Some (xs.count (== k))); and the ..< phrasing (a ..< b).count (== x) = Bool.toNat (a ≤ x && x < b) (via List.countRangeFromEq)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "AoC 2018 session, 30 Nov 2026 (Day04/Proofs/Counting.sw). Std only; don't edit aoc/src/Aoc/Year2018; message it on merge. DeepSeek or Sonnet.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5304,
+      "title": "A namespace named to check, lint or audit means it and every namespace under it, as test already does (stitchwort check Aoc.Year2018.Day04 checks only Day04 today, not .Spec/.Proofs/.Tests, so proofs look checked when they weren't); help texts and docs say so; an exact match on a namespace boundary only (Day04 doesn't take Day040)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "AoC 2018 session relaying Matt, 30 Nov 2026: asked the orchestrator to pick the best fix. Orchestrator's call: same convention as test (a namespace target includes its children), no flag; audit's full-theorem-name targets unchanged. Check axioms too. Update docs/syntax.md or the CLI docs and the guide where they describe targets. Sonnet.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

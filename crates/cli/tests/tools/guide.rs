@@ -359,8 +359,16 @@ fn the_guide_quotes_its_examples_and_the_compiler() {
 
 /// What is wrong with one example file, if anything.
 fn example_problem(file: &str) -> Option<String> {
-    let (checked, printed) = stitchwort(&["check", file], None);
-    if file.starts_with("errors/") {
+    // An error example may be a `?`, which is an error only under `--strict`
+    // (D3817).
+    let strict = file.starts_with("errors/");
+    let args: &[&str] = if strict {
+        &["check", "--strict", file]
+    } else {
+        &["check", file]
+    };
+    let (checked, printed) = stitchwort(args, None);
+    if strict {
         return checked.then(|| format!("{file} should fail to check, but checks"));
     }
     if !checked {

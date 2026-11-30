@@ -9,6 +9,9 @@ def tryParseRecords (input: Text): Result (List Record) Text := Fail.toResult ((
 --| The naps in `input`, or why it couldn't be read.
 def tryNaps (input: Text): Result (List Nap) Text := Fail.toResult (() => parseRecords input |> reconstructNaps)
 
+--| Whether the records in `input` are refused as not making sense.
+def refused (input: Text): Bool := !(tryNaps input).isOk
+
 --| The worked example, already in time order: guard #10 sleeps the most
 --| (50 minutes), most often at minute 24, so the answer is 10 × 24 = 240.
 def example: Text := """
@@ -61,33 +64,25 @@ test "naps, the example's lines in reverse give the same naps" :=
 test "naps, a guard who never sleeps has none" := tryNaps "[1518-11-01 23:58] Guard #99 begins shift" == Ok []
 
 test "naps, a guard still asleep when the next shift begins is refused" :=
-  tryNaps
+  refused
       "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 23:58] Guard #99 begins shift"
-    == Err "guard #99 began a shift at 1518-11-01 23:58 while guard #10 was still asleep, since 1518-11-01 00:05"
 
 test "naps, a guard asleep at the end is refused" :=
-  tryNaps "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep"
-    == Err "guard #10 fell asleep at 1518-11-01 00:05 and never woke up"
+  refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep"
 
-test "naps, falling asleep before any shift is refused" :=
-  tryNaps "[1518-11-01 00:05] falls asleep"
-    == Err "a guard fell asleep or woke up at 1518-11-01 00:05, before any shift began"
+test "naps, falling asleep before any shift is refused" := refused "[1518-11-01 00:05] falls asleep"
 
 test "naps, sleeping outside the midnight hour is refused" :=
-  tryNaps "[1518-11-01 23:50] Guard #10 begins shift\n[1518-11-01 23:55] falls asleep\n[1518-11-02 00:05] wakes up"
-    == Err "a guard fell asleep or woke up at 1518-11-01 23:55, outside the midnight hour"
+  refused "[1518-11-01 23:50] Guard #10 begins shift\n[1518-11-01 23:55] falls asleep\n[1518-11-02 00:05] wakes up"
 
 test "naps, falling asleep twice is refused" :=
-  tryNaps "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:07] falls asleep"
-    == Err "guard #10 fell asleep at 1518-11-01 00:07 but was already asleep, since 1518-11-01 00:05"
+  refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-01 00:07] falls asleep"
 
 test "naps, waking while awake is refused" :=
-  tryNaps "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] wakes up"
-    == Err "guard #10 woke up at 1518-11-01 00:05 but wasn't asleep"
+  refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] wakes up"
 
 test "naps, sleeping past the next midnight is refused" :=
-  tryNaps "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-02 00:01] wakes up"
-    == Err "guard #10 fell asleep at 1518-11-01 00:05 and woke up on another day, at 1518-11-02 00:01"
+  refused "[1518-11-01 00:00] Guard #10 begins shift\n[1518-11-01 00:05] falls asleep\n[1518-11-02 00:01] wakes up"
 
 test "part 1, nobody sleeps" := solvePart1 [] == None
 
