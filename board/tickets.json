@@ -1,5 +1,5 @@
 {
-  "next": 5256,
+  "next": 5258,
   "tickets": [
     {
       "id": 47,
@@ -31208,6 +31208,38 @@
       ],
       "epic": "std-library",
       "body": "From SW-5252 (Sonnet, 30 Nov 2026): import_cost's Int/Float drift is std growth (List, Map, Zip, Int lemmas from AoC 2018 days, 28-30 Nov); per-commit numbers in docs/performance/log.md. Profile first (STITCHWORT_TIMINGS=decls on the import_cost Int program); every std program importing Int pays this.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5256,
+      "title": "A rewrite rule's own number literal is defaulted (Nat) before a ready older check that would give its type (Int), so the declaration fails at the end at the let ('expected Nat, but this has type Int'); on main and lane/SW-5238; assert_rule_closed may fire in debug",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "D3819 Fable analysis (docs/reviews/SW-5239-invariant-3-analysis.md), probe docs/reviews/SW-5239-probes/q8b.sw. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5257,
+      "title": "A calc step through a let whose lambda had a waiting part is refused (same family as SW-5254), on main and lane/SW-5238",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "D3819 Fable analysis, probe docs/reviews/SW-5239-probes/q2.sw (viaCalc). Reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
