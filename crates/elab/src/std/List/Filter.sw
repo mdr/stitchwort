@@ -90,6 +90,186 @@ theorem List.distinctMapFilter ∀ (xs: List a) (key: a → k) (p: a → Bool)
             (List.distinctMapFilter xs key p d)
         | False => List.distinctMapFilter xs key p d
 
+--| The elements `List.maxAllBy` keeps have distinct keys, if the list's
+--| elements do: it is a filter of the list.
+theorem List.maxAllByDistinctMap ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (key: a → k)
+    (distinct: List.Distinct (xs.map key)):
+    List.Distinct ((xs.maxAllBy f).map key) :=
+  match found: List.maxBy xs f with
+    | None => Trivial
+    | Some best => List.distinctMapFilter xs key (z => List.maxAllByKeep f best z) distinct
+
+--| The elements `List.minAllBy` keeps have distinct keys, if the list's
+--| elements do: it is a filter of the list.
+theorem List.minAllByDistinctMap ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (key: a → k)
+    (distinct: List.Distinct (xs.map key)):
+    List.Distinct ((xs.minAllBy f).map key) :=
+  match found: List.minBy xs f with
+    | None => Trivial
+    | Some best => List.distinctMapFilter xs key (z => List.minAllByKeep f best z) distinct
+
+--| `List.maxAllBy` of a list without repeats has no repeats.
+theorem List.maxAllByDistinct ∀ [auto ord: Ord b] (xs: List a) (f: a → b)
+    (distinct: List.Distinct xs):
+    List.Distinct (List.maxAllBy xs f) :=
+  match found: List.maxBy xs f with
+    | None => Trivial
+    | Some best => List.distinctFilter xs (z => List.maxAllByKeep f best z) distinct
+
+--| `List.maxAllBy` is empty exactly when the list is.
+theorem List.maxAllByNil ∀ [auto ord: Ord b] (xs: List a) (f: a → b): (List.maxAllBy xs f = []) ↔ (xs = []) := {
+  forward = none =>
+    match xs with
+      | [] => byComputing
+      | [x, ..rest] =>
+        let wins: ∃ (winner: a) => winner ∈ List.maxAllBy [x, ..rest] f := match found: List.maxBy [x, ..rest] f with
+          | Some best =>
+            let (Both bestIn bestMax) := List.maxBySome [x, ..rest] f best found
+            (best, (List.memMaxAllBy [x, ..rest] f best).backward (Both bestIn bestMax))
+        match wins with
+          | Witness winner member => (rewrite none at member then member).impossible,
+  backward = empty => rewrite empty
+}
+
+--| A lone winner of `List.maxAllBy` has a strictly larger key than every
+--| other member of the list. A member with a key at least as large would be
+--| a winner too.
+theorem List.maxAllByLone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (winner other: a)
+    (lone: List.maxAllBy xs f = [winner])
+    (member: other ∈ xs)
+    (differs: other ≠ winner):
+    f other < f winner :=
+  let (Both _ most) := (List.memMaxAllBy xs f winner).forward (rewrite lone then Inl byComputing)
+  match Ord.lessOrLe (f other) (f winner) with
+    | Inl beaten => beaten
+    | Inr atLeast =>
+      let alsoWins: other ∈ List.maxAllBy xs f :=
+        (List.memMaxAllBy xs f other).backward (Both member (y inXs => Ord.leTrans _ _ _ (most y inXs) atLeast))
+      rewrite lone at alsoWins then
+        match alsoWins with
+          | Inl same => (differs same.flipped).impossible
+          | Inr never => never.impossible
+
+--| In a list without repeats, a member whose key is strictly larger than
+--| every other member's is the lone winner of `List.maxAllBy`: it is a
+--| winner, and any other winner would have a key both smaller and at least
+--| as large. The elements need a decidable equality, to tell `best` from another.
+theorem List.maxAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
+    (distinct: List.Distinct xs)
+    (member: best ∈ xs)
+    (beats: ∀ (other: a) => other ∈ xs → other ≠ best → f other < f best):
+    List.maxAllBy xs f = [best] :=
+  let bestWins: best ∈ List.maxAllBy xs f :=
+    (List.memMaxAllBy xs f best).backward
+      (Both member (other inXs =>
+        match same: other == best with
+          | True => rewrite same.read then Ord.leRefl (f best)
+          | False => Ord.lessLe _ _ (beats other inXs same.read)))
+  List.eqSingletonOfAll (List.maxAllBy xs f) best (List.maxAllByDistinct xs f distinct) bestWins (winner won =>
+    let (Both inXs most) := (List.memMaxAllBy xs f winner).forward won
+    match same: winner == best with
+      | True => same.read
+      | False =>
+        let below := beats winner inXs same.read
+        let above := most best member
+        (Ord.lessIrrefl _ (Ord.lessLeTrans _ _ _ below above)).impossible)
+
+--| With two or more winners tied in `List.maxAllBy` of a list without
+--| repeats, no member has a strictly larger key than every other: it would
+--| be the lone winner ([`List.maxAllByOfBeater`]), which needs the elements'
+--| decidable equality.
+theorem List.maxAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (first second: a) (rest: List a)
+    (distinct: List.Distinct xs)
+    (tied: List.maxAllBy xs f = [first, second, ..rest]):
+    ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f other < f best) :=
+  found =>
+    match found with
+      | Witness best (Both member beats) =>
+        let lone := List.maxAllByOfBeater xs f best distinct member beats
+        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+
+--| `List.minAllBy` of a list without repeats has no repeats.
+theorem List.minAllByDistinct ∀ [auto ord: Ord b] (xs: List a) (f: a → b)
+    (distinct: List.Distinct xs):
+    List.Distinct (List.minAllBy xs f) :=
+  match found: List.minBy xs f with
+    | None => Trivial
+    | Some best => List.distinctFilter xs (z => List.minAllByKeep f best z) distinct
+
+--| `List.minAllBy` is empty exactly when the list is.
+theorem List.minAllByNil ∀ [auto ord: Ord b] (xs: List a) (f: a → b): (List.minAllBy xs f = []) ↔ (xs = []) := {
+  forward = none =>
+    match xs with
+      | [] => byComputing
+      | [x, ..rest] =>
+        let wins: ∃ (winner: a) => winner ∈ List.minAllBy [x, ..rest] f := match found: List.minBy [x, ..rest] f with
+          | Some best =>
+            let (Both bestIn bestMax) := List.minBySome [x, ..rest] f best found
+            (best, (List.memMinAllBy [x, ..rest] f best).backward (Both bestIn bestMax))
+        match wins with
+          | Witness winner member => (rewrite none at member then member).impossible,
+  backward = empty => rewrite empty
+}
+
+--| A lone winner of `List.minAllBy` has a strictly smaller key than every
+--| other member of the list. A member with a key at most as large would be
+--| a winner too.
+theorem List.minAllByLone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (winner other: a)
+    (lone: List.minAllBy xs f = [winner])
+    (member: other ∈ xs)
+    (differs: other ≠ winner):
+    f winner < f other :=
+  let (Both _ most) := (List.memMinAllBy xs f winner).forward (rewrite lone then Inl byComputing)
+  match Ord.lessOrLe (f winner) (f other) with
+    | Inl beaten => beaten
+    | Inr atLeast =>
+      let alsoWins: other ∈ List.minAllBy xs f :=
+        (List.memMinAllBy xs f other).backward (Both member (y inXs => Ord.leTrans _ _ _ atLeast (most y inXs)))
+      rewrite lone at alsoWins then
+        match alsoWins with
+          | Inl same => (differs same.flipped).impossible
+          | Inr never => never.impossible
+
+--| In a list without repeats, a member whose key is strictly smaller than
+--| every other member's is the lone winner of `List.minAllBy`: it is a
+--| winner, and any other winner would have a key both larger and at most
+--| as large. The elements need a decidable equality, to tell `best` from another.
+theorem List.minAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
+    (distinct: List.Distinct xs)
+    (member: best ∈ xs)
+    (beats: ∀ (other: a) => other ∈ xs → other ≠ best → f best < f other):
+    List.minAllBy xs f = [best] :=
+  let bestWins: best ∈ List.minAllBy xs f :=
+    (List.memMinAllBy xs f best).backward
+      (Both member (other inXs =>
+        match same: other == best with
+          | True => rewrite same.read then Ord.leRefl (f best)
+          | False => Ord.lessLe _ _ (beats other inXs same.read)))
+  List.eqSingletonOfAll (List.minAllBy xs f) best (List.minAllByDistinct xs f distinct) bestWins (winner won =>
+    let (Both inXs most) := (List.memMinAllBy xs f winner).forward won
+    match same: winner == best with
+      | True => same.read
+      | False =>
+        let below := beats winner inXs same.read
+        let above := most best member
+        (Ord.lessIrrefl _ (Ord.lessLeTrans _ _ _ below above)).impossible)
+
+--| With two or more winners tied in `List.minAllBy` of a list without
+--| repeats, no member has a strictly smaller key than every other: it would
+--| be the lone winner ([`List.minAllByOfBeater`]), which needs the elements'
+--| decidable equality.
+theorem List.minAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (first second: a) (rest: List a)
+    (distinct: List.Distinct xs)
+    (tied: List.minAllBy xs f = [first, second, ..rest]):
+    ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f best < f other) :=
+  found =>
+    match found with
+      | Witness best (Both member beats) =>
+        let lone := List.minAllByOfBeater xs f best distinct member beats
+        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+
 --| Keeping some elements keeps them distinct.
 theorem List.distinctFilter ∀ (xs: List a) (p: a → Bool) (h: List.Distinct xs): List.Distinct (List.filter xs p) :=
   match xs, h with
