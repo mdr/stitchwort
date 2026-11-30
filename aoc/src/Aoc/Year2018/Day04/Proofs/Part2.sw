@@ -1,7 +1,6 @@
 --| Part 2 is correct: `solvePart2`'s answer is the only one strategy 2
---| allows (`part2Correct`), it gives none exactly when nobody slept
---| (`part2None`), and it fails only on a tie, when no answer is the only
---| one (`part2Tie`).
+--| allows (`part2Correct`), and it fails exactly when no answer is the only
+--| one, because nobody slept or there's a tie (`part2Fails`).
 
 namespace Aoc.Year2018.Day04.Proofs
 import Aoc.Year2018.Day04 (..)
@@ -25,12 +24,11 @@ theorem pairScores ∀ (naps: List Nap):
 --| The answer is the lone guard and minute pair asleep most often: the
 --| tally's lone winner beats every other pair (`onlyWinnerBeats`).
 theorem part2Correct ∀ (naps: List Nap) (answer: Nat)
-    (solved: Fail.toResult (() => solvePart2 naps) = Ok (Some answer)):
-    OnlyStrategy2 naps answer :=
+    (solved: Fail.toResult (() => solvePart2 naps) = Ok answer):
+    Strategy2 naps answer :=
   let tally := Map.counts [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
   let scores := pairScores naps
   match mostOften: tally.maxKeysBy (_ count => count) with
-    | [] => (Option.noneNotSome answer (Result.okInjective solved)).impossible
     | [(guard, minute)] =>
       let (count, counted, _) :=
         (Map.memMaxKeysBy tally (_ count => count) (guard, minute)).forward (rewrite mostOften then Inl byComputing)
@@ -39,47 +37,32 @@ theorem part2Correct ∀ (naps: List Nap) (answer: Nat)
       (
         guard,
         minute,
-        (Option.someInjective (Result.okInjective solved)).flipped,
+        (Result.okInjective solved).flipped,
         (other otherMinute differs =>
           onlyWinnerBeats tally _ _ scores (guard, minute) mostOften positive (other, otherMinute) differs),
         positive
       )
 
---| `solvePart2`'s tally has a winner just when some nap lasts a minute.
-theorem part2None ∀ (naps: List Nap): Fail.toResult (() => solvePart2 naps) = Ok None ↔ NobodySlept naps :=
+--| `solvePart2` fails exactly when no answer is the only one: with no
+--| winner, an only answer's pair would have been tallied (`positiveWins`);
+--| with a tie, no pair beats every other (`tiedNoneBeats`); and an answer
+--| is the only one (`part2Correct`).
+theorem part2Fails ∀ (naps: List Nap):
+    (∃ (message: Text) => Fail.toResult (() => solvePart2 naps) = Err message)
+      ↔ ¬(∃ (answer: Nat) => Strategy2 naps answer) :=
   let tally := Map.counts [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
   let scores := pairScores naps
   {
-    forward = solved =>
-      (each inNaps =>
-        if short: each.awake ≤ each.asleep then short
-        else
-          let slept := sleptAtStart naps each inNaps arithmetic
-          match mostOften: tally.maxKeysBy (_ count => count) with
-            | [] => (positiveWins tally _ _ scores (each.guard, each.asleep) slept mostOften).impossible
-            | [(guard, minute)] => (Option.someNotNone _ (Result.okInjective solved)).impossible),
-    backward = nobody =>
-      match mostOften: tally.maxKeysBy (_ count => count) with
-        | [] => byComputing
-        | [(guard, minute), ..rest] =>
-          let (count, counted, _) :=
-            (Map.memMaxKeysBy tally (_ count => count) (guard, minute)).forward (rewrite mostOften then Inl byComputing)
-          let positive := Map.countsPositive _ (guard, minute) count counted
-          let none := nobodyAsleep naps nobody guard minute
-          let same := scores.left (guard, minute) count counted
-          let impossible: Void := arithmetic
-          impossible.impossible
+    forward = (message, failed) =>
+      (answer, (best, bestMinute, _, beatsAll, positive)) =>
+        match mostOften: tally.maxKeysBy (_ count => count) with
+          | [] => positiveWins tally _ _ scores (best, bestMinute) positive mostOften
+          | [first, second, ..rest] =>
+            tiedNoneBeats tally _ _ scores first second rest mostOften (best, bestMinute) ((other,
+              otherMinute) differs =>
+              beatsAll other otherMinute differs),
+    backward = noAnswer =>
+      match result: Fail.toResult (() => solvePart2 naps) with
+        | Ok answer => (noAnswer (answer, part2Correct naps answer result)).impossible
+        | Err message => (message, result)
   }
-
---| `solvePart2` fails only on a tie, and then no pair beats every other
---| (`tiedNoneBeats`), so no answer is the only one.
-theorem part2Tie ∀ (naps: List Nap) (message: Text)
-    (failed: Fail.toResult (() => solvePart2 naps) = Err message):
-    ¬(∃ (answer: Nat) => OnlyStrategy2 naps answer) :=
-  (answer, (best, bestMinute, _, beatsAll, _)) =>
-    let tally := Map.counts [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
-    match mostOften: tally.maxKeysBy (_ count => count) with
-      | [first, second, ..rest] =>
-        tiedNoneBeats tally _ _ (pairScores naps) first second rest mostOften (best, bestMinute) ((other,
-          otherMinute) differs =>
-          beatsAll other otherMinute differs)

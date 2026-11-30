@@ -33,15 +33,6 @@ theorem sleptAtStart ∀ (naps: List Nap) (nap: Nap)
     0 < timesAsleep naps nap.guard nap.asleep :=
   List.countPositive naps _ nap inNaps arithmetic
 
---| If nobody slept, nobody was asleep at any minute.
-theorem nobodyAsleep ∀ (naps: List Nap)
-    (nobody: NobodySlept naps)
-    (guard: GuardId) (minute: Nat):
-    timesAsleep naps guard minute = 0 :=
-  List.countNone naps _ (each inNaps =>
-    let short := nobody each inNaps
-    arithmetic)
-
 --| A guard's group of naps, or none, is the guard's naps.
 theorem groupNaps ∀ (naps: List Nap) (guard: GuardId):
     NonEmptyList.orEmpty (Map.get (Map.groupBy naps .guard) guard) = naps.filter (nap => nap.guard == guard) :=
