@@ -81,13 +81,22 @@ fn run(args: &Args) -> u8 {
         root: project.dir.clone(),
     }));
     let mut sources = SourceMap::new();
-    let files = match project_sources(&project.files, &project.name, &mut sources) {
-        Ok(files) => files.into_iter().collect(),
-        Err(errors) => {
-            let messages = errors.iter().map(|d| d.message.clone()).collect();
-            return refused(args, messages);
-        }
-    };
+    let files: std::collections::BTreeMap<String, String> =
+        match project_sources(&project.files, &project.name, &mut sources) {
+            Ok(files) => files.into_iter().collect(),
+            Err(errors) => {
+                let messages = errors.iter().map(|d| d.message.clone()).collect();
+                return refused(args, messages);
+            }
+        };
+    // Each file's sketch from `check`'s scan: the files outside the scope
+    // are then not parsed.
+    let scan = session.scan_cached(
+        &project.name,
+        (files.iter())
+            .map(|(p, t)| (p.clone(), t.clone()))
+            .collect(),
+    );
     let config = std::fs::read_to_string(project.dir.join("stitchwort.yaml")).ok();
     // Dropping the checked project would take a second, for nothing: the
     // process ends after this.
@@ -97,6 +106,9 @@ fn run(args: &Args) -> u8 {
         config,
         files,
     ));
+    if let Some(scan) = &scan {
+        live.use_scan(scan);
+    }
     let target = parse_target(args.target, &project.dir);
     let planned = live.rename_plan_scoped(&target, args.new_name);
     let plan = match planned {

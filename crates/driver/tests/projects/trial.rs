@@ -309,6 +309,40 @@ fn a_rename_reads_the_library_entries_check_writes() {
     });
 }
 
+/// Read from a scan's sketches, the files outside a rename's scope aren't
+/// parsed, and the rename finds and reports what it does when every file
+/// is: here a clean rename and one whose new name is taken (SW-5289).
+#[test]
+fn a_rename_from_a_scan_finds_what_one_from_parsed_files_does() {
+    run(|| {
+        let files: Vec<(String, String)> = [
+            ("src/shop.sw", SHOP),
+            ("src/report.sw", REPORT),
+            ("src/other.sw", OTHER),
+            ("src/summary.sw", SUMMARY),
+        ]
+        .iter()
+        .map(|(p, t)| (p.to_string(), t.to_string()))
+        .collect();
+        let scan = stitchwort_driver::project::Scan::new(files, STACK, "shop", None);
+        for new in ["advance", "cap"] {
+            let target = Target::Name("Shop.step".to_string());
+            let outcome = |scanned: bool| {
+                let mut live = wider_project();
+                if scanned {
+                    live.use_scan(&scan);
+                }
+                let plan = live.rename_plan_scoped(&target, new).unwrap().unwrap();
+                let trial = checked(live.trial(&plan.edits, &plan.promise).unwrap());
+                (plan.edits, trial.problems, live.order())
+            };
+            let scanned = outcome(true);
+            assert_eq!(scanned, outcome(false));
+            assert_eq!(scanned.1.is_empty(), new == "advance", "{:?}", scanned.1);
+        }
+    });
+}
+
 #[test]
 fn a_new_error_is_a_problem() {
     run(|| {
