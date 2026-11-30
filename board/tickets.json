@@ -32076,7 +32076,7 @@
     {
       "id": 5302,
       "title": "Rename and the trial check namespaces in parallel, before and after the edit, as check does (up to STITCHWORT_JOBS workers): today the trial re-checks the users of a renamed namespace one at a time (Aoc.Common.adjacent: 119 users, ~28 s); same guarantee, every result still compared",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5302",
       "labels": [
@@ -32084,7 +32084,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Matt, 30 Nov 2026: 'It seems a reasonable idea for us to do checking in parallel, both before and after the rename.' From SW-5289's profile (adjacent's trial 26 s, all 119 users of Aoc.Common re-elaborated because their cache keys cover its interface). Profile first; reuse check's worker scheduler rather than a new one; measure adjacent and one day's rename before and after (instruction counts and wall, noting load). Opus (driver, caching). Every lane-run respects STITCHWORT_JOBS=2 except the agreed before/after measurements.",
+      "body": "Matt, 30 Nov 2026: 'It seems a reasonable idea for us to do checking in parallel, both before and after the rename.' From SW-5289's profile (adjacent's trial 26 s, all 119 users of Aoc.Common re-elaborated because their cache keys cover its interface). Profile first; reuse check's worker scheduler rather than a new one; measure adjacent and one day's rename before and after (instruction counts and wall, noting load). Opus (driver, caching). Every lane-run respects STITCHWORT_JOBS=2 except the agreed before/after measurements.\n\nLane (Opus, 30 Nov): done in a40971fc3. LiveProject::fill_ahead_with takes check's fill (parallel::fill_ahead); after a step writes an entry that 6+ namespaces left in the plan use, the rest of the plan is filled by STITCHWORT_JOBS workers from the texts in memory, then the steps replay. rename and trial_cmd::load use it (not --no-cache / --no-project-cache, not the LSP). Measured, 8 workers: adjacent 27.6 s -> 12.6 s (trial only), 62 s -> 20 s (both checks), real rename 55 s -> 17 s; peak RSS 1.1 -> 2.6-3.7 GB. Day 4 unchanged (14.7G instr, no fill). Tests: projects trial/refactor/proofs_only/rename (33 pass), cli server rename:: (12 pass, new a_rename_says_the_same_with_one_job_or_four), lsp it rename:: (9 pass); new driver test a_rename_filled_in_parallel_finds_what_a_serial_one_does. Perf log entry added.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
