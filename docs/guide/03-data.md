@@ -280,10 +280,11 @@ def Colour.isWarm: Colour → Bool
   | Red | Yellow => True
   | Green | Blue => False
 
-def keyMove (key: Char): Option Text := match key with
-  | 'k' | 'w' => Some "north"
-  | 'j' | 's' => Some "south"
-  | _ => None
+def keyMove (key: Char): Option Text :=
+  key
+    |> match some
+      | 'k' | 'w' => "north"
+      | 'j' | 's' => "south"
 
 test "or-patterns" := Colour.isWarm Yellow ∧ ¬Colour.isWarm Blue ∧ keyMove 'w' == Some "north" ∧ keyMove 'x' == None
 
@@ -304,15 +305,14 @@ A text in quotes matches exactly that text, so a table of words reads as a table
 ```stitchwort
 type Keyword = | Def | Theorem | Match
 
-def keyword (word: Text): Option Keyword := match word with
-  | "def" => Some Def
-  | "theorem" => Some Theorem
-  | "match" => Some Match
-  | _ => None
+def keyword (word: Text): Option Keyword :=
+  word
+    |> match some
+      | "def" => Def
+      | "theorem" => Theorem
+      | "match" => Match
 
-def afterArrow: List Char → Option (List Char)
-  | "->" ++ more => Some more
-  | _ => None
+def afterArrow: List Char → Option (List Char) := match some | "->" ++ more => more
 
 def flagName: Text → Option Text
   | "--" => None
