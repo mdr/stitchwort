@@ -15,7 +15,7 @@ def main(): {IO, Fail} () :=
   IO.print "Part 2: ${solvePart2 naps |> .orFail "nobody fell asleep"}"
 
 --| A guard's ID, the number after `#` in `Guard #10 begins shift`.
-type GuardId = Nat
+type GuardId = new Nat
 
 --| One line of the input: when something happened, and what.
 type Record = { time: Timestamp, event: Event }
@@ -49,7 +49,7 @@ def timestamp(): {Parse Char} Timestamp := {
 
 --| `Guard #10 begins shift`, `falls asleep` or `wakes up`.
 def event(): {Parse Char} Event := Parse.oneOf [
-  () => BeginsShift (Parse.text "Guard #"; Parse.nat()) |> Parse.before " begins shift",
+  () => BeginsShift (GuardId (Parse.text "Guard #"; Parse.nat())) |> Parse.before " begins shift",
   () => Parse.pick [("falls asleep", FallsAsleep), ("wakes up", WakesUp)]
 ]
 
@@ -132,7 +132,7 @@ def solvePart1 (naps: List Nap): {Fail} Option Nat := Abort.toOption (() =>
   let guard :=
     byGuard.maxKeysBy (_ guardNaps => guardNaps.sumBy .length) |> theOne "guards tie for the most minutes asleep"
   let minute := byGuard.get guard |> .orAbort |> mostAsleepMinute
-  guard * minute)
+  guard.value * minute)
 
 --| The minute of the midnight hour that falls within the most of these naps.
 --| Gives up if every nap is empty; fails on a tie.
@@ -147,7 +147,7 @@ def solvePart2 (naps: List Nap): {Fail} Option Nat := Abort.toOption (() =>
       |> Map.counts
       |> .maxKeysBy (_ count => count)
       |> theOne "guard and minute pairs tie for the most asleep"
-  guard * minute)
+  guard.value * minute)
 
 --| The one winner. Gives up if there is none; several winners fail, saying
 --| how many tied and over what.
