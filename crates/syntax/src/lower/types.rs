@@ -88,6 +88,72 @@ impl<'f> Lower<'f> {
             ctors,
             record: kind != NodeKind::DataType,
             interface: kind == NodeKind::Interface,
+            new_type: None,
+            attrs,
+        })
+    }
+
+    /// `type GuardId = new Nat` (or `type Tagged (a: Type) = new a`, or with
+    /// `with literals`): the record `{ value: Nat }`, with its one
+    /// constructor named as the type, so `GuardId 10` builds one and
+    /// `| GuardId n` matches it (docs/proposals/microtypes-2.md §4 (a)).
+    pub(super) fn new_type(&self, root: Node<'f>) -> Lowering<Decl> {
+        let kind = NodeKind::NewType;
+        let attrs = self.leading_attributes(root)?;
+        let keyword = required(root.leaf(&Tok::KwType), kind, "`type`")?;
+        let name = as_leaf_after(root, &Tok::KwType).and_then(name);
+        let name = required(name, kind, "its name")?;
+        let (mut params, mut auto_params) = (Vec::new(), Vec::new());
+        for binder in root.child_nodes().filter(|n| n.kind() == NodeKind::Binder) {
+            let written = self.binder(binder)?;
+            for binder in written.binders() {
+                params.push(binder);
+                auto_params.push(written.auto);
+            }
+        }
+        let sort = match root.child(NodeKind::ResultType) {
+            Some(result) => self.indices(result)?.1,
+            None => None,
+        };
+        let word = root
+            .own_leaves()
+            .find(|leaf| matches!(leaf.tok(), Tok::Lower(w) if w == "new"));
+        let word = required(word, kind, "`new`")?;
+        let body = required(root.child(NodeKind::Body), kind, "its base type")?;
+        let base = required(body.children().next(), NodeKind::Body, "its base type")?;
+        let base = self.expr(base)?;
+        let literals = root.leaf(&Tok::KwWith).is_some();
+        let ctor = CtorDecl {
+            attrs: Vec::new(),
+            name: name.clone(),
+            fields: vec![Binder {
+                name: Name {
+                    text: "value".into(),
+                    span: word.span(),
+                },
+                ty: base,
+                attrs: Vec::new(),
+            }],
+            implicit: Vec::new(),
+            defaults: Vec::new(),
+            result: None,
+            braced: false,
+        };
+        let last = required(last_token(root), kind, "its tokens")?;
+        Ok(Decl::Data {
+            span: keyword.span().to(last),
+            name,
+            params,
+            auto_params,
+            indices: Vec::new(),
+            sort,
+            ctors: vec![ctor],
+            record: true,
+            interface: false,
+            new_type: Some(crate::ast::NewType {
+                literals,
+                span: word.span(),
+            }),
             attrs,
         })
     }

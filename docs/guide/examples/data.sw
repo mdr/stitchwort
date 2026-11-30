@@ -1,5 +1,5 @@
 -- Chapter 3: variants, records and pattern matching.
-import Std (List, Nat, Text)
+import Std (List, Map, Nat, Text)
 
 -- begin variant
 type Shape = | Circle (radius: Nat) | Rect (width: Nat) (height: Nat) | Dot
@@ -226,3 +226,28 @@ def adultName (people: List Person): Text := match findAdult people with
 test "found" := adultName [newborn "Bo", ada] == "Ada"
 test "with helpers" := (findAdult []).map .name |> .getOrElse "nobody" == "nobody"
 -- end option
+
+-- begin new-types
+type GuardId = new Nat
+type UserId = new Text
+
+def guards: List GuardId := [99, 10, 42].map GuardId
+
+def GuardId.next (id: GuardId): GuardId := match id with | GuardId n => GuardId (n + 1)
+
+def naps: Map GuardId Nat := Map.fromList [(GuardId 10, 50), (GuardId 99, 30)]
+
+test "built and read by name" := (GuardId 10).next.value == 11
+test "compared and ordered by the value" := guards.sort == [GuardId 10, GuardId 42, GuardId 99]
+test "a map key" := naps.get (GuardId 99) == Some 30
+test "printed as the value" := "guard #${GuardId 10}, user ${UserId "u1"}" == "guard #10, user u1"
+test "in a list, as written" := "${[GuardId 1]}" == "[GuardId 1]"
+-- end new-types
+
+-- begin new-literals
+type Seconds = new Nat with literals
+
+def timeout: Seconds := 30
+
+test "a numeral is a Seconds" := timeout == Seconds 30
+-- end new-literals

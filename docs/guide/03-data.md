@@ -523,6 +523,46 @@ A synonym's functions are found by dot notation where the value's type mentions 
 
 A type mismatch names the type as you wrote it: `def g: Grid := 3` says it expected `Grid`, not `List (List Nat)` (`examples/reject/expected-type-as-written.sw`).
 
-To make a new type that can't be mixed up with the old one (a `UserId` that isn't any `Text`), use a one-field record instead. At run time a one-field record costs nothing; it is stored as its field.
+To make a new type that can't be mixed up with the old one (a `UserId` that isn't any `Text`), write `new` before it, below.
 
-More: [syntax.md, Records](../syntax.md#records), [Field defaults](../syntax.md#field-defaults), [`match`](../syntax.md#match), and the design notes [records.md](../proposals/records.md) and [variant-fields.md](../proposals/variant-fields.md).
+## Types of their own: `new`
+
+`type GuardId = new Nat` makes a type that holds one `Nat` but is not a `Nat`, and not any other type over `Nat`: passing a `GuardId` where a `BadgeId`, or a plain number, is wanted is an error. Its name builds one and matches one, and `.value` takes the number out:
+
+<!-- snippet: data.sw#new-types -->
+```stitchwort
+type GuardId = new Nat
+type UserId = new Text
+
+def guards: List GuardId := [99, 10, 42].map GuardId
+
+def GuardId.next (id: GuardId): GuardId := match id with | GuardId n => GuardId (n + 1)
+
+def naps: Map GuardId Nat := Map.fromList [(GuardId 10, 50), (GuardId 99, 30)]
+
+test "built and read by name" := (GuardId 10).next.value == 11
+test "compared and ordered by the value" := guards.sort == [GuardId 10, GuardId 42, GuardId 99]
+test "a map key" := naps.get (GuardId 99) == Some 30
+test "printed as the value" := "guard #${GuardId 10}, user ${UserId "u1"}" == "guard #10, user u1"
+test "in a list, as written" := "${[GuardId 1]}" == "[GuardId 1]"
+```
+
+- `GuardId 10` builds one, `ids.map GuardId` builds many, and `| GuardId n => …` (or `let GuardId n := id`) takes one apart. Where a type is written, `GuardId` is the type.
+- `==`, `<` and a `Map` key work, comparing the values: `a < b` is `a.value < b.value`, so a proof about ids can use what it knows about numbers.
+- `${id}` prints the value, `10`; inside a list or a test's output it is shown as written, `GuardId 10`, so you can tell it from a number.
+- A bare `10` where a `GuardId` is wanted is an error that says to write `GuardId 10`, and a `Nat` variable `n` one that says to write `GuardId n`; the other way round, write `id.value`. That is the point: `lookup 10` shouldn't compile when `lookup` takes a guard.
+- A type parameter is allowed, `type Tagged (a: Type) = new a`.
+- Underneath it is a one-field record, `{ value: Nat }`, so `{ value = 10 }` works too, and it costs nothing at run time: it is stored as its value, and crosses to JavaScript as the value (`export type GuardId = bigint`).
+
+For a type where bare numbers are natural, the declaration can let them in with `with literals`; a variable of the base type still has to be wrapped:
+
+<!-- snippet: data.sw#new-literals -->
+```stitchwort
+type Seconds = new Nat with literals
+
+def timeout: Seconds := 30
+
+test "a numeral is a Seconds" := timeout == Seconds 30
+```
+
+More: [syntax.md, Records](../syntax.md#records), [`new` types](../syntax.md#new-types), [Field defaults](../syntax.md#field-defaults), [`match`](../syntax.md#match), and the design notes [records.md](../proposals/records.md) and [variant-fields.md](../proposals/variant-fields.md).

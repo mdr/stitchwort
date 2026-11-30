@@ -250,6 +250,7 @@ impl<'f> Lower<'f> {
                 Ok(LoweredDecl::Decls(vec![self.data(root)?]))
             }
             NodeKind::TypeSynonym => self.type_synonym(root).map(LoweredDecl::Decls),
+            NodeKind::NewType => Ok(LoweredDecl::Decls(vec![self.new_type(root)?])),
             NodeKind::Ability => Ok(LoweredDecl::Decls(vec![self.ability(root)?])),
             NodeKind::Error if root.signature_kept() => {
                 Ok(LoweredDecl::Decls(vec![self.kept_signature(root)?]))

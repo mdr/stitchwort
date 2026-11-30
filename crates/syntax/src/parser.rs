@@ -1997,6 +1997,18 @@ impl<'t> Parser<'t> {
         if !self.eat(&Tok::Equals) {
             return Ok(NodeKind::DataType);
         }
+        if self.new_type_ahead() {
+            if let Some(ty) = first_index {
+                return Err(error(
+                    self.lowered_span(ty),
+                    "a `new` type can't have indices: `->` after the colon is only for a \
+                     data type's indices",
+                )
+                .into());
+            }
+            self.new_type()?;
+            return Ok(NodeKind::NewType);
+        }
         if !matches!(self.peek(), Some(Tok::LBrace | Tok::Pipe)) {
             if let Some(ty) = first_index {
                 return Err(error(
@@ -2101,6 +2113,40 @@ impl<'t> Parser<'t> {
                 .into());
         }
         Ok(NodeKind::DataType)
+    }
+
+    /// Whether `new` and a type start the declaration's body, after `=`:
+    /// `type GuardId = new Nat`. `new` is a name everywhere else, so only
+    /// `new` followed by something that starts a type counts.
+    fn new_type_ahead(&self) -> bool {
+        matches!(self.peek(), Some(Tok::Lower(w)) if w == "new")
+            && matches!(
+                self.peek_at(1),
+                Some(Tok::Upper(_) | Tok::Lower(_) | Tok::LParen)
+            )
+    }
+
+    /// `new Nat` or `new Nat with literals`, after `type T =`: a one-field
+    /// record whose name is its constructor (docs/proposals/microtypes-2.md).
+    /// The base type is one application, in a [`NodeKind::Body`].
+    fn new_type(&mut self) -> Result<()> {
+        self.bump();
+        let base = self.mark();
+        self.app()?;
+        self.node(base, NodeKind::Body);
+        if self.eat(&Tok::KwWith) {
+            match self.peek() {
+                Some(Tok::Lower(w)) if w == "literals" => {
+                    self.bump();
+                }
+                _ => {
+                    return Err(self
+                        .unexpected("`literals`: `type T = new Nat with literals`")
+                        .into());
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The abilities in a record type's braces at the cursor, if they hold an

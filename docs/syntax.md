@@ -848,9 +848,28 @@ A lambda with a written parameter type (`(x: T) => …`) is left alone: the clau
 
 Examples: `examples/accept/lint-match-some.sw`, `lint-match-lambda.sw`, `lint-matches.sw`, `lint-own-constructors.sw`, `lint-not-firing.sw`, `lint-allow-unused.sw`, `lint-to-set.sw`, `lint-option-map.sw`, `lint-bool-compare.sw`, `lint-is-empty.sw`, `lint-values-not-firing.sw`, `lint-insert-new.sw`, `lint-conjunction-record.sw`, `lint-named-arguments.sw` (and the last three's `-not-firing` files), `lint-comprehension.sw`, `lint-method-section.sw`, `lint-range.sw`, `lint-shadow.sw`, `lint-nonempty-brackets.sw`, `lint-membership.sw`, `lint-membership-list.sw` (and their `-not-firing` files); `examples/projects/accept/lint-levels`, `examples/projects/reject/lint-level-error`, `config-unknown-lint`; `examples/reject/lint-allow-unknown.sw`.
 
+## New types
+
+`type GuardId = new Nat` declares a type of its own around one value (docs/proposals/microtypes-2.md, D3828 to D3831; `examples/accept/new-type.sw`):
+
+```
+type GuardId = new Nat
+type UserId = new Text
+type Tagged (a: Type) = new a
+type Seconds = new Nat with literals
+```
+
+- **It is a one-field record**, `{ value: Nat }`, whose one constructor is named as the type, where any other record's is `%mk`. So `GuardId 10` builds one, `ids.map GuardId` passes the constructor, `| GuardId n => …` and `let GuardId n := id` match one, and `id.value`, `{ value = 10 }`, `GuardId.ext` and record eta work as for any record. Where a type is written (a signature, a type's argument, anything checked against `Type`), `GuardId` is the type; anywhere else it is the constructor, with no `E-AMBIGUOUS` (which a data type `type Feet = | Feet (n: Nat)` still gets). `GuardId.GuardId` names the constructor anywhere. Type parameters are allowed; indices are not. The base type is one application: `new (List Nat)`, `new (Nat -> Nat)` in brackets. `new` is a word only right after `type T =` and before a type; elsewhere it is an ordinary name.
+- **Distinct from its base and from every other type**: a `GuardId` where a `BadgeId` or a `Nat` is expected is `E-TYPE-MISMATCH`, and so is a `Nat` where a `GuardId` is. The notes say how to cross: a `Nat` variable `n` passed for a `GuardId` gets "wrap it, `GuardId n`", and a `GuardId` variable `id` passed for a `Nat` gets "take its value, `id.value`" (`examples/reject/new-type-base-variable.sw`, `new-type-value.sw`, `new-type-mixed-ids.sw`).
+- **Literals are the constructor's** (D3829): a numeral or a text literal where a `GuardId` is expected is `E-TYPE-MISMATCH` with the note "write `GuardId 10`" (`new-type-numeral.sw`, `new-type-text-literal.sw`). `with literals` after the base opts in, as Lean's `OfNat` does: then a numeral (or `-k`, for a base that has negatives) or a text literal where the type is expected is the constructor applied to the literal checked at the base, `def timeout: Seconds := 30` being `Seconds 30`. A variable of the base type is never converted, either way. The opt-in is kept as the definition `T.%literals` beside the type, so a module that imports the type has it too. After `with`, only `literals` (`E-PARSE`, `new-type-with-what.sw`).
+- **Printing** (D3830): the derived `Show`'s `toText`, which `${…}` and `IO.print` use, is the value's own, `10` or `u1`; its `toSource`, which a list, an `Option`, another record and a test's failure use, is the constructor applied, `GuardId 10`, `UserId "u1"`. Goals and messages write a value as `GuardId 10` too.
+- **`==` and the order are the field's.** The derived `DecEq` decides `a = b` by the field's test, so `(a == b) = (a.value == b.value)` is `byComputing`. The derived `Ord` is `Ord.byKey T.value T.ext`, so `a < b` *is* `a.value < b.value` (and `<=` likewise) by unfolding: `theorem ∀ (a b: GuardId) (h: a < b): a.value < b.value := h` checks, and `arithmetic` reads a hypothesis `a < b` about ids as one about their values. A `Map GuardId V` is ordered as `Map Nat V` is. (A record declared with braces still gets the lexicographic derived order, whose `<` is `T.%compare a b = Less`, SW-5311.)
+- **At run time and at the JS boundary it is its field**: stored as the value (D866), and crossing as `js.unboxed` makes a record cross, `export type GuardId = bigint;`, `export type UserId = string;`, a `Map UserId V` as a plain object. A `new` type with type parameters, or over an `Option`, crosses as an object, as `js.unboxed` refuses those.
+- **Formatting**: `stitchwort fmt` prints `type T = new B` and `… with literals` on one line; the self-hosted formatter (`tools/fmt`) refuses a file with one, as it does any `type` declaration outside its slices (D3831).
+
 ## Microtypes
 
-A *microtype* is a type of its own around one value, so that ids of different kinds can't be mixed up: a one-field record is a different type from any other, with the same fields or not, and `@[js.unboxed]` makes it cross to JavaScript as the value itself (docs/proposals/microtypes.md):
+A *microtype* is a type of its own around one value, so that ids of different kinds can't be mixed up. `type UserId = new Text` ([New types](#new-types)) is the short way to declare one; it is the record below with its constructor, printing and boundary form filled in. A one-field record is a different type from any other, with the same fields or not, and `@[js.unboxed]` makes it cross to JavaScript as the value itself (docs/proposals/microtypes.md):
 
 ```
 import Std (Map, Option, Show, Text)

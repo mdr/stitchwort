@@ -221,6 +221,9 @@ impl Elaborator {
                 return Ok(());
             }
         };
+        if self.kernel.data(d).new_type() {
+            return self.derive_new_type_ord(d, &plan);
+        }
         // The helpers `DecEq` declares, in case it didn't (its module wrote
         // its own instance).
         for (ri, &r) in group.iter().enumerate() {
@@ -264,6 +267,51 @@ impl Elaborator {
             }
         }
         Ok(())
+    }
+
+    /// A `new` type's order, stated through its field
+    /// (docs/proposals/microtypes-2.md §4 (a)):
+    ///
+    /// ```text
+    /// instance T.%instOrd : [%p0 : _] -> [auto ord: Ord %p0] -> Std.Ord (T %p0) :=
+    ///   Std.Ord.byKey T.value T.ext
+    /// ```
+    ///
+    /// so `a < b` is `a.value < b.value` and `a <= b` is `a.value <= b.value`
+    /// by unfolding, not a `T.%compare a b = Less` that only `T`'s laws say
+    /// anything about, as the lexicographic order of other records is.
+    fn derive_new_type_ord(&mut self, d: DataId, plan: &Plan) -> Result<()> {
+        let data = self.kernel.data(d);
+        let s = Src { span: data.span() };
+        let (_, ty_name, this) = self.member_shape(&s, &plan.members[0]);
+        let instance = format!("{ty_name}.%instOrd");
+        let ty = ord_params(&s, data, plan)(s.app(s.var("Std.Ord"), vec![this]));
+        let body = s.app(
+            s.var("Std.Ord.byKey"),
+            vec![
+                s.var(&format!("{ty_name}.value")),
+                s.var(&format!("{ty_name}.ext")),
+            ],
+        );
+        let definition = (
+            s.signature(&instance, ty, true),
+            vec![s.equation(&instance, Vec::new(), body)],
+        );
+        self.clear_metas();
+        let result = self.definitions(&[definition]);
+        self.clear_metas();
+        match result {
+            Ok(()) => Ok(()),
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(e) => {
+                self.tables.no_ord.insert(
+                    &self.session.owners,
+                    d,
+                    format!("deriving it failed: {}", e.message),
+                );
+                Ok(())
+            }
+        }
     }
 
     /// `T.%instOrd` for the type `d` of a group whose derived orders are

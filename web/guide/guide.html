@@ -21,6 +21,11 @@
   <pre data-src="03-data.sw"></pre>
 </section>
 
+<section data-slug="new-types" data-title="Types of their own: new">
+  <p><code>type GuardId = new Nat</code> makes a type that holds a number but can't be mixed up with one, or with another id. Its name builds it (<code>GuardId 10</code>) and matches it (<code>| GuardId n</code>), <code>.value</code> takes the number out, and <code>${id}</code> prints just the number. A bare <code>10</code> where a <code>GuardId</code> is wanted is an error that says to write <code>GuardId 10</code>, unless the type was declared <code>with literals</code>. <code>==</code>, <code>&lt;</code> and <code>Map</code> keys compare the values, and at run time it costs nothing: it is stored as its value.</p>
+  <pre data-src="50-new-types.sw"></pre>
+</section>
+
 <section data-slug="variant-fields" data-title="Constructors with named fields">
   <p>Declare a constructor's fields in braces, <code>| Circle { id: Text, radius: Nat }</code>, and you can use their names. <code>Circle { radius = 3, id }</code> builds one by name, in any order, and a pattern <code>Circle { radius, .. }</code> picks fields by name. When every constructor has a field of the same name and type, as <code>id</code> is here, the field works on the whole type: <code>shape.id</code> reads it and <code>{ shape | id = x }</code> changes it, whichever constructor the shape is. A constructor declared with brackets, like <code>Some</code>, takes braces as a record argument instead: <code>Some { name = "tea", price = 3 }</code>.</p>
   <pre data-src="04-variant-fields.sw"></pre>
