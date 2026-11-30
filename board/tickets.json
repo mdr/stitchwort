@@ -32202,7 +32202,7 @@
     {
       "id": 5308,
       "title": "VS Code keywords coral in Dark 2026 read as error-red; Matt wants a subtler keyword colour; also in his screenshot let looks function-coloured and an ability row's names differ; find a standard scope that themes colour quietly, or propose options",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5308",
       "labels": [
@@ -32213,7 +32213,11 @@
       "body": "Matt, 30 Nov 2026, after SW-5299: 'I'm always wary of anything that looks a bit reddish ... that's for me the color of errors ... the keyword is ... not that interesting ... it probably needs a sort of subtler color.'\n\nD3826 (Matt, 30 Nov 2026: 'let's try a muted blue'): keywords on storage.modifier.stitchwort (#569CD6 in Dark 2026, Dark Modern and Dark+, from the 1.147 theme files); the semantic keyword token mapped there too; check light themes; check and fix let coloured as a function in his screenshot. No colours set by the extension.\n\nLane done (Sonnet): keywords on storage.modifier.stitchwort, hole storage.modifier.hole.stitchwort, semantic keyword mapped; colours resolved against 6 installed themes (see docs/proposals/vscode-colours.md). The lavender let was not reproducible (grammar and server both clean); guard tests added.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "3dc0a8591",
+        "4d3e76c74",
+        "8fe141e88"
+      ]
     },
     {
       "id": 5309,
