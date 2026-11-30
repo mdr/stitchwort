@@ -1,5 +1,5 @@
 {
-  "next": 5292,
+  "next": 5293,
   "tickets": [
     {
       "id": 47,
@@ -31880,6 +31880,22 @@
       ],
       "epic": "syntax-language",
       "body": "D3823 (Matt, 30 Nov 2026: 'Yeah, let's add that'). Design: docs/proposals/direct-style-option.md (SW-5285, Fable) — calls taken per its recommendations (written Some, no do, <- and ←, tools/fmt refuses). Opus (syntax/core language). Do not edit aoc/src/Aoc/Year2018 (AoC 2018 session adopts it).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5292,
+      "title": "State.update costs two effect operations (get then put); add a one-step State operation (Lean's modifyGet / Haskell's state: s → (s, a)) so a draw or update is one operation, which also gives one argument per roll in the roguelike's generator proof",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-5273 (Sonnet, 30 Nov 2026).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
