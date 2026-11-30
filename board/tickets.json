@@ -31310,9 +31310,9 @@
     {
       "id": 5259,
       "title": "D3819 pilot: a check left waiting in a let's value is resumed, without defaults, at the end of an application that uses the let's variable (scope-based invariant 3); replaces SW-5239's rewrite retry if its predictions hold",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5259",
       "labels": [
         "kind:feature",
         "impact:medium"
