@@ -1,5 +1,5 @@
 {
-  "next": 5295,
+  "next": 5299,
   "tickets": [
     {
       "id": 47,
@@ -31909,7 +31909,7 @@
     {
       "id": 5293,
       "title": "VS Code colours rethink: the pink/purple is used for keywords and for some functions and methods but not others (mostAsleepMinute and .minutes pink; .maxBy, Map.counts, .length yellow; .guard plain), with no visible rule; audit what the LSP's semantic tokens and the TextMate grammar emit and propose a consistent colour scheme",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -31934,6 +31934,70 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 30 Nov 2026: 'we've been making language changes in the last few days and today. Can we make sure we update the language reference ... or the language guide? ... anything that might be nice to have in the feature tour should be updated.' Excludes let p <- e (SW-5291 documents it). Std additions the AoC 2018 session asked for are fine to document; don't edit aoc/src/Aoc/Year2018.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5295,
+      "title": "Semantic tokens colour every function declaration as a plain variable: semantic_marks (crates/driver/src/marks.rs) looks for -> in the printed type, which uses →; the test checks only a use; the playground has the same bug",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293 (Opus, 30 Nov 2026), docs/proposals/vscode-colours.md. Reproduce first; add a test on a declaration.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5296,
+      "title": "Semantic tokens: a qualified name like Map.counts or IO.print is one token, so the namespace part takes the function's colour; split it (namespace/type + function)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5297,
+      "title": "TextMate grammar's definition rule picks Nap, not minutes, as the function name in def Nap.minutes (shows before semantic tokens arrive)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5298,
+      "title": "docs/guide/01-getting-started.md says VS Code shows declarations in bold; only the playground does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5293; may be settled by D3824.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
