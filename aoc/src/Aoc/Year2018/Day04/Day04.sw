@@ -104,19 +104,13 @@ def nap (guard: GuardId): {Parse Record} Nap :=
   else { guard, asleep = asleep.minute, awake = awake.minute }
 
 --| When the record says the guard on duty fell asleep, if it says so.
-def Record.fellAsleep (record: Record): Option Timestamp := match record.event with
-  | FallsAsleep => Some record.time
-  | _ => None
+def Record.fellAsleep (record: Record): Option Timestamp := record.event |> match some | FallsAsleep => record.time
 
 --| When the record says the guard on duty woke up, if it says so.
-def Record.wokeUp (record: Record): Option Timestamp := match record.event with
-  | WakesUp => Some record.time
-  | _ => None
+def Record.wokeUp (record: Record): Option Timestamp := record.event |> match some | WakesUp => record.time
 
 --| The guard whose shift this event begins, if it begins one.
-def Event.shiftGuard: (event: Event) → Option GuardId
-  | BeginsShift guard => Some guard
-  | _ => None
+def Event.shiftGuard: Event → Option GuardId := match some | BeginsShift guard => guard
 
 --| How many minutes the nap lasts.
 def Nap.length (nap: Nap): Nat := nap.awake - nap.asleep
