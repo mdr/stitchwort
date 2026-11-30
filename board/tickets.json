@@ -30132,9 +30132,9 @@
     {
       "id": 5194,
       "title": "lint --fix=membership: (1) refused at 2020 Day01 Proofs.sw:95 findPairSound with E-TYPE-MISMATCH ('in needs a list, a set or a map on its right'); (2) 26 leftover L-MEMBERSHIP hints are in declarations the fix log never mentions (not fixed, skipped or refused), e.g. 2018 Day01 Proofs/Modular.sw:101 (a hypothesis's type) and :186 (a let's annotation in a proof); every offered fix should be accounted for in --json",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5194",
       "labels": [
         "kind:bug",
         "impact:low"
