@@ -13,6 +13,9 @@ def main(): {IO, Fail} () :=
   let naps := IO.readAll() |> parseRecords |> reconstructNaps
   IO.print "Part 1: ${solvePart1 naps |> .orFail "nobody fell asleep"}"
 
+--| A guard's ID, the number after `#` in `Guard #10 begins shift`.
+type GuardId = Nat
+
 --| One line of the input: when something happened, and what.
 type Record = { time: Timestamp, event: Event }
 
@@ -22,7 +25,7 @@ type Timestamp = { year: Nat, month: Nat, day: Nat, hour: Nat, minute: Nat }
 
 type Event =
   --| `Guard #10 begins shift`.
-  | BeginsShift (guard: Nat)
+  | BeginsShift (guard: GuardId)
   --| `falls asleep`, said of the guard on duty.
   | FallsAsleep
   --| `wakes up`, said of the guard on duty.
@@ -61,16 +64,16 @@ def Timestamp.sameDay (time other: Timestamp): Bool :=
 --| A spell of one guard asleep at their post, in minutes of the midnight
 --| hour: asleep from `asleep` up to but not including `awake`, the minute
 --| they wake up counting as awake.
-type Nap = { guard: Nat, asleep: Nat, awake: Nat }
+type Nap = { guard: GuardId, asleep: Nat, awake: Nat }
 
 --| Where the walk through the records has got to.
 type Watch =
   --| No shift has begun yet.
   | BeforeShifts
   --| `guard` is on duty and awake.
-  | Awake (guard: Nat)
+  | Awake (guard: GuardId)
   --| `guard` is on duty and fell asleep at `since`.
-  | Asleep (guard: Nat) (since: Timestamp)
+  | Asleep (guard: GuardId) (since: Timestamp)
 
 --| The naps the records describe, in time order. The records may come in
 --| any order. The puzzle promises that a `falls asleep` or `wakes up`
@@ -114,7 +117,13 @@ def Nap.minutes (nap: Nap): List Nat := nap.asleep ..< nap.awake
 --| they were most often asleep. `None` if nobody slept. Ties go to the
 --| smallest guard ID, and to the earliest minute (`maxBy` keeps the first).
 def solvePart1 (naps: List Nap): Option Nat :=
-  let sleepiest := naps.groupBy .guard |> .toList |> .maxBy (((guard, own)) => own.toList.sumBy .length)
-  sleepiest
-    |> .flatMap (((guard, own)) =>
-      own.toList.flatMap .minutes |> Map.counts |> .toList |> .maxBy .snd |> .map (((minute, times)) => guard * minute))
+  let sleepiest := naps.groupBy .guard |> .toList |> .maxBy (((_, guardNaps)) => guardNaps.sumBy .length)
+  sleepiest |> .flatMap (((guard, guardNaps)) => mostAsleepMinute guardNaps |> .map (minute => guard * minute))
+
+--| The minute of the midnight hour that falls within the most of these naps.
+--| `None` if every nap is empty. Ties go to the earliest minute.
+def mostAsleepMinute (naps: NonEmptyList Nap): Option Nat := naps.flatMap .minutes |> Map.counts |> maxKeyBy .snd
+
+--| The key of the entry with the largest `f (key, value)`, or `None` for an
+--| empty map. Ties go to the smallest key, as `List.maxBy` keeps the first.
+def maxKeyBy [auto ord: Ord b] (m: Map k v [ord := o]) (f: (k, v) → b): Option k := m.toList.maxBy f |> .map .fst
