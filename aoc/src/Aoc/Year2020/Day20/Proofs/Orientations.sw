@@ -171,7 +171,7 @@ theorem rotateEdges ∀ (image: Image) (k: Nat)
           let width: first.length = Succ k := turnedSized.left
           let top: List.filterMap [first, ..rest] (.get 0) = left := calc List.filterMap [first, ..rest] (.get 0)
             _ = [first, ..rest].map (.headOr Calm) := firstColumn Calm [first, ..rest] k turnedSized
-            _ = image.rows.reverse.map (.headOr Calm) := Eq.cong (rows => rows.map (.headOr Calm)) same
+            _ = image.rows.reverse.map (.headOr Calm) := Eq.cong (.map (.headOr Calm)) same
             _ = left := List.mapReverse image.rows (.headOr Calm)
           let toRight: (List.transposeN (Succ k) [first, ..rest]).map (.last.getOrElse Calm) = image.rows.headOr [] :=
             calc (List.transposeN (Succ k) [first, ..rest]).map (.last.getOrElse Calm)
@@ -182,8 +182,7 @@ theorem rotateEdges ∀ (image: Image) (k: Nat)
           let bottom: (List.transposeN (Succ k) [first, ..rest]).last.getOrElse [] = right :=
             calc (List.transposeN (Succ k) [first, ..rest]).last.getOrElse []
               _ = [first, ..rest].map (.last.getOrElse Calm) := lastColumn Calm k [first, ..rest] turnedSized
-              _ = image.rows.reverse.map (.last.getOrElse Calm) :=
-                Eq.cong (rows => rows.map (.last.getOrElse Calm)) same
+              _ = image.rows.reverse.map (.last.getOrElse Calm) := Eq.cong (.map (.last.getOrElse Calm)) same
               _ = right := List.mapReverse image.rows (.last.getOrElse Calm)
           let toLeft: (List.transposeN (Succ k) [first, ..rest]).map (.headOr Calm) = image.rows.last.getOrElse [] :=
             calc (List.transposeN (Succ k) [first, ..rest]).map (.headOr Calm)

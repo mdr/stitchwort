@@ -409,20 +409,10 @@ def Text.take (text: Text) (count: Nat): Text := text.toList.take count |> Text.
 --| The text without its first `count` characters (empty if it is shorter).
 def Text.drop (text: Text) (count: Nat): Text := text.toList.drop count |> Text.fromList
 
---| Whether two characters are the same.
-def Text.sameChar (a b: Char): Bool := Nat.equal (Char.toNat a) (Char.toNat b)
-
 --| The rest of the characters after the prefix `p`, if they start with it:
 --| [`List.stripPrefixBy`] comparing characters with [`Text.sameChar`].
 --| The empty prefix gives `Some ys`.
 def Text.stripPrefixChars (prefix chars: List Char): Option (List Char) := List.stripPrefixBy chars prefix Text.sameChar
-
---| Whether the second list of characters starts with the first.
-@[tailrec]
-def Text.startsWithChars: (prefix: List Char) → (chars: List Char) → Bool
-  | [], ys => True
-  | [p, ..ps], [] => False
-  | [p, ..ps], [y, ..ys] => if Text.sameChar p y then Text.startsWithChars ps ys else False
 
 --| The rest of `text` after `prefix`, or `None` if `text` doesn't start with it
 --| ([`Text.stripPrefixAppend`], [`Text.stripPrefixSome`]). The empty prefix gives `Some text`.
@@ -439,15 +429,6 @@ def Text.startsWith (text prefix: Text): Bool := Text.startsWithChars prefix.toL
 
 --| Whether `text` ends with `suffix`.
 def Text.endsWith (text suffix: Text): Bool := Text.startsWithChars suffix.toList.reverse text.toList.reverse
-
---| Whether `needle` occurs in the list of characters.
-@[tailrec]
-def Text.containsChars (needle: List Char): (chars: List Char) → Bool
-  | [] => Text.startsWithChars needle []
-  | [char, ..chars] => if Text.startsWithChars needle [char, ..chars] then True else Text.containsChars needle chars
-
---| Whether `needle` occurs in the text. The empty text occurs in every text.
-def Text.contains (text needle: Text): Bool := Text.containsChars needle.toList text.toList
 
 --| The loop of `Text.splitOnce`, reading the characters. `before` is what was
 --| passed over, newest first.

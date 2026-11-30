@@ -34,14 +34,14 @@ def holds (operators: List Operator) (testValue: Nat) (numbers: List Nat) [auto 
 test "example, part 1" := exampleEquations.map solvePart1 == Ok 3749
 test "example, part 2" := exampleEquations.map solvePart2 == Ok 11387
 test "example, which could be true with + and *" :=
-  exampleEquations.map (equations => equations.map (.couldBeTrue addMultiply))
+  exampleEquations.map (.map (.couldBeTrue addMultiply))
     == Ok [True, True, False, False, False, False, False, False, True]
 test "example, which could be true with ||" :=
-  exampleEquations.map (equations => equations.map (.couldBeTrue allOperators))
+  exampleEquations.map (.map (.couldBeTrue allOperators))
     == Ok [True, True, False, True, True, False, True, False, True]
 test "example, the spec agrees" :=
-  exampleEquations.map (equations =>
-    equations.all (equation =>
+  exampleEquations.map
+    (.all (equation =>
       equation.couldBeTrue addMultiply == couldPossiblyBeTrue addMultiply equation
         && equation.couldBeTrue allOperators == couldPossiblyBeTrue allOperators equation))
     == Ok True

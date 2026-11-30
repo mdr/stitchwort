@@ -8,8 +8,7 @@ def parsed (input: Text): Result Notes Text := Fail.toResult (() => parseNotes i
 
 def errorRate (input: Text): Result Nat Text := (parsed input).map (.errorRate)
 
-def fieldNames (input: Text): Result (Option (List Text)) Text :=
-  (parsed input).map (notes => notes.fieldOrder.map (order => order.map (.field)))
+def fieldNames (input: Text): Result (Option (List Text)) Text := (parsed input).map (.fieldOrder.map (.map (.field)))
 
 --| Part 1's example: three of the four nearby tickets have a value no
 --| field allows (4, 55 and 12).
@@ -52,8 +51,7 @@ test "the example's second rule" :=
     == Ok (Some { field = "row", first = { low = 6, high = 11 }, second = { low = 33, high = 44 } })
 
 test "the example, part 1" := errorRate example == Ok 71
-test "the example, one valid ticket" :=
-  (parsed example).map (notes => notes.validTickets.map (.values)) == Ok [[7, 3, 47]]
+test "the example, one valid ticket" := (parsed example).map (.validTickets.map (.values)) == Ok [[7, 3, 47]]
 
 test "the example 2, part 1" := errorRate example2 == Ok 0
 test "the example 2's order: row, class, seat" := fieldNames example2 == Ok (Some ["row", "class", "seat"])
@@ -61,8 +59,7 @@ test "the example's order: row, class, seat" := fieldNames example == Ok (Some [
 test "no departure fields multiply to 1" := (parsed example2).map (.departureProduct) == Ok (Some 1)
 
 test "the example 2's candidates" :=
-  (parsed example2).map (notes => notes.candidates.map (fields => fields.map (.field)))
-    == Ok [["row"], ["class", "row"], ["class", "row", "seat"]]
+  (parsed example2).map (.candidates.map (.map (.field))) == Ok [["row"], ["class", "row"], ["class", "row", "seat"]]
 
 test "range ends are included" := ({ low = 3, high = 5 }: Range).contains 3 && ({ low = 3, high = 5 }: Range).contains 5
 test "a departure field" :=

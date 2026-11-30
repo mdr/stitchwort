@@ -28,32 +28,32 @@ const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
         "import Std (List, Nat)\ndef n : Nat := List.length (List.range 0 20)\n",
-        1210272,
+        1298093,
     ),
     (
         "Nat",
         "import Std (Nat)\ndef n : Nat := Nat.gcd (Nat.pow 3 4) (Nat.max 6 9)\n",
-        14586205,
+        9416939,
     ),
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        20460978,
+        9577824,
     ),
     (
         "Text",
         "import Std (Text, Nat)\ndef t : Text := Text.trim (Nat.toText (Text.length \"x\"))\n",
-        12873979,
+        7778858,
     ),
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        35034451,
+        37376913,
     ),
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        22566104,
+        11784036,
     ),
 ];
 

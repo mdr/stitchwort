@@ -91,7 +91,7 @@ def Entry.value (entry: Entry): Nat := entry.outputs.foldLeft 0 (n output => 10 
 --| Part 1: the output digits with 2, 3, 4 or 7 segments on, which are the
 --| 1s, 7s, 4s and 8s.
 def solvePart1 (entries: List Entry): Nat :=
-  entries.sumBy (entry => entry.outputs.count (output => [2, 3, 4, 7].contains output.size))
+  entries.sumBy (.outputs.count (output => [2, 3, 4, 7].contains output.size))
 
 --| Part 2: the output values added up.
 def solvePart2 (entries: List Entry): Nat := entries.sumBy Entry.value

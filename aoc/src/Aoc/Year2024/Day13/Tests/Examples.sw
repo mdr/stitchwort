@@ -40,15 +40,15 @@ def part1Tokens (machine: Machine): Option Nat := machine.fewestTokensWithin 100
 test "example, part 1" := exampleMachines.map solvePart1 == Ok 480
 test "example, part 1, each machine" := exampleMachines.map (.map part1Tokens) == Ok [Some 280, None, Some 200, None]
 test "example, the first machine's presses" :=
-  exampleMachines.map (machines => machines.map (.wins 80 40)) == Ok [True, False, False, False]
+  exampleMachines.map (.map (.wins 80 40)) == Ok [True, False, False, False]
 test "example, the spec agrees" := exampleMachines.map part1 == Ok 480
 test "example, part 2" := exampleMachines.map solvePart2 == Ok 875318608908
 test "example, part 2, only the second and fourth machines" :=
   exampleMachines.map (.map .corrected.fewestTokens.isSome) == Ok [False, True, False, True]
 test "example, many more than 100 presses" :=
-  exampleMachines.map (machines => machines.all (.corrected.fewestTokensWithin 100 == None)) == Ok True
+  exampleMachines.map (.all (.corrected.fewestTokensWithin 100 == None)) == Ok True
 test "the program's correction is the spec's" :=
-  exampleMachines.map (machines => machines.all (machine => machine.corrected == correctedMachine machine)) == Ok True
+  exampleMachines.map (.all (machine => machine.corrected == correctedMachine machine)) == Ok True
 
 test "parse" := parsed """
   Button A: X+1, Y+2

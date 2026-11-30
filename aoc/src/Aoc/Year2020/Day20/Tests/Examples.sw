@@ -13,19 +13,19 @@ def example: Text := include "../../../../../examples/2020/day20.txt"
 def assembled (input: Text): Result Image Text := Fail.toResult (() => parseJigsaw input |> .assemble)
 
 test "the example has nine tiles of 10 by 10" :=
-  (parsed example).map (jigsaw => jigsaw.tiles.map (tile => (tile.image.rows.length, tile.image.columns.length)))
+  (parsed example).map (.tiles.map (tile => (tile.image.rows.length, tile.image.columns.length)))
     == Ok (List.replicate 9 (10, 10))
 
 test "the example's tile ids" :=
-  (parsed example).map (jigsaw => jigsaw.tiles.map (.id)) == Ok [2311, 1951, 1171, 1427, 1489, 2473, 2971, 2729, 3079]
+  (parsed example).map (.tiles.map (.id)) == Ok [2311, 1951, 1171, 1427, 1489, 2473, 2971, 2729, 3079]
 
-test "the example's corners" := (parsed example).map (jigsaw => jigsaw.corners.map (.id)) == Ok [1951, 1171, 2971, 3079]
+test "the example's corners" := (parsed example).map (.corners.map (.id)) == Ok [1951, 1171, 2971, 3079]
 test "the example, part 1" := (parsed example).map (.cornerProduct) == Ok 20899048083289
 
 --| A tile's edges, clockwise from the top; tile 2311's, as the puzzle draws it.
 test "tile 2311's top and left edges" :=
-  (parsed example).map (jigsaw =>
-    jigsaw.tiles.headOr { id = 0, image = { rows = [] } }
+  (parsed example).map
+    (.tiles.headOr { id = 0, image = { rows = [] } }
       |> (tile => [tile.image.top, tile.image.left].map (edge => edge.pixels.map (.symbol) |> .joinWith "")))
     == Ok ["..##.#..#.", ".#####..#."]
 
@@ -38,15 +38,15 @@ test "four quarter turns are none" := image3.rotate.rotate.rotate.rotate == imag
 test "flipping twice is nothing" := image3.flip.flip == image3
 
 test "every tile of the example has eight different orientations" :=
-  (parsed example).map (jigsaw =>
-    jigsaw.tiles.all (tile =>
+  (parsed example).map
+    (.tiles.all (tile =>
       let all := tile.image.orientations
       all.withIndex.all (((i, one)) => all.withIndex.all (((j, other)) => i == j || one != other))))
     == Ok True
 
 test "the example's arrangement is 3 by 3, with the corners at the corners" :=
   (Fail.toResult (() => parseJigsaw example |> .arrange)).map (arrangement =>
-    let ids := arrangement.rows.map (row => row.map (.id))
+    let ids := arrangement.rows.map (.map (.id))
     (
       ids.map (.length),
       [

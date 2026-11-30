@@ -765,3 +765,53 @@ fn every_membership_hint_is_accounted_for() {
         assert!(report.refused.is_empty(), "{report:?}");
     })
 }
+
+const METHOD_SECTIONS: &str = "\
+namespace MethodSections
+
+import Std (List, Nat)
+
+type Box = { value: Nat }
+
+def Box.bump (box: Box) (by: Nat): Box := { value = box.value + by }
+
+def endsInBracket (boxes: List Box): List Box :=
+  boxes.map (box => box.bump (1 + 1))
+
+def spansLines (boxes: List Box): List Box :=
+  boxes.map (box =>
+    box.bump (1 + 1))
+";
+
+/// Every method-section hint the fix is asked for ends as applied, skipped
+/// or refused, including the lambda whose span stops short of a closing
+/// bracket and the lambda written over several lines.
+#[test]
+fn every_method_section_hint_is_accounted_for() {
+    run(|| {
+        let mut live = project(&[("src/methods.sw", METHOD_SECTIONS)], CONFIG);
+        let hints = live
+            .lint_findings()
+            .iter()
+            .filter(|f| f.lint.name == "method-section")
+            .count();
+        assert_eq!(hints, 2);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("method-section"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        let text = report
+            .after
+            .get("src/methods.sw")
+            .map_or(METHOD_SECTIONS, |t| t.as_str());
+        assert!(!text.contains("box =>"), "{text}");
+        assert_eq!(
+            text.matches("boxes.map (.bump (1 + 1))").count(),
+            2,
+            "{text}"
+        );
+        let accounted = report.applied.len() + report.skipped.len() + report.refused.len();
+        assert_eq!(accounted, hints, "{report:?}");
+        assert!(report.skipped.is_empty(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+    })
+}

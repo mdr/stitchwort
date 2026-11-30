@@ -272,3 +272,22 @@ theorem Text.trimLast ∀ (text: Text) (front: List Char) (last: Char)
     rewrite <- List.reverseReverse kept, <- List.reverseReverse [last, ..List.reverse front], back then
       Eq.cong List.reverse h
   Text.dropSpacesHead _ last _ flipped
+
+--| Whether two characters are the same.
+def Text.sameChar (a b: Char): Bool := Nat.equal (Char.toNat a) (Char.toNat b)
+
+--| Whether the second list of characters starts with the first.
+@[tailrec]
+def Text.startsWithChars: (prefix: List Char) → (chars: List Char) → Bool
+  | [], ys => True
+  | [p, ..ps], [] => False
+  | [p, ..ps], [y, ..ys] => if Text.sameChar p y then Text.startsWithChars ps ys else False
+
+--| Whether `needle` occurs in the list of characters.
+@[tailrec]
+def Text.containsChars (needle: List Char): (chars: List Char) → Bool
+  | [] => Text.startsWithChars needle []
+  | [char, ..chars] => if Text.startsWithChars needle [char, ..chars] then True else Text.containsChars needle chars
+
+--| Whether `needle` occurs in the text. The empty text occurs in every text.
+def Text.contains (text needle: Text): Bool := Text.containsChars needle.toList text.toList

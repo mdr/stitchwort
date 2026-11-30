@@ -1,0 +1,59 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/match-chooses-unknown-goal-let.sw:17:3 ]
+    │
+ 17 │   none
+    │   ──┬─  
+    │     ╰─── expected `xs.count (x => 10 <= x) = 0`, but this has type `xs.count (x => False) = 0`
+────╯
+[W-MATCH-NOT-FOUND] Warning: this `match`'s goal wasn't known yet when it was checked, so an arm chose it
+    ╭─[ reject/match-chooses-unknown-goal-let.sw:14:16 ]
+    │
+ 14 │     match big: 10 ≤ x with
+    │                ───┬──  
+    │                   ╰──── looked for `10 <= x`
+    │ 
+    │ Note 1: the goal was `_p x = False`; an arm made `_p x` be `False`
+    │ 
+    │ Note 2: a `match` in a lambda passed to a lemma sees only as much of the goal as the lemma's other arguments fix: write out the argument left to be inferred (the predicate, say), or move the `match` into a lemma of its own
+────╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `Void`
+    ╭─[ reject/match-chooses-unknown-goal-let.sw:37:8 ]
+    │
+ 37 │       (arithmetic [some, none]: Void).impossible
+    │        ───────────┬───────────  
+    │                   ╰───────────── an integer model of the arithmetic abstraction satisfies the facts
+    │ 
+    │ Note 1: facts: `1 ≤ boxes.foldLeft 0 (n x1 => n.succIf (x1.holds x))` (some), `boxes.foldLeft 0 (n x => n) = 0` (none), `1 ≤ boxes.foldLeft 0 (n x1 => n.succIf (x1.holds x))` (listed fact 1), `boxes.foldLeft 0 (n x => n) = 0` (listed fact 2)
+    │ 
+    │ Note 2: atoms: `boxes.foldLeft 0 (n x1 => n.succIf (x1.holds x))`, `boxes.foldLeft 0 (n x => n)`
+    │ 
+    │ Note 3: `boxes.foldLeft 0 (n x1 => n.succIf (x1.holds x))` and `boxes.foldLeft 0 (n x => n)` differ only in `n x1 => n.succIf (x1.low <= x && x < x1.high)` and `n x => n`, and no fact connects them
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): boxes.foldLeft 0 (n x1 => n.succIf (x1.holds x)) = 1, boxes.foldLeft 0 (n x => n) = 0
+────╯
+[W-MATCH-NOT-FOUND] Warning: this `match`'s goal wasn't known yet when it was checked, so an arm chose it
+    ╭─[ reject/match-chooses-unknown-goal-let.sw:34:21 ]
+    │
+ 34 │         match held: box.holds x with
+    │                     ─────┬─────  
+    │                          ╰─────── looked for `box.low <= x && x < box.high`
+    │ 
+    │ Note 1: the goal was `_p box = False`; an arm made `_p box` be `False`
+    │ 
+    │ Note 2: (see the note above: "a `match` in a…")
+────╯
+[W-MATCH-NOT-FOUND] Warning: this `match` didn't find its expression in the goal, so every arm has the goal unchanged
+    ╭─[ reject/match-chooses-unknown-goal-let.sw:28:12 ]
+    │
+ 28 │   match f: boxes.find (.holds x) with
+    │            ──────────┬─────────  
+    │                      ╰─────────── looked for `boxes.find (x1 => x1.holds x)`
+    │ 
+    │ Note 1: in the goal `∃ (box: Box) => box ∈ boxes ∧ box.holds x`
+    │ 
+    │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
+────╯

@@ -94,8 +94,7 @@ theorem part1Rules ∀ (notes: Notes) (answer: Nat)
                                     let atMost :=
                                       least
                                         (otherBus.nextDeparture notes.earliest)
-                                        (List.memMap notes.buses otherBus otherMember (bus =>
-                                          bus.nextDeparture notes.earliest))
+                                        (List.memMap notes.buses otherBus otherMember (.nextDeparture notes.earliest))
                                     arithmetic [isFirst])
                               (Option.someInjective found).flipped)))))
 

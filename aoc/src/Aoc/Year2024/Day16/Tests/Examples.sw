@@ -137,8 +137,7 @@ test "moves into the end of the one-turn maze" :=
   onMaze oneTurn (turned => turned.before end |> .map (edge => (edge.fst.position, edge.fst.facing, edge.snd)))
     == Ok [(at 2 2, North, 1), (at 1 2, East, 1000), (at 1 2, West, 1000)]
 test "scores from the start of the one-turn maze" :=
-  onMaze oneTurn (turned =>
-    turned.fromStart.toList |> .map (entry => (entry.fst.position, entry.fst.facing, entry.snd)))
+  onMaze oneTurn (.fromStart.toList |> .map (entry => (entry.fst.position, entry.fst.facing, entry.snd)))
     == Ok [
       (at 1 2, North, 1002),
       (at 1 2, East, 2002),

@@ -57,7 +57,7 @@ def timelinesFrom (r c: Nat): List (Vec Bool w) → List (List Hit)
 def timelines (manifold: Manifold): List (List Hit) := timelinesFrom 0 manifold.start.toNat manifold.rows
 
 --| Some timeline reaches the splitter in row r, column c.
-def reached (ts: List (List Hit)) (r c: Nat): Bool := ts.any (t => t.any (hit => hit.row == r ∧ hit.column == c))
+def reached (ts: List (List Hit)) (r c: Nat): Bool := ts.any (.any (hit => hit.row == r ∧ hit.column == c))
 
 --| Part 1: the splitters that some timeline reaches.
 def part1Spec (manifold: Manifold): Nat :=

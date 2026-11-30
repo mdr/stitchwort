@@ -14,7 +14,7 @@ test "spec at the edges" :=
     == (Some (1, 2), Some (1, 2))
 test "spec timelines" :=
   (parseManifoldOption ["..S..", "..^..", ".^.^.", "..^.."]).map (m =>
-    timelines m |> .map (t => t.map (hit => (hit.row, hit.column, hit.turn == Left))))
+    timelines m |> .map (.map (hit => (hit.row, hit.column, hit.turn == Left))))
     == Some [
       [(0, 2, True), (1, 1, True)],
       [(0, 2, True), (1, 1, False), (2, 2, True)],

@@ -438,7 +438,7 @@ builtins! {
     ResultData = "Result": Data,
     ResultOk = "Ok": Ctor(Builtin::ResultData),
     ResultErr = "Err": Ctor(Builtin::ResultData),
-    // `NonEmptyList a` (std/NonEmptyList/NonEmptyList.sw): list literals and
+    // `NonEmptyList a` (std/NonEmptyList/Basics.sw): list literals and
     // list patterns build and match it where it is the expected type, and a
     // literal with spreads before its first item puts them in front with
     // `prependList` (docs/proposals/non-empty-lists.md §7)

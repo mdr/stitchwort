@@ -178,8 +178,8 @@ def Jigsaw.assemble (jigsaw: Jigsaw): {Fail} Image := jigsaw.arrange.image
 
 --| The puzzle's picture of a sea monster.
 def seaMonster: Image := {
-  rows = ["                  # ", "#    ##    ##    ###", " #  #  #  #  #  #   "].map (line =>
-    line.toList.map (char => if char == '#' then Rough else Calm))
+  rows = ["                  # ", "#    ##    ##    ###", " #  #  #  #  #  #   "].map
+    (.toList.map (char => if char == '#' then Rough else Calm))
 }
 
 --| Where the rough pixels are, as `[row, column]`, counting from the top

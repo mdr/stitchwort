@@ -67,7 +67,7 @@ theorem offRouteFree ∀ (lab: Lab)
     let longer: onRoute lab (Some lab.startGuard) (Succ steps) blocker = False :=
       Eq.trans
         (Eq.cong
-          (positions => positions.any (other => Map.Spec.sameKey blocker other))
+          (.any (other => Map.Spec.sameKey blocker other))
           (routeAfterGone lab steps (Some lab.startGuard) gone (Succ steps) arithmetic))
         absent
     loops steps (Eq.trans (walkWithSame lab blocker steps (Some lab.startGuard) longer) gone)
