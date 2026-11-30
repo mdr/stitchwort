@@ -50,7 +50,7 @@
       {
         "language": "stitchwort",
         "scopes": {
-          "keyword": ["keyword.other.stitchwort"],
+          "keyword": ["storage.modifier.stitchwort"],
           "function.defaultLibrary": ["entity.name.function.stitchwort"],
           "theorem": ["entity.name.function.theorem.stitchwort"],
           "theorem.defaultLibrary": ["entity.name.function.theorem.stitchwort"],

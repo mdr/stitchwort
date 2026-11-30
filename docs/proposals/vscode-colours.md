@@ -405,6 +405,55 @@ reproduced the colours Matt saw before the change):
 | variable | #C9D1D9 | #9CDCFE | #9CDCFE | #001080 | #1F2328 |
 | parameter (not emitted) | #FFA657 | #9CDCFE | #9CDCFE | #001080 | #953800 |
 
+### Keywords: a muted blue (SW-5308, D3826)
+
+Matt, 30 Nov 2026: coral keywords read as errors ("anything reddish ... is
+the colour of errors"); "let's try a muted blue" (D3826). Every keyword
+scope in the grammar, and the semantic `keyword` token (through
+`semanticTokenScopes`), is now `storage.modifier.stitchwort`. The `?` hole
+is its child, `storage.modifier.hole.stitchwort`: the same colour by default,
+and a theme or user can colour it apart. No colours are set by the
+extension. Resolved with a scope matcher over the installed 1.147 theme
+files (JSONC, `include` chains, most specific selector wins, as in
+SW-5299); it reproduces the old column for `keyword.other`:
+
+| kind | Dark 2026 | Dark Modern | Dark+ | Light Modern | Light 2026 | Light+ |
+|---|---|---|---|---|---|---|
+| keyword, hole | #569CD6 | #569CD6 | #569CD6 | #0000FF | #0000FF | #0000FF |
+| (before) keyword | #FF7B72 | #569CD6 | #569CD6 | #0000FF | #CF222E | #0000FF |
+| function | #D2A8FF | #DCDCAA | #DCDCAA | #795E26 | #8250DF | #795E26 |
+| type, namespace | #4EC9B0 | #4EC9B0 | #4EC9B0 | #267F99 | #267F99 | #267F99 |
+| constructor | #79C0FF | #4FC1FF | #4FC1FF | #0070C1 | #0550AE | #0070C1 |
+| field, variable | #C9D1D9 | #9CDCFE | #9CDCFE | #001080 | #1F2328 | #001080 |
+
+Nothing is red or pink in any of the six. Distances from the keyword colour
+(CIE76 delta E, about 10 is easy to tell apart in text): constructors 13 in
+Dark 2026 and 15 in Dark Modern and Dark+, so in the dark themes keywords
+and constructors are two blues of one hue, the constructor lighter and
+brighter, which is the weakest pair; types 54, functions 39 to 66 and
+variables 27 to 38 are clear. In the light themes every pair is over 50
+(constructors 81 to 96). Light 2026 and Light Modern/Light+ keywords are
+pure #0000FF, which is not subtle, but it is the theme's own modifier
+colour; Light 2026 has no muted blue for it (its keyword was red).
+
+**The lavender `let` (not reproduced).** In Matt's screenshot `let` looked
+function-coloured while `def`, `import` and `namespace` were coral. Checked:
+the grammar's keyword list matches the lexer's `keyword_table!` word for word;
+the real `vscode-textmate` engine (taken from VS Code 1.147's own
+`node_modules.asar`) scopes `let` as a keyword in every `.sw` file of std,
+`aoc/`, `games/` and `tools/` (none got another scope); and driving
+`stitchwort lsp` over about 40 files (blocks with every `let` form, AoC
+proofs, `tools/fmt`, examples) the server never emits a semantic token on
+`let` (or any keyword but a comprehension's `for`, `some`, `in`). So no
+cause was found in the grammar or the server; a stale token set (VS Code
+applies the last tokens it got until the server's refresh arrives) or an
+older installed server is the likely source. Two tests guard it: every
+lexer keyword is a grammar keyword
+(`editors/vscode/test/grammar.test.js`), and no semantic token lands on a
+block's keywords (`semantic_tokens_leave_a_blocks_keywords_to_the_grammar`
+in `crates/lsp/tests/it/features.rs`). Neither failed before; there was no
+fix to make.
+
 ## Findings worth filing
 
 1. **Function declarations are coloured as variables**

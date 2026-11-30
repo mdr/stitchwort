@@ -6,6 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('node:path');
+const fs = require('node:fs');
 const grammar = require(path.join(__dirname, '..', 'syntaxes', 'stitchwort.tmLanguage.json'));
 
 function numberPatterns(node, out = []) {
@@ -57,8 +58,8 @@ test('after a keyword the grammar cannot see the word, so it does not glue', () 
 function keywordPatterns(node, out = []) {
   if (node && typeof node === 'object') {
     const captured = Object.values(node.captures || {})
-      .some((c) => c && c.name === 'keyword.other.stitchwort');
-    if ((node.name === 'keyword.other.stitchwort' || captured) && node.match) {
+      .some((c) => c && c.name === 'storage.modifier.stitchwort');
+    if ((node.name === 'storage.modifier.stitchwort' || captured) && node.match) {
       out.push(new RegExp(node.match, 'g'));
     }
     for (const v of Object.values(node)) keywordPatterns(v, out);
@@ -114,18 +115,45 @@ test('a dotted definition name colours its last segment as the function', () => 
     return Object.entries(rule.captures).map(([i, c]) => [m[i], c.name]);
   };
   assert.deepStrictEqual(scopes('def Nap.minutes (n: Nap)'), [
-    ['def', 'keyword.other.stitchwort'],
+    ['def', 'storage.modifier.stitchwort'],
     ['Nap.', 'entity.name.type.stitchwort'],
     ['minutes', 'entity.name.function.stitchwort'],
   ]);
   assert.deepStrictEqual(scopes('theorem Std.List.length_nil: x'), [
-    ['theorem', 'keyword.other.stitchwort'],
+    ['theorem', 'storage.modifier.stitchwort'],
     ['Std.List.', 'entity.name.type.stitchwort'],
     ['length_nil', 'entity.name.function.stitchwort'],
   ]);
   assert.deepStrictEqual(scopes('def pick (c: Color)'), [
-    ['def', 'keyword.other.stitchwort'],
+    ['def', 'storage.modifier.stitchwort'],
     ['', 'entity.name.type.stitchwort'],
     ['pick', 'entity.name.function.stitchwort'],
   ]);
+});
+
+// SW-5308: a keyword the lexer has and the grammar lacks is coloured as a name
+// by the server (or not at all), so every lexer keyword is checked, and each
+// is scoped as a modifier, a quiet colour in the default themes.
+test('every keyword of the lexer is a keyword of the grammar', () => {
+  const lexer = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'crates', 'syntax', 'src', 'lexer.rs'), 'utf8');
+  const table = lexer.slice(lexer.indexOf('keyword_table! {'));
+  const words = [...table.slice(0, table.indexOf('\n}')).matchAll(/^\s*"(\w+)" =>/gm)].map((m) => m[1]);
+  assert.ok(words.includes('let') && words.length > 30, words.join(' '));
+  for (const word of words) {
+    assert.deepStrictEqual(keywords(word), [word], word);
+  }
+});
+
+test('keywords and the hole are storage modifiers, so themes colour them quietly', () => {
+  const names = new Set();
+  const collect = (node) => {
+    if (node && typeof node === 'object') {
+      if (typeof node.name === 'string') names.add(node.name);
+      Object.values(node).forEach(collect);
+    }
+  };
+  collect(grammar);
+  assert.ok(names.has('storage.modifier.stitchwort'));
+  assert.ok(names.has('storage.modifier.hole.stitchwort'));
+  assert.ok(![...names].some((n) => n.startsWith('keyword.other') || n.startsWith('keyword.control')));
 });
