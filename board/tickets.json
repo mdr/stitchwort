@@ -30095,7 +30095,7 @@
     {
       "id": 5193,
       "title": "SW-5176's is_builder (crates/elab/src/lint.rs) reads another definition's body with bare Def::body(); use computing_body() (rule 6, docs/core.md 'Opaque definitions'), so body_reads_tests::bare_body_reads_are_pinned passes again (red since 4f35808a6, Overmind)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30105,8 +30105,10 @@
       "epic": "syntax-language",
       "body": "Overmind rolling check at 7eb638d6c, 29 Nov 2026. Fix after the full test pack ends (don't change main under it).",
       "created": "2026-11-29",
-      "updated": "2026-11-29",
-      "commits": []
+      "updated": "2026-11-30",
+      "commits": [
+        "d9b74d552f707df9043f97ae7113b102fa44a5e5"
+      ]
     },
     {
       "id": 5194,
@@ -30127,7 +30129,7 @@
     {
       "id": 5195,
       "title": "Full pack: five tests' expectations predate today's new hints: lsp::a_newer_edit_cancels_the_check_running (an L-SHADOW now comes back), readings::a_decision_with_another_test_is_warned_about (an L-METHOD-SECTION hint in the list), project::config_errors_say_what_is_wrong (known keys now include lint), stitchwort-web tests::the_playground_examples_check_and_pass_their_tests (ex-division: L-NAMED-ARGUMENTS on average 12 3), stitchwort-web project::tests::an_error_in_a_shared_file_comes_with_its_file_and_line (hints in errors)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5195",
       "labels": [
@@ -30135,10 +30137,12 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.",
+      "body": "Full test pack (test:all) at 7eb638d6c, 30 Nov 2026 (D3811); log in the orchestrator scratchpad test-all.log.\n\nMerged 30 Nov 2026. Model result: DeepSeek, worked, ~20 min (est. 30). Found a real API gap: web project hints went to errors; now warnings, as the single-file path does.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "e2527890f46a30d05f43d1820e831536e8419aa9"
+      ]
     },
     {
       "id": 5196,
