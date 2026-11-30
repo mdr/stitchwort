@@ -33082,7 +33082,7 @@
     {
       "id": 5356,
       "title": "lint --fix bugs found sweeping std: unparseable multi-line clause-lambda fixes, matches offered on Prop, method-section --fix 30+ min, one refused site stalls the run",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5356",
       "labels": [
@@ -33090,7 +33090,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5343 (30 Nov 2026), running lint --std --fix over std: (1) a fix on a multi-line clause lambda (h => match h with … over multi-line arms; a := x |> matches body) emits unparseable text ('expected ), found }'), and since the trial can't blame it the whole run writes nothing (List/Toolkit.sw, List/Sort.sw, others); (2) L-MATCHES is offered for Prop-valued definitions, where matches can't check (E-AUTO-NONE: Doc.Proofs.WaitsParts and others); (3) --fix=method-section over std ran 30+ min of trial rounds without output: needs a per-round cost fix or progress output; (4) the membership fix at List.decMem is refused with E-STD and that refusal stalls every other fix in the same run (one refused site should be skipped, not stop the rest). Each gets a test.\n",
+      "body": "From SW-5343 (30 Nov 2026), running lint --std --fix over std: (1) a fix on a multi-line clause lambda (h => match h with … over multi-line arms; a := x |> matches body) emits unparseable text ('expected ), found }'), and since the trial can't blame it the whole run writes nothing (List/Toolkit.sw, List/Sort.sw, others); (2) L-MATCHES is offered for Prop-valued definitions, where matches can't check (E-AUTO-NONE: Doc.Proofs.WaitsParts and others); (3) --fix=method-section over std ran 30+ min of trial rounds without output: needs a per-round cost fix or progress output; (4) the membership fix at List.decMem is refused with E-STD and that refusal stalls every other fix in the same run (one refused site should be skipped, not stop the rest). Each gets a test.\n\nLane (Sonnet): all four fixed on lane/SW-5356. (1) clause-arm bodies lost the bracket closing their last argument (spans end short), plus a parse check that skips and reports any fix whose text won't parse; (2) L-MATCHES not offered when the definition's result is Prop; (3) library trial named changed declarations Std.X while fixes are in X, so no fix was ever blamed and each refusal cost a round per fix: method-section Parse.ReadsChars 40 s to 16 s, Text.Text 9.5 to 6.5 s, Parse.Chars 17 to 7 s; rounds now print to stderr; (4) an E-STD load failure no fix accounts for is retried in halving groups instead of stopping the run. Model result: Sonnet, worked, 35 min (est. 50).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
