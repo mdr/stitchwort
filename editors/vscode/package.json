@@ -68,6 +68,7 @@
           "scope": "machine",
           "markdownDescription": "The `stitchwort` command line program. The extension starts `stitchwort lsp` from it, and reads library source with `stitchwort std-source`. A bare name is looked up on PATH."
         },
+        "stitchwort.restartOnRebuild": {"type": "boolean", "default": true, "description": "Restart the language server by itself when the program it runs (stitchwort.path, or stitchwort on PATH) is rebuilt, once the file has stopped changing. A missing or half-written program is waited for; the running server stays until a complete one is there."},
         "stitchwort.inlayHints.letTypes": {"type": "boolean", "default": true, "description": "Show the type after a `let` whose type isn't written."},
         "stitchwort.codeLens.run": {"type": "boolean", "default": true, "description": "Show the Run and Run test icons above `main` and each `test`."},
         "stitchwort.proofSearch.enabled": {"type": "boolean", "default": true, "description": "Offer \"Search for a proof\" on a goal `?` (the quick fixes answer at once; the search runs when you pick it), and the quick fixes that split a variable."},

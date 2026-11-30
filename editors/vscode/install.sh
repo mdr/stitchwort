@@ -38,8 +38,4 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(p, "extension/" + os.path.relpath(p, src))
 PY
 code --install-extension "$out" --force
-if [ "${RELOAD:-}" = 1 ]; then
-    echo "Installed."
-else
-    echo "Installed. Reload VS Code (Developer: Reload Window), or run task vscode:reload WINDOW=…"
-fi
+echo "Installed. A window with the old extension offers \"Reload Window\" in a notification; the server restarts by itself when the program is rebuilt."

@@ -14,6 +14,9 @@ const { LanguageClient } = require('vscode-languageclient/node');
 const cfg = require('./client');
 const runs = require('./runs');
 const typeSearch = require('./typeSearch');
+const fs = require('fs');
+const path = require('path');
+const rebuild = require('./rebuild');
 
 /** @type {LanguageClient | undefined} */
 let client;
@@ -147,10 +150,141 @@ async function searchForProof({ uri, range }) {
   if (picks.length === 1) vscode.window.showInformationMessage(cfg.provedMessage(picked.proof.newText));
 }
 
+const restart = rebuild.createRestarter({
+  stop: () => stopClient(),
+  start: () => startClient(),
+});
+
 async function restartServer() {
   warnedMissingCli = false;
-  await stopClient();
-  startClient();
+  await restart();
+  rebasePending();
+}
+
+// ---- Restart on rebuild -----------------------------------------------------
+// The decisions are in rebuild.js; this is the glue to the file system, the
+// settings and the window.
+
+/** @type {ReturnType<typeof rebuild.createBinaryWatcher> | undefined} */
+let binaryWatcher;
+
+const rebasePending = () => binaryWatcher && binaryWatcher.rebase();
+
+function serverBinary() {
+  return rebuild.resolveExecutable(cfg.cliPath(configuredPath()), process.env.PATH);
+}
+
+function statBinary() {
+  const p = serverBinary();
+  if (!p) return null;
+  const st = fs.statSync(p);
+  return { mtimeMs: st.mtimeMs, size: st.size, ino: st.ino, mode: st.mode, isFile: st.isFile() };
+}
+
+// fs.watch on the folders holding the binary and the link to it (a build
+// replaces the file, which a watch on the file itself would lose), told apart
+// from other files in them by name. Errors are ignored: the watcher also polls.
+function watchBinaryFolders(trigger) {
+  const command = cfg.cliPath(configuredPath());
+  const names = new Set([path.basename(command)]);
+  const dirs = new Set();
+  const resolved = serverBinary();
+  if (resolved) {
+    names.add(path.basename(resolved));
+    dirs.add(path.dirname(resolved));
+  }
+  if (command.includes('/')) dirs.add(path.dirname(path.resolve(command)));
+  const watchers = [];
+  for (const dir of dirs) {
+    try {
+      const w = fs.watch(dir, (_, name) => {
+        if (!name || names.has(String(name))) trigger();
+      });
+      w.on('error', () => {});
+      watchers.push(w);
+    } catch {
+      // the folder is gone; polling carries on
+    }
+  }
+  return () => watchers.forEach((w) => w.close());
+}
+
+function startBinaryWatcher() {
+  stopBinaryWatcher();
+  if (!vscode.workspace.getConfiguration('stitchwort').get('restartOnRebuild')) return;
+  binaryWatcher = rebuild.createBinaryWatcher({
+    stat: statBinary,
+    watch: watchBinaryFolders,
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h),
+    onRebuilt: async () => {
+      await restartServer();
+      vscode.window.setStatusBarMessage('Stitchwort: server restarted (new build)', 5000);
+    },
+  });
+  binaryWatcher.start();
+}
+
+function stopBinaryWatcher() {
+  if (binaryWatcher) binaryWatcher.dispose();
+  binaryWatcher = undefined;
+}
+
+// The extension itself: the running code is what was loaded at activation, so
+// a later install (a newer version's folder, or this folder rewritten) is
+// offered as a window reload, never done for the user.
+function watchExtensionInstall(context) {
+  const dir = path.basename(context.extensionPath);
+  const parent = path.dirname(context.extensionPath);
+  const mtime = (d) => {
+    try {
+      return fs.statSync(path.join(parent, d, 'package.json')).mtimeMs;
+    } catch {
+      return null;
+    }
+  };
+  const running = {
+    version: context.extension.packageJSON.version,
+    dir,
+    installedAt: mtime(dir),
+  };
+  let offered = null;
+  let timer;
+  const check = () => {
+    let dirs;
+    try {
+      dirs = fs.readdirSync(parent);
+    } catch {
+      return;
+    }
+    const why = rebuild.newerExtension(running, { dirs, installedAt: mtime });
+    if (!why || why === offered) return;
+    offered = why;
+    vscode.window
+      .showInformationMessage(`Stitchwort: a newer version of the extension is installed (${why}).`, 'Reload Window')
+      .then((choice) => {
+        if (choice === 'Reload Window') vscode.commands.executeCommand('workbench.action.reloadWindow');
+      });
+  };
+  const later = () => {
+    clearTimeout(timer);
+    timer = setTimeout(check, 1500);
+  };
+  let watcher;
+  try {
+    watcher = fs.watch(parent, later);
+    watcher.on('error', () => {});
+  } catch {
+    // no watch: the interval below still looks
+  }
+  const interval = setInterval(check, 30_000);
+  context.subscriptions.push({
+    dispose() {
+      clearTimeout(timer);
+      clearInterval(interval);
+      if (watcher) watcher.close();
+    },
+  });
 }
 
 function stopClient() {
@@ -307,6 +441,9 @@ function activate(context) {
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (e.affectsConfiguration('stitchwort.path')) {
         await restartServer();
+        startBinaryWatcher();
+      } else if (e.affectsConfiguration('stitchwort.restartOnRebuild')) {
+        startBinaryWatcher();
       } else if (e.affectsConfiguration('stitchwort') && client) {
         // The server asks the editor to redraw hints, lenses and colours.
         client.sendNotification('workspace/didChangeConfiguration', {
@@ -317,8 +454,11 @@ function activate(context) {
     vscode.workspace.onDidOpenTextDocument(openGoalsFor),
     vscode.window.onDidChangeActiveTextEditor((editor) => editor && openGoalsFor(editor.document)),
     { dispose: stopClient },
+    { dispose: stopBinaryWatcher },
   );
   startClient();
+  startBinaryWatcher();
+  watchExtensionInstall(context);
   for (const document of vscode.workspace.textDocuments) openGoalsFor(document);
   // The server's list of a file's tests; rejects when there's no server, and
   // the Testing panel then reads the text instead.
