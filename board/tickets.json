@@ -1,5 +1,5 @@
 {
-  "next": 5251,
+  "next": 5252,
   "tickets": [
     {
       "id": 47,
@@ -31119,6 +31119,22 @@
       ],
       "epic": "proof-automation",
       "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 10. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5251,
+      "title": "Merge AoC 2018 day 3 (Matt's session): six solutions (Map main, array, quadtree, tiles, pairwise, sweep line), Spec, proofs (70 theorems: part1Correct/part2Sound/part2Complete for map, array, quadtree; part1SweepCorrect; part2PairwiseSound/Complete), 23 tests, input, NOTES-2018.md section, community comparison",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "aoc-older",
+      "body": "Requested by the AoC 2018 session for Matt, 30 Nov 2026, as day 2 (SW-5156): it pushes lane/SW-N, one commit from main, for the orchestrator's review. Uses SW-5210-5214, 5221, 5222, 5227. Known: one vacuity false alarm on claimInside (SW-5245). Review: diff --stat, statements match names, no narrowings, check Aoc.Year2018.Day03 and its Proofs/Tests namespaces, lint counts, then an uncached whole-aoc check after merge.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
