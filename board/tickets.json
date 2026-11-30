@@ -30417,7 +30417,7 @@
     {
       "id": 5211,
       "title": "Std List: two places give count ≥ 2, and count ≥ 2 plus one passing place gives another (2018 Day 3's countTwoPlaces and otherPlace), the step up from List.countPositive",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -30425,7 +30425,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Both in Day03 Proofs/Part2.sw: i ≠ j with p (xs[i]) and p (xs[j]) → count p xs ≥ 2; and count p xs ≥ 2 with p (xs[i]) → ∃ j ≠ i, p (xs[j]). Needed for any 'exactly one' or 'no duplicates' proof. Move them to std with docs; replace the day's copies once merged.",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Both in Day03 Proofs/Part2.sw: i ≠ j with p (xs[i]) and p (xs[j]) → count p xs ≥ 2; and count p xs ≥ 2 with p (xs[i]) → ∃ j ≠ i, p (xs[j]). Needed for any 'exactly one' or 'no duplicates' proof. Move them to std with docs; replace the day's copies once merged.\n\nLane: lemma added in std (commit 0c769673f); see lane report. No existing equivalent in std; day 3 copies to be replaced once it merges.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
