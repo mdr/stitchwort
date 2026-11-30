@@ -32921,9 +32921,9 @@
     {
       "id": 5347,
       "title": "Test helpers that collect all diagnostic codes (resources.rs codes(), syntax_recovery, compact_text, rewrite, decision_search, std_library, projects namespaces/project/include, signature_defaults::refused; cli lsp.rs/scope.rs codes) break when a test's source triggers a hint; give the test crates one shared errors-only helper and use it",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5347",
       "labels": [
         "kind:test",
         "impact:low"
@@ -33082,9 +33082,9 @@
     {
       "id": 5356,
       "title": "lint --fix bugs found sweeping std: unparseable multi-line clause-lambda fixes, matches offered on Prop, method-section --fix 30+ min, one refused site stalls the run",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5356",
       "labels": [
         "kind:bug",
         "impact:medium"
