@@ -1,5 +1,5 @@
 {
-  "next": 5242,
+  "next": 5247,
   "tickets": [
     {
       "id": 47,
@@ -29315,7 +29315,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 3. Syntax change: Matt decides; tools/fmt must refuse or match (formatters in sync).\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: | True, True | True, False => … read as one arm with four patterns.\n",
+      "body": "From the AoC 2018 session's day 2 proofs (Matt's worktree aoc/src/Aoc/Year2018/Day02/Proofs/), 29 Nov 2026; from proof agents' reports, not reproduced. Item 3. Syntax change: Matt decides; tools/fmt must refuse or match (formatters in sync).\n\nFrom Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Hit again: | True, True | True, False => … read as one arm with four patterns.\n\nAnother case (AoC 2018 Day 3 Quadtree.sw, 30 Nov 2026): or-patterns across two scrutinees refused, 'this alternative has 5 patterns, but the match has 2'.\n",
       "created": "2026-11-29",
       "updated": "2026-11-30",
       "commits": []
@@ -30961,6 +30961,86 @@
       ],
       "epic": "syntax-language",
       "body": "D3816 (Matt, 30 Nov 2026: 'I'm happy to go with Fable's recommendation'), docs/reviews/SW-5215-comparison-let.md. Lean 4's Decidable.predToBool (CoeDep (α → Prop) p (α → Bool)), extended to several arguments. Docs: docs/syntax.md 'Anywhere a Bool is expected', the guide; example accept files for count/filter/def predicate/two arguments/mixed Prop+Bool use; the 2018 Day 3 shape (untyped parameter) in a proof must see the same term as the annotated let.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5242,
+      "title": "Std lemmas from 2018 Day 3 (third batch): Array.getOrModify ((array.modify j f).getOr i d = if j == i then f (array.getOr i d) else array.getOr i d, for i in range), the converse of List.countPositive (0 < xs.count p → ∃ x => x ∈ xs ∧ p x = True), and List.lastSome (∃ last => List.last [first, ..rest] = Some last)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "AoC 2018 session, 30 Nov 2026. Local copies: getOrBump, coveredSomewhere (/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Fabric.sw), lastSome (/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw). Check std for existing equivalents first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5243,
+      "title": "rewrite can't find a % term that has been computed away: 'rewrite rows, columns' fails with found no a % …, where Eq.trans of two Eq.cong works",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "2018 Day 3 Fabric.sw (AoC 2018 session, 30 Nov 2026). Reproduce first on a minimal file.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5244,
+      "title": "algebra sees through let k := q - h and then stops at the subtraction inside it; with k a variable (own lemma) it works: treat a let-bound name as an atom, or handle the truncated subtraction",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "2018 Day 3 (mulSplit), AoC 2018 session, 30 Nov 2026. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5245,
+      "title": "audit vacuity warning (0 of 1500 inputs satisfied the hypotheses) fires on easily satisfiable membership hypotheses over lists of records (claim ∈ claims, claim.rect.contains point): make the counterexample search build list members that satisfy membership",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw claimInside (AoC 2018 session, 30 Nov 2026). Reproduce with stitchwort audit on a minimal file.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5246,
+      "title": "Impossible match arms aren't removed automatically when a quarter's corner is a record literal ({ x = origin.x + half, … }.x): they need (arithmetic: Void).impossible; with a plain variable corner they're removed — reduce the field projection of a literal before the arm check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "/Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Quadtree.sw (AoC 2018 session, 30 Nov 2026). Reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
