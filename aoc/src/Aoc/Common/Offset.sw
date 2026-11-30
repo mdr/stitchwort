@@ -56,9 +56,7 @@ def Position.offset (position: Position) (offset: Offset): Option Position :=
 
 --| The position `offset` away, if it is on the grid's rectangle.
 def Grid.offset (grid: Grid a) (position: Position) (offset: Offset): Option Position :=
-  match position.offset offset with
-    | Some next => if grid.contains next then Some next else None
-    | None => None
+  (position.offset offset).flatMap (next => if grid.contains next then Some next else None)
 
 --| The position `offset` away on a board of `height` rows and `width`
 --| columns whose edges wrap round: moving down past the last row comes back

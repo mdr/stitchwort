@@ -17,9 +17,8 @@ def repeatingAt (pattern: List Square) (column: Nat): Option Square
   else None
 
 --| The square at `position` of the repeating map; none past the bottom.
-def squareAt (map: Grid Square) (position: Position): Option Square := match map.rows.get position.row with
-  | Some pattern => repeatingAt pattern position.column
-  | None => None
+def squareAt (map: Grid Square) (position: Position): Option Square :=
+  (map.rows.get position.row).flatMap (pattern => repeatingAt pattern position.column)
 
 --| "Right 3, down 1" from `position`.
 def moved (position: Position) (slope: Slope): Position :=

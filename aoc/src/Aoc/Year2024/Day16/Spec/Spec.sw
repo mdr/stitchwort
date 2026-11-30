@@ -23,10 +23,8 @@ def Move.points: Move → Nat
 
 --| Where a move leaves the reindeer; `None` for a move into a wall.
 def move (maze: Maze) (reindeer: Reindeer): Move → Option Reindeer
-  | Forward =>
-    match reindeer.position.step reindeer.facing.toDirection with
-      | Some next => if maze.isOpen next then Some { reindeer | position = next } else None
-      | None => None
+  | Forward => (reindeer.position.step reindeer.facing.toDirection).flatMap (next =>
+    if maze.isOpen next then Some { reindeer | position = next } else None)
   | Clockwise => Some { reindeer | facing = reindeer.facing.turnRight }
   | Counterclockwise => Some { reindeer | facing = reindeer.facing.turnLeft }
 
@@ -34,10 +32,7 @@ def move (maze: Maze) (reindeer: Reindeer): Move → Option Reindeer
 --| move runs into a wall.
 def follow (maze: Maze) (reindeer: Reindeer): List Move → Option (List Reindeer)
   | [] => Some [reindeer]
-  | [first, ..rest] =>
-    match move maze reindeer first with
-      | Some next => follow maze next rest |> .map (Cons reindeer)
-      | None => None
+  | [first, ..rest] => (move maze reindeer first).flatMap (next => follow maze next rest |> .map (Cons reindeer))
 
 def score (moves: List Move): Nat := moves.sumBy Move.points
 

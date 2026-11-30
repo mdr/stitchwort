@@ -60,12 +60,9 @@ def addToLast (amount: Nat): List Leaf → List Leaf
 --| its left (the last one before it), its right value to the first regular
 --| number to its right, and the pair becomes the regular number 0, inside
 --| one pair fewer than its values were.
-def explodeLeaves (leaves: List Leaf): Option (List Leaf) := match firstDeep leaves with
-  | Some found =>
-    Some
-      (addToLast found.left.value found.before
-        ++ [{ value = 0, depth = found.left.depth - 1 }, ..addToFirst found.right.value found.after])
-  | None => None
+def explodeLeaves (leaves: List Leaf): Option (List Leaf) := (firstDeep leaves).map (found =>
+  (addToLast found.left.value found.before
+    ++ [{ value = 0, depth = found.left.depth - 1 }, ..addToFirst found.right.value found.after]))
 
 --| Splitting: the leftmost regular number of 10 or more becomes a pair of
 --| its half rounded down and its half rounded up.
