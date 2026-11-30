@@ -1124,6 +1124,7 @@ fn group_with(
             Class::Other if quantities && let Some(q) = quantity::quantity_of(cx, e)? => {
                 return quantity::group(
                     cx,
+                    expr,
                     &mut g,
                     top,
                     sides,
@@ -1185,7 +1186,17 @@ fn group_with(
         }
     }
     if quantities && let Some((q, i)) = inferred_quantity(cx, &g)? {
-        return quantity::group(cx, &mut g, top, sides, expected, &q, Decider::Leaf(i), None);
+        return quantity::group(
+            cx,
+            expr,
+            &mut g,
+            top,
+            sides,
+            expected,
+            &q,
+            Decider::Leaf(i),
+            None,
+        );
     }
 
     // 4. Minus signs: an otherwise undecided group is an `Int`.
@@ -1237,6 +1248,7 @@ fn group_with(
                     let decider = Decider::Leaf(i);
                     return quantity::group(
                         cx,
+                        expr,
                         &mut g,
                         top,
                         sides,
@@ -1258,7 +1270,9 @@ fn group_with(
                 decided = infer_leaf(cx, &mut g, i, equality)?;
                 if quantities && let Some((q, i)) = inferred_quantity(cx, &g)? {
                     let decider = Decider::Leaf(i);
-                    return quantity::group(cx, &mut g, top, sides, expected, &q, decider, None);
+                    return quantity::group(
+                        cx, expr, &mut g, top, sides, expected, &q, decider, None,
+                    );
                 }
             }
         }
@@ -1543,7 +1557,9 @@ impl crate::queue::Check for NumberGroup {
             && let Some(q) = quantity::quantity_of(cx, &t)?
         {
             let expected = if top.is_none() { Some(&t) } else { None };
-            let (term, _) = quantity::group(cx, &mut g, top, sides, expected, &q, decider, None)?;
+            let (term, _) = quantity::group(
+                cx, &self.expr, &mut g, top, sides, expected, &q, decider, None,
+            )?;
             return Ok(crate::queue::Resumed::Done(term));
         }
         if !equality

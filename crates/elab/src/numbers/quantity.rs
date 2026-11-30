@@ -96,7 +96,8 @@ impl Part {
 }
 
 /// The group `expr`, taken apart as `g`, `top` and `sides`, has a leaf
-/// whose type is quantity `q`: its term and type. `decider` says what
+/// whose type is quantity `q` (or is expected to be one): its term and
+/// type. `decider` says what
 /// showed it (the expected type, or that leaf); leaves already checked at
 /// a plain number type (`done`, the type they were checked at) are kept.
 #[expect(
@@ -105,6 +106,7 @@ impl Part {
 )]
 pub(super) fn group(
     cx: &mut Ctx,
+    expr: &Expr,
     g: &mut Group,
     top: Option<BinOp>,
     sides: (Node, Option<Node>),
@@ -185,6 +187,7 @@ pub(super) fn group(
     };
     let right = build.part(cx, b.expect("a comparison has two sides"), want, why)?;
     let kind = (want == Dim::B).then_some(q.kind);
+    crate::probe::record_sides(cx, expr, op, &left, &right);
     match op {
         BinOp::Lt | BinOp::Le => Ok((
             operator(cx, op, &ty, kind, left, right)?,
