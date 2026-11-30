@@ -1,5 +1,5 @@
 {
-  "next": 5302,
+  "next": 5303,
   "tickets": [
     {
       "id": 47,
@@ -32058,6 +32058,22 @@
       ],
       "epic": "performance",
       "body": "From SW-5289 (Opus, 30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5302,
+      "title": "Rename and the trial check namespaces in parallel, before and after the edit, as check does (up to STITCHWORT_JOBS workers): today the trial re-checks the users of a renamed namespace one at a time (Aoc.Common.adjacent: 119 users, ~28 s); same guarantee, every result still compared",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Matt, 30 Nov 2026: 'It seems a reasonable idea for us to do checking in parallel, both before and after the rename.' From SW-5289's profile (adjacent's trial 26 s, all 119 users of Aoc.Common re-elaborated because their cache keys cover its interface). Profile first; reuse check's worker scheduler rather than a new one; measure adjacent and one day's rename before and after (instruction counts and wall, noting load). Opus (driver, caching). Every lane-run respects STITCHWORT_JOBS=2 except the agreed before/after measurements.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
