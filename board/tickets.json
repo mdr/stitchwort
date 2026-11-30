@@ -31148,7 +31148,7 @@
     {
       "id": 5252,
       "title": "import_cost out of bounds on main after 30 Nov merges: Int 22.52M and Float 24.85M steps (recorded 20.46M, 22.57M: +10%), Nat 9.42M and Text 7.78M (recorded 14.59M, 12.87M: −35%). Find which merge moved each (suspects SW-5220 variables_retried / argument order, SW-5213 helper reuse), profile the Int/Float rise, fix it if it's a cost we don't want, then re-record BOUNDS with the reason",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5252",
       "labels": [
@@ -31156,7 +31156,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "Found by the SW-5242 lane (30 Nov 2026); last passing verifier run: after SW-5221 (merge 13b14c026). Merges since: SW-5230, SW-5220 (941c14779, reverted, then e06d9d48f), SW-5194, SW-5232, SW-5213 stage 1 (a1193f6f3), SW-5251, SW-5242 (+0.13%). STITCHWORT_TIMINGS=decls shows steps per declaration. Profile before changing anything; perf-log entry.",
+      "body": "Found by the SW-5242 lane (30 Nov 2026); last passing verifier run: after SW-5221 (merge 13b14c026). Merges since: SW-5230, SW-5220 (941c14779, reverted, then e06d9d48f), SW-5194, SW-5232, SW-5213 stage 1 (a1193f6f3), SW-5251, SW-5242 (+0.13%). STITCHWORT_TIMINGS=decls shows steps per declaration. Profile before changing anything; perf-log entry.\n\nLane note (30 Nov): measured per commit; elaborator merges move the counts under 0.1%; drift is std growth (Int/Float) and SW-4234 split (Nat/Text). Bounds re-recorded, perf-log entry added.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

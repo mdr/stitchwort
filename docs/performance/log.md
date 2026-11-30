@@ -46,6 +46,31 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 30 Nov 2026
 
+### SW-5252: import-cost bounds re-recorded; the drift is std's, not the elaborator's
+
+- **Problem.** `import_cost::importing_std_namespaces_stays_within_recorded_step_counts`
+  failed on main (Int 22,520,801 vs 20,460,978 recorded; Float 24,845,344 vs
+  22,566,104; Nat and Text 35% under). The suspects were the 29-30 Nov
+  elaborator merges (SW-5220 variables first, SW-5213 helper reuse).
+- **Measured** (release test, `IMPORT_COST_PRINT=1`, one build per commit).
+  Those merges move nothing: `13b14c026` Int 22,470,498 (it passed by 0.1%
+  points); SW-5220 (`e06d9d48f`) -691, SW-5213 (`a1193f6f3`) +24,474,
+  SW-5242 (std lemmas) +26,520. Nat was 14.6M until SW-4234 (`1dfe7096c`,
+  19 Nov: `List/Lemmas.sw` split by topic) cut Nat and Text by 5.4M, because
+  they no longer load the whole file. Int and Float climbed by std growth:
+  +0.5M with SW-4218 (`b78caf004`, 92 lemmas lifted), +1.0M by 24 Nov, then
+  +2.0M over 28-30 Nov (steps at `9baf37ca2`, `f1168b801`, `99979de26`,
+  `1fe4cc249`: List/Map/Zip lemmas from AoC 2018 days). Int pulls in
+  `List/Zip`, `Filter`, `SortLemmas` and `Membership` through Omega and Ring.
+- **Decision.** Re-recorded all six bounds at `66e1f6bf7`. The Int and Float
+  growth is lemma content that std wanted, not waste; a lower cost would mean
+  Int not loading List's proof files (a std-structure ticket, as SW-5196 did
+  for `Pair`).
+- **Not measured.** Per-declaration steps before and after: the rise is
+  spread over many List lemmas, so no single declaration moved.
+
+---
+
 ### SW-5121: the check-time lints stop allocating per expression node
 
 - **Problem.** `stitchwort-bench::baseline counts_have_not_regressed` failed
