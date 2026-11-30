@@ -240,7 +240,7 @@ theorem zWithinBound ∀ (bits bit: Nat) (gates: List Gate)
       match List.memAppend (Z bit) [gate.left, gate.right, gate.output] _ member with
         | Inl here =>
           List.allMember
-            (wire => wire.zBit.all (found => found ≤ bits))
+            (.zBit.all (found => found ≤ bits))
             [gate.left, gate.right, gate.output]
             within.left
             (Z bit)

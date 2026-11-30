@@ -56,7 +56,7 @@ test "a grid's step" :=
 
 --| A grid of digits read from `text`.
 def parsedGrid (text: Text): Result (Grid Nat) Text :=
-  Fail.toResult (() => parseGrid text digit) |> .map (grid => grid.map (_ digit => digit.toNat))
+  Fail.toResult (() => parseGrid text digit) |> .map (.map (_ digit => digit.toNat))
 
 test "parse a grid" := parsedGrid """
   123

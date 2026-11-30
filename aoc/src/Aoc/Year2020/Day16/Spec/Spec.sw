@@ -78,7 +78,7 @@ def validForSomeField (rules: List Rule) (value: Nat): Bool := rules.any (rule =
 --| rate." Your ticket isn't scanned: "consider the validity of the nearby
 --| tickets you scanned".
 def errorRate (notes: Notes): Nat :=
-  notes.nearby.sumBy (ticket => ticket.values.sumBy (value => if validForSomeField notes.rules value then 0 else value))
+  notes.nearby.sumBy (.values.sumBy (value => if validForSomeField notes.rules value then 0 else value))
 
 def Part1 (notes: Notes) (answer: Nat): Prop := answer = errorRate notes
 

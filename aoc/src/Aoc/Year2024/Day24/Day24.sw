@@ -241,7 +241,7 @@ def Wire.yBit: Wire → Option Nat := match some | Y bit => bit
 
 --| No z wire above `bits`.
 def zWithin (gates: List Gate) (bits: Nat): Bool :=
-  gates.all (gate => [gate.left, gate.right, gate.output].all (wire => wire.zBit.all (bit => bit ≤ bits)))
+  gates.all (gate => [gate.left, gate.right, gate.output].all (.zBit.all (bit => bit ≤ bits)))
 
 --| A `bits`-bit ripple-carry adder, wired once per wire.
 def isAdder (gates: List Gate) (bits: Nat): Bool :=

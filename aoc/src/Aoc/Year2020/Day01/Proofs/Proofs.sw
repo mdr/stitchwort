@@ -224,8 +224,7 @@ theorem part2Sound ∀ (entries: List Nat) (answer: Nat)
     | Some (a, b, c) =>
       let sound := findTripleSound 2020 entries a b c triple
       rewrite <- Option.someInjective found, <- product3 a b c then
-        List.memMap _ [a, b, c] (List.memFilterIntro _ _ sound.left (rewrite sum3 a b c, sound.right)) (choice =>
-          choice.product)
+        List.memMap _ [a, b, c] (List.memFilterIntro _ _ sound.left (rewrite sum3 a b c, sound.right)) .product
 
 --| Part 2 has an answer whenever the puzzle has one.
 theorem part2Complete ∀ (entries: List Nat) (answer: Nat)

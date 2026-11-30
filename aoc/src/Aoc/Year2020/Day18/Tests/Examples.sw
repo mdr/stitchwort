@@ -39,8 +39,7 @@ test "parentheses stay in the tree" :=
   (parsed "(1 + 2)" samePrecedence).map .expressions == Ok [Parenthesised (Operation Plus (Number 1) (Number 2))]
 
 test "the spec's value agrees on the examples" := [samePrecedence, additionFirst].all (precedence =>
-  (parsed examples precedence).map (homework =>
-    homework.expressions.all (expression => expression.value == Spec.value expression))
+  (parsed examples precedence).map (.expressions.all (expression => expression.value == Spec.value expression))
     == Ok True)
 
 test "numbers can have several digits" := values "12 * 10 + 1" additionFirst == Ok [132]
