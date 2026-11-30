@@ -839,3 +839,56 @@ fn deep_expressions_to_evaluate() {
         assert!(error.message.contains("printer"), "{}", error.message);
     });
 }
+
+/// `n` layers of `new` over `base`, each `with literals`, and a definition
+/// at the outermost, whose literal `lit` is wrapped once per layer.
+fn new_layers(x: &str, n: usize, base: &str, lit: &str) -> String {
+    let mut text = format!("import Std (Float)\n\ntype {x}L0 = new {base} with literals\n");
+    for i in 1..=n {
+        text.push_str(&format!("type {x}L{i} = new {x}L{} with literals\n", i - 1));
+    }
+    text.push_str(&format!("def {x} : {x}L{n} := {lit}\n"));
+    text
+}
+
+/// A literal at a `new` type nested over a `new` type, and so on, recurses
+/// once per layer: a deep nest checks or is an `E-RESOURCE`, never a crash
+/// (SW-5355).
+#[test]
+fn nested_new_types_take_a_decimal_literal() {
+    isolated("nested_new_types_take_a_decimal_literal", || {
+        let mut session = Session::new();
+        for (i, n) in [3, 300].into_iter().enumerate() {
+            let code = first_error(
+                &mut session,
+                &format!("d{i}.sw"),
+                &new_layers(&format!("D{i}"), n, "Float", "1.5"),
+            );
+            println!("layers {n}: {code:?}");
+            assert!(matches!(code, None | Some("E-RESOURCE")), "{n}: {code:?}");
+            if n == 3 {
+                assert_eq!(code, None);
+            }
+        }
+    });
+}
+
+/// [`nested_new_types_take_a_decimal_literal`] for a numeral.
+#[test]
+fn nested_new_types_take_a_numeral() {
+    isolated("nested_new_types_take_a_numeral", || {
+        let mut session = Session::new();
+        for (i, n) in [3, 300].into_iter().enumerate() {
+            let code = first_error(
+                &mut session,
+                &format!("n{i}.sw"),
+                &new_layers(&format!("N{i}"), n, "Nat", "7"),
+            );
+            println!("layers {n}: {code:?}");
+            assert!(matches!(code, None | Some("E-RESOURCE")), "{n}: {code:?}");
+            if n == 3 {
+                assert_eq!(code, None);
+            }
+        }
+    });
+}

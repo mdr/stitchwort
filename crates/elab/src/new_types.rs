@@ -219,6 +219,9 @@ pub(crate) fn literal(
     let Some((d, args)) = new_type_of(cx, expected)? else {
         return Ok(None);
     };
+    // One layer of `new` per call, and the layers nest as deep as a user
+    // writes them: the recursion through `check_field` is bounded here.
+    cx.g().machine.budget.nesting("elaborator")?;
     let field = base(cx, d, &args)?;
     if cx.e.takes_literals(d) {
         let value = check_field(cx, &field)?;
