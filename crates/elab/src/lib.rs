@@ -3465,9 +3465,66 @@ impl Elaborator {
         mut attempt: impl FnMut(&mut Self) -> Result<T>,
     ) -> Result<T> {
         let outer = std::mem::take(&mut *self.decl.builds.borrow_mut());
-        let result = self.settle_retried(|e| e.local_retries(key, owner, &mut attempt));
+        let result = self
+            .variables_retried(|e| e.settle_retried(|e| e.local_retries(key, owner, &mut attempt)));
         *self.decl.builds.borrow_mut() = outer;
         result
+    }
+
+    /// Runs `attempt`, the elaboration of a body, with variables a call's
+    /// result type mentions checked first with its `_`s
+    /// (`check::propagate`, SW-5220); if it fails after that rule made a
+    /// plan, runs it once more without, and that attempt's result is the
+    /// answer. The rule changes the order unknowns are solved in, which can
+    /// make a call far from the one it planned fail (AoC 2020 day 16: a
+    /// `Parse.runsPure _ after` planned this way left a later comparison of
+    /// the enclosing `Parse.runsBind` unable to solve its `j`), so the
+    /// rule never makes a body fail that checks without it. One retry for
+    /// the whole body, as [`Self::settle_retried`]'s, and the rule is on
+    /// nowhere else.
+    fn variables_retried<T>(
+        &mut self,
+        mut attempt: impl FnMut(&mut Self) -> Result<T>,
+    ) -> Result<T> {
+        let outer_plans = self.decl.variable_plans.replace(0);
+        let outer_on = self.decl.variable_propagation.replace(true);
+        let warnings = self.unit.warnings.len();
+        let lambda_warnings = self.attempt.lambda_warnings.borrow().len();
+        let branch_errors = self.attempt.branch_errors.borrow().len();
+        let flags = (
+            self.decl.failed_mentioned.get(),
+            self.decl.stuck_on_goal.borrow().clone(),
+        );
+        let first = attempt(self);
+        let planned = self.decl.variable_plans.replace(outer_plans) > 0;
+        match first {
+            Err(e) if planned && !undo::fatal(&e) && e.code != goals::UNFINISHED => {}
+            first => {
+                self.decl.variable_propagation.set(outer_on);
+                return first;
+            }
+        }
+        // Pending since `attempt`'s first `clear_metas`, so all its own.
+        self.drop_goals_since(0);
+        self.drop_local_types_since(0);
+        self.drop_steps_since(0);
+        self.drop_probe_pending();
+        self.unit.warnings.truncate(warnings);
+        self.attempt
+            .lambda_warnings
+            .borrow_mut()
+            .truncate(lambda_warnings);
+        self.attempt
+            .branch_errors
+            .borrow_mut()
+            .truncate(branch_errors);
+        self.decl.failed_mentioned.set(flags.0);
+        *self.decl.stuck_on_goal.borrow_mut() = flags.1;
+        self.decl.variable_propagation.set(false);
+        let again = attempt(self);
+        self.decl.variable_propagation.set(outer_on);
+        self.decl.variable_plans.set(outer_plans);
+        again
     }
 
     /// Runs `attempt`, the elaboration of a body; if it fails after

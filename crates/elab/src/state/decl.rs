@@ -83,6 +83,19 @@ pub(crate) struct Decl {
     /// with its expected type first failed: no application inside is
     /// compared that way (`check::propagate`, D2342).
     pub(crate) no_hole_propagation: Cell<usize>,
+    /// Above zero while an application whose result type mentions
+    /// variables, checked first with its `_`s, is elaborated again after
+    /// that failed: elaborated as it would be without that rule, and so is
+    /// every application inside (`check::propagate`, SW-5220).
+    pub(crate) no_variable_propagation: Cell<usize>,
+    /// Set while variables a call's result type mentions may be checked
+    /// first with its `_`s (`check::propagate`, SW-5220): in a body's first
+    /// attempt (`Elaborator::variables_retried`), which is made again
+    /// without if it fails after that rule made a plan.
+    pub(crate) variable_propagation: Cell<bool>,
+    /// The plans that rule made in the body attempt being elaborated, also
+    /// in parts of it later undone.
+    pub(crate) variable_plans: Cell<usize>,
     /// Above zero while an application is elaborated again after its
     /// result type, compared with its expected type by the arguments of the
     /// two calls (the plain comparison having failed), was used first and
@@ -438,6 +451,9 @@ impl Decl {
             arm_reach,
             no_propagation,
             no_hole_propagation,
+            no_variable_propagation,
+            variable_propagation,
+            variable_plans,
             no_argument_propagation,
             no_holding,
             holes_by_arguments,
@@ -500,6 +516,12 @@ impl Decl {
             ("arm_reach", arm_reach.borrow().is_empty()),
             ("no_propagation", no_propagation.get() == 0),
             ("no_hole_propagation", no_hole_propagation.get() == 0),
+            (
+                "no_variable_propagation",
+                no_variable_propagation.get() == 0,
+            ),
+            ("variable_propagation", !variable_propagation.get()),
+            ("variable_plans", variable_plans.get() == 0),
             (
                 "no_argument_propagation",
                 no_argument_propagation.get() == 0,
