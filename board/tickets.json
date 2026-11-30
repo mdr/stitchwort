@@ -32700,7 +32700,7 @@
     {
       "id": 5337,
       "title": "Microtypes stage 2: arithmetic treats new types over Nat/Int as their numbers (atoms via .value, = via ext, order via the field)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5337",
       "labels": [
@@ -32708,7 +32708,7 @@
         "impact:medium"
       ],
       "epic": "proof-automation",
-      "body": "Matt, 30 Nov 2026: 'Yeah, start stage two'. docs/proposals/microtypes-2.md §6 stage 2 and §4 (b) 'Proofs': arithmetic treats new types (and later quantity types) over Nat/Int as their numbers: a.value is the atom for a; an equation a = b between them is a.value = b.value (by ext, both directions, hypotheses and goal); < and ≤ are the base's (stage 1 made derived Ord go through the field); constructor applications T n are n. Produces ordinary proof terms (preprocessing in the tactic). No syntax.\n",
+      "body": "Matt, 30 Nov 2026: 'Yeah, start stage two'. docs/proposals/microtypes-2.md §6 stage 2 and §4 (b) 'Proofs': arithmetic treats new types (and later quantity types) over Nat/Int as their numbers: a.value is the atom for a; an equation a = b between them is a.value = b.value (by ext, both directions, hypotheses and goal); < and ≤ are the base's (stage 1 made derived Ord go through the field); constructor applications T n are n. Produces ordinary proof terms (preprocessing in the tactic). No syntax.\n\nLane (Opus) 30 Nov 20:10: built. arithmetic reads new types over Nat/Int: equations as goals (prove a.value = b.value, back by Eq.cong T, eta), as facts (Eq.cong T.value h), ≠ facts (e => h (Eq.cong T e)); the order already worked through stage 1's Ord.byKey. omega.rs only; examples/accept/omega-new-types.sw, examples/reject/omega-new-types-not-linear.sw; guide 03-data.md and data.sw#new-arithmetic; syntax.md; proposal As built (stage 2). AoC timings (day 3 2018, day 6 2024, day 2 2025 proofs, --no-project-cache): unchanged within noise.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

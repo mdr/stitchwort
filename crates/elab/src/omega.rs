@@ -286,7 +286,11 @@ fn prove_premise_within(
             (is_ctor(cx, &r, lib.tru)? || is_ctor(cx, &r, lib.fls)?)
                 && bool_form(cx, &lib, &l)?.is_some()
         }
-        Value::Eq(ty, _, _) => is_data(cx, &ty, lib.nat)? || is_data(cx, &ty, lib.int)?,
+        Value::Eq(ty, _, _) => {
+            is_data(cx, &ty, lib.nat)?
+                || is_data(cx, &ty, lib.int)?
+                || new_type_base(cx, &lib, &ty)?.is_some()
+        }
         Value::Data(d, params) => {
             (d == lib.and && params.len() == 2)
                 || (Some(d) == cx.g().env.registry().data(Builtin::LexLess) && params.len() == 4)
@@ -457,6 +461,7 @@ struct Lib {
     nat_dec_eq: DefId,
     int_dec_eq: DefId,
     not: DefId,
+    cong: DefId,
     bool_not: DefId,
     less_than: DefId,
     int_add: DefId,
@@ -764,6 +769,7 @@ impl Lib {
             nat_dec_eq: def("Std.Nat.decEq")?,
             int_dec_eq: builtin_def(cx, Builtin::DecEqInt)?,
             not: builtin_def(cx, Builtin::Not)?,
+            cong: builtin_def(cx, Builtin::Cong)?,
             bool_not: builtin_def(cx, Builtin::BoolNot)?,
             less_than: builtin_def(cx, Builtin::LessThan)?,
             int_add: builtin_def(cx, Builtin::IntAdd)?,
@@ -1033,6 +1039,17 @@ fn prove_goal(
         return Ok(lemma(cx, which, &args)?.0);
     }
     let goal = force(&cx.g(), expected.clone())?;
+    // `l = r` between values of a `new` type over a number is `l.value =
+    // r.value`, carried back by `Eq.cong T`: `T l.value` is `l` by eta.
+    if let Value::Eq(ty, l, r) = &goal
+        && let Some((d, base)) = new_type_base(cx, lib, ty)?
+    {
+        let (lv, rv) = (new_type_value(cx, d, l)?, new_type_value(cx, d, r)?);
+        let values = values_equal(&base, &lv, &rv);
+        let proof = prove_goal(cx, lib, &values, extra, span)?;
+        let proof = (proof, values);
+        return Ok(cong(cx, lib, &base, ty, new_type_ctor(d), &lv, &rv, proof)?.0);
+    }
     match &goal {
         Value::Eq(ty, l, r) if is_data(cx, ty, lib.nat)? => {
             return linear(
@@ -1528,6 +1545,88 @@ fn native_relation(cx: &Ctx, lib: &Lib, value: &Value) -> Result<Option<Value>> 
     Ok(Some(force(&g, apply(&g, relation, y.clone())?)?))
 }
 
+/// The data type of `ty` and its field's type, when `ty` is a `new` type
+/// whose field is a `Nat` or an `Int` (docs/proposals/microtypes-2.md,
+/// stage 2): `arithmetic` reads an equation between two of them as one
+/// between their `.value`s. Its order needs nothing here: the derived
+/// instance is `Ord.byKey T.value T.ext`, which [`native_relation`] sees
+/// through.
+fn new_type_base(cx: &Ctx, lib: &Lib, ty: &Value) -> Result<Option<(DataId, Value)>> {
+    let g = cx.g();
+    let Value::Data(d, args) = force(&g, ty.clone())? else {
+        return Ok(None);
+    };
+    let data = g.data(d);
+    if !data.new_type() {
+        return Ok(None);
+    }
+    let params: Vec<Value> = args[..data.params().len()].to_vec();
+    let base = stitchwort_core::value::eval(&g, &params, &data.ctors()[0].fields[0].1)?;
+    if is_data(cx, &base, lib.nat)? || is_data(cx, &base, lib.int)? {
+        Ok(Some((d, base)))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `x.value` for `x` of the `new` type `d`.
+fn new_type_value(cx: &Ctx, d: DataId, x: &Value) -> Result<Value> {
+    cx.eval(&Term::Proj(d, 0, Rc::new(cx.quote_folded(x)?)))
+}
+
+/// `Eq.cong f p: f x = f y` for `f: a → b` and `p: x = y`, with its type.
+#[allow(clippy::too_many_arguments)]
+fn cong(
+    cx: &Ctx,
+    lib: &Lib,
+    a: &Value,
+    b: &Value,
+    f: Term,
+    x: &Value,
+    y: &Value,
+    p: (Term, Value),
+) -> Result<(Term, Value)> {
+    let f_value = cx.eval(&f)?;
+    let args = [
+        both(cx, a)?,
+        both(cx, b)?,
+        (f, f_value),
+        both(cx, x)?,
+        both(cx, y)?,
+        p,
+    ];
+    lemma(cx, lib.cong, &args)
+}
+
+/// `n => T n`, the constructor of the `new` type `d` as a function.
+fn new_type_ctor(d: DataId) -> Term {
+    Term::Lam(
+        "n".into(),
+        Icit::Explicit,
+        Rc::new(Term::ctor(d, 0, vec![Term::Var(0)])),
+        ProofMark::Unknown,
+    )
+}
+
+/// `x => x.value` for the `new` type `d`.
+fn new_type_field(d: DataId) -> Term {
+    Term::Lam(
+        "x".into(),
+        Icit::Explicit,
+        Rc::new(Term::Proj(d, 0, Rc::new(Term::Var(0)))),
+        ProofMark::Unknown,
+    )
+}
+
+/// `l = r` at `base`.
+fn values_equal(base: &Value, l: &Value, r: &Value) -> Value {
+    Value::Eq(
+        Rc::new(base.clone()).into(),
+        Rc::new(l.clone()).into(),
+        Rc::new(r.clone()).into(),
+    )
+}
+
 /// Reads hypotheses into facts.
 struct Reader<'l> {
     lib: &'l Lib,
@@ -1570,6 +1669,15 @@ impl Reader<'_> {
         // instance's relation, `Nat.LessEq x y`: the same proof has that type.
         if let Some(native) = native_relation(cx, lib, &value)? {
             return self.read(cx, proof, &native, origin, depth + 1);
+        }
+        // `a = b` between values of a `new` type over a number gives
+        // `a.value = b.value` (`Eq.cong T.value`).
+        if let Value::Eq(ty, a, b) = &value
+            && let Some((d, base)) = new_type_base(cx, lib, ty)?
+        {
+            let hyp = (proof, prop.clone());
+            let (values, ty) = cong(cx, lib, ty, &base, new_type_field(d), a, b, hyp)?;
+            return self.read(cx, values, &ty, origin, depth + 1);
         }
         let fact = |kind, int, a: &Value, b: &Value| Fact {
             kind,
@@ -1741,6 +1849,38 @@ impl Reader<'_> {
                     }
                     Value::Eq(ty, a, b) if is_data(cx, ty, lib.int)? => {
                         self.facts.push(fact(Kind::Ne, true, a, b));
+                    }
+                    // `Not (a = b)` between values of a `new` type over a
+                    // number gives `Not (a.value = b.value)`, as `e => h
+                    // (Eq.cong T e)`.
+                    Value::Eq(ty, a, b) => {
+                        let Some((d, base)) = new_type_base(cx, lib, ty)? else {
+                            return Ok(());
+                        };
+                        let (av, bv) = (new_type_value(cx, d, a)?, new_type_value(cx, d, b)?);
+                        let values = values_equal(&base, &av, &bv);
+                        let args = [
+                            both(cx, &base)?,
+                            both(cx, ty)?,
+                            (new_type_ctor(d), cx.eval(&new_type_ctor(d))?),
+                            both(cx, &av)?,
+                            both(cx, &bv)?,
+                        ];
+                        let (cong, _) = lemma(cx, lib.cong, &args)?;
+                        let g = cx.g();
+                        let body = Term::app(
+                            proof.shift(&g, 1, 0)?,
+                            Term::app(cong.shift(&g, 1, 0)?, Term::Var(0)),
+                        );
+                        let refute = Term::Lam(
+                            "e".into(),
+                            Icit::Explicit,
+                            Rc::new(body),
+                            ProofMark::Unknown,
+                        );
+                        let not = Term::app(Term::Def(lib.not), cx.quote_folded(&values)?);
+                        let not = cx.eval(&not)?;
+                        self.read(cx, refute, &not, origin, depth + 1)?;
                     }
                     _ => {}
                 }

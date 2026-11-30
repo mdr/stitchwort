@@ -669,3 +669,41 @@ measured at 13 to 16% before its fix). Not measured here.
 and lowering unit tests (`parser::tests::new_types`,
 `lower::tests::declarations::a_new_type_is_a_record_named_by_its_constructor`); the guide
 (`03-data.md`, "Types of their own: `new`") and the tour (`web/guide/50-new-types.sw`).
+
+## As built (stage 2: `arithmetic` reads `new` types)
+
+Built in SW-5337 (Opus, 30 November 2026). No syntax, no kernel change, no new trusted step:
+the tactic (`crates/elab/src/omega.rs`) rewrites what it reads into what it already handled,
+with ordinary proof terms that the kernel checks.
+
+- **Which types.** `new_type_base`: a type whose declaration is a `new` type
+  (`Data::new_type()`) and whose field, with the type's parameters filled in, is `Nat` or
+  `Int`. So `Tagged Nat` counts and `UserId` (over `Text`) doesn't. Records declared with
+  braces don't count, even with one field: their derived order is still the lexicographic one
+  (SW-5311), and widening the reading to them is that ticket's question.
+- **Atoms and constructors.** Nothing new: `a.value` was already an atom (a stuck
+  projection), and `(Seconds n).value` computes to `n`.
+- **The order.** Nothing new either. Stage 1's `Ord.byKey T.value T.ext` already unfolds,
+  through the instance `native_relation` sees, to the base's relation on the values, so
+  `a < b` was a fact and a goal before this stage. The listed facts in stage 1's
+  `GuardId.lessTrans` (`arithmetic [h1, h2]`) were never needed.
+- **Equations as goals.** `l = r` at such a type is proved as `l.value = r.value` (any of
+  the existing goal forms, including by contradiction), then carried back with `Eq.cong (n =>
+  T n)`: its type `T l.value = T r.value` is `l = r` by record eta.
+- **Equations as facts.** `h: a = b` becomes `Eq.cong (x => x.value) h: a.value = b.value`,
+  read again; `h: Not (a = b)` becomes `e => h (Eq.cong (n => T n) e): Not (a.value =
+  b.value)`, the existing `≠` fact. A goal `a ≠ b` is already `Not`, proved by assuming `a =
+  b`, which is then read as above.
+- **Elsewhere.** `rewrite`'s premises and `auto` call `arithmetic` on an equation at such a
+  type too (the gate in `prove_premise_within`).
+- **Messages.** A failure names the goal as read, "can't prove `a.value = b.value`", and
+  the counterexample note still shows the values as written (`a = Seconds 0`).
+- **Hashes.** Proofs that went through before are unchanged: the new readings only apply to
+  equations at `new` types, which before stage 2 `arithmetic` proved only by contradiction.
+  Such a proof (a goal `a = b` from facts that contradict each other) now goes through
+  `Eq.cong` and has a different term.
+- **Tests.** `examples/accept/omega-new-types.sw` (the brief's theorems, the same on `Int`,
+  mixed linear terms, `≠` both ways, a contradiction), `examples/reject/
+  omega-new-types-not-linear.sw`, and the guide (`03-data.md`, `data.sw#new-arithmetic`).
+  Timed with `--no-project-cache` on AoC 2018 day 3's, 2024 day 6's and 2025 day 2's proofs
+  (the heaviest users of `arithmetic`), no change past noise (user time within 0.1 s).

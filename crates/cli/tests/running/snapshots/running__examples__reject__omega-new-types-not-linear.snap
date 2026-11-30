@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a.value = b.value`
+   ╭─[ reject/omega-new-types-not-linear.sw:9:79 ]
+   │
+ 9 │ theorem sameFromProduct ∀ (a b: Seconds) (h: a.value * b.value = 6): a = b := arithmetic
+   │                                                                               ─────┬────  
+   │                                                                                    ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           a = Seconds 2
+   │           b = Seconds 3
+   │         `a.value * b.value = 6` holds
+   │         `a = b` is false:
+   │           left:  Seconds 2
+   │           right: Seconds 3
+   │           first difference at .value: 2 vs 3
+   │ 
+   │ Note 2: facts: `a.value * b.value = 6` (h)
+   │ 
+   │ Note 3: atoms: `a.value`, `b.value`, `a.value * b.value`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): a.value = 1, b.value = 0, a.value * b.value = 6
+   │ 
+   │ Note 5: unsupported structure: `a.value * b.value` is an atom (a product of two unknowns isn't linear)
+───╯
