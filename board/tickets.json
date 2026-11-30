@@ -32690,7 +32690,7 @@
     {
       "id": 5336,
       "title": "L-MATCH-SOME (and its matches twin) also fire on a definition's own Some/None arms and on a def whose whole body is a match on a parameter or its field; with --fix",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5336",
       "labels": [
@@ -32702,7 +32702,9 @@
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": [
-        "ed59f31f6"
+        "ed59f31f6",
+        "9df27febc",
+        "50c267864"
       ]
     },
     {
@@ -32728,7 +32730,7 @@
     {
       "id": 5338,
       "title": "Ranges over new types over Nat: a ..< b gives List T (D3833)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5338",
       "labels": [
@@ -32739,7 +32741,13 @@
       "body": "D3833 (Matt, 30 Nov 2026: yes). a ..< b (and the other range forms that exist for Nat) on a new type over Nat gives a List of that type: lowered to (a.value ..< b.value).map T. No opt-in. For AoC 2018 day 4's Minute (nap.asleep ..< nap.awake). Message the AoC 2018 session when on main.\n\nBuilt: check.rs::range falls back to new_types::range on E-TYPE-MISMATCH (ends over a new type over Nat become Std.List.map (Std.List.range (a: T).value (b: T).value) T); membership.rs: x in range as Bool falls back to List.Mem. Tests: new-type-range accept, two rejects, hash/snapshots; test:example new-type and range pass, hash_stability+warning_pins pass. JS: map with identity lambda. Model result: Sonnet, worked, ~45 min (est. 30).\n\nReworked per review: decided up front (probe in a restored snapshot, as container_kind does), no error-code matching; in uses the container's list type. Added new-type-range-inner-error reject.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "8c962e070",
+        "144e1f801",
+        "0c67ad460",
+        "6e02cbb6b",
+        "b8dfe2bec"
+      ]
     },
     {
       "id": 5339,
