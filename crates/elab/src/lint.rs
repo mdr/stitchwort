@@ -1565,7 +1565,7 @@ impl Elaborator {
                 _ => false,
             }
         }
-        let Some(body) = self.kernel.def(id).body() else {
+        let Some(body) = self.kernel.def(id).computing_body() else {
             return false;
         };
         let mut t = body.strip_loc();
