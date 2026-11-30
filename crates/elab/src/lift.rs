@@ -155,11 +155,22 @@ pub(crate) struct Unrefined {
 /// starts afresh), since a metavariable's number is reused afterwards.
 pub(crate) type Arounds = HashMap<usize, (usize, usize, Vec<crate::unify::Around>)>;
 
+/// Which helpers a batch's `match`es may turn out to be
+/// ([`Elaborator::reuse_helper`]).
+#[derive(Clone, Copy)]
+pub(crate) enum Reach<'t> {
+    /// Only those the batch admits: a `decreasing` definition's step,
+    /// whose own helpers are told apart from the calls it makes.
+    Batch,
+    /// Also those of the definitions the declaration refers to, and of
+    /// those the term the batch was drafted in refers to, if at hand.
+    Named(Option<&'t Term>),
+}
+
 /// The helpers a batch's `match`es may turn out to be
 /// ([`Elaborator::reuse_helper`]).
 struct Reusing<'t> {
-    /// The term the batch was drafted in, if at hand.
-    seen: Option<&'t Term>,
+    reach: Reach<'t>,
     /// The helpers of what the declaration refers to, found the first time
     /// one could be reused.
     found: Option<Vec<DefId>>,
@@ -190,6 +201,15 @@ pub(crate) struct Resolved {
 pub(crate) struct Preadmitted {
     pub locals: HashMap<String, Resolved>,
     pub matches: Vec<PreadmittedMatch>,
+    /// Where the local definitions admitted are, whole.
+    pub local_spans: Vec<Span>,
+    /// Whether the current attempt called a `match` admitted early before
+    /// its goal's ability row was known, to compare them once it is.
+    pub deferred: std::cell::Cell<bool>,
+    /// Whether attempts draft such `match`es afresh instead: set once an
+    /// attempt that called one failed and nothing more could be admitted,
+    /// so that calling one never refuses what drafting afresh accepts.
+    pub declining: bool,
 }
 
 /// A `match` of a declaration's body admitted early.
@@ -215,6 +235,16 @@ impl Preadmitted {
     pub(crate) fn clear(&mut self) {
         self.locals.clear();
         self.matches.clear();
+        self.local_spans.clear();
+        self.deferred.set(false);
+        self.declining = false;
+    }
+
+    /// Whether the next attempt elaborates the code at `span` again: it
+    /// isn't in what was admitted.
+    pub(crate) fn elaborated_again(&self, span: Span) -> bool {
+        !self.local_spans.iter().any(|&whole| within(whole, span))
+            && !self.matches.iter().any(|m| within(m.span, span))
     }
 
     /// The `match` admitted early at `span` in `owner`'s body, if any.
@@ -344,13 +374,16 @@ fn admitted_match(
         ty = cod.apply(&g, cx.env[level].clone())?;
     }
     if !cx.conv_now(&ty, goal)? {
-        // An unknown in the type may still be solved to make them agree:
+        // A row unknown in the goal may still be set to make them agree:
         // the ability row of a lambda passed to an ability-polymorphic
         // function, defaulted at the end (`xs.find (match | …)`). They are
-        // compared once it is.
-        if !crate::interfaces::has_unsolved(cx, goal)? {
+        // compared once it is; if the attempt fails, the next one drafts
+        // the `match` afresh (`Preadmitted::declining`), as if it hadn't
+        // been admitted.
+        if preadmitted.declining || !crate::rows::unsolved_only_rows(cx, goal)? {
             return Ok(None);
         }
+        preadmitted.deferred.set(true);
         cx.e.attempt
             .awaiting_helpers
             .borrow_mut()
@@ -1053,16 +1086,16 @@ impl Elaborator {
     /// those are returned, with their bodies, for the caller to admit with
     /// the owner.
     pub(crate) fn lift(&mut self, owner: &str, join: bool) -> Result<Vec<(DefId, Term)>> {
-        self.lift_seeing(owner, join, None)
+        self.lift_seeing(owner, join, Reach::Named(None))
     }
 
-    /// [`Self::lift`], for a body `seen`: a `match` in it may be one of the
-    /// helpers of what it refers to ([`Self::reuse_helper`]).
+    /// [`Self::lift`], with the helpers its `match`es may be
+    /// ([`Self::reuse_helper`]).
     pub(crate) fn lift_seeing(
         &mut self,
         owner: &str,
         join: bool,
-        seen: Option<&Term>,
+        reach: Reach,
     ) -> Result<Vec<(DefId, Term)>> {
         // A queued check may hold a `match`, drafted when it is resumed
         // (`queue.rs`, W2).
@@ -1089,7 +1122,7 @@ impl Elaborator {
         self.assume_goals();
         let drafts = std::mem::take(&mut *self.attempt.drafts.borrow_mut());
         let early = self.decl.preadmitted.borrow().numbered();
-        Ok(self.resolve_batch(owner, drafts, join, &early, seen)?.0)
+        Ok(self.resolve_batch(owner, drafts, join, &early, reach)?.0)
     }
 
     /// The motive checks left for lifting ([`Draft::motive_later`]), now
@@ -1125,7 +1158,7 @@ impl Elaborator {
         for prefix in match_prefixes(owner, &drafts).into_iter().flatten() {
             *counts.entry(prefix).or_default() += 1;
         }
-        self.resolve_batch(owner, drafts, false, &[], Some(ty))?;
+        self.resolve_batch(owner, drafts, false, &[], Reach::Named(Some(ty)))?;
         self.decl
             .signature_matches
             .insert(owner.to_string(), counts);
@@ -1134,16 +1167,15 @@ impl Elaborator {
 
     /// Resolves `drafts` together (see the module's documentation): the
     /// helpers to admit with the owner, and what each draft became. The
-    /// `match`es are numbered among `others` too ([`keys`]). `seen` is the
-    /// term they were drafted in, if at hand: a `match` may be a helper of
-    /// a definition it refers to ([`Self::reuse_helper`]).
+    /// `match`es are numbered among `others` too ([`keys`]). `reach` says
+    /// which helpers a `match` may turn out to be ([`Self::reuse_helper`]).
     pub(crate) fn resolve_batch(
         &mut self,
         owner: &str,
         drafts: Vec<Draft>,
         join: bool,
         others: &[(String, Span, Option<usize>)],
-        seen: Option<&Term>,
+        reach: Reach,
     ) -> Result<Batch> {
         self.decl.arounds.borrow_mut().clear();
         let keys = keys(
@@ -1177,7 +1209,7 @@ impl Elaborator {
         let mut joined_ids = HashSet::default();
         let mut resolved: Vec<Option<Resolved>> = (0..drafts.len()).map(|_| None).collect();
         let mut reusing = Reusing {
-            seen,
+            reach,
             found: None,
             made: Vec::new(),
         };
@@ -1186,7 +1218,7 @@ impl Elaborator {
             component.sort_unstable();
             if let [i] = component[..]
                 && let Some((id, args)) =
-                    self.reuse_helper(owner, &drafts, i, &ordered[i], &mut reusing)?
+                    self.reuse_helper(owner, &drafts, i, &ordered[i], &in_batch, &mut reusing)?
             {
                 let d = &drafts[i];
                 self.solve_with_call(d, id, args)?;
@@ -1381,18 +1413,23 @@ impl Elaborator {
 
     /// The helper `drafts[i]`, a `match` with captures `ordered`, already
     /// is, with its call's arguments, if there is one: a final helper with
-    /// the same type and body, among those of the definitions the
-    /// declaration `owner` refers to or those this batch has admitted
-    /// ([`Reusing`]). So a `match` written again, in a proof about the
-    /// definition it is in, is that definition's own
-    /// (docs/proposals/clause-lambdas-in-proofs.md, option A). The comparison is exact, apart from names and source
-    /// locations: the kernel then checks the call like any other.
+    /// the same type and body, among those `reusing` reaches ([`Reach`]).
+    /// So a `match` written again, in a proof about the definition it is
+    /// in, is that definition's own
+    /// (docs/proposals/clause-lambdas-in-proofs.md, option A). The
+    /// comparison is exact, apart from names and source locations: the
+    /// kernel then checks the call like any other. Of several, the one
+    /// admitted first, whatever order the source names them in. A draft
+    /// not finished but for the batch's other drafts (`in_batch`) is none,
+    /// and so is one whose terms can't be worked out: it is made as usual,
+    /// which says why.
     fn reuse_helper(
         &self,
         owner: &str,
         drafts: &[Draft],
         i: usize,
         ordered: &[usize],
+        in_batch: &dyn Fn(usize) -> bool,
         reusing: &mut Reusing,
     ) -> Result<Option<(DefId, Vec<Arg>)>> {
         let d = &drafts[i];
@@ -1401,16 +1438,35 @@ impl Elaborator {
         if d.local.is_some() || d.update.is_some() || self.decl.owner_unfolding.borrow().is_some() {
             return Ok(None);
         }
-        let Reusing { seen, found, made } = reusing;
+        let Reusing { reach, found, made } = reusing;
         let reusable = match found {
             Some(found) => found,
-            None => found.insert(self.reusable_helpers(owner, drafts, *seen)),
+            None => found.insert(match *reach {
+                Reach::Batch => Vec::new(),
+                Reach::Named(seen) => self.reusable_helpers(owner, drafts, seen),
+            }),
         };
         if made.is_empty() && reusable.is_empty() {
             return Ok(None);
         }
-        let (ty, _, args) = self.parts(d, ordered, &|_| false, false)?;
-        let same_type: Vec<DefId> = (made.iter().chain(reusable.iter()).copied())
+        let finished = |parts: Result<Parts>| match parts {
+            Ok(parts) => {
+                let (ty, body, args) = &parts;
+                let open = |t: &Term| {
+                    t.subterms().any(
+                        |(t, _)| matches!(t, Term::Meta(m) if *m != stitchwort_core::value::ELIDED),
+                    )
+                };
+                let open = open(ty) || open(body) || args.iter().any(|(a, _)| open(a));
+                Ok((!open).then_some(parts))
+            }
+            Err(e) if crate::undo::fatal(&e) => Err(e),
+            Err(_) => Ok(None),
+        };
+        let Some((ty, _, args)) = finished(self.parts(d, ordered, in_batch, false))? else {
+            return Ok(None);
+        };
+        let mut same_type: Vec<DefId> = (made.iter().chain(reusable.iter()).copied())
             .filter(|&id| {
                 let def = self.kernel.def(id);
                 def.state() == State::Final
@@ -1421,7 +1477,10 @@ impl Elaborator {
         if same_type.is_empty() {
             return Ok(None);
         }
-        let (_, body, _) = self.parts(d, ordered, &|_| false, true)?;
+        same_type.sort_unstable();
+        let Some((_, body, _)) = finished(self.parts(d, ordered, in_batch, true))? else {
+            return Ok(None);
+        };
         let found = same_type.into_iter().find(|&id| {
             (self.kernel.def(id).body())
                 .is_some_and(|b| stitchwort_core::value::same_term(b, &body))
@@ -2401,11 +2460,13 @@ impl Elaborator {
             d = d.with_note(format!(
                 "`(match …)` is a `match` written inside {inside}, marked \"this `match`\" \
                  above; the compiler turned it into a function that source can't name. The \
-                 same `match` written again, alike in every arm, is that function; one that \
-                 differs is another such function, equal to it only if neither calls the \
-                 definition it's written in. To state a lemma about it, write it again \
-                 as it is, or make it a local `def` in its arm and refer to it as \
-                 `owner.name`, where `owner` is the definition it is written in \
+                 same `match` written again can be that function, but only if it is alike in \
+                 every arm and captures the same variables (a `let` or parameter in scope \
+                 before the copy that the original didn't see makes it another), and the \
+                 original is in a definition this declaration names; otherwise it is another \
+                 such function, equal to it only if neither calls the definition it's \
+                 written in. To state a lemma about it, make it a local `def` in its arm and \
+                 refer to it as `owner.name`, where `owner` is the definition it is written in \
                  (docs/syntax.md, \"Proving things about a definition with an inner \
                  `match`\")"
             ));

@@ -498,8 +498,31 @@ impl Elaborator {
         }
         // So do the ability rows left open, as the end of the body would
         // set them: a lambda passed to a function generic in its row
-        // (`xs.find (match | …)`) has its type only then. The next attempt
-        // starts afresh, so only what is admitted keeps them.
+        // (`xs.find (match | …)`) has its type only then. Code after the
+        // failure might have set them otherwise, so only the body's own
+        // `match`es are admitted that way (`open`), and a later attempt may
+        // still draft them afresh (`lift::Preadmitted::declining`).
+        let open: Vec<bool> = {
+            let frozen = |m: usize| self.attempt.store.meta_frozen(m);
+            let drafts = self.attempt.drafts.borrow();
+            let mut open = Vec::new();
+            for d in drafts.iter() {
+                let mut unfinished = false;
+                for t in [&d.body, &d.goal] {
+                    match self.zonk_keeping(t, d.env.len(), &frozen) {
+                        Ok(t) => {
+                            unfinished |= t
+                                .subterms()
+                                .any(|(sub, _)| matches!(sub, Term::Meta(m) if !frozen(*m)))
+                        }
+                        Err(d) if crate::undo::fatal(&d) => return Err(d),
+                        Err(_) => unfinished = true,
+                    }
+                }
+                open.push(unfinished);
+            }
+            open
+        };
         if let Err(d) = self.settle_rows(None)
             && crate::undo::fatal(&d)
         {
@@ -523,7 +546,7 @@ impl Elaborator {
         // The body's own `match`es: not in a local definition, its type
         // included (elaborated before the definition's name is its owner).
         let mut top = Vec::new();
-        for d in &drafts {
+        for (i, d) in drafts.iter().enumerate() {
             let inside = drafts
                 .iter()
                 .any(|o| o.local.as_ref().is_some_and(|l| within(l.whole, d.span)));
@@ -531,6 +554,12 @@ impl Elaborator {
             let again = early.iter().any(|(_, span, _)| *span == d.span);
             let n = d.env.len();
             let mut ok = d.local.is_some() || inside || (d.in_body && !again);
+            // A local definition, and a `match` in one, unfinished but for
+            // its rows: used by name, never drafted afresh, it isn't
+            // admitted with rows set early.
+            if open.get(i).copied().unwrap_or(true) && (d.local.is_some() || inside) {
+                ok = false;
+            }
             let mut waits = false;
             let mut calls = Vec::new();
             for t in [&d.body, &d.goal] {
@@ -656,6 +685,10 @@ impl Elaborator {
                 None => None,
             })
             .collect();
+        let wholes: Vec<Span> = chosen
+            .iter()
+            .filter_map(|d| d.local.as_ref().map(|l| l.whole))
+            .collect();
         let admitted = kept.iter().any(Option::is_some);
         if !admitted {
             return Ok(Preadmission {
@@ -664,8 +697,15 @@ impl Elaborator {
                 left,
             });
         }
-        let (_, resolved) = self.resolve_batch(owner, chosen, false, &others, None)?;
+        let (_, resolved) = self.resolve_batch(
+            owner,
+            chosen,
+            false,
+            &others,
+            crate::lift::Reach::Named(None),
+        )?;
         let mut preadmitted = self.decl.preadmitted.borrow_mut();
+        preadmitted.local_spans.extend(wholes);
         for (kept, r) in kept.into_iter().zip(resolved) {
             match kept {
                 Some(Ok(key)) => {
