@@ -384,11 +384,10 @@ theorem List.allReadsFalse ∀ (xs: List a) (p: a → Bool): xs.all p = False �
           forward = h =>
             Exists.elim ((List.allReadsFalse ys p).forward h) (x found =>
               Witness x (Both (Inr found.left) found.right)),
-          backward = h =>
-            match h with
-              | Witness x (Both (Inl e) px) =>
-                Void.impossible (Bool.falseNotTrue (Eq.trans (Eq.flipped (J (z q => p z = False) px e.flipped)) c))
-              | Witness x (Both (Inr m) px) => (List.allReadsFalse ys p).backward (Witness x (Both m px))
+          backward = match
+            | Witness x (Both (Inl e) px) =>
+              Void.impossible (Bool.falseNotTrue (Eq.trans (Eq.flipped (J (z q => p z = False) px e.flipped)) c))
+            | Witness x (Both (Inr m) px) => (List.allReadsFalse ys p).backward (Witness x (Both m px))
         }
         | False => { forward = h => Witness y (Both (Inl byComputing) c), backward = h => byComputing }
 
@@ -665,22 +664,20 @@ theorem List.noRepeatsIff ∀ [auto eq: DecEq a] (xs: List a): List.noRepeats xs
   match xs with
     | [] => { forward = h => Trivial, backward = h => byComputing }
     | [x, ..rest] => {
-      forward = h =>
-        match h with
-          | Both absent more =>
-            Both
-              (m =>
-                Bool.falseNotTrue
-                  (Eq.trans (Eq.flipped (Eq.cong Bool.not ((List.memContains rest x).backward m))) absent))
-              ((List.noRepeatsIff rest).forward more),
-      backward = h =>
-        match h with
-          | Both out more =>
-            Both
-              (match c: List.contains rest x with
-                | True => (out c.read).impossible
-                | False => byComputing)
-              ((List.noRepeatsIff rest).backward more)
+      forward = match
+        | Both absent more =>
+          Both
+            (m =>
+              Bool.falseNotTrue
+                (Eq.trans (Eq.flipped (Eq.cong Bool.not ((List.memContains rest x).backward m))) absent))
+            ((List.noRepeatsIff rest).forward more),
+      backward = match
+        | Both out more =>
+          Both
+            (match c: List.contains rest x with
+              | True => (out c.read).impossible
+              | False => byComputing)
+            ((List.noRepeatsIff rest).backward more)
     }
 
 --| Decides `List.Distinct xs` by `List.noRepeats`.
@@ -1069,7 +1066,7 @@ theorem List.flatMapCong ∀ (xs: List a) (f1 f2: a → List b)
 
 --| Every pair, the first elements in order and the second elements within each:
 --| `[1, 2].cross ["a", "b"]` is `[(1, "a"), (1, "b"), (2, "a"), (2, "b")]`.
-def List.cross (xs: List a) (ys: List b): List (Pair a b) := List.flatMap xs (x => List.map ys (y => MkPair x y))
+def List.cross (xs: List a) (ys: List b): List (Pair a b) := [for x in xs, y in ys => MkPair x y]
 
 --| Every element with each later one, in order: `[1, 2, 3].pairs` is
 --| `[(1, 2), (1, 3), (2, 3)]`. A list of n elements has n(n - 1)/2 of them
@@ -1227,37 +1224,37 @@ theorem List.filterMapCongMem ∀ (xs: List a) (f1 f2: a → Option b)
 theorem List.mapCongRange ∀ (f1 f2: Nat → b) (from until: Nat)
     (ef: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => f1 x = f2 x):
     List.map (List.range from until) f1 = List.map (List.range from until) f2 :=
-  List.mapCongMem (List.range from until) f1 f2 (x m =>
+  List.mapCongMem (from ..< until) f1 f2 (x m =>
     ef x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.filterCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.filter (List.range from until) p1 = List.filter (List.range from until) p2 :=
-  List.filterCongMem (List.range from until) p1 p2 (x m =>
+  List.filterCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.anyCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.any (List.range from until) p1 = List.any (List.range from until) p2 :=
-  List.anyCongMem (List.range from until) p1 p2 (x m =>
+  List.anyCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.allCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.all (List.range from until) p1 = List.all (List.range from until) p2 :=
-  List.allCongMem (List.range from until) p1 p2 (x m =>
+  List.allCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.occurrencesCongRange ∀ (p1 p2: Nat → Bool) (from until: Nat)
     (ep: ∀ (x: Nat) (low: from ≤ x) (high: x < until) => p1 x = p2 x):
     List.occurrences (List.range from until) p1 = List.occurrences (List.range from until) p2 :=
-  List.occurrencesCongMem (List.range from until) p1 p2 (x m =>
+  List.occurrencesCongMem (from ..< until) p1 p2 (x m =>
     ep x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 theorem List.foldLeftCongRange ∀ (f1 f2: b → Nat → b) (z: b) (from until: Nat)
     (ef: ∀ (acc: b) (x: Nat) (low: from ≤ x) (high: x < until) => f1 acc x = f2 acc x):
     List.foldLeft (List.range from until) z f1 = List.foldLeft (List.range from until) z f2 :=
-  List.foldLeftCongMem (List.range from until) z f1 f2 (acc x m =>
+  List.foldLeftCongMem (from ..< until) z f1 f2 (acc x m =>
     ef acc x (And.left (List.memRangeBounds x from until m)) (And.right (List.memRangeBounds x from until m)))
 
 --| `sumBy` and `count` are folds, so their congruence lemmas are the fold's.

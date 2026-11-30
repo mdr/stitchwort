@@ -147,13 +147,11 @@ def Parse.Tests.lexToken(): {Parse Char} Parse.Located Parse.Tests.Tok :=
 
 def Parse.Tests.lex(): {Parse Char} List (Parse.Located Parse.Tests.Tok) := Parse.many Parse.Tests.lexToken
 
-def Parse.Tests.wordOf (token: Parse.Located Parse.Tests.Tok): Option Text := match token with
-  | { value = Word text, .. } => Some text
-  | _ => None
+def Parse.Tests.wordOf (token: Parse.Located Parse.Tests.Tok): Option Text :=
+  token |> match some | { value = Word text, .. } => text
 
-def Parse.Tests.numberOf (token: Parse.Located Parse.Tests.Tok): Option Nat := match token with
-  | { value = Number value, .. } => Some value
-  | _ => None
+def Parse.Tests.numberOf (token: Parse.Located Parse.Tests.Tok): Option Nat :=
+  token |> match some | { value = Number value, .. } => value
 
 def Parse.Tests.symbolIs (expected: Char) (token: Parse.Located Parse.Tests.Tok): Option () := match token with
   | { value = Symbol char, .. } => if char == expected then Some () else None

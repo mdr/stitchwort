@@ -51,10 +51,9 @@ theorem List.findKeyDistinctExample: List.find [(1, "a"), (2, "b")] (y => y.fst 
   List.findKeyDistinct Pair.fst
     [(1, "a"), (2, "b")]
     (Both
-      (m =>
-        match m with
-          | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
-          | Inr v => v)
+      (match
+        | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
+        | Inr v => v)
       (Both (m => m) Trivial))
     (2, "b")
     (Inr (Inl byComputing))
@@ -182,12 +181,11 @@ theorem List.maxAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (
     (distinct: List.Distinct xs)
     (tied: List.maxAllBy xs f = [first, second, ..rest]):
     ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f other < f best) :=
-  found =>
-    match found with
-      | Witness best (Both member beats) =>
-        let lone := List.maxAllByOfBeater xs f best distinct member beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Both member beats) =>
+      let lone := List.maxAllByOfBeater xs f best distinct member beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| `List.minAllBy` of a list without repeats has no repeats.
 theorem List.minAllByDistinct ∀ [auto ord: Ord b] (xs: List a) (f: a → b)
@@ -263,12 +261,11 @@ theorem List.minAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (
     (distinct: List.Distinct xs)
     (tied: List.minAllBy xs f = [first, second, ..rest]):
     ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f best < f other) :=
-  found =>
-    match found with
-      | Witness best (Both member beats) =>
-        let lone := List.minAllByOfBeater xs f best distinct member beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Both member beats) =>
+      let lone := List.minAllByOfBeater xs f best distinct member beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| Keeping some elements keeps them distinct.
 theorem List.distinctFilter ∀ (xs: List a) (p: a → Bool) (h: List.Distinct xs): List.Distinct (List.filter xs p) :=
@@ -732,15 +729,13 @@ theorem List.countRangePast ∀ (p: Nat → Bool) (from cut until: Nat)
     (cutUntil: cut ≤ until)
     (none: ∀ (x: Nat) => cut ≤ x → x < until → p x = False):
     List.count (List.range from until) p = List.count (List.range from cut) p :=
-  let after: List.count (List.range cut until) p = 0 := List.countNone (List.range cut until) p (x member =>
+  let after: List.count (cut ..< until) p = 0 := List.countNone (cut ..< until) p (x member =>
     let (low, high) := List.memRangeBounds x cut until member
     none x low high)
-  calc List.count (List.range from until) p
-    _ = List.count (List.range from cut ++ List.range cut until) p :=
-      rewrite List.rangeAppend from cut until fromCut cutUntil
-    _ = List.count (List.range from cut) p + List.count (List.range cut until) p :=
-      List.countAppend (List.range from cut) (List.range cut until) p
-    _ = List.count (List.range from cut) p := rewrite after then arithmetic
+  calc List.count (from ..< until) p
+    _ = List.count ((from ..< cut) ++ (cut ..< until)) p := rewrite List.rangeAppend from cut until fromCut cutUntil
+    _ = List.count (from ..< cut) p + List.count (cut ..< until) p := List.countAppend (from ..< cut) (cut ..< until) p
+    _ = List.count (from ..< cut) p := rewrite after then arithmetic
 
 --| A sum over `from ..< until` is the sum over `from ..< cut` when `f` is 0
 --| from `cut` on: the tail of the range adds nothing.
@@ -749,15 +744,13 @@ theorem List.sumByRangePast ∀ (f: Nat → Nat) (from cut until: Nat)
     (cutUntil: cut ≤ until)
     (none: ∀ (x: Nat) => cut ≤ x → x < until → f x = 0):
     List.sumBy (List.range from until) f = List.sumBy (List.range from cut) f :=
-  let after: List.sumBy (List.range cut until) f = 0 := List.sumByZeroIntro (List.range cut until) f (x member =>
+  let after: List.sumBy (cut ..< until) f = 0 := List.sumByZeroIntro (cut ..< until) f (x member =>
     let (low, high) := List.memRangeBounds x cut until member
     none x low high)
-  calc List.sumBy (List.range from until) f
-    _ = List.sumBy (List.range from cut ++ List.range cut until) f :=
-      rewrite List.rangeAppend from cut until fromCut cutUntil
-    _ = List.sumBy (List.range from cut) f + List.sumBy (List.range cut until) f :=
-      List.sumByAppend (List.range from cut) (List.range cut until) f
-    _ = List.sumBy (List.range from cut) f := rewrite after then arithmetic
+  calc List.sumBy (from ..< until) f
+    _ = List.sumBy ((from ..< cut) ++ (cut ..< until)) f := rewrite List.rangeAppend from cut until fromCut cutUntil
+    _ = List.sumBy (from ..< cut) f + List.sumBy (cut ..< until) f := List.sumByAppend (from ..< cut) (cut ..< until) f
+    _ = List.sumBy (from ..< cut) f := rewrite after then arithmetic
 
 --| A sum over `from ..< until` is the sum over `cut ..< until` when `f` is 0
 --| below `cut`: the head of the range adds nothing.
@@ -766,15 +759,13 @@ theorem List.sumByRangeBefore ∀ (f: Nat → Nat) (from cut until: Nat)
     (cutUntil: cut ≤ until)
     (none: ∀ (x: Nat) => from ≤ x → x < cut → f x = 0):
     List.sumBy (List.range from until) f = List.sumBy (List.range cut until) f :=
-  let before: List.sumBy (List.range from cut) f = 0 := List.sumByZeroIntro (List.range from cut) f (x member =>
+  let before: List.sumBy (from ..< cut) f = 0 := List.sumByZeroIntro (from ..< cut) f (x member =>
     let (low, high) := List.memRangeBounds x from cut member
     none x low high)
-  calc List.sumBy (List.range from until) f
-    _ = List.sumBy (List.range from cut ++ List.range cut until) f :=
-      rewrite List.rangeAppend from cut until fromCut cutUntil
-    _ = List.sumBy (List.range from cut) f + List.sumBy (List.range cut until) f :=
-      List.sumByAppend (List.range from cut) (List.range cut until) f
-    _ = List.sumBy (List.range cut until) f := rewrite before then arithmetic
+  calc List.sumBy (from ..< until) f
+    _ = List.sumBy ((from ..< cut) ++ (cut ..< until)) f := rewrite List.rangeAppend from cut until fromCut cutUntil
+    _ = List.sumBy (from ..< cut) f + List.sumBy (cut ..< until) f := List.sumByAppend (from ..< cut) (cut ..< until) f
+    _ = List.sumBy (cut ..< until) f := rewrite before then arithmetic
 
 -- filtering what can't pass anyway ------------------------------------------
 
@@ -875,15 +866,14 @@ theorem List.memPairsCons ∀ (u v x: a) (rest: List a):
       match List.memAppend (u, v) (List.map rest (y => (x, y))) (List.pairs rest) m with
         | Inl inMap => Inl ((List.memMapPair x u v rest).forward inMap)
         | Inr inRest => Inr inRest,
-    backward = h =>
-      match h with
-        | Inl both =>
-          List.memAppendLeft
-            (u, v)
-            (List.map rest (y => (x, y)))
-            (List.pairs rest)
-            ((List.memMapPair x u v rest).backward both)
-        | Inr inRest => List.memAppendRight (u, v) (List.map rest (y => (x, y))) (List.pairs rest) inRest
+    backward = match
+      | Inl both =>
+        List.memAppendLeft
+          (u, v)
+          (List.map rest (y => (x, y)))
+          (List.pairs rest)
+          ((List.memMapPair x u v rest).backward both)
+      | Inr inRest => List.memAppendRight (u, v) (List.map rest (y => (x, y))) (List.pairs rest) inRest
   }
 
 theorem List.memPairsConsExample: (1, 3) ∈ List.pairs [1, 2, 3] :=

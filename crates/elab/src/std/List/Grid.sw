@@ -10,7 +10,7 @@
 --| Every cell with its row and column, counting from 0, row by row:
 --| `[['a', 'b'], ['c']].gridCells` is `[((0, 0), 'a'), ((0, 1), 'b'), ((1, 0), 'c')]`.
 def List.gridCells (rows: List (List a)): List ((Nat, Nat), a) :=
-  rows.withIndex |> .flatMap (((row, cells)) => cells.withIndex |> .map (((column, cell)) => ((row, column), cell)))
+  [for (row, cells) in rows.withIndex, (column, cell) in cells.withIndex => ((row, column), cell)]
 
 --| What `get` finds is somewhere in the list.
 theorem List.getOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): ∃ (k: Nat) => List.get xs k = Some x :=
@@ -58,18 +58,17 @@ theorem List.memGridCells ∀ (rows: List (List a)) (row column: Nat) (cell: a):
                         (Both
                           (rewrite <- rowSame then (List.memWithIndex rows r cells).forward inRows)
                           (rewrite <- columnSame, <- cellSame then (List.memWithIndex cells c x).forward inColumns)))),
-    backward = found =>
-      match found with
-        | Witness cells (Both rowFound cellFound) =>
-          List.memFlatMapIntro _
-            (row, cells)
-            ((row, column), cell)
-            rows.withIndex
-            ((List.memWithIndex rows row cells).backward rowFound)
-            (List.memMap cells.withIndex
-              (column, cell)
-              ((List.memWithIndex cells column cell).backward cellFound)
-              ((entry: (Nat, a)) => ((row, entry.fst), entry.snd)))
+    backward = match
+      | Witness cells (Both rowFound cellFound) =>
+        List.memFlatMapIntro _
+          (row, cells)
+          ((row, column), cell)
+          rows.withIndex
+          ((List.memWithIndex rows row cells).backward rowFound)
+          (List.memMap cells.withIndex
+            (column, cell)
+            ((List.memWithIndex cells column cell).backward cellFound)
+            ((entry: (Nat, a)) => ((row, entry.fst), entry.snd)))
   }
 
 test "gridCells" :=
@@ -112,16 +111,13 @@ theorem List.padRightGetOr ∀ (row: List a) (fill: a) (w: Nat)
     (h: List.length row ≤ w):
     List.padRight row w fill = List.map (List.range 0 w) (c => List.getOr row c fill) :=
   calc List.padRight row w fill
-    _ = List.map (List.range 0 (List.length (List.padRight row w fill))) (c =>
-        List.getOr (List.padRight row w fill) c fill) := Eq.flipped (List.mapGetOr (List.padRight row w fill) fill)
-    _ = List.map (List.range 0 w) (c => List.getOr (List.padRight row w fill) c fill) :=
+    _ = List.map (0 ..< List.length (List.padRight row w fill)) (c => List.getOr (List.padRight row w fill) c fill) :=
+      Eq.flipped (List.mapGetOr (List.padRight row w fill) fill)
+    _ = List.map (0 ..< w) (c => List.getOr (List.padRight row w fill) c fill) :=
       rewrite List.padRightLength row w fill h
-    _ = List.map (List.range 0 w) (c => List.getOr row c fill) :=
-      List.mapCong
-        (List.range 0 w)
-        (c => List.getOr (List.padRight row w fill) c fill)
-        (c => List.getOr row c fill)
-        (c => List.getOrPadRight row fill w c)
+    _ = List.map (0 ..< w) (c => List.getOr row c fill) :=
+      List.mapCong (0 ..< w) (c => List.getOr (List.padRight row w fill) c fill) (c => List.getOr row c fill) (c =>
+        List.getOrPadRight row fill w c)
 
 theorem List.padRowsGetOr ∀ (rows: List (List a)) (fill: a) (w: Nat)
     (h: ∀ (r: Nat) => List.length (List.getOr rows r []) ≤ w):
@@ -141,13 +137,11 @@ theorem List.transposeFillColumns ∀ (rows: List (List a)) (fill: a):
     | [r, ..rs] =>
       calc List.transpose (List.map [r, ..rs] (row => List.padRight row (List.maxLength [r, ..rs]) fill))
         _ = List.transpose
-            (List.map [r, ..rs] (row =>
-              List.map (List.range 0 (List.maxLength [r, ..rs])) (c => List.getOr row c fill))) :=
+            (List.map [r, ..rs] (row => List.map (0 ..< List.maxLength [r, ..rs]) (c => List.getOr row c fill))) :=
           Eq.cong List.transpose
             (List.padRowsGetOr [r, ..rs] fill (List.maxLength [r, ..rs]) (i => List.lengthLeMaxLength [r, ..rs] i))
-        _ = List.map (List.range 0 (List.maxLength [r, ..rs])) (c =>
-            List.map [r, ..rs] (row => List.getOr row c fill)) :=
-          List.transposeGrid rs r (List.range 0 (List.maxLength [r, ..rs])) (row c => List.getOr row c fill)
+        _ = List.map (0 ..< List.maxLength [r, ..rs]) (c => List.map [r, ..rs] (row => List.getOr row c fill)) :=
+          List.transposeGrid rs r (0 ..< List.maxLength [r, ..rs]) (row c => List.getOr row c fill)
 
 --| `transposeFill` gives as many columns as the longest row is long.
 theorem List.lengthTransposeFill ∀ (rows: List (List a)) (fill: a):
@@ -156,7 +150,7 @@ theorem List.lengthTransposeFill ∀ (rows: List (List a)) (fill: a):
     _ = ((0 ..< rows.maxLength).map (c => rows.map (row => row.getOr c fill))).length :=
       Eq.cong List.length (List.transposeFillColumns rows fill)
     _ = (0 ..< rows.maxLength).length :=
-      List.lengthMap (List.range 0 (List.maxLength rows)) (c => List.map rows (row => List.getOr row c fill))
+      List.lengthMap (0 ..< List.maxLength rows) (c => List.map rows (row => List.getOr row c fill))
     _ = rows.maxLength := List.lengthRangeFrom (List.maxLength rows) 0
 
 --| Column c (c < maxLength) of `transposeFill` is `getOr c fill` of every row.
@@ -164,10 +158,8 @@ theorem List.getOrTransposeFill ∀ (rows: List (List a)) (fill: a) (c: Nat)
     (h: c < List.maxLength rows):
     List.getOr (List.transposeFill rows fill) c [] = List.map rows (row => List.getOr row c fill) :=
   calc List.getOr (List.transposeFill rows fill) c []
-    _ = List.getOr
-        (List.map (List.range 0 (List.maxLength rows)) (c => List.map rows (row => List.getOr row c fill)))
-        c
-        [] := rewrite List.transposeFillColumns rows fill
+    _ = List.getOr (List.map (0 ..< List.maxLength rows) (c => List.map rows (row => List.getOr row c fill))) c [] :=
+      rewrite List.transposeFillColumns rows fill
     _ = List.map rows (row => List.getOr row (c + 0) fill) :=
       List.getOrMapRange (c => List.map rows (row => List.getOr row c fill)) [] (List.maxLength rows) 0 c h
     _ = List.map rows (row => List.getOr row c fill) := rewrite Nat.addZero c

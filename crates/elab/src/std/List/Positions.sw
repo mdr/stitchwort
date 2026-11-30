@@ -8,7 +8,7 @@
 
 --| The element at `x`'s position is `x`.
 theorem List.getOrIndexOf ∀ [auto eq: DecEq a] (xs: List a) (d x: a)
-    (m: List.Mem x xs):
+    (m: x ∈ xs):
     List.getOr xs (List.indexOf xs x) d = x :=
   match xs with
     | [y, ..ys] =>
@@ -20,9 +20,7 @@ theorem List.getOrIndexOf ∀ [auto eq: DecEq a] (xs: List a) (d x: a)
             | Inr rest => List.getOrIndexOf ys d x rest
 
 --| An element's position is inside the list.
-theorem List.indexOfLt ∀ [auto eq: DecEq a] (xs: List a) (x: a)
-    (m: List.Mem x xs):
-    List.indexOf xs x < List.length xs :=
+theorem List.indexOfLt ∀ [auto eq: DecEq a] (xs: List a) (x: a) (m: x ∈ xs): List.indexOf xs x < List.length xs :=
   match xs with
     | [y, ..ys] =>
       match e: y == x with
@@ -100,7 +98,7 @@ theorem List.sortedBetween ∀ (d: Nat) (p: Nat → Prop) (xs: List Nat)
     (ij: i ≤ j)
     (jIn: j < List.length xs)
     (each: ∀ (k: Nat) => i ≤ k → k ≤ j → p (List.getOr xs k d)) (v: Nat)
-    (m: List.Mem v xs)
+    (m: v ∈ xs)
     (above: List.getOr xs i d ≤ v)
     (below: v ≤ List.getOr xs j d):
     p v :=

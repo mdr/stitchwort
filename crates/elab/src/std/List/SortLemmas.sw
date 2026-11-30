@@ -60,7 +60,7 @@ theorem List.sumByRangeShift ∀ (f: Nat → Nat) (n s: Nat):
 theorem List.sumByRangeOffset ∀ (f: Nat → Nat) (s n: Nat):
     List.sumBy (List.rangeFrom n s) f = List.sumBy (List.range 0 n) (i => f (s + i)) :=
   match s with
-    | Zero => List.sumByCong (List.range 0 n) f (i => f (0 + i)) (i => byComputing)
+    | Zero => List.sumByCong (0 ..< n) f (i => f (0 + i)) (i => byComputing)
     | Succ s => Eq.trans (List.sumByRangeShift f n s) (List.sumByRangeOffset (i => f (Succ i)) s n)
 
 theorem List.sumByRangeOffsetExample: List.sumBy (List.rangeFrom 3 10) (i => i)
@@ -124,13 +124,12 @@ theorem Nat.sumBetweenCorrect ∀ (first last: Nat): Nat.sumBetween first last =
         _ = 1 * ((first + last) * (last - first + 1) / 2) := algebra
         _ = 1 * Nat.span first (Succ last) := Nat.gaussSpan 1 first last h
         _ = Nat.span first (Succ last) := algebra
-        _ = (List.range first (last + 1)).sum :=
-          Eq.cong (t => List.sum (List.rangeFrom (t - first) first)) (Nat.addOne last).flipped
+        _ = (first ..= last).sum := Eq.cong (t => List.sum (List.rangeFrom (t - first) first)) (Nat.addOne last).flipped
     | False =>
       calc Nat.sumBetween first last
         _ = (first + last) * 0 / 2 := rewrite Nat.addOneSubEqZero last first h
         _ = 0 := rewrite Nat.mulZero (first + last)
-        _ = (List.range first (last + 1)).sum := rewrite Nat.addOneSubEqZero last first h
+        _ = (first ..= last).sum := rewrite Nat.addOneSubEqZero last first h
 
 --| How many pairs `List.pairs` makes: n(n - 1)/2. One step of the count:
 --| `x` is paired with the n others, and p is the number of pairs among those.
@@ -1012,7 +1011,7 @@ theorem List.sortedHeadLe ∀ (le: a → a → Bool)
     (trans: ∀ (x y z: a) => le x y = True → le y z = True → le x z = True)
     (x z: a) (rest: List a)
     (h: List.Sorted le [x, ..rest])
-    (h1: List.Mem z rest):
+    (h1: z ∈ rest):
     le x z = True :=
   match rest, h, h1 with
     | [], s, m => m.impossible
@@ -1076,7 +1075,7 @@ theorem List.sumByAdjacentRanges ∀ (whole: List Nat) (f: Nat → Nat) (piece: 
       rewrite <- same, Nat.subSelf first
     | [next, ..more] =>
       let (headLe, sortedRest) := sorted
-      let thisPiece: piece (first, next) = List.sumBy (List.range first next) f := pieces first next (edge member =>
+      let thisPiece: piece (first, next) = List.sumBy (first ..< next) f := pieces first next (edge member =>
         match outside edge member with
           | Inl le => Inl le
           | Inr inRest => Inr (List.sortedFirstLe Nat.leq Nat.leRefl Nat.leTrans next edge more sortedRest inRest))
@@ -1093,9 +1092,9 @@ theorem List.sumByAdjacentRanges ∀ (whole: List Nat) (f: Nat → Nat) (piece: 
       calc List.sumBy (List.zip [first, next, ..more] [next, ..more]) piece
         _ = piece (first, next) + List.sumBy (List.zip [next, ..more] more) piece :=
           List.sumByCons (List.zip [next, ..more] more) (first, next) piece
-        _ = List.sumBy (List.range first next) f + List.sumBy (List.range next last) f := rewrite thisPiece, later
-        _ = List.sumBy (List.range first last) f :=
-          rewrite <- List.sumByAppend (List.range first next) (List.range next last) f,
+        _ = List.sumBy (first ..< next) f + List.sumBy (next ..< last) f := rewrite thisPiece, later
+        _ = List.sumBy (first ..< last) f :=
+          rewrite <- List.sumByAppend (first ..< next) (next ..< last) f,
               List.rangeAppend first next last headLe reaches
 
 --| For a transitive `le`, sorted is pairwise.
@@ -1271,7 +1270,7 @@ theorem List.sortedHeadLeOn ∀ (le: a → a → Bool) (p: a → Prop)
     (x z: a) (px: p x) (rest: List a)
     (h: List.All p rest)
     (h1: List.Sorted le [x, ..rest])
-    (h2: List.Mem z rest):
+    (h2: z ∈ rest):
     le x z = True :=
   match rest, h, h1, h2 with
     | [], a, s, m => m.impossible
@@ -1308,8 +1307,7 @@ theorem List.pairwiseAppendLeft ∀ (rel: a → a → Prop) (xs ys: List a)
 
 --| In a `Pairwise` join, each element of the front is related to each of the back.
 theorem List.pairwiseAppendAcross ∀ (rel: a → a → Prop):
-    ∀ (xs ys: List a) => List.Pairwise rel (List.append xs ys)
-      → ∀ (x: a) => List.Mem x xs → ∀ (y: a) => List.Mem y ys → rel x y
+    ∀ (xs ys: List a) => List.Pairwise rel (List.append xs ys) → ∀ (x: a) => x ∈ xs → ∀ (y: a) => y ∈ ys → rel x y
   | [], ys, h, x, mx, y, my => mx.impossible
   | [z, ..zs], ys, Both a h, x, Inl e, y, my =>
     rewrite <- e then List.allMem (w => rel z w) y ys (List.allAppendRight (w => rel z w) zs ys a) my
@@ -1318,7 +1316,7 @@ theorem List.pairwiseAppendAcross ∀ (rel: a → a → Prop):
 --| Merging, when everything in the first list may come before everything in
 --| the second, joins the lists.
 theorem List.mergeAppend ∀ (le: a → a → Bool) (xs ys: List a)
-    (h: ∀ (x: a) => List.Mem x xs → ∀ (y: a) => List.Mem y ys → le x y = True):
+    (h: ∀ (x: a) => x ∈ xs → ∀ (y: a) => y ∈ ys → le x y = True):
     List.merge le xs ys = List.append xs ys :=
   match xs, ys with
     | [], ys => byComputing
@@ -1449,17 +1447,14 @@ theorem List.findKey ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (kk: k) 
   match List.findSome xs (x => key x == kk) y h with | Both py m => py.read
 
 theorem List.findKeySome ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (kk: k)
-    (m: List.Mem kk (List.map xs key)):
+    (m: kk ∈ List.map xs key):
     List.find xs (x => key x == kk) ≠ None :=
   h =>
     List.anyElim (x => key x = kk) Void xs (List.memMapAny xs key kk m) (x inXs e =>
       List.findNoneNotMem xs (z => key z == kk) x ((DecEq.decide (key x) kk).complete e) inXs h)
 
 --| Permutations have the same elements.
-theorem List.memPerm ∀ [auto eq: DecEq a] (xs ys: List a)
-    (h: List.Perm xs ys) (x: a)
-    (m: List.Mem x xs):
-    List.Mem x ys :=
+theorem List.memPerm ∀ [auto eq: DecEq a] (xs ys: List a) (h: List.Perm xs ys) (x: a) (m: x ∈ xs): x ∈ ys :=
   let inXs: xs.any (y => y == x) := Witness x (Both m (DecEq.refl x))
   let found: ys.any (y => y == x) := Eq.trans (Eq.flipped (List.anyPerm xs ys h (y => y == x))) inXs
   let Witness y (Both inYs e) := found
@@ -1473,7 +1468,7 @@ theorem List.occurrencesConsTrue ∀ (xs: List a) (p: a → Bool) (x: a)
 
 --| No element of the rest has the key of the head that has `kk`, if the head's key isn't among theirs.
 theorem List.occurrencesKeyAbsent ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (x: a) (kk: k)
-    (notMem: ¬(List.Mem (key x) (List.map xs key)))
+    (notMem: key x ∉ List.map xs key)
     (t: (key x == kk) = True):
     List.occurrences xs (y => key y == kk) = 0 :=
   match n: List.occurrences xs (y => key y == kk) with
@@ -1482,8 +1477,7 @@ theorem List.occurrencesKeyAbsent ∀ [auto eq: DecEq k] (xs: List a) (key: a �
       let found: xs.any (y => key y == kk) := rewrite List.anyOccurrences xs (y => key y == kk), n
       let Witness y (Both inXs py) := found
       Void.impossible
-        (notMem
-          (Eq.subst (z => List.Mem z (List.map xs key)) (Eq.trans py.read t.read.flipped) (List.memMap xs y inXs key)))
+        (notMem (Eq.subst (z => z ∈ List.map xs key) (Eq.trans py.read t.read.flipped) (List.memMap xs y inXs key)))
 
 --| Distinct keys: at most one element has any key.
 theorem List.occurrencesKeyDistinct ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (kk: k)
@@ -1501,7 +1495,7 @@ theorem List.occurrencesKeyDistinct ∀ [auto eq: DecEq k] (xs: List a) (key: a 
 --| If the head's key is the only one of its kind, it isn't among the keys of the rest.
 theorem List.memMapOfOccurrences ∀ [auto eq: DecEq k] (xs: List a) (key: a → k) (x: a)
     (h: List.occurrences [x, ..xs] (z => key z == key x) ≤ 1):
-    ¬(List.Mem (key x) (List.map xs key)) :=
+    key x ∉ List.map xs key :=
   m =>
     List.anyElim (y => key y = key x) Void xs (List.memMapAny xs key (key x) m) (y inXs e =>
       match n: List.occurrences xs (z => key z == key x) with
@@ -1578,7 +1572,7 @@ theorem List.occurrencesSplit ∀ [auto eq: DecEq a] (xs: List a) (v: a) (p: a �
 
 --| Counting at `x` in a list without `x` finds nothing.
 theorem List.occurrencesAbsent ∀ [auto eq: DecEq a] (xs: List a) (x: a) (p: a → Bool)
-    (n: ¬(List.Mem x xs)):
+    (n: x ∉ xs):
     List.occurrences xs (y => p y ∧ (y == x)) = 0 :=
   match xs with
     | [] => byComputing
@@ -1590,7 +1584,7 @@ theorem List.occurrencesAbsent ∀ [auto eq: DecEq a] (xs: List a) (x: a) (p: a 
 --| Counting at `x` in a list with `x` once finds `x` if it passes `p`.
 theorem List.occurrencesOnce ∀ [auto eq: DecEq a] (xs: List a) (x: a) (p: a → Bool)
     (h: List.Distinct xs)
-    (h1: List.Mem x xs):
+    (h1: x ∈ xs):
     List.occurrences xs (y => p y ∧ (y == x)) = Bool.toNat (p x) :=
   match xs, h, h1 with
     | [], d, m => m.impossible
@@ -1607,8 +1601,8 @@ theorem List.occurrencesOnce ∀ [auto eq: DecEq a] (xs: List a) (x: a) (p: a �
 theorem List.permOfSameMembers ∀ [auto eq: DecEq a] (xs ys: List a)
     (dx: List.Distinct xs)
     (dy: List.Distinct ys)
-    (there: ∀ (x: a) => List.Mem x xs → List.Mem x ys)
-    (back: ∀ (y: a) => List.Mem y ys → List.Mem y xs):
+    (there: ∀ (x: a) => x ∈ xs → x ∈ ys)
+    (back: ∀ (y: a) => y ∈ ys → y ∈ xs):
     List.Perm xs ys :=
   match xs, ys, dx with
     | [], [], dx => p => byComputing
@@ -1746,7 +1740,7 @@ theorem List.sortOfSortedNat ∀ (xs ys: List Nat)
     same
 
 --| Without `x` in the list, nothing is taken out.
-theorem List.removeFirstAbsent ∀ [auto eq: DecEq a] (xs: List a) (x: a) (n: ¬(List.Mem x xs)): xs.removeFirst x = xs :=
+theorem List.removeFirstAbsent ∀ [auto eq: DecEq a] (xs: List a) (x: a) (n: x ∉ xs): xs.removeFirst x = xs :=
   match xs with
     | [] => byComputing
     | [y, ..ys] =>
@@ -1756,25 +1750,25 @@ theorem List.removeFirstAbsent ∀ [auto eq: DecEq a] (xs: List a) (x: a) (n: ¬
 
 --| With `x` in the list, `x` and the rest are the list in another order.
 theorem List.occurrencesRemoveFirst [auto eq: DecEq a]:
-    ∀ (ys: List a) (x: a) => List.Mem x ys
+    ∀ (ys: List a) (x: a) => x ∈ ys
       → ∀ (p: a → Bool) => List.occurrences ys p = Bool.toNat (p x) + List.occurrences (ys.removeFirst x) p
   | [], x, m, p => m.impossible
   | [y, ..ys], x, m, p =>
     match e: y == x with
       | True => rewrite e.read
       | False =>
-        let later: List.Mem x ys := match m with
+        let later: x ∈ ys := match m with
           | Inl same => (e.read same).impossible
           | Inr rest => rest
         rewrite List.occurrencesRemoveFirst ys x later p then Nat.addLeftComm (Bool.toNat (p y)) (Bool.toNat (p x)) _
 
 theorem List.permRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a)
-    (m: List.Mem x ys):
+    (m: x ∈ ys):
     List.Perm [x, ..ys.removeFirst x] ys :=
   p => Eq.flipped (List.occurrencesRemoveFirst ys x m p)
 
 theorem List.lengthRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a)
-    (m: List.Mem x ys):
+    (m: x ∈ ys):
     List.length ys = Succ (List.length (ys.removeFirst x)) :=
   Eq.flipped (List.permLength [x, ..ys.removeFirst x] ys (List.permRemoveFirst ys x m))
 
@@ -1791,13 +1785,13 @@ theorem List.permRemoveFirstOfCons ∀ [auto eq: DecEq a] (x: a) (xs ys: List a)
       (Eq.trans (same p) (List.occurrencesRemoveFirst ys x (List.memPerm [x, ..xs] ys same x (Inl byComputing)) p))
 
 theorem List.sumByRemoveFirst [auto eq: DecEq a] [auto add: Add b]:
-    ∀ (ys: List a) (x: a) => List.Mem x ys → ∀ (f: a → b) => List.sumBy ys f = f x + List.sumBy (ys.removeFirst x) f
+    ∀ (ys: List a) (x: a) => x ∈ ys → ∀ (f: a → b) => List.sumBy ys f = f x + List.sumBy (ys.removeFirst x) f
   | [], x, m, f => m.impossible
   | [y, ..ys], x, m, f =>
     match e: y == x with
       | True => rewrite List.sumByCons ys y f, e.read
       | False =>
-        let later: List.Mem x ys := match m with
+        let later: x ∈ ys := match m with
           | Inl same => (e.read same).impossible
           | Inr rest => rest
         rewrite List.sumByCons ys y f, List.sumByCons (ys.removeFirst x) y f, List.sumByRemoveFirst ys x later f then
@@ -1809,7 +1803,7 @@ theorem List.sumByPerm [auto eq: DecEq a] [auto add: Add b]:
   | [], [], same, f => byComputing
   | [], [y, ..ys], same, f => Void.impossible (Nat.zeroNotSucc (List.length ys) (List.permLength [] [y, ..ys] same))
   | [x, ..xs], ys, same, f =>
-    let found: List.Mem x ys := List.memPerm [x, ..xs] ys same x (Inl byComputing)
+    let found: x ∈ ys := List.memPerm [x, ..xs] ys same x (Inl byComputing)
     rewrite List.sumByCons xs x f,
         List.sumByPerm xs (ys.removeFirst x) (List.permRemoveFirstOfCons x xs ys same) f,
         List.sumByRemoveFirst ys x found f
@@ -1947,20 +1941,19 @@ theorem List.memCombinationsCons ∀ (y: a) (zs: List a) (x: a) (rest: List a) (
             let tailIs: ws = zs := Eq.cong (.drop 1) made
             Inl (Both headIs.flipped (rewrite <- tailIs then And.left both)))
         | Inr inRest => Inr inRest,
-    backward = h =>
-      match h with
-        | Inl both =>
-          List.memAppendLeft
-            [y, ..zs]
-            (List.map (List.combinations rest k) (ws => [x, ..ws]))
-            (List.combinations rest (Succ k))
-            (rewrite And.left both then List.memMap (List.combinations rest k) zs both.right (ws => [x, ..ws]))
-        | Inr inRest =>
-          List.memAppendRight
-            [y, ..zs]
-            (List.map (List.combinations rest k) (ws => [x, ..ws]))
-            (List.combinations rest (Succ k))
-            inRest
+    backward = match
+      | Inl both =>
+        List.memAppendLeft
+          [y, ..zs]
+          (List.map (List.combinations rest k) (ws => [x, ..ws]))
+          (List.combinations rest (Succ k))
+          (rewrite And.left both then List.memMap (List.combinations rest k) zs both.right (ws => [x, ..ws]))
+      | Inr inRest =>
+        List.memAppendRight
+          [y, ..zs]
+          (List.map (List.combinations rest k) (ws => [x, ..ws]))
+          (List.combinations rest (Succ k))
+          inRest
   }
 
 --| The choices of one element are the elements.
@@ -2111,7 +2104,7 @@ theorem List.sumByFilterMono ∀ (keep1 keep2: a → Bool) (value: a → Nat) (x
 --| Counting with a test that passes wherever another does, on the list's
 --| elements, counts at least as many.
 theorem List.countLeMem ∀ (xs: List a) (p q: a → Bool)
-    (weaker: ∀ (x: a) (m: List.Mem x xs) => p x = True → q x = True):
+    (weaker: ∀ (x: a) (m: x ∈ xs) => p x = True → q x = True):
     List.count xs p ≤ List.count xs q :=
   match xs with
     | [] => Nat.leRefl 0
@@ -2123,8 +2116,8 @@ theorem List.countLeMem ∀ (xs: List a) (p q: a → Bool)
           | False => Nat.leTrans _ _ _ below (Nat.leAddLeft (Bool.toNat (q x)) (List.count rest q))
 
 --| Counting with a test that passes wherever another does counts strictly more when some element passes it but not the other.
-theorem List.countLtMem: ∀ (xs: List a) (p q: a → Bool) => (∀ (x: a) (m: List.Mem x xs) => p x = True → q x = True)
-      → ∀ (y: a) => List.Mem y xs → q y = True → p y = False → List.count xs p < List.count xs q
+theorem List.countLtMem: ∀ (xs: List a) (p q: a → Bool) => (∀ (x: a) (m: x ∈ xs) => p x = True → q x = True)
+      → ∀ (y: a) => y ∈ xs → q y = True → p y = False → List.count xs p < List.count xs q
   | [], p, q, weaker, y, none, passes, fails => none.impossible
   | [x, ..rest], p, q, weaker, y, Inl same, passes, fails =>
     rewrite List.countCons rest x p, List.countCons rest x q, same, passes, fails then
@@ -2183,8 +2176,8 @@ theorem List.sortOnMap ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
 
 --| What `List.dedupAdjacentAfter` keeps was in the list.
 theorem List.memDedupAdjacentAfter ∀ [auto eq: DecEq a] (x previous: a) (xs: List a)
-    (m: List.Mem x (List.dedupAdjacentAfter previous xs)):
-    List.Mem x xs :=
+    (m: x ∈ List.dedupAdjacentAfter previous xs):
+    x ∈ xs :=
   match xs with
     | [y, ..ys] =>
       match e: y == previous with
@@ -2196,8 +2189,8 @@ theorem List.memDedupAdjacentAfter ∀ [auto eq: DecEq a] (x previous: a) (xs: L
 
 --| `List.dedupAdjacentAfter` drops only elements equal to the one before.
 theorem List.memDedupAdjacentAfterIntro ∀ [auto eq: DecEq a] (x previous: a) (xs: List a)
-    (m: List.Mem x xs):
-    (previous = x) ∨ (List.Mem x (List.dedupAdjacentAfter previous xs)) :=
+    (m: x ∈ xs):
+    (previous = x) ∨ (x ∈ List.dedupAdjacentAfter previous xs) :=
   match xs with
     | [y, ..ys] =>
       match e: y == previous with
@@ -2214,18 +2207,14 @@ theorem List.memDedupAdjacentAfterIntro ∀ [auto eq: DecEq a] (x previous: a) (
                 | Inr later => Inr (Inr later)
 
 --| What `List.dedupAdjacent` keeps was in the list.
-theorem List.memDedupAdjacentElim ∀ [auto eq: DecEq a] (x: a) (xs: List a)
-    (m: List.Mem x (List.dedupAdjacent xs)):
-    List.Mem x xs :=
+theorem List.memDedupAdjacentElim ∀ [auto eq: DecEq a] (x: a) (xs: List a) (m: x ∈ List.dedupAdjacent xs): x ∈ xs :=
   match xs, m with
     | [], m => m
     | [y, ..ys], Inl q => Inl q
     | [y, ..ys], Inr rest => Inr (List.memDedupAdjacentAfter x y ys rest)
 
 --| `List.dedupAdjacent` keeps every value.
-theorem List.memDedupAdjacentIntro ∀ [auto eq: DecEq a] (x: a) (xs: List a)
-    (m: List.Mem x xs):
-    List.Mem x (List.dedupAdjacent xs) :=
+theorem List.memDedupAdjacentIntro ∀ [auto eq: DecEq a] (x: a) (xs: List a) (m: x ∈ xs): x ∈ List.dedupAdjacent xs :=
   match xs, m with
     | [], m => m
     | [y, ..ys], Inl q => Inl q
@@ -2299,10 +2288,9 @@ theorem List.distinctRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a) (h: 
         | False =>
           match List.distinctRemoveFirst ys x distinct with
             | Both restDistinct absent =>
-              Both (Both (member => fresh (List.memOfRemoveFirst ys x first member)) restDistinct) (member =>
-                match member with
-                  | Inl same => e.read same
-                  | Inr later => absent later)
+              Both (Both (member => fresh (List.memOfRemoveFirst ys x first member)) restDistinct) (match
+                | Inl same => e.read same
+                | Inr later => absent later)
 
 --| The terms where `f` is not 0 that `ys` has are in `rest`, once `x` is taken from both.
 theorem List.sumByDistinctNonzeroThere ∀ [auto eq: DecEq a] (f: a → Nat) (x: a) (rest ys: List a)

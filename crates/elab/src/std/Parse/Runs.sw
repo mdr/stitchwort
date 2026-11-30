@@ -795,10 +795,9 @@ theorem Parse.runsSpan1 ∀ (what: Text) (passes: t → Bool) (item: t) (others 
     Parse.Runs (() => Parse.span1 what passes) [item, ..others] rest [item, ..others] :=
   Parse.runsBind
     (() => Parse.span passes)
-    (items =>
-      match items with
-        | [] => Parse.expected what
-        | [first, ..more] => [first, ..more])
+    (match
+      | [] => Parse.expected what
+      | [first, ..more] => [first, ..more])
     [item, ..others]
     []
     [item, ..others]

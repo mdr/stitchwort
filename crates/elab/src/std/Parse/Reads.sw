@@ -689,11 +689,10 @@ theorem Parse.readsSatisfy [inv: Parse.Invariant t] [what: Text] [passes: t → 
   Parse.readsWeaken
     [spec := (Parse.Then (Parse.Maybe (read char => read = [char] ∧ passes char = True)) (found read char =>
       read = [] ∧ found = Some char))]
-    (Parse.readsBind _ _ _ _ (Parse.readsNext passes) (found =>
-      match found with
-        | Some char =>
-          Parse.readsWeaken (Parse.readsPure char) (read v both => Both both.left (Eq.cong Some both.right.flipped))
-        | None => Parse.readsExpected what))
+    (Parse.readsBind _ _ _ _ (Parse.readsNext passes) (match
+      | Some char =>
+        Parse.readsWeaken (Parse.readsPure char) (read v both => Both both.left (Eq.cong Some both.right.flipped))
+      | None => Parse.readsExpected what))
     (read char h =>
       match h with
         | Witness firstRead (Witness nextRead (Witness found (Both split (Both holds (Both none same))))) =>
@@ -916,17 +915,15 @@ theorem Parse.readsSpanNonEmpty ∀ [inv: Parse.Invariant t] (passes: t → Bool
   Parse.readsWeaken
     (Parse.readsBind
       (() => Parse.span passes)
-      (taken =>
-        match taken with
-          | [] => Parse.expected what
-          | chars => f chars) _
+      (match
+        | [] => Parse.expected what
+        | chars => f chars) _
       (taken read value => read = [] ∧ taken ≠ [] ∧ value = f taken)
       (Parse.readsSpan passes)
-      (taken =>
-        match taken with
-          | [] => Parse.readsExpected what
-          | [c, ..cs] => Parse.readsWeaken (Parse.readsPure (f [c, ..cs])) (read value both =>
-            Both both.left (Both (List.consNotNil c cs) both.right))))
+      (match
+        | [] => Parse.readsExpected what
+        | [c, ..cs] => Parse.readsWeaken (Parse.readsPure (f [c, ..cs])) (read value both =>
+          Both both.left (Both (List.consNotNil c cs) both.right))))
     (read value h =>
       match h with
         | Witness firstRead
@@ -940,17 +937,15 @@ theorem Parse.readsSpan1 ∀ [inv: Parse.Invariant t] (what: Text) (passes: t �
   Parse.readsWeaken
     (Parse.readsBind
       (() => Parse.span passes)
-      (taken =>
-        match taken with
-          | [] => Parse.expected what
-          | [first, ..rest] => ([first, ..rest]: NonEmptyList t)) _
+      (match
+        | [] => Parse.expected what
+        | [first, ..rest] => ([first, ..rest]: NonEmptyList t)) _
       (taken read (value: NonEmptyList t) => read = [] ∧ taken ≠ [] ∧ value.toList = taken)
       (Parse.readsSpan passes)
-      (taken =>
-        match taken with
-          | [] => Parse.readsExpected what
-          | [c, ..cs] => Parse.readsWeaken (Parse.readsPure ([c, ..cs]: NonEmptyList t)) (read value both =>
-            Both both.left (Both (List.consNotNil c cs) (Eq.cong NonEmptyList.toList both.right)))))
+      (match
+        | [] => Parse.readsExpected what
+        | [c, ..cs] => Parse.readsWeaken (Parse.readsPure ([c, ..cs]: NonEmptyList t)) (read value both =>
+          Both both.left (Both (List.consNotNil c cs) (Eq.cong NonEmptyList.toList both.right)))))
     (read value h =>
       match h with
         | Witness firstRead
@@ -1671,12 +1666,11 @@ theorem Parse.readsOneOfFrom ∀ [inv: Parse.Invariant t] (spec: List t → a �
           (Parse.Maybe spec)
           (found read v => (read = [] ∧ found = Some v) ∨ (found = None ∧ spec read v))
           (Parse.readsOptional readsFirst)
-          (found =>
-            match found with
-              | Some v => Parse.readsWeaken (Parse.readsPure v) (read w both =>
-                Inl (Both both.left (Eq.cong Some both.right.flipped)))
-              | None => Parse.readsWeaken (Parse.readsOneOfFrom spec next all.left later all.right) (read w holds =>
-                Inr (Both byComputing holds))))
+          (match
+            | Some v => Parse.readsWeaken (Parse.readsPure v) (read w both =>
+              Inl (Both both.left (Eq.cong Some both.right.flipped)))
+            | None => Parse.readsWeaken (Parse.readsOneOfFrom spec next all.left later all.right) (read w holds =>
+              Inr (Both byComputing holds))))
         (read v h =>
           match h with
             | Witness firstRead (Witness nextRead (Witness found (Both split (Both maybe (Inl (Both none same)))))) =>
@@ -2280,18 +2274,17 @@ theorem Parse.readsFindAllFuel ∀ [inv: Parse.Invariant t] (skipNoise: () → {
               (attempt =>
                 Parse.FindFound spec (attempt.map ((matched: (a, Bool)) => [matched.fst, ..found]) |> .getOrElse found))
               (Parse.readsAttempt p spec reads)
-              (attempt =>
-                match attempt with
-                  | None =>
-                    Parse.readsFindSkip skipNoise p spec more found
-                      (Parse.readsFindAllFuel skipNoise p spec readsNoise reads more found)
-                  | Some (v, progressed) =>
-                    match progressed with
-                      | True => Parse.readsFindAllFuel skipNoise p spec readsNoise reads more [v, ..found]
-                      | False =>
-                        Parse.readsFindSkip skipNoise p spec more
-                          [v, ..found]
-                          (Parse.readsFindAllFuel skipNoise p spec readsNoise reads more [v, ..found]))))
+              (match
+                | None =>
+                  Parse.readsFindSkip skipNoise p spec more found
+                    (Parse.readsFindAllFuel skipNoise p spec readsNoise reads more found)
+                | Some (v, progressed) =>
+                  match progressed with
+                    | True => Parse.readsFindAllFuel skipNoise p spec readsNoise reads more [v, ..found]
+                    | False =>
+                      Parse.readsFindSkip skipNoise p spec more
+                        [v, ..found]
+                        (Parse.readsFindAllFuel skipNoise p spec readsNoise reads more [v, ..found]))))
         (read values h => Parse.findCombine spec found read values h)
 
 --| `findAllFuel` from the start, with noise skipped by `skipNoise`: each

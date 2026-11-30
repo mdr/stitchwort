@@ -198,27 +198,25 @@ def Disk.foldersAbove (path: Path): List Path := match path.parts with
   | [] => []
   | parts =>
     let above := parts.init
-    List.range 1 (above.length + 1) |> .map (n => { parts = above.take n, absolute = path.absolute })
+    1 ..= above.length |> .map (n => { parts = above.take n, absolute = path.absolute })
 
 --| The disk with these files, and every folder they are in, each path
 --| normal; none of them counts as written. A path given as a file stays a file even if another file is
 --| given under it, which then can't be reached.
 def Disk.fromList (files: List (Path, Text)): Disk :=
   let normal := files.map (entry => (entry.fst.normal, entry.snd))
-  let fileMap := Map.fromList normal
+  let fileMap := normal.toMap
   {
     files = fileMap,
-    folders = normal.concatMap (entry => Disk.foldersAbove entry.fst)
-      |> .filter (folder => !fileMap.contains folder)
-      |> Set.fromList,
+    folders = normal.concatMap (entry => Disk.foldersAbove entry.fst) |> .filter (folder => folder ∉ fileMap) |> .toSet,
     writes = []
   }
 
 --| Whether the normal path `place` is a folder on the disk.
-def Disk.isFolder (disk: Disk) (place: Path): Bool := place.parts.isEmpty || disk.folders.contains place
+def Disk.isFolder (disk: Disk) (place: Path): Bool := place.parts.isEmpty || place ∈ disk.folders
 
 --| Whether the normal path `place` is a file on the disk.
-def Disk.isFile (disk: Disk) (place: Path): Bool := disk.files.contains place
+def Disk.isFile (disk: Disk) (place: Path): Bool := place ∈ disk.files
 
 --| Whether a file stands where one of the folders the normal path `place`
 --| is in should be.

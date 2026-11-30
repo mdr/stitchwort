@@ -510,12 +510,11 @@ def Parse.operatorsExampleLevels: List (Parse.Level Char Nat) := [
   { associativity = LeftAssociative, operator = char => if char == '*' then Some (x y => x * y) else None }
 ]
 
-def Parse.operatorsExampleDigitOf: Char → Option Nat
-  | '1' => Some 1
-  | '2' => Some 2
-  | '3' => Some 3
-  | '9' => Some 9
-  | _ => None
+def Parse.operatorsExampleDigitOf: Char → Option Nat := match some
+  | '1' => 1
+  | '2' => 2
+  | '3' => 3
+  | '9' => 9
 
 def Parse.operatorsExampleDigit(): {Parse Char} Nat := Parse.one "a digit" Parse.operatorsExampleDigitOf
 

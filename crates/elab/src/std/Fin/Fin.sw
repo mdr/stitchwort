@@ -60,7 +60,7 @@ def Fin.all: (n: Nat) → List (Fin n)
   | Zero => []
   | Succ n => [FZero, ..List.concatMap (Fin.all n) (i => [FSucc i])]
 
-theorem Fin.allComplete ∀ (n: Nat) (i: Fin n): List.Mem i (Fin.all n) := match n, i with
+theorem Fin.allComplete ∀ (n: Nat) (i: Fin n): i ∈ Fin.all n := match n, i with
   | Succ m, FZero => Inl byComputing
   | Succ m, FSucc i =>
     Inr (List.memConcatMap (j => [FSucc j]) i (FSucc i) (Fin.all m) (Fin.allComplete m i) (Inl byComputing))

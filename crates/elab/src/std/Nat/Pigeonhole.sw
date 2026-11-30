@@ -11,7 +11,7 @@ theorem Nat.pigeonhole ∀ (n: Nat) (f: Nat → Nat)
   match n with
     | Zero => Void.impossible (arithmetic [small 0 byComputing])
     | Succ n =>
-      match found: (List.range 0 (Succ n)).any (i => f i == f (Succ n)) with
+      match found: (0 ..< Succ n).any (i => f i == f (Succ n)) with
         | True =>
           let Witness i (Both inRange hit) := found
           Witness i (Witness (Succ n) (Both (arithmetic) (Both (Nat.leRefl (Succ n)) hit.read)))

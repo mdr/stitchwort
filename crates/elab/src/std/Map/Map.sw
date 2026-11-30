@@ -48,6 +48,7 @@ def Map.fromList [auto ord: Ord k] (xs: List (k, v)): Map k v := Map.ofRaw (Map.
 --| A map of the pairs, a later pair's value replacing an earlier one's:
 --| `Map.fromList` with the list first, so `[(1, "a")].toMap` reads as a
 --| method ([`List.toMapFromList`]).
+@[allow "to-set"] -- the definition of `.toMap` itself
 def List.toMap [auto ord: Ord k] (items: List (k, v)): Map k v := Map.fromList items
 
 -- Reading
@@ -405,7 +406,7 @@ theorem Map.getToList ∀ [auto ord: Ord k] (m: Map k v) (key: k):
 
 --| An entry is in `toList` exactly when `get` finds it.
 theorem Map.memToList ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
-    (List.Mem (key, value) (Map.toList m)) ↔ (Map.get m key = Some value) :=
+    (((key, value)) ∈ Map.toList m) ↔ (Map.get m key = Some value) :=
   {
     forward = mem =>
       Eq.trans (Map.getToList m key) (Map.Spec.lookupOfMem key value None (Map.toList m) (Map.toListSorted m) mem),
@@ -683,12 +684,11 @@ theorem Map.maxKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (
       ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
         → other ≠ best
         → f other otherValue < f best bestValue) :=
-  found =>
-    match found with
-      | Witness best (Witness bestValue (Both there beats)) =>
-        let lone := Map.maxKeysByOfBeater m f best bestValue there beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Witness bestValue (Both there beats)) =>
+      let lone := Map.maxKeysByOfBeater m f best bestValue there beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| A map with an entry has a winner in `minKeysBy`: `Map.minBy` finds one.
 theorem Map.minKeysByNotNil ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
@@ -795,12 +795,11 @@ theorem Map.minKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (
       ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
         → other ≠ best
         → f best bestValue < f other otherValue) :=
-  found =>
-    match found with
-      | Witness best (Witness bestValue (Both there beats)) =>
-        let lone := Map.minKeysByOfBeater m f best bestValue there beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Witness bestValue (Both there beats)) =>
+      let lone := Map.minKeysByOfBeater m f best bestValue there beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| `Map.maxBy` finds an entry of the map whose result of `f` no entry's
 --| beats.
@@ -892,37 +891,34 @@ theorem Map.findMapSome ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Optio
 --| A key is among the keys exactly when the map contains it.
 theorem Map.containsOfGet ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (h: Map.get m key = Some value):
-    Map.contains m key = True :=
+    key ∈ m :=
   rewrite h
 
 theorem Map.containsOfMemToList ∀ [auto ord: Ord k] (m: Map k v) (key: k) (e: (k, v))
-    (inList: List.Mem e (Map.toList m))
+    (inList: e ∈ Map.toList m)
     (same: Pair.fst e = key):
-    Map.contains m key = True :=
+    key ∈ m :=
   match e with | (k1, v1) => rewrite <- same then Map.containsOfGet m k1 v1 ((Map.memToList m k1 v1).forward inList)
 
-theorem Map.memKeysOfContains ∀ [auto ord: Ord k] (m: Map k v) (key: k)
-    (h: Map.contains m key = True):
-    List.Mem key (Map.keys m) :=
+theorem Map.memKeysOfContains ∀ [auto ord: Ord k] (m: Map k v) (key: k) (h: key ∈ m): key ∈ Map.keys m :=
   match c: Map.get m key with
     | Some value => List.memMap (Map.toList m) (key, value) ((Map.memToList m key value).backward c) Pair.fst
 
-theorem Map.memKeys ∀ [auto ord: Ord k] (m: Map k v) (key: k): List.Mem key (Map.keys m) ↔ Map.contains m key = True :=
-  {
-    forward = inKeys =>
-      List.anyElim
-        (e => Pair.fst e = key)
-        (Map.contains m key = True)
-        (Map.toList m)
-        (List.memMapAny (Map.toList m) Pair.fst key inKeys)
-        (e inList same => Map.containsOfMemToList m key e inList same),
-    backward = Map.memKeysOfContains m key
-  }
+theorem Map.memKeys ∀ [auto ord: Ord k] (m: Map k v) (key: k): key ∈ Map.keys m ↔ key ∈ m := {
+  forward = inKeys =>
+    List.anyElim
+      (e => Pair.fst e = key)
+      (key ∈ m)
+      (Map.toList m)
+      (List.memMapAny (Map.toList m) Pair.fst key inKeys)
+      (e inList same => Map.containsOfMemToList m key e inList same),
+  backward = Map.memKeysOfContains m key
+}
 
 --| `m.contains key` reads as `key` being one of the map's keys, so a fact
 --| `m.contains key = True` is taken apart as `key ∈ m.keys` and built from one.
 @[reading]
-theorem Map.containsReads ∀ [auto ord: Ord k] (m: Map k v) (key: k): (Map.contains m key = True) ↔ (key ∈ Map.keys m) :=
+theorem Map.containsReads ∀ [auto ord: Ord k] (m: Map k v) (key: k): (key ∈ m) ↔ (key ∈ Map.keys m) :=
   { forward = (Map.memKeys m key).backward, backward = (Map.memKeys m key).forward }
 
 --| `m.contains key = False` reads as `key` not being one of the map's keys.
@@ -1104,7 +1100,7 @@ theorem Map.lengthKeys ∀ (m: Map k v [ord := o]): List.length (Map.keys m) = M
 
 --| Inserting adds an entry unless the key is there already.
 theorem Map.sizeInsert ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
-    Map.size (Map.insert m key value) = (if Map.contains m key then Map.size m else Map.size m + 1) :=
+    Map.size (Map.insert m key value) = (if key ∈ m then Map.size m else Map.size m + 1) :=
   rewrite Map.sizeToList (Map.insert m key value), Map.toListInsert m key value, Map.sizeToList m then
     match c: Map.get m key with
       | Some found =>
@@ -1119,7 +1115,7 @@ theorem Map.sizeInsert ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
 
 --| Removing takes an entry away if the key is there.
 theorem Map.sizeRemove ∀ [auto ord: Ord k] (m: Map k v) (key: k):
-    Map.size (Map.remove m key) = (if Map.contains m key then Map.size m - 1 else Map.size m) :=
+    Map.size (Map.remove m key) = (if key ∈ m then Map.size m - 1 else Map.size m) :=
   rewrite Map.sizeToList (Map.remove m key), Map.toListRemove m key, Map.sizeToList m then
     match c: Map.get m key with
       | Some found =>
@@ -1465,19 +1461,18 @@ theorem Map.sumValuesEqSumByKeys ∀ [auto ord: Ord k] (m: Map k Nat) (f: k → 
 
 --| A key `contains` finds has a value.
 theorem Map.getOfContains ∀ [auto ord: Ord k] (m: Map k v) (key: k)
-    (there: Map.contains m key = True):
+    (there: key ∈ m):
     Exists v (value => Map.get m key = Some value) :=
   match found: Map.get m key with | Some value => Witness value byComputing
 
 --| A key just inserted is there.
-theorem Map.containsInsertSame ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v):
-    Map.contains (Map.insert m key value) key = True :=
+theorem Map.containsInsertSame ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v): key ∈ Map.insert m key value :=
   rewrite Map.getInsert key value m
 
 --| Inserting keeps the keys already there.
 theorem Map.containsInsertKeeps ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (other: k)
-    (there: Map.contains m other = True):
-    Map.contains (Map.insert m key value) other = True :=
+    (there: other ∈ m):
+    other ∈ Map.insert m key value :=
   match same: other == key with
     | True => rewrite same.read then Map.containsInsertSame m key value
     | False => rewrite Map.getInsertOther key value other same.read m then there
@@ -2044,7 +2039,7 @@ theorem Map.getIndexByText ∀ (xs: List a) (kk: Text) (key: a → Text):
 --| With distinct keys, `indexBy` has each element under its own key.
 theorem Map.getIndexByMem ∀ [auto ord: Ord k] (xs: List a) (key: a → k)
     (d: List.Distinct (List.map xs key)) (x: a)
-    (m: List.Mem x xs):
+    (m: x ∈ xs):
     Map.get (Map.indexBy xs key) (key x) = Some x :=
   Eq.trans (Map.getIndexByEq xs (key x) key) (List.findKeyDistinct key xs d x m)
 
@@ -2056,7 +2051,7 @@ theorem Map.containsIndexBy ∀ [auto ord: Ord k] (xs: List a) (key: a → k) (k
     match c: List.find xs (x => key x == kk) with | Some _ | None => byComputing
 
 theorem Map.memKeysIndexBy ∀ [auto ord: Ord k] (xs: List a) (key: a → k) (kk: k):
-    List.Mem kk (Map.keys (Map.indexBy xs key)) ↔ List.Mem kk (List.map xs key) :=
+    kk ∈ Map.keys (Map.indexBy xs key) ↔ kk ∈ List.map xs key :=
   {
     forward = inKeys =>
       let found: xs.any (x => key x == kk) :=
@@ -2140,14 +2135,14 @@ theorem Map.getIntersectWith ∀ [auto ord: Ord k] (a: Map k v) (key: k) (b: Map
     a
 
 theorem Map.getDifference ∀ [auto ord: Ord k] (a: Map k v) (key: k) (b: Map k w):
-    Map.get (Map.difference a b) key = Option.filter (Map.get a key) (value => ¬(Map.contains b key)) :=
+    Map.get (Map.difference a b) key = Option.filter (Map.get a key) (value => key ∉ b) :=
   Map.indRaw
-    [p := a' => Map.get (Map.difference a' b) key = Option.filter (Map.get a' key) (value => ¬(Map.contains b key))]
+    [p := a' => Map.get (Map.difference a' b) key = Option.filter (Map.get a' key) (value => key ∉ b)]
     (ra =>
       Map.indRaw
         [p := b' =>
           Map.get (Map.difference (Map.ofRaw ra) b') key
-            = Option.filter (Map.get (Map.ofRaw ra) key) (value => ¬(Map.contains b' key))]
+            = Option.filter (Map.get (Map.ofRaw ra) key) (value => key ∉ b')]
         (rb => Map.Raw.getDifference ra key rb)
         b)
     a

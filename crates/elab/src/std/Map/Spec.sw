@@ -454,7 +454,7 @@ theorem Map.Spec.lessOfLessLe ∀ (ord: Ord k) (x y z: k)
 --| Every key of an ascending list is above its lower bound.
 theorem Map.Spec.keysAbove ∀ (ord: Ord k) (key: k) (lo: Option k) (xs: List (k, v))
     (asc: Map.Spec.Ascending ord lo xs)
-    (h: List.Mem key (List.map xs Pair.fst)):
+    (h: key ∈ List.map xs Pair.fst):
     Map.Tree.Above ord lo key :=
   match lo, xs, asc, h with
     | lo, [], asc, m => m.impossible
@@ -740,7 +740,7 @@ theorem Map.Spec.lookupFilter ∀ [auto ord: Ord k] (p: k → v → Bool) (key: 
 --| its value.
 theorem Map.Spec.lookupOfMem ∀ [auto ord: Ord k] (key: k) (value: v) (lo: Option k) (xs: List (k, v))
     (asc: Map.Spec.Ascending ord lo xs)
-    (mem: List.Mem (key, value) xs):
+    (mem: ((key, value)) ∈ xs):
     Map.Tree.lookupList key xs = Some value :=
   match xs, asc, mem with
     | [], asc, mem => mem.impossible
@@ -759,7 +759,7 @@ theorem Map.Spec.lookupOfMem ∀ [auto ord: Ord k] (key: k) (value: v) (lo: Opti
 
 theorem Map.Spec.memOfLookup ∀ [auto ord: Ord k] (key: k) (value: v) (xs: List (k, v))
     (h: Map.Tree.lookupList key xs = Some value):
-    List.Mem (key, value) xs :=
+    ((key, value)) ∈ xs :=
   match xs with
     | [(kk, vv), ..rest] =>
       match d: Ord.compare key kk with
@@ -1075,7 +1075,7 @@ theorem Map.Spec.lastBelowSomeNotNone ∀ [auto ord: Ord k] (key: k) (entry: (k,
 --| `lastBelow` finds what it started with, or an entry of the list below `key`.
 theorem Map.Spec.lastBelowFrom ∀ [auto ord: Ord k] (key: k) (found: Option (k, v)) (xs: List (k, v)) (entry: (k, v))
     (h: Map.Spec.lastBelow key found xs = Some entry):
-    (found = Some entry) ∨ ((List.Mem entry xs) ∧ (Ord.compare entry.fst key = Less)) :=
+    (found = Some entry) ∨ ((entry ∈ xs) ∧ (Ord.compare entry.fst key = Less)) :=
   match xs with
     | [] => Inl h
     | [(kk, vv), ..rest] =>
@@ -1095,7 +1095,7 @@ theorem Map.Spec.lastBelowFrom ∀ [auto ord: Ord k] (key: k) (found: Option (k,
 theorem Map.Spec.lastBelowGreatest ∀ [auto ord: Ord k] (key: k):
     ∀ (lo: Option k) (found: Option (k, v)) (xs: List (k, v)) => Map.Spec.Ascending ord lo xs
       → ∀ (entry: (k, v)) => Map.Spec.lastBelow key found xs = Some entry
-        → ∀ (other: k) => List.Mem other (List.map xs Pair.fst)
+        → ∀ (other: k) => other ∈ List.map xs Pair.fst
           → Ord.compare other key = Less
           → Ord.compare entry.fst other ≠ Less
   | lo, found, [], asc, entry, h, other, m, less, wrong => m.impossible
@@ -1121,7 +1121,7 @@ theorem Map.Spec.lastBelowGreatest ∀ [auto ord: Ord k] (key: k):
 --| Finding nothing, `lastBelow` passed no key below `key`.
 theorem Map.Spec.lastBelowNone ∀ [auto ord: Ord k] (key: k):
     ∀ (found: Option (k, v)) (xs: List (k, v)) => Map.Spec.lastBelow key found xs = None
-      → ∀ (other: k) => List.Mem other (List.map xs Pair.fst) → Ord.compare other key ≠ Less
+      → ∀ (other: k) => other ∈ List.map xs Pair.fst → Ord.compare other key ≠ Less
   | found, [], h, other, m, less => m.impossible
   | found, [(kk, vv), ..rest], h, other, Inl isHead, less =>
     match d: Ord.compare kk key with
@@ -1137,7 +1137,7 @@ theorem Map.Spec.lastBelowNone ∀ [auto ord: Ord k] (key: k):
 theorem Map.Spec.findAboveLeast ∀ [auto ord: Ord k] (key: k):
     ∀ (lo: Option k) (xs: List (k, v)) => Map.Spec.Ascending ord lo xs
       → ∀ (entry: (k, v)) => List.find xs (e => Map.Spec.isLess key e.fst) = Some entry
-        → ∀ (other: k) => List.Mem other (List.map xs Pair.fst)
+        → ∀ (other: k) => other ∈ List.map xs Pair.fst
           → Ord.compare key other = Less
           → Ord.compare other entry.fst ≠ Less
   | lo, [], asc, entry, h, other, m, more, wrong => m.impossible
