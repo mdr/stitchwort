@@ -32460,7 +32460,7 @@
     {
       "id": 5323,
       "title": "Effect-polymorphic Option and Result combinators: Option.flatMap/map/filter/any/all, Result.flatMap/map/mapError (and similar) take f: a → {e} … and return {e} …, as List.flatMap does, so let p <- e works in effectful blocks ({Fail} Option Nat) and the plain combinators improve; lemmas keep working; the <- lowering unchanged",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5323",
       "labels": [
@@ -32471,7 +32471,11 @@
       "body": "AoC 2018 session relaying Matt (30 Nov 2026): day 4 part 1 failing on a tie: def solvePart1 (naps: List Nap): {Fail} Option Nat := let guard <- … |> theOnly \"…\"; let minute <- mostAsleepMinute guardNaps; Some (guard * minute) → E-ABILITY 'may perform Fail, which isn't allowed here' on the continuation. Matt agrees with making the combinators effect-polymorphic over lowering <- to a match. Also SW-5285/SW-5309 finding (Option.flatMap and Result.flatMap take only a pure f). Opus (std core). Check: every existing caller and lemma (Option.flatMapEqSome etc.) still checks; hashes may move (fine, D2303); run-time cost of the row-polymorphic versions for pure callers (native and JS), measured; how the lawful-Monad design (docs/proposals/lawful-monad.md) is affected. Don't edit aoc/src/Aoc/Year2018; message the AoC 2018 session on merge.\n\nOrchestrator, 30 Nov: also report whether a call of the library function reached by projecting a Monad instance (docs/proposals/lawful-monad.md §4.4 step 3) would keep the function's own row-polymorphic type or take the interface field's pure one; lawful-Monad stage 4 must keep effectful <- on Option/Result working (day 4's tie-failing solvePart1 as its test).\n\nLane (Opus), 30 Nov: Option flatMap/map/filter/any/all/fold/merge/alignWith/map2-4 and Result map/mapError/flatMap/traverse take f in any row ({e}), as List.flatMap. No lemma statement changed; all Option/Result/Fail lemmas prove unchanged (empty row computes as before). <- lowering unchanged; examples/accept/let-arrow-effectful.sw (day 4's shape) fails before (3x E-ABILITY), passes after. Hashes: 344 prelude defs (+%match aux) and 51 example/project snapshots moved, hashes only. Native pins Text.toNat/Text.toInt re-pinned (they call Option.flatMap/map). Pure-caller cost: native run unchanged (3.95G instr both), JS identical code under $e names. Monad finding: a call through a pure field takes the field's type (E-ABILITY for effectful <-); stage 4 must elaborate a projected definition by name; paragraph in lawful-monad.md §4.6.\n\nTests: check/test --std Option, Result; test:example let-arrow (7 pass); driver library hash_stability|warning_pins|import_cost|std_loaded_by|pinned (22 pass after the re-pin); cli running examples:: (16 pass); guide:: (4 pass); AoC Common.Proofs, 2024 Day24, 2021 Day18, 2024 Day12 check. Not run: whole tools/fmt check (Fmt is one namespace; DocDump.sw and Rules.sw call Option.flatMap) - verifier's.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "ff15a2def",
+        "c7c6bbcd4",
+        "35df3dce9"
+      ]
     },
     {
       "id": 5324,
