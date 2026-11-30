@@ -31208,7 +31208,7 @@
     {
       "id": 5255,
       "title": "Std structure: importing Int (and Float) loads List's proof files (List/Zip, Filter, SortLemmas, Membership: ~1.4 s of elaboration, Int 22.5M steps vs Nat 9.4M); split or move what Int needs so it doesn't pull List's lemma files, as SW-4234 did for Nat/Text (−5.4M) and SW-5196 for Pair",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5255",
       "labels": [
@@ -31216,7 +31216,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From SW-5252 (Sonnet, 30 Nov 2026): import_cost's Int/Float drift is std growth (List, Map, Zip, Int lemmas from AoC 2018 days, 28-30 Nov); per-commit numbers in docs/performance/log.md. Profile first (STITCHWORT_TIMINGS=decls on the import_cost Int program); every std program importing Int pays this.",
+      "body": "From SW-5252 (Sonnet, 30 Nov 2026): import_cost's Int/Float drift is std growth (List, Map, Zip, Int lemmas from AoC 2018 days, 28-30 Nov); per-commit numbers in docs/performance/log.md. Profile first (STITCHWORT_TIMINGS=decls on the import_cost Int program); every std program importing Int pays this.\n\nLane (Sonnet): profile showed Int itself is cheap; the cost was Nat.digitCount (Digits -> NonEmptyList.sw -> SortLemmas/Text) and Float.pointed (Text.contains in Text.sw). Moved NonEmptyList type+instances to NonEmptyList/Basics.sw, Text.contains to Text/Basics.sw, consInjective(Head) to List/Toolkit.sw. Int 22.52M -> 9.58M, Float 24.85M -> 11.78M steps. Details in docs/performance/log.md.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
