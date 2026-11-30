@@ -1,5 +1,8 @@
 //! The crate's integration tests in one binary (docs/proposals/fewer-test-binaries.md).
 
+#[path = "../support/diagnostics.rs"]
+mod diagnostics;
+
 mod caching;
 mod check_cache;
 mod goal_at;

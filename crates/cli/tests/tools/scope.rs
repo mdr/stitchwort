@@ -3,6 +3,7 @@
 //! in dependency order (in source order where that allows), and definitions
 //! that refer to each other are checked as a group.
 
+use crate::diagnostics::error_codes as codes;
 use stitchwort_cli::driver::{Cache, Outcome, Session};
 use stitchwort_core::hash::def_hash;
 use stitchwort_core::{DefId, Limits};
@@ -12,10 +13,6 @@ fn load(text: &str) -> (Session, Result<(), Vec<Diagnostic>>) {
     let mut session = Session::new();
     let result = session.load("test.sw", text).map(|_| ());
     (session, result)
-}
-
-fn codes(diagnostics: &[Diagnostic]) -> Vec<&'static str> {
-    diagnostics.iter().map(|d| d.code).collect()
 }
 
 /// The definitions added after the prelude, in the kernel's order.

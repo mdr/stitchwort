@@ -4,12 +4,8 @@
 //! session, as in the REPL or the playground, and that the "above the use"
 //! rule still holds.
 
+use crate::diagnostics::error_codes as codes;
 use stitchwort_driver::driver::Session;
-use stitchwort_syntax::Diagnostic;
-
-fn codes(errors: &[Diagnostic]) -> Vec<&'static str> {
-    errors.iter().map(|d| d.code).collect()
-}
 
 const TOKEN: &str = "
 type Token : Prop =

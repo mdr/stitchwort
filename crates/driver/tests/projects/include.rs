@@ -1,6 +1,7 @@
 //! `include "file"` (docs/proposals/multi-file.md §10): a file's text, hashed
 //! by its contents. Sources are in memory.
 
+use crate::diagnostics::error_codes;
 use std::collections::BTreeMap;
 
 use stitchwort_driver::driver::{Cache, Session};
@@ -30,8 +31,9 @@ fn load(day: &str, files: &[(&str, &str)]) -> Result<Session, Vec<String>> {
     session
         .load_project(&memory(&all), "proj", &Target::Everything)
         .map_err(|ds| {
-            ds.into_iter()
-                .map(|d| d.code.to_string())
+            error_codes(&ds)
+                .into_iter()
+                .map(str::to_string)
                 .collect::<Vec<_>>()
         })?;
     Ok(session)

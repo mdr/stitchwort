@@ -2,10 +2,10 @@
 //! examples can't show on their own (`examples/accept/namespaces.sw` and the
 //! `reject/` examples show the rest).
 
+use crate::diagnostics::error_codes;
 use stitchwort_core::hash::data_hash;
 use stitchwort_core::registry::Builtin;
 use stitchwort_driver::driver::{Cache, Outcome, Session};
-use stitchwort_syntax::Severity;
 
 fn load(source: &str) -> Session {
     let mut session = Session::new();
@@ -19,11 +19,7 @@ fn codes(source: &str) -> Vec<&'static str> {
     let mut session = Session::new();
     match session.load("test.sw", source) {
         Ok(_) => session.warnings.iter().map(|d| d.code).collect(),
-        Err(errors) => errors
-            .iter()
-            .filter(|d| d.severity == Severity::Error)
-            .map(|d| d.code)
-            .collect(),
+        Err(errors) => error_codes(&errors),
     }
 }
 

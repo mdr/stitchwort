@@ -8,6 +8,9 @@
 use stitchwort_core::{Limits, ResourceError};
 use stitchwort_driver::driver::{Cache, Outcome, Session, tier_sample, with_stack};
 
+#[path = "support/diagnostics.rs"]
+mod diagnostics;
+
 // mimalloc, the CLI's allocator, and so the language server's. With macOS's own,
 // `running_out_at_any_point_only_ever_means_no_answer` grew to 6.7 GB,
 // though every session's memory is freed when it's dropped (SW-921): at
@@ -37,7 +40,7 @@ fn codes(
 ) -> Vec<&'static str> {
     match result {
         Ok(_) => Vec::new(),
-        Err(diagnostics) => diagnostics.iter().map(|d| d.code).collect(),
+        Err(diagnostics) => diagnostics::error_codes(&diagnostics),
     }
 }
 
@@ -45,9 +48,7 @@ fn codes(
 /// it: the library's declarations that were checked before one ran out report
 /// theirs (the library's own are dropped when it loads as usual).
 fn first_error(diagnostics: &[stitchwort_syntax::Diagnostic]) -> &'static str {
-    (diagnostics.iter())
-        .find(|d| d.severity == stitchwort_syntax::Severity::Error)
-        .map_or("no error", |d| d.code)
+    diagnostics::first_error_code(diagnostics).unwrap_or("no error")
 }
 
 /// The evaluator keeps its pending work on the heap, so recursion a million

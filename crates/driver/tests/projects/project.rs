@@ -2,6 +2,7 @@
 //! dependencies in scope (docs/proposals/multi-file.md §4, §12). Sources are
 //! in memory.
 
+use crate::diagnostics::error_codes as codes;
 use std::collections::BTreeMap;
 
 use stitchwort_core::hash::{ContentHash, data_hash, def_hash};
@@ -44,10 +45,6 @@ fn errors(files: &[(&str, &str)]) -> Vec<Diagnostic> {
         .into_iter()
         .filter(|d| d.severity == Severity::Error)
         .collect()
-}
-
-fn codes(ds: &[Diagnostic]) -> Vec<&'static str> {
-    ds.iter().map(|d| d.code).collect()
 }
 
 fn passes(session: &Session) {

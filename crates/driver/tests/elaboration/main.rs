@@ -4,6 +4,9 @@
 // entry guards the elaborator's read-backs).
 #![allow(clippy::disallowed_methods)]
 
+#[path = "../support/diagnostics.rs"]
+mod diagnostics;
+
 mod ability_errors;
 mod at;
 mod bool_clash;
