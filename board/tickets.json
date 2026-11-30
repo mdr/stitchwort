@@ -1,5 +1,5 @@
 {
-  "next": 5241,
+  "next": 5242,
   "tickets": [
     {
       "id": 47,
@@ -30512,7 +30512,7 @@
     {
       "id": 5215,
       "title": "Inference needs annotations in proofs: `entry => entry.snd > 1` comes out as a Prop until typed (Point, Nat) → Bool, and a record literal ({ x = …, y = … }: Point) passed to List.memMapElim needs its type written each time (four times in 2018 Day 3 Part1.sw)",
-      "status": "backlog",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5215",
       "labels": [
@@ -30520,7 +30520,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Two cases: (1) a lambda whose body is a comparison defaults to Prop where the expected type (a predicate for List.filter/count, Bool) should decide; (2) a record literal argument where the parameter's type is known (or unifiable) should take it. Reproduce each on a small file first.\n\n30 Nov (lane, Opus): reproduced on a copy of the day (Common + Day03) with today's release build.\n(2) record literal: not reproduced. Removing all five `(…: Point)` annotations in Part1.sw (lines 21, 31, 40, 54, 59) still checks: a literal with no known type is already queued (K1, records.rs `infer_literal`) until a later argument fixes it. Guarded by examples/accept/postpone-record-literal-in-lambda-argument.sw (twin record type, so only postponement picks it).\n(1) comparison lambda: reproduced only for a `let` with no type: `let overOne := entry => entry.snd > 1` then `xs.filter overOne` is E-TYPE-MISMATCH `(Point, Nat) → Prop` vs `→ Bool` (the existing note says to annotate). Inline `xs.filter (entry => entry.snd > 1)` already works. Cause: a written lambda's comparison with no expected type is a Prop by design (SW-930 made only sections default to Bool); the let's value is elaborated before its use. Not fixed: it needs a new defaulting rule, options for Matt in the lane report.\n\nOpus lane, 30 Nov: (2) record literals not reproduced on main (queued until a later argument fixes the type; guard example added); day 3's five (…: Point) annotations can go. (1) reproduced only through an unannotated let (let overOne := entry => entry.snd > 1; xs.count overOne): a comparison with no expected type is a Prop by design (SW-930). Options A keep / B decide at use / C let the comparison wait (rec C, user-visible rule change, some hashes move): D3816 for Matt. Model result: Opus, worked, 6 min (est. 75).\n\nD3816 options widened to A-D (D: retry the declaration with the let annotated as its use asks); Matt, 30 Nov 2026: 'have a Fable lane, analyze it for us'. Fable paper lane started; analysis to land as docs/reviews/SW-5215-comparison-let.md.\n",
+      "body": "From Matt's AoC 2018 session (day 3 proofs, 30 Nov; day in ~/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/, not yet merged; it checked std first). Two cases: (1) a lambda whose body is a comparison defaults to Prop where the expected type (a predicate for List.filter/count, Bool) should decide; (2) a record literal argument where the parameter's type is known (or unifiable) should take it. Reproduce each on a small file first.\n\n30 Nov (lane, Opus): reproduced on a copy of the day (Common + Day03) with today's release build.\n(2) record literal: not reproduced. Removing all five `(…: Point)` annotations in Part1.sw (lines 21, 31, 40, 54, 59) still checks: a literal with no known type is already queued (K1, records.rs `infer_literal`) until a later argument fixes it. Guarded by examples/accept/postpone-record-literal-in-lambda-argument.sw (twin record type, so only postponement picks it).\n(1) comparison lambda: reproduced only for a `let` with no type: `let overOne := entry => entry.snd > 1` then `xs.filter overOne` is E-TYPE-MISMATCH `(Point, Nat) → Prop` vs `→ Bool` (the existing note says to annotate). Inline `xs.filter (entry => entry.snd > 1)` already works. Cause: a written lambda's comparison with no expected type is a Prop by design (SW-930 made only sections default to Bool); the let's value is elaborated before its use. Not fixed: it needs a new defaulting rule, options for Matt in the lane report.\n\nOpus lane, 30 Nov: (2) record literals not reproduced on main (queued until a later argument fixes the type; guard example added); day 3's five (…: Point) annotations can go. (1) reproduced only through an unannotated let (let overOne := entry => entry.snd > 1; xs.count overOne): a comparison with no expected type is a Prop by design (SW-930). Options A keep / B decide at use / C let the comparison wait (rec C, user-visible rule change, some hashes move): D3816 for Matt. Model result: Opus, worked, 6 min (est. 75).\n\nD3816 options widened to A-D (D: retry the declaration with the let annotated as its use asks); Matt, 30 Nov 2026: 'have a Fable lane, analyze it for us'. Fable paper lane started; analysis to land as docs/reviews/SW-5215-comparison-let.md.\n\nD3816 decided (Matt, 30 Nov 2026): B, Fable's recommendation, with SW-5238/SW-5239 first and D as fallback; work as SW-5241.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -30945,6 +30945,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5241,
+      "title": "D3816 B: where a function returning Bool is expected, accept one returning a decidable proposition, decided at each argument (x => f x as the Bool test; Nat/Int comparisons read as Nat.leq etc.), any number of arguments; fires only where today is an error; after SW-5238 and SW-5239 so proofs see the annotated term; fallback D (retry with the let's whole expected type) if those run past ~2 h",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3816 (Matt, 30 Nov 2026: 'I'm happy to go with Fable's recommendation'), docs/reviews/SW-5215-comparison-let.md. Lean 4's Decidable.predToBool (CoeDep (α → Prop) p (α → Bool)), extended to several arguments. Docs: docs/syntax.md 'Anywhere a Bool is expected', the guide; example accept files for count/filter/def predicate/two arguments/mixed Prop+Bool use; the 2018 Day 3 shape (untyped parameter) in a proof must see the same term as the annotated let.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
