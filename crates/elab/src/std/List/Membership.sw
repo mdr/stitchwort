@@ -434,10 +434,9 @@ theorem List.pigeonholeExample: ¬List.Distinct [1, 2, 1] :=
 
 theorem List.distinctExample: List.Distinct [1, 2] :=
   Both
-    (m =>
-      match m with
-        | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
-        | Inr v => v)
+    (match
+      | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
+      | Inr v => v)
     (Both (m => m) Trivial)
 
 theorem List.distinctMapExample: List.Distinct (List.map [1, 2] Succ) :=
@@ -512,10 +511,9 @@ theorem List.distinctAppendExample: List.Distinct (List.append [1] [2]) :=
     (Both (m => m) Trivial)
     (Both (m => m) Trivial)
     (Both
-      (m =>
-        match m with
-          | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
-          | Inr v => v)
+      (match
+        | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
+        | Inr v => v)
       Trivial)
 
 --| What `List.All` says of an element of the list.

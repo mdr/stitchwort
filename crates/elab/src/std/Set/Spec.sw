@@ -481,6 +481,7 @@ theorem Set.memToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ Set.to
   Map.memKeys s.items key
 
 --| The keys of a set built from a list are the list's elements: what `Set.containsReads` gives for `(Set.fromList xs).contains x`, as the list's own membership.
+@[allow "to-set"] -- the statement and proof are about `Set.fromList` by name
 theorem Set.memToListFromList ∀ [auto ord: Ord k] (xs: List k) (key: k):
     (key ∈ Set.toList (Set.fromList xs)) ↔ (key ∈ xs) :=
   {
@@ -507,10 +508,9 @@ theorem Set.containsInsertIff ∀ [auto ord: Ord k] (s: Set k) (key other: k):
     (other ∈ Set.insert s key) ↔ ((other = key) ∨ (other ∈ s)) :=
   {
     forward = Set.containsInsertElim s key other,
-    backward = either =>
-      match either with
-        | Inl same => rewrite same then Set.containsInsert key s
-        | Inr held => Set.containsInsertMono s key other held
+    backward = match
+      | Inl same => rewrite same then Set.containsInsert key s
+      | Inr held => Set.containsInsertMono s key other held
   }
 
 --| A union holds exactly what either set holds.
@@ -566,10 +566,9 @@ theorem Set.containsFoldRemove ∀ [auto ord: Ord k] (keys: List k) (s: Set k) (
                 Void.impossible
                   (Bool.trueNotFalse (Eq.trans inRemoved.flipped (rewrite same then Set.containsRemove s first)))
               else
-                Both (rewrite Set.containsRemoveOther s first key same at inRemoved) (member =>
-                  match member with
-                    | Inl equal => same equal.flipped
-                    | Inr inRest => notRest inRest),
+                Both (rewrite Set.containsRemoveOther s first key same at inRemoved) (match
+                  | Inl equal => same equal.flipped
+                  | Inr inRest => notRest inRest),
         backward = held =>
           let different: key ≠ first := same => And.right held (Inl same.flipped)
           later.backward
@@ -583,10 +582,9 @@ theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List
   match keys with
     | [] => {
       forward = held => Inl held,
-      backward = held =>
-        match held with
-          | Inl inSet => inSet
-          | Inr (Witness x (Both none same)) => none.impossible
+      backward = match
+        | Inl inSet => inSet
+        | Inr (Witness x (Both none same)) => none.impossible
     }
     | [first, ..rest] =>
       let later := Set.containsFoldInsertMap f rest (Set.insert s (f first)) key
@@ -598,12 +596,11 @@ theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List
                 | Inl same => Inr (Witness first (Both (Inl byComputing) same.flipped))
                 | Inr inSet => Inl inSet
             | Inr (Witness x (Both inRest same)) => Inr (Witness x (Both (Inr inRest) same)),
-        backward = held =>
-          match held with
-            | Inl inSet => later.backward (Inl (Set.containsInsertMono s (f first) key inSet))
-            | Inr (Witness x (Both (Inl isFirst) same)) =>
-              later.backward (Inl (rewrite <- same, <- isFirst then Set.containsInsert (f first) s))
-            | Inr (Witness x (Both (Inr inRest) same)) => later.backward (Inr (Witness x (Both inRest same)))
+        backward = match
+          | Inl inSet => later.backward (Inl (Set.containsInsertMono s (f first) key inSet))
+          | Inr (Witness x (Both (Inl isFirst) same)) =>
+            later.backward (Inl (rewrite <- same, <- isFirst then Set.containsInsert (f first) s))
+          | Inr (Witness x (Both (Inr inRest) same)) => later.backward (Inr (Witness x (Both inRest same)))
       }
 
 --| `map` holds `f` of each key, and nothing else.
@@ -615,11 +612,10 @@ theorem Set.containsMap ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (
       match folded.forward (rewrite <- Set.foldLeftToList s Set.empty (acc x => Set.insert acc (f x)) then held) with
         | Inl none => cases
         | Inr (Witness x (Both member same)) => Witness x (Both ((Set.memToList s x).forward member) same),
-    backward = held =>
-      match held with
-        | Witness x (Both inSet same) =>
-          rewrite Set.foldLeftToList s Set.empty (acc x => Set.insert acc (f x)) then
-            folded.backward (Inr (Witness x (Both ((Set.memToList s x).backward inSet) same)))
+    backward = match
+      | Witness x (Both inSet same) =>
+        rewrite Set.foldLeftToList s Set.empty (acc x => Set.insert acc (f x)) then
+          folded.backward (Inr (Witness x (Both ((Set.memToList s x).backward inSet) same)))
   }
 
 theorem Set.mapInsert ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (f: k → j) (key: k):
@@ -1007,20 +1003,19 @@ theorem Map.containsInInsertInIff ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m
                 (rewrite <- Map.containsInInsertInOther m key item otherKey otherItem (pair =>
                       sameItem.read pair.right) then
                   there),
-    backward = found =>
-      match found with
-        | Inl pair => rewrite pair.left, pair.right then Map.containsInInsertIn m key item
-        | Inr old =>
-          match same: otherKey == key with
-            | False =>
-              rewrite Map.containsInInsertInOther m key item otherKey otherItem (pair => same.read pair.left) then old
-            | True =>
-              match sameItem: otherItem == item with
-                | True => rewrite same.read, sameItem.read then Map.containsInInsertIn m key item
-                | False =>
-                  rewrite Map.containsInInsertInOther m key item otherKey otherItem (pair =>
-                        sameItem.read pair.right) then
-                    old
+    backward = match
+      | Inl pair => rewrite pair.left, pair.right then Map.containsInInsertIn m key item
+      | Inr old =>
+        match same: otherKey == key with
+          | False =>
+            rewrite Map.containsInInsertInOther m key item otherKey otherItem (pair => same.read pair.left) then old
+          | True =>
+            match sameItem: otherItem == item with
+              | True => rewrite same.read, sameItem.read then Map.containsInInsertIn m key item
+              | False =>
+                rewrite Map.containsInInsertInOther m key item otherKey otherItem (pair =>
+                      sameItem.read pair.right) then
+                  old
   }
 
 theorem Map.containsInRemoveInIff ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v)

@@ -36,7 +36,7 @@ type Graph (s: Type) = {
 --| exactly which edges stay. Each lookup of a state's edges filters
 --| `edges state` against a set of `states` built once.
 def Graph.fromEdges [auto ord: Ord s] (edges: s → List (s, Nat)) (states: List s): Graph s :=
-  let known := Set.fromList states
+  let known := states.toSet
   {
     edges = state => (edges state).filter (edge => edge.fst ∈ known),
     states,
@@ -603,7 +603,7 @@ theorem Graph.Index.lookupEntriesAt ∀ [auto ord: Ord s] (index: Graph.Index s)
 --| row, the map is built in O(n).
 @[noReceiver]
 def Graph.IndexTable.toMap [auto ord: Ord s] (index: Graph.Index s) (table: Graph.IndexTable s index): Map s Nat :=
-  Map.fromList (index.entries 0 table.cells.toList ++ table.rest.toList)
+  (index.entries 0 table.cells.toList ++ table.rest.toList).toMap
 
 --| The map has what the table has.
 theorem Graph.IndexTable.getToMap ∀ [auto ord: Ord s] (index: Graph.Index s)
@@ -1054,7 +1054,7 @@ def Graph.distances [auto ord: Ord s] (graph: Graph s)
 def Graph.distancesByIndex [auto ord: Ord s] (graph: Graph s) (index: Graph.Index s) (sources: List (s, Nat)):
     Map s Nat :=
   let table := graph.distancesWith (Graph.indexCosts index) sources
-  Map.fromList (index.entries 0 table.cells.toList ++ table.rest.toList)
+  (index.entries 0 table.cells.toList ++ table.rest.toList).toMap
 
 --| A cost the search still has to account for: the state is queued for no
 --| more, or settled for no more.

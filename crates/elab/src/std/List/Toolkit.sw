@@ -384,11 +384,10 @@ theorem List.allReadsFalse ∀ (xs: List a) (p: a → Bool): xs.all p = False �
           forward = h =>
             Exists.elim ((List.allReadsFalse ys p).forward h) (x found =>
               Witness x (Both (Inr found.left) found.right)),
-          backward = h =>
-            match h with
-              | Witness x (Both (Inl e) px) =>
-                Void.impossible (Bool.falseNotTrue (Eq.trans (Eq.flipped (J (z q => p z = False) px e.flipped)) c))
-              | Witness x (Both (Inr m) px) => (List.allReadsFalse ys p).backward (Witness x (Both m px))
+          backward = match
+            | Witness x (Both (Inl e) px) =>
+              Void.impossible (Bool.falseNotTrue (Eq.trans (Eq.flipped (J (z q => p z = False) px e.flipped)) c))
+            | Witness x (Both (Inr m) px) => (List.allReadsFalse ys p).backward (Witness x (Both m px))
         }
         | False => { forward = h => Witness y (Both (Inl byComputing) c), backward = h => byComputing }
 
@@ -665,22 +664,20 @@ theorem List.noRepeatsIff ∀ [auto eq: DecEq a] (xs: List a): List.noRepeats xs
   match xs with
     | [] => { forward = h => Trivial, backward = h => byComputing }
     | [x, ..rest] => {
-      forward = h =>
-        match h with
-          | Both absent more =>
-            Both
-              (m =>
-                Bool.falseNotTrue
-                  (Eq.trans (Eq.flipped (Eq.cong Bool.not ((List.memContains rest x).backward m))) absent))
-              ((List.noRepeatsIff rest).forward more),
-      backward = h =>
-        match h with
-          | Both out more =>
-            Both
-              (match c: List.contains rest x with
-                | True => (out c.read).impossible
-                | False => byComputing)
-              ((List.noRepeatsIff rest).backward more)
+      forward = match
+        | Both absent more =>
+          Both
+            (m =>
+              Bool.falseNotTrue
+                (Eq.trans (Eq.flipped (Eq.cong Bool.not ((List.memContains rest x).backward m))) absent))
+            ((List.noRepeatsIff rest).forward more),
+      backward = match
+        | Both out more =>
+          Both
+            (match c: List.contains rest x with
+              | True => (out c.read).impossible
+              | False => byComputing)
+            ((List.noRepeatsIff rest).backward more)
     }
 
 --| Decides `List.Distinct xs` by `List.noRepeats`.

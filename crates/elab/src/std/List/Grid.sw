@@ -58,18 +58,17 @@ theorem List.memGridCells ∀ (rows: List (List a)) (row column: Nat) (cell: a):
                         (Both
                           (rewrite <- rowSame then (List.memWithIndex rows r cells).forward inRows)
                           (rewrite <- columnSame, <- cellSame then (List.memWithIndex cells c x).forward inColumns)))),
-    backward = found =>
-      match found with
-        | Witness cells (Both rowFound cellFound) =>
-          List.memFlatMapIntro _
-            (row, cells)
-            ((row, column), cell)
-            rows.withIndex
-            ((List.memWithIndex rows row cells).backward rowFound)
-            (List.memMap cells.withIndex
-              (column, cell)
-              ((List.memWithIndex cells column cell).backward cellFound)
-              ((entry: (Nat, a)) => ((row, entry.fst), entry.snd)))
+    backward = match
+      | Witness cells (Both rowFound cellFound) =>
+        List.memFlatMapIntro _
+          (row, cells)
+          ((row, column), cell)
+          rows.withIndex
+          ((List.memWithIndex rows row cells).backward rowFound)
+          (List.memMap cells.withIndex
+            (column, cell)
+            ((List.memWithIndex cells column cell).backward cellFound)
+            ((entry: (Nat, a)) => ((row, entry.fst), entry.snd)))
   }
 
 test "gridCells" :=

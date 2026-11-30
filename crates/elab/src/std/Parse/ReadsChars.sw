@@ -22,10 +22,9 @@ theorem Parse.readsText ∀ [inv: Parse.Invariant Char] (expected: Text):
           Empty.absurd Parse.stop()) _
       (found read u => found = True ∧ read = [])
       (Parse.readsLiteral { items = expected.toList, same = Text.sameChar } Parse.sameCharExact)
-      (found =>
-        match found with
-          | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Both byComputing both.left)
-          | False => from fine total state value after here honest h => (Result.errNotOk h).impossible))
+      (match
+        | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Both byComputing both.left)
+        | False => from fine total state value after here honest h => (Result.errNotOk h).impossible))
     (read u h =>
       match h with
         | Witness firstRead (Witness nextRead (Witness found (Both split (Both literal (Both isTrue none))))) =>
@@ -152,25 +151,22 @@ theorem Parse.readsLineBreak ∀ [inv: Parse.Invariant Char] (what: Text):
         else Parse.expected what) _
       (found read u => (found = True ∧ read = []) ∨ (found = False ∧ Parse.LineBreak read))
       (Parse.readsLiteral { items = ['\n'], same = Text.sameChar } Parse.sameCharExact)
-      (found =>
-        match found with
-          | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Inl (Both byComputing both.left))
-          | False =>
-            Parse.readsWeaken
-              (Parse.readsBind
-                (() => Parse.literal { items = ['\r', '\n'], same = Text.sameChar })
-                (found => if found then () else Parse.expected what) _
-                (found read u => found = True ∧ read = [])
-                (Parse.readsLiteral { items = ['\r', '\n'], same = Text.sameChar } Parse.sameCharExact)
-                (found =>
-                  match found with
-                    | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Both byComputing both.left)
-                    | False => Parse.readsExpected what))
-              (read u h =>
-                match h with
-                  | Witness firstRead
-                      (Witness nextRead (Witness found (Both split (Both literal (Both isTrue none))))) =>
-                    Inr (Both byComputing (Inr (rewrite split, none, List.appendNil firstRead, literal, isTrue))))))
+      (match
+        | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Inl (Both byComputing both.left))
+        | False =>
+          Parse.readsWeaken
+            (Parse.readsBind
+              (() => Parse.literal { items = ['\r', '\n'], same = Text.sameChar })
+              (found => if found then () else Parse.expected what) _
+              (found read u => found = True ∧ read = [])
+              (Parse.readsLiteral { items = ['\r', '\n'], same = Text.sameChar } Parse.sameCharExact)
+              (match
+                | True => Parse.readsWeaken (Parse.readsPure ()) (read u both => Both byComputing both.left)
+                | False => Parse.readsExpected what))
+            (read u h =>
+              match h with
+                | Witness firstRead (Witness nextRead (Witness found (Both split (Both literal (Both isTrue none))))) =>
+                  Inr (Both byComputing (Inr (rewrite split, none, List.appendNil firstRead, literal, isTrue))))))
     (read u h =>
       match h with
         | Witness firstRead (Witness nextRead (Witness found (Both split (Both literal (Inl (Both isTrue none)))))) =>
@@ -229,12 +225,11 @@ theorem Parse.readsFindWord ∀ [inv: Parse.Invariant Char] (choices: List (Text
             (found = True ∧ read = [] ∧ result = Some choice)
               ∨ (found = False ∧ Parse.Maybe (Parse.Picked rest) read result))
           (Parse.readsLiteral { items = choice.fst.toList, same = Text.sameChar } Parse.sameCharExact)
-          (found =>
-            match found with
-              | True =>
-                Parse.readsWeaken (Parse.readsPure (Some choice)) (read result both => Inl (Both byComputing both))
-              | False =>
-                Parse.readsWeaken (Parse.readsFindWord rest) (read result holds => Inr (Both byComputing holds))))
+          (match
+            | True =>
+              Parse.readsWeaken (Parse.readsPure (Some choice)) (read result both => Inl (Both byComputing both))
+            | False =>
+              Parse.readsWeaken (Parse.readsFindWord rest) (read result holds => Inr (Both byComputing holds))))
         (read result h =>
           match h with
             | Witness firstRead
@@ -264,19 +259,17 @@ theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: NonEmptyList (
     [weaker := (read value => ∃ (word: Text) => (word, value) ∈ choices.toList ∧ read = word.toList)]
     (Parse.readsBind
       (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
-      (found =>
-        match found with
-          | Some (word, value) => value
-          | None =>
-            Parse.noteWords choices
-            Empty.absurd Parse.stop()) _
+      (match
+        | Some (word, value) => value
+        | None =>
+          Parse.noteWords choices
+          Empty.absurd Parse.stop()) _
       (found read value => read = [] ∧ ∃ (word: Text) => found = Some (word, value))
       (Parse.readsFindWord choices.toList)
-      (found =>
-        match found with
-          | Some (word, value) => Parse.readsWeaken (Parse.readsPure value) (read v both =>
-            Both both.left (Witness word (rewrite And.right both)))
-          | None => Parse.readsThenStop (() => Parse.noteWords choices) _))
+      (match
+        | Some (word, value) => Parse.readsWeaken (Parse.readsPure value) (read v both =>
+          Both both.left (Witness word (rewrite And.right both)))
+        | None => Parse.readsThenStop (() => Parse.noteWords choices) _))
     (read value h =>
       match h with
         | Witness firstRead
@@ -569,55 +562,53 @@ theorem Parse.readsInt [inv: Parse.Invariant Char]: Parse.ReadsIn inv Parse.int 
               ∧ ((read = ['+', ..digits] ∧ n = (Parse.digitsValue digits).toInt)
                 ∨ (read = digits ∧ n = (Parse.digitsValue digits).toInt)))))
       (Parse.readsLiteral { items = ['-'], same = Text.sameChar } Parse.sameCharExact)
-      (negative =>
-        match negative with
-          | True =>
-            Parse.readsWeaken
-              (Parse.readsMap
-                (() => Parse.nat().toInt)
-                (i => -i) _
-                (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat))
-              (read n h =>
-                match h with
-                  | Witness i (Both (Witness m (Both (Both some (Both all value)) made)) negated) =>
-                    Witness read
-                      (Both some (Both all (Inl (Both byComputing (Both byComputing (rewrite negated, made, value)))))))
-          | False =>
-            Parse.readsWeaken
-              (Parse.readsBind
-                (() => Parse.literal { items = ['+'], same = Text.sameChar })
-                (plus => if plus then Parse.nat().toInt else Parse.nat().toInt) _
-                (plus read n =>
-                  ∃ (digits: List Char) => digits ≠ []
-                    ∧ digits.all Parse.isDigit = True
-                    ∧ read = digits
-                    ∧ n = (Parse.digitsValue digits).toInt)
-                (Parse.readsLiteral { items = ['+'], same = Text.sameChar } Parse.sameCharExact)
-                (plus =>
+      (match
+        | True =>
+          Parse.readsWeaken
+            (Parse.readsMap
+              (() => Parse.nat().toInt)
+              (i => -i) _
+              (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat))
+            (read n h =>
+              match h with
+                | Witness i (Both (Witness m (Both (Both some (Both all value)) made)) negated) =>
+                  Witness read
+                    (Both some (Both all (Inl (Both byComputing (Both byComputing (rewrite negated, made, value)))))))
+        | False =>
+          Parse.readsWeaken
+            (Parse.readsBind
+              (() => Parse.literal { items = ['+'], same = Text.sameChar })
+              (plus => if plus then Parse.nat().toInt else Parse.nat().toInt) _
+              (plus read n =>
+                ∃ (digits: List Char) => digits ≠ []
+                  ∧ digits.all Parse.isDigit = True
+                  ∧ read = digits
+                  ∧ n = (Parse.digitsValue digits).toInt)
+              (Parse.readsLiteral { items = ['+'], same = Text.sameChar } Parse.sameCharExact)
+              (match
+                | True => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
+                  match h with
+                    | Witness m (Both (Both some (Both all value)) made) =>
+                      Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))
+                | False => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
+                  match h with
+                    | Witness m (Both (Both some (Both all value)) made) =>
+                      Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))))
+            (read n h =>
+              match h with
+                | Witness plusRead
+                    (Witness digitsRead
+                      (Witness plus
+                        (Both split (Both literal (Witness digits (Both some (Both all (Both same value)))))))) =>
                   match plus with
-                    | True => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
-                      match h with
-                        | Witness m (Both (Both some (Both all value)) made) =>
-                          Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))
-                    | False => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
-                      match h with
-                        | Witness m (Both (Both some (Both all value)) made) =>
-                          Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))))
-              (read n h =>
-                match h with
-                  | Witness plusRead
-                      (Witness digitsRead
-                        (Witness plus
-                          (Both split (Both literal (Witness digits (Both some (Both all (Both same value)))))))) =>
-                    match plus with
-                      | True =>
-                        Witness digits
-                          (Both some
-                            (Both all (Inr (Both byComputing (Inl (Both (rewrite split, literal, same) value))))))
-                      | False =>
-                        Witness digits
-                          (Both some
-                            (Both all (Inr (Both byComputing (Inr (Both (rewrite split, literal, same) value)))))))))
+                    | True =>
+                      Witness digits
+                        (Both some
+                          (Both all (Inr (Both byComputing (Inl (Both (rewrite split, literal, same) value))))))
+                    | False =>
+                      Witness digits
+                        (Both some
+                          (Both all (Inr (Both byComputing (Inr (Both (rewrite split, literal, same) value)))))))))
     (read n h =>
       match h with
         | Witness firstRead

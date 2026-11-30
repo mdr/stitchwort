@@ -205,12 +205,10 @@ def Disk.foldersAbove (path: Path): List Path := match path.parts with
 --| given under it, which then can't be reached.
 def Disk.fromList (files: List (Path, Text)): Disk :=
   let normal := files.map (entry => (entry.fst.normal, entry.snd))
-  let fileMap := Map.fromList normal
+  let fileMap := normal.toMap
   {
     files = fileMap,
-    folders = normal.concatMap (entry => Disk.foldersAbove entry.fst)
-      |> .filter (folder => folder ∉ fileMap)
-      |> Set.fromList,
+    folders = normal.concatMap (entry => Disk.foldersAbove entry.fst) |> .filter (folder => folder ∉ fileMap) |> .toSet,
     writes = []
   }
 

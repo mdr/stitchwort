@@ -44,10 +44,9 @@ theorem List.memDifferenceBy ∀ [auto eq: DecEq k] (x: a) (xs ys: List a) (key:
     forward = m =>
       match List.memFilter xs (y => key y ∉ List.map ys key) m with
         | Both inXs keep => Both inXs (List.notMemOfNotIn (key x) (List.map ys key) keep),
-    backward = h =>
-      match h with
-        | Both inXs out =>
-          List.memFilterIntro xs (y => key y ∉ List.map ys key) inXs (List.notInOfNotMem (key x) (List.map ys key) out)
+    backward = match
+      | Both inXs out =>
+        List.memFilterIntro xs (y => key y ∉ List.map ys key) inXs (List.notInOfNotMem (key x) (List.map ys key) out)
   }
 
 --| What `appendNewBy` has: the items of `xs`, and those of `ys` whose key no
@@ -59,11 +58,10 @@ theorem List.memAppendNewBy ∀ [auto eq: DecEq k] (x: a) (xs ys: List a) (key: 
       match List.memAppend x xs (List.differenceBy ys xs key) m with
         | Inl inXs => Inl inXs
         | Inr inNew => Inr ((List.memDifferenceBy x ys xs key).forward inNew),
-    backward = h =>
-      match h with
-        | Inl inXs => List.memAppendLeft x xs (List.differenceBy ys xs key) inXs
-        | Inr found =>
-          List.memAppendRight x xs (List.differenceBy ys xs key) ((List.memDifferenceBy x ys xs key).backward found)
+    backward = match
+      | Inl inXs => List.memAppendLeft x xs (List.differenceBy ys xs key) inXs
+      | Inr found =>
+        List.memAppendRight x xs (List.differenceBy ys xs key) ((List.memDifferenceBy x ys xs key).backward found)
   }
 
 --| No key of `differenceBy xs ys key` is a key of `ys`.

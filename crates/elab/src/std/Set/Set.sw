@@ -66,6 +66,7 @@ def Set.fromList [auto ord: Ord k] (xs: List k): Set k := List.foldLeft xs Set.e
 
 --| The set of the list's elements, repeats merged: `Set.fromList` with the
 --| list first, so `[3, 1, 3].toSet` reads as a method ([`List.toSetFromList`]).
+@[allow "to-set"] -- the definition of `.toSet` itself
 def List.toSet [auto ord: Ord k] (items: List k): Set k := Set.fromList items
 
 --| Left fold over the keys in order.

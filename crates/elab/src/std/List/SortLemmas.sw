@@ -1941,20 +1941,19 @@ theorem List.memCombinationsCons ∀ (y: a) (zs: List a) (x: a) (rest: List a) (
             let tailIs: ws = zs := Eq.cong (.drop 1) made
             Inl (Both headIs.flipped (rewrite <- tailIs then And.left both)))
         | Inr inRest => Inr inRest,
-    backward = h =>
-      match h with
-        | Inl both =>
-          List.memAppendLeft
-            [y, ..zs]
-            (List.map (List.combinations rest k) (ws => [x, ..ws]))
-            (List.combinations rest (Succ k))
-            (rewrite And.left both then List.memMap (List.combinations rest k) zs both.right (ws => [x, ..ws]))
-        | Inr inRest =>
-          List.memAppendRight
-            [y, ..zs]
-            (List.map (List.combinations rest k) (ws => [x, ..ws]))
-            (List.combinations rest (Succ k))
-            inRest
+    backward = match
+      | Inl both =>
+        List.memAppendLeft
+          [y, ..zs]
+          (List.map (List.combinations rest k) (ws => [x, ..ws]))
+          (List.combinations rest (Succ k))
+          (rewrite And.left both then List.memMap (List.combinations rest k) zs both.right (ws => [x, ..ws]))
+      | Inr inRest =>
+        List.memAppendRight
+          [y, ..zs]
+          (List.map (List.combinations rest k) (ws => [x, ..ws]))
+          (List.combinations rest (Succ k))
+          inRest
   }
 
 --| The choices of one element are the elements.
@@ -2289,10 +2288,9 @@ theorem List.distinctRemoveFirst ∀ [auto eq: DecEq a] (ys: List a) (x: a) (h: 
         | False =>
           match List.distinctRemoveFirst ys x distinct with
             | Both restDistinct absent =>
-              Both (Both (member => fresh (List.memOfRemoveFirst ys x first member)) restDistinct) (member =>
-                match member with
-                  | Inl same => e.read same
-                  | Inr later => absent later)
+              Both (Both (member => fresh (List.memOfRemoveFirst ys x first member)) restDistinct) (match
+                | Inl same => e.read same
+                | Inr later => absent later)
 
 --| The terms where `f` is not 0 that `ys` has are in `rest`, once `x` is taken from both.
 theorem List.sumByDistinctNonzeroThere ∀ [auto eq: DecEq a] (f: a → Nat) (x: a) (rest ys: List a)

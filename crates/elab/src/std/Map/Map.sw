@@ -48,6 +48,7 @@ def Map.fromList [auto ord: Ord k] (xs: List (k, v)): Map k v := Map.ofRaw (Map.
 --| A map of the pairs, a later pair's value replacing an earlier one's:
 --| `Map.fromList` with the list first, so `[(1, "a")].toMap` reads as a
 --| method ([`List.toMapFromList`]).
+@[allow "to-set"] -- the definition of `.toMap` itself
 def List.toMap [auto ord: Ord k] (items: List (k, v)): Map k v := Map.fromList items
 
 -- Reading
@@ -683,12 +684,11 @@ theorem Map.maxKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (
       ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
         → other ≠ best
         → f other otherValue < f best bestValue) :=
-  found =>
-    match found with
-      | Witness best (Witness bestValue (Both there beats)) =>
-        let lone := Map.maxKeysByOfBeater m f best bestValue there beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Witness bestValue (Both there beats)) =>
+      let lone := Map.maxKeysByOfBeater m f best bestValue there beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| A map with an entry has a winner in `minKeysBy`: `Map.minBy` finds one.
 theorem Map.minKeysByNotNil ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (f: k → v → b) (key: k) (value: v)
@@ -795,12 +795,11 @@ theorem Map.minKeysByTie ∀ [auto ord: Ord k] [auto bOrd: Ord b] (m: Map k v) (
       ∧ ∀ (other: k) (otherValue: v) => m.get other = Some otherValue
         → other ≠ best
         → f best bestValue < f other otherValue) :=
-  found =>
-    match found with
-      | Witness best (Witness bestValue (Both there beats)) =>
-        let lone := Map.minKeysByOfBeater m f best bestValue there beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Witness bestValue (Both there beats)) =>
+      let lone := Map.minKeysByOfBeater m f best bestValue there beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| `Map.maxBy` finds an entry of the map whose result of `f` no entry's
 --| beats.

@@ -135,13 +135,11 @@ theorem List.isSortedByIff ∀ (le: a → a → Bool) (xs: List a): List.isSorte
   match xs with
     | [] => { forward = h => Trivial, backward = h => byComputing }
     | [x, ..rest] => {
-      forward = h =>
-        match h with
-          | Both head more =>
-            Both ((List.isLeHeadIff le x rest).forward head) ((List.isSortedByIff le rest).forward more),
-      backward = h =>
-        match h with
-          | Both head more => Both head ((List.isSortedByIff le rest).backward more)
+      forward = match
+        | Both head more =>
+          Both ((List.isLeHeadIff le x rest).forward head) ((List.isSortedByIff le rest).forward more),
+      backward = match
+        | Both head more => Both head ((List.isSortedByIff le rest).backward more)
     }
 
 --| Decides `List.LeHead le bound xs` by `List.isLeHead`.

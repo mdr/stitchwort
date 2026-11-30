@@ -51,10 +51,9 @@ theorem List.findKeyDistinctExample: List.find [(1, "a"), (2, "b")] (y => y.fst 
   List.findKeyDistinct Pair.fst
     [(1, "a"), (2, "b")]
     (Both
-      (m =>
-        match m with
-          | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
-          | Inr v => v)
+      (match
+        | Inl p => Nat.succNotZero 0 (Nat.succInjective p)
+        | Inr v => v)
       (Both (m => m) Trivial))
     (2, "b")
     (Inr (Inl byComputing))
@@ -182,12 +181,11 @@ theorem List.maxAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (
     (distinct: List.Distinct xs)
     (tied: List.maxAllBy xs f = [first, second, ..rest]):
     ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f other < f best) :=
-  found =>
-    match found with
-      | Witness best (Both member beats) =>
-        let lone := List.maxAllByOfBeater xs f best distinct member beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Both member beats) =>
+      let lone := List.maxAllByOfBeater xs f best distinct member beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| `List.minAllBy` of a list without repeats has no repeats.
 theorem List.minAllByDistinct ∀ [auto ord: Ord b] (xs: List a) (f: a → b)
@@ -263,12 +261,11 @@ theorem List.minAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (
     (distinct: List.Distinct xs)
     (tied: List.minAllBy xs f = [first, second, ..rest]):
     ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f best < f other) :=
-  found =>
-    match found with
-      | Witness best (Both member beats) =>
-        let lone := List.minAllByOfBeater xs f best distinct member beats
-        let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
-        Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
+  match
+    | Witness best (Both member beats) =>
+      let lone := List.minAllByOfBeater xs f best distinct member beats
+      let sizes := Eq.cong List.length (Eq.trans tied.flipped lone)
+      Nat.succNotZero (List.length rest) (Nat.succInjective sizes)
 
 --| Keeping some elements keeps them distinct.
 theorem List.distinctFilter ∀ (xs: List a) (p: a → Bool) (h: List.Distinct xs): List.Distinct (List.filter xs p) :=
@@ -869,15 +866,14 @@ theorem List.memPairsCons ∀ (u v x: a) (rest: List a):
       match List.memAppend (u, v) (List.map rest (y => (x, y))) (List.pairs rest) m with
         | Inl inMap => Inl ((List.memMapPair x u v rest).forward inMap)
         | Inr inRest => Inr inRest,
-    backward = h =>
-      match h with
-        | Inl both =>
-          List.memAppendLeft
-            (u, v)
-            (List.map rest (y => (x, y)))
-            (List.pairs rest)
-            ((List.memMapPair x u v rest).backward both)
-        | Inr inRest => List.memAppendRight (u, v) (List.map rest (y => (x, y))) (List.pairs rest) inRest
+    backward = match
+      | Inl both =>
+        List.memAppendLeft
+          (u, v)
+          (List.map rest (y => (x, y)))
+          (List.pairs rest)
+          ((List.memMapPair x u v rest).backward both)
+      | Inr inRest => List.memAppendRight (u, v) (List.map rest (y => (x, y))) (List.pairs rest) inRest
   }
 
 theorem List.memPairsConsExample: (1, 3) ∈ List.pairs [1, 2, 3] :=
