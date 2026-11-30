@@ -43,12 +43,11 @@ theorem stepActive ∀ [auto ord: Ord c] (neighbours: c → List c) (adjacent: c
     (once: ∀ (a b: c) => (neighbours a).count (== b) = Bool.toNat (adjacent a b)) (rule: Bool → Nat → Bool)
     (dies: ∀ (alive: Bool) => rule alive 0 = False)
     (alive: Set c) (cell: c):
-    (lifeStep neighbours rule alive).contains cell
-      = rule (alive.contains cell) (alive.count (other => adjacent other cell)) :=
+    (lifeStep neighbours rule alive).contains cell = rule (cell ∈ alive) (alive.count (other => adjacent other cell)) :=
   let counts := lifeCounts neighbours alive
   let near := countsActive neighbours adjacent once alive cell
   calc (lifeStep neighbours rule alive).contains cell
-    _ = (counts.filter (cell count => rule (cell ∈ alive) count)).contains cell :=
+    _ = (cell ∈ counts.filter (cell count => rule (cell ∈ alive) count)) :=
       Map.containsKeySet (counts.filter (cell count => rule (cell ∈ alive) count)) cell
     _ = (counts.get cell).any (rule (cell ∈ alive)) :=
       Map.containsFilter counts cell (cell count => rule (cell ∈ alive) count)

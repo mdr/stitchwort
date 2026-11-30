@@ -13,7 +13,7 @@ import Std (And, Bool, DecEq, Decidable, Eq, Exists, Iff, Int, List, Map, Nat, N
 --| started or past a box there.
 theorem firstFreeSome ∀ (boxes: Set Cell) (direction: Direction) (start: Cell) (fuel: Nat) (free: Cell)
     (found: firstFree boxes direction start fuel = Some free):
-    (boxes.contains free = False) ∧ ((free = start) ∨ (boxes.contains start = True)) :=
+    (boxes.contains free = False) ∧ ((free = start) ∨ (start ∈ boxes)) :=
   match fuel with
     | Succ fuel =>
       match c: boxes.contains start with
@@ -27,7 +27,7 @@ theorem firstFreeSome ∀ (boxes: Set Cell) (direction: Direction) (start: Cell)
 --| position past them, given more fuel than boxes.
 theorem firstFreeLine ∀ (boxes: Set Cell) (direction: Direction) (length: Nat) (start: Cell) (fuel: Nat)
     (enough: length < fuel)
-    (line: ∀ (i: Nat) => i < length → boxes.contains (ahead start direction i) = True)
+    (line: ∀ (i: Nat) => i < length → ahead start direction i ∈ boxes)
     (free: boxes.contains (ahead start direction length) = False):
     firstFree boxes direction start fuel = Some (ahead start direction length) :=
   match length, fuel with
@@ -48,8 +48,8 @@ theorem moveWalls ∀ (warehouse: Warehouse) (direction: Direction): (warehouse.
 --| The robot's next position still holds a box once the free position has
 --| one: it is the free position, or held a box already.
 theorem nextAfterInsert ∀ (boxes: Set Cell) (free next: Cell)
-    (found: (free = next) ∨ (boxes.contains next = True)):
-    (boxes.insert free).contains next = True :=
+    (found: (free = next) ∨ (next ∈ boxes)):
+    next ∈ boxes.insert free :=
   match found with
     | Inl same => rewrite same then Set.containsInsert next boxes
     | Inr there => Set.containsInsertMono boxes free next there
@@ -88,7 +88,7 @@ theorem moveSeparate ∀ (warehouse: Warehouse) (direction: Direction)
         | False =>
           let next := warehouse.robot.step direction
           let facts := firstFreeSome warehouse.boxes direction next (warehouse.boxes.size + 1) free found
-          let boxesOffWalls: ∀ (position: Cell) => ((warehouse.boxes.insert free).remove next).contains position = True
+          let boxesOffWalls: ∀ (position: Cell) => position ∈ (warehouse.boxes.insert free).remove next
             → warehouse.walls.contains position = False :=
             position member =>
               if atNext: position = next then
@@ -136,7 +136,7 @@ theorem lineFree ∀ (warehouse: Warehouse) (direction: Direction) (length: Nat)
 --| nothing moves instead, including the robot."
 theorem pushBlocked ∀ (warehouse: Warehouse) (direction: Direction) (length: Nat)
     (line: LineOfBoxes warehouse direction length)
-    (wall: warehouse.walls.contains (pastLine warehouse direction length) = True):
+    (wall: pastLine warehouse direction length ∈ warehouse.walls):
     warehouse.move direction = warehouse :=
   rewrite lineFree warehouse direction length line, wall
 
@@ -148,7 +148,7 @@ def pushedBoxes (warehouse: Warehouse) (direction: Direction) (length: Nat): Set
 --| Each box the program has after a push is one the puzzle has.
 theorem pushedForward ∀ (warehouse: Warehouse) (direction: Direction) (length: Nat)
     (line: LineOfBoxes warehouse direction length) (position: Cell)
-    (member: (pushedBoxes warehouse direction length).contains position = True):
+    (member: position ∈ pushedBoxes warehouse direction length):
     BoxAfterPush warehouse direction length position :=
   let next := warehouse.robot.step direction
   let free := pastLine warehouse direction length
@@ -175,7 +175,7 @@ theorem pushedForward ∀ (warehouse: Warehouse) (direction: Direction) (length:
 theorem pushedBackward ∀ (warehouse: Warehouse) (direction: Direction) (length: Nat)
     (line: LineOfBoxes warehouse direction length) (position: Cell)
     (after: BoxAfterPush warehouse direction length position):
-    (pushedBoxes warehouse direction length).contains position = True :=
+    position ∈ pushedBoxes warehouse direction length :=
   let next := warehouse.robot.step direction
   let free := pastLine warehouse direction length
   match after with
@@ -204,7 +204,7 @@ theorem pushMoves ∀ (warehouse: Warehouse) (direction: Direction) (length: Nat
     (line: LineOfBoxes warehouse direction length)
     (open: warehouse.walls.contains (pastLine warehouse direction length) = False):
     ((warehouse.move direction).robot = warehouse.robot.step direction)
-      ∧ (∀ (position: Cell) => ((warehouse.move direction).boxes.contains position = True)
+      ∧ (∀ (position: Cell) => (position ∈ (warehouse.move direction).boxes)
         ↔ (BoxAfterPush warehouse direction length position)) :=
   rewrite lineFree warehouse direction length line, open then
     Both byComputing (position =>
@@ -217,9 +217,9 @@ theorem pushMoves ∀ (warehouse: Warehouse) (direction: Direction) (length: Nat
 --| all `fuel` positions hold boxes.
 theorem boxesEndOrFill ∀ (boxes: Set Cell) (direction: Direction) (start: Cell) (fuel: Nat):
     (∃ (length: Nat) => length < fuel
-      ∧ (∀ (i: Nat) => i < length → boxes.contains (ahead start direction i) = True)
+      ∧ (∀ (i: Nat) => i < length → ahead start direction i ∈ boxes)
       ∧ boxes.contains (ahead start direction length) = False)
-      ∨ (∀ (i: Nat) => i < fuel → boxes.contains (ahead start direction i) = True) :=
+      ∨ (∀ (i: Nat) => i < fuel → ahead start direction i ∈ boxes) :=
   match fuel with
     | Zero => Inr (i below => Void.impossible arithmetic)
     | Succ fuel =>

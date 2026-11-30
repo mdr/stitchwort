@@ -17,8 +17,7 @@ theorem positionsGrow ∀ (garden: Garden) (position: Position)
 
 --| After inserting a list of plots, `seen` has what it had and the plots.
 theorem containsInsertAll ∀ (seen: Set Position) (plots: List Position) (position: Position):
-    ((plots.foldLeft seen Set.insert).contains position = True)
-      ↔ ((seen.contains position = True) ∨ (position ∈ plots)) :=
+    (position ∈ plots.foldLeft seen Set.insert) ↔ ((position ∈ seen) ∨ (position ∈ plots)) :=
   rewrite Set.containsFoldInsert seen position plots,
       List.anyCong plots (member => Map.Spec.sameKey position member) (member => member == position) (member =>
         Map.Spec.sameKeyDecide position member) then
@@ -60,7 +59,7 @@ theorem atMostOnce ∀ (garden: Garden) (position: Position) (starts: List Posit
     (closed: Closed garden seen)
     (plots: ∀ (start: Position) => start ∈ starts → Exists Char (plant => garden.plantAt start = Some plant)):
     (regionsWith (garden.regionsFrom starts seen) position ≤ 1)
-      ∧ (seen.contains position = True → regionsWith (garden.regionsFrom starts seen) position = 0) :=
+      ∧ (position ∈ seen → regionsWith (garden.regionsFrom starts seen) position = 0) :=
   match starts with
     | [] => Both (arithmetic) (has => byComputing)
     | [start, ..rest] =>
@@ -95,7 +94,7 @@ theorem atMostOnce ∀ (garden: Garden) (position: Position) (starts: List Posit
 theorem covered ∀ (garden: Garden) (position: Position) (starts: List Position) (seen: Set Position)
     (plots: ∀ (start: Position) => start ∈ starts → Exists Char (plant => garden.plantAt start = Some plant))
     (none: position ∈ starts):
-    (seen.contains position = True) ∨ (1 ≤ regionsWith (garden.regionsFrom starts seen) position) :=
+    (position ∈ seen) ∨ (1 ≤ regionsWith (garden.regionsFrom starts seen) position) :=
   match starts, none with
     | [], none => none.impossible
     | [start, ..rest], member =>

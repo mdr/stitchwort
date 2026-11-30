@@ -17,7 +17,7 @@ def Apart (monsters: List Monster): Prop := List.Distinct (positions monsters)
 --| A cell with no monster on it isn't among their positions.
 theorem vacantNotMem ∀ (position: Position) (monsters: List Monster)
     (vacant: monsterAt position monsters = None):
-    ¬(List.Mem position (positions monsters)) :=
+    position ∉ positions monsters :=
   match monsters with
     | [] => inside => inside
     | [monster, ..others] => inside =>
@@ -185,7 +185,7 @@ theorem stepApart ∀ (seed: Nat) (state: State) (command: Command)
 --| that monster.
 theorem monsterAtOwnCell ∀ (found: Monster) (monsters: List Monster)
     (apart: Apart monsters)
-    (inside: List.Mem found monsters):
+    (inside: found ∈ monsters):
     monsterAt found.position monsters = Some found :=
   match monsters, apart, inside with
     | [], apart, inside => inside.impossible

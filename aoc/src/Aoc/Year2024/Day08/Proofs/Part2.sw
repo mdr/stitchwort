@@ -257,7 +257,7 @@ theorem antennasAreAntinodes ∀ (city: City)
     (firstIn: first ∈ city.antennas)
     (secondIn: second ∈ city.antennas)
     (same: sameFrequency first second = True):
-    (antinodeLocations city (isHarmonicAntinode city)).contains first.position = True :=
+    first.position ∈ antinodeLocations city (isHarmonicAntinode city) :=
   let inner: city.antennas.any (other =>
     sameFrequency first other && inLine first.position first.position other.position)
     = True :=

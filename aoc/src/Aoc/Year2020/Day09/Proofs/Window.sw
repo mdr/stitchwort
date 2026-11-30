@@ -19,6 +19,6 @@ theorem sumsToComplete ∀ (window: Window) (number: Nat)
     window.sumsTo number = True :=
   let (Witness a (Witness b (Both member (Both partner (Both differ total))))) := sum
   let unequal: ((a + a != number): Bool) = True := same => differ (arithmetic)
-  let present: (window.numbers.toSet).contains (number - a) = True :=
+  let present: number - a ∈ window.numbers.toSet :=
     (Set.containsFromListIff window.numbers (number - a)).backward (rewrite (arithmetic: number - a = b) then partner)
   Witness a (Both member (Both (arithmetic: a ≤ number) (Both unequal present)))

@@ -99,13 +99,13 @@ theorem roomFits ∀ (index: Nat)
 --| So does any room picked from them by number.
 theorem getOrFits ∀ (fallback: Area)
     (fallbackFits: OnMap fallback):
-    ∀ (rooms: List Area) => (∀ (area: Area) => List.Mem area rooms → OnMap area)
+    ∀ (rooms: List Area) => (∀ (area: Area) => area ∈ rooms → OnMap area)
       → ∀ (index: Nat) => OnMap (rooms.getOr index fallback)
   | [], fit, index => fallbackFits
   | [room, ..rest], fit, Zero => fit room (Inl byComputing)
   | [room, ..rest], fit, Succ index => getOrFits fallback fallbackFits rest (area listed => fit area (Inr listed)) index
 
-theorem roomOfFits ∀ (rooms: List Area) (fit: ∀ (area: Area) => List.Mem area rooms → OnMap area) (index: Nat):
+theorem roomOfFits ∀ (rooms: List Area) (fit: ∀ (area: Area) => area ∈ rooms → OnMap area) (index: Nat):
     OnMap (roomOf rooms index) :=
   let fallbackFits: OnMap (rooms.headOr fallbackRoom) := match rooms with
     | [] => { bottom = arithmetic, right = arithmetic }
@@ -122,7 +122,7 @@ theorem minPlusDistance ∀ (m n bound: Nat)
 theorem corridorFits ∀ (origin target: Position)
     (from: OnScreen origin)
     (to: OnScreen target) (area: Area)
-    (h: List.Mem area (corridorBetween origin target)):
+    (h: area ∈ corridorBetween origin target):
     OnMap area :=
   match h with
     | Inl same =>
@@ -136,9 +136,8 @@ theorem corridorFits ∀ (origin target: Position)
     | Inr (Inr nothing) => nothing.impossible
 
 --| So do the corridors between rooms that fit.
-theorem corridorsFit ∀ (rooms: List Area) (fit: ∀ (area: Area) => List.Mem area rooms → OnMap area)
-    (extra: Nat) (area: Area)
-    (listed: List.Mem area (corridorsOf rooms extra)):
+theorem corridorsFit ∀ (rooms: List Area) (fit: ∀ (area: Area) => area ∈ rooms → OnMap area) (extra: Nat) (area: Area)
+    (listed: area ∈ corridorsOf rooms extra):
     OnMap area :=
   let corridorsFor: (Nat, Nat) → List Area := ((one, other)) =>
     corridorBetween (roomOf rooms one).middle (roomOf rooms other).middle
@@ -162,8 +161,8 @@ theorem corridorsFit ∀ (rooms: List Area) (fit: ∀ (area: Area) => List.Mem a
 theorem floorOnScreen ∀ (level: Level)
     (entranceFits: OnMap level.entrance)
     (exitFits: OnMap level.exit)
-    (roomsFit: ∀ (area: Area) => List.Mem area level.rooms → OnMap area)
-    (corridorsFit: ∀ (area: Area) => List.Mem area level.corridors → OnMap area) (position: Position)
+    (roomsFit: ∀ (area: Area) => area ∈ level.rooms → OnMap area)
+    (corridorsFit: ∀ (area: Area) => area ∈ level.corridors → OnMap area) (position: Position)
     (open: isWall level position = False):
     OnScreen position :=
   match inEntrance: level.entrance.contains position with
@@ -214,8 +213,8 @@ type Framed (level: Level): Prop = {
 theorem buildFramed ∀ (depth: Nat) (entrance exit: Area) (rooms corridors: List Area)
     (entranceFits: OnMap entrance)
     (exitFits: OnMap exit)
-    (roomsFit: ∀ (area: Area) => List.Mem area rooms → OnMap area)
-    (corridorsFit: ∀ (area: Area) => List.Mem area corridors → OnMap area):
+    (roomsFit: ∀ (area: Area) => area ∈ rooms → OnMap area)
+    (corridorsFit: ∀ (area: Area) => area ∈ corridors → OnMap area):
     Framed (Level.build depth entrance exit rooms corridors) :=
   let undrawn: Level := { depth, entrance, exit, rooms, corridors, terrain = [] }
   {
@@ -226,7 +225,7 @@ theorem buildFramed ∀ (depth: Nat) (entrance exit: Area) (rooms corridors: Lis
 
 --| Every level `layOut` makes from rooms that all fit is framed.
 theorem layOutFramed ∀ (depth: Nat) (rooms: List Area)
-    (entranceIndex exitIndex extra: Nat) (fit: ∀ (area: Area) => List.Mem area rooms → OnMap area):
+    (entranceIndex exitIndex extra: Nat) (fit: ∀ (area: Area) => area ∈ rooms → OnMap area):
     Framed (layOut depth rooms entranceIndex exitIndex extra)
     unfolding layOut :=
   buildFramed depth
@@ -308,7 +307,7 @@ theorem drawnPlayer ∀ (state: State)
 --| And each monster's letter at its row and column.
 theorem drawnMonster ∀ (state: State)
     (sound: Sound state) (monster: Monster)
-    (listed: List.Mem monster state.monsters):
+    (listed: monster ∈ state.monsters):
     render state |> .getOr monster.position.row "" |> .toList |> .getOr monster.position.column ' '
       = monster.kind.glyph :=
   let onFloor :=

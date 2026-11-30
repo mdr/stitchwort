@@ -155,7 +155,7 @@ theorem countedJoin ∀ (n: Nat) (done: List (Nat, Nat)) (c: Circuits) (f s: Nat
 -- The count is 1 exactly when all the boxes are in one circuit -------------
 
 theorem oneCircuitMore ∀ (n: Nat) (xs ys: List (Nat, Nat))
-    (more: ∀ (e: (Nat, Nat)) => List.Mem e xs → List.Mem e ys)
+    (more: ∀ (e: (Nat, Nat)) => e ∈ xs → e ∈ ys)
     (one: OneCircuit n xs):
     OneCircuit n ys :=
   a b ha hb => joinedMore xs ys more a b (one a b ha hb)
@@ -319,7 +319,7 @@ theorem memPairs ∀ (a b: Nat)
     (ab: a < b) (c s: Nat)
     (h1: s ≤ a)
     (h2: b < s + c):
-    List.Mem (a, b) (List.pairs (List.rangeFrom c s)) :=
+    ((a, b)) ∈ List.pairs (List.rangeFrom c s) :=
   match c with
     | Zero => arithmetic
     | Succ c =>
@@ -347,7 +347,7 @@ theorem memPairs ∀ (a b: Nat)
 theorem memOrder ∀ (points: List Point) (a b: Nat)
     (ab: a < b)
     (bn: b < points.length):
-    List.Mem (a, b) (connectionOrder points) :=
+    ((a, b)) ∈ connectionOrder points :=
   List.memPerm
     (allPairs points.length)
     (connectionOrder points)

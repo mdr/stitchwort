@@ -9,7 +9,7 @@ theorem sameKeyRefl ∀ [auto ord: Ord k] (key: k): Map.Spec.sameKey key key = T
 
 --| What a set of three holds.
 theorem threeElim ∀ [auto ord: Ord k] (first second third key: k) (goal: Prop)
-    (held: (Set.fromList [first, second, third]).contains key = True)
+    (held: key ∈ Set.fromList [first, second, third])
     (isFirst: key = first → goal) (isSecond: key = second → goal) (isThird: key = third → goal):
     goal :=
   match (Set.containsFromListIff [first, second, third] key).forward held with

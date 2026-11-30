@@ -40,7 +40,7 @@ theorem roughAtIff ∀ (image: Image) (at: List Nat):
   }
 
 theorem monsterIff ∀ (image monster: Image) (row column: Nat):
-    monster.roughAt.all (at => (Set.fromList image.roughAt).contains (shift [row, column] at)) = True
+    monster.roughAt.all (at => shift [row, column] at ∈ Set.fromList image.roughAt) = True
       ↔ Spec.MonsterAt image monster row column :=
   {
     forward = all =>
@@ -111,7 +111,7 @@ theorem monsterStartsIff ∀ (image monster: Image) (start: List Nat):
 --| The pixels the program counts as part of a sea monster are exactly the
 --| spec's.
 theorem monsterPixelsIff ∀ (image monster: Image) (at: List Nat):
-    (image.monsterPixels monster).contains at = True ↔ Spec.Covered image monster at :=
+    at ∈ image.monsterPixels monster ↔ Spec.Covered image monster at :=
   let place := (start: List Nat) => monster.roughAt.map (shift start)
   let inPixels := Set.containsFromListIff ((image.monsterStarts monster).flatMap place) at
   {
@@ -193,9 +193,7 @@ theorem roughnessExactly ∀ (image monster: Image) (cells: List (List Nat))
     backward = same => counted.backward (arithmetic)
   }
 
-theorem someMember ∀ [auto ord: Ord k] (set: Set k)
-    (nonEmpty: (set.size > 0) = True):
-    ∃ (key: k) => set.contains key = True :=
+theorem someMember ∀ [auto ord: Ord k] (set: Set k) (nonEmpty: (set.size > 0) = True): ∃ (key: k) => key ∈ set :=
   match listed: set.toList with
     | [] => Void.impossible (Bool.falseNotTrue (rewrite Set.sizeToList set, listed at nonEmpty then nonEmpty))
     | [key, ..rest] => Witness key ((Set.memToList set key).forward (rewrite listed then Inl byComputing))

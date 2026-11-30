@@ -264,8 +264,7 @@ theorem trapSetsSame ∀ (lab: Lab)
 --| positions.
 theorem part2Correct ∀ (lab: Lab)
     (inside: onMap lab lab.start = True)
-    (obstructionsInside: ∀ (position: Position) => lab.obstructions.contains position = True
-      → onMap lab position = True) (steps: Nat)
+    (obstructionsInside: ∀ (position: Position) => position ∈ lab.obstructions → onMap lab position = True) (steps: Nat)
     (gone: after lab steps = None) (trapped: Position → Bool)
     (decides: Decides lab trapped):
     solvePart2 lab = Some (trapPositions lab trapped).size :=

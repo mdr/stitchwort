@@ -201,7 +201,7 @@ theorem walkWithin ∀ (level: Level) (area: Area)
     (walkAcross level area open origin target inOrigin inTarget)
     (walkDown level area open origin target inOrigin.top inOrigin.bottom inTarget)
 
-theorem openCorridor ∀ (level: Level) (area: Area) (listed: List.Mem area level.corridors): Open level area :=
+theorem openCorridor ∀ (level: Level) (area: Area) (listed: area ∈ level.corridors): Open level area :=
   position contained =>
     rewrite List.anyOfMem level.corridors (.contains position) area contained listed,
         Bool.orTrue (level.rooms.any (.contains position)),
@@ -290,7 +290,7 @@ type Joined (level: Level) (origin: Position) (target: Position): Prop = {
 }
 
 theorem corridorJoins ∀ (level: Level) (origin target: Position)
-    (listed: ∀ (area: Area) => List.Mem area (corridorBetween origin target) → List.Mem area level.corridors):
+    (listed: ∀ (area: Area) => area ∈ corridorBetween origin target → area ∈ level.corridors):
     Joined level origin target :=
   let along: Area := {
     corner = { row = origin.row, column = Nat.min origin.column target.column },
@@ -342,7 +342,7 @@ def middleOf (rooms: List Area) (index: Nat): Position := roomOf rooms index |> 
 --| Each pair of rooms `roomLinks` names is joined, on a level with those corridors.
 theorem linkJoins ∀ (level: Level) (rooms: List Area) (extra: Nat)
     (wired: level.corridors = corridorsOf rooms extra) (first second: Nat)
-    (linked: List.Mem (first, second) (roomLinks extra)):
+    (linked: ((first, second)) ∈ roomLinks extra):
     Joined level (middleOf rooms first) (middleOf rooms second) :=
   corridorJoins level (middleOf rooms first) (middleOf rooms second) (area leg =>
     let corridorsFor: (Nat, Nat) → List Area := ((one, other)) =>

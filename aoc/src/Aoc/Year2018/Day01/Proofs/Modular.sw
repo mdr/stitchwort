@@ -90,7 +90,7 @@ def firstPlaces (changes: NonEmptyList Int): Set (Int, Int) := (placesOf changes
 --| Every first-pass moment's place is among the first pass's places.
 theorem firstPlacesHave ∀ (changes: NonEmptyList Int) (moment: Moment)
     (member: moment ∈ Moment.firstPass changes):
-    (firstPlaces changes).contains (placeOf (Pass.ofChanges changes).net moment.frequency) = True :=
+    placeOf (Pass.ofChanges changes).net moment.frequency ∈ firstPlaces changes :=
   let place := placeOf (Pass.ofChanges changes).net moment.frequency
   (Set.containsFromListIff (placesOf changes) place).backward
     (List.memMap (Moment.firstPass changes) moment member (moment =>
@@ -98,7 +98,7 @@ theorem firstPlacesHave ∀ (changes: NonEmptyList Int) (moment: Moment)
 
 --| Each of the first pass's places is a first-pass moment's.
 theorem firstPlaceOf ∀ (changes: NonEmptyList Int) (place: (Int, Int))
-    (has: (firstPlaces changes).contains place = True):
+    (has: place ∈ firstPlaces changes):
     ∃ (moment: Moment) => moment ∈ Moment.firstPass changes
       ∧ placeOf (Pass.ofChanges changes).net moment.frequency = place :=
   List.memMapElim
@@ -183,7 +183,7 @@ theorem firstsReach ∀ (changes: NonEmptyList Int) (earlier later: Nat)
   let target: Moment := { position = earlier, frequency = frequencyAfter changes earlier }
   let targetPlace: placeOf net target.frequency = (place.fst, place.snd + q.toInt) :=
     rewrite earlierValue then placeLift net start.frequency q.toInt nonzero
-  let hasTarget: (firstPlaces changes).contains (place.fst, place.snd + q.toInt) = True :=
+  let hasTarget: ((place.fst, place.snd + q.toInt)) ∈ firstPlaces changes :=
     rewrite <- targetPlace then firstPlacesHave changes target (firstPassHas changes earlier earlierFirst)
   let targetAbove: place < (place.fst, place.snd + q.toInt) :=
     (Pair.lessIff place.fst place.fst place.snd (place.snd + q.toInt)).backward (Inr (byComputing, arithmetic))

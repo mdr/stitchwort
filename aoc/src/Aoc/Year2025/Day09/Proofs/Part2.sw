@@ -13,8 +13,8 @@ import Std (Eq, List, Nat)
 
 --| A red tile's key positions are inside the floor.
 theorem cornerInside ∀ (tiles: List Point) (a b: Point)
-    (ma: List.Mem a tiles)
-    (mb: List.Mem b tiles):
+    (ma: a ∈ tiles)
+    (mb: b ∈ tiles):
     Inside (Floor.of tiles) ((Floor.of tiles).corner a) ((Floor.of tiles).corner b) :=
   Both
     (Both
@@ -26,7 +26,7 @@ theorem cornerInside ∀ (tiles: List Point) (a b: Point)
 
 --| The program's test of the rectangle between two red tiles is the spec's.
 theorem programTest ∀ (tiles: List Point) (pair: (Point, Point))
-    (m: List.Mem pair tiles.pairs):
+    (m: pair ∈ tiles.pairs):
     Floor.allRedOrGreen (Floor.of tiles) {
       corner = (Floor.of tiles).corner pair.fst,
       opposite = (Floor.of tiles).corner pair.snd

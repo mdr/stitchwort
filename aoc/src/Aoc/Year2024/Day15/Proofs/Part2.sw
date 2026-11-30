@@ -49,13 +49,13 @@ def GatherInvariant (warehouse: Warehouse) (direction: Direction) (group: Set Ce
 
 theorem clearMono ∀ (warehouse: Warehouse) (group larger: Set Cell) (cell: Cell)
     (clear: Clear warehouse group cell)
-    (grows: ∀ (box: Cell) => group.contains box = True → larger.contains box = True):
+    (grows: ∀ (box: Cell) => box ∈ group → box ∈ larger):
     Clear warehouse larger cell :=
   Both clear.left (box boxed covers => grows box (And.right clear box boxed covers))
 
 --| `boxesAt` finds every box covering a cell, and nothing else.
 theorem coversInBoxesAt ∀ (warehouse: Warehouse) (box cell: Cell)
-    (boxed: warehouse.boxes.contains box = True)
+    (boxed: box ∈ warehouse.boxes)
     (covers: Covers box cell):
     box ∈ warehouse.boxesAt cell :=
   let near: box ∈ [cell, cell.step Left] := match covers with
@@ -66,7 +66,7 @@ theorem coversInBoxesAt ∀ (warehouse: Warehouse) (box cell: Cell)
 
 theorem inBoxesAtCovers ∀ (warehouse: Warehouse) (box cell: Cell)
     (found: box ∈ warehouse.boxesAt cell):
-    (warehouse.boxes.contains box = True) ∧ (Covers box cell) :=
+    (box ∈ warehouse.boxes) ∧ (Covers box cell) :=
   match List.memFilter [cell, cell.step Left] (other => other ∈ warehouse.boxes) found with
     | Both near boxed =>
       Both boxed
@@ -81,7 +81,7 @@ theorem gatherOk ∀ (warehouse: Warehouse) (direction: Direction) (fuel: Nat) (
     (pending: List Cell) (result: Set Cell)
     (h: warehouse.gather direction group pending fuel = Some result)
     (invariant: GatherInvariant warehouse direction group pending):
-    (∀ (box: Cell) => group.contains box = True → result.contains box = True)
+    (∀ (box: Cell) => box ∈ group → box ∈ result)
       ∧ ((GroupOk warehouse direction result) ∧ (∀ (cell: Cell) => cell ∈ pending → Clear warehouse result cell)) :=
   match fuel, pending, h with
     | fuel, [], found =>
@@ -165,8 +165,8 @@ theorem gatherStart ∀ (warehouse: Warehouse) (direction: Direction) (fuel: Nat
 --| box.
 theorem sameBox ∀ (warehouse: Warehouse)
     (separate: WideSeparate warehouse) (box other cell: Cell)
-    (boxed: warehouse.boxes.contains box = True)
-    (otherBoxed: warehouse.boxes.contains other = True)
+    (boxed: box ∈ warehouse.boxes)
+    (otherBoxed: other ∈ warehouse.boxes)
     (covers: Covers other cell)
     (own: cell ∈ cellsOf box):
     other = box :=
@@ -198,11 +198,11 @@ theorem sameBox ∀ (warehouse: Warehouse)
 theorem gatheredCovers ∀ (warehouse: Warehouse) (direction: Direction)
     (separate: WideSeparate warehouse) (group: Set Cell)
     (ok: GroupOk warehouse direction group) (box: Cell)
-    (held: group.contains box = True) (other: Cell)
-    (otherBoxed: warehouse.boxes.contains other = True) (cell: Cell)
+    (held: box ∈ group) (other: Cell)
+    (otherBoxed: other ∈ warehouse.boxes) (cell: Cell)
     (moved: cell ∈ cellsOf (box.step direction))
     (covers: Covers other cell):
-    group.contains other = True :=
+    other ∈ group :=
   match frontOrOwn box direction cell moved with
     | Inl front => And.right (And.right (ok box held) cell front) other otherBoxed covers
     | Inr own => rewrite sameBox warehouse separate box other cell (ok box held).left otherBoxed covers own then held
@@ -238,9 +238,9 @@ theorem blockedMovesNothing ∀ (warehouse: Warehouse) (direction: Direction)
 
 --| The boxes after a move of `group`: each moved box, or a box that stayed.
 theorem movedOrStayed ∀ (warehouse: Warehouse) (direction: Direction) (group: Set Cell) (position: Cell)
-    (held: ((warehouse.boxes.difference group).union (group.map (box => box.step direction))).contains position = True):
-    (∃ (box: Cell) => group.contains box = True ∧ box.step direction = position)
-      ∨ ((warehouse.boxes.contains position = True) ∧ (group.contains position = False)) :=
+    (held: position ∈ (warehouse.boxes.difference group).union (group.map (box => box.step direction))):
+    (∃ (box: Cell) => box ∈ group ∧ box.step direction = position)
+      ∨ ((position ∈ warehouse.boxes) ∧ (group.contains position = False)) :=
   Bool.orElim
     (Eq.trans
       (Eq.flipped (Set.containsUnion (warehouse.boxes.difference group) position (group.map (.step direction))))
@@ -250,8 +250,8 @@ theorem movedOrStayed ∀ (warehouse: Warehouse) (direction: Direction) (group: 
 
 --| A box that stayed was a box and wasn't gathered.
 theorem stayedElim ∀ (warehouse: Warehouse) (group: Set Cell) (position: Cell)
-    (stayed: (warehouse.boxes.difference group).contains position = True):
-    (warehouse.boxes.contains position = True) ∧ (group.contains position = False) :=
+    (stayed: position ∈ warehouse.boxes.difference group):
+    (position ∈ warehouse.boxes) ∧ (group.contains position = False) :=
   let both: (position ∈ warehouse.boxes ∧ position ∉ group) = True :=
     rewrite <- Set.containsDifference warehouse.boxes position group then stayed
   Both both.left
@@ -314,7 +314,7 @@ theorem moveWideSeparate ∀ (warehouse: Warehouse) (direction: Direction)
       let robotNotBoxed := separate.right.right.right.left
       let robotNotRight := separate.right.right.right.right
       let after := (position: Cell) =>
-        (held: ((warehouse.boxes.difference group).union (group.map (.step direction))).contains position = True) =>
+        (held: position ∈ (warehouse.boxes.difference group).union (group.map (.step direction))) =>
           movedOrStayed warehouse direction group position held
       -- A box that stayed can't cover a cell a gathered box moves into.
       let stayedClear := (box: Cell) =>

@@ -32,7 +32,7 @@ def boxesBelow (n: Nat) (pair: (Nat, Nat)): Bool := Nat.leq (Succ pair.fst) n �
 
 --| More connections join at least the same boxes.
 theorem joinedMore ∀ (xs ys: List (Nat, Nat))
-    (more: ∀ (e: (Nat, Nat)) => List.Mem e xs → List.Mem e ys) (a b: Nat)
+    (more: ∀ (e: (Nat, Nat)) => e ∈ xs → e ∈ ys) (a b: Nat)
     (h: Joined xs a b):
     Joined ys a b :=
   match b, h with
@@ -48,7 +48,7 @@ theorem joinedAppend ∀ (xs extra: List (Nat, Nat)) (a b: Nat) (j: Joined xs a 
 --| If the two boxes of every connection have the same label, so do any two
 --| joined boxes: each link of the chain keeps the label.
 theorem sameLabelOfJoined ∀ (label: Nat → Nat) (xs: List (Nat, Nat))
-    (agree: ∀ (a b: Nat) => List.Mem (a, b) xs → label a = label b) (a b: Nat)
+    (agree: ∀ (a b: Nat) => ((a, b)) ∈ xs → label a = label b) (a b: Nat)
     (h: Joined xs a b):
     label a = label b :=
   match b, h with
@@ -59,13 +59,13 @@ theorem sameLabelOfJoined ∀ (label: Nat → Nat) (xs: List (Nat, Nat))
       Eq.trans (sameLabelOfJoined label xs agree a m j) (sameLabelOfJoined label xs agree m c k)
 
 --| The connection just added.
-theorem memLast ∀ (e: (Nat, Nat)) (xs: List (Nat, Nat)): List.Mem e (xs.append [e]) :=
+theorem memLast ∀ (e: (Nat, Nat)) (xs: List (Nat, Nat)): e ∈ xs.append [e] :=
   List.anyAppendRight (y => y = e) xs [e] (Inl byComputing)
 
 --| A connection of `xs` then `e` is one of `xs`, or `e`.
 theorem memSnoc ∀ (a b: Nat) (e: (Nat, Nat)) (xs: List (Nat, Nat))
-    (m: List.Mem (a, b) (xs.append [e]))
-    (goal: Prop) (old: List.Mem (a, b) xs → goal) (new: (a = e.fst) ∧ (b = e.snd) → goal):
+    (m: ((a, b)) ∈ xs.append [e])
+    (goal: Prop) (old: ((a, b)) ∈ xs → goal) (new: (a = e.fst) ∧ (b = e.snd) → goal):
     goal :=
   match List.memAppend (a, b) xs [e] m with
     | Inl o => old o

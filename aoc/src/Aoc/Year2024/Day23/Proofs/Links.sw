@@ -31,7 +31,7 @@ theorem neighboursStartingAt ∀ (network: Network) (one other: Computer):
 
 --| The program's neighbours are the connections both ways round.
 theorem neighboursIff ∀ (network: Network) (one other: Computer):
-    ((network.links.neighbours one).contains other = True) ↔ ({ one = one, other = other } ∈ network.bothWays) :=
+    (other ∈ network.links.neighbours one) ↔ ({ one = one, other = other } ∈ network.bothWays) :=
   {
     forward = held =>
       let found: ((startingAt network one).map Connection.other).any (x => Map.Spec.sameKey other x) = True :=
@@ -113,7 +113,7 @@ theorem bothWaysIff ∀ (network: Network) (one other: Computer):
 
 --| `other` is a neighbour of `one` exactly when the map connects them.
 theorem linkedIff ∀ (network: Network) (one other: Computer):
-    ((network.links.neighbours one).contains other = True) ↔ (connected network one other = True) :=
+    (other ∈ network.links.neighbours one) ↔ (connected network one other = True) :=
   {
     forward = held => (bothWaysIff network one other).forward ((neighboursIff network one other).forward held),
     backward = joined => (neighboursIff network one other).backward ((bothWaysIff network one other).backward joined)
@@ -129,8 +129,8 @@ theorem connectedSymmetric ∀ (network: Network) (one other: Computer)
     | Inr swapped => Witness pair (Both listed (Inl swapped))
 
 theorem linkedSymmetric ∀ (network: Network) (one other: Computer)
-    (held: (network.links.neighbours one).contains other = True):
-    (network.links.neighbours other).contains one = True :=
+    (held: other ∈ network.links.neighbours one):
+    one ∈ network.links.neighbours other :=
   (linkedIff network other one).backward
     (connectedSymmetric network one other ((linkedIff network one other).forward held))
 
@@ -182,14 +182,14 @@ theorem computerConnected ∀ (network: Network) (computer: Computer)
 
 --| A computer with a neighbour has an entry in the links.
 theorem hasLinksOfLinked ∀ (network: Network) (one other: Computer)
-    (held: (network.links.neighbours one).contains other = True):
-    network.links.keySet.contains one = True :=
+    (held: other ∈ network.links.neighbours one):
+    one ∈ network.links.keySet :=
   rewrite Map.containsKeySet network.links one then
     match found: Map.get network.links one with | Some set => byComputing
 
 --| The computers with links are the computers on the map.
 theorem hasLinksIff ∀ (network: Network) (computer: Computer):
-    (network.links.keySet.contains computer = True) ↔ (computer ∈ computers network) :=
+    (computer ∈ network.links.keySet) ↔ (computer ∈ computers network) :=
   {
     forward = keyed =>
       match found: Map.get network.links computer with
