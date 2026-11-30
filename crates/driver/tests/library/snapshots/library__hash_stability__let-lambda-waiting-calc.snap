@@ -1,0 +1,5 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.countsByCalc 6513d11a69ef88204602917c6021efbf58620a11a55197414e38cb2951c89353
