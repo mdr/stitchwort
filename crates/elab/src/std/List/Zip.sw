@@ -535,6 +535,63 @@ theorem List.distinctOfCounts ∀ [auto eq: DecEq a] (xs: List a)
           let split := List.countCons xs x (y => y == other)
           rewrite split at here then arithmetic))
 
+--| A positive count has an element that passes, at some place.
+theorem List.getOfCountPositive ∀ (xs: List a) (p: a → Bool)
+    (positive: 0 < xs.count p):
+    ∃ (k: Nat) (y: a) => xs.get k = Some y ∧ p y = True :=
+  match xs with
+    | [] => Void.impossible (rewrite List.countNil p at positive then arithmetic)
+    | [z, ..zs] =>
+      match pz: p z with
+        | True => (Zero, z, byComputing, pz)
+        | False =>
+          let rest: 0 < zs.count p := positive
+          let (k, y, atK, passes) := List.getOfCountPositive zs p rest
+          (Succ k, y, atK, passes)
+
+--| Two different places whose elements pass a test make the count at least 2.
+theorem List.countTwoPlaces ∀ (xs: List a) (p: a → Bool) (i j: Nat) (x y: a)
+    (apart: i ≠ j)
+    (atI: xs.get i = Some x)
+    (atJ: xs.get j = Some y)
+    (passesX: p x = True)
+    (passesY: p y = True):
+    2 ≤ xs.count p :=
+  match xs, i, j with
+    | [z, ..zs], Zero, Zero => Void.impossible (apart byComputing)
+    | [z, ..zs], Zero, Succ k =>
+      let same: z = x := Option.someInjective atI
+      let later := List.countPositive zs p y (List.memOfGet zs k y atJ) passesY
+      rewrite List.countCons zs z p, same, passesX then arithmetic
+    | [z, ..zs], Succ k, Zero =>
+      let same: z = y := Option.someInjective atJ
+      let later := List.countPositive zs p x (List.memOfGet zs k x atI) passesX
+      rewrite List.countCons zs z p, same, passesY then arithmetic
+    | [z, ..zs], Succ k, Succ l =>
+      let rest := List.countTwoPlaces zs p k l x y (same => apart (rewrite same)) atI atJ passesX passesY
+      rewrite List.countCons zs z p then arithmetic
+
+--| An element that passes a test counted at least twice has another, at a
+--| different place, that passes too.
+theorem List.otherPlace ∀ (xs: List a) (p: a → Bool) (i: Nat) (x: a)
+    (atI: xs.get i = Some x)
+    (passes: p x = True)
+    (twice: 2 ≤ xs.count p):
+    ∃ (j: Nat) (y: a) => j ≠ i ∧ xs.get j = Some y ∧ p y = True :=
+  match xs, i with
+    | [z, ..zs], Zero =>
+      let same: z = x := Option.someInjective atI
+      let more: 0 < zs.count p := rewrite List.countCons zs z p, same, passes at twice then arithmetic
+      let (k, y, atK, passesY) := List.getOfCountPositive zs p more
+      (Succ k, y, arithmetic, atK, passesY)
+    | [z, ..zs], Succ k =>
+      match pz: p z with
+        | True => (Zero, z, arithmetic, byComputing, pz)
+        | False =>
+          let rest: 2 ≤ zs.count p := twice
+          let (j, y, apart, atJ, passesY) := List.otherPlace zs p k x atI passes rest
+          (Succ j, y, arithmetic, atJ, passesY)
+
 test "List.zipWith lemmas" :=
   List.zipWith ([1, 2] ++ [3]) ([10, 20] ++ [30, 40]) (x y => x + y) == [11, 22, 33]
     ∧ List.length (List.zipWith [1, 2, 3] [4, 5] (x y => x + y)) == 2

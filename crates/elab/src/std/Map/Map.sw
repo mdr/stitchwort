@@ -984,6 +984,18 @@ theorem Map.getInsertKeeps ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v
         (Bool.falseNotTrue (Eq.trans fresh.flipped (rewrite <- equal then Map.containsOfGet m other found there)))
     | False => Eq.trans (Map.getInsertOther key value other same.read m) there
 
+--| A key the map holds reads as its value, whatever the fallback.
+theorem Map.getOrSome ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value fallback: v)
+    (found: m.get key = Some value):
+    m.getOr key fallback = value :=
+  rewrite found
+
+--| A key the map lacks reads as the fallback.
+theorem Map.getOrNone ∀ [auto ord: Ord k] (m: Map k v) (key: k) (fallback: v)
+    (missing: m.get key = None):
+    m.getOr key fallback = fallback :=
+  rewrite missing
+
 --| Reading after an insert gives the new value at the key and what was there
 --| elsewhere.
 theorem Map.getOrInsert ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (other: k) (fallback: v):

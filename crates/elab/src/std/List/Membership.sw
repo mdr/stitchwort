@@ -469,6 +469,21 @@ theorem List.distinctMapConsExample: List.Distinct (List.append (List.map [[]] (
 theorem List.memRange ∀ (x a b: Nat): x ∈ List.range a b ↔ (a ≤ x < b) :=
   { forward = List.memRangeBounds x a b, backward = List.memRangeOf x a b }
 
+--| The ranges `a ..< b` and `c ..< d` share a number exactly when the later
+--| start comes before the earlier end.
+theorem List.rangesShare ∀ (a b c d: Nat): Nat.max a c < Nat.min b d ↔ ∃ (x: Nat) => (x ∈ a ..< b) ∧ (x ∈ c ..< d) := {
+  forward = below =>
+    (
+      Nat.max a c,
+      (List.memRange (Nat.max a c) a b).backward (arithmetic, arithmetic),
+      (List.memRange (Nat.max a c) c d).backward (arithmetic, arithmetic)
+    ),
+  backward = (x, inFirst, inSecond) =>
+    let (fromA, belowB) := (List.memRange x a b).forward inFirst
+    let (fromC, belowD) := (List.memRange x c d).forward inSecond
+    arithmetic
+}
+
 --| `List.inRange x a b` holds exactly when `x ∈ a ..< b`.
 theorem List.inRangeIff ∀ (x a b: Nat): (List.inRange x a b = True) ↔ (x ∈ List.range a b) := {
   forward = h => (List.memRange x a b).backward arithmetic,
