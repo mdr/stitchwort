@@ -1,5 +1,5 @@
 {
-  "next": 5335,
+  "next": 5336,
   "tickets": [
     {
       "id": 47,
@@ -32648,6 +32648,22 @@
       ],
       "epic": "syntax-language",
       "body": "Reproducer (stitchwort check accepts it):\n\ntheorem bad (a: Nat): a = a -- note\n:= calc a\n    _ = a\n\nfmt: formatter bug ... the output doesn't parse: expected a step `_ = e` on the next line, indented past `calc`, but the next `calc` step starts here (file left unchanged). Without the comment it formats to `theorem bad ∀ (a: Nat): a = a := calc a` + indented `_ = a`. With := alone on its own line and calc on the next, still triggers. A comment before := rfl formats fine. Overmind fuzz:fmt SEED=0x26112676 CASES=1000000 case 493471 at be908b2cb; reproduces at 59dd93503, so not new. Distinct from the comment-before-else and '- 1 algebra' findings. Bug fix carries a test (golden or unit). Check whether tools/fmt has the same behaviour (both formatters behave the same; tools/fmt may refuse theorems outside its slices).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5335,
+      "title": "VS Code let-type inlay hints print fully qualified type names (Aoc.Year2018.Day04.GuardId); print them as the file would write them, short where in scope",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5335",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 30 Nov 2026 (screenshot): `let guard: Aoc.Year2018.Day04.GuardId := …` — 'The VS Code type annotations that are shown for display purposes only show a fully qualified type, which is annoying and noisy. Can we make these show the abbreviated type, especially if that's in scope?'\n\nHints come from crates/driver/src/marks.rs let_hints, from the binder's printed type (crates/elab/src/nav.rs). Print names as the file would write them: unqualified when the short name resolves to the same declaration in this file's scope (own namespace, imports, opens, std prelude), otherwise the shortest qualification that does; never a name that would resolve to something else. Check whether hover and goals already have such a printer (live.rs names_in_scope, trial.rs short) and reuse it. Consider hover's types too, and say what it does.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
