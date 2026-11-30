@@ -484,6 +484,82 @@ fn semantic_tokens_colour_names_by_what_they_resolve_to() {
     });
 }
 
+/// Every semantic token of `text` as (line, name, type, modifier names).
+fn decoded_tokens(text: &str) -> Vec<(u64, String, String, Vec<String>)> {
+    let mut s = Session::open(text);
+    let capabilities = s.request("initialize", json!({"capabilities": {}}));
+    let legend = &capabilities["capabilities"]["semanticTokensProvider"]["legend"];
+    let types = legend["tokenTypes"].clone();
+    let modifiers = legend["tokenModifiers"].clone();
+    let tokens = s.request(
+        "textDocument/semanticTokens/full",
+        json!({"textDocument": {"uri": URI}}),
+    );
+    assert!(s.diagnostics.is_empty(), "{:?}", s.diagnostics);
+    let lines: Vec<&str> = text.lines().collect();
+    let (mut line, mut start) = (0u64, 0u64);
+    let mut seen = Vec::new();
+    for t in tokens["data"].as_array().unwrap().chunks(5) {
+        let t: Vec<u64> = t.iter().map(|v| v.as_u64().unwrap()).collect();
+        line += t[0];
+        start = if t[0] == 0 { start + t[1] } else { t[1] };
+        let name = &lines[line as usize][start as usize..(start + t[2]) as usize];
+        let on: Vec<String> = (0..modifiers.as_array().unwrap().len())
+            .filter(|bit| t[4] >> bit & 1 == 1)
+            .map(|bit| modifiers[bit].as_str().unwrap().to_string())
+            .collect();
+        seen.push((
+            line,
+            name.to_string(),
+            types[t[3] as usize].as_str().unwrap().to_string(),
+            on,
+        ));
+    }
+    seen
+}
+
+#[test]
+fn a_function_declaration_is_coloured_as_a_function_not_a_variable() {
+    big_stack(|| {
+        // `pick` is declared on line 4 and used only in a comment-free
+        // theorem; its declaration must not depend on the use (SW-5295).
+        let text = "namespace Demo\n\ntype Color = | Red | Green\n\ndef pick (c: Color): Nat :=\n  match c with\n    | Red => 1\n    | Green => 2\n\ndef three: Nat := 3\n";
+        let seen = decoded_tokens(text);
+        let declared = |name: &str| {
+            seen.iter()
+                .find(|(line, n, _, mods)| {
+                    n == name && mods.iter().any(|m| m == "declaration") && *line > 3
+                })
+                .map(|(_, _, ty, _)| ty.as_str())
+        };
+        assert_eq!(declared("pick"), Some("function"), "{seen:?}");
+        assert_eq!(declared("three"), Some("variable"), "{seen:?}");
+    });
+}
+
+#[test]
+fn a_qualified_name_is_a_namespace_and_the_name_it_qualifies() {
+    big_stack(|| {
+        // SW-5296: `List.length` was one `function` token, so the namespace
+        // took the function's colour.
+        let seen = decoded_tokens(USES_LIBRARY);
+        let has = |name: &str, ty: &str, modifier: Option<&str>| {
+            seen.iter().any(|(_, n, t, m)| {
+                n == name && t == ty && modifier.is_none_or(|w| m.iter().any(|x| x == w))
+            })
+        };
+        assert!(has("List", "namespace", None), "{seen:?}");
+        assert!(
+            has("length", "function", Some("defaultLibrary")),
+            "{seen:?}"
+        );
+        assert!(
+            !seen.iter().any(|(_, n, _, _)| n == "List.length"),
+            "{seen:?}"
+        );
+    });
+}
+
 #[test]
 fn a_client_that_asks_is_told_when_tokens_and_hints_are_out_of_date() {
     big_stack(|| {

@@ -375,6 +375,36 @@ These are user-visible, so they're Matt's.
 Not Matt's, and standing whichever scheme he picks: the declaration bug
 (below). The orchestrator can schedule it now.
 
+## As built (SW-5299, 30 Nov 2026)
+
+Matt chose option A (D3824: "one colour per kind"), with std functions
+looking like own ones and the extension never setting colours. Built: the
+grammar's keyword scopes and the semantic `keyword` are `keyword.other`
+(`keyword.other.hole` for `?`); `semanticTokenScopes` maps
+`function.defaultLibrary` and `theorem.defaultLibrary` to the own-function
+scopes, and the new `namespace` token type to `entity.name.namespace`; the
+server splits `Map.counts` into `namespace` and the name (SW-5296); a
+declaration is a `function` when its type has a Pi (SW-5295, from the
+symbol's signature, not a printed arrow); the grammar's `definition` rule
+captures the last segment of `def Nap.minutes` as the function and the rest
+as a type (SW-5297). `.groupBy`-style method names keep their leading `.` in
+the token, and lowercase-qualified names such as `nap.minutes` stay one
+token (only a capitalised qualifier is a namespace). The resulting colours,
+resolved against the theme JSON in VS Code 1.147 by a scope matcher (which
+reproduced the colours Matt saw before the change):
+
+| kind | Dark 2026 | Dark Modern | Dark+ | Light Modern | Light 2026 |
+|---|---|---|---|---|---|
+| keyword | #FF7B72 coral | #569CD6 blue | #569CD6 blue | #0000FF blue | #CF222E red |
+| function, own | #D2A8FF | #DCDCAA | #DCDCAA | #795E26 | #8250DF |
+| function, std | #D2A8FF | #DCDCAA | #DCDCAA | #795E26 | #8250DF |
+| method (not emitted) | #D2A8FF | #DCDCAA | #DCDCAA | #795E26 | #8250DF |
+| field | #C9D1D9 | #9CDCFE | #9CDCFE | #001080 | #1F2328 |
+| type, ability, namespace | #4EC9B0 | #4EC9B0 | #4EC9B0 | #267F99 | #267F99 |
+| constructor | #79C0FF | #4FC1FF | #4FC1FF | #0070C1 | #0550AE |
+| variable | #C9D1D9 | #9CDCFE | #9CDCFE | #001080 | #1F2328 |
+| parameter (not emitted) | #FFA657 | #9CDCFE | #9CDCFE | #001080 | #953800 |
+
 ## Findings worth filing
 
 1. **Function declarations are coloured as variables**
