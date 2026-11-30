@@ -32491,7 +32491,7 @@
     {
       "id": 5325,
       "title": "Std winner lemmas from AoC 2018 day 4 (Winners.sw), Ord-general, for Map.maxKeysBy and List.maxAllBy (and min versions where cheap): List.distinctMapFilter; Map.maxKeysByDistinct; a lone winner strictly beats every other key; a tie (two or more winners) means no key strictly beats all others; a key that strictly beats all others is the lone winner; maxKeysBy f = [] ↔ the map is empty",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5325",
       "labels": [
@@ -32503,7 +32503,9 @@
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": [
-        "9adfa2ba6"
+        "9adfa2ba6",
+        "bb4be3d62",
+        "7e1810f60"
       ]
     },
     {
