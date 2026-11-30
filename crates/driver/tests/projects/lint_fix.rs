@@ -514,6 +514,70 @@ fn a_convertible_fix_never_runs_what_uses_its_declaration() {
     })
 }
 
+const POCKET: &str = "\
+namespace Pocket
+
+import Std (Int, List, Nat, Ord, Set)
+
+type Cube = { coordinates: List Int }
+
+instance Cube.instOrd: Ord Cube := Ord.byKey (cube => cube.coordinates) (a b same => Cube.ext a b same)
+
+type Pocket = { active: Set Cube }
+
+type Grid = { cells: List Cube, size: Int }
+";
+
+#[test]
+fn a_data_type_whose_hash_moved_with_the_instance_it_mentions_is_accepted() {
+    run(|| {
+        // `Pocket` holds a `Set Cube`, whose type argument is the instance,
+        // so its hash moves with the edited instance while its terms stay
+        // the same (SW-5218). `Grid` doesn't mention the instance.
+        let mut live = project(&[("src/pocket.sw", POCKET)], CONFIG);
+        let before = hashes(&live);
+        let report =
+            lint_fix::fix(&mut live, Selection::Named("method-section"), &|_| true).expect("fixed");
+        assert!(report.clean(), "{report:?}");
+        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(applied(&report), [("method-section", Some("Cube.instOrd"))]);
+        let moved = moved(&before, &hashes(&live));
+        assert!(
+            moved.contains(&"Pocket.Cube.instOrd".to_string()),
+            "{moved:?}"
+        );
+        assert!(moved.contains(&"Pocket.Pocket".to_string()), "{moved:?}");
+        assert!(!moved.contains(&"Pocket.Grid".to_string()), "{moved:?}");
+    })
+}
+
+#[test]
+fn a_data_type_whose_own_fields_change_is_still_refused() {
+    run(|| {
+        // A fix that edits a field's type changes what the data type means,
+        // whatever else its hash moved with (SW-5218).
+        let mut live = project(&[("src/pocket.sw", POCKET)], CONFIG);
+        let before = hashes(&live);
+        let find = rewrite(
+            "test-convertible",
+            FixClass::Convertible,
+            "src/pocket.sw",
+            "size: Int",
+            "size: Nat",
+        );
+        let report = lint_fix::fix_with(&mut live, Selection::Unasked, &find).expect("fixed");
+        assert!(report.applied.is_empty(), "{report:?}");
+        assert_eq!(report.refused.len(), 1, "{report:?}");
+        assert_eq!(report.refused[0].declaration.as_deref(), Some("Grid"));
+        assert_eq!(
+            report.refused[0].reason,
+            "its new term isn't convertible with the old"
+        );
+        assert_eq!(live.text("src/pocket.sw"), Some(POCKET));
+        assert_eq!(moved(&before, &hashes(&live)), Vec::<String>::new());
+    })
+}
+
 const CALLS: &str = "\
 namespace Calls
 

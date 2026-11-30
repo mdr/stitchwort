@@ -97,6 +97,7 @@ impl DeclHash {
             proofless: self.proofless,
             ran_out: self.ran_out,
             terms: None,
+            data_terms: None,
         }
     }
 }

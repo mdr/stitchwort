@@ -372,6 +372,8 @@ pub(crate) struct Decl {
     /// The definition's type and body, only on the "before" side of a
     /// proofs-only trial, for saying where an edit first differs.
     pub(crate) terms: Option<DeclTerms>,
+    /// A data type's terms, kept like `terms`.
+    pub(crate) data_terms: Option<term_diff::DataTerms>,
 }
 
 pub(crate) struct Statement {
@@ -681,6 +683,7 @@ impl LiveProject {
                     proofless,
                     ran_out,
                     terms: None,
+                    data_terms: terms.then(|| term_diff::DataTerms::of(g, DataId(i))),
                 });
             }
             for i in step.defs.clone() {
@@ -714,6 +717,7 @@ impl LiveProject {
                     proofless,
                     ran_out,
                     terms,
+                    data_terms: None,
                 });
             }
             out.insert(
@@ -861,7 +865,8 @@ impl LiveProject {
                 || (matches!(promise, Promise::Convertible { .. })
                     && !was.ran_out
                     && !now.ran_out
-                    && convertible_definition(g, &new_ids, was, id, limits))
+                    && (convertible_definition(g, &new_ids, was, id, limits)
+                        || same_data(g, &new_ids, was, id)))
         };
         for step in &self.steps {
             let (Some(was), Some(is)) = (before.get(&step.name), now.get(&step.name)) else {
@@ -1121,8 +1126,19 @@ fn definition_difference(
     term_diff::declaration(g, old, old_body, def.ty(), new_body, ids)
 }
 
+/// Under [`Promise::Convertible`]: whether data type `id` has the terms
+/// `was` had outside proofs, so that its hash moved only with something it
+/// mentions. That doesn't leave it unchecked: what it mentions is compared
+/// as a declaration of its own, and refused if it changed.
+fn same_data(g: &Ev, ids: &term_diff::NewIds, was: &Decl, id: Id) -> bool {
+    let (Id::Data(i), Some(old)) = (id, was.data_terms.as_ref()) else {
+        return false;
+    };
+    term_diff::same_data(g, old, DataId(i), ids)
+}
+
 /// Under [`Promise::Convertible`]: whether definition `id` is the one
-/// `was` was, up to conversion. A data type never is.
+/// `was` was, up to conversion. A data type is [`same_data`] or not.
 fn convertible_definition(
     g: &Ev,
     ids: &term_diff::NewIds,
