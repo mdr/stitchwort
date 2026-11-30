@@ -1,5 +1,5 @@
 {
-  "next": 5224,
+  "next": 5227,
   "tickets": [
     {
       "id": 47,
@@ -30138,7 +30138,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Overmind's SW-5174 sweep, 30 Nov 2026. A second E-PARSE refusal (2024 Day06 Part2.sw:245 trapSetsSame) is noted on SW-5187.",
+      "body": "Overmind's SW-5174 sweep, 30 Nov 2026. A second E-PARSE refusal (2024 Day06 Part2.sw:245 trapSetsSame) is noted on SW-5187.\n\nSW-5223: 11 sampled L-MEMBERSHIP leftovers are inside proofs (not statements), e.g. Year2018/Day01/Proofs/Modular.sw:186, Year2024/Day23/Proofs/Part2.sw:137.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -30631,7 +30631,7 @@
     {
       "id": 5223,
       "title": "Hint triage: sample the three big remaining hint groups (L-SHADOW in theorem proofs 184, L-MEMBERSHIP in theorem statements 184, L-NAMED-ARGUMENTS in tests 99) and recommend keep / narrow / fix for each, with evidence",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5223",
       "labels": [
@@ -30640,6 +30640,54 @@
       ],
       "epic": "syntax-language",
       "body": "Overmind's count at 42d96f78c, 30 Nov 2026: aoc 684 + rogue 26 hints; these three groups are 467 of them and --fix can't reach them. Paper lane (Opus) writes docs/reviews/SW-N-hint-triage.md; D questions for Matt from it.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5224,
+      "title": "lint --fix: apply same-term fixes inside theorem statements (L-MEMBERSHIP's 184 statement hints, L-FORALL-ARROW, which is never applied in a statement because lint_fix.rs:359 skips every statement fix but theorem-binders); the trial already proves hashes unchanged",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026). D3814 (orchestrator's call: same-term fixes keep every hash, so statements mean the same). Then a membership sweep on Overmind like SW-5174.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5225,
+      "title": "Named-arguments sweep in aoc tests: lint --fix=named-arguments per Tests namespace, then a hand pass on repeated tables (e.g. 2018 Day 18's nine solvePart1 7 … calls through a small test helper)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026). 99 of 109 L-NAMED-ARGUMENTS hints are in tests; 64 of 86 sampled hide roles a reader can't see (List.rangeFrom 154 0 is count, start). DeepSeek or Sonnet, about 25 min.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5226,
+      "title": "L-MEMBERSHIP-LIST fires on proof lambdas that copy a program's Bool predicate (Common/Proofs/Elimination.sw:72, 115, 280); its fix is convertible, not same-term, so the proof's copy should change with the program or not at all",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "See docs/reviews/SW-5223-hint-triage.md (30 Nov 2026).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
