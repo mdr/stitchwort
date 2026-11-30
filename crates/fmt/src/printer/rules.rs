@@ -771,13 +771,12 @@ impl<'a> Rules<'a> {
             .take(head.len().saturating_sub(1))
             .map(|&el| Self::last(el))
             .collect();
-        let comment_inside =
-            (header_first..header_last).any(|i| {
-                self.trivia[i].trailing.is_some()
-                    && (!item_ends.contains(&i)
-                        || head_words.contains(&i)
-                        || (layout_body && result.is_some() && last_item_end == Some(i)))
-            }) || (layout_body && result.is_some() && self.trivia[header_last].trailing.is_some());
+        let comment_inside = (header_first..header_last).any(|i| {
+            self.trivia[i].trailing.is_some()
+                && (!item_ends.contains(&i)
+                    || head_words.contains(&i)
+                    || (layout_body && result.is_some() && last_item_end == Some(i)))
+        });
         parts.push(Doc::IdGroup(
             id,
             Box::new(header.clone()),
@@ -802,14 +801,28 @@ impl<'a> Rules<'a> {
         } else if let Some(Element::Node(body)) = body {
             let inner: Vec<Element> = body.children().collect();
             let assign = self.el(inner[0]);
-            parts.push(Doc::text(" "));
-            parts.push(assign);
             let below_and_choice = self.body_after(&inner[1..]);
             let (below, choice) = below_and_choice;
-            parts.push(Doc::IfBroken {
-                id,
-                broken: Box::new(below),
-                flat: Box::new(choice),
+            parts.push(Doc::text(" "));
+            let assigned = Doc::concat([
+                assign,
+                Doc::IfBroken {
+                    id,
+                    broken: Box::new(below),
+                    flat: Box::new(choice),
+                },
+            ]);
+            // A comment ending the header's line leaves `:=` on a line of
+            // its own, indented; a `calc`'s steps then go 2 in from that
+            // line, not from the declaration, or they would line up with
+            // the `:=` and read as another item (SW-5334).
+            let calc_after_comment = !comment_inside
+                && self.trivia[header_last].trailing.is_some()
+                && matches!(&inner[1..], [Element::Node(value)] if value.kind() == NodeKind::Calc);
+            parts.push(if calc_after_comment {
+                Doc::Displaced(Box::new(assigned))
+            } else {
+                assigned
             });
         }
         if let Some(Element::Node(arms)) = arms {
