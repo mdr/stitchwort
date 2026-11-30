@@ -1,5 +1,5 @@
 {
-  "next": 5350,
+  "next": 5351,
   "tickets": [
     {
       "id": 47,
@@ -32937,6 +32937,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 30 Nov 2026: 'I was expecting that we could rename any name, whether it was a type or a definition that returns prop or whatever.' SW-5345 made defs/theorems/locals renamable to either case, but types, constructors, fields, abilities and namespaces still can't be renamed at all (docs/proposals/refactoring.md R7: 'Rename fields, constructors, types and namespaces, with file moves; data hashes through a name map'). Build R7: rename of types, constructors, fields, ability operations and namespaces (with file moves), CLI and editor, with --anyway as SW-5345. Read the R7 design first; check whether data hashes depend on names (the 'name map' note) and what that implies; stop and report if the design needs a decision.\n",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5350,
+      "title": "Range over a new type fails in a method over record fields: the lowering's .map Minute resolves to the type (expected Nat → {_e} _b, has type Type)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "AoC 2018 session, 30 Nov 2026 (day 4, uncommitted, at a2d72411b): with `type Minute = new Nat`, `type Nap = { guard: GuardId, asleep: Minute, awake: Minute }` and `def Nap.minutes (nap: Nap): List Minute := nap.asleep ..< nap.awake`, check gives E-TYPE-MISMATCH on the range: 'expected `Nat → {_e} _b`, but this has type `Type`'. The lowering's `.map Minute` (new_types::range, written(cx, d)) resolves the written name Minute as the type, not the constructor, probably because SW-5322's rule reads a name checked against a type that may be Type (here _b unknown) as the type. The hand-written `(nap.asleep.value ..< nap.awake.value).map Minute` checks in the same place; examples/accept/new-type-range.sw passes, so the context differs (field ends, a method, Minute in an earlier record type). Fix: the lowering should refer to the constructor itself (a term, not a written name), so no name resolution is involved; also check whether the hand-written form could hit the same ambiguity and whether SW-5322's 'checked against Type' rule fires on an unknown that merely could be Type (it shouldn't). Reproduce first in an example mirroring day 4; don't edit aoc/src/Aoc/Year2018. Message the AoC 2018 session when on main (orchestrator).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
