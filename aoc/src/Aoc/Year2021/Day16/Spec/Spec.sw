@@ -63,7 +63,7 @@ def groupBitsFrom: Nat → List Nat → List Bool
 --| (0 or 1), the length of its sub-packets in 15 bits or their number in 11
 --| bits, and the sub-packets.
 def encode: Packet → List Bool
-  | Literal version groups => Nat.toBits 3 version ++ Nat.toBits 3 4 ++ groupBits groups
+  | Literal version groups => Nat.toBits 3 version ++ Nat.toBits (width := 3) (n := 4) ++ groupBits groups
   | Operator version operation lengthType ({ head = first, tail = rest }) =>
     operatorBits version (typeId (Calculation operation)) lengthType (Succ rest.length) (encode first ++ encodeAll rest)
   | Comparator version comparison lengthType first second =>
