@@ -771,12 +771,13 @@ impl<'a> Rules<'a> {
             .take(head.len().saturating_sub(1))
             .map(|&el| Self::last(el))
             .collect();
-        let comment_inside = (header_first..header_last).any(|i| {
-            self.trivia[i].trailing.is_some()
-                && (!item_ends.contains(&i)
-                    || head_words.contains(&i)
-                    || (layout_body && result.is_some() && last_item_end == Some(i)))
-        });
+        let comment_inside =
+            (header_first..header_last).any(|i| {
+                self.trivia[i].trailing.is_some()
+                    && (!item_ends.contains(&i)
+                        || head_words.contains(&i)
+                        || (layout_body && result.is_some() && last_item_end == Some(i)))
+            }) || (layout_body && result.is_some() && self.trivia[header_last].trailing.is_some());
         parts.push(Doc::IdGroup(
             id,
             Box::new(header.clone()),
