@@ -1,5 +1,5 @@
 {
-  "next": 5265,
+  "next": 5267,
   "tickets": [
     {
       "id": 47,
@@ -31383,6 +31383,38 @@
       ],
       "epic": "syntax-language",
       "body": "SW-5248 review F11, probe p3. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5265,
+      "title": "Design note: a State ability (get/put/modify a value of type s, with a handler that runs a computation from an initial state); how other effect languages do it, how it fits Stitchwort's abilities, proofs and runtime, and which AoC/roguelike/std code would use it",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 30 Nov 2026: look at State and Emit separately; survey other effectful languages, fit to Stitchwort, existing use cases in AoC or elsewhere. Paper lane, Opus.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5266,
+      "title": "Design note: an Emit ability (emit a record; the handler collects everything emitted into a list, like a Writer that appends); how other effect languages do it, how it relates to Stream/Each, and which code would use it",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 30 Nov 2026: look at State and Emit separately; survey other effectful languages, fit to Stitchwort, existing use cases in AoC or elsewhere. Paper lane, Opus. Overlaps the streams proposal (D3770-D3772 pending).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
