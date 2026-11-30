@@ -1,5 +1,5 @@
 {
-  "next": 5301,
+  "next": 5302,
   "tickets": [
     {
       "id": 47,
@@ -32011,9 +32011,9 @@
     {
       "id": 5299,
       "title": "VS Code colours, scheme A (D3824): one colour per kind: keywords on a scope no default theme makes pink; every function, own or std, the theme's function colour (package.json semanticTokenScopes); fix declarations coloured as variables (SW-5295); split qualified names (SW-5296); grammar picks the method name in def T.m (SW-5297); guide's bold-declarations line (SW-5298); extension sets scopes and font styles only, never colours",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5299",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -32036,6 +32036,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Found by the SW-5259 lane (30 Nov 2026); red on main since SW-5253's merge (its verifier didn't run that test). A deep input could overflow the stack in run/build with holes.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5301,
+      "title": "Commands that make a session without use_index_cache pay ~0.33 s at start (rename and the trial did until SW-5289); grep the driver for other session builders and give them the cache",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-5289 (Opus, 30 Nov 2026).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
