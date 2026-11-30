@@ -257,3 +257,10 @@ theorem Seconds.lessTrans ∀ (a b c: Seconds) (h1: a < b) (h2: b < c): a < c :=
 theorem Seconds.sameValue ∀ (a b: Seconds) (h: a.value = b.value): a = b := arithmetic
 theorem Seconds.gap ∀ (a b: Seconds) (h: a.value + 3 < b.value): a < b := arithmetic
 -- end new-arithmetic
+
+-- begin new-ranges
+def Seconds.upTo (a b: Seconds): List Seconds := a ..< b
+
+test "a range of seconds" := Seconds.upTo 3 5 == [Seconds 3, Seconds 4]
+test "through, a comprehension" := [for s in Seconds 1 ..= Seconds 3, if s.value ≠ 2 => s] == [Seconds 1, Seconds 3]
+-- end new-ranges

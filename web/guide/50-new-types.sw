@@ -26,3 +26,8 @@ test "a numeral is a Seconds" := timeout == Seconds 30
 -- proof about ids is a proof about numbers. At run time a `GuardId` is
 -- just its number.
 theorem GuardId.lessValue ∀ (a b: GuardId) (h: a < b): a.value < b.value := h
+
+-- A range over a `new` type is a list of it: both ends are the type.
+def Seconds.upTo (a b: Seconds): List Seconds := a ..< b
+
+test "a range of seconds" := Seconds.upTo 3 5 == [Seconds 3, Seconds 4]

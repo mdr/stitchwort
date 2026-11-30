@@ -8038,7 +8038,14 @@ fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
         )),
         Box::new(end),
     );
-    infer(cx, &call).map_err(|e| {
+    let result = infer(cx, &call);
+    if let Err(e) = &result
+        && e.code == "E-TYPE-MISMATCH"
+        && let Some(ranged) = crate::new_types::range(cx, op, a, b)?
+    {
+        return Ok(ranged);
+    }
+    result.map_err(|e| {
         // Only an end that isn't a number: a mismatch inside an operand
         // (`xs ++ 0 ..< 2` reads as `(xs ++ 0) ..< 2`) is its own error.
         let at_operand = e

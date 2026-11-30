@@ -62,7 +62,14 @@ pub(crate) fn check_member(
         // A written range, tested by two comparisons, not a walk of the
         // list (docs/proposals/ranges.md §9.2).
         Container::List if is_bool(cx, expected)? => match written_range(container) {
-            Some(range) => in_range(op, elem, range),
+            // `List.inRange` is `Nat`'s: a range over a `new` type is a
+            // list of that type, tested by walking it.
+            Some(range) => match check(cx, &in_range(op, elem, range), expected) {
+                Err(e) if e.code == "E-TYPE-MISMATCH" => {
+                    return check(cx, &list_mem(op, elem, container), expected);
+                }
+                other => return other,
+            },
             None => list_mem(op, elem, container),
         },
         Container::List => list_mem(op, elem, container),
