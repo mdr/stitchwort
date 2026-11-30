@@ -303,7 +303,8 @@ impl Session {
     /// The warning before running or building `main` when it relies on
     /// `?`s (D3777, D3818): "this program contains holes", naming each and
     /// saying which stand for data, which stop the run if it reaches one,
-    /// and which for proofs or types, which are erased. `None` if it
+    /// and which for proofs or types, which are erased (but a cast along one
+    /// stops the run if it's reached, D3820). `None` if it
     /// relies on none.
     pub fn running_with_goals(&self, main: &Main) -> Option<String> {
         let goals = self.goal_places(&main.goals);
@@ -317,10 +318,12 @@ impl Session {
             .count();
         let kinds = match (data, goals.len() - data) {
             (_, 0) => "all stand for data: the run stops if it reaches one".to_string(),
-            (0, _) => "all stand for proofs or types, which are erased".to_string(),
+            (0, _) => "all stand for proofs or types, which are erased, but a cast along one \
+                       stops the run if it's reached"
+                .to_string(),
             (d, e) => format!(
                 "{d} stand{} for data (the run stops if it reaches one), {e} for proofs or \
-                 types (erased)",
+                 types (erased, but a cast along one stops the run if it's reached)",
                 if d == 1 { "s" } else { "" }
             ),
         };

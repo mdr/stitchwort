@@ -473,8 +473,11 @@ fn run_and_build_go_ahead_with_holes_and_stop_where_one_is_reached() {
 
 /// A cast along a proof that relies on a `?` (here of a false equation)
 /// stops the run where it's reached, naming that `?`, instead of treating
-/// `7` as a `Bool`; a run that doesn't reach it finishes (D3820). On the
-/// interpreter, the reference evaluator, in native code and under `--js`.
+/// `7` as a `Bool`; a run that doesn't reach it finishes (D3820). So does
+/// one whose proof the analysis can't trace (taken out of a constructor's
+/// field, or passed to a function held in a variable), while a cast along a
+/// closed proof that relies on no `?` runs. On the interpreter, the
+/// reference evaluator, in native code and under `--js`.
 #[test]
 fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
     let dir = project("run-cast", "sources: [src]\n");
@@ -484,8 +487,17 @@ fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
          theorem natIsBool: Nat = Bool := ?\n\n\
          def cast (h: Nat = Bool) (n: Nat): Bool := J (t p => t) n h\n\n\
          def pick (n: Nat): Bool := if n == 0 then cast natIsBool 7 else n > 3\n\n\
+         type Box = | MkBox (h: Nat = Bool)\n\n\
+         def unbox (b: Box) (n: Nat): Bool := match b with\n  \
+           | MkBox h => J (t p => t) n h\n\n\
+         def apply (f: (Nat = Bool) -> Nat -> Bool) (n: Nat): Bool := f natIsBool n\n\n\
+         theorem natIsNat: Nat = Nat := byComputing\n\n\
+         def same (h: Nat = Nat) (n: Nat): Nat := J (t p => t) n h\n\n\
          def reached(): {IO} () := if cast natIsBool 7 then IO.print \"a\" else IO.print \"b\"\n\n\
-         def untaken(): {IO} () := if pick 5 then IO.print \"big\" else IO.print \"small\"\n",
+         def field(): {IO} () := if unbox (MkBox natIsBool) 7 then IO.print \"a\" else IO.print \"b\"\n\n\
+         def held(): {IO} () := if apply cast 7 then IO.print \"a\" else IO.print \"b\"\n\n\
+         def untaken(): {IO} () := if pick 5 then IO.print \"big\" else IO.print \"small\"\n\n\
+         def sound(): {IO} () := IO.print \"${same natIsNat 4}\"\n",
     )
     .unwrap();
     let stopped = |what: &str, stderr: &str| {
@@ -495,6 +507,8 @@ fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
             "{what}: {stderr}"
         );
     };
+    let runs = [("Prog.untaken", "big\n"), ("Prog.sound", "4\n")];
+    let stops = ["Prog.reached", "Prog.field", "Prog.held"];
     let mut runners: Vec<Vec<&str>> = vec![vec![], vec!["--reference"]];
     if Command::new("node").arg("--version").output().is_ok() {
         runners.push(vec!["--js"]);
@@ -506,29 +520,39 @@ fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
             args.push(name);
             stitchwort(&dir, &args)
         };
-        let untaken = run("Prog.untaken");
-        let stderr = text(&untaken.stderr);
-        assert_eq!(untaken.status.code(), Some(0), "{runner:?}: {stderr}");
-        assert_eq!(text(&untaken.stdout), "big\n", "{runner:?}: {stderr}");
-        let reached = run("Prog.reached");
-        let stderr = text(&reached.stderr);
-        assert_eq!(reached.status.code(), Some(1), "{runner:?}: {stderr}");
-        assert_eq!(text(&reached.stdout), "", "{runner:?}: {stderr}");
-        stopped(&format!("{runner:?}"), &stderr);
+        for (entry, expected) in runs {
+            let out = run(entry);
+            let stderr = text(&out.stderr);
+            assert_eq!(out.status.code(), Some(0), "{runner:?} {entry}: {stderr}");
+            assert_eq!(text(&out.stdout), expected, "{runner:?} {entry}: {stderr}");
+        }
+        for entry in stops {
+            let out = run(entry);
+            let stderr = text(&out.stderr);
+            assert_eq!(out.status.code(), Some(1), "{runner:?} {entry}: {stderr}");
+            assert_eq!(text(&out.stdout), "", "{runner:?} {entry}: {stderr}");
+            stopped(&format!("{runner:?} {entry}"), &stderr);
+        }
     }
     if Command::new("cc").arg("--version").output().is_ok() {
-        for (entry, ok) in [("Prog.untaken", true), ("Prog.reached", false)] {
+        let all = (runs.iter().map(|(e, out)| (*e, Some(*out)))).chain(stops.map(|e| (e, None)));
+        for (entry, expected) in all {
             let exe = dir.join(format!("built-{entry}"));
             let built = stitchwort(&dir, &["build", entry, "-o", exe.to_str().unwrap()]);
             assert!(built.status.success(), "{entry}: {}", text(&built.stderr));
             let ran = Command::new(&exe).output().expect("run the executable");
             let (stdout, stderr) = (text(&ran.stdout), text(&ran.stderr));
-            assert_eq!(ran.status.success(), ok, "{entry}: {stdout}{stderr}");
-            if ok {
-                assert_eq!(stdout, "big\n");
-            } else {
-                assert_eq!(stdout, "", "{stderr}");
-                stopped(entry, &stderr);
+            assert_eq!(
+                ran.status.success(),
+                expected.is_some(),
+                "{entry}: {stdout}{stderr}"
+            );
+            match expected {
+                Some(out) => assert_eq!(stdout, out, "{entry}"),
+                None => {
+                    assert_eq!(stdout, "", "{entry}: {stderr}");
+                    stopped(entry, &stderr);
+                }
             }
         }
     }
