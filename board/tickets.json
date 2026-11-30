@@ -30444,7 +30444,9 @@
       "updated": "2026-11-30",
       "commits": [
         "0c769673f",
-        "e520c2830"
+        "e520c2830",
+        "d91a7812f",
+        "73d3f1b72"
       ]
     },
     {
@@ -30561,7 +30563,11 @@
       "body": "Found by SW-5203 (Opus), 30 Nov 2026. After its fix, Day 17's method-section fix runs in 5 s but is refused: 'would change what Pocket means'. Keep the data type's terms in the trial and accept it when they're unchanged outside proofs (as definitions now are), relying on the edited instance's own comparison. Makes the fixer accept more, not less. Blocks method-section and to-set fixes on instances across AoC.\n\nFixed (Sonnet): same_data accepts a data type with unchanged shape and terms outside proofs, under the Convertible promise; a data type whose own fields change is still refused (new test). Day 17's fix applied. Model result: Sonnet, worked, 10 min (est. 40).\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
-      "commits": []
+      "commits": [
+        "a4776b4d8",
+        "4dcb36223",
+        "685f29157"
+      ]
     },
     {
       "id": 5219,
