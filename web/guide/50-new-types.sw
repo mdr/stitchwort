@@ -26,3 +26,19 @@ test "a numeral is a Seconds" := timeout == Seconds 30
 -- proof about ids is a proof about numbers. At run time a `GuardId` is
 -- just its number.
 theorem GuardId.lessValue ∀ (a b: GuardId) (h: a < b): a.value < b.value := h
+
+-- A unit wants arithmetic, but only the kind that makes sense: two
+-- distances add to a distance, a number scales one, and one distance over
+-- another is a plain number. `with arithmetic` gives exactly that, and
+-- `a * b` is an error, since metres times metres isn't metres.
+type Metres = new Nat with literals, arithmetic
+
+def leg: Metres := 400
+def lap: Metres := 2 * leg + 200
+
+test "add and scale" := lap - leg == 600
+test "a ratio is a number" := lap / leg == 2
+test "lists of them sum" := [leg, lap].sum == 1400
+
+-- `arithmetic` proves things about them as about numbers.
+theorem Metres.addLess ∀ (a b c: Metres) (h: a < b): a + c < b + c := arithmetic

@@ -1539,6 +1539,13 @@ impl crate::queue::Check for NumberGroup {
         // A type other than `Nat`, `Int` and `Float` must have what the
         // operators need, as when it is expected from the start (step 1).
         let equality = matches!(top, Some(BinOp::Eq | BinOp::Ne(_) | BinOp::EqEq)) && !g.arith;
+        if (g.arith || g.minus.is_some())
+            && let Some(q) = quantity::quantity_of(cx, &t)?
+        {
+            let expected = if top.is_none() { Some(&t) } else { None };
+            let (term, _) = quantity::group(cx, &mut g, top, sides, expected, &q, decider, None)?;
+            return Ok(crate::queue::Resumed::Done(term));
+        }
         if !equality
             && matches!(classify(cx, &t)?, Class::Other)
             && let Some(notes) = g.unsupported(cx, &t)?

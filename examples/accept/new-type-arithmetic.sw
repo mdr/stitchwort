@@ -34,12 +34,19 @@ def legs: Float := further / far
 
 def laps: List Seconds := [a, b, Seconds 15]
 
+-- A group whose type is known only later, from the call after it.
+def gap: Seconds :=
+  let minus := (x y => x - y)
+  minus a b
+def worn: Seconds := laps.foldLeft (Seconds 200) (acc x => acc - x / 3)
+
 test "add and subtract" := total == Seconds 120 && left == Seconds 0
 test "scale" := tripled == Seconds 270 && doubled == Seconds 180 && halved == Seconds 45
 test "divide and remainder" := ratio == 3 && rest == Seconds 10
 test "mixed chain" := mixed == Seconds 230
 test "negate" := down == Metres (-5) && climb == Metres (-5)
 test "floats" := further.value == 6.5 && back.value == -2.5 && legs == 2.6
+test "typed later" := gap == Seconds 60 && worn == Seconds 155
 test "compare" := b < a && a + b > a && a / b < 4
 test "sum" := laps.sum == Seconds 135 && laps.sumBy (x => x * 2) == Seconds 270
 test "zero" := (Add.zero: Seconds) == Seconds 0 && ([]: List Seconds).sum == Seconds 0

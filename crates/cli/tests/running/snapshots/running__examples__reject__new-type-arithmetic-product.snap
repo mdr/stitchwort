@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `Seconds` times `Seconds` isn't `Seconds`: multiply the numbers, `a.value * b.value`
+   ╭─[ reject/new-type-arithmetic-product.sw:8:37 ]
+   │
+ 8 │ def area (a b: Seconds): Seconds := a * b
+   │                                     ──┬──  
+   │                                       ╰──── both sides of this `*` are `Seconds`
+   │ 
+   │ Note: a `Seconds` can be scaled by a plain `Nat`, as `2 * a`
+───╯

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/new-type-arithmetic-mixed.sw:8:52 ]
+   │
+ 8 │ def wait (s: Seconds) (m: Minutes): Seconds := s + m
+   │                                                    ┬  
+   │                                                    ╰── expected `Seconds`, but this has type `Minutes`
+   │ 
+   │ Note: this arithmetic is on `Seconds` because `Seconds` is expected here
+───╯
