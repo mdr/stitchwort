@@ -30610,7 +30610,7 @@
     {
       "id": 5221,
       "title": "Std List counting and sums from 2018 Day 3's sweep: countAll (xs.count (_ => True) = xs.length), sumByConstant (xs.sumBy (_ => c) = xs.length * c), countFilterAnd ((xs.filter q).count p = xs.count (x => q x && p x)), countPast/sumPast/sumBefore (cut a count or sum over a range where terms are zero past or before a point), sumAdjacent (telescoping a sum over a sorted list's neighbouring pairs of sums over [l, r) to the sum over [first, last))",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5221",
       "labels": [
@@ -30618,7 +30618,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Check std for equivalents first; adapt names and statements to std's conventions; full API docs.",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Check std for equivalents first; adapt names and statements to std's conventions; full API docs.\n\nProgress: lemmas added to std in d916afc01; hash snapshot (additions only), hash_stability/warning_pins/import_cost/pinned_hashes pass; audit of the 13 theorems passes.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -30626,7 +30626,7 @@
     {
       "id": 5222,
       "title": "Std sorted lists and pair ordering from 2018 Day 3's sweep: firstLe/leLast with lastOf (a sorted list's first and last elements bound all its elements); Pair Ord facts: isLessEq (compare (p, t) (q, u)) gives p ≤ q, and (p, t) ≤ (q, 0) with t ≠ 0 gives p < q (eventLePlace, endBeforeStart)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5221",
       "labels": [
@@ -30634,7 +30634,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Pair's order theorems now live in Ord/Pair.sw (SW-5196). Check std for equivalents first; full API docs.",
+      "body": "From Matt's AoC 2018 session, 30 Nov 2026: day 3's sweep-line proof, /Users/matt/repos/mdr/stitchwort-matt/aoc/src/Aoc/Year2018/Day03/Proofs/Sweep.sw (read-only; untracked; audit 38 theorems passed). Pair's order theorems now live in Ord/Pair.sw (SW-5196). Check std for equivalents first; full API docs.\n\nProgress: lemmas added to std in d916afc01; hash snapshot (additions only), hash_stability/warning_pins/import_cost/pinned_hashes pass; audit of the 13 theorems passes.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []

@@ -18,6 +18,12 @@ theorem List.sumByOne ∀ (xs: List a): List.sumBy xs (x => 1) = List.length xs 
   | [] => byComputing
   | [x, ..rest] => rewrite List.sumByCons rest x (x => 1) then Eq.cong Succ (List.sumByOne rest)
 
+--| Summing the same number `c` for each element is the length times `c`
+--| ([`List.sumByOne`] is `c = 1`).
+theorem List.sumByConstant ∀ (xs: List a) (c: Nat): List.sumBy xs (x => c) = List.length xs * c := match xs with
+  | [] => byComputing
+  | [x, ..rest] => rewrite List.sumByCons rest x (x => c), List.sumByConstant rest c then arithmetic
+
 --| An element's term is at most the sum.
 theorem List.memLeSumBy ∀ (f: a → Nat) (xs: List a) (x: a) (none: x ∈ xs): f x ≤ List.sumBy xs f := match xs, none with
   | [], none => none.impossible

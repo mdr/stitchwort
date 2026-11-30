@@ -121,6 +121,23 @@ theorem List.countFalse ∀ (xs: List a): List.count xs (x => False) = 0 := matc
   | [] => byComputing
   | [x, ..rest] => List.countFalse rest
 
+--| Counting with a test every element passes is the length.
+theorem List.countAll ∀ (xs: List a): List.count xs (x => True) = List.length xs := match xs with
+  | [] => byComputing
+  | [x, ..rest] => rewrite List.countCons rest x (x => True), List.countAll rest then arithmetic
+
+--| Counting the elements that pass `q` with a test `p` counts those that
+--| pass both.
+theorem List.countFilterAnd ∀ (xs: List a) (q p: a → Bool):
+    List.count (List.filter xs q) p = List.count xs (x => q x ∧ p x) :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      rewrite List.countCons rest x (item => q item ∧ p item) then
+        match kept: q x with
+          | True => rewrite List.countCons (List.filter rest q) x p, List.countFilterAnd rest q p
+          | False => rewrite List.countFilterAnd rest q p then arithmetic
+
 --| A count where no element passes is 0.
 theorem List.countNone ∀ (xs: List a) (p: a → Bool) (none: ∀ (x: a) => x ∈ xs → p x = False): List.count xs p = 0 :=
   match xs with
