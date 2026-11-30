@@ -32648,9 +32648,9 @@
     {
       "id": 5334,
       "title": "Formatter: a line comment after a theorem's statement, before a := calc body, makes stitchwort fmt print output that doesn't parse (the calc step is no longer indented past calc)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5334",
       "labels": [
         "kind:bug",
         "impact:low"
@@ -32684,9 +32684,9 @@
     {
       "id": 5336,
       "title": "L-MATCH-SOME (and its matches twin) also fire on a definition's own Some/None arms and on a def whose whole body is a match on a parameter or its field; with --fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5336",
       "labels": [
         "kind:improvement",
         "impact:low"
