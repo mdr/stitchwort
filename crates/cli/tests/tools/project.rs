@@ -279,6 +279,48 @@ fn check_lint_and_audit_include_the_namespaces_under_a_target() {
     );
 }
 
+/// `goal` and `check --only` take a namespace with every namespace under it,
+/// as `check` does, and not one that only starts with its name (SW-5310).
+#[test]
+fn goal_and_check_only_include_the_namespaces_under_a_target() {
+    let namespace =
+        |name: &str| format!("namespace {name}\n\ntheorem t (n: Nat): n + 0 = n := ?\n");
+    let files: Vec<(String, String)> = [
+        ("src/A.sw", "A"),
+        ("src/A/B.sw", "A.B"),
+        ("src/A/C.sw", "A.C"),
+        ("src/AB.sw", "AB"),
+    ]
+    .iter()
+    .map(|(path, name)| (path.to_string(), namespace(name)))
+    .collect();
+    let mut all: Vec<(&str, &str)> = vec![("stitchwort.yaml", "")];
+    all.extend(files.iter().map(|(p, t)| (p.as_str(), t.as_str())));
+    let dir = project("goal_only_children", &all);
+    let goals = |target: &str| {
+        let output = stitchwort(&dir, &["goal", target, "--json"]);
+        let json: serde_json::Value =
+            serde_json::from_slice(&output.stdout).expect("one JSON object");
+        json["open"].as_u64().expect("a count")
+    };
+    assert_eq!(goals("A"), 3);
+    assert_eq!(goals("A.B"), 1);
+    assert_eq!(goals("AB"), 1);
+
+    let checked = stitchwort(&dir, &["check", "A", "--only", "A.t"]);
+    assert!(
+        err(&checked).contains("checked 1 of 3 theorems"),
+        "{}",
+        err(&checked)
+    );
+    let checked = stitchwort(&dir, &["check", "A", "--only", "A.C.t"]);
+    assert!(
+        err(&checked).contains("checked 1 of 3 theorems"),
+        "{}",
+        err(&checked)
+    );
+}
+
 #[test]
 fn check_an_unknown_namespace() {
     let message = fails(

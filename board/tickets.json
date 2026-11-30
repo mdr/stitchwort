@@ -32247,7 +32247,7 @@
     {
       "id": 5310,
       "title": "stitchwort goal NAMESPACE and check --only still match a namespace exactly; take subtrees as check now does (SW-5304)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5310",
       "labels": [
@@ -32255,7 +32255,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5304 (30 Nov 2026). DeepSeek.",
+      "body": "From SW-5304 (30 Nov 2026). DeepSeek.\n\nDone: goal (load and filter) and check --only (driver Target::Theorems namespaces) take subtrees via one shared helper in the driver; AB is never matched by A. Test goal_and_check_only_include_the_namespaces_under_a_target. Not changed (single-namespace by nature): run, build --js, axioms, doc --dependents, test's own target.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
