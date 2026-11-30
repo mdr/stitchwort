@@ -35,7 +35,7 @@
 use std::rc::Rc;
 
 use crate::assumption::{Decl, relies_on};
-use crate::budget::Result;
+use crate::budget::{Limits, Result};
 use crate::collections::HashMap;
 use crate::ev::Ev;
 use crate::term::{DefId, ProofMark, Term};
@@ -73,6 +73,13 @@ impl CastStops {
             .iter()
             .position(|d| d.is_open_goal())
             .map_or(DefId(floor), |i| DefId(floor + i));
+        // `Budget::nesting` checks the stack only inside an operation. This
+        // one starts with fresh counters (so no earlier exhaustion makes a
+        // cast stop) and ends, restoring the caller's, when `of` returns.
+        let _op = g
+            .machine
+            .budget
+            .operation(Limits::stack_only(Limits::default().stack));
         let mut stops = CastStops {
             floor,
             unknown,
