@@ -91,7 +91,7 @@ theorem findPairAfterComplete ∀ (target: Nat) (seen: Set Nat) (before: List Na
 theorem findPairSound ∀ (target: Nat) (entries: List Nat) (a b: Nat)
     (found: findPair target entries = Some (a, b)):
     ((a, b) ∈ entries.pairs) ∧ (a + b = target) :=
-  let nothingSeen: ∀ (y: Nat) => Set.contains Set.empty y = True → y ∈ [] := y contained => cases
+  let nothingSeen: ∀ (y: Nat) => y ∈ Set.empty → y ∈ [] := y contained => cases
   match findPairAfterSound target Set.empty [] nothingSeen entries a b found with
     | Both (Inl (Both aNowhere bIn)) sum => aNowhere.impossible
     | Both (Inr inPairs) sum => Both inPairs sum

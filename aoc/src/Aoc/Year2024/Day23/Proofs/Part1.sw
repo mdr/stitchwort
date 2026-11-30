@@ -37,11 +37,10 @@ theorem madeElim ∀ (network: Network) (party: Party)
       let firstNeighbours := network.links.neighbours first
       List.anyElim
         (second =>
-          List.Mem party
-            (network.links.neighbours second
-              |> .intersect firstNeighbours
-              |> .toList
-              |> .map (third => ({ members = Set.fromList [first, second, third] }))))
+          party ∈ network.links.neighbours second
+            |> .intersect firstNeighbours
+            |> .toList
+            |> .map (third => ({ members = Set.fromList [first, second, third] })))
         goal
         firstNeighbours.toList
         (List.memFlatMapElim
@@ -176,8 +175,9 @@ theorem setsOfThreeIff ∀ (network: Network) (party: Party):
           let firstKeyed :=
             (Set.memToList network.links.keySet first).backward
               (hasLinksOfLinked network first second firstSecondLinked)
-          let thirdCommon: List.Mem third
-            (network.links.neighbours second |> .intersect (network.links.neighbours first) |> .toList) :=
+          let thirdCommon: third ∈ network.links.neighbours second
+            |> .intersect (network.links.neighbours first)
+            |> .toList :=
             (Set.memToList
               (network.links.neighbours second |> .intersect (network.links.neighbours first))
               third).backward
