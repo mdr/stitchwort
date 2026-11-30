@@ -224,7 +224,7 @@ impl Session {
                 let unknown: Vec<Diagnostic> = names
                     .iter()
                     .filter(|n| !known.contains(*n))
-                    .map(|n| unknown_namespace(project, n, &known))
+                    .map(|n| unknown_namespace(project, n, &known, &analysis.file_namespaces))
                     .collect();
                 if !unknown.is_empty() {
                     return Err(unknown);
@@ -238,7 +238,7 @@ impl Session {
                 let unknown: Vec<Diagnostic> = names
                     .iter()
                     .filter(|n| !known.contains(*n))
-                    .map(|n| unknown_namespace(project, n, &known))
+                    .map(|n| unknown_namespace(project, n, &known, &analysis.file_namespaces))
                     .collect();
                 if !unknown.is_empty() {
                     return Err(unknown);
@@ -252,7 +252,7 @@ impl Session {
                 let unknown: Vec<Diagnostic> = names
                     .iter()
                     .filter(|r| !known.iter().any(|n| under(n, r)))
-                    .map(|n| unknown_namespace(project, n, &known))
+                    .map(|n| unknown_namespace(project, n, &known, &analysis.file_namespaces))
                     .collect();
                 if !unknown.is_empty() {
                     return Err(unknown);
@@ -990,11 +990,47 @@ fn only_takes_theorems_hint(name: &str, analysis: &Analysis) -> Option<String> {
 
 /// `E-NAMESPACE-UNKNOWN`: a command named a namespace the project doesn't
 /// have.
-pub fn unknown_namespace(project: &str, name: &str, known: &BTreeSet<String>) -> Diagnostic {
+pub fn unknown_namespace(
+    project: &str,
+    name: &str,
+    known: &BTreeSet<String>,
+    file_namespaces: &BTreeMap<String, String>,
+) -> Diagnostic {
     let mut d = Diagnostic::error(
         "E-NAMESPACE-UNKNOWN",
         format!("there's no namespace `{name}` in project {project}/"),
     );
+    match files_named(file_namespaces, name).as_slice() {
+        [] => {}
+        [(file, namespace)] => {
+            d = d.with_note(format!(
+                "`{file}` declares the namespace `{namespace}`: name that instead"
+            ));
+        }
+        matches => {
+            let namespaces: BTreeSet<&str> = (matches.iter()).map(|(_, ns)| *ns).collect();
+            if namespaces.len() == 1 {
+                let (file, namespace) = matches[0];
+                d = d.with_note(format!(
+                    "`{file}` declares the namespace `{namespace}`: name that instead"
+                ));
+            } else {
+                let shown: Vec<String> = (matches.iter().take(3))
+                    .map(|(file, namespace)| format!("`{file}` declares {namespace}"))
+                    .collect();
+                let more = matches.len().saturating_sub(shown.len());
+                let more = if more == 0 {
+                    String::new()
+                } else {
+                    format!(", and {more} more")
+                };
+                d = d.with_note(format!(
+                    "{}: name the namespace of the file you meant",
+                    shown.join("; ") + &more
+                ));
+            }
+        }
+    }
     let nearest = known
         .iter()
         .map(|k| (stitchwort_elab::edit_distance(name, k), k))
@@ -1016,12 +1052,47 @@ pub fn unknown_namespace(project: &str, name: &str, known: &BTreeSet<String>) ->
     d
 }
 
+/// The project files a name given for a namespace could be: each file's
+/// path within the project (with or without `.sw`, with slashes or dotted),
+/// its file stem, or its namespace and the file's stem. More than one when
+/// a bare stem names several files.
+fn files_named<'a>(
+    file_namespaces: &'a BTreeMap<String, String>,
+    name: &str,
+) -> Vec<(&'a str, &'a str)> {
+    let name = name.strip_prefix("./").unwrap_or(name);
+    let mut matches = Vec::new();
+    for (path, namespace) in file_namespaces {
+        let no_sw = path.strip_suffix(".sw").unwrap_or(path);
+        let dotted = no_sw.replace('/', ".");
+        let relative = no_sw.strip_prefix("src/").unwrap_or(no_sw);
+        let relative_dotted = relative.replace('/', ".");
+        let stem = no_sw.rsplit('/').next().unwrap_or(no_sw);
+        let namespace_stem = format!("{namespace}.{stem}");
+        if name == path
+            || name == no_sw
+            || name == dotted
+            || name == relative
+            || name == relative_dotted
+            || name == stem
+            || name == namespace_stem
+        {
+            matches.push((path.as_str(), namespace.as_str()));
+        }
+    }
+    matches
+}
+
 /// What reading a project's files finds.
 pub struct Analysis {
     /// By name.
     pub namespaces: Vec<Namespace>,
     /// Each namespace's position in `namespaces`, by name.
     by_name: BTreeMap<String, usize>,
+    /// Each file's path within the project, and the namespace it declares:
+    /// for a name given where a namespace is expected that is really one of
+    /// its files (SW-5186).
+    pub file_namespaces: BTreeMap<String, String>,
     /// Problems that stop everything: files with no namespace, names that
     /// can't be namespaces, namespaces that clash.
     pub diagnostics: Vec<Diagnostic>,
@@ -1564,6 +1635,7 @@ fn analyse_units(
         parse_errors: Vec<Diagnostic>,
     }
     let mut found: BTreeMap<String, Found> = BTreeMap::new();
+    let mut file_namespaces = BTreeMap::new();
     for file in files {
         let Unit {
             path,
@@ -1614,6 +1686,7 @@ fn analyse_units(
             diagnostics.push(d);
             continue;
         }
+        file_namespaces.insert(path.clone(), line.path.text.clone());
         let entry = found
             .entry(line.path.text.clone())
             .or_insert_with(|| Found {
@@ -1699,6 +1772,7 @@ fn analyse_units(
     Analysis {
         namespaces,
         by_name,
+        file_namespaces,
         diagnostics,
     }
 }

@@ -896,6 +896,43 @@ fn an_unknown_namespace_names_the_ones_it_ends_like() {
     assert!(message.contains("`Deep.Inner`"), "{message}");
 }
 
+/// A name that is a project file's stem, dotted path, or namespace and stem
+/// rather than a namespace says which namespace the file declares
+/// (SW-5186).
+#[test]
+fn an_unknown_namespace_naming_a_project_file_says_its_namespace() {
+    let dir = project(
+        "unknown_file_namespace",
+        &[
+            ("stitchwort.yaml", ""),
+            (
+                "src/deep/inner.sw",
+                "namespace Deep.Inner\n\ndef x: Nat := 1\n",
+            ),
+            (
+                "src/helpers/util.sw",
+                "namespace Helpers\n\ndef y: Nat := 1\n",
+            ),
+        ],
+    );
+    for command in ["lint", "check"] {
+        for (name, file, namespace) in [
+            ("inner", "src/deep/inner.sw", "Deep.Inner"),
+            ("src.deep.inner", "src/deep/inner.sw", "Deep.Inner"),
+            ("Deep.Inner.inner", "src/deep/inner.sw", "Deep.Inner"),
+            ("util", "src/helpers/util.sw", "Helpers"),
+        ] {
+            let message = fails(&dir, &[command, name], "E-NAMESPACE-UNKNOWN");
+            assert!(
+                message.contains(&format!(
+                    "`{file}` declares the namespace `{namespace}`: name that instead"
+                )),
+                "{command} {name}: {message}"
+            );
+        }
+    }
+}
+
 #[test]
 fn lint_a_project_file_names_its_namespace_and_counts_no_hints() {
     let dir = lint_project("lint_file");
