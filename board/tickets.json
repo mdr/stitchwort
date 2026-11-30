@@ -1,5 +1,5 @@
 {
-  "next": 5230,
+  "next": 5231,
   "tickets": [
     {
       "id": 47,
@@ -30748,6 +30748,22 @@
       ],
       "epic": "syntax-language",
       "body": "From the SW-5225 sweep, 30 Nov 2026: --fix turned Nat.xor 29 7 into Nat.xor (m := 29) (n := 7); reverted by hand, leaving 5 hints in 2024 Day 17 Tests. Changing what the lint flags is Matt's (D-question when ready). Options: an attribute on the callee (@[symmetric]) or a rule for parameters of the same type named m/n or a/b.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5230,
+      "title": "L-SHADOW: skip lambda parameters inside a theorem's proof (D3815); let names and pattern binders in proofs, and lambdas in programs, specs and tests, still fire; then hand-rename the ~15 proof hints left",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3815 (Matt, 30 Nov 2026: 'I'm happy with that'), from docs/reviews/SW-5223-hint-triage.md section 1: in the sample 63 of 71 proof hints were lambdas restating a program's function (S1) or introducing a statement's variables (S2), where renaming reads worse. D3803 and D3805 stand. Implementation in crates/elab/src/lint_shadow.rs; update docs (lint docs, docs/syntax.md); test both directions; then a Sonnet rename sweep of what's left (S3 may become rewrite … at h then).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
