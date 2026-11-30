@@ -30904,7 +30904,7 @@
     {
       "id": 5238,
       "title": "A decision made on a let body that still has something waiting (an untyped lambda parameter) gives a different term from the annotated one, which proofs can't match (expected e => 1 < e.snd, found e => 2 <= e.snd)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5238",
       "labels": [
@@ -30912,7 +30912,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis (docs/reviews/SW-5215-comparison-let.md) finding 1; probes d.sw, e.sw copied from /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/d3816/probe. Reproduce first.",
+      "body": "D3816 Fable analysis (docs/reviews/SW-5215-comparison-let.md) finding 1; probes d.sw, e.sw copied from /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/d3816/probe. Reproduce first.\n\nLane (Opus, 30 Nov): cause: check.rs decision_blocker looked for unsolved operator dictionaries in the proposition as written (`big x`), not through the let's value, so a decision resumed once `.snd` was filled went through the `>`'s dictionary while still unknown (`Ord.decLessThan [?d] 1 x.snd`), a term not convertible with `Nat.leq 2 x.snd`. Fix: at Depth::Value the dictionaries are looked for in the value. Test: examples/accept/let-lambda-waiting-decided.sw (fails before, passes after). No hashes moved.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -30920,7 +30920,7 @@
     {
       "id": 5239,
       "title": "A rewrite rule mentioning a let whose lambda had a waiting part never sees it settled: 'found no (entries.filter (e => _)).length'",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5238",
       "labels": [
@@ -30928,7 +30928,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis finding 2; probe f.sw. Reproduce first.",
+      "body": "D3816 Fable analysis finding 2; probe f.sw. Reproduce first.\n\nLane (Opus, 30 Nov): cause: a rewrite rule's settle resumes only its own checks (invariant 3), so a let's `.snd` (and the decision waiting on it) stayed a placeholder in the rule, which matching can't see through. Fix: a rewrite rule notes that it depends on a check from before it; if the tactic fails, tactic_or_wait runs it once more with the rule resuming every ready check from before it (queue.rs resume_rule_dependencies); only failures retry, so accepted programs are unchanged. Test: examples/accept/let-lambda-waiting-rewrite.sw. SW-5240 has a different cause (see the lane report).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
@@ -30944,7 +30944,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.",
+      "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.\n\nSW-5238 lane (30 Nov): not the same cause, not fixed. `less: x < 3` computes to `Nat.leq x 2 = True`; the expected `small x` is `Ord.lessThan [Nat inst] x ?lit`, with the literal's placeholder ready (its type is known) but not resumed, as it is outside the let-type's check (invariant 3). Tri-state unification compares the two `Nat.leq` calls by arguments (`x` against `Succ x`) and answers No rather than Blocked on ?lit, so compare_waiting doesn't wait. Options: make unify_waiting answer Blocked when a side, unfolded, is stuck on a pending unknown (unifier change); or resume ready older checks at a would-be mismatch (risky inside try-and-undo sites).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
