@@ -87,7 +87,7 @@ theorem coverageAt ∀ (claims: List Claim) (point: Point): (coverage claims).ge
 theorem part1Correct ∀ (claims: List Claim):
     ∃ (inches: List Point) => Overlapping claims inches ∧ solvePart1 claims = inches.length :=
   let covering := coverage claims
-  let overOne: (Point, Nat) → Bool := entry => entry.snd > 1
+  let overOne := (entry: (Point, Nat)) => entry.snd > 1
   let entries := covering.toList.filter overOne
   let members: ∀ (point: Point) => point ∈ entries.map Pair.fst ↔ coveredBy claims point ≥ 2 := point =>
     {

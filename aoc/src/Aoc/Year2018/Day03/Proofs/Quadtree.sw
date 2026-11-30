@@ -487,7 +487,7 @@ theorem countAtLeastCount ∀ (quad: Quad) (level above atLeast: Nat) (origin: P
       let bottomLeftCorner: Point := { x = origin.x, y = origin.y + half }
       let bottomRightCorner: Point := { x = origin.x + half, y = origin.y + half }
       let split := Split extra topLeft topRight bottomLeft bottomRight
-      let enough: Point → Bool := point => above + split.countAt (Succ below) origin point ≥ atLeast
+      let enough := (point: Point) => above + split.countAt (Succ below) origin point ≥ atLeast
       let pieceA: (quadPoints below origin).count enough = topLeft.countAtLeast below (above + extra) atLeast :=
         rewrite countAtLeastCount topLeft below (above + extra) atLeast origin fitsA then
           List.countCongMem _ _ _ (point member =>
@@ -677,7 +677,7 @@ theorem part1QuadtreeCorrect ∀ (claims: List Claim):
     ∃ (inches: List Point) => Overlapping claims inches ∧ solvePart1Quadtree claims = inches.length :=
   let tree := Quadtree.of claims
   let all := quadPoints tree.level Quadtree.origin
-  let twice: Point → Bool := point => coveredBy claims point ≥ 2
+  let twice := (point: Point) => coveredBy claims point ≥ 2
   let inches := all.filter twice
   let members: ∀ (point: Point) => point ∈ inches ↔ coveredBy claims point ≥ 2 := point =>
     {
@@ -716,7 +716,7 @@ theorem part2QuadtreeSound ∀ (claims: List Claim) (id: Nat)
     (found: solvePart2Quadtree claims = Some id):
     ∃ (place: Nat) (claim: Claim) => Intact claims place claim ∧ claim.id = id :=
   let tree := Quadtree.of claims
-  let alone: Claim → Bool := claim => tree.root.mostWithin tree.level Quadtree.origin claim.rect 0 ≤ 1
+  let alone := (claim: Claim) => tree.root.mostWithin tree.level Quadtree.origin claim.rect 0 ≤ 1
   match c: claims.find alone with
     | Some claim =>
       let (passes, member) := List.findSome claims alone claim c
@@ -752,7 +752,7 @@ theorem part2QuadtreeComplete ∀ (claims: List Claim)
     ¬Intact claims place claim :=
   (atPlace, apart) =>
     let tree := Quadtree.of claims
-    let alone: Claim → Bool := candidate => tree.root.mostWithin tree.level Quadtree.origin candidate.rect 0 ≤ 1
+    let alone := (candidate: Claim) => tree.root.mostWithin tree.level Quadtree.origin candidate.rect 0 ≤ 1
     let member := List.memOfGet claims place claim atPlace
     let atMostOnce: tree.root.mostWithin tree.level Quadtree.origin claim.rect 0 ≤ 1 :=
       mostBelow tree.root tree.level Quadtree.origin claim.rect 0 1 (point inside inClaim =>
