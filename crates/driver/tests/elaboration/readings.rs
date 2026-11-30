@@ -337,7 +337,7 @@ def inRange (lo x hi: Nat): Bool := Nat.leq lo x && Nat.leq x hi
 
 @[reading]
 theorem inRangeReads (lo x hi: Nat): inRange lo x hi ↔ lo ≤ x ∧ x ≤ hi :=
-  { forward = h => h.read, backward = r => Both r.left r.right }
+  { forward = .read, backward = r => Both r.left r.right }
 ";
     let reading = "@[reading]
 theorem isSmallReads (n: Nat): isSmall n ↔ Small n := { forward = h => h, backward = h => h }";

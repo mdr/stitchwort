@@ -141,7 +141,7 @@ theorem notAccessible ∀ (grid: Grid) (s: Cells) (r c: Nat)
 --| No accessible roll: stable.
 theorem noneStable ∀ (grid: Grid) (s: Cells) (ins: Inside grid s) (h: accCount grid s = 0): Stable grid s :=
   stableWhere grid s ins (r c hr hc hs =>
-    notAccessible grid s r c (countNone grid (r c => grid.accessible s r c) h r c hr hc) hs)
+    notAccessible grid s r c (countNone grid (i j => grid.accessible s i j) h r c hr hc) hs)
 
 theorem stableNotAccessible ∀ (grid: Grid) (s: Cells)
     (stable: Stable grid s) (r c: Nat):
@@ -170,7 +170,7 @@ theorem roundsStable ∀ (grid: Grid) (fuel: Nat) (s: Cells)
             (Bool.trueNotFalse
               (Eq.trans
                 (Eq.flipped (rollIsRoll (s x y) hxy))
-                (countNone grid (x y => s x y == Roll) arithmetic x y hx hy))))
+                (countNone grid (i j => s i j == Roll) arithmetic x y hx hy))))
         r
         c
         hs
