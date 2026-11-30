@@ -30858,9 +30858,9 @@
     {
       "id": 5234,
       "title": "E-CALC-STEP's note prints unreduced lambda applications, '(x1 => x1 <= y) claim.rect.corner.y' for 'claim.rect.corner.y <= y': beta-reduce before printing",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5234",
       "labels": [
         "kind:bug",
         "impact:low"
@@ -30984,9 +30984,9 @@
     {
       "id": 5241,
       "title": "D3816 B: where a function returning Bool is expected, accept one returning a decidable proposition, decided at each argument (x => f x as the Bool test; Nat/Int comparisons read as Nat.leq etc.), any number of arguments; fires only where today is an error; after SW-5238 and SW-5239 so proofs see the annotated term; fallback D (retry with the let's whole expected type) if those run past ~2 h",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5241",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -31218,7 +31218,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the SW-5238/5239 lane (Opus, 30 Nov 2026). Untested; reproduce first.\n\nReproduced by the SW-5238 review (30 Nov): let get := e => e.snd; arithmetic [sqBig (get x)] fails with E-ARITHMETIC on main and the lane, while the annotated let checks (settled_fact, queue.rs:1759, never records a rule dependency). Probe p2.sw in docs/reviews/SW-5238-postponement-review.md's folder notes; cases not probed yet.\n",
+      "body": "From the SW-5238/5239 lane (Opus, 30 Nov 2026). Untested; reproduce first.\n\nReproduced by the SW-5238 review (30 Nov): let get := e => e.snd; arithmetic [sqBig (get x)] fails with E-ARITHMETIC on main and the lane, while the annotated let checks (settled_fact, queue.rs:1759, never records a rule dependency). Probe p2.sw in docs/reviews/SW-5238-postponement-review.md's folder notes; cases not probed yet.\n\nD3819 (30 Nov): to be covered by SW-5259's scope rule rather than extending the retry; held until the pilot reports.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
