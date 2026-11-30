@@ -10,8 +10,8 @@ type Vec (a: Type): Nat → Type =
 
 def short: Vec Nat n → Nat
   | VNil => 0
-  | VCons x VNil => 1
-  | v => 2
+  | VCons _x VNil => 1
+  | _v => 2
 
 theorem shortEmpty: short VNil = 0 := short.eq1
 

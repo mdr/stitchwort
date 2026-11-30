@@ -177,13 +177,29 @@ fn report_unused(
             used.insert(n.text.split('.').next().unwrap_or(""));
         }
     }
-    for b in binders {
-        let n = &b.name.text;
-        if n.starts_with('_') || n.starts_with('%') || used.contains(n.as_str()) {
-            continue;
-        }
-        found.push(unused_diagnostic(b.name, b.pun));
+    let unused: Vec<&Binder<'_>> = (binders.iter())
+        .filter(|b| {
+            let n = &b.name.text;
+            !(n.starts_with('_') || n.starts_with('%') || used.contains(n.as_str()))
+        })
+        .collect();
+    // An arm with an open goal (`?`) is still being written: the name is
+    // there to be used in what fills it.
+    if unused.is_empty() || has_goal(exprs) {
+        return;
     }
+    found.extend(unused.iter().map(|b| unused_diagnostic(b.name, b.pun)));
+}
+
+fn has_goal(exprs: &[&Expr]) -> bool {
+    let mut stack: Vec<&Expr> = exprs.to_vec();
+    while let Some(e) = stack.pop() {
+        if matches!(e, Expr::Goal(_)) {
+            return true;
+        }
+        sub_expressions(e, &mut stack);
+    }
+    false
 }
 
 /// The message of the first label tells the fix to write `name = _`.
@@ -196,13 +212,10 @@ fn unused_diagnostic(name: &Name, pun: bool) -> Diagnostic {
     } else {
         format!("`{n}` is never used")
     };
-    Diagnostic::hint(
-        UNUSED_PATTERN,
-        format!("the pattern variable `{n}` is never used"),
-    )
-    .with_label(name.span, label)
-    .with_note(
-        "write `_` where the name is, or a name starting with `_` to keep it for the reader \
+    Diagnostic::hint(UNUSED_PATTERN, "a pattern variable nothing uses")
+        .with_label(name.span, label)
+        .with_note(
+            "write `_` where the name is, or a name starting with `_` to keep it for the reader \
              (docs/syntax.md, \"Lints\"); the quick fix writes `_`",
-    )
+        )
 }

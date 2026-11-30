@@ -14,15 +14,15 @@ type Around (k: Nat): Prop = | MkAround (q: Q2 k)
 def ga (k: Nat): Around k → Nat
   | MkAround q =>
     match q with
-      | MkQ2 w => 7
+      | MkQ2 _w => 7
 
 theorem apart ∀ (o: Around 1): ga 1 o = 7 := byComputing
 
 type Box = { n: Nat, q: Q2 n }
 
 def gb: Box → Nat
-  | { n, q } =>
+  | { n = _n, q } =>
     match q with
-      | MkQ2 w => 3
+      | MkQ2 _w => 3
 
 theorem unknown ∀ (b: Box): gb b = 3 := byComputing

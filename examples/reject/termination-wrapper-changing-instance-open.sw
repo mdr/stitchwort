@@ -17,6 +17,6 @@ def m (t: Nat → Type)
   | TRefl, TRefl, w => m2 t es n w
 
 def m2 (t: Nat → Type) (es: (n: Nat) → TEq (t n) (P (t (Succ n)) Nat)) (n: Nat): (w: R (P (t (Succ n)) Nat)) → Nat
-  | { only = { fst = x, snd = y } } => f t es (Succ n) { only = x }
+  | { only = { fst = x, snd = _y } } => f t es (Succ n) { only = x }
 
 theorem z ∀ (t: Nat → Type) (es: (n: Nat) → TEq (t n) (P (t (Succ n)) Nat)) (n: Nat) (w: R (t n)): f t es n w = 0 := byComputing

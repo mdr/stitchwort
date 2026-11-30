@@ -8,8 +8,8 @@ import Std (Effect, List)
 import Std.Effect.Comp (Done, Call)
 
 def IsDone [a: Type]: Effect.Comp Effect.NoOp Effect.NoRes a → Prop
-  | Done value => Unit
-  | Call () rest
+  | Done _value => Unit
+  | Call () _rest
 
 type Box =
   | MkBox (content: Effect.Comp Effect.NoOp Effect.NoRes Nat)

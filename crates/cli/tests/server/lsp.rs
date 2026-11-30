@@ -719,7 +719,7 @@ fn hover_shows_the_generated_equations() {
     let dir = temp_dir("equations");
     let file = dir.join("eq.sw");
     let text =
-        "def kind: Nat → Nat\n  | 3 => 1\n  | 7 => 2\n  | n => 0\n\ndef plain: Nat := kind 3\n";
+        "def kind: Nat → Nat\n  | 3 => 1\n  | 7 => 2\n  | _n => 0\n\ndef plain: Nat := kind 3\n";
     std::fs::write(&file, text).unwrap();
     let uri = uri(&file);
     let mut client = Client::start();
@@ -732,7 +732,7 @@ fn hover_shows_the_generated_equations() {
         "{kind}"
     );
     assert!(
-        kind.contains("- `kind.eq3`: `n ≠ 3 → n ≠ 7 → kind n = 0`"),
+        kind.contains("- `kind.eq3`: `_n ≠ 3 → _n ≠ 7 → kind _n = 0`"),
         "{kind}"
     );
     let hover = client.at("textDocument/hover", &uri, 5, 5);

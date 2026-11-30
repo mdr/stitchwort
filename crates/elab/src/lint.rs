@@ -1721,11 +1721,14 @@ pub fn fix_data(d: &Diagnostic) -> Option<String> {
 /// [`fix_data`] from the diagnostic's code and its labels' messages.
 pub fn fix_data_of<'a>(code: &str, mut labels: impl Iterator<Item = &'a str>) -> Option<String> {
     if code == UNUSED_PATTERN {
+        // The text written in the name's place: `_`, or `name = _` for a
+        // record field written by its name alone.
         let first = labels.next()?;
+        let name = first.strip_prefix('`')?.split_once('`')?.0;
         return Some(if first.ends_with(crate::lint_unused_pattern::PUNNED) {
-            "pun".to_string()
+            format!("{name} = _")
         } else {
-            String::new()
+            "_".to_string()
         });
     }
     (code == NAMED_ARGUMENTS).then(|| {
