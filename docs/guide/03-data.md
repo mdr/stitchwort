@@ -565,6 +565,16 @@ def timeout: Seconds := 30
 test "a numeral is a Seconds" := timeout == Seconds 30
 ```
 
+A range over a `new` type over `Nat` is a list of that type: `a ..< b` and `a ..= b` take both ends from the type (a bare number is the usual error, unless the type has `with literals`), and a comprehension over one works too. It is the `Nat` range of the values, mapped through the constructor, so the library's lemmas about ranges apply to `a.value ..< b.value`:
+
+<!-- snippet: data.sw#new-ranges -->
+```stitchwort
+def Seconds.upTo (a b: Seconds): List Seconds := a ..< b
+
+test "a range of seconds" := Seconds.upTo 3 5 == [Seconds 3, Seconds 4]
+test "through, a comprehension" := [for s in Seconds 1 ..= Seconds 3, if s.value ≠ 2 => s] == [Seconds 1, Seconds 3]
+```
+
 In proofs, `arithmetic` treats a `new` type over `Nat` or `Int` as its number: `a < b` is `a.value < b.value`, an equation `a = b` is `a.value = b.value` (as a goal or a fact), and `Seconds n` has the value `n`:
 
 <!-- snippet: data.sw#new-arithmetic -->

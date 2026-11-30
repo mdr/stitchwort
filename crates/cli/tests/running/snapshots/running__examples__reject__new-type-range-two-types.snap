@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/new-type-range-two-types.sw:8:56 ]
+   │
+ 8 │ def span (a: Minute) (b: Second): List Minute := a ..< b
+   │                                                        ┬  
+   │                                                        ╰── expected `Minute`, but this has type `Second`
+───╯

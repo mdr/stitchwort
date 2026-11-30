@@ -13,10 +13,11 @@
 //! imports `T` sees it with the type's other names.
 
 use num_bigint::BigUint;
+use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{eval, force};
 use stitchwort_core::{DataId, Term, Value};
 use stitchwort_syntax::Diagnostic;
-use stitchwort_syntax::ast::Expr;
+use stitchwort_syntax::ast::{BinOp, Expr, Name, NodeId};
 
 use crate::Elaborator;
 use crate::Result;
@@ -151,4 +152,77 @@ pub(crate) fn mismatch_note(
             name.text
         )
     })
+}
+
+/// Whether `ty` is a `new` type.
+pub(crate) fn is_new_type(cx: &Ctx, ty: &Value) -> Result<bool> {
+    Ok(new_type_of(cx, ty)?.is_some())
+}
+
+/// The `new` type over `Nat` (no parameters) that an end of the range
+/// `a ..< b` has, if one does: found by inferring the ends and then
+/// forgetting it, as `membership::container_kind` does, so the range is
+/// elaborated once, whichever way it goes. An end that doesn't infer
+/// decides nothing (its own error is reported when the range is built).
+fn range_type(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<Option<DataId>> {
+    let nat = crate::check::builtin_data(cx, Builtin::Nat)?;
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let mut found = None;
+    for end in [a, b] {
+        // A numeral's type comes from its other end.
+        if crate::numbers::literal(end).is_some() {
+            continue;
+        }
+        let ty = match crate::check::infer(cx, end) {
+            Ok((_, ty)) => ty,
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => continue,
+        };
+        let Some((d, args)) = new_type_of(cx, &ty)? else {
+            continue;
+        };
+        if args.is_empty()
+            && matches!(force(&cx.g(), base(cx, d, &args)?)?, Value::Data(n, _) if n == nat)
+        {
+            found = Some(d);
+            break;
+        }
+    }
+    snapshot.restore(cx);
+    Ok(found)
+}
+
+/// `a ..< b` and `a ..= b` where an end is a `new` type over `Nat` (no
+/// parameters): the `Nat` range of the `.value`s, mapped through the
+/// constructor, `(a.value ..< b.value).map T`. The other end is checked
+/// at `T`, so a literal is `T`'s (the note, or `with literals`). `None`
+/// when neither end has such a type: the ordinary range, whose messages
+/// are unchanged.
+pub(crate) fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<Option<(Term, Value)>> {
+    let Some(d) = range_type(cx, a, b)? else {
+        return Ok(None);
+    };
+    let span = a.span().to(b.span());
+    let name = |text: String| Name { text, span };
+    let ctor = written(cx, d);
+    let var = |text: &str| Expr::Var(name(text.to_string()));
+    let value = |e: &Expr| {
+        Expr::Field(
+            Box::new(Expr::Ann(Box::new(e.clone()), Box::new(var(&ctor)), span)),
+            name("value".into()),
+            NodeId::fresh(),
+        )
+    };
+    let end = match op {
+        BinOp::RangeThrough => Expr::Binary(
+            BinOp::Add,
+            Box::new(value(b)),
+            Box::new(Expr::Num(1u32.into(), b.span())),
+        ),
+        _ => value(b),
+    };
+    let app = |f: Expr, x: Expr| Expr::App(Box::new(f), Box::new(x));
+    let numbers = app(app(var("Std.List.range"), value(a)), end);
+    let call = app(app(var("Std.List.map"), numbers), var(&ctor));
+    crate::check::infer(cx, &call).map(Some)
 }

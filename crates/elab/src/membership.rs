@@ -30,6 +30,9 @@ use crate::{Ctx, Global};
 enum Container {
     /// A list, or a type not known yet (taken to be a list).
     List,
+    /// A list of a `new` type, as a range over one is (`List.inRange` is
+    /// `Nat`'s, so a written range of these is tested by walking it).
+    NewList,
     /// A `Set`, or a `Map` (its keys).
     Keys,
 }
@@ -42,7 +45,7 @@ pub(crate) fn infer_member(
     container: &Expr,
 ) -> Result<(Term, Value)> {
     let prop = match container_kind(cx, container)? {
-        Container::List => list_mem(op, elem, container),
+        Container::List | Container::NewList => list_mem(op, elem, container),
         Container::Keys => keys_prop(op, elem, container),
     };
     infer(cx, &prop)
@@ -65,7 +68,7 @@ pub(crate) fn check_member(
             Some(range) => in_range(op, elem, range),
             None => list_mem(op, elem, container),
         },
-        Container::List => list_mem(op, elem, container),
+        Container::List | Container::NewList => list_mem(op, elem, container),
         Container::Keys if is_bool(cx, expected)? => contains(op, elem, container),
         Container::Keys => keys_prop(op, elem, container),
     };
@@ -96,7 +99,16 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
         Ok(Value::Data(d, _)) => {
             let g = cx.g();
             if g.env.registry().is_data(Builtin::List, *d) {
-                Some(Container::List)
+                let elem = match &ty {
+                    Ok(Value::Data(_, params)) => params.first().cloned(),
+                    _ => None,
+                };
+                match elem {
+                    Some(elem) if crate::new_types::is_new_type(cx, &elem)? => {
+                        Some(Container::NewList)
+                    }
+                    _ => Some(Container::List),
+                }
             } else if g.env.registry().loaded_data(Builtin::Map) == Some(*d)
                 || matches!(cx.e.named("Std.Set"), Some((Global::Data(set), _)) if set == d)
             {
