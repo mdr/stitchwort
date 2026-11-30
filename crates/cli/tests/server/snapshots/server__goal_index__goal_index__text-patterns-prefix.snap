@@ -39,6 +39,44 @@ expression: json
     "severity": "goal"
   },
   {
+    "code": "L-SHADOW",
+    "file": 0,
+    "fixes": [],
+    "labels": [
+      {
+        "file": 0,
+        "message": "this `let` binds `rest` again",
+        "range": [
+          11,
+          25,
+          11,
+          29
+        ]
+      },
+      {
+        "file": 0,
+        "message": "the `rest` it hides",
+        "range": [
+          11,
+          12,
+          11,
+          16
+        ]
+      }
+    ],
+    "message": "`rest` hides the `rest` bound by the enclosing match arm (see the second label); give it its own name",
+    "notes": [
+      "two things with one name in one scope read as one; renaming the inner (or the outer) one is the author's choice, so there is no quick fix (docs/syntax.md, \"Lints\")"
+    ],
+    "range": [
+      11,
+      25,
+      11,
+      29
+    ],
+    "severity": "hint"
+  },
+  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],

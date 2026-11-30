@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-177 lemmas, 52 goals without one
+179 lemmas, 52 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -69,6 +69,8 @@ arm-as-written-text goal 12: no lemma
 arm-as-written-text goal 13: theorem characterGoal2 (p: Char → Prop) (c: Char) (h: c ≠ 'a'): p c := ?
 arm-as-written-text goal 14: no lemma
 arm-as-written-text goal 15: theorem charactersGoal2 (p: List Char → Prop) (l: List Char): p l := ?
+auto-argument-hole-beside-match goal 1: def withDraftGoal1 (k: Nat) (hk: k ≠ 5): Nat := ?
+auto-argument-hole-beside-match goal 2: def inArmGoal1 (hk: 3 ≠ 5): Nat := ?
 beside-error goal 1: theorem zeroMulGoal1: 0 * 0 = 0 * 0 := ?
 bool-constant-branches goal 1: theorem orFalseGoal1 (b: Bool): b = (if b then True else False) := ?
 bool-constant-branches goal 2: theorem allTwoGoal1 (b: Bool) (c: Bool): [b, c].all (x => x) = b := ?

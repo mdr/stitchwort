@@ -1,0 +1,82 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "k",
+          "type": "Nat"
+        },
+        {
+          "name": "hk",
+          "type": "k ≠ 5"
+        }
+      ],
+      "lemma": "def withDraftGoal1 (k: Nat) (hk: k ≠ 5): Nat := ?",
+      "target": "Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "k: Nat\nhk: k ≠ 5\n⊢ Nat",
+        "range": [
+          10,
+          20,
+          10,
+          21
+        ]
+      }
+    ],
+    "message": "in `withDraft`",
+    "notes": [],
+    "range": [
+      10,
+      20,
+      10,
+      21
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "hk",
+          "type": "3 ≠ 5"
+        }
+      ],
+      "lemma": "def inArmGoal1 (hk: 3 ≠ 5): Nat := ?",
+      "target": "Nat"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "hk: 3 ≠ 5\n⊢ Nat",
+        "range": [
+          14,
+          23,
+          14,
+          24
+        ]
+      }
+    ],
+    "message": "in `inArm`",
+    "notes": [],
+    "range": [
+      14,
+      23,
+      14,
+      24
+    ],
+    "severity": "goal"
+  }
+]

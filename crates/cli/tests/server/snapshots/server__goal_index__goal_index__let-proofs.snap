@@ -4,6 +4,50 @@ expression: json
 ---
 [
   {
+    "code": "L-RANGE",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              4,
+              39,
+              4,
+              53
+            ],
+            "replacement": "0 ..< n"
+          }
+        ],
+        "title": "Write a range"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "write `a ..< b`",
+        "range": [
+          4,
+          39,
+          4,
+          53
+        ]
+      }
+    ],
+    "message": "write `List.range a b` as the range `a ..< b`",
+    "notes": [
+      "`a ..< b` is `List.range a b` and `a ..= b` is `List.range a (b + 1)`, the same term (docs/syntax.md, \"Ranges\"); the quick fix \"Write a range\" does it"
+    ],
+    "range": [
+      4,
+      39,
+      4,
+      53
+    ],
+    "severity": "hint"
+  },
+  {
     "code": "GOAL",
     "file": 0,
     "fixes": [],
