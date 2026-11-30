@@ -1,5 +1,5 @@
 {
-  "next": 5263,
+  "next": 5265,
   "tickets": [
     {
       "id": 47,
@@ -31351,6 +31351,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5233 (Opus, 30 Nov 2026), seen in a draft reject example (noneHeld). Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5263,
+      "title": "lint --fix's convertibility trial never checks a fix inside a lifted match helper: helpers are matched across the edit by name, so the owner looks unchanged, and the helper's failed comparison is dropped as 'generated' (name prefix owner.), which also catches user-written owner.x declarations; read %match helpers by their old body and decide 'generated' from what the elaborator emitted",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5248 review F1, F2 (also F5: recursive declarations compared with self-reference pointing at the new definition; F6: helper recursion check misses cycles through another helper, stack overflow): docs/reviews/SW-5248-case-tree-conv-review.md, probe p5 (e2 applied unchecked on main and lane). On main before SW-5248. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5264,
+      "title": "lint --fix --json refusals give some line numbers from before the edit and some from after; report all against the file as the user has it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5248 review F11, probe p3. Reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
