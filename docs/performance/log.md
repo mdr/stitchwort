@@ -44,6 +44,34 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 30 Nov 2026
+
+### SW-5121: the check-time lints stop allocating per expression node
+
+- **Problem.** `stitchwort-bench::baseline counts_have_not_regressed` failed
+  on `check-nested-apps` (`f (f (… 0))`, 2,000 deep): allocations 78,604
+  recorded, 86,625 (+10.2%) and then 90,650 (+15.3%) measured; steps,
+  visits and peak heap unchanged. Overmind first saw it after `f7fa390b4`.
+- **Cause (measured, `git bisect --first-parent` on the one case, counts
+  only).** Two merges, each about 4 allocations per nesting level:
+  `23eb69ca8` (SW-5069: L-NAMED-ARGUMENTS) +8,002: `named_arguments` ran on
+  every application and built `call_parts`' vector, the parameter list
+  (a `String` per parameter) and the positional vector before finding that
+  fewer than two arguments were literals. `55d023b25` (SW-5134/5135/5136:
+  L-SHADOW) +4,025: `shadow_walk` made a fresh `children` vector for each
+  node, and `shadow_expr_children` a fresh `subs` vector.
+- **Change.** `named_arguments` counts, by walking the application chain,
+  the arguments that could be literals (`Num`, `Neg`, `Var`), and returns at
+  once with fewer than two: no result changes, since two literals are
+  needed to report. `shadow_walk` keeps one `children` and one `subs`
+  buffer for the whole walk and drains them.
+- **Result (measured, `--no-time`).** `check-nested-apps` allocations
+  90,650 -> 78,649 (baseline 78,604, +0.1%); steps 26,084, visits 26,042
+  and peak heap unchanged. The baseline is not re-recorded. Diagnostics
+  and hashes are unchanged.
+
+---
+
 ## 29 Nov 2026
 
 ### SW-5164: an instance built by `Ord.byKey` is a known constructor

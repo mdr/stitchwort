@@ -168,9 +168,12 @@ impl Elaborator {
         found: &mut Vec<Diagnostic>,
     ) {
         work.reverse();
+        // One buffer for every item: a fresh one each time would allocate
+        // for every expression node walked.
+        let mut children: Vec<Work<'a>> = Vec::new();
+        let mut subs: Vec<&'a Expr> = Vec::new();
         while let Some(item) = work.pop() {
             // Children are pushed last first, so they are taken in order.
-            let mut children: Vec<Work<'a>> = Vec::new();
             match item {
                 Work::Equation(
                     Decl::Equation {
@@ -201,10 +204,10 @@ impl Elaborator {
                 }
                 Work::Equation(..) => {}
                 Work::Expr(expr, scope) => {
-                    self.shadow_expr_children(expr, scope, scopes, found, &mut children);
+                    self.shadow_expr_children(expr, scope, scopes, found, &mut children, &mut subs);
                 }
             }
-            work.extend(children.into_iter().rev());
+            work.extend(children.drain(..).rev());
         }
     }
 
@@ -215,6 +218,7 @@ impl Elaborator {
         scopes: &mut Scopes,
         found: &mut Vec<Diagnostic>,
         out: &mut Vec<Work<'a>>,
+        subs: &mut Vec<&'a Expr>,
     ) {
         match expr {
             Expr::Lam(names, body, _) => {
@@ -303,9 +307,9 @@ impl Elaborator {
                 out.push(Work::Expr(body, scope));
             }
             _ => {
-                let mut subs = Vec::new();
-                crate::proof_chain::sub_expressions(expr, &mut subs);
-                out.extend(subs.into_iter().map(|e| Work::Expr(e, scope)));
+                subs.clear();
+                crate::proof_chain::sub_expressions(expr, subs);
+                out.extend(subs.drain(..).map(|e| Work::Expr(e, scope)));
             }
         }
     }
