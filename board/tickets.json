@@ -1,5 +1,5 @@
 {
-  "next": 5258,
+  "next": 5259,
   "tickets": [
     {
       "id": 47,
@@ -31240,6 +31240,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "D3819 Fable analysis, probe docs/reviews/SW-5239-probes/q2.sw (viaCalc). Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5258,
+      "title": "L-METHOD-SECTION fires on the lambdas a list comprehension lowers to (span at the comprehension's [): code the user didn't write and can't rewrite; skip lowered lambdas in the lint",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5247 (DeepSeek, 30 Nov 2026): aoc/src/Aoc/Year2021/Day04/Proofs/Proofs.sw:110 and :129 (playFrom, winningScoresPlay). The fixer now reports them as skipped. Reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
