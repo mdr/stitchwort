@@ -32795,9 +32795,9 @@
     {
       "id": 5341,
       "title": "Self-hosted formatter (tools/fmt) prints unparseable output for a header comment before := calc (steps not indented past calc)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5341",
       "labels": [
         "kind:bug",
         "impact:low"
@@ -32831,9 +32831,9 @@
     {
       "id": 5343,
       "title": "Sweep std for lint hints: apply every lint's fixes across std, then keep it clean",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5343",
       "labels": [
         "kind:cleanup",
         "impact:medium"
