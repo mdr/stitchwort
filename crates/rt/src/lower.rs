@@ -185,6 +185,17 @@ fn lower_roots(g: &Ev, limits: Limits, roots: Vec<DefId>, entry: &Term) -> Resul
         globals.push(Global {
             name: if variant {
                 format!("{}[empty]", def.path()).into()
+            } else if let Some(message) = def
+                .is_open_goal()
+                .then(|| crate::host::goal_message(def.path()))
+                .flatten()
+            {
+                format!(
+                    "{}{}{message}",
+                    def.path(),
+                    crate::host::GOAL_MESSAGE_SEPARATOR
+                )
+                .into()
             } else {
                 def.path().clone()
             },

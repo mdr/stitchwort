@@ -160,6 +160,9 @@ pub fn build_executable(
     if refuse_open_goals(goals) {
         return ExitCode::FAILURE;
     }
+    if let Some(line) = session.running_with_goals(&main) {
+        eprintln!("warning: {line}");
+    }
     let program = match session.lower_fast(&main) {
         Ok(program) => program,
         Err(e) => {

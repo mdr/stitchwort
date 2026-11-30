@@ -1,6 +1,7 @@
-//! `check: open-goals:` in `stitchwort.yaml` (SW-2762, D3489, D3494), end to
-//! end: `check` reports open goals as warnings under `warn`, `audit` doesn't
-//! change, `test` runs tests until they reach a `?` and fails those that do
+//! Open goals (`?`) warn by default (D3817) and are errors under `--strict`
+//! or `check: open-goals: error` in `stitchwort.yaml` (SW-2762, D3489,
+//! SW-5253), end to end: `check` reports open goals as warnings, `audit`
+//! fails what relies on one either way, `test` runs tests until they reach a `?` and fails those that do
 //! (D3777), and a bad value is a project-file error. What uses an open goal is
 //! checked assuming it holds, and stays unfinished (SW-2805). `run` runs a
 //! program until it reaches a `?` (D3777).
@@ -55,25 +56,100 @@ fn warn_reports_open_goals_as_warnings_and_passes() {
         "{stderr}"
     );
     assert!(
-        stderr.contains("2 goals open, allowed by `check: open-goals: warn`"),
+        stderr.contains("2 goals open, reported as warnings"),
         "{stderr}"
     );
 }
 
+/// With no setting, open goals are warnings, and `check` passes (D3817).
 #[test]
-fn without_the_setting_or_with_fail_open_goals_fail_the_check() {
-    for (name, yaml) in [
-        ("default", "sources: [src]\n"),
-        ("fail", "check:\n  open-goals: fail\n"),
+fn by_default_open_goals_are_warnings_and_the_check_passes() {
+    let dir = project("default", "sources: [src]\n");
+    let out = stitchwort(&dir, &["check"]);
+    let single = stitchwort(&dir, &["check", "src/a.sw"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    for out in [out, single] {
+        let stderr = text(&out.stderr);
+        assert_eq!(out.status.code(), Some(0), "{stderr}");
+        assert!(stderr.contains("[GOAL] Warning: in `exercise`"), "{stderr}");
+        assert!(
+            stderr.contains("2 goals open, reported as warnings (`--strict` or `check: open-goals: error` makes them errors)"),
+            "{stderr}"
+        );
+    }
+}
+
+/// `open-goals: error` (or `fail`) in the project, and `--strict` on the
+/// command, make an open goal fail `check`, `test` and a single-file check.
+#[test]
+fn error_and_fail_in_the_project_and_strict_on_the_command_fail_the_check() {
+    for (name, yaml, extra) in [
+        ("error", "check:\n  open-goals: error\n", None),
+        ("fail", "check:\n  open-goals: fail\n", None),
+        ("strict", "sources: [src]\n", Some("--strict")),
+        (
+            "strict-over-warn",
+            "check:\n  open-goals: warn\n",
+            Some("--strict"),
+        ),
     ] {
         let dir = project(name, yaml);
-        let out = stitchwort(&dir, &["check"]);
+        let flag: Vec<&str> = extra.into_iter().collect();
+        let mut check = vec!["check"];
+        check.extend(&flag);
+        let mut test = vec!["test"];
+        test.extend(&flag);
+        let mut single = vec!["check"];
+        single.extend(&flag);
+        single.push("src/a.sw");
+        let out = stitchwort(&dir, &check);
+        let tested = stitchwort(&dir, &test);
+        let file = stitchwort(&dir, &single);
         let _ = std::fs::remove_dir_all(&dir);
         let stderr = text(&out.stderr);
         assert_eq!(out.status.code(), Some(1), "{name}: {stderr}");
         assert!(stderr.contains("[GOAL] Goal: in `exercise`"), "{stderr}");
         assert!(stderr.contains("2 goals open\n"), "{stderr}");
+        assert_eq!(
+            tested.status.code(),
+            Some(1),
+            "{name}: {}",
+            text(&tested.stderr)
+        );
+        if extra.is_some() {
+            assert_eq!(
+                file.status.code(),
+                Some(1),
+                "{name}: {}",
+                text(&file.stderr)
+            );
+        }
     }
+}
+
+/// `--strict` makes only open goals errors: another warning stays one.
+#[test]
+fn strict_leaves_other_warnings_alone() {
+    let dir = project("strict-other", "sources: [src]\n");
+    std::fs::write(
+        dir.join("src/a.sw"),
+        "namespace Book\n\ndef one: Nat := 1\n",
+    )
+    .unwrap();
+    let out = stitchwort(&dir, &["check", "--strict"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(out.status.code(), Some(0), "{}", text(&out.stderr));
+}
+
+/// `audit` fails what relies on an open goal under the default too.
+#[test]
+fn audit_fails_a_theorem_with_an_open_goal_under_the_default() {
+    let dir = project("audit-default", "sources: [src]\n");
+    let out = stitchwort(&dir, &["audit", "--no-search"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let stdout = text(&out.stdout);
+    assert_eq!(out.status.code(), Some(1), "{stdout}{}", text(&out.stderr));
+    assert!(stdout.contains("✗ Book.exercise"), "{stdout}");
 }
 
 #[test]
@@ -110,7 +186,7 @@ fn a_test_that_reaches_an_open_goal_fails_under_warn() {
     );
     assert!(stdout.contains("2 test(s): 1 passed, 1 failed"), "{stdout}");
     assert!(
-        stderr.contains("2 goals open, allowed by `check: open-goals: warn`"),
+        stderr.contains("2 goals open, reported as warnings"),
         "{stderr}"
     );
     let json = text(&json.stdout);
@@ -270,12 +346,13 @@ fn run_stops_at_a_question_mark_it_reaches() {
         assert_eq!(out.status.code(), Some(1), "{runner:?}: {stdout}{stderr}");
         assert_eq!(stdout, "start 0\n", "{runner:?}: {stderr}");
         assert!(
-            stderr.contains("warning: running with 1 open goal: `half`'s (")
-                && stderr.contains("/src/m.sw:7:10); the run stops if it reaches it"),
+            stderr.contains("warning: this program contains 1 hole: `half`'s (")
+                && stderr.contains("/src/m.sw:7:10); all stand for data"),
             "{runner:?}: {stderr}"
         );
         assert!(
-            stderr.contains("[E-UNREACHABLE] Error: reached a `?`: `half` isn't written yet")
+            stderr.contains("[E-UNREACHABLE] Error: reached `?` at ")
+                && stderr.contains("/src/m.sw:7:10 (`half` isn't written yet)")
                 && stderr.contains("this `?` was reached"),
             "{runner:?}: {stderr}"
         );
@@ -314,6 +391,84 @@ fn eval_stops_at_a_question_mark_it_reaches() {
         stderr.contains("[E-UNREACHABLE] Error: reached a `?`: `half` isn't written yet"),
         "{stderr}"
     );
+}
+
+/// A program that relies on `?`s runs and builds with a warning (D3818): one
+/// that doesn't reach a hole standing for data finishes (a proof's hole is
+/// erased), one that does stops with the test's message and a non-zero
+/// status, on the interpreter, in native code and under `--js`; `--strict`
+/// refuses both.
+#[test]
+fn run_and_build_go_ahead_with_holes_and_stop_where_one_is_reached() {
+    let dir = project("run-build", "sources: [src]\n");
+    std::fs::write(
+        dir.join("src/m.sw"),
+        "namespace Prog\n\n\
+         import Std (Nat)\n\n\
+         def half (n: Nat): Nat := match n with\n  \
+           | 0 => 0\n  \
+           | _ => ?\n\n\
+         theorem same (n: Nat): 0 + n = n := ?\n\n\
+         def next (n: Nat) (h: 0 + n = n): Nat := n + 1\n\n\
+         def main(): {IO} () :=\n  \
+           IO.print \"start ${half 0}\"\n  \
+           IO.print \"then ${half 1}\"\n\n\
+         def fine(): {IO} () := IO.print \"${half 0} ${next 2 (same 2)}\"\n",
+    )
+    .unwrap();
+    let mut runners: Vec<Vec<&str>> = vec![vec![], vec!["--reference"]];
+    if Command::new("node").arg("--version").output().is_ok() {
+        runners.push(vec!["--js"]);
+    }
+    for runner in runners {
+        let run = |name: &str| {
+            let mut args = vec!["run"];
+            args.extend(&runner);
+            args.push(name);
+            stitchwort(&dir, &args)
+        };
+        let fine = run("Prog.fine");
+        let (stdout, stderr) = (text(&fine.stdout), text(&fine.stderr));
+        assert_eq!(fine.status.code(), Some(0), "{runner:?}: {stderr}");
+        assert_eq!(stdout, "0 3\n", "{runner:?}: {stderr}");
+        assert!(
+            stderr.contains("warning: this program contains 2 holes"),
+            "{runner:?}: {stderr}"
+        );
+    }
+    // A built executable stops the same way, with the same message.
+    if Command::new("cc").arg("--version").output().is_ok() {
+        for (entry, ok) in [("Prog.fine", true), ("Prog.main", false)] {
+            let exe = dir.join(format!("built-{entry}"));
+            let built = stitchwort(&dir, &["build", entry, "-o", exe.to_str().unwrap()]);
+            assert!(built.status.success(), "{entry}: {}", text(&built.stderr));
+            assert!(
+                text(&built.stderr).contains("this program contains"),
+                "{entry}"
+            );
+            let ran = Command::new(&exe).output().expect("run the executable");
+            let (stdout, stderr) = (text(&ran.stdout), text(&ran.stderr));
+            assert_eq!(ran.status.success(), ok, "{entry}: {stdout}{stderr}");
+            if ok {
+                assert_eq!(stdout, "0 3\n");
+            } else {
+                assert_eq!(stdout, "start 0\n", "{stderr}");
+                assert!(
+                    stderr.contains("reached `?` at ")
+                        && stderr.contains("/src/m.sw:7:10 (`half` isn't written yet)"),
+                    "{stderr}"
+                );
+            }
+        }
+    }
+    let strict_run = stitchwort(&dir, &["run", "--strict", "Prog.fine"]);
+    let strict_build = stitchwort(&dir, &["build", "--strict", "Prog.fine"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    for (what, out) in [("run", strict_run), ("build", strict_build)] {
+        let stderr = text(&out.stderr);
+        assert_eq!(out.status.code(), Some(1), "{what}: {stderr}");
+        assert!(stderr.contains("nothing was"), "{what}: {stderr}");
+    }
 }
 
 /// A test that only mentions a theorem with an open goal, which is erased
@@ -406,7 +561,15 @@ fn without_the_setting_a_test_that_reaches_an_open_goal_still_fails() {
     let _ = std::fs::remove_dir_all(&dir);
     let stderr = text(&out.stderr);
     assert_eq!(out.status.code(), Some(1), "{stderr}");
-    assert!(stderr.contains("2 goals open\n"), "{stderr}");
+    assert!(
+        stderr.contains("2 goals open, reported as warnings"),
+        "{stderr}"
+    );
+    assert!(
+        text(&out.stdout).contains("✗ two is two"),
+        "{}",
+        text(&out.stdout)
+    );
 }
 
 #[test]
@@ -421,7 +584,7 @@ fn a_bad_value_is_a_project_file_error() {
         "{stderr}"
     );
     assert!(
-        stderr.contains("the settings are `warn` and `fail` (the default)"),
+        stderr.contains("the settings are `warn` (the default) and `error` (or `fail`)"),
         "{stderr}"
     );
 }

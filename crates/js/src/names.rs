@@ -16,6 +16,9 @@ pub(crate) fn goal_stopper(g: &View<'_>, id: DefId) -> String {
     let path = def.path();
     let at = js_string_literal(path);
     let message = match stitchwort_rt::host::goal_of(path) {
+        Some(_) if let Some(message) = stitchwort_rt::host::goal_message(path) => {
+            js_string_literal(&message)
+        }
         Some((owner, hole)) => js_string_literal(&format!(
             "the program reached open goal {hole} of `{owner}` (a `?`), which has no value to run"
         )),

@@ -1065,14 +1065,13 @@ fn a_main_that_casts_along_a_gap_is_not_run() {
         assert!(output.stdout.is_empty(), "{args:?}");
         String::from_utf8(output.stderr).unwrap()
     };
-    let ran = call(&["run", "t.sw"]);
+    // Only under `--strict`: by default a program with holes runs (D3818),
+    // which for a cast along a false proof is not safe (SW-5253).
+    let ran = call(&["run", "--strict", "t.sw"]);
     let evaluated = call(&["eval", "t.sw", "if cast natIsBool 7 then 1 else 2"]);
-    let built = call(&["build", "--js", "t.sw"]);
+    let built = call(&["build", "--strict", "--js", "t.sw"]);
     let _ = std::fs::remove_dir_all(&dir);
-    assert!(
-        ran.contains("`main` relies on an open goal: `natIsBool`'s"),
-        "{ran}"
-    );
+    assert!(ran.contains("nothing was run: 1 goal open"), "{ran}");
     assert!(evaluated.contains("[E-UNFINISHED]"), "{evaluated}");
     assert!(built.contains("1 goal open"), "{built}");
 }

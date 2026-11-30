@@ -220,7 +220,7 @@ impl Session {
         // that relies only on `?`s standing for data runs until it reaches
         // one (D3777).
         let id = stitchwort_core::DefId(index);
-        if self.elab.is_unfinished(id) && !self.elab.runs_to_its_goals(id) {
+        if self.elab.is_unfinished(id) && !self.elab.runs_with_holes(id) {
             let (ids, waits) = if self.elab.relies_on_goal(id) {
                 (self.elab.goals_relied_on(id), false)
             } else {
@@ -261,7 +261,7 @@ impl Session {
             let expr = self
                 .parse_internal("<main>", &call)
                 .map_err(CallError::Other)?;
-            match self.elab.infer_expr(&expr) {
+            match self.elab.infer_expr_to_run(&expr) {
                 Ok((term, _)) => {
                     return Ok(Main {
                         term,
@@ -280,18 +280,46 @@ impl Session {
         Err(CallError::Type { span, ty })
     }
 
-    /// The warning before running `main` when it relies on `?`s standing
-    /// for data (D3777): it stops if it reaches one. `None` if it relies on
-    /// none.
+    /// Tells the runtime what to say when a program reaches each `?`
+    /// standing for data (D3818), so that a built executable or a JS module,
+    /// which has no sources, says as `run` does.
+    pub fn register_goal_messages(&self) {
+        for (index, def) in self.elab.kernel.env.defs().iter().enumerate() {
+            let id = stitchwort_core::DefId(index);
+            if def.is_open_goal() && self.elab.is_data_goal(id) {
+                stitchwort_rt::host::register_goal_message(def.path(), self.reached_goal(id));
+            }
+        }
+    }
+
+    /// The warning before running or building `main` when it relies on
+    /// `?`s (D3777, D3818): "this program contains holes", naming each and
+    /// saying which stand for data, which stop the run if it reaches one,
+    /// and which for proofs or types, which are erased. `None` if it
+    /// relies on none.
     pub fn running_with_goals(&self, main: &Main) -> Option<String> {
         let goals = self.goal_places(&main.goals);
-        let (n, it) = match goals.len() {
-            0 => return None,
-            1 => ("1 open goal".to_string(), "it"),
-            n => (format!("{n} open goals"), "one"),
+        if goals.is_empty() {
+            return None;
+        }
+        let data = main
+            .goals
+            .iter()
+            .filter(|g| self.elab.is_data_goal(**g))
+            .count();
+        let kinds = match (data, goals.len() - data) {
+            (_, 0) => "all stand for data: the run stops if it reaches one".to_string(),
+            (0, _) => "all stand for proofs or types, which are erased".to_string(),
+            (d, e) => format!(
+                "{d} stand{} for data (the run stops if it reaches one), {e} for proofs or \
+                 types (erased)",
+                if d == 1 { "s" } else { "" }
+            ),
         };
+        let s = if goals.len() == 1 { "" } else { "s" };
         Some(format!(
-            "running with {n}: {}; the run stops if it reaches {it}",
+            "this program contains {} hole{s}: {}; {kinds}",
+            goals.len(),
             crate::reliance::describe_goals(&goals, false)
         ))
     }
@@ -303,6 +331,7 @@ impl Session {
     /// reaches.
     pub fn unreachable_diagnostic(&self, at: Option<&str>, span: Span) -> Diagnostic {
         let g = &self.elab.ev();
+        let at = at.map(|name| stitchwort_rt::host::split_goal_name(name).0);
         let id = at.and_then(|name| {
             (g.env.defs().iter())
                 .rposition(|d| **d.path() == *name)
@@ -311,13 +340,9 @@ impl Session {
         if let Some(id) = id
             && self.elab.is_data_goal(id)
         {
-            let place = self.goal_place(id);
-            return Diagnostic::error(
-                "E-UNREACHABLE",
-                format!("reached a `?`: `{}` isn't written yet", place.short()),
-            )
-            .with_label(g.def(id).span(), "this `?` was reached")
-            .with_label(span, "while running this");
+            return Diagnostic::error("E-UNREACHABLE", self.reached_goal(id))
+                .with_label(g.def(id).span(), "this `?` was reached")
+                .with_label(span, "while running this");
         }
         let place = id.map_or(String::new(), |id| format!(" in `{}`", g.def(id).name()));
         Diagnostic::error(
@@ -504,6 +529,7 @@ impl Session {
     /// Lowers `main` for the machine of `stitchwort-rt`, as
     /// [`Session::run_main_fast`] does before running it.
     pub fn lower_fast(&self, main: &Main) -> Result<stitchwort_rt::Program, RunError> {
+        self.register_goal_messages();
         stitchwort_rt::lower_main(
             &self.elab.ev(),
             self.elab.options.limits,

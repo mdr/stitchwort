@@ -1277,6 +1277,18 @@ impl stitchwort_core::budget::HasBudget for Elaborator {
     }
 }
 
+/// What an expression typed in is for ([`Elaborator::infer_expr`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ExprUse {
+    /// Evaluated (`eval`, the REPL): nothing unfinished, except what relies
+    /// only on `?`s standing for data.
+    Evaluate,
+    /// The call of a `main` to run or build: what relies on any `?` too.
+    Run,
+    /// Only its type is shown.
+    TypeOnly,
+}
+
 impl Elaborator {
     /// The unifier, on this elaborator's metavariables and attempt.
     /// What the evaluator reads: the kernel's side, with this elaborator's
@@ -1374,7 +1386,18 @@ impl Elaborator {
     /// One operation, with its own resource limits.
     pub fn infer_expr(&mut self, expr: &Expr) -> Result<(Term, Value)> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
-        let result = self.infer_expr_in_operation(expr, false);
+        let result = self.infer_expr_in_operation(expr, ExprUse::Evaluate);
+        self.kernel.machine.budget.restore(saved);
+        result.map_err(|d| self.locate(d, expr.span()))
+    }
+
+    /// [`Elaborator::infer_expr`] for the call of a `main` that `run` or
+    /// `build` goes ahead with, warning of the holes it relies on (D3818):
+    /// a definition that relies on `?`s standing for a proof or a type is
+    /// fine too, since they're erased.
+    pub fn infer_expr_to_run(&mut self, expr: &Expr) -> Result<(Term, Value)> {
+        let saved = self.kernel.machine.budget.start(self.options.limits);
+        let result = self.infer_expr_in_operation(expr, ExprUse::Run);
         self.kernel.machine.budget.restore(saved);
         result.map_err(|d| self.locate(d, expr.span()))
     }
@@ -1384,7 +1407,7 @@ impl Elaborator {
     /// there, since its header is checked and the `?` is an assumption.
     pub fn infer_expr_type_only(&mut self, expr: &Expr) -> Result<(Term, Value)> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
-        let result = self.infer_expr_in_operation(expr, true);
+        let result = self.infer_expr_in_operation(expr, ExprUse::TypeOnly);
         self.kernel.machine.budget.restore(saved);
         result.map_err(|d| self.locate(d, expr.span()))
     }
@@ -1686,7 +1709,7 @@ impl Elaborator {
     /// printing the value.
     pub fn eval_expr(&mut self, expr: &Expr) -> Result<(String, String)> {
         let saved = self.kernel.machine.budget.start(self.options.limits);
-        let inferred = self.infer_expr_in_operation(expr, false);
+        let inferred = self.infer_expr_in_operation(expr, ExprUse::Evaluate);
         let run = || -> Result<(String, String)> {
             let (term, ty) = inferred?;
             let value = eval(&self.ev(), &[], &term)?;
@@ -1749,8 +1772,8 @@ impl Elaborator {
         out
     }
 
-    fn infer_expr_in_operation(&mut self, expr: &Expr, type_only: bool) -> Result<(Term, Value)> {
-        self.glued(|e| e.infer_expr_glued(expr, type_only))
+    fn infer_expr_in_operation(&mut self, expr: &Expr, usage: ExprUse) -> Result<(Term, Value)> {
+        self.glued(|e| e.infer_expr_glued(expr, usage))
     }
 
     /// The limits of one tried proof: the options', but no value larger
@@ -1890,7 +1913,7 @@ impl Elaborator {
         Ok(Checked::Closed)
     }
 
-    fn infer_expr_glued(&mut self, expr: &Expr, type_only: bool) -> Result<(Term, Value)> {
+    fn infer_expr_glued(&mut self, expr: &Expr, usage: ExprUse) -> Result<(Term, Value)> {
         self.clear_metas();
         self.session.standalone_inputs += 1;
         let key = format!("<input {}>", self.session.standalone_inputs);
@@ -1920,7 +1943,12 @@ impl Elaborator {
         // runs, except what relies only on goals standing for data, which
         // runs until it reaches one (D3777).
         self.clear_goals();
-        if !type_only && self.mentions_unfinished_beyond_goals(&term, true) {
+        let unfinished = match usage {
+            ExprUse::TypeOnly => false,
+            ExprUse::Evaluate => self.mentions_unfinished_beyond_goals(&term, true),
+            ExprUse::Run => self.mentions_unfinished_beyond_holes(&term),
+        };
+        if unfinished {
             return Err(goals::uses_unfinished(Some(expr.span())));
         }
         kernel::without_glue(&self.ev(), || {

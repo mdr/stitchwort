@@ -131,6 +131,18 @@ impl Elaborator {
         })
     }
 
+    /// [`Self::mentions_unfinished_beyond_goals`] for the call of a `main`
+    /// that `run` and `build` go ahead with ([`Self::runs_with_holes`]).
+    pub(crate) fn mentions_unfinished_beyond_holes(&self, term: &Term) -> bool {
+        term.subterms().any(|(t, _)| match t {
+            Term::Def(id) => self.is_unfinished(*id) && !self.runs_with_holes(*id),
+            Term::Data(d, _) | Term::Ctor(d, _, _) | Term::Case(_, d, _) | Term::Proj(d, ..) => {
+                self.tables.is_unfinished(HashKey::Data(*d)) || self.goal_relied_on(*d).is_some()
+            }
+            _ => false,
+        })
+    }
+
     /// Whether assumption `id` is an open goal standing for data, not a
     /// proof or a type: a `?` a run computes with, which stops the run
     /// where it's reached (D3777), rather than being erased.
@@ -144,14 +156,27 @@ impl Elaborator {
     /// (D3777): every gap it relies on is an open goal standing for data
     /// ([`Self::is_data_goal`]), so a run stops at whichever one it
     /// reaches. One that relies on a proof or a type gap, or on an error's
-    /// stand-in, is erased or assumed instead, and `run` and `eval` don't
-    /// run it.
+    /// stand-in, is erased or assumed instead, and `eval` doesn't run it.
     pub fn runs_to_its_goals(&self, id: DefId) -> bool {
         if self.kernel.def(id).state() != stitchwort_core::globals::State::Final {
             return false;
         }
         let goals = self.goals_relied_on(id);
         !goals.is_empty() && goals.iter().all(|g| self.is_data_goal(*g))
+    }
+
+    /// Whether `run` and `build` go ahead with definition `id`, with a
+    /// warning (D3818): it relies on open goals and on nothing else
+    /// unfinished. A `?` standing for data stops the run where it's
+    /// reached; one standing for a proof or a type is erased, so the run
+    /// never gets there (and a program that casts along a false one isn't
+    /// safe, which is why `eval` and tests still refuse these).
+    pub fn runs_with_holes(&self, id: DefId) -> bool {
+        if self.kernel.def(id).state() != stitchwort_core::globals::State::Final {
+            return false;
+        }
+        let goals = self.goals_relied_on(id);
+        !goals.is_empty() && !goals.iter().any(|g| self.is_error_stand_in(*g))
     }
 
     /// The declaration whose `?` assumption `id` stands for, by the name
