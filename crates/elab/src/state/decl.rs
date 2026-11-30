@@ -250,6 +250,16 @@ pub(crate) struct Decl {
     /// makes: the metavariable, the number of variables in scope, and the
     /// type expected there, so `rewrite` can prove the premises left open.
     pub(crate) hole_log: RefCell<Option<Vec<(Term, usize, Value)>>>,
+    /// Set by a `rewrite` rule (`rewrite.rs`) that, its own checks settled,
+    /// still depends on a check left waiting before it: a placeholder in a
+    /// `let`'s value it uses (`let big := e => e.snd > 1`, whose `.snd`
+    /// waits for `e`'s type). `queue::tactic_or_wait` then runs a failed
+    /// tactic again with [`Self::rule_resumes_older`] (SW-5239).
+    pub(crate) rule_needs_older: Cell<bool>,
+    /// While a tactic is run again for [`Self::rule_needs_older`]: a rule
+    /// resumes the checks from before it that it depends on, once what
+    /// they wait for is known (`Elaborator::resume_rule_dependencies`).
+    pub(crate) rule_resumes_older: Cell<bool>,
     /// While set, a signature's bare row variables get no divergence index:
     /// they stand for total rows only, as before stage 3 (D1215's re-check).
     pub(crate) total_rows_only: Cell<bool>,
@@ -469,6 +479,8 @@ impl Decl {
             owner_helpers,
             local_helpers,
             hole_log,
+            rule_needs_older,
+            rule_resumes_older,
             total_rows_only,
             in_instance_signature,
             leaf_log,
@@ -534,6 +546,8 @@ impl Decl {
             ("owner_helpers", owner_helpers.borrow().is_empty()),
             ("local_helpers", local_helpers.is_empty()),
             ("hole_log", hole_log.borrow().is_none()),
+            ("rule_needs_older", !rule_needs_older.get()),
+            ("rule_resumes_older", !rule_resumes_older.get()),
             ("total_rows_only", !total_rows_only.get()),
             ("in_instance_signature", !in_instance_signature.get()),
             ("leaf_log", leaf_log.borrow().is_empty()),

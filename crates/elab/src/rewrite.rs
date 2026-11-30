@@ -844,6 +844,21 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
     if crate::Elaborator::settle_rule(cx, queued, rule_metas)? {
         ty = cx.eval(&cx.quote_folded(&ty)?)?;
     }
+    // What the rule depends on that was left waiting before it, which
+    // settling it doesn't touch (invariant 3): the `.snd` of `let big := e =>
+    // e.snd > 1`, waiting for `e`'s type, which the rule or an earlier use of
+    // `big` has fixed. If the rewrite fails, it is run again resuming those
+    // (`queue::tactic_or_wait`, SW-5239).
+    let decl = &cx.e.decl;
+    if decl.rule_resumes_older.get() {
+        if cx.e.resume_rule_dependencies(cx, queued, rule_metas)? {
+            ty = cx.eval(&cx.quote_folded(&ty)?)?;
+        }
+    } else if !decl.rule_needs_older.get()
+        && cx.e.rule_depends_on_older(cx, &ty, queued, rule_metas)?
+    {
+        cx.e.decl.rule_needs_older.set(true);
+    }
     let level = cx.level();
     let mut premises: Vec<Premise> = logged
         .into_iter()

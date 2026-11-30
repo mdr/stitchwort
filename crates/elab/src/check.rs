@@ -9329,8 +9329,20 @@ pub(crate) fn decision_blocker(cx: &Ctx, term: &Term, depth: Depth) -> Result<Op
     if e.attempt.operator_dictionaries.borrow().is_empty() {
         return Ok(None);
     }
+    // At `Depth::Value`, through the proposition's variables as for the
+    // placeholders: in `let big := e => e.snd > 1; … (big x: Bool)`, the
+    // `>`'s dictionary is in `big`'s value, not in `big x` as written, and a
+    // decision made before it is found goes through it, unknown, as
+    // `Ord.decLessThan [?d]`, which isn't the comparison the same `>`
+    // written with its type known is decided as (SW-5238).
     let unsolved = || -> Result<Vec<usize>> {
-        let zonked = e.zonk_keeping(term, cx.level(), &|_| true)?;
+        let zonked = match depth {
+            Depth::Value => {
+                let value = cx.quote_folded(&cx.eval(term)?)?;
+                e.zonk_keeping(&value, cx.level(), &|_| true)?
+            }
+            Depth::Written => e.zonk_keeping(term, cx.level(), &|_| true)?,
+        };
         let noted = e.attempt.operator_dictionaries.borrow();
         Ok(zonked
             .subterms()
