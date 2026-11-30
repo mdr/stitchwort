@@ -1,5 +1,5 @@
 -- Chapter 8: abilities and handlers.
-import Std (Abort, Char, Each, Fail, IO, List, Nat, Option, Parse, Result, Text)
+import Std (Abort, Char, Each, Fail, IO, List, Nat, Option, Parse, Result, State, Text)
 import Std.Effect (Effects)
 import Std.Fail (fail, need, ensure, toResult)
 import Std.Parse (char, nat)
@@ -63,6 +63,13 @@ def counting (start: Nat) (prog: () → {Counter | e} a): {e} a :=
 
 test "numbered" := counting 1 (() => label ["tea", "milk"]) == ["1. tea", "2. milk"]
 -- end state
+
+-- begin std-state
+def labelWithState (names: List Text): {State Nat} List Text :=
+  names.map (name => "${State.update (n => (n, n + 1))}. ${name}")
+
+test "numbered with State" := State.eval 1 (() => labelWithState ["tea", "milk"]) == ["1. tea", "2. milk"]
+-- end std-state
 
 -- begin polymorphic
 def applyTwice (f: a → {e} a) (x: a): {e} a := f (f x)

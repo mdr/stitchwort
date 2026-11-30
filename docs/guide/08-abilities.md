@@ -126,6 +126,16 @@ def counting (start: Nat) (prog: () → {Counter | e} a): {e} a :=
 test "numbered" := counting 1 (() => label ["tea", "milk"]) == ["1. tea", "2. milk"]
 ```
 
+State kept by a handler like this is common enough that std has it ready made: `Std.State` is an ability with `get`, `put` and `modify`, and handlers `State.run`, `State.eval` and `State.exec` that start from a value and give back the final state, the result or both ([syntax.md](../syntax.md#state)). `Counter` stays here because writing a handler is what this chapter teaches; with `State`, the same numbering needs no ability of its own:
+
+<!-- snippet: abilities.sw#std-state -->
+```stitchwort
+def labelWithState (names: List Text): {State Nat} List Text :=
+  names.map (name => "${State.update (n => (n, n + 1))}. ${name}")
+
+test "numbered with State" := State.eval 1 (() => labelWithState ["tea", "milk"]) == ["1. tea", "2. milk"]
+```
+
 ## Effect polymorphism: `{e}`
 
 A function that takes a callback can be polymorphic in the callback's abilities. `applyTwice` says its result performs whatever `f` performs, so it works for pure functions and effectful ones alike:

@@ -1138,6 +1138,28 @@ test "evens" := Emit.items (() => evensUpTo 8) == [0, 2, 4, 6, 8]
 - The handler order decides what survives, as with `Each`: `Fail.toResult` inside `Emit.toList` keeps the items emitted before the failure, outside it loses them; `Emit.toList` outside `Each.collectIn` keeps what abandoned choices emitted, inside it each choice keeps its own.
 - Proofs: `Emit.itemsAppend t u` (`items (() => (t (); u ())) = items t ++ items u` for every `t` and `u`, by induction on `Effect.AlwaysTree`: the Writer law), `Emit.itemsForEach xs` (`xs`), `Emit.itemsTwo`, `Emit.itemsEmit`, `Emit.itemsPure`, `Emit.toListEmit` and `Emit.toListPure` (by `byComputing`), `Emit.foldItems t init step` (`fold` is `foldLeft` over the items), and `Emit.foldEmit`, `Emit.foldPure`, `Emit.forEachPure`.
 
+### `State`
+
+`Std.State` (`crates/elab/src/std/State/State.sw`) is the ability for a value that changes as a computation runs: it reads the state (`get`), replaces it (`put`) or changes it (`modify`), and the handler outside starts it from an initial value and hands back the final one, as `State` does in Haskell and Koka ([proposals/state-ability.md](proposals/state-ability.md)). It suits a `map` or `filter` that also counts or remembers along the way (a seen-set, a counter, a seed); where a plain step function on a record is clearer, keep the explicit state.
+
+```
+import Std (State)
+
+def firstSight (n: Nat): {State (Set Nat)} Bool :=
+  if n ∈ State.get () then False
+  else
+    State.modify (.insert n)
+    True
+
+def dedupe (xs: List Nat): List Nat := State.eval Set.empty (() => xs.filter firstSight)
+```
+
+- `State.get: () -> {State s} s`, `State.put: s -> {State s} ()` and `State.modify: (s -> s) -> {State s} ()`. `modify` is an operation of its own, not `put (f (get ()))`, so the handler applies `f` to the state it holds and a unique array or map in the state is updated in place. `State.gets f` reads through `f`, and `State.update f` (`f: s -> (a, s)`) returns a result and sets the next state.
+- `State.run init: (() -> {State s | e} a) -> {e} (s, a)` gives the final state and then the result, state first as `Emit.fold` gives (folded value, result) and `Emit.toList` and `IO.simulate` give what the handler collected, then the result. `State.eval init` is just the result and `State.exec init` just the final state. Other abilities pass through.
+- A row holds one `State` of one state type; two of the same type in one computation are not two variables, the inner handler answers both.
+- The handler order decides what survives, as with `Each` and `Emit`: `Fail.toResult` inside `State.run` keeps the state as the failure found it, outside it loses it.
+- Proofs: `State.runThen t k init` (`run init (() => k (t ()))` is `run` of `t`, then `run` of `k` from the state `t` left, for every `t` and `k`, by induction on `Effect.AlwaysTree`), `State.runMap`, `State.mapLength f xs init` (a `map` with a stateful callback keeps the list's length), `State.putGet`, `State.modifyGet`, `State.putPut`, `State.updateRun`, `State.getPure` and `State.runPure` (by `byComputing`).
+
 ### Proofs about effectful code
 
 A handler applied to a computation whose shape is known computes, so a proof about `Fail.toResult (() => need o msg)` splits on `o` and is `byComputing` in each case. A law about *any* computation `t: () -> {Fail} a` needs to split on what `t` does. `match reify t with` does that, with clauses written as a handler's ([proposals/proof-reification.md](proposals/proof-reification.md)):
