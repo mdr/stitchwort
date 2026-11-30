@@ -26,8 +26,7 @@ theorem afterAdd ∀ (lab: Lab) (now: Nat) (guard: Guard)
 
 --| Seen once, at a step no later than `now`.
 def SeenBy (lab: Lab) (seen: Set Guard) (now: Nat): Prop :=
-  ∀ (guard: Guard) => seen.contains guard = True
-    → Exists Nat (earlier => (earlier ≤ now) ∧ (after lab earlier = Some guard))
+  ∀ (guard: Guard) => guard ∈ seen → Exists Nat (earlier => (earlier ≤ now) ∧ (after lab earlier = Some guard))
 
 --| What a set has after an insert: the key, or what it had.
 --| A `True` from the loop test means she loops.

@@ -165,7 +165,7 @@ theorem labelledMoved ∀ (n: Nat) (done: List (Nat, Nat)) (c: Circuits) (f s: N
     (differ: (c.labelOf f == c.labelOf s) = False)
     (inv: Labelled n done c):
     Labelled n (done.append [(f, s)]) (moved c f s) :=
-  let ranged: ∀ (a b: Nat) => List.Mem (a, b) (List.append done [(f, s)]) → (a < n) ∧ (b < n) := a b m =>
+  let ranged: ∀ (a b: Nat) => ((a, b)) ∈ List.append done [(f, s)] → (a < n) ∧ (b < n) := a b m =>
     memSnoc a b (f, s) done m ((a < n) ∧ (b < n)) (o => inv.inRange a b o) (e =>
       Both (rewrite And.left e then hf) (rewrite And.right e then hs))
   let more: ∀ (a b: Nat) => Joined done a b → Joined (List.append done [(f, s)]) a b := a b j =>

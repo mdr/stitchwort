@@ -108,7 +108,7 @@ def searchFrom (code: Code) (fuel presses: Nat) (frontier: List State) (seen: Se
       if reached.any (state => state.done == code.length) then Some (presses + 1)
       else
         let (fresh, seenNow) := reached.foldLeft ([], seen) (((kept, seenSoFar)) state =>
-          if seenSoFar.contains (stateKey state) then (kept, seenSoFar)
+          if stateKey state ∈ seenSoFar then (kept, seenSoFar)
           else ([state, ..kept], seenSoFar.insert (stateKey state)))
         searchFrom code fuel (presses + 1) fresh seenNow
 

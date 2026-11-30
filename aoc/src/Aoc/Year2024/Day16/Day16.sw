@@ -41,7 +41,7 @@ def parseMaze (input: Text): {Fail} Maze :=
 --| Where the reindeer is and which way it faces.
 type Reindeer = { position: Position, facing: Heading }
 
-def Maze.isOpen (maze: Maze) (position: Position): Bool := maze.openTiles.contains position
+def Maze.isOpen (maze: Maze) (position: Position): Bool := position ∈ maze.openTiles
 
 def Maze.holds (maze: Maze) (reindeer: Reindeer): Bool := maze.isOpen reindeer.position
 

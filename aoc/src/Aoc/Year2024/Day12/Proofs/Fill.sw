@@ -15,7 +15,7 @@ import Std (And, Bool, DecEq, Decidable, Eq, Exists, Iff, List, Nat, Option, Or,
 def FillState (garden: Garden) (plant: Char) (start: Position) (stack: List Position)
     (visited: Set Position) (members: List Position):
     Prop :=
-  (∀ (position: Position) => (visited.contains position = True) ↔ (position ∈ members))
+  (∀ (position: Position) => (position ∈ visited) ↔ (position ∈ members))
     ∧ ((List.Distinct members)
       ∧ ((∀ (position: Position) => position ∈ members
         → (garden.plantAt position = Some plant) ∧ (Joined garden start position))

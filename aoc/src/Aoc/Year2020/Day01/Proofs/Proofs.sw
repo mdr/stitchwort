@@ -45,7 +45,7 @@ theorem findPairAfterSound ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
     (PairAhead before rest a b) ∧ (a + b = target) :=
   match rest with
     | [x, ..rest] =>
-      match c: (x <= target && Set.contains seen (target - x)) with
+      match c: (x <= target && target - x ∈ seen) with
         | True =>
           let same := Option.someInjective found
           let aIs: target - x = a := Pair.mkInjectiveFst same
@@ -53,7 +53,7 @@ theorem findPairAfterSound ∀ (target: Nat) (seen: Set Nat) (before: List Nat)
           let Both fits partner := c
           Both (Inl (Both (rewrite <- aIs then passed (target - x) partner) (Inl bIs))) arithmetic
         | False =>
-          let passedNow: ∀ (y: Nat) => Set.contains (Set.insert seen x) y = True → y ∈ [x, ..before] := y contained =>
+          let passedNow: ∀ (y: Nat) => y ∈ Set.insert seen x → y ∈ [x, ..before] := y contained =>
             if h: y = x then Inl h.flipped
             else Inr (passed y (rewrite Set.containsInsertOther seen x y h at contained then contained))
           let after := findPairAfterSound target (Set.insert seen x) [x, ..before] passedNow rest a b found
@@ -70,21 +70,20 @@ theorem findPairAfterComplete ∀ (target: Nat) (seen: Set Nat) (before: List Na
   match rest, ahead with
     | [], Inl (Both _ bIn) | Inr bIn => isNone => bIn
     | [x, ..rest], ahead => isNone =>
-      match c: (x <= target && Set.contains seen (target - x)) with
+      match c: (x <= target && target - x ∈ seen) with
         | False =>
           match pairAheadStep before x rest a b ahead with
             | Inl (Both aBefore bIs) =>
               let fits: x <= target := arithmetic
               let aIs: target - x = a := arithmetic
-              let partner: Set.contains seen (target - x) = True := rewrite aIs then remembered a aBefore
-              let holds: (x <= target && Set.contains seen (target - x)) = True := Both fits partner
+              let partner: target - x ∈ seen := rewrite aIs then remembered a aBefore
+              let holds: (x <= target && target - x ∈ seen) = True := Both fits partner
               Bool.trueNotFalse (Eq.trans holds.flipped c)
             | Inr aheadNow =>
-              let rememberedNow: ∀ (y: Nat) => y ∈ [x, ..before] → Set.contains (Set.insert seen x) y = True :=
-                y member =>
-                  match member with
-                    | Inl xIs => rewrite <- xIs then Set.containsInsert x seen
-                    | Inr earlier => Set.containsInsertMono seen x y (remembered y earlier)
+              let rememberedNow: ∀ (y: Nat) => y ∈ [x, ..before] → y ∈ Set.insert seen x := y member =>
+                match member with
+                  | Inl xIs => rewrite <- xIs then Set.containsInsert x seen
+                  | Inr earlier => Set.containsInsertMono seen x y (remembered y earlier)
               findPairAfterComplete target (Set.insert seen x) [x, ..before] rememberedNow rest a b aheadNow sum isNone
 
 --| What `findPair` finds are two entries, the earlier first, summing to the

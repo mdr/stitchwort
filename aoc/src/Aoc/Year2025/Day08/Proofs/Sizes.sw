@@ -85,7 +85,7 @@ theorem labelOfKey ∀ (c: Circuits) (n label: Nat)
     List.Mem label (List.map (List.range 0 n) c.labelOf) :=
   List.anyElim
     ((e: (Nat, Nat)) => e.fst = label)
-    (List.Mem label (List.map (0 ..< n) c.labelOf))
+    (label ∈ List.map (0 ..< n) c.labelOf)
     (Map.toList (labelCounts c n))
     (List.memMapAny (Map.toList (labelCounts c n)) Pair.fst label m)
     (e me key =>
@@ -157,7 +157,7 @@ theorem labelOfFirst ∀ (c: Circuits) (n label: Nat)
     List.Mem label (List.map (List.range 0 n) c.labelOf) :=
   List.anyElim
     (b => c.labelOf b = label)
-    (List.Mem label (List.map (0 ..< n) c.labelOf))
+    (label ∈ List.map (0 ..< n) c.labelOf)
     (List.filter (0 ..< n) (firstBox c))
     (List.memMapAny _ c.labelOf label m)
     (b mb e =>
@@ -168,7 +168,7 @@ theorem firstOfLabel ∀ (c: Circuits) (n label: Nat)
     List.Mem label (List.map (List.filter (List.range 0 n) (firstBox c)) c.labelOf) :=
   List.anyElim
     (b => c.labelOf b = label)
-    (List.Mem label (List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf))
+    (label ∈ List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf)
     (0 ..< n)
     (List.memMapAny _ c.labelOf label m)
     (b mb e => rewrite <- e then firstOf c n (Succ b) b arithmetic (List.memRangeFrom b n 0 mb).right)

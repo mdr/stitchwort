@@ -23,6 +23,6 @@ theorem lifeRuleDies ∀ (active: Bool): lifeRule active 0 = False := match acti
 theorem cycleActive ∀ (pocket: Pocket) (cube: Cube):
     pocket.cycle.active.contains cube = Spec.activeAfter pocket.active cube :=
   calc pocket.cycle.active.contains cube
-    _ = lifeRule (pocket.active.contains cube) (Spec.activeNeighbours pocket.active cube) :=
+    _ = lifeRule (cube ∈ pocket.active) (Spec.activeNeighbours pocket.active cube) :=
       stepActive Cube.neighbours Spec.neighbours countNeighbours lifeRule lifeRuleDies pocket.active cube
-    _ = Spec.activeAfter pocket.active cube := activeNextRule (pocket.active.contains cube) _ _ byComputing
+    _ = Spec.activeAfter pocket.active cube := activeNextRule (cube ∈ pocket.active) _ _ byComputing

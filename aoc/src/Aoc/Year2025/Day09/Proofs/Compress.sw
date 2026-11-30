@@ -22,7 +22,7 @@ import Std (Bool, Eq, Exists, List, Nat, Void)
 
 --| `v` and `w` compare the same way with each of `values`.
 def SameSide (values: List Nat) (v w: Nat): Prop :=
-  ∀ (c: Nat) => List.Mem c values → (Nat.leq c v = Nat.leq c w) ∧ (Nat.leq v c = Nat.leq w c)
+  ∀ (c: Nat) => c ∈ values → (Nat.leq c v = Nat.leq c w) ∧ (Nat.leq v c = Nat.leq w c)
 
 def columnsOf (tiles: List Point): List Nat := tiles.map .x
 
@@ -132,11 +132,11 @@ theorem representative ∀ (values: List Nat) (v low: Nat)
     goal :=
   let atMost := List.filter values (c => c ≤ v)
   let nearest := largest atMost
-  let lowAtMost: List.Mem low atMost := List.memFilterIntro values (c => c ≤ v) lowIn lowLe
+  let lowAtMost: low ∈ atMost := List.memFilterIntro values (c => c ≤ v) lowIn lowLe
   -- Every value up to v is at most the nearest.
-  let below: ∀ (c: Nat) => List.Mem c values → c ≤ v → c ≤ nearest := c m h =>
+  let below: ∀ (c: Nat) => c ∈ values → c ≤ v → c ≤ nearest := c m h =>
     (largestIsLargest atMost).left c (List.memFilterIntro values (c => c ≤ v) m h)
-  let nearestIn: (List.Mem nearest values) ∧ (Nat.leq nearest v = True) := match largestInList atMost with
+  let nearestIn: (nearest ∈ values) ∧ (Nat.leq nearest v = True) := match largestInList atMost with
     | Inl m => List.memFilter values (c => c ≤ v) m
     | Inr (Both empty zero) => (rewrite empty at lowAtMost).impossible
   match nearestIn with
@@ -169,7 +169,7 @@ theorem keyLinesHas ∀ (values: List Nat) (v: Nat)
     (m: (List.Mem v values) ∨ (List.Mem v (values.map Succ))):
     List.Mem v (keyLines values) :=
   let all := List.append values (List.map values Succ)
-  let inAll: List.Mem v all := match m with
+  let inAll: v ∈ all := match m with
     | Inl l => List.anyAppendLeft (w => w = v) values (List.map values Succ) l
     | Inr r => List.anyAppendRight (w => w = v) values (List.map values Succ) r
   List.memDedupAdjacentIntro v
@@ -265,10 +265,10 @@ theorem allKeysIsSpec ∀ (tiles: List Point) (a b: Point)
   let bx := columnIn tiles b mb
   let ay := rowIn tiles a ma
   let by := rowIn tiles b mb
-  let keyAx: List.Mem a.x columns := keyLinesHas (columnsOf tiles) a.x (Inl ax)
-  let keyBx: List.Mem b.x columns := keyLinesHas (columnsOf tiles) b.x (Inl bx)
-  let keyAy: List.Mem a.y rows := keyLinesHas (rowsOf tiles) a.y (Inl ay)
-  let keyBy: List.Mem b.y rows := keyLinesHas (rowsOf tiles) b.y (Inl by)
+  let keyAx: a.x ∈ columns := keyLinesHas (columnsOf tiles) a.x (Inl ax)
+  let keyBx: b.x ∈ columns := keyLinesHas (columnsOf tiles) b.x (Inl bx)
+  let keyAy: a.y ∈ rows := keyLinesHas (rowsOf tiles) a.y (Inl ay)
+  let keyBy: b.y ∈ rows := keyLinesHas (rowsOf tiles) b.y (Inl by)
   Bool.eqOf
     (allKeys tiles (floor.corner a) (floor.corner b))
     (allRedOrGreen tiles { corner = a, opposite = b })

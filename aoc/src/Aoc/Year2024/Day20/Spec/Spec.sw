@@ -14,7 +14,7 @@ import Std (And, Exists, Iff, List, Nat, Option, Set)
 
 --| "The map consists of track (.) - including the start (S) and end (E)
 --| positions (both of which also count as track) - and walls (#)."
-def onTrack (racetrack: Racetrack) (position: Position): Bool := racetrack.track.contains position
+def onTrack (racetrack: Racetrack) (position: Position): Bool := position ∈ racetrack.track
 
 --| "it is allowed to move up, down, left, or right; each such move takes 1
 --| picosecond": the position one move from `position`; `None` into a wall or

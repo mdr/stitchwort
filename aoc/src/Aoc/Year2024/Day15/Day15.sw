@@ -67,8 +67,7 @@ def parseDocument (input: Text): {Fail} Document :=
 --| `None` if there are more than `fuel` boxes in a line.
 def firstFree (boxes: Set Cell) (direction: Direction) (position: Cell): (fuel: Nat) → Option Cell
   | Zero => None
-  | Succ fuel =>
-    if boxes.contains position then firstFree boxes direction (position.step direction) fuel else Some position
+  | Succ fuel => if position ∈ boxes then firstFree boxes direction (position.step direction) fuel else Some position
 
 --| One attempted move. The line of boxes in front of the robot moves one
 --| step, which leaves the same boxes as moving the first box to the free
@@ -79,7 +78,7 @@ def Warehouse.move (warehouse: Warehouse) (direction: Direction): Warehouse :=
   let next := warehouse.robot.step direction
   match firstFree warehouse.boxes direction next (warehouse.boxes.size + 1) with
     | Some free =>
-      if warehouse.walls.contains free then warehouse
+      if free ∈ warehouse.walls then warehouse
       else { warehouse | boxes = warehouse.boxes.insert free |> .remove next, robot = next }
     | None => warehouse
 
@@ -124,9 +123,9 @@ def Warehouse.gather (warehouse: Warehouse) (direction: Direction) (group: Set C
   | [], fuel => Some group
   | [cell, ..rest], Zero => None
   | [cell, ..rest], Succ fuel =>
-    if warehouse.walls.contains cell then None
+    if cell ∈ warehouse.walls then None
     else
-      let found := warehouse.boxesAt cell |> .filter (box => !group.contains box)
+      let found := warehouse.boxesAt cell |> .filter (box => box ∉ group)
       warehouse.gather direction
         (found.foldLeft group Set.insert)
         (found.flatMap (box => frontOf box direction) ++ rest)

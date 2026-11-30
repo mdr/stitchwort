@@ -44,7 +44,7 @@ def positions (lab: Lab): List Position :=
 --| obstruction there, so any such decision gives the same set.
 def trapPositions (lab: Lab) (trapped: Position → Bool): Set Position :=
   (positions lab).toSet
-    |> .filter (position => position != lab.start && !lab.obstructions.contains position && trapped position)
+    |> .filter (position => position != lab.start && position ∉ lab.obstructions && trapped position)
 
 --| `trapped` decides whether the guard loops with an obstruction added at
 --| each position.

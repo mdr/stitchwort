@@ -43,7 +43,7 @@ test "example, part 2" := exampleLab.map solvePart2 == Ok (Some 6)
 test "the example's size and start" :=
   onExample (lab => lab.height == 10 && lab.width == 10 && lab.start == at 6 4) == Ok True
 test "the example's obstructions" :=
-  onExample (lab => lab.obstructions.size == 8 && lab.obstructions.contains (at 0 4)) == Ok True
+  onExample (lab => lab.obstructions.size == 8 && at 0 4 ∈ lab.obstructions) == Ok True
 test "the example's guard doesn't loop" := onExample (lab => lab.loops) == Ok False
 --| The six positions the puzzle shows for the new obstruction.
 test "the example's six trapping positions" :=

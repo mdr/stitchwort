@@ -30,18 +30,17 @@ def explore (level: Level): Nat → List Position → Set Nat → Set Nat
   | 0, pending, seen => seen
   | Succ fuel, [], seen => seen
   | Succ fuel, [cell, ..pending], seen =>
-    let fresh :=
-      [North, South, West, East].map cell.toward |> .filter (next => ¬isWall level next ∧ ¬seen.contains (keyOf next))
+    let fresh := [North, South, West, East].map cell.toward |> .filter (next => ¬isWall level next ∧ keyOf next ∉ seen)
     explore level fuel (fresh ++ pending) (fresh.foldLeft seen (cells next => cells.insert (keyOf next)))
 
-def canReachGoal (level: Level): Bool := reachableFrom level level.start |> .contains (keyOf level.goal)
+def canReachGoal (level: Level): Bool := keyOf level.goal ∈ reachableFrom level level.start
 
 --| Every floor cell can be reached, not only the goal: no room is cut off.
 def allFloorReachable (level: Level): Bool :=
   let reached := reachableFrom level level.start
   0 ..< levelRows
     |> .all (row =>
-      0 ..< levelColumns |> .all (column => isWall level { row, column } ∨ reached.contains (keyOf { row, column })))
+      0 ..< levelColumns |> .all (column => isWall level { row, column } ∨ keyOf { row, column } ∈ reached))
 
 --| An area lies inside the screen, with rock all round the edge.
 def fitsOnScreen (area: Area): Bool :=
@@ -53,9 +52,9 @@ def fitsOnScreen (area: Area): Bool :=
 test "the search finds a cell next door, and not one through rock" :=
   let level := testLevel
   let reached := reachableFrom level corner
-  reached.contains (keyOf { row = 1, column = 2 })
-    ∧ reached.contains (keyOf { row = 3, column = 24 })
-    ∧ ¬reached.contains (keyOf { row = 2, column = 15 })
+  keyOf { row = 1, column = 2 } ∈ reached
+    ∧ keyOf { row = 3, column = 24 } ∈ reached
+    ∧ keyOf { row = 2, column = 15 } ∉ reached
 test "the search doesn't cross rock" := ¬canReachGoal { testLevel | corridors = [] }
 
 -- Every level can be played

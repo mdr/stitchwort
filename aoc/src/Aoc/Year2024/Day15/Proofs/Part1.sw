@@ -226,12 +226,11 @@ theorem boxesEndOrFill ∀ (boxes: Set Cell) (direction: Direction) (start: Cell
       match here: boxes.contains start with
         | False => Inl (Witness 0 (Both (arithmetic) (Both (i below => Void.impossible arithmetic) here)))
         | True =>
-          let fromStart: ∀ (i: Nat) => (boxes.contains (ahead (start.step direction) direction i) = True)
-            → boxes.contains (ahead start direction (Succ i)) = True :=
+          let fromStart: ∀ (i: Nat) => (ahead (start.step direction) direction i ∈ boxes)
+            → ahead start direction (Succ i) ∈ boxes :=
             i boxed => rewrite <- aheadFrom start direction i then boxed
-          let atOrAfter: ∀ (k: Nat) => (∀ (i: Nat) => i < k
-            → boxes.contains (ahead (start.step direction) direction i) = True)
-            → ∀ (i: Nat) => i < Succ k → boxes.contains (ahead start direction i) = True :=
+          let atOrAfter: ∀ (k: Nat) => (∀ (i: Nat) => i < k → ahead (start.step direction) direction i ∈ boxes)
+            → ∀ (i: Nat) => i < Succ k → ahead start direction i ∈ boxes :=
             k rest i below =>
               match i with
                 | Zero => here
@@ -252,7 +251,7 @@ theorem lineExists ∀ (warehouse: Warehouse) (direction: Direction):
     ∃ (length: Nat) => LineOfBoxes warehouse direction length :=
   let next := warehouse.robot.step direction
   let fromRobot: ∀ (i: Nat) => warehouse.boxes.contains (ahead next direction i)
-    = warehouse.boxes.contains (ahead warehouse.robot direction (i + 1)) :=
+    = (ahead warehouse.robot direction (i + 1) ∈ warehouse.boxes) :=
     i => rewrite aheadFrom warehouse.robot direction i
   match boxesEndOrFill warehouse.boxes direction next (warehouse.boxes.size + 1) with
     | Inl (Witness length (Both below (Both boxed free))) =>

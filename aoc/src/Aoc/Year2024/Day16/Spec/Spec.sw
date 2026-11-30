@@ -66,4 +66,4 @@ def OnBestPath (maze: Maze) (best: Nat) (tile: Position): Prop := Exists (List M
 --| "How many tiles are part of at least one of the best paths through the
 --| maze?": `count` tiles, each once.
 def CountsBestTiles (maze: Maze) (best count: Nat): Prop := Exists (Set Position) (tiles =>
-  (∀ (tile: Position) => (tiles.contains tile = True) ↔ (OnBestPath maze best tile)) ∧ (tiles.size = count))
+  (∀ (tile: Position) => (tile ∈ tiles) ↔ (OnBestPath maze best tile)) ∧ (tiles.size = count))

@@ -90,7 +90,7 @@ theorem settleCovers ∀ (device: Device) (values: Values) (waiting: List Gate)
     | True =>
       let next := fireAll values (waiting.filter (gate => gate.ready values))
       let nextCovered: ∀ (gate: Gate) => gate ∈ device.gates
-        → gate ∈ waiting.filter (gate => ¬(gate.ready values)) ∨ next.contains gate.output = True :=
+        → gate ∈ waiting.filter (gate => ¬(gate.ready values)) ∨ gate.output ∈ next :=
         (other otherWired =>
           match covered other otherWired with
             | Inr there =>
