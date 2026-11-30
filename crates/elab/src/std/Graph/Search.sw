@@ -38,7 +38,7 @@ type Graph (s: Type) = {
 def Graph.fromEdges [auto ord: Ord s] (edges: s → List (s, Nat)) (states: List s): Graph s :=
   let known := Set.fromList states
   {
-    edges = state => (edges state).filter (edge => known.contains edge.fst),
+    edges = state => (edges state).filter (edge => edge.fst ∈ known),
     states,
     listed = state next weight edge => (Set.containsFromListIff states next).forward (List.memFilter _ _ edge).right
   }
@@ -193,19 +193,19 @@ theorem Graph.shortestOfResult ∀ [auto ord: Ord s] (graph: Graph s) (sources: 
 
 --| The states of `universe` not settled yet.
 def Graph.unsettledIn [auto ord: Ord s] (universe: List s) (settled: Map s Nat): Nat :=
-  universe.count (state => !settled.contains state)
+  universe.count (state => state ∉ settled)
 
 --| Settling more, including a state of `universe` not settled before,
 --| leaves fewer unsettled.
 theorem Graph.unsettledFewer ∀ [auto ord: Ord s] (universe: List s) (settled more: Map s Nat)
-    (grows: ∀ (state: s) => settled.contains state = True → more.contains state = True) (state: s)
+    (grows: ∀ (state: s) => state ∈ settled → state ∈ more) (state: s)
     (member: state ∈ universe)
     (fresh: settled.contains state = False)
-    (now: more.contains state = True):
+    (now: state ∈ more):
     Graph.unsettledIn universe more < Graph.unsettledIn universe settled :=
   List.countLtMem universe
-    (other => !more.contains other)
-    (other => !settled.contains other)
+    (other => other ∉ more)
+    (other => other ∉ settled)
     (other inside kept =>
       match there: settled.contains other with
         | True => rewrite grows other there at kept then kept
@@ -396,10 +396,10 @@ theorem Graph.IndexTable.setNumbered ∀ (index: Graph.Index s) (cells: Array (O
 --| Putting a state without a number in the map keeps the map to such
 --| states.
 theorem Graph.IndexTable.insertUnnumbered ∀ [auto ord: Ord s] (index: Graph.Index s) (rest: Map s Nat)
-    (kept: ∀ (state: s) => rest.contains state = True → index.number state = None)
+    (kept: ∀ (state: s) => state ∈ rest → index.number state = None)
     (state: s) (cost: Nat)
     (unnumbered: index.number state = None) (other: s)
-    (there: (rest.insert state cost).contains other = True):
+    (there: other ∈ rest.insert state cost):
     index.number other = None :=
   match same: other == state with
     | True => rewrite same.read then unnumbered
@@ -720,8 +720,8 @@ def Graph.relaxEdges [auto ord: Ord s] (costs: Graph.Costs s t) (cost: Nat):
 --| Relaxing edges keeps what the queue had.
 theorem Graph.relaxKeeps ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (cost: Nat) (edges: List (s, Nat))
     (queue: Set (Nat, s)) (best: t) (entry: (Nat, s))
-    (there: queue.contains entry = True):
-    (Graph.relaxEdges costs cost edges queue best).fst.contains entry = True :=
+    (there: entry ∈ queue):
+    entry ∈ (Graph.relaxEdges costs cost edges queue best).fst :=
   match edges with
     | [] => there
     | [(next, weight), ..rest] =>
@@ -738,9 +738,8 @@ theorem Graph.relaxKeeps ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (cost: N
 --| cost.
 theorem Graph.relaxAdded ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (cost: Nat) (edges: List (s, Nat))
     (queue: Set (Nat, s)) (best: t) (total: Nat) (state: s)
-    (there: (Graph.relaxEdges costs cost edges queue best).fst.contains (total, state) = True):
-    (queue.contains (total, state) = True)
-      ∨ (Exists Nat (weight => ((state, weight) ∈ edges) ∧ (total = cost + weight))) :=
+    (there: ((total, state)) ∈ (Graph.relaxEdges costs cost edges queue best).fst):
+    (((total, state)) ∈ queue) ∨ (Exists Nat (weight => ((state, weight) ∈ edges) ∧ (total = cost + weight))) :=
   match edges with
     | [] => Inl there
     | [(next, weight), ..rest] =>
@@ -781,8 +780,7 @@ theorem Graph.relaxAdded ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (cost: N
 theorem Graph.relaxBest ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (cost: Nat) (edges: List (s, Nat))
     (queue: Set (Nat, s)) (best: t) (state: s) (found: Nat)
     (got: costs.get (Graph.relaxEdges costs cost edges queue best).snd state = Some found):
-    (costs.get best state = Some found)
-      ∨ ((Graph.relaxEdges costs cost edges queue best).fst.contains (found, state) = True) :=
+    (costs.get best state = Some found) ∨ (((found, state)) ∈ (Graph.relaxEdges costs cost edges queue best).fst) :=
   match edges with
     | [] => Inl got
     | [(next, weight), ..rest] =>
@@ -878,7 +876,7 @@ theorem Graph.notGreaterOfThen ∀ (first second: Ordering)
 theorem Graph.minLeast ∀ [auto ord: Ord s] (queue: Set (Nat, s)) (cost: Nat) (state: s)
     (found: queue.min = Some (cost, state))
     (other: Nat) (otherState: s)
-    (there: queue.contains (other, otherState) = True):
+    (there: ((other, otherState)) ∈ queue):
     cost ≤ other :=
   match entries: Map.toList queue.items with
     | [] =>
@@ -904,7 +902,7 @@ def Graph.universe (graph: Graph s) (sources: List (s, Nat)): List s := sources.
 --| Every state queued at the start is in the universe.
 theorem Graph.startQueued ∀ [auto ord: Ord s] (graph: Graph s) (costs: Graph.Costs s t) (sources: List (s, Nat))
     (cost: Nat) (state: s)
-    (there: (Graph.relaxEdges costs 0 sources Set.empty costs.empty).fst.contains (cost, state) = True):
+    (there: ((cost, state)) ∈ (Graph.relaxEdges costs 0 sources Set.empty costs.empty).fst):
     state ∈ graph.universe sources :=
   match Graph.relaxAdded costs 0 sources Set.empty costs.empty cost state there with
     | Inl none => cases
@@ -915,9 +913,9 @@ theorem Graph.startQueued ∀ [auto ord: Ord s] (graph: Graph s) (costs: Graph.C
 theorem Graph.restQueued ∀ [auto ord: Ord s] (graph: Graph s) (sources: List (s, Nat)) (queue: Set (Nat, s))
     (popped: (Nat, s)) (rest: Set (Nat, s))
     (found: queue.popMin = Some (popped, rest))
-    (queued: ∀ (cost: Nat) (state: s) => queue.contains (cost, state) = True → state ∈ graph.universe sources)
+    (queued: ∀ (cost: Nat) (state: s) => ((cost, state)) ∈ queue → state ∈ graph.universe sources)
     (cost: Nat) (state: s)
-    (there: rest.contains (cost, state) = True):
+    (there: ((cost, state)) ∈ rest):
     state ∈ graph.universe sources :=
   let (Both least restIs) := Set.popMinSome queue popped rest found
   queued cost state (Set.containsOfRemove queue popped (cost, state) (rewrite restIs at there then there))
@@ -925,9 +923,9 @@ theorem Graph.restQueued ∀ [auto ord: Ord s] (graph: Graph s) (sources: List (
 --| Every state queued after relaxing a state's edges is in the universe.
 theorem Graph.relaxedQueued ∀ [auto ord: Ord s] (graph: Graph s) (costs: Graph.Costs s t) (sources: List (s, Nat))
     (from: s) (fromCost: Nat) (rest: Set (Nat, s)) (best: t)
-    (queued: ∀ (cost: Nat) (state: s) => rest.contains (cost, state) = True → state ∈ graph.universe sources)
+    (queued: ∀ (cost: Nat) (state: s) => ((cost, state)) ∈ rest → state ∈ graph.universe sources)
     (cost: Nat) (state: s)
-    (there: (Graph.relaxEdges costs fromCost (graph.edges from) rest best).fst.contains (cost, state) = True):
+    (there: ((cost, state)) ∈ (Graph.relaxEdges costs fromCost (graph.edges from) rest best).fst):
     state ∈ graph.universe sources :=
   match Graph.relaxAdded costs fromCost (graph.edges from) rest best cost state there with
     | Inl inRest => queued cost state inRest
@@ -941,11 +939,11 @@ theorem Graph.relaxedQueued ∀ [auto ord: Ord s] (graph: Graph s) (costs: Graph
 def Graph.Queued [auto ord: Ord s] (graph: Graph s) (sources: List (s, Nat)) (popped: Option ((Nat, s), Set (Nat, s))):
     Prop :=
   ∃ (queue: Set (Nat, s)) => (queue.popMin = popped)
-    ∧ (∀ (cost: Nat) (state: s) => queue.contains (cost, state) = True → state ∈ graph.universe sources)
+    ∧ (∀ (cost: Nat) (state: s) => ((cost, state)) ∈ queue → state ∈ graph.universe sources)
 
 --| Popping a queue whose states are all in the universe.
 theorem Graph.queuedPop ∀ [auto ord: Ord s] (graph: Graph s) (sources: List (s, Nat)) (queue: Set (Nat, s))
-    (queued: ∀ (cost: Nat) (state: s) => queue.contains (cost, state) = True → state ∈ graph.universe sources):
+    (queued: ∀ (cost: Nat) (state: s) => ((cost, state)) ∈ queue → state ∈ graph.universe sources):
     Graph.Queued graph sources queue.popMin :=
   Witness queue (Both byComputing queued)
 
@@ -954,7 +952,7 @@ theorem Graph.queuedRest ∀ [auto ord: Ord s] (graph: Graph s) (sources: List (
     (popped: (Nat, s)) (rest: Set (Nat, s))
     (queued: Graph.Queued graph sources (Some (popped, rest)))
     (cost: Nat) (state: s)
-    (there: rest.contains (cost, state) = True):
+    (there: ((cost, state)) ∈ rest):
     state ∈ graph.universe sources :=
   Exists.elim queued (queue facts =>
     Graph.restQueued graph sources queue popped rest facts.left facts.right cost state there)
@@ -1062,8 +1060,7 @@ def Graph.distancesByIndex [auto ord: Ord s] (graph: Graph s) (index: Graph.Inde
 --| more, or settled for no more.
 def Graph.Pending [auto ord: Ord s] (costs: Graph.Costs s t) (queue: Set (Nat, s)) (settled: t) (cost: Nat) (state: s):
     Prop :=
-  (Exists Nat (found => (found ≤ cost) ∧ (queue.contains (found, state) = True)))
-    ∨ (Graph.BoundBy (costs.get settled) cost state)
+  (Exists Nat (found => (found ≤ cost) ∧ (((found, state)) ∈ queue))) ∨ (Graph.BoundBy (costs.get settled) cost state)
 
 --| A pending cost is pending for any larger one.
 theorem Graph.pendingWeaken ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (queue: Set (Nat, s)) (settled: t)
@@ -1082,14 +1079,14 @@ theorem Graph.pendingWeaken ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (queu
 def Graph.SearchState [auto ord: Ord s] (graph: Graph s) (costs: Graph.Costs s t) (sources: List (s, Nat))
     (reach: s → Nat → Prop) (queue: Set (Nat, s)) (settled best: t):
     Prop :=
-  (∀ (cost: Nat) (state: s) => queue.contains (cost, state) = True → reach state cost)
+  (∀ (cost: Nat) (state: s) => ((cost, state)) ∈ queue → reach state cost)
     ∧ ((∀ (state: s) (cost: Nat) => costs.get settled state = Some cost → reach state cost)
       ∧ ((∀ (source: s) (start: Nat) => (source, start) ∈ sources → Graph.Pending costs queue settled start source)
         ∧ ((∀ (state: s) (cost: Nat) => costs.get settled state = Some cost
           → ∀ (next: s) (weight: Nat) => (next, weight) ∈ graph.edges state
             → Graph.Pending costs queue settled (cost + weight) next)
           ∧ ((∀ (state: s) (cost: Nat) => costs.get settled state = Some cost
-            → ∀ (other: Nat) (otherState: s) => queue.contains (other, otherState) = True → cost ≤ other)
+            → ∀ (other: Nat) (otherState: s) => ((other, otherState)) ∈ queue → cost ≤ other)
             ∧ (∀ (state: s) (cost: Nat) => costs.get best state = Some cost
               → Graph.Pending costs queue settled cost state)))))
 
@@ -1098,9 +1095,7 @@ def Graph.SearchState [auto ord: Ord s] (graph: Graph s) (costs: Graph.Costs s t
 --| more than the popped cost.
 theorem Graph.pendingKept ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (queue newQueue: Set (Nat, s))
     (settled newSettled: t) (poppedCost: Nat) (poppedState: s) (poppedFound: Nat)
-    (kept: ∀ (entry: (Nat, s)) => queue.contains entry = True
-      → entry ≠ (poppedCost, poppedState)
-      → newQueue.contains entry = True)
+    (kept: ∀ (entry: (Nat, s)) => entry ∈ queue → entry ≠ (poppedCost, poppedState) → entry ∈ newQueue)
     (stays: ∀ (state: s) (found: Nat) => costs.get settled state = Some found → costs.get newSettled state = Some found)
     (popped: costs.get newSettled poppedState = Some poppedFound)
     (cheaper: poppedFound ≤ poppedCost)
@@ -1208,7 +1203,7 @@ theorem Graph.settleKeeps ∀ [auto ord: Ord s] (graph: Graph s) (costs: Graph.C
       (other value got => costs.getSetKeeps settled state cost fresh got)
       poppedGot
       (Nat.leRefl cost)
-  let atLeast: ∀ (other: Nat) (otherState: s) => relaxed.fst.contains (other, otherState) = True → cost ≤ other :=
+  let atLeast: ∀ (other: Nat) (otherState: s) => ((other, otherState)) ∈ relaxed.fst → cost ≤ other :=
     other otherState there =>
       match Graph.relaxAdded costs cost (graph.edges state) rest best other otherState there with
         | Inl inRest =>
@@ -1420,7 +1415,7 @@ def Graph.visitEdges [auto ord: Ord s] (depth: Nat):
     (edges: List (s, Nat)) → (settled: Map s Nat) → (next: List s) → (Map s Nat, List s)
   | [], settled, next => (settled, next)
   | [(state, weight), ..rest], settled, next =>
-    if settled.contains state then Graph.visitEdges depth rest settled next
+    if state ∈ settled then Graph.visitEdges depth rest settled next
     else Graph.visitEdges depth rest (settled.insert state depth) [state, ..next]
 
 --| What visiting edges settled stays settled.
@@ -1533,11 +1528,11 @@ theorem Graph.visitAdded ∀ [auto ord: Ord s] (depth: Nat) (edges: List (s, Nat
 theorem Graph.visitCovers ∀ [auto ord: Ord s] (depth: Nat) (edges: List (s, Nat)) (settled: Map s Nat) (next: List s)
     (state: s) (weight: Nat)
     (member: (state, weight) ∈ edges):
-    (Graph.visitEdges depth edges settled next).fst.contains state = True :=
+    state ∈ (Graph.visitEdges depth edges settled next).fst :=
   match edges with
     | [(target, targetWeight), ..rest] =>
-      let settles: ∀ (more: Map s Nat) (added: List s) => more.contains state = True
-        → (Graph.visitEdges depth rest more added).fst.contains state = True :=
+      let settles: ∀ (more: Map s Nat) (added: List s) => state ∈ more
+        → state ∈ (Graph.visitEdges depth rest more added).fst :=
         more added there =>
           Exists.elim (Map.getOfContains more state there) (cost got =>
             Map.containsOfGet _ state cost (Graph.visitGrows depth rest more added state cost got))
@@ -1931,7 +1926,7 @@ theorem Graph.valueAlong ∀ [auto ord: Ord s] (graph: Graph s) (result: Map s N
 --| The states `Graph.reachable` returns are exactly those a walk from a
 --| source ends at.
 theorem Graph.reachableIff ∀ [auto ord: Ord s] (graph: Graph s) (sources: List s) (state: s):
-    ((graph.reachable sources).contains state = True) ↔ graph.Reachable sources state :=
+    (state ∈ graph.reachable sources) ↔ graph.Reachable sources state :=
   let steps :=
     Graph.breadthFirstSteps graph sources
       (state cost => graph.Reachable sources state)

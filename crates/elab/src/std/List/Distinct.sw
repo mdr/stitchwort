@@ -125,7 +125,7 @@ theorem List.uniqueLoopFrom [auto ord: Ord a]:
             Void.impossible
               (Bool.trueNotFalse
                 (calc True
-                  _ = Set.contains seen x := c.flipped
+                  _ = (x ∈ seen) := c.flipped
                   _ = List.any seenList (== x) := same x
                   _ = False := d))
       | False =>
@@ -134,7 +134,7 @@ theorem List.uniqueLoopFrom [auto ord: Ord a]:
             Void.impossible
               (Bool.falseNotTrue
                 (calc False
-                  _ = Set.contains seen x := c.flipped
+                  _ = (x ∈ seen) := c.flipped
                   _ = List.any seenList (== x) := same x
                   _ = True := d))
           | False =>
@@ -180,7 +180,7 @@ theorem List.anyConsEqFalse ∀ [auto eq: DecEq a] (x y: a) (seen: List a)
 
 theorem List.uniqueFromKeep ∀ [auto eq: DecEq a] (seen xs: List a)
     (h: List.Distinct xs)
-    (fresh: ∀ (z: a) => List.Mem z xs → List.any seen (== z) = False):
+    (fresh: ∀ (z: a) => z ∈ xs → List.any seen (== z) = False):
     List.uniqueFrom seen xs = xs :=
   match xs, h with
     | [], d => byComputing
@@ -192,14 +192,14 @@ theorem List.uniqueFromKeep ∀ [auto eq: DecEq a] (seen xs: List a)
             List.anyConsEqFalse y z seen (e => notMem (rewrite e then m)) (fresh z (Inr m))))
 
 theorem List.uniqueFromSeen ∀ [auto eq: DecEq a] (seen ys: List a)
-    (h: ∀ (y: a) => List.Mem y ys → List.any seen (== y) = True):
+    (h: ∀ (y: a) => y ∈ ys → List.any seen (== y) = True):
     List.uniqueFrom seen ys = [] :=
   match ys with
     | [] => byComputing
     | [y, ..ys] => rewrite h y (Inl byComputing) then List.uniqueFromSeen seen ys (z m => h z (Inr m))
 
 theorem List.uniqueFromAppendSeen ∀ [auto eq: DecEq a] (seen xs ys: List a)
-    (cov: ∀ (y: a) => List.Mem y ys → (List.any seen (== y) = True) ∨ (List.Mem y xs)):
+    (cov: ∀ (y: a) => y ∈ ys → (List.any seen (== y) = True) ∨ (y ∈ xs)):
     List.uniqueFrom seen (List.append xs ys) = List.uniqueFrom seen xs :=
   match xs with
     | [] => List.uniqueFromSeen seen ys (y m =>
@@ -223,7 +223,7 @@ theorem List.uniqueFromAppendSeen ∀ [auto eq: DecEq a] (seen xs ys: List a)
                 | Inr (Inr later) => Inr later))
 
 theorem List.uniqueFromSnoc ∀ [auto eq: DecEq a] (y: a) (seen xs: List a)
-    (out: ¬(List.Mem y xs))
+    (out: y ∉ xs)
     (fresh: List.any seen (== y) = False):
     List.uniqueFrom seen (List.append xs [y]) = List.append (List.uniqueFrom seen xs) [y] :=
   match xs with
@@ -250,14 +250,14 @@ theorem List.uniqueUnique ∀ [auto ord: Ord a] (xs: List a): List.unique (List.
 
 --| Appending elements the list has already doesn't change its `unique`.
 theorem List.uniqueAppendSeen ∀ [auto ord: Ord a] (xs ys: List a)
-    (sub: ∀ (y: a) => List.Mem y ys → List.Mem y xs):
+    (sub: ∀ (y: a) => y ∈ ys → y ∈ xs):
     List.unique (List.append xs ys) = List.unique xs :=
   rewrite List.uniqueUniqueDecEq (List.append xs ys), List.uniqueUniqueDecEq xs then
     List.uniqueFromAppendSeen [eq := ord.eq] [] xs ys (y m => Inr (sub y m))
 
 --| Appending a new element appends it to the list's `unique`.
 theorem List.uniqueSnoc ∀ [auto ord: Ord a] (xs: List a) (y: a)
-    (out: ¬(List.Mem y xs)):
+    (out: y ∉ xs):
     List.unique (List.append xs [y]) = List.append (List.unique xs) [y] :=
   rewrite List.uniqueUniqueDecEq (List.append xs [y]), List.uniqueUniqueDecEq xs then
     List.uniqueFromSnoc [eq := ord.eq] y [] xs out byComputing
@@ -279,9 +279,9 @@ def List.isDistinct [auto ord: Ord a] (xs: List a): Bool := List.isDistinctFrom 
 
 --| What has been seen is not ahead in a list that passes.
 theorem List.isDistinctSeenNotAhead ∀ [auto ord: Ord a] (seen: Set a) (x: a)
-    (isSeen: Set.contains seen x = True) (xs: List a)
+    (isSeen: x ∈ seen) (xs: List a)
     (ok: List.isDistinctFrom seen xs = True):
-    ¬(List.Mem x xs) :=
+    x ∉ xs :=
   match xs with
     | [] => member => member
     | [next, ..rest] => member =>
@@ -314,7 +314,7 @@ theorem List.isDistinctFromSound ∀ [auto ord: Ord a] (seen: Set a) (xs: List a
 --| No repeats, and nothing seen already, passes.
 theorem List.isDistinctFromComplete ∀ [auto ord: Ord a] (seen: Set a) (xs: List a)
     (distinct: List.Distinct xs)
-    (unseen: ∀ (x: a) => List.Mem x xs → Set.contains seen x = False):
+    (unseen: ∀ (x: a) => x ∈ xs → Set.contains seen x = False):
     List.isDistinctFrom seen xs = True :=
   match xs with
     | [] => byComputing

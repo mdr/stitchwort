@@ -209,16 +209,16 @@ def Disk.fromList (files: List (Path, Text)): Disk :=
   {
     files = fileMap,
     folders = normal.concatMap (entry => Disk.foldersAbove entry.fst)
-      |> .filter (folder => !fileMap.contains folder)
+      |> .filter (folder => folder ∉ fileMap)
       |> Set.fromList,
     writes = []
   }
 
 --| Whether the normal path `place` is a folder on the disk.
-def Disk.isFolder (disk: Disk) (place: Path): Bool := place.parts.isEmpty || disk.folders.contains place
+def Disk.isFolder (disk: Disk) (place: Path): Bool := place.parts.isEmpty || place ∈ disk.folders
 
 --| Whether the normal path `place` is a file on the disk.
-def Disk.isFile (disk: Disk) (place: Path): Bool := disk.files.contains place
+def Disk.isFile (disk: Disk) (place: Path): Bool := place ∈ disk.files
 
 --| Whether a file stands where one of the folders the normal path `place`
 --| is in should be.

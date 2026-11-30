@@ -21,7 +21,7 @@ def Set.insert [auto ord: Ord k] (set: Set k) (key: k): Set k := { items = Map.i
 def Set.singleton [auto ord: Ord k] (key: k): Set k := Set.insert Set.empty key
 
 --| Whether `key` is in the set, O(log n).
-def Set.contains [auto ord: Ord k] (set: Set k) (key: k): Bool := Map.contains set.items key
+def Set.contains [auto ord: Ord k] (set: Set k) (key: k): Bool := key ∈ set.items
 
 --| `Some` of the set with `key` added, or `None` when `key` was already there, so a search can see in one step whether a
 --| position is new: `match seen.insertNew pos with | None => … | Some seen => …`. O(log n): a `contains` and an `insert`
@@ -46,8 +46,7 @@ def Set.toList (set: Set k [ord := o]): List k := Map.keys set.items
 --| is this fact itself, so it can't be the reading; [`Set.memToList`] is the same statement
 --| turned round.)
 @[reading]
-theorem Set.containsReads ∀ [auto ord: Ord k] (set: Set k) (key: k):
-    (Set.contains set key = True) ↔ (key ∈ Set.toList set) :=
+theorem Set.containsReads ∀ [auto ord: Ord k] (set: Set k) (key: k): (key ∈ set) ↔ (key ∈ Set.toList set) :=
   { forward = (Map.memKeys set.items key).backward, backward = (Map.memKeys set.items key).forward }
 
 --| `set.contains key = False` reads as `key` not being one of the set's keys.
@@ -117,7 +116,7 @@ def Set.above [auto ord: Ord k] (set: Set k) (key: k): Option k := set.items.abo
 def Set.all (set: Set k [ord := o]) (p: k → Bool): Bool := Set.foldLeft set True (acc key => acc ∧ p key)
 
 --| Whether no key is in both.
-def Set.disjoint [auto ord: Ord k] (a b: Set k): Bool := ¬(a.any (key => b.contains key))
+def Set.disjoint [auto ord: Ord k] (a b: Set k): Bool := ¬(a.any (key => key ∈ b))
 
 --| The keys for which `p` holds, and those for which it doesn't.
 def Set.partition [auto ord: Ord k] (set: Set k) (p: k → Bool): (Set k, Set k) :=
@@ -136,15 +135,15 @@ def Map.keySet (m: Map k v [ord := o]): Set k [ord := o] := { items = Map.map m 
 def Map.fromKeys [auto ord: Ord k] (keys: Set k) (f: k → v): Map k v := Map.mapWithKey keys.items (key unit => f key)
 
 --| The entries whose keys aren't in `ks`.
-def Map.removeAll [auto ord: Ord k] (m: Map k v) (ks: Set k): Map k v := m.filter (key value => ¬(ks.contains key))
+def Map.removeAll [auto ord: Ord k] (m: Map k v) (ks: Set k): Map k v := m.filter (key value => key ∉ ks)
 
 --| The entries whose keys are in `ks`.
-def Map.keepOnly [auto ord: Ord k] (m: Map k v) (ks: Set k): Map k v := Map.filter m (key value => Set.contains ks key)
+def Map.keepOnly [auto ord: Ord k] (m: Map k v) (ks: Set k): Map k v := Map.filter m (key value => key ∈ ks)
 
 --| Whether `item` is in the set at `key`: `False` when the map has no entry
 --| for `key`.
 def Map.containsIn [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v): Bool :=
-  m.getOr key Set.empty |> .contains item
+  item ∈ m.getOr key Set.empty
 
 --| The map with `item` added to the set at `key`, which starts empty if there
 --| is none.

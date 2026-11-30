@@ -24,12 +24,12 @@ theorem NonEmptyList.unionAllReduce ∀ [auto ord: Ord k] (sets: NonEmptyList (S
 
 --| The intersection holds what every set holds.
 theorem NonEmptyList.containsIntersectAll ∀ [auto ord: Ord k] (sets: NonEmptyList (Set k)) (key: k):
-    Set.contains sets.intersectAll key = sets.all (s => Set.contains s key) :=
+    Set.contains sets.intersectAll key = sets.all (s => key ∈ s) :=
   Set.containsFoldIntersect key sets.tail sets.head
 
 --| The union holds what some set holds.
 theorem NonEmptyList.containsUnionAll ∀ [auto ord: Ord k] (sets: NonEmptyList (Set k)) (key: k):
-    Set.contains sets.unionAll key = sets.any (s => Set.contains s key) :=
+    Set.contains sets.unionAll key = sets.any (s => key ∈ s) :=
   Set.containsFoldUnion key sets.tail sets.head
 
 theorem NonEmptyList.singletonIntersectAll ∀ [auto ord: Ord k] (s: Set k):

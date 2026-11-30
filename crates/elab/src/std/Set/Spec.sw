@@ -33,7 +33,7 @@ theorem Set.presentInjective ∀ (x y: Option ()) (h: Set.present x = Set.presen
   | None, None => byComputing
   | Some u, Some w => Eq.cong Some (Set.unitEq u w)
 
-theorem Set.ext ∀ [auto ord: Ord k] (s t: Set k) (h: ∀ (key: k) => Set.contains s key = Set.contains t key): s = t :=
+theorem Set.ext ∀ [auto ord: Ord k] (s t: Set k) (h: ∀ (key: k) => Set.contains s key = (key ∈ t)): s = t :=
   match s, t with
     | { items = m }, { items = n } =>
       Eq.cong
@@ -43,32 +43,31 @@ theorem Set.ext ∀ [auto ord: Ord k] (s t: Set k) (h: ∀ (key: k) => Set.conta
             (Map.get m key)
             (Map.get n key)
             (calc Set.present (Map.get m key)
-              _ = Map.contains m key := (Set.containsPresent key m).flipped
-              _ = Map.contains n key := h key
+              _ = (key ∈ m) := (Set.containsPresent key m).flipped
+              _ = (key ∈ n) := h key
               _ = Set.present (Map.get n key) := Set.containsPresent key n)))
 
 -- Maps and sets
 
-theorem Map.containsKeySet ∀ [auto ord: Ord k] (m: Map k v) (key: k):
-    Set.contains (Map.keySet m) key = Map.contains m key :=
+theorem Map.containsKeySet ∀ [auto ord: Ord k] (m: Map k v) (key: k): Set.contains (Map.keySet m) key = (key ∈ m) :=
   rewrite Map.getMap m key (value => ()) then match c: Map.get m key with | None | Some _ => byComputing
 
 theorem Map.getFromKeys ∀ [auto ord: Ord k] (ks: Set k) (f: k → v) (key: k):
-    Map.get (Map.fromKeys ks f) key = (if Set.contains ks key then Some (f key) else None) :=
+    Map.get (Map.fromKeys ks f) key = (if key ∈ ks then Some (f key) else None) :=
   rewrite Map.getMapWithKey ks.items key (key2 u => f key2) then
     match c: Map.get ks.items key with | None | Some _ => byComputing
 
 theorem Map.getRemoveAll ∀ [auto ord: Ord k] (m: Map k v) (ks: Set k) (key: k):
-    Map.get (Map.removeAll m ks) key = (if Set.contains ks key then None else Map.get m key) :=
-  rewrite Map.getFilter m key (key2 value => ¬(Set.contains ks key2)) then
+    Map.get (Map.removeAll m ks) key = (if key ∈ ks then None else Map.get m key) :=
+  rewrite Map.getFilter m key (key2 value => key2 ∉ ks) then
     match c: Set.contains ks key with
       | True | False =>
         match d: Map.get m key with
           | None | Some _ => byComputing
 
 theorem Map.getKeepOnly ∀ [auto ord: Ord k] (m: Map k v) (ks: Set k) (key: k):
-    Map.get (Map.keepOnly m ks) key = (if Set.contains ks key then Map.get m key else None) :=
-  rewrite Map.getFilter m key (key2 value => Set.contains ks key2) then
+    Map.get (Map.keepOnly m ks) key = (if key ∈ ks then Map.get m key else None) :=
+  rewrite Map.getFilter m key (key2 value => key2 ∈ ks) then
     match c: Set.contains ks key with
       | True | False =>
         match d: Map.get m key with
@@ -84,9 +83,7 @@ theorem Set.maxToList ∀ (s: Set k [ord := o]): Set.max s = List.last (Set.toLi
   rewrite Map.maxToList s.items then Set.lastMapFst (Map.toList s.items)
 
 --| The smallest key is in the set.
-theorem Set.containsMin ∀ [auto ord: Ord k] (s: Set k) (least: k)
-    (found: Set.min s = Some least):
-    Set.contains s least = True :=
+theorem Set.containsMin ∀ [auto ord: Ord k] (s: Set k) (least: k) (found: Set.min s = Some least): least ∈ s :=
   match entries: Map.toList s.items with
     | [] => Void.impossible (Option.someNotNone least (Eq.trans found.flipped (rewrite Map.minToList s.items, entries)))
     | [entry, ..rest] =>
@@ -98,7 +95,7 @@ theorem Set.containsMin ∀ [auto ord: Ord k] (s: Set k) (least: k)
 --| The smallest key is at most every key of the set.
 theorem Set.minLeast ∀ [auto ord: Ord k] (s: Set k) (least: k)
     (found: Set.min s = Some least) (key: k)
-    (there: Set.contains s key = True):
+    (there: key ∈ s):
     least <= key :=
   match entries: Map.toList s.items with
     | [] => Void.impossible (Option.someNotNone least (Eq.trans found.flipped (rewrite Map.minToList s.items, entries)))
@@ -118,7 +115,7 @@ theorem Set.minLeast ∀ [auto ord: Ord k] (s: Set k) (least: k)
 
 --| A set holding a key has a smallest one.
 theorem Set.minOfContains ∀ [auto ord: Ord k] (s: Set k) (key: k)
-    (there: Set.contains s key = True):
+    (there: key ∈ s):
     ∃ (least: k) => Set.min s = Some least :=
   match least: Set.min s with
     | Some smallest => Witness smallest byComputing
@@ -170,16 +167,16 @@ theorem Set.missingOfMinNone ∀ [auto ord: Ord k] (s: Set k)
 
 --| What's left after removing a key was there before.
 theorem Set.containsOfRemove ∀ [auto ord: Ord k] (s: Set k) (key other: k)
-    (there: Set.contains (Set.remove s key) other = True):
-    Set.contains s other = True :=
+    (there: other ∈ Set.remove s key):
+    other ∈ s :=
   match same: other == key with
     | True =>
       let moved := Eq.cong (found => Set.contains (Set.remove s key) found) same.read.flipped
       Void.impossible
         (Bool.falseNotTrue
           (calc False
-            _ = Set.contains (Set.remove s key) key := (Set.containsRemove s key).flipped
-            _ = Set.contains (Set.remove s key) other := moved
+            _ = (key ∈ Set.remove s key) := (Set.containsRemove s key).flipped
+            _ = (other ∈ Set.remove s key) := moved
             _ = True := there))
     | False => Eq.trans (Eq.flipped (Set.containsRemoveOther s key other same.read)) there
 
@@ -191,8 +188,7 @@ theorem Set.lastMapFst ∀ (xs: List (k, ())): Option.map (List.last xs) Pair.fs
 --| What `below` finds: a member below `key`, and no member between the two.
 theorem Set.belowSome ∀ [auto ord: Ord k] (s: Set k) (key found: k)
     (h: Set.below s key = Some found):
-    (Set.contains s found = True)
-      ∧ ((found < key) ∧ (∀ (other: k) => found < other → other < key → Set.contains s other = False)) :=
+    (found ∈ s) ∧ ((found < key) ∧ (∀ (other: k) => found < other → other < key → Set.contains s other = False)) :=
   match below: Map.below s.items key with
     | Some (nearest, unit) =>
       rewrite <- Option.someInjective h then
@@ -209,8 +205,7 @@ theorem Set.belowNone ∀ [auto ord: Ord k] (s: Set k) (key: k)
 --| What `above` finds: a member above `key`, and no member between the two.
 theorem Set.aboveSome ∀ [auto ord: Ord k] (s: Set k) (key found: k)
     (h: Set.above s key = Some found):
-    (Set.contains s found = True)
-      ∧ ((key < found) ∧ (∀ (other: k) => key < other → other < found → Set.contains s other = False)) :=
+    (found ∈ s) ∧ ((key < found) ∧ (∀ (other: k) => key < other → other < found → Set.contains s other = False)) :=
   match above: Map.above s.items key with
     | Some (nearest, unit) =>
       rewrite <- Option.someInjective h then
@@ -227,7 +222,7 @@ theorem Set.aboveNone ∀ [auto ord: Ord k] (s: Set k) (key: k)
 --| `above` finds a member at most any member above `key`: the nearest member up.
 theorem Set.aboveLeOfContains ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (more: key < other)
-    (there: Set.contains s other = True):
+    (there: other ∈ s):
     ∃ (found: k) => Set.above s key = Some found ∧ found ≤ other :=
   match above: Set.above s key with
     | None => Void.impossible (Bool.falseNotTrue (Eq.trans (Set.aboveNone s key above other more).flipped there))
@@ -247,7 +242,7 @@ theorem Set.aboveLeOfContains ∀ [auto ord: Ord k] (s: Set k) (key other: k)
 --| `below` finds a member at least any member below `key`: the nearest member down.
 theorem Set.belowGeOfContains ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (less: other < key)
-    (there: Set.contains s other = True):
+    (there: other ∈ s):
     ∃ (found: k) => Set.below s key = Some found ∧ other ≤ found :=
   match below: Set.below s key with
     | None => Void.impossible (Bool.falseNotTrue (Eq.trans (Set.belowNone s key below other less).flipped there))
@@ -269,15 +264,15 @@ theorem Set.containsRemove ∀ [auto ord: Ord k] (s: Set k) (key: k): Set.contai
 
 theorem Set.containsRemoveOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (ne: other ≠ key):
-    Set.contains (Set.remove s key) other = Set.contains s other :=
+    Set.contains (Set.remove s key) other = (other ∈ s) :=
   rewrite Map.getRemoveOther s.items key other ne
 
 theorem Set.containsUnion ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k):
-    Set.contains (Set.union a b) key = (Set.contains a key ∨ Set.contains b key) :=
+    Set.contains (Set.union a b) key = (key ∈ a ∨ key ∈ b) :=
   rewrite Map.getUnion a.items key b.items then match c: Map.get a.items key with | None | Some _ => byComputing
 
 theorem Set.containsFilter ∀ [auto ord: Ord k] (s: Set k) (key: k) (p: k → Bool):
-    Set.contains (Set.filter s p) key = (Set.contains s key ∧ p key) :=
+    Set.contains (Set.filter s p) key = (key ∈ s ∧ p key) :=
   rewrite Map.getFilter s.items key (key2 u => p key2) then
     match c: Map.get s.items key with
       | None => byComputing
@@ -286,7 +281,7 @@ theorem Set.containsFilter ∀ [auto ord: Ord k] (s: Set k) (key: k) (p: k → B
           | True | False => byComputing
 
 theorem Set.containsIntersect ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k):
-    Set.contains (Set.intersect a b) key = (Set.contains a key ∧ Set.contains b key) :=
+    Set.contains (Set.intersect a b) key = (key ∈ a ∧ key ∈ b) :=
   rewrite Map.getIntersectWith a.items key b.items (here there => ()) then
     match c: Map.get a.items key with
       | None => byComputing
@@ -295,7 +290,7 @@ theorem Set.containsIntersect ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set 
           | None | Some _ => byComputing
 
 theorem Set.containsDifference ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k):
-    Set.contains (Set.difference a b) key = (Set.contains a key ∧ ¬(Set.contains b key)) :=
+    Set.contains (Set.difference a b) key = (key ∈ a ∧ key ∉ b) :=
   rewrite Map.getDifference a.items key b.items then
     match c: Map.get a.items key with
       | None => byComputing
@@ -305,12 +300,11 @@ theorem Set.containsDifference ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set
 
 theorem Set.containsInsertOther ∀ [auto ord: Ord k] (s: Set k) (key other: k)
     (ne: other ≠ key):
-    Set.contains (Set.insert s key) other = Set.contains s other :=
+    Set.contains (Set.insert s key) other = (other ∈ s) :=
   rewrite Map.getInsertOther key () other ne s.items
 
 --| `insertNew` gives `None` exactly when the key was in the set.
-theorem Set.insertNewNone ∀ [auto ord: Ord k] (set: Set k) (key: k):
-    set.insertNew key = None ↔ set.contains key = True :=
+theorem Set.insertNewNone ∀ [auto ord: Ord k] (set: Set k) (key: k): set.insertNew key = None ↔ key ∈ set :=
   match c: set.contains key with
     | True => { forward = none => byComputing, backward = present => byComputing }
     | False => {
@@ -334,34 +328,26 @@ theorem Set.insertNewOfAbsent ∀ [auto ord: Ord k] (set: Set k) (key: k)
 -- either side has.
 
 --| What a set has, it still has after an insert.
-theorem Set.containsInsertMono ∀ [auto ord: Ord k] (s: Set k) (key other: k)
-    (h: Set.contains s other = True):
-    Set.contains (Set.insert s key) other = True :=
+theorem Set.containsInsertMono ∀ [auto ord: Ord k] (s: Set k) (key other: k) (h: other ∈ s): other ∈ Set.insert s key :=
   match e: other == key with
     | True => rewrite e.read then Set.containsInsert key s
     | False => rewrite Set.containsInsertOther s key other e.read then h
 
 --| A union has what its first set has.
-theorem Set.containsUnionLeft ∀ [auto ord: Ord k] (a b: Set k) (key: k)
-    (h: Set.contains a key = True):
-    Set.contains (Set.union a b) key = True :=
+theorem Set.containsUnionLeft ∀ [auto ord: Ord k] (a b: Set k) (key: k) (h: key ∈ a): key ∈ Set.union a b :=
   rewrite Set.containsUnion a key b, h
 
 --| A union has what its second set has.
-theorem Set.containsUnionRight ∀ [auto ord: Ord k] (a b: Set k) (key: k)
-    (h: Set.contains b key = True):
-    Set.contains (Set.union a b) key = True :=
-  rewrite Set.containsUnion a key b, h then Bool.orTrue (Set.contains a key)
+theorem Set.containsUnionRight ∀ [auto ord: Ord k] (a b: Set k) (key: k) (h: key ∈ b): key ∈ Set.union a b :=
+  rewrite Set.containsUnion a key b, h then Bool.orTrue (key ∈ a)
 
-theorem Set.containsInsertMonoExample ∀ (s: Set Nat)
-    (h: Set.contains s 2 = True):
-    Set.contains (Set.union (Set.insert s 5) (Set.singleton 7)) 2 = True :=
+theorem Set.containsInsertMonoExample ∀ (s: Set Nat) (h: 2 ∈ s): 2 ∈ Set.union (Set.insert s 5) (Set.singleton 7) :=
   Set.containsUnionLeft (Set.insert s 5) (Set.singleton 7) 2 (Set.containsInsertMono s 5 2 h)
 
 --| Inserting the list's keys:`key` is there if it was, or if the list has it.
 theorem Set.containsFoldInsert ∀ [auto ord: Ord k] (s: Set k) (key: k) (xs: List k):
     Set.contains (List.foldLeft xs s (acc x => Set.insert acc x)) key
-      = (Set.contains s key ∨ List.any xs (x => Map.Spec.sameKey key x)) :=
+      = (key ∈ s ∨ List.any xs (x => Map.Spec.sameKey key x)) :=
   match xs with
     | [] =>
       match c: Set.contains s key with
@@ -385,17 +371,15 @@ theorem Set.containsFromList ∀ [auto ord: Ord k] (key: k) (xs: List k):
   Set.containsFoldInsert Set.empty key xs
 
 --| `contains` on a set built from a list is membership.
-theorem Set.containsFromListIff ∀ [auto ord: Ord k] (xs: List k) (key: k):
-    (Set.contains (Set.fromList xs) key = True) ↔ (key ∈ xs) :=
-  {
-    forward = there =>
-      let found: xs.any (x => Map.Spec.sameKey key x) := rewrite Set.containsFromList key xs at there then there
-      let Witness x (Both member same) := found
-      rewrite Map.Spec.sameKeySound key x same then member,
-    backward = member =>
-      rewrite Set.containsFromList key xs then
-        Witness key (Both member (rewrite Map.Spec.sameKeyDecide key key then DecEq.refl key))
-  }
+theorem Set.containsFromListIff ∀ [auto ord: Ord k] (xs: List k) (key: k): (key ∈ Set.fromList xs) ↔ (key ∈ xs) := {
+  forward = there =>
+    let found: xs.any (x => Map.Spec.sameKey key x) := rewrite Set.containsFromList key xs at there then there
+    let Witness x (Both member same) := found
+    rewrite Map.Spec.sameKeySound key x same then member,
+  backward = member =>
+    rewrite Set.containsFromList key xs then
+      Witness key (Both member (rewrite Map.Spec.sameKeyDecide key key then DecEq.refl key))
+}
 
 -- `isSubset`: every key of `a` is in `b`
 
@@ -408,7 +392,7 @@ theorem Set.foldAll ∀ (q: k → Bool) (z: Bool) (xs: List (k, ())):
 
 theorem Set.allEntriesElim ∀ (q: k → Bool) (key: k) (xs: List (k, ()))
     (h: List.all xs (e => q e.fst) = True)
-    (mem: List.Mem (key, ()) xs):
+    (mem: ((key, ())) ∈ xs):
     q key = True :=
   match xs with
     | [(kk, u), ..rest] =>
@@ -419,7 +403,7 @@ theorem Set.allEntriesElim ∀ (q: k → Bool) (key: k) (xs: List (k, ()))
             | Inr later => Set.allEntriesElim q key rest h later
 
 theorem Set.allEntriesIntro ∀ (q: k → Bool) (xs: List (k, ()))
-    (h: ∀ (key: k) => List.Mem (key, ()) xs → q key = True):
+    (h: ∀ (key: k) => ((key, ())) ∈ xs → q key = True):
     List.all xs (e => q e.fst) = True :=
   match xs with
     | [] => byComputing
@@ -428,41 +412,39 @@ theorem Set.allEntriesIntro ∀ (q: k → Bool) (xs: List (k, ()))
         Set.allEntriesIntro q rest (key mem => h key (Inr mem))
 
 --| Whether every key of `a` is in `b` ([`Set.isSubsetReads`]). It is declared here, beside its reading, which needs the lemmas below.
-def Set.isSubset [auto ord: Ord k] (a b: Set k): Bool := Set.all a (key => Set.contains b key)
+def Set.isSubset [auto ord: Ord k] (a b: Set k): Bool := Set.all a (key => key ∈ b)
 
 theorem Set.isSubsetToList ∀ [auto ord: Ord k] (a b: Set k):
-    Set.isSubset a b = List.all (Map.toList a.items) (e => Set.contains b e.fst) :=
+    Set.isSubset a b = List.all (Map.toList a.items) (e => e.fst ∈ b) :=
   Eq.trans
-    (Map.foldLeftToList (acc key unit => acc ∧ Set.contains b key) True a.items)
-    (Set.foldAll (key => Set.contains b key) True (Map.toList a.items))
+    (Map.foldLeftToList (acc key unit => acc ∧ key ∈ b) True a.items)
+    (Set.foldAll (key => key ∈ b) True (Map.toList a.items))
 
 --| A set has `key` exactly when its map's entries have `(key, ())`.
-theorem Set.containsToList ∀ [auto ord: Ord k] (s: Set k) (key: k):
-    (Set.contains s key = True) ↔ (List.Mem (key, ()) (Map.toList s.items)) :=
-  {
-    forward = h =>
-      match c: Map.get s.items key with
-        | Some u => (Map.memToList s.items key ()).backward (Eq.trans c (Eq.cong Some (Set.unitEq u ()))),
-    backward = mem => rewrite (Map.memToList s.items key ()).forward mem
-  }
+theorem Set.containsToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ s) ↔ (((key, ())) ∈ Map.toList s.items) := {
+  forward = h =>
+    match c: Map.get s.items key with
+      | Some u => (Map.memToList s.items key ()).backward (Eq.trans c (Eq.cong Some (Set.unitEq u ()))),
+  backward = mem => rewrite (Map.memToList s.items key ()).forward mem
+}
 
 theorem Set.isSubsetElim ∀ [auto ord: Ord k] (a b: Set k)
     (h: Set.isSubset a b = True) (key: k)
-    (inA: Set.contains a key = True):
-    Set.contains b key = True :=
+    (inA: key ∈ a):
+    key ∈ b :=
   Set.allEntriesElim
-    (key2 => Set.contains b key2)
+    (key2 => key2 ∈ b)
     key
     (Map.toList a.items)
     (Eq.trans (Set.isSubsetToList a b).flipped h)
     ((Set.containsToList a key).forward inA)
 
 theorem Set.isSubsetIntro ∀ [auto ord: Ord k] [a b: Set k]
-    (h: ∀ (key: k) => Set.contains a key = True → Set.contains b key = True):
+    (h: ∀ (key: k) => key ∈ a → key ∈ b):
     Set.isSubset a b = True :=
   Eq.trans
     (Set.isSubsetToList a b)
-    (Set.allEntriesIntro (key2 => Set.contains b key2) (Map.toList a.items) (key mem =>
+    (Set.allEntriesIntro (key2 => key2 ∈ b) (Map.toList a.items) (key mem =>
       h key ((Set.containsToList a key).backward mem)))
 
 test "set: isSubset" :=
@@ -495,8 +477,7 @@ theorem Set.countToList ∀ (s: Set k [ord := o]) (p: k → Bool): Set.count s p
   Set.foldLeftToList s 0 (n key => Nat.succIf n (p key))
 
 --| A set's list of keys holds what the set holds.
-theorem Set.memToList ∀ [auto ord: Ord k] (s: Set k) (key: k):
-    (List.Mem key (Set.toList s)) ↔ (Set.contains s key = True) :=
+theorem Set.memToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ Set.toList s) ↔ (key ∈ s) :=
   Map.memKeys s.items key
 
 --| The keys of a set built from a list are the list's elements: what `Set.containsReads` gives for `(Set.fromList xs).contains x`, as the list's own membership.
@@ -508,15 +489,13 @@ theorem Set.memToListFromList ∀ [auto ord: Ord k] (xs: List k) (key: k):
   }
 
 --| Two sets holding the same keys are equal.
-theorem Set.extIff ∀ [auto ord: Ord k] (s t: Set k)
-    (same: ∀ (key: k) => (Set.contains s key = True) ↔ (Set.contains t key = True)):
-    s = t :=
-  Set.ext s t (key => Bool.eqOf (Set.contains s key) (Set.contains t key) (same key).forward (same key).backward)
+theorem Set.extIff ∀ [auto ord: Ord k] (s t: Set k) (same: ∀ (key: k) => (key ∈ s) ↔ (key ∈ t)): s = t :=
+  Set.ext s t (key => Bool.eqOf (key ∈ s) (key ∈ t) (same key).forward (same key).backward)
 
 --| After an insert, a set holds the key inserted and what it held before.
 theorem Set.containsInsertElim ∀ [auto ord: Ord k] (s: Set k) (key other: k)
-    (held: Set.contains (Set.insert s key) other = True):
-    (other = key) ∨ (Set.contains s other = True) :=
+    (held: other ∈ Set.insert s key):
+    (other = key) ∨ (other ∈ s) :=
   if same: other = key then Inl same else Inr (rewrite Set.containsInsertOther s key other same at held)
 
 -- The facts above as `Iff`s, for a proof that goes from membership in one
@@ -525,7 +504,7 @@ theorem Set.containsInsertElim ∀ [auto ord: Ord k] (s: Set k) (key other: k)
 
 --| After an insert, a set holds exactly the key inserted and what it held before.
 theorem Set.containsInsertIff ∀ [auto ord: Ord k] (s: Set k) (key other: k):
-    (Set.contains (Set.insert s key) other = True) ↔ ((other = key) ∨ (Set.contains s other = True)) :=
+    (other ∈ Set.insert s key) ↔ ((other = key) ∨ (other ∈ s)) :=
   {
     forward = Set.containsInsertElim s key other,
     backward = either =>
@@ -536,7 +515,7 @@ theorem Set.containsInsertIff ∀ [auto ord: Ord k] (s: Set k) (key other: k):
 
 --| A union holds exactly what either set holds.
 theorem Set.containsUnionIff ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k):
-    (Set.contains (Set.union a b) key = True) ↔ ((Set.contains a key = True) ∨ (Set.contains b key = True)) :=
+    (key ∈ Set.union a b) ↔ ((key ∈ a) ∨ (key ∈ b)) :=
   {
     forward = h => (rewrite Set.containsUnion a key b at h then h).read,
     backward = either =>
@@ -548,7 +527,7 @@ theorem Set.containsUnionIff ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k
 
 --| An intersection holds exactly what both sets hold.
 theorem Set.containsIntersectIff ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k):
-    (Set.contains (Set.intersect a b) key = True) ↔ ((Set.contains a key = True) ∧ (Set.contains b key = True)) :=
+    (key ∈ Set.intersect a b) ↔ ((key ∈ a) ∧ (key ∈ b)) :=
   {
     forward = h => (rewrite Set.containsIntersect a key b at h then h).read,
     backward = (Both inA inB) => rewrite Set.containsIntersect a key b then Both inA inB
@@ -556,7 +535,7 @@ theorem Set.containsIntersectIff ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: S
 
 --| A difference `a` minus `b` holds exactly what `a` holds and `b` doesn't.
 theorem Set.containsDifferenceIff ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: Set k):
-    (Set.contains (Set.difference a b) key = True) ↔ ((Set.contains a key = True) ∧ (Set.contains b key = False)) :=
+    (key ∈ Set.difference a b) ↔ ((key ∈ a) ∧ (Set.contains b key = False)) :=
   {
     forward = h =>
       let Both inA outB := rewrite Set.containsDifference a key b at h then h
@@ -566,7 +545,7 @@ theorem Set.containsDifferenceIff ∀ [auto ord: Ord k] (a: Set k) (key: k) (b: 
 
 --| A filtered set holds exactly the keys of the set that pass the test.
 theorem Set.containsFilterIff ∀ [auto ord: Ord k] (s: Set k) (key: k) (p: k → Bool):
-    (Set.contains (Set.filter s p) key = True) ↔ ((Set.contains s key = True) ∧ (p key = True)) :=
+    (key ∈ Set.filter s p) ↔ ((key ∈ s) ∧ (p key = True)) :=
   {
     forward = h => (rewrite Set.containsFilter s key p at h then h).read,
     backward = (Both inS kept) => rewrite Set.containsFilter s key p then Both inS kept
@@ -574,8 +553,7 @@ theorem Set.containsFilterIff ∀ [auto ord: Ord k] (s: Set k) (key: k) (p: k �
 
 --| Removing each of `keys` leaves what the set held and `keys` doesn't.
 theorem Set.containsFoldRemove ∀ [auto ord: Ord k] (keys: List k) (s: Set k) (key: k):
-    (Set.contains (List.foldLeft keys s Set.remove) key = True)
-      ↔ ((Set.contains s key = True) ∧ (¬(List.Mem key keys))) :=
+    (key ∈ List.foldLeft keys s Set.remove) ↔ ((key ∈ s) ∧ (key ∉ keys)) :=
   match keys with
     | [] => { forward = held => Both held (none => none), backward = held => held.left }
     | [first, ..rest] =>
@@ -601,8 +579,7 @@ theorem Set.containsFoldRemove ∀ [auto ord: Ord k] (keys: List k) (s: Set k) (
 
 --| Inserting `f` of each of `keys` gives what the set held and `f` of each.
 theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List k) (s: Set j) (key: j):
-    (Set.contains (List.foldLeft keys s (acc x => Set.insert acc (f x))) key = True)
-      ↔ ((Set.contains s key = True) ∨ (∃ (x: k) => List.Mem x keys ∧ f x = key)) :=
+    (key ∈ List.foldLeft keys s (acc x => Set.insert acc (f x))) ↔ ((key ∈ s) ∨ (∃ (x: k) => x ∈ keys ∧ f x = key)) :=
   match keys with
     | [] => {
       forward = held => Inl held,
@@ -631,7 +608,7 @@ theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List
 
 --| `map` holds `f` of each key, and nothing else.
 theorem Set.containsMap ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (f: k → j) (key: j):
-    (Set.contains (Set.map s f) key = True) ↔ (∃ (x: k) => Set.contains s x = True ∧ f x = key) :=
+    (key ∈ Set.map s f) ↔ (∃ (x: k) => x ∈ s ∧ f x = key) :=
   let folded := Set.containsFoldInsertMap f (Set.toList s) Set.empty key
   {
     forward = held =>
@@ -699,19 +676,18 @@ theorem Set.sizeInsertNew ∀ [auto ord: Ord k] (s: Set k) (key: k)
 
 --| Removing a key the set holds takes one away.
 theorem Set.sizeRemovePresent ∀ [auto ord: Ord k] (s: Set k) (key: k)
-    (present: Set.contains s key = True):
+    (present: key ∈ s):
     Set.size (Set.remove s key) = Set.size s - 1 :=
   rewrite Map.sizeRemove s.items key, present
 
 --| A set holding a key isn't empty.
-theorem Set.sizePositive ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: Set.contains s key = True): 1 ≤ Set.size s :=
+theorem Set.sizePositive ∀ [auto ord: Ord k] (s: Set k) (key: k) (present: key ∈ s): 1 ≤ Set.size s :=
   match c: Set.toList s with
-    | [] => Void.impossible (rewrite c at ((Set.memToList s key).backward present: List.Mem key (Set.toList s)))
+    | [] => Void.impossible (rewrite c at ((Set.memToList s key).backward present: key ∈ Set.toList s))
     | [first, ..rest] => rewrite Set.sizeToList s, c then arithmetic
 
 theorem Set.unionEmpty ∀ [auto ord: Ord k] (a: Set k): Set.union a Set.empty = a :=
-  Set.ext (Set.union a Set.empty) a (key =>
-    rewrite Set.containsUnion a key Set.empty then Bool.orFalse (Set.contains a key))
+  Set.ext (Set.union a Set.empty) a (key => rewrite Set.containsUnion a key Set.empty then Bool.orFalse (key ∈ a))
 
 theorem Set.unionInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
     Set.union a (Set.insert b key) = Set.insert (Set.union a b) key :=
@@ -721,7 +697,7 @@ theorem Set.unionInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
           Set.containsUnion a key (Set.insert b key),
           Set.containsInsert key b,
           Set.containsInsert key (Set.union a b) then
-        Bool.orTrue (Set.contains a key)
+        Bool.orTrue (key ∈ a)
     else
       rewrite Set.containsUnion a other (Set.insert b key),
           Set.containsInsertOther b key other same,
@@ -731,16 +707,15 @@ theorem Set.unionInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
 --| The size of a union of sets with no key in common is the sum of theirs
 --| (Mathlib's `Finset.card_disjUnion`).
 theorem Set.sizeUnionDisjoint ∀ [auto ord: Ord k] (a b: Set k)
-    (disjoint: ∀ (key: k) => Set.contains a key = True → Set.contains b key = False):
+    (disjoint: ∀ (key: k) => key ∈ a → Set.contains b key = False):
     Set.size (Set.union a b) = Set.size a + Set.size b :=
   Set.induction
     [p := t =>
-      (∀ (key: k) => Set.contains a key = True → Set.contains t key = False)
-        → Set.size (Set.union a t) = Set.size a + Set.size t]
+      (∀ (key: k) => key ∈ a → Set.contains t key = False) → Set.size (Set.union a t) = Set.size a + Set.size t]
     (apart => Eq.trans (Eq.cong Set.size (Set.unionEmpty a)) (Eq.flipped (Nat.addZero (Set.size a))))
     (key t held absent apart =>
-      let apartT := (other: k) (inA: Set.contains a other = True) =>
-        Bool.falseOfNotTrue (Set.contains t other) (inT =>
+      let apartT := (other: k) (inA: other ∈ a) =>
+        Bool.falseOfNotTrue (other ∈ t) (inT =>
           Bool.falseNotTrue (Eq.trans (apart other inA).flipped (Set.containsInsertMono t key other inT)))
       let notInA: Set.contains a key = False := inA =>
         Bool.falseNotTrue (Eq.trans (apart key inA).flipped (Set.containsInsert key t))
@@ -757,15 +732,13 @@ theorem Set.sizeUnionDisjoint ∀ [auto ord: Ord k] (a b: Set k)
 --| `map` with a function that sends no two keys to the same place keeps the
 --| size (Mathlib's `Finset.card_image_of_injective`).
 theorem Set.sizeMapInjective ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (f: k → j)
-    (injective: ∀ (x y: k) => Set.contains s x = True → Set.contains s y = True → f x = f y → x = y):
+    (injective: ∀ (x y: k) => x ∈ s → y ∈ s → f x = f y → x = y):
     Set.size (Set.map s f) = Set.size s :=
   Set.induction
-    [p := t =>
-      (∀ (x y: k) => Set.contains t x = True → Set.contains t y = True → f x = f y → x = y)
-        → Set.size (Set.map t f) = Set.size t]
+    [p := t => (∀ (x y: k) => x ∈ t → y ∈ t → f x = f y → x = y) → Set.size (Set.map t f) = Set.size t]
     (none => byComputing)
     (key t held absent injectiveInserted =>
-      let injectiveT := (x y: k) (inX: Set.contains t x = True) (inY: Set.contains t y = True) (same: f x = f y) =>
+      let injectiveT := (x y: k) (inX: x ∈ t) (inY: y ∈ t) (same: f x = f y) =>
         injectiveInserted x y (Set.containsInsertMono t key x inX) (Set.containsInsertMono t key y inY) same
       let newImage: Set.contains (Set.map t f) (f key) = False := inImage =>
         match (Set.containsMap t f (f key)).forward inImage with
@@ -773,8 +746,8 @@ theorem Set.sizeMapInjective ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set
             let isKey := injectiveInserted x key (Set.containsInsertMono t key x inT) (Set.containsInsert key t) same
             Bool.falseNotTrue
               (calc False
-                _ = Set.contains t key := absent.flipped
-                _ = Set.contains t x := (Eq.cong (Set.contains t) isKey).flipped
+                _ = (key ∈ t) := absent.flipped
+                _ = (x ∈ t) := (Eq.cong (Set.contains t) isKey).flipped
                 _ = True := inT)
       rewrite Set.mapInsert t f key then
         arithmetic [Set.sizeInsertNew (Set.map t f) (f key) newImage, Set.sizeInsertNew t key absent, held injectiveT])
@@ -805,18 +778,15 @@ theorem Set.differenceInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
 
 --| Taking away a subset leaves the rest (Mathlib's `Finset.card_sdiff`).
 theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
-    (subset: ∀ (key: k) => Set.contains b key = True → Set.contains a key = True):
+    (subset: ∀ (key: k) => key ∈ b → key ∈ a):
     Set.size (Set.difference a b) + Set.size b = Set.size a :=
   Set.induction
-    [p := t =>
-      (∀ (key: k) => Set.contains t key = True → Set.contains a key = True)
-        → Set.size (Set.difference a t) + Set.size t = Set.size a]
+    [p := t => (∀ (key: k) => key ∈ t → key ∈ a) → Set.size (Set.difference a t) + Set.size t = Set.size a]
     (inside =>
       Eq.trans (Nat.addZero (Set.size (Set.difference a Set.empty))) (Eq.cong Set.size (Set.differenceEmpty a)))
     (key t held absent inside =>
-      let insideT := (other: k) (inT: Set.contains t other = True) =>
-        inside other (Set.containsInsertMono t key other inT)
-      let present: Set.contains (Set.difference a t) key = True :=
+      let insideT := (other: k) (inT: other ∈ t) => inside other (Set.containsInsertMono t key other inT)
+      let present: key ∈ Set.difference a t :=
         rewrite Set.containsDifference a key t, inside key (Set.containsInsert key t), absent
       arithmetic [
         Eq.cong Set.size (Set.differenceInsert a t key),
@@ -830,7 +800,7 @@ theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
 
 --| A subset is no larger (Mathlib's `Finset.card_le_card`).
 theorem Set.sizeSubset ∀ [auto ord: Ord k] (a b: Set k)
-    (subset: ∀ (key: k) => Set.contains b key = True → Set.contains a key = True):
+    (subset: ∀ (key: k) => key ∈ b → key ∈ a):
     Set.size b ≤ Set.size a :=
   arithmetic [Set.sizeDifferenceSubset a b subset]
 
@@ -845,14 +815,14 @@ theorem Set.sizeIntersectRight ∀ [auto ord: Ord k] (a b: Set k): Set.size (Set
 --| A set holding `count` different keys, `at 0` to `at (count - 1)`, has at
 --| least `count` (Mathlib's `Finset.card_le_card_of_injOn`).
 theorem Set.countAtMostSize ∀ [auto ord: Ord k] (at: Nat → k) (count: Nat) (s: Set k)
-    (members: ∀ (i: Nat) => i < count → Set.contains s (at i) = True)
+    (members: ∀ (i: Nat) => i < count → at i ∈ s)
     (different: ∀ (i j: Nat) => i < count → j < count → at i = at j → i = j):
     count ≤ Set.size s :=
   match count with
     | Zero => arithmetic
     | Succ count =>
       let rest := Set.remove s (at count)
-      let restMembers: ∀ (i: Nat) => i < count → Set.contains rest (at i) = True := i below =>
+      let restMembers: ∀ (i: Nat) => i < count → at i ∈ rest := i below =>
         rewrite Set.containsRemoveOther s (at count) (at i) (same =>
               arithmetic [different i count (arithmetic) (arithmetic) same]) then
           members i (arithmetic)
@@ -866,36 +836,34 @@ theorem Set.countAtMostSize ∀ [auto ord: Ord k] (at: Nat → k) (count: Nat) (
 --| Folding a list of sets into `acc` by union holds what `acc` holds or some
 --| set in the list does.
 theorem Set.containsFoldUnion ∀ [auto ord: Ord k] (key: k) (ss: List (Set k)) (acc: Set k):
-    Set.contains (List.foldLeft ss acc Set.union) key
-      = (Set.contains acc key ∨ List.any ss (s => Set.contains s key)) :=
+    Set.contains (List.foldLeft ss acc Set.union) key = (key ∈ acc ∨ List.any ss (s => key ∈ s)) :=
   match ss with
-    | [] => Eq.flipped (Bool.orFalse (Set.contains acc key))
+    | [] => Eq.flipped (Bool.orFalse (key ∈ acc))
     | [s, ..ss] =>
       rewrite Set.containsFoldUnion key ss (Set.union acc s), Set.containsUnion acc key s then
-        Bool.orAssoc (Set.contains acc key) (Set.contains s key) (List.any ss (t => Set.contains t key))
+        Bool.orAssoc (key ∈ acc) (key ∈ s) (List.any ss (t => key ∈ t))
 
 --| `Set.unionAll` of a list of sets holds what some set in the list holds.
 theorem Set.containsUnionAll ∀ [auto ord: Ord k] (sets: List (Set k)) (key: k):
-    Set.contains (Set.unionAll sets) key = List.any sets (s => Set.contains s key) :=
+    Set.contains (Set.unionAll sets) key = List.any sets (s => key ∈ s) :=
   Set.containsFoldUnion key sets Set.empty
 
 --| Folding a list of sets into `acc` by intersection holds what `acc` holds
 --| and every set in the list does.
 theorem Set.containsFoldIntersect ∀ [auto ord: Ord k] (key: k) (ss: List (Set k)) (acc: Set k):
-    Set.contains (List.foldLeft ss acc Set.intersect) key
-      = (Set.contains acc key ∧ List.all ss (s => Set.contains s key)) :=
+    Set.contains (List.foldLeft ss acc Set.intersect) key = (key ∈ acc ∧ List.all ss (s => key ∈ s)) :=
   match ss with
-    | [] => Eq.flipped (Bool.andTrue (Set.contains acc key))
+    | [] => Eq.flipped (Bool.andTrue (key ∈ acc))
     | [s, ..ss] =>
       rewrite Set.containsFoldIntersect key ss (Set.intersect acc s), Set.containsIntersect acc key s then
-        Bool.andAssoc (Set.contains acc key) (Set.contains s key) (List.all ss (t => Set.contains t key))
+        Bool.andAssoc (key ∈ acc) (key ∈ s) (List.all ss (t => key ∈ t))
 
 --| A set whose members are among the distinct keys of `universe`, and
 --| agree with `yes` there, has as many members as `universe` has keys that
 --| satisfy `yes`.
 theorem Set.sizeOfMembers ∀ [auto ord: Ord k] (set: Set k) (universe: List k) (yes: k → Bool)
     (distinct: List.Distinct universe)
-    (inside: ∀ (key: k) => Set.contains set key = True → List.contains universe key = True)
+    (inside: ∀ (key: k) => key ∈ set → List.contains universe key = True)
     (agree: ∀ (key: k) => List.contains universe key = True → Set.contains set key = yes key):
     Set.size set = List.length (List.filter universe yes) :=
   let same: List.Perm (Set.toList set) (List.filter universe yes) :=
@@ -926,7 +894,7 @@ theorem Set.missingOfIsEmpty ∀ [auto ord: Ord k] (s: Set k)
 -- Maps of sets: what `get` finds after each operation, then `containsIn`
 
 theorem Map.containsInEq ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v):
-    m.containsIn key item = ((m.get key).getOrElse Set.empty).contains item :=
+    m.containsIn key item = (item ∈ (m.get key).getOrElse Set.empty) :=
   byComputing
 
 theorem Map.getInsertIn ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v):
@@ -1070,7 +1038,7 @@ theorem Map.containsInRemoveInIff ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m
 
 --| The entries `toList` walks hold exactly the pairs.
 theorem Map.containsInToList ∀ [auto ord: Ord k] [auto itemOrd: Ord v] (m: Map k (Set v)) (key: k) (item: v):
-    (m.containsIn key item = True) ↔ (∃ (items: Set v) => ((key, items) ∈ m.toList) ∧ (items.contains item = True)) :=
+    (m.containsIn key item = True) ↔ (∃ (items: Set v) => ((key, items) ∈ m.toList) ∧ (item ∈ items)) :=
   {
     forward = there =>
       match found: m.get key with | Some s => Witness s (Both ((Map.memToList m key s).backward found) there),
