@@ -3348,15 +3348,7 @@ impl Elaborator {
         {
             // `with literals`, kept as a definition beside the type
             // (`new_types.rs`).
-            let s = crate::derive_ord::Src {
-                span: new_type.span,
-            };
-            let name = format!("{}.{}", data_name.text, crate::new_types::LITERALS);
-            let zero = Expr::Num(0u32.into(), new_type.span);
-            self.definition(
-                &s.signature(&name, s.var("Std.Nat"), false),
-                &[s.equation(&name, Vec::new(), zero)],
-            )?;
+            self.mark_new_type(data_name, new_type, crate::new_types::LITERALS)?;
         }
         if self.kernel.data(d).record() {
             let interface = matches!(
@@ -3367,6 +3359,7 @@ impl Elaborator {
                 }
             );
             self.after_record(d, interface)?;
+            self.after_new_type(decl, d)?;
         } else {
             // Its shared fields' accessors (docs/proposals/variant-fields.md
             // §5), unless it's an ability's operations (constructors `%op`,
