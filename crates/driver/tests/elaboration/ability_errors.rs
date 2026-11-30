@@ -3,6 +3,7 @@
 //! examples, with their full messages.)
 
 use stitchwort_driver::driver::Session;
+use stitchwort_syntax::Severity;
 
 const HEADER: &str = "
 ability State (s : Type) where
@@ -30,7 +31,9 @@ fn refused(source: &str) -> Option<&'static str> {
     let text = format!("{HEADER}\n{source}\n");
     match session.load("test.sw", &text) {
         Ok(_) => None,
-        Err(diagnostics) => diagnostics.first().map(|d| d.code),
+        Err(diagnostics) => (diagnostics.iter())
+            .find(|d| d.severity == Severity::Error)
+            .map(|d| d.code),
     }
 }
 
@@ -73,12 +76,13 @@ fn an_ability_is_used_with_one_set_of_arguments() {
     let Err(diagnostics) = session.load("test.sw", &format!("{HEADER}\n{source}\n")) else {
         panic!("accepted");
     };
+    let error = (diagnostics.iter().find(|d| d.severity == Severity::Error)).expect("an error");
     assert!(
-        diagnostics[0]
+        error
             .message
             .contains("`State` is used with different arguments"),
         "{:?}",
-        diagnostics[0].message
+        error.message
     );
 }
 

@@ -74,7 +74,11 @@ fn guard(kib: usize) -> usize {
 
 /// What loading a program gave: the first error's code, if any.
 fn first_error(session: &mut Session, name: &str, text: &str) -> Option<&'static str> {
-    session.load(name, text).err().map(|ds| ds[0].code)
+    session.load(name, text).err().and_then(|ds| {
+        (ds.iter()
+            .find(|d| d.severity == stitchwort_syntax::Severity::Error))
+        .map(|d| d.code)
+    })
 }
 
 /// Finds the smallest `n` for which `program(name, n)` runs out of
