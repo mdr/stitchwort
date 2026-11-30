@@ -1,5 +1,5 @@
 {
-  "next": 5238,
+  "next": 5241,
   "tickets": [
     {
       "id": 47,
@@ -30893,6 +30893,54 @@
       ],
       "epic": "proof-automation",
       "body": "docs/reviews/SW-5213-helper-reuse-review.md finding 8.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5238,
+      "title": "A decision made on a let body that still has something waiting (an untyped lambda parameter) gives a different term from the annotated one, which proofs can't match (expected e => 1 < e.snd, found e => 2 <= e.snd)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "D3816 Fable analysis (docs/reviews/SW-5215-comparison-let.md) finding 1; probes d.sw, e.sw copied from /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/d3816/probe. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5239,
+      "title": "A rewrite rule mentioning a let whose lambda had a waiting part never sees it settled: 'found no (entries.filter (e => _)).length'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "D3816 Fable analysis finding 2; probe f.sw. Reproduce first.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5240,
+      "title": "let small := n => n < 3; let asProp: small x := less is refused with 'expected x < _': the number literal still waiting",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "D3816 Fable analysis finding 3; probe c.sw. Reproduce first.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
