@@ -31362,7 +31362,7 @@
     {
       "id": 5263,
       "title": "lint --fix's convertibility trial never checks a fix inside a lifted match helper: helpers are matched across the edit by name, so the owner looks unchanged, and the helper's failed comparison is dropped as 'generated' (name prefix owner.), which also catches user-written owner.x declarations; read %match helpers by their old body and decide 'generated' from what the elaborator emitted",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5263",
       "labels": [
@@ -31370,7 +31370,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "SW-5248 review F1, F2 (also F5: recursive declarations compared with self-reference pointing at the new definition; F6: helper recursion check misses cycles through another helper, stack overflow): docs/reviews/SW-5248-case-tree-conv-review.md, probe p5 (e2 applied unchecked on main and lane). On main before SW-5248. Reproduce first.",
+      "body": "SW-5248 review F1, F2 (also F5: recursive declarations compared with self-reference pointing at the new definition; F6: helper recursion check misses cycles through another helper, stack overflow): docs/reviews/SW-5248-case-tree-conv-review.md, probe p5 (e2 applied unchecked on main and lane). On main before SW-5248. Reproduce first.\n\nDone (Opus lane, 30 Nov, ~35 min of 60 est.): 91e0d2584. Repro: two driver tests in lint_fix.rs failed on the old trial (swapped arms in a match on a call applied; Crate.bump's wrong rewrite applied beside an accepted Crate); both refused now. Old helpers (elaborator's lifted record) read as the new helper with the same terms, else their old body; cycles give up (F6, unit test). Changed helper dropped only when an accepted/changed declaration reaches it. Generated = not declared by the source + named under the owner; under an accepted owner only theorems dropped (F2). F5 noted in convertible's doc. aoc counts unchanged (6 applied before and after on 4 option-map + 2 method-section files); review p5: e2 refused now, and e1 (correct) too, since conv_open_bodies can't decide the if-then-match shape (review F12 a1).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
