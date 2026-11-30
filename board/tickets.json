@@ -30755,9 +30755,9 @@
     {
       "id": 5230,
       "title": "L-SHADOW: skip lambda parameters inside a theorem's proof (D3815); let names and pattern binders in proofs, and lambdas in programs, specs and tests, still fire; then hand-rename the ~15 proof hints left",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5230",
       "labels": [
         "kind:improvement",
         "impact:medium"
