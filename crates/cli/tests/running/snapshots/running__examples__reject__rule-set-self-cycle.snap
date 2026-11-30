@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RULE-SET] Error: the rule set `foo` is defined in terms of itself, so it has no rules
+   ╭─[ reject/rule-set-self-cycle.sw:3:7 ]
+   │
+ 3 │ rules foo := [foo]
+   │       ─┬─  
+   │        ╰─── `foo` is defined here
+   │ 
+   │ Note 1: the cycle is `foo -> foo`
+   │ 
+   │ Note 2: a set's rules are fixed where it is declared, as a `rewrite repeatedly` checks its rules; break the cycle by listing a rule directly instead of through the set
+───╯

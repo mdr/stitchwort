@@ -1,0 +1,18 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-RULE-SET] Error: the rule sets `a` and `b` are defined in terms of each other, so neither has rules
+   ╭─[ reject/rule-set-cycle.sw:3:7 ]
+   │
+ 3 │ rules a := [b]
+   │       ┬  
+   │       ╰── `a` is defined here
+ 4 │ rules b := [a]
+   │       ┬  
+   │       ╰── `b` is defined here
+   │ 
+   │ Note 1: the cycle is `a -> b -> a`
+   │ 
+   │ Note 2: a set's rules are fixed where it is declared, as a `rewrite repeatedly` checks its rules; break the cycle by listing a rule directly instead of through the set
+───╯

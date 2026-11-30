@@ -2747,6 +2747,17 @@ impl Elaborator {
             );
             return;
         }
+        if kinds[0] == Kind::Def
+            && recursive
+            && component
+                .iter()
+                .any(|i| matches!(items[*i].decl, Decl::Rules { .. }))
+        {
+            // A rule set's rules are worked out where it is declared, so a
+            // cycle through one has no rules to start from.
+            diagnostics.push((first.position, self.rule_set_cycle(items, component)));
+            return;
+        }
         if kinds[0] == Kind::Def && recursive {
             // A signature may only mention what's finished before it.
             let mut refused = false;
@@ -2935,6 +2946,66 @@ impl Elaborator {
                 "a type synonym stands for its definition, so a cycle never reaches a type; \
                  break the cycle by defining at least one of them as a data type with \
                  constructors",
+            )
+    }
+
+    /// The error for a cycle through a rule set: its rules are worked out
+    /// where it is declared, so a set that needs itself (or another set that
+    /// needs it) has no rules to start from.
+    fn rule_set_cycle(&self, items: &[Item], component: &[usize]) -> Diagnostic {
+        let infos = &self.unit.module.items;
+        let first = component[0];
+        let back = infos[first]
+            .deps
+            .iter()
+            .map(|d| d.item)
+            .find(|&j| j != first && self.unit.module.in_current(j));
+        let cycle = match back {
+            Some(back) => {
+                let mut cycle = vec![first];
+                cycle.extend(self.path_within(back, first));
+                cycle
+            }
+            None => vec![first, first],
+        };
+        let all_rules = component
+            .iter()
+            .all(|i| matches!(items[*i].decl, Decl::Rules { .. }));
+        let what = if all_rules {
+            match component {
+                [only] => format!(
+                    "the rule set `{}` is defined in terms of itself, so it has no rules",
+                    infos[*only].name
+                ),
+                [a, b] => format!(
+                    "the rule sets `{}` and `{}` are defined in terms of each other, so neither \
+                     has rules",
+                    infos[*a].name, infos[*b].name
+                ),
+                _ => format!(
+                    "the rule sets {} are defined in terms of each other, so none has rules",
+                    listed(component.iter().map(|i| &infos[*i].name))
+                ),
+            }
+        } else {
+            format!(
+                "the declarations {} are defined in terms of each other, and a rule set among \
+                 them has no rules",
+                listed(component.iter().map(|i| &infos[*i].name))
+            )
+        };
+        let trail: Vec<&str> = cycle.iter().map(|&i| infos[i].name.as_str()).collect();
+        let mut d = Diagnostic::error("E-RULE-SET", what);
+        for &i in component {
+            d = d.with_label(
+                infos[i].span,
+                format!("`{}` is defined here", infos[i].name),
+            );
+        }
+        d.with_note(format!("the cycle is `{}`", trail.join(" -> ")))
+            .with_note(
+                "a set's rules are fixed where it is declared, as a `rewrite repeatedly` checks \
+                 its rules; break the cycle by listing a rule directly instead of through the set",
             )
     }
 
