@@ -32194,7 +32194,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 30 Nov 2026, after SW-5299: 'I'm always wary of anything that looks a bit reddish ... that's for me the color of errors ... the keyword is ... not that interesting ... it probably needs a sort of subtler color.'",
+      "body": "Matt, 30 Nov 2026, after SW-5299: 'I'm always wary of anything that looks a bit reddish ... that's for me the color of errors ... the keyword is ... not that interesting ... it probably needs a sort of subtler color.'\n\nD3826 (Matt, 30 Nov 2026: 'let's try a muted blue'): keywords on storage.modifier.stitchwort (#569CD6 in Dark 2026, Dark Modern and Dark+, from the 1.147 theme files); the semantic keyword token mapped there too; check light themes; check and fix let coloured as a function in his screenshot. No colours set by the extension.\n",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
