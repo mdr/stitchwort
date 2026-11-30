@@ -32146,7 +32146,7 @@
     {
       "id": 5305,
       "title": "Queue readiness: a check waiting on a type that is a call stuck on an unknown counts as ready (the head isn't an unknown), so it can be resumed too early; SW-5259 fixed only the number literal (Number::resume waits again); make queue's ready see through stuck calls generally",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5305",
       "labels": [
@@ -32154,7 +32154,7 @@
         "impact:medium"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5259 (Opus, 30 Nov 2026). Opus (queue/elaborator core).",
+      "body": "From SW-5259 (Opus, 30 Nov 2026). Opus (queue/elaborator core).\n\nProgress (Opus lane, 30 Nov): reproduced on record literals and dot calls (examples/accept/postpone-stuck-call-type.sw: 5 declarations failing on main, all checking after). Queue readiness now sees through stuck calls (core stuck_on, used by queue head_meta); a ready item's blocker solved to a call is re-evaluated (refresh_call), since a glued call keeps a stale stuck unfolding. Number::resume's special case removed. No hashes moved besides the new example's. Tests: test:example (3 files), elab queue/numbers/decide/rewrite (61 passed), driver hash_stability|warning_pins (16 passed), cli running examples:: (16 passed). Commit 41c4f2c03.",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
