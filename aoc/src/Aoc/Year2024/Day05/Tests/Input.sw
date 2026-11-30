@@ -23,8 +23,7 @@ def rulesOrderPages (precedes: Nat → Nat → Bool) (update: Update): Bool :=
 test "real input, part 1" := inputQueue.map solvePart1 == Ok 4569
 test "real input, part 2" := inputQueue.map solvePart2 == Ok 6456
 test "real input, size" := inputQueue.map (queue => (queue.rules.length, queue.updates.length)) == Ok (1176, 197)
-test "real input, every update has a middle page" :=
-  inputQueue.map (queue => queue.updates.all (.pages.length % 2 == 1)) == Ok True
+test "real input, every update has a middle page" := inputQueue.map (.updates.all (.pages.length % 2 == 1)) == Ok True
 test "real input, the rules order each update's pages" :=
   inputQueue.map (queue => queue.updates.all (rulesOrderPages (mustPrecede (ruleSet queue.rules)))) == Ok True
 --| On all pages the rules aren't an order: some rules X|Y and Y|Z have no

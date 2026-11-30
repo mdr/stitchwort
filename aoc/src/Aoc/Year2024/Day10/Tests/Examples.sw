@@ -202,4 +202,4 @@ test "many trails to one 9" := onMap """
 test "a dead end" := onMap """
   01.
   ...
-  """ solvePart1 == Ok 0 && onMap "01\n" (map => map.uphill (at 0 0)) == Ok [at 0 1]
+  """ solvePart1 == Ok 0 && onMap "01\n" (.uphill (at 0 0)) == Ok [at 0 1]
