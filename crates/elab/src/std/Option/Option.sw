@@ -1,15 +1,18 @@
 --| Helpers for `Option`: `map`, `flatMap`, `orElse`, `merge`, `map2` and the
 --| like. Their lemmas are in Option/Lemmas.sw, except `Option.mapCong`.
+--| A helper that takes a function takes one that may perform abilities, which
+--| it performs, as `List.map` does: `x.map (n => need (lookup n) "missing")`
+--| in a `{Fail}` function.
 
 --| `f` of the value, which may itself be missing, or `None` if there is no value:
 --| `(Some 4).flatMap (n => if n > 2 then Some (n * 2) else None)` is `Some 8`.
-def Option.flatMap: (option: Option a) → (f: a → Option b) → Option b
+def Option.flatMap: (option: Option a) → (f: a → {e} Option b) → {e} Option b
   | None, f => None
   | Some x, f => f x
 
 --| `f` of the value, if there is one: `(Some 3).map (n => n + 1)` is `Some 4`, and `None` stays `None`
 --| ([`Option.mapEqNone`]).
-def Option.map: (option: Option a) → (f: a → b) → Option b
+def Option.map: (option: Option a) → (f: a → {e} b) → {e} Option b
   | None, f => None
   | Some x, f => Some (f x)
 
@@ -82,7 +85,7 @@ def Option.getOr: (option: Option a) → (fallback: a) → a
 --| Combines two options of one type: a lone value stays, two values go through
 --| `both`. `x.merge y (a b => a + b)` adds the values that are there, and is
 --| `None` only when both are.
-def Option.merge: (option: Option a) → (other: Option a) → (both: a → a → a) → Option a
+def Option.merge: (option: Option a) → (other: Option a) → (both: a → a → {e} a) → {e} Option a
   | Some x, Some y, both => Some (both x y)
   | Some x, None, both => Some x
   | None, Some y, both => Some y
@@ -92,10 +95,10 @@ def Option.merge: (option: Option a) → (other: Option a) → (both: a → a �
 --| `both` combines two. `x.alignWith y f g h` is `None` only when both are.
 def Option.alignWith: (option: Option a)
       → (other: Option b)
-      → (left: a → c)
-      → (right: b → c)
-      → (both: a → b → c)
-      → Option c
+      → (left: a → {e} c)
+      → (right: b → {e} c)
+      → (both: a → b → {e} c)
+      → {e} Option c
   | Some x, Some y, left, right, both => Some (both x y)
   | Some x, None, left, right, both => Some (left x)
   | None, Some y, left, right, both => Some (right y)
@@ -103,20 +106,20 @@ def Option.alignWith: (option: Option a)
 
 --| `f` of the values when both are there, else `None`.
 @[noReceiver]
-def Option.map2 (f: a → b → c): (first: Option a) → (second: Option b) → Option c
+def Option.map2 (f: a → b → {e} c): (first: Option a) → (second: Option b) → {e} Option c
   | Some x, Some y => Some (f x y)
   | _, _ => None
 
 --| `f` of the values when all three are there, else `None`.
 @[noReceiver]
-def Option.map3 (f: a → b → c → d): (first: Option a) → (second: Option b) → (third: Option c) → Option d
+def Option.map3 (f: a → b → c → {e} d): (first: Option a) → (second: Option b) → (third: Option c) → {e} Option d
   | Some x, Some y, Some z => Some (f x y z)
   | _, _, _ => None
 
 --| `f` of the values when all four are there, else `None`.
 @[noReceiver]
-def Option.map4 (f: a → b → c → d → e):
-    (first: Option a) → (second: Option b) → (third: Option c) → (fourth: Option d) → Option e
+def Option.map4 (f: a → b → c → d → {e} r):
+    (first: Option a) → (second: Option b) → (third: Option c) → (fourth: Option d) → {e} Option r
   | Some x, Some y, Some z, Some w => Some (f x y z w)
   | _, _, _, _ => None
 
@@ -125,22 +128,22 @@ def Option.map4 (f: a → b → c → d → e):
 --| `none` is an argument, so one that performs runs whatever `x` is:
 --| `x.fold (Fail.fail message) (v => v)` always fails, where
 --| `Fail.need x message` fails only for `None`.
-def Option.fold: (option: Option a) → (none: b) → (some: a → b) → b
+def Option.fold: (option: Option a) → (none: b) → (some: a → {e} b) → {e} b
   | None, none, some => none
   | Some x, none, some => some x
 
 --| Whether there is a value and `p` holds for it (`None` is `False`).
-def Option.any: (option: Option a) → (p: a → Bool) → Bool
+def Option.any: (option: Option a) → (p: a → {e} Bool) → {e} Bool
   | None, p => False
   | Some x, p => p x
 
 --| Whether `p` holds for the value, if any (`None` is `True`).
-def Option.all: (option: Option a) → (p: a → Bool) → Bool
+def Option.all: (option: Option a) → (p: a → {e} Bool) → {e} Bool
   | None, p => True
   | Some x, p => p x
 
 --| Keeps the value only when `p` holds for it: `x |> .filter (v => v > 2)`.
-def Option.filter: (option: Option a) → (p: a → Bool) → Option a
+def Option.filter: (option: Option a) → (p: a → {e} Bool) → {e} Option a
   | None, p => None
   | Some x, p => if p x then Some x else None
 

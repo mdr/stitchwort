@@ -116,6 +116,22 @@ def halfOf (n: Nat): {Abort} Nat :=
 test "abort" := Abort.toOption (() => halfOf 6) == Some 3 ∧ Abort.toOption (() => halfOf 7) == None
 -- end abort
 
+-- begin let-arrow-fail
+def theOnly (xs: List a) (message: Text): {Fail} Option a := match xs with
+  | [] => None
+  | [x] => Some x
+  | _ => fail message
+
+def tallest (heights: List (Text, Nat)): {Fail} Option Text :=
+  let top <- heights.map .snd |> .maximum
+  let name <- heights.filter (.snd == top) |> .map .fst |> theOnly "a tie at ${top}"
+  Some name
+
+test "one tallest" := toResult (() => tallest [("ash", 20), ("oak", 25)]) == Ok (Some "oak")
+test "none" := toResult (() => tallest []) == Ok None
+test "a tie fails" := toResult (() => tallest [("ash", 25), ("oak", 25)]) == Err "a tie at 25"
+-- end let-arrow-fail
+
 -- begin each
 def triples (n: Nat): List (Nat, Nat, Nat) := Each.collect (() =>
   let a := Each.each (1 ..= n)

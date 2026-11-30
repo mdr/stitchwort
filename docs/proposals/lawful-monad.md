@@ -432,12 +432,33 @@ cache or hash churn beyond the new declarations.
   function (`P40`), and each `flatMap` allocates the wrapper. Microtypes
   stage 1 leaves out records with type parameters, so `Parser a` isn't
   unboxed today. It doesn't block anything here.
-- **Effects.** The interface's `flatMap` takes a pure function. `Option`'s
-  and `Result`'s already do; `List.flatMap` takes any row and fits at the
-  empty one (`P43`), and calls of `xs.flatMap f` by name keep their row.
-  A row-polymorphic field is expressible (`P32b`), but the laws would then
-  be about effectful callbacks, where "equal" needs a handler to state. Not
-  proposed.
+- **Effects.** The interface's `flatMap` takes a pure function. Since
+  SW-5323 `Option`'s and `Result`'s combinators take any row, as
+  `List.flatMap` does, and all three fit a pure field at the empty row
+  (`P43`); calls of `x.flatMap f` by name keep their row, so `let p <- e`
+  works in a block that performs an ability (AoC 2018 day 4's
+  `solvePart1: {Fail} Option Nat`, `examples/accept/let-arrow-effectful.sw`).
+  A row-polymorphic field is expressible (`P32b`, which now accepts
+  `Option.flatMap` too), but the laws would then be about effectful
+  callbacks, where "equal" needs a handler to state. Not proposed.
+
+  **What this means for stage 4 [measured, SW-5323 probe]:** a call through
+  the field has the field's type, not the library function's. With
+  `optionBind: Bind (a => Option a) := { flatMap = Option.flatMap }`,
+  `optionBind.flatMap m (n => … Fail.fail "big" …)` in a `{Fail}` function
+  is `E-ABILITY`, while `Option.flatMap m (n => …)` checks; the pure call
+  through the field checks and equals the call by name `byComputing`. The
+  instance's field holds `Option.flatMap` instantiated at the empty row when
+  the instance is checked against the pure field, and `method_call`'s
+  projection (`interfaces.rs`) puts that value in place, after the arguments
+  were checked against the field's type. So step 3 as operators do it today
+  would turn every effectful `<-` on `Option` or `Result` into
+  `E-ABILITY`. Stage 4 must, when the projected field is a definition,
+  elaborate the call as a call of that definition by name (what the arrow
+  does today: resolve the instance first, then check `p => rest` against the
+  definition's own type, with a fresh row), and fall back to the field's
+  type only for a dictionary in scope or a lambda field. Its tests keep
+  `let-arrow-effectful.sw` checking.
 
 ### 4.7 Which std types would be instances
 
