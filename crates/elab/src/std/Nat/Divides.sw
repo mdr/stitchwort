@@ -50,7 +50,7 @@ theorem Nat.dividesElim ∀ (goal: Prop):
 @[reading]
 theorem Nat.dividesIff ∀ (d n: Nat): Nat.divides d n = True ↔ ∃ (t: Nat) => n = t * d := {
   forward = h => Nat.dividesElim (∃ (t: Nat) => n = t * d) d n h (t e => Witness t e),
-  backward = found => match found with | Witness t e => rewrite e then Nat.dividesMul d t
+  backward = match | Witness t e => rewrite e then Nat.dividesMul d t
 }
 
 --| `Nat.divides d n` is `False` exactly when `n` isn't a multiple of `d`.

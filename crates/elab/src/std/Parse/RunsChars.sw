@@ -248,12 +248,11 @@ theorem Parse.runsPickOf ∀ (choices: NonEmptyList (Text, a)) (before: List (Te
     Parse.Runs (() => Parse.pick choices) word.toList rest value :=
   Parse.runsBind
     (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
-    (found =>
-      match found with
-        | Some (word2, value2) => value2
-        | None =>
-          Parse.noteWords choices
-          Empty.absurd Parse.stop())
+    (match
+      | Some (word2, value2) => value2
+      | None =>
+        Parse.noteWords choices
+        Empty.absurd Parse.stop())
     word.toList
     []
     word.toList
@@ -291,12 +290,11 @@ theorem Parse.declinesPick ∀ (choices: NonEmptyList (Text, a)) (input: List Ch
     Parse.Declines (() => Parse.pick choices) input :=
   Parse.declinesAfter
     (() => choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }))
-    (found =>
-      match found with
-        | Some (word2, value2) => value2
-        | None =>
-          Parse.noteWords choices
-          Empty.absurd Parse.stop())
+    (match
+      | Some (word2, value2) => value2
+      | None =>
+        Parse.noteWords choices
+        Empty.absurd Parse.stop())
     []
     input
     None
@@ -434,10 +432,9 @@ theorem Parse.runsTakeWhile1 ∀ (what: Text) (passes: Char → Bool) (taken res
     | [char, ..others] =>
       Parse.runsBind
         (() => Parse.span passes)
-        (chars =>
-          match chars with
-            | [] => Parse.expected what
-            | others2 => Text.fromList others2)
+        (match
+          | [] => Parse.expected what
+          | others2 => Text.fromList others2)
         [char, ..others]
         []
         [char, ..others]

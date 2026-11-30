@@ -237,10 +237,9 @@ theorem List.reverseInjective ∀ (xs ys: List a) (h: List.reverse xs = List.rev
 theorem List.memReverseOnto ∀ (x: a) (xs acc: List a): x ∈ List.reverseOnto xs acc ↔ (x ∈ xs ∨ x ∈ acc) := match xs with
   | [] => {
     forward = m => Inr m,
-    backward = h =>
-      match h with
-        | Inl m => m.impossible
-        | Inr m => m
+    backward = match
+      | Inl m => m.impossible
+      | Inr m => m
   }
   | [y, ..ys] => {
     forward = m =>

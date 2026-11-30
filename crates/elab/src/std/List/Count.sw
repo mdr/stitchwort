@@ -224,10 +224,9 @@ theorem List.countWithIff ∀ [p: a → Prop] (decide: a → Bool)
           | True =>
             let holds := (decides item).forward decided
             {
-              forward = counted =>
-                match counted with
-                  | Inl (Both yes (Witness others (Both number more))) => arithmetic [(later others).forward number]
-                  | Inr (Both no number) => (no holds).impossible,
+              forward = match
+                | Inl (Both yes (Witness others (Both number more))) => arithmetic [(later others).forward number]
+                | Inr (Both no number) => (no holds).impossible,
               backward = same =>
                 Inl
                   (Both holds
@@ -238,9 +237,8 @@ theorem List.countWithIff ∀ [p: a → Prop] (decide: a → Bool)
           | False =>
             let fails: ¬p item := holds => Bool.falseNotTrue (Eq.trans decided.flipped ((decides item).backward holds))
             {
-              forward = counted =>
-                match counted with
-                  | Inl (Both yes more) => (fails yes).impossible
-                  | Inr (Both no number) => (later answer).forward number,
+              forward = match
+                | Inl (Both yes more) => (fails yes).impossible
+                | Inr (Both no number) => (later answer).forward number,
               backward = same => Inr (Both fails ((later answer).backward (arithmetic)))
             }

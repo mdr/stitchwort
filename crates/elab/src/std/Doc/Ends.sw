@@ -476,10 +476,9 @@ theorem Doc.Proofs.leadsConcat ∀ (word: Text) (first: Doc) (docs: List Doc)
 --| `doc` writes nothing and breaks no line, whatever its layout: a mark,
 --| a forced break, nothing, or a trailing comment, which only waits for
 --| the end of the line.
-def Doc.Proofs.Silent: Doc → Prop
-  | Doc.Nothing | BreakParent | Mark _ | LineSuffix _ => True
+def Doc.Proofs.Silent: Doc → Prop := matches
+  | Doc.Nothing | BreakParent | Mark _ | LineSuffix _
   | Concat docs => AllSilent docs
-  | _ => False
 
 --| Every doc is `Silent`.
 def Doc.Proofs.AllSilent: List Doc → Prop
