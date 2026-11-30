@@ -62,14 +62,14 @@ pub(crate) fn literal(
     cx: &mut Ctx,
     expected: &Value,
     shown: &str,
-    literal: impl FnOnce(&mut Ctx, &Value) -> Result<Term>,
+    check_field: impl FnOnce(&mut Ctx, &Value) -> Result<Term>,
 ) -> Result<Option<Term>> {
     let Some((d, args)) = new_type_of(cx, expected)? else {
         return Ok(None);
     };
     let field = base(cx, d, &args)?;
     if cx.e.takes_literals(d) {
-        let value = literal(cx, &field)?;
+        let value = check_field(cx, &field)?;
         return Ok(Some(Term::ctor(d, 0, vec![value])));
     }
     let ctor = written(cx, d);
