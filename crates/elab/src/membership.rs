@@ -19,7 +19,7 @@
 
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, force};
-use stitchwort_core::{Term, Value};
+use stitchwort_core::{Icit, Term, Value};
 use stitchwort_syntax::ast::{BinOp, Expr, Name, NodeId};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -83,7 +83,7 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let found = infer(cx, container);
     let ty = match found {
-        Ok((_, ty)) => force(&cx.g(), ty),
+        Ok((_, ty)) => without_implicits(cx, ty),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         // Its own error is reported when it's elaborated as part of the
         // proposition.
@@ -131,6 +131,20 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
              map (its keys)",
         )),
     }
+}
+
+/// `ty` forced, past the implicit and auto parameters it takes first: a
+/// bare `Set.empty` is a `Set k` for `k` not yet known, and the elaboration
+/// of the proposition solves them.
+fn without_implicits(cx: &Ctx, ty: Value) -> Result<Value> {
+    let g = cx.g();
+    let mut ty = force(&g, ty)?;
+    let mut level = cx.level();
+    while let Value::Pi(_, Icit::Implicit | Icit::Auto, _, cod, _) = ty {
+        ty = force(&g, cod.apply(&g, Value::var(level))?)?;
+        level += 1;
+    }
+    Ok(ty)
 }
 
 fn var(text: &str, span: Span) -> Expr {
