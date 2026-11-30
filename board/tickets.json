@@ -1,5 +1,5 @@
 {
-  "next": 5334,
+  "next": 5335,
   "tickets": [
     {
       "id": 47,
@@ -32632,6 +32632,22 @@
       ],
       "epic": "std-library",
       "body": "From SW-5325 (30 Nov 2026), which stated emptiness as m.size = 0 for want of them.",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5334,
+      "title": "Formatter: a line comment after a theorem's statement, before a := calc body, makes stitchwort fmt print output that doesn't parse (the calc step is no longer indented past calc)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Reproducer (stitchwort check accepts it):\n\ntheorem bad (a: Nat): a = a -- note\n:= calc a\n    _ = a\n\nfmt: formatter bug ... the output doesn't parse: expected a step `_ = e` on the next line, indented past `calc`, but the next `calc` step starts here (file left unchanged). Without the comment it formats to `theorem bad ∀ (a: Nat): a = a := calc a` + indented `_ = a`. With := alone on its own line and calc on the next, still triggers. A comment before := rfl formats fine. Overmind fuzz:fmt SEED=0x26112676 CASES=1000000 case 493471 at be908b2cb; reproduces at 59dd93503, so not new. Distinct from the comment-before-else and '- 1 algebra' findings. Bug fix carries a test (golden or unit). Check whether tools/fmt has the same behaviour (both formatters behave the same; tools/fmt may refuse theorems outside its slices).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
