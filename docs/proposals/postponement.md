@@ -681,7 +681,10 @@ the declaration part being finished.
 
 **The ladder** (one function; W1-W3 run steps 1-2, W4 runs all):
 1. Resume, in creation order, every waiting item in scope whose blocker is solved (its type's
-   head is no longer an unknown). It is running until its check returns; then fill its
+   head is no longer an unknown, nor a call stuck on one: `{e} b`, a function's result type
+   while its effect row `e` is unknown, waits on `e`; SW-5305). The unknown a call was stuck
+   on is solved again to that call evaluated afresh, since forcing doesn't run a call again
+   (`Elaborator::refresh_call`). It is running until its check returns; then fill its
    placeholder ([§5.10](#510-placeholders-filling-and-opacity-r7)). Resuming may queue new
    items; they go at the end. If anything was resumed, repeat step 1.
 2. Run a round of obligations and row constraints. If anything was solved, go to 1.
