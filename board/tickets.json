@@ -1,5 +1,5 @@
 {
-  "next": 5293,
+  "next": 5294,
   "tickets": [
     {
       "id": 47,
@@ -31902,6 +31902,22 @@
       ],
       "epic": "std-library",
       "body": "From SW-5273 (Sonnet, 30 Nov 2026).",
+      "created": "2026-11-30",
+      "updated": "2026-11-30",
+      "commits": []
+    },
+    {
+      "id": 5293,
+      "title": "VS Code colours rethink: the pink/purple is used for keywords and for some functions and methods but not others (mostAsleepMinute and .minutes pink; .maxBy, Map.counts, .length yellow; .guard plain), with no visible rule; audit what the LSP's semantic tokens and the TextMate grammar emit and propose a consistent colour scheme",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 30 Nov 2026, with a screenshot of AoC 2018 day 4: 'I find the sort of pinky purplish color a bit confusing. It's used for keywords, but also sometimes for methods or functions and sometimes not. It's not really clear what the rule is. Can we have a bit of a rethink about how we use color in the VS Code extension?' Paper lane first (Opus): diagnose, propose; the scheme is Matt's (user-visible).",
       "created": "2026-11-30",
       "updated": "2026-11-30",
       "commits": []
