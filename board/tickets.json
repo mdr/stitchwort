@@ -33015,9 +33015,9 @@
     {
       "id": 5353,
       "title": "Std.Relation: reflexive-transitive closure, its basic lemmas, mapping through a function, and normal-form ⇒ confluence (from AoC 2018 day 5)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5353",
       "labels": [
         "kind:proof",
         "impact:medium"
