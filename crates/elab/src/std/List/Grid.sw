@@ -10,7 +10,7 @@
 --| Every cell with its row and column, counting from 0, row by row:
 --| `[['a', 'b'], ['c']].gridCells` is `[((0, 0), 'a'), ((0, 1), 'b'), ((1, 0), 'c')]`.
 def List.gridCells (rows: List (List a)): List ((Nat, Nat), a) :=
-  rows.withIndex |> .flatMap (((row, cells)) => cells.withIndex |> .map (((column, cell)) => ((row, column), cell)))
+  [for (row, cells) in rows.withIndex, (column, cell) in cells.withIndex => ((row, column), cell)]
 
 --| What `get` finds is somewhere in the list.
 theorem List.getOfMem ∀ (xs: List a) (x: a) (member: x ∈ xs): ∃ (k: Nat) => List.get xs k = Some x :=

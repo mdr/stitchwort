@@ -1069,7 +1069,7 @@ theorem List.flatMapCong ∀ (xs: List a) (f1 f2: a → List b)
 
 --| Every pair, the first elements in order and the second elements within each:
 --| `[1, 2].cross ["a", "b"]` is `[(1, "a"), (1, "b"), (2, "a"), (2, "b")]`.
-def List.cross (xs: List a) (ys: List b): List (Pair a b) := List.flatMap xs (x => List.map ys (y => MkPair x y))
+def List.cross (xs: List a) (ys: List b): List (Pair a b) := [for x in xs, y in ys => MkPair x y]
 
 --| Every element with each later one, in order: `[1, 2, 3].pairs` is
 --| `[(1, 2), (1, 3), (2, 3)]`. A list of n elements has n(n - 1)/2 of them
