@@ -31362,9 +31362,9 @@
     {
       "id": 5263,
       "title": "lint --fix's convertibility trial never checks a fix inside a lifted match helper: helpers are matched across the edit by name, so the owner looks unchanged, and the helper's failed comparison is dropped as 'generated' (name prefix owner.), which also catches user-written owner.x declarations; read %match helpers by their old body and decide 'generated' from what the elaborator emitted",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5263",
       "labels": [
         "kind:bug",
         "impact:high"
