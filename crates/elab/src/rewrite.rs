@@ -124,25 +124,11 @@ impl Place<'_> {
 /// ([`rewrite_goal`]): a later rule can fail on the type a rule left partly
 /// folded.
 pub(crate) fn infer_rewrite(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
-    let run = |cx: &mut Ctx| {
-        crate::unfold_path::retried(
-            cx,
-            |cx| infer_rewrite_inner(cx, expr),
-            || report_retried(expr.span()),
-        )
-    };
-    // As a `rewrite` against a goal is (`queue::tactic_or_wait`): a failure
-    // where a rule depended on a check from before it runs again resuming
-    // those (SW-5239). With no goal there is nothing to wait for.
-    let before = crate::undo::Snapshot::take(cx);
-    let (first, needed) = crate::queue::noting_rules(cx, run);
-    match first {
-        Err(e) if needed && !crate::undo::fatal(&e) => {
-            before.restore(cx);
-            crate::queue::retry_resuming_older(cx, needed, e, run)
-        }
-        result => result,
-    }
+    crate::unfold_path::retried(
+        cx,
+        |cx| infer_rewrite_inner(cx, expr),
+        || report_retried(expr.span()),
+    )
     .map_err(|d| resource_in_rewrite(d, expr))
 }
 
@@ -857,21 +843,6 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
     // the rule's checks computes now.
     if crate::Elaborator::settle_rule(cx, queued, rule_metas)? {
         ty = cx.eval(&cx.quote_folded(&ty)?)?;
-    }
-    // What the rule depends on that was left waiting before it, which
-    // settling it doesn't touch (invariant 3): the `.snd` of `let big := e =>
-    // e.snd > 1`, waiting for `e`'s type, which the rule or an earlier use of
-    // `big` has fixed. If the rewrite fails, it is run again resuming those
-    // (`queue::tactic_or_wait`, SW-5239).
-    let decl = &cx.e.decl;
-    if decl.rule_resumes_older.get() {
-        if cx.e.resume_rule_dependencies(queued, rule_metas)? {
-            ty = cx.eval(&cx.quote_folded(&ty)?)?;
-        }
-    } else if !decl.rule_needs_older.get()
-        && cx.e.rule_depends_on_older(cx, &ty, queued, rule_metas)?
-    {
-        cx.e.decl.rule_needs_older.set(true);
     }
     let level = cx.level();
     let mut premises: Vec<Premise> = logged
