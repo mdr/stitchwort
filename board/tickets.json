@@ -34889,7 +34889,7 @@
     {
       "id": 5451,
       "title": "Higher-order inference gaps found writing composition: an untyped lambda applied in place can't take its parameter types from its body ((g f => x => g (f x)) double succ 3, so (∘) double succ and [succ].map ((∘) double)); [double, succ].foldRight id (∘) 1 leaves the result's row unsettled ('applied to an argument, but its type is {_} (Nat → Nat)'); (f a) b through brackets counted as pure (see SW-5448)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5451",
       "labels": [
@@ -34898,10 +34898,14 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5431 stage 1's report, 1 Dec 2026; examples/accept/composition.sw works around them.\n\nLane (Opus, 1 Dec 2026, 57b9334d9): gaps 1 and 3 fixed; gap 2 fixed for a fold of pure functions with a plain lambda (`foldRight id (g f => x => g (f x)) 1`), not with `(∘)` or any effect-polymorphic function in the lambda's body (`foldRight id (∘) 1` still fails: the body `compose g f` checked against `?a → ?a` makes `?a` a computation in compose's row, which ends as `Comp NoOp NoRes Nat`, not `Nat`; needs its own ticket). Gap 1: a lambda called in place elaborates its leading name/field/call arguments first and is checked against their types (check.rs in_place_lambda, infer_lambda_given). Gap 2: function_parts settles an unknown bare row as empty when a computation is applied. Gap 3 (SW-5448 item 2): call_performs carries the spine through brackets (effects.rs bracketed_call). SW-5448 item 1 not touched. Prelude hashes unchanged; example examples/accept/higher-order-in-place.sw; composition.sw writes (∘) double succ 3 directly.",
+      "body": "From SW-5431 stage 1's report, 1 Dec 2026; examples/accept/composition.sw works around them.\n\nLane (Opus, 1 Dec 2026, 57b9334d9): gaps 1 and 3 fixed; gap 2 fixed for a fold of pure functions with a plain lambda (`foldRight id (g f => x => g (f x)) 1`), not with `(∘)` or any effect-polymorphic function in the lambda's body (`foldRight id (∘) 1` still fails: the body `compose g f` checked against `?a → ?a` makes `?a` a computation in compose's row, which ends as `Comp NoOp NoRes Nat`, not `Nat`; needs its own ticket). Gap 1: a lambda called in place elaborates its leading name/field/call arguments first and is checked against their types (check.rs in_place_lambda, infer_lambda_given). Gap 2: function_parts settles an unknown bare row as empty when a computation is applied. Gap 3 (SW-5448 item 2): call_performs carries the spine through brackets (effects.rs bracketed_call). SW-5448 item 1 not touched. Prelude hashes unchanged; example examples/accept/higher-order-in-place.sw; composition.sw writes (∘) double succ 3 directly.\n\nModel result: Opus, worked (2 of 3 gaps fully), 62 min (est. 60). Gap 1: an in-place lambda's leading pure arguments elaborate first and the lambda checks against their types (in_place_lambda, infer_lambda_given), falling back to the old route; (∘) double succ 3, [succ].map ((∘) double) work. Gap 3 (= SW-5448 item 2): call_performs follows a call through brackets. Gap 2 partly: applying a value of type {?e} T settles ?e empty, so a fold of plain lambdas works; foldRight id (∘) 1 still fails -> SW-5466. Prelude hashes unchanged. Verified on main: unify, held_size, hash_stability, pinned, full reject sweep, guide quotes: 68; 9 effect/lambda examples; tools/fmt check --no-cache --project: 150 namespaces.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "10f6d6bca",
+        "4aa693942",
+        "57b9334d9"
+      ]
     },
     {
       "id": 5452,
