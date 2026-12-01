@@ -1,5 +1,5 @@
 {
-  "next": 5370,
+  "next": 5371,
   "tickets": [
     {
       "id": 47,
@@ -33184,7 +33184,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-fmt::it fuzz::the_formatter_never_panics_and_is_idempotent: case 49347 (seed 0x9e3779b97f4a7c15, rng state 0x56a90eb3703d5177): internal error (tree: the output parses to a different tree: the original has Match{ where the output has Seq(); input begins with the comment of the SW-5215 example (a record literal in a lambda's body, passed before the argument that says its type, from AoC 2018 day 3's proofs). Reproduce with the seed, minimise, fix the Rust formatter; check tools/fmt agrees (D3704).",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-fmt::it fuzz::the_formatter_never_panics_and_is_idempotent: case 49347 (seed 0x9e3779b97f4a7c15, rng state 0x56a90eb3703d5177): internal error (tree: the output parses to a different tree: the original has Match{ where the output has Seq(); input begins with the comment of the SW-5215 example (a record literal in a lambda's body, passed before the argument that says its type, from AoC 2018 day 3's proofs). Reproduce with the seed, minimise, fix the Rust formatter; check tools/fmt agrees (D3704).\n\nPossibly the same cause as SW-5370 (let value 'a; b' on the next line becomes Seq); check together.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -33316,6 +33316,23 @@
       ],
       "epic": "syntax-language",
       "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ntype Pos = { row: Nat, column: Nat }\ndef f (p: Pos) (column: Nat): Pos :=\n  { p -- c\n    | column }\n\nfmt: \"formatter bug … comments: the comment `-- c` moved\" (file left unchanged). Without the comment it formats to `{ p | column }`. With a full update (`| column = 1`) the same comment position formats fine (comment moves to after `|`), so only the shorthand field form trips the comment-preservation check.\n\nFound by Overmind fuzz:fmt batch 143, SEED=0x2611268f CASES=1000000 COMMENTS=0.3, case 594909, at 96345c362 (CLI at efddd4985). Distinct from SW-5204/5367/5368 (those print unparseable output; this is the comment check). Bug fix carries a golden test; check tools/fmt behaves the same.\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5370,
+      "title": "Formatter fuzz: a block let whose value `a; b` is on the next line formats to a different tree (Let{ becomes Seq(); file left unchanged (Overmind batch 146, SEED=0x26112692 case 591941)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "syntax-language",
+      "body": "Reproducer (stitchwort check accepts it; no comments involved):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  let x :=\n    1; 2\n  x + p\n\nfmt: \"formatter bug … tree: the output parses to a different tree: the original has `Let{` where the output has `Seq(` (file left unchanged)\". Also fails with a type (`let x: Nat :=`) and patterns `let () :=` / `let (a, b) :=` (those report `Match{` for `Let{`). `let x := (1; 2)` is fine. Overmind's inference (output not seen): fmt joins the value onto the `:=` line without brackets, where a `;` after a let's value ends the value (docs/syntax.md); the value needs brackets or must stay on its own line.\n\nNot new: fails at 7eb638d6c and 59dd93503 too. Found by Overmind fuzz:fmt batch 146, SEED=0x26112692 CASES=1000000, case 591941, at 96345c362.\n\nPossibly the same cause as SW-5361 (test:all fuzz: Match{ becomes Seq(); orchestrator's guess, unchecked). Bug fix carries a golden test; check tools/fmt behaves the same.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
