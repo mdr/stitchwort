@@ -1,5 +1,5 @@
 {
-  "next": 5360,
+  "next": 5367,
   "tickets": [
     {
       "id": 47,
@@ -33153,6 +33153,118 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Overmind fuzz (elab), 1 Dec 2026, batch 127 (fuzz:elab SEED=0x2611267f CASES=5000, case 3298, mutated from accept/by-decision.sw). Regression: at efddd4985 the compiler panics; at 59dd93503 it gave the right error.\n\nReproducer:\nimport Std (Nat, byDecision)\ntheorem bad (key: Nat): key ∈ byDecision\n\nNow: panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 1 read back with 1 in scope: the caller is quoting outside the context the value was made in (E-INTERNAL). Expected: [E-TYPE-MISMATCH] `in` needs a list, a set or a map on its right. Also panics with := ?, in a def (def bad (key: Nat): Prop := key ∈ byDecision), and with an empty user type for Nat. Other non-containers on the right error properly. byDecision is def byDecision [p: Prop] [auto h: p]: p := h.\n\nOvermind's inference, not bisected: membership.rs commits since 59dd93503: 1439ed7ce (SW-5194, empty-set membership; right side's type has an unsolved implicit) likeliest; also 6e02cbb6b, 144e1f801 (SW-5338).\n\nFix the cause (quoting outside the value's context), with the reproducer as a reject example.\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5360,
+      "title": "search_at_bench::stage_two_on_any_std_statement panics: internal error: applying an equation (core value.rs:1966)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "proof-automation",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-driver::library search_at_bench::stage_two_on_any_std_statement, after 556 s: thread panicked at crates/core/src/value.rs:1966:18: internal error: applying an equation. A real panic in core during proof search over a std statement; find which statement (run with --no-capture), make a minimal reproducer, fix the cause. Likely new since std changed on 30 Nov (Std.Relation SW-5353, lint sweep SW-5343, effect-polymorphic combinators SW-5323). Related? SW-5359 (another core read-back panic).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5361,
+      "title": "Formatter fuzz: output parses to a different tree (Match{ becomes Seq() on a record literal in a lambda's body (example from SW-5215)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-fmt::it fuzz::the_formatter_never_panics_and_is_idempotent: case 49347 (seed 0x9e3779b97f4a7c15, rng state 0x56a90eb3703d5177): internal error (tree: the output parses to a different tree: the original has Match{ where the output has Seq(); input begins with the comment of the SW-5215 example (a record literal in a lambda's body, passed before the argument that says its type, from AoC 2018 day 3's proofs). Reproduce with the seed, minimise, fix the Rust formatter; check tools/fmt agrees (D3704).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5362,
+      "title": "JS backend can't loop Std.Result.traverseLoop (@[tailrec]): run_js std_traversals_over_a_million_elements_are_stack_safe fails",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::running run_js::std_traversals_over_a_million_elements_are_stack_safe: run --js gives [E-INTERNAL] internal error: Std.Result.traverseLoop is marked @[tailrec], but the JavaScript backend could not make a loop of it (std/Result/Result.sw:40). Likely since SW-5323 made the Option/Result combinators effect-polymorphic (f: a → {e} Result b err). Make the JS loop transform handle the effect-polymorphic shape, as the native backend does.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5363,
+      "title": "differential oracle compares less: 161 too-big comparisons, most expected 152",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-driver::proofs differential::the_evaluators_agree_on_the_prelude_and_every_example (3037 s): 161 comparisons too big to compare (189 counting repeats; tier All, budget 5000000 steps); the most expected is 152. Look at the new too-big skips (differential-skips.txt in target tmp) against the last passing run: which new examples or std changes (30 Nov: microtypes, units, ranges, Std.Relation, lint sweep) made terms too big; make them comparable or justify raising MAX_SKIPPED.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5364,
+      "title": "dev_doc test expects the old document shape for def x: Nat := 1 (size 27, Concat 4; now 28, Concat 3)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::tools dev_doc::a_declaration_is_written_as_its_text_and_its_document at crates/cli/tests/tools/dev_doc.rs:33: output starts decl 1 / size 28 / Concat 3 / IdGroup 1 where the test expects size 27 / Concat 4. Probably SW-5334's header-comment layout change in crates/fmt (bc927aa2b, ce1b30234). Check the new shape is intended and that tools/fmt's doc matches (SW-5341), then update the expectation.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5365,
+      "title": "Playground example ex-abilities now reports an L-UNUSED-PATTERN hint (playground test expects ok:true with no warnings)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-web tests::the_playground_examples_check_and_pass_their_tests: ex-abilities gives warnings: [L-UNUSED-PATTERN] at playground.sw:15:14 (| MkPair x y => x, y unused). Fix the example (use _) and check the other playground examples for hints; decide whether the playground should show hints at all (it shows them as warnings today).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5366,
+      "title": "indexed_families test takes the first diagnostic and gets the L-MATCHES hint instead of E-NONEXHAUSTIVE",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::tools indexed_families::a_number_case_left_out_is_impossible_when_a_hypothesis_computes_to_false (crates/cli/tests/tools/indexed_families.rs:351): left L-MATCHES, right E-NONEXHAUSTIVE. Use SW-5347's shared errors-only helper (crates/cli/tests/support/diagnostics.rs); grep the cli tests for other first-diagnostic assertions.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
