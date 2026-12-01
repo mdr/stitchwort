@@ -33771,7 +33771,7 @@
     {
       "id": 5394,
       "title": "Printer shows a set's or map's membership as s.contains x = True, not x ∈ s (pretty.rs:2888 recognises only List.Mem)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5394",
       "labels": [
@@ -33780,10 +33780,14 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5393's note (1 Dec 2026).\n\nProgress: pretty.rs now prints Std.Set.contains/Map.contains s x = True as x ∈ s, and under Not as x ∉ s; example examples/goals/set-map-membership.sw. Before: goals showed the bare test s.contains x / ¬s.contains x (bare_test drops = True), not the literal 'contains … = True'.",
+      "body": "From SW-5393's note (1 Dec 2026).\n\nProgress: pretty.rs now prints Std.Set.contains/Map.contains s x = True as x ∈ s, and under Not as x ∉ s; example examples/goals/set-map-membership.sw. Before: goals showed the bare test s.contains x / ¬s.contains x (bare_test drops = True), not the literal 'contains … = True'.\n\nReview fixup (orchestrator): fold off under show_hidden, as the list case. Model result: Sonnet, needed fixes (show_hidden gate, one line), 7 min (est. 30).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "011af9142",
+        "e7ee37e56",
+        "0ea0149d2"
+      ]
     },
     {
       "id": 5395,
