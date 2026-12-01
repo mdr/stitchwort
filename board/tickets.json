@@ -33373,8 +33373,8 @@
     {
       "id": 5373,
       "title": "Playground: line numbers overlap the code when it scrolls sideways (the gutter's background was transparent)",
-      "status": "review",
-      "agent": "Sonnet",
+      "status": "backlog",
+      "agent": "",
       "where": ".claude/worktrees/SW-5373",
       "labels": [
         "kind:bug",
@@ -33382,17 +33382,19 @@
         "sev:cosmetic"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026 (screenshot, narrow window): the playground editor's line numbers overlap the code. CodeMirror's gutter is sticky, so when the code scrolls sideways it passes under the numbers; .editor .cm-gutters had background: transparent (web/index.html:191), so the code showed through. Fix (orchestrator, one line): background: var(--petal), the editor's own background, in both themes.\n\nNot yet verified, so reopened. A second screenshot (wide window, 1 Dec 2026) shows the code cut by about 12 characters on every line, even short ones, so either the scroller is scrolled sideways for no visible reason, or the gutter sits on top of the content (zero layout width). 34188b37f only makes the gutter opaque. Reproduce in headless Chrome (web/test.sh's setup) at AoC 2026 day 1, find which it is, fix it, and add a browser test that the first character of a line is to the right of the gutter.\n\nD3835 (Matt, 1 Dec 2026): yes, one Sonnet lane for SW-5373 and SW-5374 together, although lanes are otherwise paused. Expected: 30 min.\n\nNot reproduced in headless Chrome 158 (2000 and 700 px, fresh load, hash navigation, reload, and the live published page): gutter 17-68 px, first character at 76 px, scrollLeft 0. No fix guessed; the opaque gutter stays. Added a layout test (both widths) that passes. Probably browser-specific (Safari?): needs Matt's browser and version.",
+      "body": "Matt, 1 Dec 2026 (screenshot, narrow window): the playground editor's line numbers overlap the code. CodeMirror's gutter is sticky, so when the code scrolls sideways it passes under the numbers; .editor .cm-gutters had background: transparent (web/index.html:191), so the code showed through. Fix (orchestrator, one line): background: var(--petal), the editor's own background, in both themes.\n\nNot yet verified, so reopened. A second screenshot (wide window, 1 Dec 2026) shows the code cut by about 12 characters on every line, even short ones, so either the scroller is scrolled sideways for no visible reason, or the gutter sits on top of the content (zero layout width). 34188b37f only makes the gutter opaque. Reproduce in headless Chrome (web/test.sh's setup) at AoC 2026 day 1, find which it is, fix it, and add a browser test that the first character of a line is to the right of the gutter.\n\nD3835 (Matt, 1 Dec 2026): yes, one Sonnet lane for SW-5373 and SW-5374 together, although lanes are otherwise paused. Expected: 30 min.\n\nNot reproduced in headless Chrome 158 (2000 and 700 px, fresh load, hash navigation, reload, and the live published page): gutter 17-68 px, first character at 76 px, scrollLeft 0. No fix guessed; the opaque gutter stays. Added a layout test (both widths) that passes. Probably browser-specific (Safari?): needs Matt's browser and version.\n\nLane result (Sonnet, 1 Dec): not reproduced in headless Chrome 158, at 2000 px or 700 px, on a fresh load, hash navigation or reload; the gutter takes real width (x 17-68), line 1 starts at 76, scrollLeft 0, and the editor never overflows. Matt's browser is probably Firefox (his other screenshot's 'NetworkError when attempting to fetch resource' is Firefox's wording). Next: reproduce in Firefox. A layout test at two widths (passes in Chrome) and the opaque gutter are merged (ed3634a15). Model result: Sonnet, worked (four tickets; overlap not reproduced in Chrome), 52 min (est. 30, widened to three more tickets).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": [
-        "34188b37f"
+        "34188b37f",
+        "ddc6850b3",
+        "ed3634a15"
       ]
     },
     {
       "id": 5374,
       "title": "Playground: draggable split between the editor and the info panel, starting at 75% editor",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5373",
       "labels": [
@@ -33400,15 +33402,18 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026: 'the vertical split between editor and info should be draggable, and start with maybe 75% editor'. In the playground's wide layout, put a drag handle between the editor column and the Check/Tests/Evaluate/JavaScript/Run panel. It should start at 75% for the editor, keep both sides at a usable minimum, work with a keyboard (arrow keys on the focused handle), remember the position per viewer (localStorage, wrapped in try/catch), and stay as it is in the stacked phone layout. Include a browser test.\n\nDone: draggable split (#splitter), 75% start, 320/240 px minimums, pointer and arrow/Home/End keys, localStorage in try/catch, editor re-measures; browser test added. Commit ddc6850b3.",
+      "body": "Matt, 1 Dec 2026: 'the vertical split between editor and info should be draggable, and start with maybe 75% editor'. In the playground's wide layout, put a drag handle between the editor column and the Check/Tests/Evaluate/JavaScript/Run panel. It should start at 75% for the editor, keep both sides at a usable minimum, work with a keyboard (arrow keys on the focused handle), remember the position per viewer (localStorage, wrapped in try/catch), and stay as it is in the stacked phone layout. Include a browser test.\n\nDone: draggable split (#splitter), 75% start, 320/240 px minimums, pointer and arrow/Home/End keys, localStorage in try/catch, editor re-measures; browser test added. Commit ddc6850b3.\n\nModel result: Sonnet, worked, shared lane with SW-5373 (52 min for four tickets).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "ddc6850b3",
+        "ed3634a15"
+      ]
     },
     {
       "id": 5375,
       "title": "Playground Tests tab: Run tests always available; '(cached)' after cached results, no other cache talk",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5373",
       "labels": [
@@ -33416,10 +33421,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026 (screenshot of the Tests tab after a run, all six results \"cached\", no Run tests button): \"we should be able to always hit play on the tests. We don't need to go on about the cache, let people run tests when they want, and if it's cached, just show (cached) after each result.\"\n\nweb/index.html, view === \"tests\" (around line 2620-2680):\n- The Run tests button shows always, not only before the first run (today it's appended only when !run).\n- Drop the hint \"The tests run when you click Run tests; cached results show at once.\", the summary's \"(N from the cache)\" and the \"Forget cached results\" button. Results are keyed by content, so a rerun gives the same answer.\n- Each result taken from the cache gets \"(cached)\" after it. Results that ran show no label. Not-run tests keep their ○ mark.\n- Browser tests that use #run-tests, #forget-cache or the \"how\" labels need updating.\nD3835's lane (the same file) takes it on (orchestrator's call, D3835 covers playground fixes Matt raises this morning).\n",
+      "body": "Matt, 1 Dec 2026 (screenshot of the Tests tab after a run, all six results \"cached\", no Run tests button): \"we should be able to always hit play on the tests. We don't need to go on about the cache, let people run tests when they want, and if it's cached, just show (cached) after each result.\"\n\nweb/index.html, view === \"tests\" (around line 2620-2680):\n- The Run tests button shows always, not only before the first run (today it's appended only when !run).\n- Drop the hint \"The tests run when you click Run tests; cached results show at once.\", the summary's \"(N from the cache)\" and the \"Forget cached results\" button. Results are keyed by content, so a rerun gives the same answer.\n- Each result taken from the cache gets \"(cached)\" after it. Results that ran show no label. Not-run tests keep their ○ mark.\n- Browser tests that use #run-tests, #forget-cache or the \"how\" labels need updating.\nD3835's lane (the same file) takes it on (orchestrator's call, D3835 covers playground fixes Matt raises this morning).\n\nModel result: Sonnet, worked, shared lane with SW-5373 (52 min for four tickets).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "c8a31dc2b",
+        "ed3634a15"
+      ]
     },
     {
       "id": 5376,
@@ -33440,7 +33448,7 @@
     {
       "id": 5377,
       "title": "Playground: Tests is the default tab (Check where the program has no tests)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5373",
       "labels": [
@@ -33448,10 +33456,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026: 'Tests should be the default tab I think'. Open on Tests. Orchestrator's call: an entry with no tests (most tour examples) opens on Check rather than an empty 'No tests yet' panel. A tab the viewer picked, or one a direct link names, still wins. Given to the SW-5373 lane (same file).",
+      "body": "Matt, 1 Dec 2026: 'Tests should be the default tab I think'. Open on Tests. Orchestrator's call: an entry with no tests (most tour examples) opens on Check rather than an empty 'No tests yet' panel. A tab the viewer picked, or one a direct link names, still wins. Given to the SW-5373 lane (same file).\n\nModel result: Sonnet, worked, shared lane with SW-5373 (52 min for four tickets).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "c8a31dc2b",
+        "ed3634a15"
+      ]
     },
     {
       "id": 5378,
