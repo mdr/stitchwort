@@ -805,7 +805,29 @@ impl<'a> Rules<'a> {
             }
         } else if let Some(Element::Node(body)) = body {
             let inner: Vec<Element> = body.children().collect();
-            let assign = self.el(inner[0]);
+            // A comment ending the header's line, or an own-line comment
+            // before `:=`, leaves `:=` on a line of its own, indented; a
+            // `calc`'s steps then go 2 in from that line, not from the
+            // declaration, or they would line up with the `:=` and read as
+            // another item (SW-5334, SW-5368).
+            let assign_leading = self.has_leading(inner[0]);
+            let assign_apart =
+                assign_leading || (!comment_inside && self.trivia[header_last].trailing.is_some());
+            let calc_after_comment = assign_apart
+                && matches!(&inner[1..], [Element::Node(value)] if value.kind() == NodeKind::Calc);
+            // An own-line comment before `:=` starts the `:=` line itself:
+            // print it outside the displaced part, so that part starts at
+            // the column the comment left, and the `calc`'s steps indent
+            // from there.
+            let (leading, assign) = if calc_after_comment && assign_leading {
+                let first = Self::first(inner[0]);
+                let leading = Doc::concat(self.leading(first));
+                let assign =
+                    Doc::concat([self.token_text(first), Doc::concat(self.trailing(first))]);
+                (leading, assign)
+            } else {
+                (Doc::Nil, self.el(inner[0]))
+            };
             let below_and_choice = self.body_after(&inner[1..]);
             let (below, choice) = below_and_choice;
             parts.push(Doc::text(" "));
@@ -817,13 +839,7 @@ impl<'a> Rules<'a> {
                     flat: Box::new(choice),
                 },
             ]);
-            // A comment ending the header's line leaves `:=` on a line of
-            // its own, indented; a `calc`'s steps then go 2 in from that
-            // line, not from the declaration, or they would line up with
-            // the `:=` and read as another item (SW-5334).
-            let calc_after_comment = !comment_inside
-                && self.trivia[header_last].trailing.is_some()
-                && matches!(&inner[1..], [Element::Node(value)] if value.kind() == NodeKind::Calc);
+            parts.push(leading);
             parts.push(if calc_after_comment {
                 Doc::Displaced(Box::new(assigned))
             } else {
