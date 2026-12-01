@@ -92,6 +92,11 @@ pub enum Synthetic {
     /// `let p <- e; rest` is `e.%bind (p => rest)`: the call and the
     /// lambda run from the value or the pattern to the end of the block.
     Bind,
+    /// A bounded binder `∀ (x ∈ c) => P` is `∀ (x: _) => x ∈ c → P`, and
+    /// `∃ (x ∈ c) => P` is `∃ (x: _) => x ∈ c ∧ P`: the premise and the
+    /// `→` or `∧` it joins run from the name to the end of the body, which
+    /// is no node.
+    Bounded,
     /// A definition is a `Decl::Signature`, from its keyword to the end of
     /// its type, whose type is a `Pi` for each of the header's parameters,
     /// from that parameter to the end; and a `Decl::Equation` for its `:=`
@@ -136,6 +141,16 @@ impl<'a> Walk<'a> {
 
     fn expr(&mut self, expr: &'a Expr) {
         self.todo.push(Item::Expr(expr, None));
+    }
+
+    /// The body of a binder for `name`: a bounded binder's premise `name ∈
+    /// c` (the lowering's, whose variable has the binder's own span) joined
+    /// to the rest by `→` or `∧`.
+    fn bounded_body(&mut self, name: Option<&Name>, body: &'a Expr) {
+        match name {
+            Some(name) if bounded_premise(name, body) => self.inner(body, Synthetic::Bounded),
+            _ => self.expr(body),
+        }
     }
 
     fn inner(&mut self, expr: &'a Expr, why: Synthetic) {
@@ -249,7 +264,11 @@ impl<'a> Walk<'a> {
             }
             Expr::Arrow(a, b) | Expr::Pipe(a, b) => {
                 self.tagged(what, expr.span(), why);
-                self.expr(a);
+                if why == Some(Synthetic::Bounded) {
+                    self.inner(a, Synthetic::Bounded);
+                } else {
+                    self.expr(a);
+                }
                 self.expr(b);
             }
             Expr::Seq(a, b) => {
@@ -262,8 +281,11 @@ impl<'a> Walk<'a> {
                 if let BinOp::In(span) = op {
                     self.span("BinOp::In", *span);
                 }
-                // The pieces of an interpolated text, joined.
-                if why == Some(Synthetic::Interpolation) {
+                if why == Some(Synthetic::Bounded) && *op == BinOp::And {
+                    self.inner(a, Synthetic::Bounded);
+                    self.expr(b);
+                } else if why == Some(Synthetic::Interpolation) {
+                    // The pieces of an interpolated text, joined.
                     self.inner(a, Synthetic::Interpolation);
                     self.inner(b, Synthetic::Interpolation);
                 } else if *op == BinOp::And && is_chain(a, b) {
@@ -299,13 +321,13 @@ impl<'a> Walk<'a> {
                 for name in names {
                     self.name("Lam parameter", name);
                 }
-                self.expr(body);
+                self.bounded_body(names.first(), body);
             }
             Expr::TypedLam(name, _, ty, body, span) => {
                 self.tagged(what, *span, why);
                 self.name("TypedLam parameter", name);
                 self.expr(ty);
-                self.expr(body);
+                self.bounded_body(Some(name), body);
             }
             Expr::Pi {
                 name,
@@ -317,7 +339,7 @@ impl<'a> Walk<'a> {
                 self.tagged(what, *span, why);
                 self.name("Pi parameter", name);
                 self.expr(dom);
-                self.expr(cod);
+                self.bounded_body(Some(name), cod);
             }
             Expr::NamedArg(name, e, span, _) => {
                 self.tagged(what, *span, why);
@@ -706,6 +728,15 @@ impl<'a> Walk<'a> {
                             self.name("Pi parameter", name);
                             self.expr(dom);
                             ty = cod;
+                            // A bounded parameter's premise is part of the
+                            // parameter; the rest of the header follows it.
+                            if let Expr::Arrow(premise, rest) = &**cod
+                                && bounded_premise(name, cod)
+                            {
+                                self.made("Expr::Arrow", cod.span(), Synthetic::Bounded);
+                                self.inner(premise, Synthetic::Bounded);
+                                ty = rest;
+                            }
                         }
                         Expr::Arrow(unit, cod) if matches!(**unit, Expr::Unit(_)) => {
                             self.made("Expr::Arrow", ty.span(), Synthetic::Header);
@@ -783,6 +814,16 @@ impl<'a> Walk<'a> {
 }
 
 /// The function at the head of an application `f a b`.
+/// Whether `body` is the lowering's premise for the bounded binder `name`,
+/// `name ∈ c → P` or `name ∈ c ∧ P`: its variable has the binder's span.
+fn bounded_premise(name: &Name, body: &Expr) -> bool {
+    let (Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _)) = body else {
+        return false;
+    };
+    matches!(&**premise, Expr::Binary(BinOp::In(_), v, _)
+        if matches!(&**v, Expr::Var(v) if v.span == name.span))
+}
+
 fn head(mut expr: &Expr) -> &Expr {
     while let Expr::App(f, _) = expr {
         expr = f;
