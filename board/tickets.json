@@ -33890,9 +33890,9 @@
     {
       "id": 5399,
       "title": "arithmetic can't prove ∀ (n: Nat) => n ∈ [1, 2, 3] → n < 5: its case split on the membership stops at 3 = n ∨ Void and reports n = 5",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5399",
       "labels": [
         "kind:bug",
         "impact:medium",
@@ -34037,9 +34037,9 @@
     {
       "id": 5407,
       "title": "A range with two non-negative numeral ends is always Nat: x in 0 ..< 3 with x: Int is a type mismatch; take the element type from what's expected",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5407",
       "labels": [
         "kind:improvement",
         "impact:medium"
