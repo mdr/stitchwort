@@ -55,11 +55,12 @@ def solvePart2ByGroups (ids: List ContainerId): {Fail} Nat := groupsByCount ids 
 
 --| Takes whole groups, in order, until there are three IDs. A group that
 --| would take the total past three is a tie across the boundary, so that fails.
-def takeThree (groups: List (List ContainerId)): {Fail} Nat := takeGroups groups 3 |> .map .value |> .product
-
-def takeGroups: (groups: List (List ContainerId)) → (wanted: Nat) → {Fail} List ContainerId
-  | [], _ => Fail.fail "there are fewer than three different IDs"
-  | [group, ..rest], wanted =>
-    if group.length < wanted then group ++ takeGroups rest (wanted - group.length)
-    else if group.length == wanted then group
-    else Fail.fail "the third and fourth IDs in the ranking tie"
+def takeThree (groups: List (List ContainerId)): {Fail} Nat :=
+  --| The three, given how many of them are still to find.
+  def fill: (groups: List (List ContainerId)) → (stillToFind: Nat) → {Fail} List ContainerId
+    | [], _ => Fail.fail "there are fewer than three different IDs"
+    | [group, ..rest], stillToFind =>
+      if group.length < stillToFind then group ++ fill rest (stillToFind - group.length)
+      else if group.length == stillToFind then group
+      else Fail.fail "the third and fourth IDs in the ranking tie"
+  fill groups 3 |> .map .value |> .product
