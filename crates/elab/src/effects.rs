@@ -2756,9 +2756,38 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
         other => match lambda_body_reached(other, explicit) {
             // A lambda called in place, `(x => parse x) t`, runs its body.
             Some(body) => may_perform(cx, body)?,
-            None => may_perform(cx, other)?,
+            None => match bracketed_call(cx, other) {
+                // `(f a) b` is the call `f a b`, so it performs what `f`
+                // does given both; `(f a)` alone is judged as a call of
+                // one argument (SW-5448).
+                Some(call) => call_performs(cx, call, explicit, live)?,
+                None => may_perform(cx, other)?,
+            },
         },
     })
+}
+
+/// The call inside `head`'s brackets, `f a` in `(f a)`, when the arguments
+/// after the brackets carry on its spine: it isn't a function with
+/// parameter defaults, which the brackets finish before the arguments
+/// after them are given (docs/proposals/signature-defaults.md §6.3).
+fn bracketed_call<'e>(cx: &Ctx, head: &'e Expr) -> Option<&'e Expr> {
+    let Expr::Bracketed(..) = head else {
+        return None;
+    };
+    let mut inner = head;
+    while let Expr::Bracketed(e, _) = inner {
+        inner = e;
+    }
+    let mut callee = inner;
+    while let Expr::App(f, _) | Expr::Bracketed(f, _) = callee {
+        callee = f;
+    }
+    match callee {
+        Expr::Var(name) if crate::defaults::of_name(cx, &name.text).is_some() => None,
+        Expr::Var(_) | Expr::Field(..) | Expr::Lam(..) | Expr::TypedLam(..) => Some(inner),
+        _ => None,
+    }
 }
 
 /// The body of `head`, a lambda (bracketed or not, its curried lambdas
