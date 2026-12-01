@@ -34957,7 +34957,7 @@
     {
       "id": 5455,
       "title": "Pair eta follow-ups from the Fable review: a direct conv test for MkSpan p.fst p.snd against p: Pair in both evaluators; by-shape (data) cases in a_recursive_type_has_no_eta and a_record_of_proofs_only_has_no_eta; docs/core.md: Float.sqrt missing from the held natives, rule 2's paragraph still says 'record' (and value.rs:4040); the 'stuck on t … a match on t splits it' note misleads for eta types (Text: stuck on t.chars)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5455",
       "labels": [
@@ -34965,10 +34965,15 @@
         "impact:low"
       ],
       "epic": "record-eta",
-      "body": "From docs/reviews/SW-1851-eta-by-shape.md, 1 Dec 2026.",
+      "body": "From docs/reviews/SW-1851-eta-by-shape.md, 1 Dec 2026.\n\nModel result: Sonnet, worked, 40 min (est. 30). Pair/Span conv test (both evaluators), by-shape cases in the two no-eta tests, docs/core.md Float.sqrt + rule 2 wording, stuck-on note names the field for eta types (reject/stuck-on-field-of-eta-type). Verified: record_eta + recursion; full reject sweep after re-recording 3 snapshots (counterexample-text from SW-1851, match-refl-false-premise from this, walk-path-cap from SW-5446): passed.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "837a4898e",
+        "041622c39",
+        "364836677",
+        "dab782f6a"
+      ]
     },
     {
       "id": 5456,
