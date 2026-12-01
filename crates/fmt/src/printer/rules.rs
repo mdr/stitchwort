@@ -1562,10 +1562,21 @@ impl<'a> Rules<'a> {
         (a..=b).any(|i| self.trivia[i].trailing.is_some() || !self.trivia[i].leading.is_empty())
     }
 
+    /// Whether an expression `let`'s value is one whose own comment break
+    /// the parser reads as a new block: a lambda's body after `=>`, or an
+    /// `if`'s branch. Other values already break over comments on the
+    /// `:=` line (SW-3574), so they stay there (SW-5204, SW-5367).
+    fn let_value_breaks_over_comment(&self, value: &[Element<'_>]) -> bool {
+        matches!(value, [el] if matches!(
+            Self::kind(*el),
+            Some(NodeKind::Lambda | NodeKind::If)
+        )) && value.iter().any(|&el| self.holds_comment(el))
+    }
+
     /// Whether an expression `let`'s value starts below its `:=` because a
-    /// comment is before it or inside it, where a line break would make the
-    /// parser read a block and lose the `;` after the value (SW-4917,
-    /// SW-5204, SW-5367).
+    /// comment is before it or breaks one of the two forms above, where
+    /// the parser would read a block and lose the `;` after the value
+    /// (SW-4917, SW-5204, SW-5367).
     fn let_value_comment_below(&self, node: Node<'_>) -> bool {
         let children: Vec<Element> = node.children().collect();
         let Some(assign) = children
@@ -1576,7 +1587,7 @@ impl<'a> Rules<'a> {
         };
         let value = &children[assign + 1..];
         value.first().is_some_and(|&el| self.has_leading(el))
-            || value.iter().any(|&el| self.holds_comment(el))
+            || self.let_value_breaks_over_comment(value)
     }
 
     /// `let p := value` (S17): the value as a body after `:=` (S12).
@@ -1599,7 +1610,7 @@ impl<'a> Rules<'a> {
             // starts on the `:=` line and goes on below.
             let value = &children[assign + 1..];
             let comment_below = value.first().is_some_and(|&el| self.has_leading(el));
-            let comment_inside = value.iter().any(|&el| self.holds_comment(el));
+            let comment_inside = self.let_value_breaks_over_comment(value);
             let starts_below = comment_below
                 || value.first().is_some_and(|&el| {
                     let first = Self::first(el);
