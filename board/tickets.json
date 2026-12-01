@@ -34286,7 +34286,7 @@
     {
       "id": 5421,
       "title": "Red on main (Overmind, be01f7af8): dev tree --spans finds 157 'Expr::Arrow is no node' / 'Expr::Binary is no node' on bounded binders (x ∈ xs) => …: SW-5397's lowering gives the Arrow and the membership Binary spans that match no syntax node; mark them as made-up spans (as SW-5324 did with Synthetic::Bind) or give them a real node's span",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5421",
       "labels": [
@@ -34295,10 +34295,13 @@
         "sev:major"
       ],
       "epic": "syntax-language",
-      "body": "Overmind's rolling check, 1 Dec 2026: 135 Arrow, 22 Binary; 155 read like 'x ∈ xs) => …', 2 are 'b ∈ xs' at examples/{goals,accept}/bounded-quantifiers.sw:28/31. Spread across aoc, std (List/Membership.sw 44) and examples. First: examples/goals/bounded-quantifiers.sw:31:49 'Expr::Arrow is no node: x ∈ xs) => x + n ≥ n'. 0 declarations not parsed, 0 internal errors. Last passing tree step 96345c362. Lowering: crates/syntax/src/lower/binding.rs (forall_of, member, exists_bounded). Precedent: SW-5324 (15154ff16), Synthetic::Bind.",
+      "body": "Overmind's rolling check, 1 Dec 2026: 135 Arrow, 22 Binary; 155 read like 'x ∈ xs) => …', 2 are 'b ∈ xs' at examples/{goals,accept}/bounded-quantifiers.sw:28/31. Spread across aoc, std (List/Membership.sw 44) and examples. First: examples/goals/bounded-quantifiers.sw:31:49 'Expr::Arrow is no node: x ∈ xs) => x + n ≥ n'. 0 declarations not parsed, 0 internal errors. Last passing tree step 96345c362. Lowering: crates/syntax/src/lower/binding.rs (forall_of, member, exists_bounded). Precedent: SW-5324 (15154ff16), Synthetic::Bind.\n\nSynthetic::Bounded marks the lowering's Arrow/And and its premise. Verifier: syntax tree tests 29; dev tree --spans 0 not a node on goals/accept bounded-quantifiers, List/Membership, List/Filter, Set/Spec. Model result: Sonnet, worked, 9 min (est. 25).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "8965cfd9d",
+        "b8a5ee8fa"
+      ]
     },
     {
       "id": 5422,
