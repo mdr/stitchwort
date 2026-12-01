@@ -2114,6 +2114,7 @@ stitchwort audit Aoc.Year2024.Day06    # a namespace's theorems, and those under
 stitchwort audit Rogue.Proofs.renderCell Rogue.Proofs.clearHead   # theorems by full name
 stitchwort audit proofs.sw [NAME...]   # a file's theorems, or the ones named in it
 stitchwort audit Std.List              # the standard library's
+stitchwort audit --coverage Std.List   # which definitions have theorems or tests
 ```
 
 For each theorem:
@@ -2154,6 +2155,25 @@ For each theorem:
 - **Counterexample** (fails): the search found one to a theorem that checked, so an axiom it uses, the compiler or the search is wrong.
 
 It prints a line for each theorem with a finding (`✗` fails, `!` warns; `--verbose`: every theorem, with its axioms and the search's verdict), then `audited N theorems: F failed, W with warnings, P passed`, with `(A rely on open goals, E rely on errors, U not checked)` after it when there are any (`rely on errors`: checked assuming the statement of a declaration with an error). The count before the colon is of theorems written in source; when the compiler generated lemmas too, the line names them apart: `audited N theorems and M generated lemmas: …` (singular `lemma` for one). `F`, `W` and `P` count every audited declaration, written and generated. `--json` prints one object instead, for agents: `version` (2), `ok`, `strict`, `allowed_axioms`, `searched`, `summary` (`theorems` and `generated`, the written and generated counts; `failed`, `warned` and `passed` over all; `assuming` and `unfinished`, how many theorems rely on open goals and how many wait for one; `errors`, the declarations with an error in what was loaded), and `theorems`, each with `name`, `generated` (whether the compiler made it), `status` (`checked`, `assuming`, `unfinished`, `waiting` or `failed`), `openGoals` (the `declaration`, `file`, `line`, `column` and `kind` of each gap it relies on or waits for: `goal` for an open goal, `error` for a declaration with an error, whose statement stands in for it), `axioms`, `search` (`verdict`, `line`, `tried`, `held`, `refutes`) and `findings` (`check`: `axioms`, `unfinished`, `failed`, `waiting`, `counterexample` or `vacuous`; `severity`: `fail` or `warn`; `message`). It exits with 1 if any theorem fails, or with `--strict` if any warns, or if the project has any error, or if the targets can't be loaded at all; 2 for a bad `--allowed-axioms`.
+
+**Proof coverage, `stitchwort audit --coverage NAMESPACE...`** (SW-5447; idea 8 of [agent-languages.md](research/agent-languages.md)) reports instead of auditing: for each definition written in the namespaces (and under them; the project's, outside the library, if none are named; `Std` or `Std.List` for the library, whose own tests count), whether it is
+
+- `proved`: the **statement** of a theorem mentions it (the checked type: a name in the proof only doesn't count, and neither does a mention in another definition's body);
+- `tested`: no theorem's statement does, but a `test`'s body or the statement of a theorem named `…Example` does;
+- `untouched`: nothing does.
+
+Types, instances, theorems, tests and what the compiler generates (equations, `T.ext`) are not counted. Only the named namespaces, those under them and what they import are searched for mentions, so name the namespace of the theorems or tests too (`Aoc.Year2020.Day01` covers its `.Spec`, `.Proofs` and `.Tests`). The output lists the definitions untouched first, then tested, then proved (by place within each), then a line of counts per namespace and a total:
+
+```
+untouched Cov.lonely (src/a.sw:9)
+tested    Cov.triple (src/a.sw:5)
+proved    Cov.double (src/a.sw:3)
+
+Cov: 1 proved, 1 tested, 1 untouched
+total: 1 proved, 1 tested, 1 untouched
+```
+
+`--json` prints `version` (1), `namespaces` and `total` (each `namespace`, `proved`, `tested`, `untouched`) and `definitions` (`name`, `level`, `file`, `line`) in the same order. It exits with 0 whatever the counts.
 
 Lean's `lake comparator` checks a solution against a challenge: the same statements, axioms from an allowlist, and the kernel's acceptance on replay. `audit` stage 1 does the second, and has the third through `check`; the same-statement check (`--base REV`, `--challenge FILE`) is stage 2, and changes to the program and instances a proof-only change shouldn't touch are stage 3. The vacuity warning has no counterpart in the comparator.
 

@@ -666,3 +666,71 @@ fn an_audit_with_a_failed_import_does_not_exit_0() {
         "{out}"
     );
 }
+
+/// A project with a definition of each kind of coverage (SW-5447): `double`
+/// has a theorem about it, `triple` only an example, `quad` only a test
+/// (and a theorem whose proof, not statement, uses `lonely`).
+fn coverage_project(name: &str) -> PathBuf {
+    let dir = folder(name);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(
+        dir.join("src/a.sw"),
+        "namespace Cov\n\n\
+         def double (n: Nat): Nat := n + n\n\n\
+         def triple (n: Nat): Nat := n + n + n\n\n\
+         def quad (n: Nat): Nat := double (double n)\n\n\
+         def lonely (n: Nat): Nat := n + 7\n\n\
+         theorem doubleAdd (n: Nat): double n = n + n := byComputing\n\n\
+         theorem tripleExample: triple 1 = 3 := byComputing\n\n\
+         theorem usesLonely (n: Nat): n + n = n + n := by\n  \
+         have h: lonely n = n + 7 := byComputing\n  \
+         byComputing\n\n\
+         test \"quad\" := quad 1 == 4\n",
+    )
+    .unwrap();
+    dir
+}
+
+#[test]
+fn coverage_lists_untouched_first_with_counts() {
+    let dir = coverage_project("coverage-text");
+    let output = stitchwort(&dir, &["audit", "--coverage", "Cov"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let out = String::from_utf8(output.stdout).unwrap().replace(
+        &format!("{}/", dir.file_name().unwrap().to_str().unwrap()),
+        "",
+    );
+    assert_eq!(output.status.code(), Some(0), "{out}");
+    assert_eq!(
+        out,
+        "untouched Cov.lonely (src/a.sw:9)\n\
+         tested    Cov.triple (src/a.sw:5)\n\
+         tested    Cov.quad (src/a.sw:7)\n\
+         proved    Cov.double (src/a.sw:3)\n\n\
+         Cov: 1 proved, 2 tested, 1 untouched\n\
+         total: 1 proved, 2 tested, 1 untouched\n"
+    );
+}
+
+#[test]
+fn coverage_json_has_the_counts_and_each_definition() {
+    let dir = coverage_project("coverage-json");
+    let output = stitchwort(&dir, &["audit", "--coverage", "--json"]);
+    let _ = std::fs::remove_dir_all(&dir);
+    let out = String::from_utf8(output.stdout).unwrap().replace(
+        &format!("{}/", dir.file_name().unwrap().to_str().unwrap()),
+        "",
+    );
+    assert_eq!(
+        out,
+        "{\"definitions\":[\
+         {\"file\":\"src/a.sw\",\"level\":\"untouched\",\"line\":9,\"name\":\"Cov.lonely\"},\
+         {\"file\":\"src/a.sw\",\"level\":\"tested\",\"line\":5,\"name\":\"Cov.triple\"},\
+         {\"file\":\"src/a.sw\",\"level\":\"tested\",\"line\":7,\"name\":\"Cov.quad\"},\
+         {\"file\":\"src/a.sw\",\"level\":\"proved\",\"line\":3,\"name\":\"Cov.double\"}],\
+         \"namespaces\":[{\"namespace\":\"Cov\",\"proved\":1,\"tested\":2,\"untouched\":1}],\
+         \"total\":{\"namespace\":\"total\",\"proved\":1,\"tested\":2,\"untouched\":1},\
+         \"version\":1}\n"
+    );
+}
