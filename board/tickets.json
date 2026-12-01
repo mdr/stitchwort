@@ -33771,9 +33771,9 @@
     {
       "id": 5394,
       "title": "Printer shows a set's or map's membership as s.contains x = True, not x ∈ s (pretty.rs:2888 recognises only List.Mem)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5394",
       "labels": [
         "kind:bug",
         "impact:low",
