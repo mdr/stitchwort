@@ -32962,12 +32962,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5342 (30 Nov 2026). Blocks part of SW-5343 (e.g. match-some's whole-body fix for Parse.Tests.wordOf/numberOf).\n\nLane (Sonnet, 1 Dec 2026): done in 452965f48. Design: a child reading the library as the last kept round left it writes the old terms of the moved declarations (lint --std --json --terms-of); a child reading the edited copy asks the kernel (term_diff::convertible, same_data) whether each is convertible (--old-terms). Two libraries in one process is impossible (the library index is a process-wide static). Tests: lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing, lint_std_old_terms_are_judged_by_conversion. Real run: nonempty-brackets on Map, 12 fixes accepted (refused before).\n\nDesign: record old terms in one child (--terms-of), judge in the copy's child (--old-terms) with term_diff::convertible / same_data; anything undecided stays changed. Map nonempty-brackets: 12 accepted, ~14 s. Not ported: renumbered match helpers still refused. Model result: Sonnet, worked, 35 min (est. 50).",
+      "body": "From SW-5342 (30 Nov 2026). Blocks part of SW-5343 (e.g. match-some's whole-body fix for Parse.Tests.wordOf/numberOf).\n\nLane (Sonnet, 1 Dec 2026): done in 452965f48. Design: a child reading the library as the last kept round left it writes the old terms of the moved declarations (lint --std --json --terms-of); a child reading the edited copy asks the kernel (term_diff::convertible, same_data) whether each is convertible (--old-terms). Two libraries in one process is impossible (the library index is a process-wide static). Tests: lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing, lint_std_old_terms_are_judged_by_conversion. Real run: nonempty-brackets on Map, 12 fixes accepted (refused before).\n\nDesign: record old terms in one child (--terms-of), judge in the copy's child (--old-terms) with term_diff::convertible / same_data; anything undecided stays changed. Map nonempty-brackets: 12 accepted, ~14 s. Not ported: renumbered match helpers still refused. Model result: Sonnet, worked, 35 min (est. 50).\n\nFollow-up : serde_json as a driver dependency made assert_eq!(leaks, []) ambiguous in crates/rt/tests/it/live_run.rs (E0282); fixed by orchestrator, live_run 9 tests pass.\n\nFollow-up bf15193f6: serde_json as a driver dependency made assert_eq!(leaks, []) ambiguous in crates/rt/tests/it/live_run.rs (E0282); fixed by orchestrator, live_run 9 tests pass.",
       "created": "2026-11-30",
       "updated": "2026-12-01",
       "commits": [
         "452965f48",
-        "dfcc5129f"
+        "dfcc5129f",
+        "bf15193f6"
       ]
     },
     {
@@ -33980,9 +33981,9 @@
     {
       "id": 5404,
       "title": "Bounded quantifiers stage 4: L-BOUNDED-FORALL hint with quick fix, then a sweep of std and aoc for the single-variable shapes (D3843)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5404",
       "labels": [
         "kind:feature",
         "impact:medium"
