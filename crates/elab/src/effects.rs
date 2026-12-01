@@ -2753,8 +2753,39 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
             (may_perform(cx, recv)? && !receiver_passed(cx, recv, field)?)
                 || dot_performs(cx, recv, field, explicit)?
         }
-        other => may_perform(cx, other)?,
+        other => match lambda_body_reached(other, explicit) {
+            // A lambda called in place, `(x => parse x) t`, runs its body.
+            Some(body) => may_perform(cx, body)?,
+            None => may_perform(cx, other)?,
+        },
     })
+}
+
+/// The body of `head`, a lambda (bracketed or not, its curried lambdas
+/// taken in), if `explicit` arguments reach it: as many as its explicit
+/// parameters, or more.
+pub(crate) fn lambda_body_reached(head: &Expr, explicit: usize) -> Option<&Expr> {
+    let mut e = head;
+    while let Expr::Bracketed(inner, _) = e {
+        e = inner;
+    }
+    let mut taken = 0;
+    let mut lambda = false;
+    loop {
+        match e {
+            Expr::Lam(names, body, _) if e.section_name().is_none() => {
+                taken += names.len();
+                e = body;
+            }
+            Expr::TypedLam(_, Mode::Explicit, _, body, _) => {
+                taken += 1;
+                e = body;
+            }
+            _ => break,
+        }
+        lambda = true;
+    }
+    (lambda && taken <= explicit).then_some(e)
 }
 
 /// Whether `recv.field` with `explicit` more arguments reaches a computation
@@ -5540,6 +5571,46 @@ pub fn partial_mismatch(
                 _ => None,
             },
         )
+    })();
+    cx.reset(mark);
+    result
+}
+
+/// Whether `found`, a pure function's type, fits `expected`, a function
+/// type of as many explicit parameters into a bare row `{?e}` still
+/// unknown, whatever `?e` turns out to be: the parameter types and the
+/// result types are compared (solving what they fix), and `?e` is left
+/// alone. False for anything else, with what was compared not undone: the
+/// caller runs it in a transaction ([`crate::undo::transaction`]).
+pub fn pure_fits_unknown_row(cx: &mut Ctx, found: &Value, expected: &Value) -> Result<bool> {
+    let g = cx.g();
+    let mark = cx.mark();
+    let result = (|| -> Result<bool> {
+        let mut found = found.clone();
+        let mut expected = expected.clone();
+        let mut n = 0;
+        while let (
+            Value::Pi(x, Icit::Explicit, d1, c1, _),
+            Value::Pi(_, Icit::Explicit, d2, c2, _),
+        ) = (force(&g, found.clone())?, force(&g, expected.clone())?)
+        {
+            if !cx.unify(&d1, &d2)? {
+                return Ok(false);
+            }
+            cx.bind_hidden(x, (*d1).clone());
+            let v = cx.last_var();
+            found = c1.apply(&g, v.clone())?;
+            expected = c2.apply(&g, v)?;
+            n += 1;
+        }
+        let Some((re, te)) = comp_parts(cx, &expected)? else {
+            return Ok(false);
+        };
+        Ok(n > 0
+            && unknown_bare(cx, &re)?
+            && comp_parts(cx, &found)?.is_none()
+            && !matches!(force(&g, found.clone())?, Value::Neutral(Head::Meta(_), _))
+            && cx.unify(&found, &te)?)
     })();
     cx.reset(mark);
     result

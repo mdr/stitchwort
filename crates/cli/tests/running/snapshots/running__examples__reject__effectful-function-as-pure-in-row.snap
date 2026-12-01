@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+    ╭─[ reject/effectful-function-as-pure-in-row.sw:12:47 ]
+    │
+ 12 │ def parsed (t: Text): {Fail} Nat := applyPure parse t
+    │                                               ──┬──  
+    │                                                 ╰──── expected `Text → Nat`, but this has type `Text → {Fail} Nat`
+────╯
