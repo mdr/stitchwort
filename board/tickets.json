@@ -34377,7 +34377,7 @@
     {
       "id": 5425,
       "title": "Reds on main (Overmind, f69a69f48), formatter: printer::tests::a_lambda_before_a_semicolon_keeps_its_body_after_the_arrow fails, and examples/accept/sequence-expression.sw is no longer formatted (fmt::the_repository_sources_are_formatted)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5425",
       "labels": [
@@ -34386,7 +34386,7 @@
         "sev:major"
       ],
       "epic": "parser-proofs",
-      "body": "Overmind's merge tests, 1 Dec 2026 (last green 96345c362). (3) printer/tests.rs:18: got (let f :=\\n  (n: Nat\\n    -- c\\n  ) =>\\n  n + 1; f 2), expected (let f := (n: Nat\\n     -- c\\n   ) => n + 1;\\n   f 2). (4) examples/accept/sequence-expression.sw unformatted. Suspects: today's fmt merges SW-5367 (47ed5b019, 92f7cc733), SW-5368 (68dad27db), SW-5370. Decide per case whether the test or the printer is right (the two formatters must agree, and tools/fmt may need the same change); a reformat of the example only if the new layout is the intended one.",
+      "body": "Overmind's merge tests, 1 Dec 2026 (last green 96345c362). (3) printer/tests.rs:18: got (let f :=\\n  (n: Nat\\n    -- c\\n  ) =>\\n  n + 1; f 2), expected (let f := (n: Nat\\n     -- c\\n   ) => n + 1;\\n   f 2). (4) examples/accept/sequence-expression.sw unformatted. Suspects: today's fmt merges SW-5367 (47ed5b019, 92f7cc733), SW-5368 (68dad27db), SW-5370. Decide per case whether the test or the printer is right (the two formatters must agree, and tools/fmt may need the same change); a reformat of the example only if the new layout is the intended one.\n\nCause: SW-5370 (d0f0a5cb8) put every Seq value below := in body_after, which defs and arms share; now only let_line does. The lambda test's expectation was stale: SW-5367's narrowing (and tools/fmt, c5a2297f1) put any commented lambda value below :=, so the test now has that layout. tools/fmt needs no change.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
