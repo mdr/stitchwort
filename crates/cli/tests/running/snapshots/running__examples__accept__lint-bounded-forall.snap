@@ -1,5 +1,6 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 371
 expression: warnings
 ---
 [L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
@@ -140,5 +141,15 @@ try: write ∀ (x ∈ c)
     │                                                             ╰────────────────── `(x ∈ c)` says this shorter
     │ 
     │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ ((x: T) ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:52:24 ]
+    │
+ 52 │ def emptyList: Prop := ∀ (y: Nat) => y ∈ [] → y = y
+    │                        ──────────────┬─────────────  
+    │                                      ╰─────────────── `((x: T) ∈ c)` says this shorter, keeping the binder's type
+    │ 
+    │ Note: the written type is not the element type `c` would give, so `((x: T) ∈ c)` keeps it: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
 ────╯
 try: write ∀ (x ∈ c)
