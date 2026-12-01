@@ -28,7 +28,7 @@ def parseCoordinates (input: Text): {Fail} NonEmptyList Location :=
 def location(): {Parse Char} Location := { x = Parse.int(), y = (Parse.text ", "; Parse.int()) }
 
 --| The coordinate closest to `location`, if only one is.
-def nearest (coordinates: List Location) (location: Location): Nearest :=
+def findNearestCoordinate (coordinates: List Location) (location: Location): Nearest :=
   match coordinates.minAllBy (.distance location) with
     | [only] => Closest only
     | _ => Tied
@@ -50,6 +50,6 @@ def onEdge (box: Box YDown) (location: Location): Bool :=
 --| is infinite.
 def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let box := boundingBox coordinates
-  let owners := box.locations |> .map (location => (location, nearest coordinates.toList location))
+  let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Closest owner) if onEdge box location => owner) |> .toSet
   owners.filterMap (match some | (_, Closest owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
