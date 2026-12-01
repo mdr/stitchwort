@@ -33939,7 +33939,7 @@
     {
       "id": 5402,
       "title": "tools/fmt prints the old layouts the Rust formatter just fixed (SW-5204's if-with-comment in a bracketed let: unparseable; SW-5368's own-line comment before := calc): the formatters disagree inside slice 6a",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5402",
       "labels": [
@@ -33948,7 +33948,7 @@
         "sev:major"
       ],
       "epic": "parser-proofs",
-      "body": "From the SW-5367 DeepSeek run (1 Dec 2026): target/release/stitchwort run --project tools/fmt Fmt.Twin.main -- --stage text FILE gives status 0 for both reproducers (SW-5204, SW-5368 ticket bodies), with the layout the Rust formatter printed before 47ed5b019 / 68dad27db; for SW-5204 that output doesn't parse. Unchecked by the orchestrator. If a proved stage prints unparseable text, find which theorem should have caught it (scope of the same-program proof, or the --stage text path skipping the gate). Formatters must behave the same (Matt, 20 Nov): match the Rust layout inside the slice, with proofs extended; refusing instead is a narrowing, Matt's call (D3688). Opus; reproduce first.",
+      "body": "From the SW-5367 DeepSeek run (1 Dec 2026): target/release/stitchwort run --project tools/fmt Fmt.Twin.main -- --stage text FILE gives status 0 for both reproducers (SW-5204, SW-5368 ticket bodies), with the layout the Rust formatter printed before 47ed5b019 / 68dad27db; for SW-5204 that output doesn't parse. Unchecked by the orchestrator. If a proved stage prints unparseable text, find which theorem should have caught it (scope of the same-program proof, or the --stage text path skipping the gate). Formatters must behave the same (Matt, 20 Nov): match the Rust layout inside the slice, with proofs extended; refusing instead is a narrowing, Matt's call (D3688). Opus; reproduce first.\n\nLane (Opus, 1 Dec): reproduced; both twin outputs fail to parse. --stage text runs Fmt.Later.formatWithin (slices 1 to 6a), which is unproved and has no read-back gate; the top theorems cover only slice 1's formatWithin1, which refuses both sources (parameters, a theorem). So no theorem was wrong or should have caught it. stitchwort fmt doesn't use tools/fmt. Fixed in tools/fmt/src/Fmt/Rules.sw to match Rust (letDoc, Let.valueBelow, ifClauses, assignedDoc); no narrowing, no statement touched. Two Slice6a tests (fail before, pass after); twin matches Rust on a hand file of edge cases and three goldens. Notes: tools/fmt/NOTES.md, last section.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
