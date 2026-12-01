@@ -1,0 +1,3 @@
+# E-REWRITE-BUDGET: A `rewrite` that ran out of budget comparing terms
+
+`rewrite` decides whether a part of the goal is the rule's left side by computing both and comparing, and all the comparisons of one `rewrite` share a budget of evaluation steps. Running out is this error, never "no match": it says the comparison was too expensive, not that the occurrence is absent, and the notes show the part of the goal and the left side (cut short unless `STITCHWORT_FULL_TERMS=1` is set). State the step with `calc`, or rewrite with a more specific equation; the budget is an elaborator option (`rewrite_budget`) that only the compiler's own tests lower, so no program meets this without one.

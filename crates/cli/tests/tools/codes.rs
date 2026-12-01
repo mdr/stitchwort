@@ -41,6 +41,21 @@ fn registry() -> BTreeSet<String> {
         .collect()
 }
 
+/// A code of the registry with no entry, for the tests of what an
+/// unexplained code prints: the first, so that adding an entry moves the
+/// test on to the next one.
+fn unexplained() -> String {
+    registry()
+        .into_iter()
+        .find(|code| {
+            !root()
+                .join("docs/codes")
+                .join(format!("{code}.md"))
+                .exists()
+        })
+        .expect("a code with no explanation yet")
+}
+
 /// The `E-`, `W-` and `L-` codes in `text` that are the whole of a
 /// string literal.
 fn quoted_codes(text: &str, out: &mut BTreeSet<String>) {
@@ -219,9 +234,10 @@ fn explain_prints_entry_and_unexplained() {
     assert_eq!(status, Some(0));
     assert!(out.starts_with("# E-TYPE-MISMATCH: "), "{out}");
     assert!(out.contains("```sw broken"), "{out}");
-    let (status, out, _) = stitchwort(&["explain", "E-RUNTIME"], &cwd);
+    let unexplained = unexplained();
+    let (status, out, _) = stitchwort(&["explain", &unexplained], &cwd);
     assert_eq!(status, Some(0));
-    assert_eq!(out.trim(), "E-RUNTIME: no explanation yet");
+    assert_eq!(out.trim(), format!("{unexplained}: no explanation yet"));
 }
 
 #[test]
@@ -242,7 +258,8 @@ fn explain_list_json() {
     let find = |code: &str| codes.iter().find(|c| c["code"] == code).expect(code);
     assert_eq!(find("E-PARSE")["explained"], true);
     assert_eq!(find("E-PARSE")["title"], "Syntax error");
-    assert_eq!(find("E-RUNTIME")["explained"], false);
-    assert!(find("E-RUNTIME")["title"].is_null());
+    let unexplained = unexplained();
+    assert_eq!(find(&unexplained)["explained"], false);
+    assert!(find(&unexplained)["title"].is_null());
     assert_eq!(codes.len(), registry().len());
 }

@@ -1,0 +1,3 @@
+# E-UNFINISHED: A `run` or a build that needs code that isn't finished
+
+`stitchwort check` accepts a program with an open goal (`?`, reported as a warning) or with a declaration that failed, and this is the code that says a `run` or a build needs the missing code: the function isn't run, or the export isn't generated, until what it relies on is fixed, and the message names the goal or the declaration it waits for. A `main` that relies only on `?`s standing for data is the exception: it runs until it reaches one, which is `E-UNREACHABLE`. Fill the goal in, or fix the declaration, and ask again.

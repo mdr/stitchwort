@@ -1,0 +1,3 @@
+# E-PROJECT-CONFIG: A fault in a project's `stitchwort.yaml`
+
+The configuration that says which folders hold a project's sources, how a check treats open goals, which lints run and which axioms an audit allows didn't read: a YAML syntax error, a key it doesn't know or a value of the wrong type, a key written twice, a source folder that doesn't exist or is outside the project, `sources` listing no folders, or `check: open-goals:`, `lint:` and `audit: allowed-axioms:` naming something that isn't a setting. The message gives the file and the key, with a note on what it accepts. Fix the entry it names; a `stitchwort.yaml` inside a source folder is the same error, since a project can't hold another.
