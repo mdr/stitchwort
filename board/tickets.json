@@ -34156,7 +34156,7 @@
     {
       "id": 5414,
       "title": "Sweep std's L-BOUNDED-FORALL hints with lint --std --fix=bounded-forall (126 at SW-5404)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5414",
       "labels": [
@@ -34164,10 +34164,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3843 (Matt, 1 Dec 2026): goals print the bounded form, with an L-BOUNDED-FORALL hint and a sweep. Std only; the AoC session's days are its own. Same-term fixes keep every hash.",
+      "body": "D3843 (Matt, 1 Dec 2026): goals print the bounded form, with an L-BOUNDED-FORALL hint and a sweep. Std only; the AoC session's days are its own. Same-term fixes keep every hash.\n\n130 hints before; 116 fixed by lint --std --fix=bounded-forall, 14 refused (span bug, SW-5415). 13 std files, prelude hashes unchanged; verifier pins + prelude 6 of 6. Model result: DeepSeek, worked, 11 min (est. 25).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "3dcc95c37",
+        "8dd996c1a"
+      ]
     },
     {
       "id": 5415,
