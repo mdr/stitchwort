@@ -310,6 +310,9 @@ struct Snapshot {
 
 struct Parser<'t> {
     tokens: &'t [Token],
+    /// The source the tokens were lexed from: an operator's span reads its
+    /// spelling from here, since `∉` and `!in` share a token (SW-5400).
+    source: &'t str,
     pos: usize,
     file: FileId,
     eof: u32,
@@ -437,10 +440,11 @@ fn match_brackets(tokens: &[Token]) -> Vec<u32> {
 }
 
 impl<'t> Parser<'t> {
-    fn new(tokens: &'t [Token], file: FileId, text_len: usize, stack: StackLimit) -> Self {
-        let eof = tokens.last().map_or(text_len as u32, |t| t.span.end);
+    fn new(tokens: &'t [Token], source: &'t str, file: FileId, stack: StackLimit) -> Self {
+        let eof = tokens.last().map_or(source.len() as u32, |t| t.span.end);
         Parser {
             tokens,
+            source,
             pos: 0,
             file,
             eof,
@@ -906,30 +910,35 @@ impl<'t> Parser<'t> {
     }
 
     /// `token` as the source wrote it: the Unicode spelling of an operator
-    /// (`∧`) shares its token with the ASCII one (`&&`), and the span's
-    /// length tells them apart.
+    /// (`∧`) shares its token with the ASCII one (`&&`), so the span's source
+    /// text, not its byte length, tells them apart (`∉` and `!in` are both
+    /// three bytes, as `↔` and `<->` are).
     fn spelled(&self, token: &Token) -> String {
-        let unicode = match token.tok {
-            Tok::AndAnd => "∧",
-            Tok::OrOr => "∨",
-            Tok::Arrow => "→",
-            Tok::Iff => "↔",
-            Tok::LeftArrow => "←",
-            Tok::NotEq => "≠",
-            Tok::Le => "≤",
-            Tok::Ge => "≥",
-            Tok::Bang => "¬",
-            Tok::KwIn => "∈",
-            Tok::NotIn => "∉",
-            Tok::KwExists => "∃",
-            Tok::KwForall => "∀",
-            _ => return describe(&token.tok),
-        };
-        let ascii = describe(&token.tok);
-        if (token.span.end - token.span.start) as usize == ascii.len() - 2 {
-            ascii
-        } else {
-            format!("`{unicode}`")
+        match token.tok {
+            Tok::AndAnd
+            | Tok::OrOr
+            | Tok::Arrow
+            | Tok::Iff
+            | Tok::LeftArrow
+            | Tok::NotEq
+            | Tok::Le
+            | Tok::Ge
+            | Tok::Bang
+            | Tok::KwIn
+            | Tok::NotIn
+            | Tok::KwExists
+            | Tok::KwForall => {
+                match self
+                    .source
+                    .get(token.span.start as usize..token.span.end as usize)
+                {
+                    Some(written) => format!("`{written}`"),
+                    // A span outside the source or off a character boundary:
+                    // describe the token rather than panic.
+                    None => describe(&token.tok),
+                }
+            }
+            _ => describe(&token.tok),
         }
     }
 
