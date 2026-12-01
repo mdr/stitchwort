@@ -33385,7 +33385,9 @@
       "body": "Matt, 1 Dec 2026 (screenshot, narrow window): the playground editor's line numbers overlap the code. CodeMirror's gutter is sticky, so when the code scrolls sideways it passes under the numbers; .editor .cm-gutters had background: transparent (web/index.html:191), so the code showed through. Fix (orchestrator, one line): background: var(--petal), the editor's own background, in both themes.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "34188b37f"
+      ]
     }
   ]
 }
