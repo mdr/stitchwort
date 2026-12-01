@@ -2057,7 +2057,8 @@ impl<'g> Printer<'g> {
             // A set's or a map's `s.contains x = True` as `x ∈ s`, as it
             // is written (docs/syntax.md, `L-MEMBERSHIP`).
             Term::Eq(_, a, b)
-                if self.is_ctor(b, Builtin::True)
+                if !self.show_hidden.get()
+                    && self.is_ctor(b, Builtin::True)
                     && let Some((x, container)) = self.keyed_membership(a) =>
             {
                 let x = self.print(names, x, Prec::Add);
@@ -2249,6 +2250,7 @@ impl<'g> Printer<'g> {
             return (format!("{a} {} {b}", self.sym("≠", "!=")), Prec::Eq);
         }
         if let Term::Eq(_, test, t) = prop.strip_loc()
+            && !self.show_hidden.get()
             && self.is_ctor(t, Builtin::True)
             && let Some((x, container)) = self.keyed_membership(test)
         {
