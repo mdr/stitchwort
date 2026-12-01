@@ -1,5 +1,5 @@
 {
-  "next": 5459,
+  "next": 5460,
   "tickets": [
     {
       "id": 47,
@@ -34719,7 +34719,7 @@
     {
       "id": 5442,
       "title": "stitchwort explain CODE: checked examples per error code, and a JSON list of all codes (idea 3; Lom, Vera, X07)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5442",
       "labels": [
@@ -34727,10 +34727,14 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). Today the only list is a table in docs/core.md.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nLane: stitchwort explain CODE built. 238 codes registered in docs/codes/codes.txt (checked both ways against crates/*/src by codes::every_code_is_listed); 61 entries in docs/codes/ (35 with checked broken/fixed examples, 26 text-only), embedded by crates/cli/build.rs so a new entry is one file. Tests: codes::entry_examples_check, every_code_is_listed, explain_* (CLI). Commit fd19eeae9.",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). Today the only list is a table in docs/core.md.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nLane: stitchwort explain CODE built. 238 codes registered in docs/codes/codes.txt (checked both ways against crates/*/src by codes::every_code_is_listed); 61 entries in docs/codes/ (35 with checked broken/fixed examples, 26 text-only), embedded by crates/cli/build.rs so a new entry is one file. Tests: codes::entry_examples_check, every_code_is_listed, explain_* (CLI). Commit fd19eeae9.\n\nModel result: Sonnet, worked, 40 min (est. 50). explain CODE / --list / --list --json; registry docs/codes/codes.txt (238 codes) with every_code_is_listed both ways; 61 entries (35 with checked broken/fixed examples) embedded by crates/cli/build.rs. Verified: codes:: 5 + guide quotes test passed. Follow-up SW-5459 (the other ~177 entries).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "80570b03d",
+        "fd19eeae9",
+        "4ec45ff92"
+      ]
     },
     {
       "id": 5443,
@@ -35000,6 +35004,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5443's report, 1 Dec 2026.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5459,
+      "title": "stitchwort explain: write entries for the remaining ~177 codes (docs/codes/CODE.md: title, 2-3 sentences, sw broken + sw fixed blocks checked by codes::entry_examples_check; examples/reject/*.sw has minimal files for many), and examples for the 26 text-only entries; confirm E-IMPORT and E-MISMATCH (only in tests) aren't real codes",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Follow-up to SW-5442 (1 Dec 2026). Mechanical: DeepSeek, in batches of ~40 codes; run codes::entry_examples_check and codes::every_code_is_listed by name. See docs/codes/README.md.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
