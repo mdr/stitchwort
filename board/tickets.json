@@ -1,5 +1,5 @@
 {
-  "next": 5405,
+  "next": 5407,
   "tickets": [
     {
       "id": 47,
@@ -33971,6 +33971,39 @@
       ],
       "epic": "syntax-language",
       "body": "Stage 4 of docs/proposals/bounded-quantifiers.md, after stage 3. Lint: Sonnet, 45 min. Sweep: DeepSeek, 60 min, by namespace; terms and proofs unchanged. AoC days: the AoC session adopts it itself (message it); the sweep leaves aoc/src/Aoc/Year2018 and current-year days to it.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5405,
+      "title": "lint --std --fix=<class> FILE.sw treats the file as a project path and sits 100+ s with no output; reject it or take it as a std file",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5343 part 2 (1 Dec 2026). Reproduce first.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5406,
+      "title": "After an unused-pattern fix leaves a last arm _ => False, L-MATCHES can newly fire with no quick fix; give it one, or have --fix rerun warnings after unused-pattern",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5343 part 2 (1 Dec 2026): Omega.Fact.splits had to be fixed by hand. Also: three @[allow \"matches\"] from part 1 were dead and nothing flagged them (L-ALLOW-UNUSED should have?).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
