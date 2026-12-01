@@ -138,7 +138,7 @@ function serve(dir) {
       ...(gzipped ? { "content-encoding": "gzip" } : {}), ...(isolating ? ISOLATION : {}) });
     res.end(body);
   });
-  return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(server)));
+  return new Promise((ok) => server.listen(Number(process.env.TEST_PORT ?? 0), "127.0.0.1", () => ok(server)));
 }
 
 // Chrome over the DevTools protocol ------------------------------------------
@@ -751,6 +751,47 @@ test("a damaged AoC check-cache file is left out, and the day is checked as with
   assert.ok(!written.includes("Aoc.Year2026.Day01"), "the day's own entry was replayed");
   assert.match(await page.status(), /checked by the kernel/);
 });
+
+// SW-5433 (D3845): the playground checks the open files and what they use, not the whole of the AoC project.
+// SCOPE_QUERY='?check=all' runs it as before the change, the whole project from the start (it fails then).
+const SCOPE_QUERY = process.env.SCOPE_QUERY ?? "";
+test("an AoC day's landing checks the day and what it imports, not the rest of the project", async (page) => {
+  const began = Date.now();
+  await page.open({ hash: `${SCOPE_QUERY}#aoc/2020/day20` });
+  await page.until(`/checked by the kernel|goals? open/.test(document.getElementById("status").textContent)`, 240000, "the first check");
+  await page.until(`window.editor.stats.idle`, 60000, "the server to have nothing left to check, within 60 s");
+  console.log(`    server idle ${Date.now() - began} ms after the navigation; busy ${Math.round(await page.ev(`window.editor.stats.busyMs`))} ms`);
+  const outside = (await writtenNamespaces(page)).filter((n) => /^Aoc\.Year\d+\.Day\d+/.test(n) && !n.startsWith("Aoc.Year2020.Day20"));
+  assert.deepEqual(outside, [], `no other day was checked: ${outside.slice(0, 5)}`);
+  const published = await page.ev(`[...new Set(window.editor.stats.published.map((p) => p.uri))].filter((u) => /Year\\d+\\/Day\\d+/.test(u) && !u.includes("Year2020/Day20/"))`);
+  assert.deepEqual(published, [], `nothing was published for another day's files: ${published.slice(0, 5)}`);
+  assert.ok(await page.ev(`!document.getElementById("check-project").disabled`), "the button is offered");
+});
+
+// The server's busy time in the first 60 s after opening a day (SW-5433): SCOPE_MEASURE=1, with
+// SCOPE_QUERY='?check=all' for the whole-project check as it was.
+if (process.env.SCOPE_MEASURE) {
+  test("SW-5433 measure the server's busy time in the first 60 s of #aoc/2020/day20", async (page) => {
+    await page.open({ hash: `${SCOPE_QUERY}#aoc/2020/day20` });
+    await sleep(60000);
+    const busy = await page.ev(`({ busyMs: Math.round(window.editor.stats.busyMs ?? 0), written: (window.editor.stats.written ?? []).length, idle: !!window.editor.stats.idle })`);
+    console.log(`    ${SCOPE_QUERY || "(open files only)"} first 60 s: ${JSON.stringify(busy)}`);
+  }, { ms: 120000 });
+}
+
+test("Check whole project checks the files nobody opened, and shows its progress", async (page) => {
+  await page.open({ hash: "#aoc/2020/day20" });
+  await page.until(`/checked by the kernel|goals? open/.test(document.getElementById("status").textContent)`, 240000, "the first check");
+  await page.until(`window.editor.stats.idle`, 120000, "the day's check to end");
+  const before = (await writtenNamespaces(page)).filter((n) => /^Aoc\.Year2025\.Day03/.test(n));
+  assert.deepEqual(before, [], "another day is not checked yet");
+  await page.ev(`document.getElementById("check-project").click()`);
+  await page.until(`/^Checking the project: \\d+ of \\d+$/.test(document.getElementById("check-project").textContent) || window.editor.stats.projectProgress?.done`, 60000, "the progress to show");
+  await page.until(`window.editor.stats.projectProgress?.done`, 420000, "the whole project to be checked");
+  assert.match(await page.ev(`document.getElementById("check-project").textContent`), /^Whole project checked \(\d+ namespaces\)$/);
+  const after = (await writtenNamespaces(page)).filter((n) => /^Aoc\.Year2025\.Day03/.test(n));
+  assert.ok(after.length > 0, "another day's namespaces were checked");
+}, { ms: 600000 });
 
 test("every example checks, and passes its tests but the failing one", async (page) => {
   await page.open();

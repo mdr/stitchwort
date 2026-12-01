@@ -1179,3 +1179,96 @@ fn a_burst_of_edits_checks_fewer_namespaces_than_edits_would_sweep() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn an_open_scope_server_checks_the_open_files_and_what_they_use_until_asked_for_the_rest() {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(open_scope_body)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+/// SW-5433: with `openScope`, a project's other files are checked only
+/// when opened or when the client sends `stitchwort/checkProject`.
+fn open_scope_body() {
+    let files = [
+        ("src/First.sw", "namespace First\n\ndef one: Nat := 1\n"),
+        (
+            "src/Second.sw",
+            "namespace Second\nimport First (one)\n\ndef two: Nat := one + one\n",
+        ),
+        (
+            "src/Other1.sw",
+            "namespace Other1\n\ndef value: Nat := \"oops\"\n",
+        ),
+        (
+            "src/Other2.sw",
+            "namespace Other2\n\ndef value: Nat := \"oops\"\n",
+        ),
+    ];
+    let memory = common::cached_memory(STACK);
+    memory.add(MemoryProject {
+        root: "/memory/proj".into(),
+        sources: vec!["src".into()],
+        files: Arc::new(
+            (files.iter())
+                .map(|(p, t)| (p.to_string(), t.to_string()))
+                .collect(),
+        ),
+    });
+    let mut server = Inline::new(Options::new(STACK), memory).unwrap();
+    let uri = |name: &str| format!("file:///memory/proj/src/{name}.sw");
+    let settle = |server: &mut Inline| {
+        let mut published = std::collections::BTreeMap::new();
+        loop {
+            let (out, more) = server.tick();
+            for m in out {
+                let m: Value = serde_json::from_str(&m).unwrap();
+                if m["method"] == "textDocument/publishDiagnostics" {
+                    published.insert(
+                        m["params"]["uri"].as_str().unwrap().to_string(),
+                        m["params"]["diagnostics"].as_array().unwrap().len(),
+                    );
+                }
+            }
+            if !more {
+                return published;
+            }
+        }
+    };
+    for message in [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {}, "initializationOptions": {"openScope": true},
+        }}),
+        json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+            "uri": uri("Second"), "languageId": "stitchwort", "version": 1, "text": files[1].1,
+        }}}),
+    ] {
+        server.receive(&message.to_string());
+    }
+    let published = settle(&mut server);
+    assert_eq!(published.get(&uri("Second")), Some(&0), "{published:?}");
+    assert!(
+        !published.contains_key(&uri("Other1")) && !published.contains_key(&uri("Other2")),
+        "files nobody opened are not checked: {published:?}"
+    );
+    // Opening a file checks it.
+    server.receive(
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
+            "uri": uri("Other1"), "languageId": "stitchwort", "version": 1, "text": files[2].1,
+        }}})
+        .to_string(),
+    );
+    let published = settle(&mut server);
+    assert!(published[&uri("Other1")] > 0, "{published:?}");
+    assert!(!published.contains_key(&uri("Other2")), "{published:?}");
+    // Asking for the whole project checks the rest.
+    server.receive(
+        &json!({"jsonrpc": "2.0", "method": "stitchwort/checkProject", "params": {}}).to_string(),
+    );
+    let published = settle(&mut server);
+    assert!(published[&uri("Other2")] > 0, "{published:?}");
+}

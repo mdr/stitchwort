@@ -136,6 +136,7 @@ export class Editor {
    *   onNotice(text)              something to tell the person (a search is running, a request failed)
    *   run()                       Ctrl+Enter
    *   save()                      Ctrl/Cmd+S: returns true when it handled the key (else the browser's save)
+   *   openScope                   false: the server checks all of a project, not only the open files and what they use (default true)
    *   settings                    the server's settings (crates/lsp `Settings`), sent at initialize; `configure` changes them
    *   format()                    Shift+Alt+F: when given, instead of the server's formatting
    *   fileText(path)              the text of a file of the open project (a rename edits files that aren't open), or undefined
@@ -182,12 +183,18 @@ export class Editor {
     /** The version of each document that the server says it has checked what is on show for (`stitchwort/checked`). */
     this.checkedVersions = new Map();
     this.focused = [];
+    /** `checkProject` was called: the server checks every file of its projects, not only those open. */
+    this.wholeProject = false;
+    /** Called with `{checked, total, done}` as the server checks the whole project. */
+    this.onProjectProgress = null;
     this.t0 = performance.now();
     this.handlers = [];
     this.colourField = colouring(options.colour);
     this.startWorker();
     this.settings = options.settings;
-    this.client = new LSPClient({ extensions: languageServerExtensions(), timeout: 300000, initializationOptions: this.settings }).connect(this.transport());
+    /** The server checks only the open files and what they use, until `checkProject` (SW-5433); false: all of a project at once. */
+    this.openScope = options.openScope ?? true;
+    this.client = new LSPClient({ extensions: languageServerExtensions(), timeout: 300000, initializationOptions: this.initializationOptions() }).connect(this.transport());
     this.client.workspace.displayFile = (uri) => this.displayFile(uri);
     this.open({ uri: SINGLE_URI, text: "" });
     window.addEventListener("keydown", (e) => this.setMod(e));
@@ -233,6 +240,10 @@ export class Editor {
           this.published.set(m.params.uri, m.params.diagnostics);
           this.scheduleMarks(m.params.uri);
           this.scheduleGoal(m.params.uri);
+        } else if (m.method === "stitchwort/progress") {
+          // The check of the whole project, once asked for (`checkProject`).
+          stats.projectProgress = m.params;
+          this.onProjectProgress?.(m.params);
         } else if (m.method === "stitchwort/checked") {
           for (const [uri, version] of Object.entries(m.params.versions)) this.checkedVersions.set(uri, version);
         }
@@ -244,6 +255,8 @@ export class Editor {
         // `idle`: the server's background work (checking the rest of a project) is done, until the next message.
         stats.ticks++;
         stats.longestTick = Math.max(stats.longestTick ?? 0, data.tick);
+        // The server's busy time since the page began (ms), for measuring a first check's CPU (SW-5433).
+        stats.busyMs = (stats.busyMs ?? 0) + data.tick;
         // Per-phase sums since `resetPhases()`: server ticks, sending their output, the wait between ticks, and the page's own handling.
         const p = (stats.phases ??= { ticks: 0, tickMs: 0, sendMs: 0, gapMs: 0, pageMs: 0, messages: 0 });
         p.ticks++;
@@ -375,6 +388,7 @@ export class Editor {
     for (const project of this.projects) this.worker.postMessage({ project });
     this.client.connect(this.transport());
     if (this.focused.length) this.checkFirst(this.focused);
+    if (this.wholeProject) this.client.notification("stitchwort/checkProject", {});
   }
 
   /** Zeroes `stats.phases` (SW-3113), so a test can measure from an edit. */
@@ -410,7 +424,7 @@ export class Editor {
    */
   configure(settings) {
     this.settings = settings;
-    this.client.config.initializationOptions = settings;
+    this.client.config.initializationOptions = this.initializationOptions();
     this.client.notification("workspace/didChangeConfiguration", { settings: { stitchwort: settings } });
     for (const uri of this.views.keys()) this.scheduleMarks(uri);
   }
@@ -431,6 +445,20 @@ export class Editor {
   checkFirst(uris) {
     this.focused = uris;
     this.client.notification("stitchwort/focus", { uris });
+  }
+
+  initializationOptions() {
+    return { ...this.settings, openScope: this.openScope };
+  }
+
+  /**
+   * Asks the server to check every file of the project, not only the open
+   * ones and what they use (the playground's server checks those, SW-5433);
+   * `onProjectProgress` follows it.
+   */
+  checkProject() {
+    this.wholeProject = true;
+    this.client.notification("stitchwort/checkProject", {});
   }
 
   /**

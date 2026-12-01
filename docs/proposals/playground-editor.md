@@ -764,6 +764,16 @@ day). Now there is one checker for diagnostics.
   `Editor.settled(uri)` resolves when its document's current version is
   announced, so a pane never shows the answer for older text, and never
   waits for the rest of the project.
+- **Scope (SW-5433, D3845).** The playground starts the server with
+  `initializationOptions: {"openScope": true}` (`Options::open_scope`), so
+  each project checks only the open files and the files asked for with
+  `stitchwort/focus`, what uses them and what they need
+  (`LiveProject::set_scope`); a file's errors appear when it is opened. The
+  "Check whole project" button sends `stitchwort/checkProject` (client to
+  server, no params), after which the server checks everything and sends
+  `stitchwort/progress` (`{"checked", "total", "done"}`) after each
+  namespace. `?check=all` in the playground's link keeps today's whole-project
+  check from the start. VS Code and the CLI's server leave `openScope` off.
 - **Tests, Evaluate, JavaScript and Run (`playground-worker.js`) replay
   the library too.** Its sessions are made as the server's
   (`stitchwort_lsp::library_session`: the same modes and limits, so the same

@@ -90,6 +90,12 @@ pub struct Options {
     /// edited file's own diagnostics are not held back. Zero checks at once.
     /// The client can set it: `initializationOptions: {"sweepQuietMs": 300}`.
     pub sweep_quiet: Duration,
+    /// Check only the open files of a project, what uses them and what
+    /// they need, until the client sends `stitchwort/checkProject`: the
+    /// playground's, where the rest of a large project costs the visitor's
+    /// CPU and download for errors in files they haven't opened (SW-5433).
+    /// The client can set it: `initializationOptions: {"openScope": true}`.
+    pub open_scope: bool,
     /// The checker thread's stack, for the sessions' limits.
     pub stack: usize,
     /// How many checks have been stopped because an edit made them stale,
@@ -533,6 +539,7 @@ impl Options {
         Options {
             debounce: Duration::from_millis(100),
             sweep_quiet: Duration::ZERO,
+            open_scope: false,
             stack,
             cancellations: Arc::default(),
             checks: Arc::default(),
@@ -618,6 +625,12 @@ fn initialize(params: &serde_json::Value, options: &mut Options) -> (serde_json:
         .and_then(serde_json::Value::as_u64)
     {
         options.sweep_quiet = Duration::from_millis(ms);
+    }
+    if let Some(on) = params
+        .pointer("/initializationOptions/openScope")
+        .and_then(serde_json::Value::as_bool)
+    {
+        options.open_scope = on;
     }
     if let Some(settings) = params.get("initializationOptions") {
         options.settings.apply(settings);
@@ -900,6 +913,8 @@ enum Edit {
     Focus {
         paths: Vec<PathBuf>,
     },
+    /// Check all of every project from now on (`stitchwort/checkProject`).
+    Whole,
     /// A request about renaming, answered by the checker.
     Rename(rename::RenameJob),
 }
@@ -914,7 +929,7 @@ impl Edit {
             | Edit::Saved { path, .. }
             | Edit::Disk { path } => Some(path),
             Edit::Rename(job) => job.path(),
-            Edit::Focus { .. } => None,
+            Edit::Focus { .. } | Edit::Whole => None,
         }
     }
 }
@@ -2651,6 +2666,9 @@ impl Main {
                     .collect();
                 self.edit(Edit::Focus { paths });
             }
+            // Not LSP: check the whole of each project, which an
+            // `Options::open_scope` server otherwise keeps to the open files.
+            "stitchwort/checkProject" => self.edit(Edit::Whole),
             _ => {}
         }
     }
@@ -3876,6 +3894,8 @@ struct Checker {
     last: Option<PathBuf>,
     /// The files the client asked to have checked next (`stitchwort/focus`).
     also: Vec<PathBuf>,
+    /// The client asked for the whole of each project (`stitchwort/checkProject`).
+    whole: bool,
     /// The versions last announced (`stitchwort/checked`).
     announced: BTreeMap<String, i32>,
     /// The ids of the requests to the client so far (the refreshes).
@@ -4125,6 +4145,7 @@ impl Checker {
             versions: HashMap::default(),
             last: None,
             also: Vec::new(),
+            whole: false,
             announced: BTreeMap::new(),
             requests: 0,
             published: HashMap::default(),
@@ -4601,6 +4622,18 @@ impl Checker {
                 .lock()
                 .unwrap_or_else(|e| e.into_inner()) = p.live.session.elab.journal_stats();
         }
+        if self.whole
+            && let Work::Project(p) = &*work
+        {
+            // Not LSP: how far the check of the whole project the client
+            // asked for (`stitchwort/checkProject`) has come.
+            let (checked, total) = p.live.progress();
+            let n = Notification::new(
+                "stitchwort/progress".to_string(),
+                serde_json::json!({ "checked": checked, "total": total, "done": !p.live.pending() }),
+            );
+            let _ = self.sender.send(n.into());
+        }
         if progress.is_err() && self.unanswered {
             self.options
                 .cancellations
@@ -4885,6 +4918,7 @@ impl Checker {
                 version,
             } => {
                 self.open_text(&path, text, version);
+                self.give_scope();
             }
             Edit::Close { path } => {
                 self.versions.remove(&path);
@@ -4915,6 +4949,10 @@ impl Checker {
             Edit::Focus { paths } => {
                 self.also = paths;
                 self.give_also();
+            }
+            Edit::Whole => {
+                self.whole = true;
+                self.give_scope();
             }
             Edit::Rename(_) => unreachable!("handled first"),
             Edit::Disk { path } => {
@@ -4947,6 +4985,33 @@ impl Checker {
         for (key, work) in &mut self.work {
             if let Work::Project(p) = work {
                 p.live.set_also(by_project.remove(key).unwrap_or_default());
+            }
+        }
+        self.give_scope();
+    }
+
+    /// With `Options::open_scope`, limits each project's check to its open
+    /// files (and those the client asked for) and what they use and what
+    /// uses them, until the client asks for the whole project. A scope only
+    /// widens what is checked, so closing a file loses nothing.
+    fn give_scope(&mut self) {
+        if !self.options.open_scope {
+            return;
+        }
+        let mut by_project: BTreeMap<PathBuf, BTreeSet<String>> = BTreeMap::new();
+        for path in self.versions.keys().chain(&self.also) {
+            if let Some((key, relative)) = self.project_of(path) {
+                by_project.entry(key).or_default().insert(relative);
+            }
+        }
+        let whole = self.whole;
+        for (key, work) in &mut self.work {
+            if let Work::Project(p) = work {
+                let scope = (!whole).then(|| stitchwort_driver::live::Scope {
+                    namespaces: BTreeSet::new(),
+                    files: by_project.remove(key).unwrap_or_default(),
+                });
+                p.live.set_scope(scope);
             }
         }
     }
@@ -5264,6 +5329,7 @@ impl Inline {
                     self.checker.options.refresh_hints = self.options.refresh_hints;
                     self.checker.options.offer_rename_anyway = self.options.offer_rename_anyway;
                     self.checker.options.apply_edit = self.options.apply_edit;
+                    self.checker.options.open_scope = self.options.open_scope;
                     let response = Response::new_ok(request.id, reply);
                     let _ = self.main.connection.sender.send(response.into());
                 }
