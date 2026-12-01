@@ -1,5 +1,5 @@
 {
-  "next": 5388,
+  "next": 5389,
   "tickets": [
     {
       "id": 47,
@@ -33572,7 +33572,7 @@
     {
       "id": 5384,
       "title": "Std: List.takeRight, the partner of dropRight, with its lemmas",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5384",
       "labels": [
@@ -33580,10 +33580,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC agent (1 Dec 2026, from the AoC 2026 day 1 Reddit megathread): \"generally useful\". Std has List.dropRight (List/Toolkit.sw:968, `List.take xs (List.length xs - count)`) but no matching take. Elsewhere: Kotlin takeLast, Clojure take-last, Python xs[-3:].\n\nAdd List.takeRight (xs: List a) (count: Nat): List a next to dropRight (same argument order), = List.drop xs (List.length xs - count), with full API docs and lemmas: length (min count xs.length), takeRight relates to take of the reverse (takeRight n xs = (take xs.reverse n).reverse), the split xs = dropRight xs n ++ takeRight xs n, takeRight of length or more is xs, takeRight 0 is []. Name: takeRight, to pair with dropRight (orchestrator's call; it mirrors the existing name). Message the AoC agent when it lands. Routine std proof lane (Sonnet).\n\nLane started 10:40 on Sonnet with SW-5386. Expected: 30 min.",
+      "body": "Matt via the AoC agent (1 Dec 2026, from the AoC 2026 day 1 Reddit megathread): \"generally useful\". Std has List.dropRight (List/Toolkit.sw:968, `List.take xs (List.length xs - count)`) but no matching take. Elsewhere: Kotlin takeLast, Clojure take-last, Python xs[-3:].\n\nAdd List.takeRight (xs: List a) (count: Nat): List a next to dropRight (same argument order), = List.drop xs (List.length xs - count), with full API docs and lemmas: length (min count xs.length), takeRight relates to take of the reverse (takeRight n xs = (take xs.reverse n).reverse), the split xs = dropRight xs n ++ takeRight xs n, takeRight of length or more is xs, takeRight 0 is []. Name: takeRight, to pair with dropRight (orchestrator's call; it mirrors the existing name). Message the AoC agent when it lands. Routine std proof lane (Sonnet).\n\nLane started 10:40 on Sonnet with SW-5386. Expected: 30 min.\n\nModel result: Sonnet, worked, 12 min (est. 30), shared with SW-5386.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "f628b1e6a",
+        "e5a01c021"
+      ]
     },
     {
       "id": 5385,
@@ -33604,7 +33607,7 @@
     {
       "id": 5386,
       "title": "Std: Map.invert, each value with the non-empty list of keys that have it, with its membership lemma",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5384",
       "labels": [
@@ -33615,7 +33618,10 @@
       "body": "Matt via the AoC agent (1 Dec 2026). Sketch:\n\n  --| Each value of the map, with the keys that have it.\n  def Map.invert [auto ord: Ord v] (m: Map k v): Map v (NonEmptyList k) := Map.groupMap m.toList .snd .fst\n\nUse: AoC 2026 day 1's variant groups IDs by count, `Map.counts ids |> .invert |> .values`. The AoC agent checked std has nothing under invert, inverse, flip, byValue or groupByValue.\n\nLemmas: key ∈ (m.invert.get value) as a list ↔ m.get key = Some value; each group's keys are in key order (ascending). Name `Map.invert` is Matt's own suggestion; keep it (orchestrator's call). Full API docs say the groups are non-empty and in key order. Day 1 has its own copy (aoc/src/Aoc/Year2026/Day01/Day01.sw) and switches itself once this lands; message the AoC agent then. Std proof lane, Sonnet; can share a lane with SW-5384/SW-5385.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "f628b1e6a",
+        "e5a01c021"
+      ]
     },
     {
       "id": 5387,
@@ -33630,6 +33636,22 @@
       ],
       "epic": "diagnostics",
       "body": "Matt via the AoC agent (1 Dec 2026): \"this is the sort of paper cut that it's very important for us to fix to help agents and humans fix problems\".\n\nRepro (replayed by the orchestrator on main's release binary, 1 Dec):\n\n  namespace Repro\n  import Std (List)\n\n  def wrap (xs: List a): NonEmptyList a := xs\n\nstitchwort check gives:\n  [E-UNKNOWN-NAME] Error: unknown name `a`   (at 4:20, the `a` in `List a`)\n  1 error: in `Repro.wrap`\n\nThe real problem is that NonEmptyList isn't imported; the message never says so. The AoC agent took three tries to find it (renaming the variables only moved the error; writing [k v: Type] out finally gave \"unknown name NonEmptyList\").\n\nSuspected cause (unconfirmed): automatic implicits bind only when every use is in a type position (docs/syntax.md, \"Automatic implicits\"); an unknown head `NonEmptyList a` stops that use from counting, so `a` is left unbound and its error comes first or instead.\n\nExpected: `unknown name NonEmptyList` with the usual import hint, and either bind `a` anyway or say nothing about it. Test: a reject example with its snapshot (and its hash snapshot). Elaborator diagnostics: Opus (core language) or Sonnet; the orchestrator picks at start.\n\nLane started 10:40 on Opus (elaborator core). Expected: 30 min.\n\nD3839 (Matt, 1 Dec 2026): proceed; lanes resumed.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5388,
+      "title": "task audit:touched can't audit std: it wants a stitchwort.yaml, and std theorems are named Std.<Namespace>.<theorem> in stitchwort audit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5384's lane (1 Dec 2026): task audit:touched -- List errors for lack of a stitchwort.yaml; stitchwort audit Std.List.takeRightReverse works; Std.<file> reports no theorems. Make audit:touched accept std namespaces (Std.List) and document the Std. prefix in docs/testing.md.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
