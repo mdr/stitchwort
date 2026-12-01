@@ -48,7 +48,6 @@ theorem parseGridCells ∀ (lines: List Text) (grid: Grid)
     (h: parseGrid lines = Ok grid) (r c: Nat):
     grid.cells r c = (parseLine (lines.getOr r "")).getOr c Floor :=
   match e: findStray lines with
-    | Some (row, column, ch) => cases
     | None =>
       gridOfCells lines grid
         (Eq.trans (Eq.flipped (Result.toOptionToResult _ (Grid.of lines))) (Eq.cong Result.toOption h))

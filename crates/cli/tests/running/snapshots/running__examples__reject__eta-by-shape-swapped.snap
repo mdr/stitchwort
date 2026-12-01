@@ -1,0 +1,20 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/eta-by-shape-swapped.sw:3:58 ]
+   │
+ 3 │ theorem swapped ∀ (p: (Nat, Nat)): p = (p.snd, p.fst) := byComputing
+   │                                                          ─────┬─────  
+   │                                                               ╰─────── `p` and `(p.snd, p.fst)` aren't equal
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           p = (0, 1)
+   │         `p = (p.snd, p.fst)` is false:
+   │           left:  (0, 1)
+   │           right: (1, 0)
+   │           first difference at .0: 0 vs 1
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯

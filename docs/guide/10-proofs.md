@@ -49,6 +49,27 @@ theorem doubleFour: double 4 = 9 := byComputing
 
 The last note comes from a **counterexample search**: when a proof fails, the checker also tries the statement itself on inputs, small ones first, then random ones. Here there are no inputs to try, and the statement computes to false, so no proof could work. A search that finds nothing says nothing.
 
+A value of a type with one constructor **is its fields**, even when it's unknown: a record, a pair, or any type written with one `|` constructor, as long as it isn't recursive and has a field that isn't a proof. So a function that takes such a value apart computes on an unknown one, and a value equals the one built from its own fields, both by computing:
+
+<!-- snippet: proofs.sw#fields -->
+```stitchwort
+type Point = { x: Int, y: Int }
+
+def mirror: Point → Point
+  | { x, y } => { x = y, y = x }
+
+theorem mirrorTwice ∀ (p: Point): mirror (mirror p) = p := byComputing
+
+def flip: (a, b) → (b, a)
+  | (first, second) => (second, first)
+
+theorem flipFirst ∀ (pair: (Nat, Text)): (flip pair).fst = pair.snd := byComputing
+
+theorem pairOfHalves ∀ (pair: (Nat, Text)): (pair.fst, pair.snd) = pair := byComputing
+```
+
+There's no need to split `p` or `pair` into its fields by hand first. Two different unknowns are still different: `p = q` needs a proof that their fields are equal, such as `Point.ext p q xEq yEq`.
+
 Two proofs of the same statement are interchangeable: the checker treats them as equal, so a function that takes a proof gives the same result whichever proof it is handed. A theorem is erased when the program runs: it costs nothing. In a project, `stitchwort run` doesn't even check the namespaces it doesn't need, which is why proofs usually have a namespace of their own.
 
 ## Induction is recursion

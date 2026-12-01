@@ -5610,6 +5610,32 @@ mod tests {
         assert!(g.meta_solution(m).is_none());
     }
 
+    /// `?m` against `(?m.fst, x)`, for a two-field type with eta by shape
+    /// (`T2`, not declared as a record): rule 1 could compare `?m.fst` with
+    /// itself and `?m.snd` with `x`, but the unifier never expands an
+    /// unknown into a constructor of new ones (record-eta.md §8.1), so this
+    /// fails by the occurs check, from either side, rather than looping.
+    #[test]
+    fn an_unknown_against_a_pair_of_its_own_field_is_circular() {
+        let mut fresh = Fresh::default();
+        let fixture = proof_fixture::build(&mut fresh.g);
+        assert!(fresh.g.env.data(fixture.t2).eta());
+        let g = &fresh.unifier();
+        let (m, unknown) = meta(g, &[]);
+        let pair = Value::Ctor(
+            fixture.t2,
+            0,
+            [
+                stitchwort_core::value::project(fixture.t2, 0, unknown.clone()),
+                Value::var(0),
+            ]
+            .into(),
+        );
+        assert!(!unify(g, 1, &unknown, &pair).unwrap());
+        assert!(!unify(g, 1, &pair, &unknown).unwrap());
+        assert!(g.meta_solution(m).is_none());
+    }
+
     #[test]
     fn refuses_a_solution_mentioning_a_variable_out_of_scope() {
         let fresh = Fresh::default();

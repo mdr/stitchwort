@@ -10,6 +10,22 @@ theorem doubleFour: double 4 = 8 := byComputing
 theorem zeroPlus ∀ (n: Nat): 0 + n = n := byComputing
 -- end byComputing
 
+-- begin fields
+type Point = { x: Int, y: Int }
+
+def mirror: Point → Point
+  | { x, y } => { x = y, y = x }
+
+theorem mirrorTwice ∀ (p: Point): mirror (mirror p) = p := byComputing
+
+def flip: (a, b) → (b, a)
+  | (first, second) => (second, first)
+
+theorem flipFirst ∀ (pair: (Nat, Text)): (flip pair).fst = pair.snd := byComputing
+
+theorem pairOfHalves ∀ (pair: (Nat, Text)): (pair.fst, pair.snd) = pair := byComputing
+-- end fields
+
 -- begin induction
 theorem timesOne ∀ (n: Nat): n * 1 = n := match n with
   | Zero => byComputing

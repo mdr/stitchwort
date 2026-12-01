@@ -1,0 +1,21 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/eta-by-shape-two-unknowns.sw:3:52 ]
+   │
+ 3 │ theorem twoUnknowns ∀ (p q: (Nat, Bool)): p = q := byComputing
+   │                                                    ─────┬─────  
+   │                                                         ╰─────── `p` and `q` aren't equal
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           p = (0, False)
+   │           q = (0, True)
+   │         `p = q` is false:
+   │           left:  (0, False)
+   │           right: (0, True)
+   │           first difference at .1: False vs True (different constructors: False and True)
+   │ 
+   │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯

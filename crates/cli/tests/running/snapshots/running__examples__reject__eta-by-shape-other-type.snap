@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/eta-by-shape-other-type.sw:5:42 ]
+   │
+ 5 │ theorem otherType ∀ (p: (Nat, Nat)): p = MkSpan p.fst p.snd := byComputing
+   │                                      ┬   ─────────┬────────  
+   │                                      ╰─────────────────────── this comparison is on `(Nat, Nat)` because of this
+   │                                                   │          
+   │                                                   ╰────────── expected `(Nat, Nat)`, but this has type `Span`
+───╯

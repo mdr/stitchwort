@@ -46,9 +46,7 @@ theorem unblockedPromise ∀ (folds: List Fold) (index: Nat) (dots: List Point) 
 theorem checkPaperOk ∀ (paper result: Paper)
     (h: Fail.toResult (() => checkPaper paper) = Ok result):
     result = paper ∧ firstBlocked paper.dots paper.folds = None :=
-  match e: firstBlocked paper.dots paper.folds with
-    | Some (index, dot) => (Result.errNotOk h).impossible
-    | None => Both (Result.okInjective h).flipped byComputing
+  match e: firstBlocked paper.dots paper.folds with | None => Both (Result.okInjective h).flipped byComputing
 
 --| ...whatever reads it.
 theorem parsedUnblocked ∀ (read: () → {Fail} Paper) (paper: Paper)

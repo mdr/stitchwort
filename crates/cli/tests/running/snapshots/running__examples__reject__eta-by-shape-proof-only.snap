@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/eta-by-shape-proof-only.sw:6:58 ]
+   │
+ 6 │ theorem checkedEta ∀ (c: Checked): c = MkChecked c.ok := byComputing
+   │                                                          ─────┬─────  
+   │                                                               ╰─────── `c` and `MkChecked c.ok` aren't equal
+   │ 
+   │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯

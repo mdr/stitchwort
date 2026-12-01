@@ -106,3 +106,35 @@ fn the_float_operations_on_records_are_held() {
         ]
     );
 }
+
+/// The library's types with eta that weren't declared as records: eta by
+/// shape (D2499, stage 3), so that each one is a decision, not a surprise.
+#[test]
+fn the_library_types_with_eta_by_shape() {
+    let session = Session::eager();
+    let g = &session.elab.ev();
+    let by_shape: Vec<String> = g
+        .env
+        .datas()
+        .iter()
+        .filter(|d| d.eta() && !d.record())
+        .map(|d| d.name().to_string())
+        .collect();
+    assert_eq!(
+        by_shape,
+        [
+            "Pair",
+            "Char",
+            "Text",
+            "Effect.SigMap",
+            "Effect.Rec",
+            "Omega.Env",
+            "Omega.Row",
+            "Abort",
+            "Ring.Env",
+            "Ring.Mono",
+            "Fail",
+            "Emit"
+        ]
+    );
+}

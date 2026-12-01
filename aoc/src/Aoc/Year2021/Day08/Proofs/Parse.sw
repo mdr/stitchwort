@@ -43,7 +43,6 @@ theorem checkWiredOk ∀ (entries checked: List Entry)
     (h: Fail.toResult (() => checkWired entries) = Ok checked):
     checked.all Entry.wired = True :=
   match e: firstUnwired entries with
-    | Some (index, _) => (Result.errNotOk h).impossible
     | None =>
       rewrite <- Result.okInjective h then
         List.findNotNoneAll entries Entry.wired (List.findWithIndexFromNone (entry => not entry.wired) 0 entries e)

@@ -16,7 +16,7 @@ use stitchwort_core::term::Term;
 use stitchwort_core::value::{Value, conv, eval};
 use stitchwort_core::{DataId, Sort, reference};
 
-/// A data type declared as a record (stage 1 gives eta only to those).
+/// A data type declared as a record.
 fn record(
     g: &mut stitchwort_core::Kernel,
     name: &str,
@@ -77,11 +77,12 @@ fn eta_is_decided_from_the_declaration() {
     assert!(p.g.data(b).eta(), "with a parameter");
     assert!(!p.g.data(p.nat).eta(), "two constructors");
     assert!(!p.g.data(p.list).eta(), "two constructors");
-    // Stage 1: one constructor, but not declared as a record (SW-1644).
+    // Eta by shape (D2499, stage 3): one constructor, not declared as a
+    // record.
     let nat = p.nat_ty();
     let wrap = data(&mut p.g, "Wrap", vec![], Sort::Type(0));
     check::define_ctors(&mut p.g, wrap, vec![ctor("Wrap", vec![("inner", nat)])]).expect("Wrap");
-    assert!(!p.g.data(wrap).eta(), "not a record");
+    assert!(p.g.data(wrap).eta(), "by shape");
 }
 
 #[test]
@@ -524,6 +525,35 @@ fn a_projection_of_another_type_is_refused() {
         )
         .is_err()
     );
+}
+
+/// The same for two types with eta by shape: a projection of a `Span` of
+/// a pair is refused, and a pair never converts with a span of its fields.
+#[test]
+fn a_projection_of_another_type_by_shape_is_refused() {
+    let mut p = Prelude::new();
+    let nat = p.nat_ty();
+    let pair = data(&mut p.g, "Pair", vec![], Sort::Type(0));
+    let span = data(&mut p.g, "Span", vec![], Sort::Type(0));
+    for (d, name) in [(pair, "MkPair"), (span, "MkSpan")] {
+        check::define_ctors(
+            &mut p.g,
+            d,
+            vec![ctor(name, vec![("fst", nat.clone()), ("snd", nat.clone())])],
+        )
+        .expect("same layout");
+        assert!(p.g.data(d).eta());
+    }
+    let pair_ty = Term::data(pair, vec![]);
+    let err = define(
+        &mut p.g,
+        "wrong",
+        arrow(pair_ty.clone(), nat),
+        lam("p", proj(span, 0, v(0))),
+    );
+    assert_eq!(err.unwrap_err(), "E-TYPE-MISMATCH");
+    let as_span = Term::ctor(span, 0, vec![proj(pair, 0, v(0)), proj(pair, 1, v(0))]);
+    assert!(rfl_about(&mut p, "pairIsSpan", pair_ty, v(0), as_span).is_err());
 }
 
 #[test]
