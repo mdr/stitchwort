@@ -35054,7 +35054,7 @@
     {
       "id": 5461,
       "title": "Reds on main after pair eta (Overmind, 77b75e504): (1) std_library::the_library_has_no_unreachable_arms: std/Map/Spec.sw:498, the '| None, [(a, x), ..rest], asc => fits.impossible' arm of Map.Spec.ascendingAbove is now provably dead; (2) extract::generated_code_is_stable: microtype-comparisons.js changed (Text.toList of a Text now a .chars field read; const $Std$dText$dtoList gone), and later snapshots may differ too",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5461",
       "labels": [
@@ -35063,10 +35063,14 @@
         "sev:minor"
       ],
       "epic": "record-eta",
-      "body": "Overmind, 1 Dec 2026 ~20:04. Last passing 6492fdfa1. Likely cause 4d8156d9c (SW-1851). Follow the pattern of SW-1851's own dead-arm removals.\n\nDead arm deleted; found the JS backend compiled Term::Proj on a Text to (x).chars on a string (microtypes_cross_as_their_field and microtype_comparisons_are_their_fields failed at run time), fixed to charsOfText(x) in crates/js/src/expr.rs. Snapshots moved: extraction microtype-comparisons, microtype-orders, microtypes (.js: same line, toList call now charsOfText(v0), alias const gone); prelude hash: only Std.Map.Spec.ascendingAbove.",
+      "body": "Overmind, 1 Dec 2026 ~20:04. Last passing 6492fdfa1. Likely cause 4d8156d9c (SW-1851). Follow the pattern of SW-1851's own dead-arm removals.\n\nDead arm deleted; found the JS backend compiled Term::Proj on a Text to (x).chars on a string (microtypes_cross_as_their_field and microtype_comparisons_are_their_fields failed at run time), fixed to charsOfText(x) in crates/js/src/expr.rs. Snapshots moved: extraction microtype-comparisons, microtype-orders, microtypes (.js: same line, toList call now charsOfText(v0), alias const gone); prelude hash: only Std.Map.Spec.ascendingAbove.\n\nModel result: Sonnet, worked, 8 min (est. 15). Map.Spec.ascendingAbove's dead arm deleted; the JS backend compiled a Text field read to (x).chars on a JS string (undefined; microtypes_cross_as_their_field and microtype_comparisons_are_their_fields threw TypeError), now charsOfText(x). Snapshots: 3 extraction JS (charsOfText for toList, unused alias gone), prelude (ascendingAbove). Verified: extraction binary + unreachable arms + prelude + pinned: 76 passed. Follow-up: SW-5463 (audit all newly-eta types in every backend).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "1170a7c97",
+        "414066660",
+        "76783f7ef"
+      ]
     },
     {
       "id": 5462,
