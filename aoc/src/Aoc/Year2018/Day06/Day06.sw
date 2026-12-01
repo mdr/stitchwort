@@ -7,7 +7,7 @@
 
 namespace Aoc.Year2018.Day06
 import Aoc.Common (Box, Coords, YDown)
-import Std (Fail, Int, IO, List, Map, Nat, Option, Parse, Set, Text)
+import Std (Fail, Int, IO, List, Map, Nat, NonEmptyList, Option, Parse, Set, Text)
 
 def main(): {IO, Fail} () :=
   let coordinates := IO.readAll() |> parseCoordinates
@@ -21,7 +21,9 @@ type Location = Coords YDown
 --| more, which counts towards no one's area.
 type Nearest = | Closest (coordinate: Location) | Tied
 
-def parseCoordinates (input: Text): {Fail} List Location := Parse.eachLine input location
+--| The puzzle input: one coordinate per line, and at least one.
+def parseCoordinates (input: Text): {Fail} NonEmptyList Location :=
+  Parse.eachLine input location |> .nonEmpty |> .orFail "there are no coordinates"
 
 def location(): {Parse Char} Location := { x = Parse.int(), y = (Parse.text ", "; Parse.int()) }
 
@@ -31,13 +33,11 @@ def nearest (coordinates: List Location) (location: Location): Nearest :=
     | [only] => Closest only
     | _ => Tied
 
---| The smallest box holding every coordinate, `None` if there are none.
-def boundingBox (coordinates: List Location): Option (Box YDown) :=
-  let left <- coordinates.minimumOf .x
-  let right <- coordinates.maximumOf .x
-  let top <- coordinates.minimumOf .y
-  let bottom <- coordinates.maximumOf .y
-  Some { low = { x = left, y = top }, high = { x = right, y = bottom } }
+--| The smallest box holding every coordinate.
+def boundingBox (coordinates: NonEmptyList Location): Box YDown := {
+  low = { x = coordinates.minimumOf .x, y = coordinates.minimumOf .y },
+  high = { x = coordinates.maximumOf .x, y = coordinates.maximumOf .y }
+}
 
 --| Every location in the box, edges included.
 def locationsIn (box: Box YDown): List Location :=
@@ -54,8 +54,8 @@ def onEdge (box: Box YDown) (location: Location): Bool :=
 --| adds 1 to the distance to every coordinate, so it stays closest forever.
 --| Every other coordinate's area lies inside the box. `None` if every area
 --| is infinite.
-def solvePart1 (coordinates: List Location): Option Nat :=
-  let box <- boundingBox coordinates
-  let owners := locationsIn box |> .map (location => (location, nearest coordinates location))
+def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
+  let box := boundingBox coordinates
+  let owners := locationsIn box |> .map (location => (location, nearest coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Closest owner) if onEdge box location => owner) |> .toSet
   owners.filterMap (match some | (_, Closest owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
