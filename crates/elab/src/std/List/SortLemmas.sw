@@ -378,6 +378,17 @@ theorem List.sumByMap ∀ [auto add: Add c] (xs: List a) (g: b → c) (f: a → 
         _ = g (f x) + xs.sumBy (x => g (f x)) := Eq.cong (t => g (f x) + t) (List.sumByMap xs g f)
         _ = [x, ..xs].sumBy (x => g (f x)) := Eq.flipped (List.sumByCons xs x (x => g (f x)))
 
+--| The sum of the mapped list is the sum of `f` over it: `sumBy` is `sum`
+--| after `map`.
+theorem List.sumMap ∀ [auto add: Add b] (xs: List a) (f: a → b): List.sum (List.map xs f) = List.sumBy xs f :=
+  match xs with
+    | [] => byComputing
+    | [x, ..xs] =>
+      calc List.sum [f x, ..xs.map f]
+        _ = f x + (xs.map f).sum := List.sumCons (f x) (List.map xs f)
+        _ = f x + xs.sumBy f := Eq.cong (t => f x + t) (List.sumMap xs f)
+        _ = [x, ..xs].sumBy f := Eq.flipped (List.sumByCons xs x f)
+
 --| Summing over a `flatMap` is summing the sums.
 theorem List.sumByFlatMap ∀ [auto add: Add c] (xs: List a) (f: b → c) (g: a → List b):
     List.sumBy (List.flatMap xs g) f = List.sumBy xs (x => List.sumBy (g x) f) :=

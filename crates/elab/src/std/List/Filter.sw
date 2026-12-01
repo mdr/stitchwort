@@ -740,6 +740,34 @@ theorem List.sumByZeroIntro ∀ (xs: List a) (f: a → Nat) (h: ∀ (x ∈ xs) =
   | [] => byComputing
   | [y, ..ys] => rewrite List.sumByCons ys y f, h y (Inl byComputing), List.sumByZeroIntro ys f (x m => h x (Inr m))
 
+--| When every term is at least `least`, the sum is at least that many
+--| times the number of terms.
+theorem List.sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat)
+    (each: ∀ (x ∈ xs) => least ≤ f x):
+    xs.length * least ≤ xs.sumBy f :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] =>
+      let restAtLeast := List.sumByAtLeast rest f least (y member => each y (Inr member))
+      let here := each x (Inl byComputing)
+      let spread: (rest.length + 1) * least = rest.length * least + least := algebra
+      let total := List.sumByCons rest x f
+      arithmetic
+
+--| When every term is at most `most`, the sum is at most that many times
+--| the number of terms.
+theorem List.sumByAtMost ∀ (xs: List a) (f: a → Nat) (most: Nat)
+    (each: ∀ (x ∈ xs) => f x ≤ most):
+    xs.sumBy f ≤ xs.length * most :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] =>
+      let restAtMost := List.sumByAtMost rest f most (y member => each y (Inr member))
+      let here := each x (Inl byComputing)
+      let spread: (rest.length + 1) * most = rest.length * most + most := algebra
+      let total := List.sumByCons rest x f
+      arithmetic
+
 --| A count over `from ..< until` is the count over `from ..< cut` when no
 --| number from `cut` on passes: the tail of the range adds nothing.
 theorem List.countRangePast ∀ (p: Nat → Bool) (from cut until: Nat)

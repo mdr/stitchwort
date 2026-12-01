@@ -241,3 +241,11 @@ test "Nat.mulNeZero" := 3 * 4 != 0
 test "Nat.subModSelf" := (17 - 5) % 5 == 17 % 5
 test "Nat.divSuccStep" := Bool.toNat ((4 + 1) % 5 == 0) + ((4 + 1) % 5 + 7) / 5 == (4 + Succ 7) / 5
 test "Nat.subModBeqZero" := ((Succ 9 - 0) % Succ 9 == 0) == (0 == 0) ∧ ((Succ 9 - 4) % Succ 9 == 0) == (4 == 0)
+
+--| `n` is below `d` times one more than `n / d`: the next multiple of `d`
+--| past `n`.
+theorem Nat.ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1) :=
+  let split := Nat.divModEq n d
+  let remainder := Nat.modLess n d positive
+  let spread: d * (n / d + 1) = (n / d) * d + d := algebra
+  arithmetic
