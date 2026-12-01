@@ -2359,15 +2359,29 @@ impl<'g> Printer<'g> {
     /// `List.range a b` as `a ..< b`, and as `a ..= b'` when `b` is one more
     /// than `b'` (`List.range a (b' + 1)`): the same term either way, so the
     /// range reads back as it was written, or as the form that says where it
-    /// stops (docs/proposals/ranges.md §6.2).
+    /// stops (docs/proposals/ranges.md §6.2). `Int.range` alike.
     fn range(&self, names: &mut Vec<Name>, id: DefId, args: &[&Term]) -> Option<String> {
         let [from, until] = *args else {
             return None;
         };
-        if &*self.g.def(id).path != "Std.List.range" {
-            return None;
-        }
-        let lhs = self.print(names, from, Prec::Add);
+        let lhs = match &*self.g.def(id).path {
+            "Std.List.range" => self.print(names, from, Prec::Add),
+            // `Int.range a b`, and `Int.range a (b' + 1)` as `a ..= b'`.
+            "Std.Int.range" => {
+                let lhs = self.print(names, from, Prec::Add);
+                let (head, operands) = explicit_spine(until.strip_loc());
+                if let (Term::Def(add), [base, one]) = (head, &operands[..])
+                    && self.g.env.registry().is_def(Builtin::IntAdd, *add)
+                    && int_literal(self.g, one) == Some((false, BigUint::from(1u32)))
+                {
+                    let last = self.print(names, base, Prec::Add);
+                    return Some(format!("{lhs} ..= {last}"));
+                }
+                let rhs = self.print(names, until, Prec::Add);
+                return Some(format!("{lhs} ..< {rhs}"));
+            }
+            _ => return None,
+        };
         let (k, base) = self.nat_parts(until);
         if let Some(base) = base
             && k == BigUint::from(1u32)

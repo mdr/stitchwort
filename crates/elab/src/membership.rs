@@ -27,9 +27,13 @@ use crate::check::{Result, check, infer};
 use crate::{Ctx, Global};
 
 /// What `c` in `x in c` is.
+#[derive(Clone, Copy)]
 enum Container {
     /// A list, or a type not known yet (taken to be a list).
     List,
+    /// A list of `Int`s, as a range with `Int` ends is (tested by
+    /// `Int.inRange` where it is written as one).
+    IntList,
     /// A list of a `new` type, as a range over one is (`List.inRange` is
     /// `Nat`'s, so a written range of these is tested by walking it).
     NewList,
@@ -93,7 +97,7 @@ pub(crate) fn infer_member(
 ) -> Result<(Term, Value)> {
     let kind = container_kind(cx, container).map_err(|e| range_note(cx, container, e))?;
     let prop = match kind {
-        Container::List | Container::NewList => list_mem(op, elem, container),
+        Container::List | Container::IntList | Container::NewList => list_mem(op, elem, container),
         Container::Keys => keys_prop(op, elem, container),
     };
     infer(cx, &prop).map_err(|e| range_note(cx, container, e))
@@ -113,11 +117,13 @@ pub(crate) fn check_member(
     let expr = match kind {
         // A written range, tested by two comparisons, not a walk of the
         // list (docs/proposals/ranges.md §9.2).
-        Container::List if is_bool(cx, expected)? => match written_range(container) {
-            Some(range) => in_range(op, elem, range),
-            None => list_mem(op, elem, container),
-        },
-        Container::List | Container::NewList => list_mem(op, elem, container),
+        Container::List | Container::IntList if is_bool(cx, expected)? => {
+            match written_range(container) {
+                Some(range) => in_range(op, elem, range, matches!(kind, Container::IntList)),
+                None => list_mem(op, elem, container),
+            }
+        }
+        Container::List | Container::IntList | Container::NewList => list_mem(op, elem, container),
         Container::Keys if is_bool(cx, expected)? => contains(op, elem, container),
         Container::Keys => keys_prop(op, elem, container),
     };
@@ -153,9 +159,17 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
                     Ok(Value::Data(_, params)) => params.first().cloned(),
                     _ => None,
                 };
+                let int = g.env.registry().loaded_data(Builtin::Int);
                 match elem {
                     Some(elem) if crate::new_types::is_new_type(cx, &elem)? => {
                         Some(Container::NewList)
+                    }
+                    Some(elem)
+                        if int.is_some_and(|int| {
+                            matches!(force(&g, elem.clone()), Ok(Value::Data(d, _)) if d == int)
+                        }) =>
+                    {
+                        Some(Container::IntList)
                     }
                     _ => Some(Container::List),
                 }
@@ -237,8 +251,9 @@ fn written_range(container: &Expr) -> Option<(BinOp, &Expr, &Expr)> {
     }
 }
 
-/// `Std.List.inRange elem a b`, with `b + 1` for `a ..= b` as `List.range` has it.
-fn in_range(op: Span, elem: &Expr, (kind, a, b): (BinOp, &Expr, &Expr)) -> Expr {
+/// `Std.List.inRange elem a b`, with `b + 1` for `a ..= b` as `List.range` has it;
+/// `Std.Int.inRange` on `Int` ends.
+fn in_range(op: Span, elem: &Expr, (kind, a, b): (BinOp, &Expr, &Expr), int: bool) -> Expr {
     let end = match kind {
         BinOp::RangeThrough => Expr::Binary(
             BinOp::Add,
@@ -247,7 +262,12 @@ fn in_range(op: Span, elem: &Expr, (kind, a, b): (BinOp, &Expr, &Expr)) -> Expr 
         ),
         _ => b.clone(),
     };
-    app(app(app(var("Std.List.inRange", op), elem), a), &end)
+    let test = if int {
+        "Std.Int.inRange"
+    } else {
+        "Std.List.inRange"
+    };
+    app(app(app(var(test, op), elem), a), &end)
 }
 
 /// `container.contains elem`, the name at the operator.

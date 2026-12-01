@@ -2085,6 +2085,17 @@ impl Elaborator {
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*WALK_MARKER)) {
                     continue;
                 }
+                // A library file's ranges read on `Int` only where its index
+                // entry needs `Int/Range.sw` (`LibraryIndex`'s edges): that
+                // file is built on the list files' own ranges.
+                if let (Some(f), Some(index)) = (own, &library)
+                    && matches!(r, Ref::Name(n) if std::ptr::eq(n, &RANGE[1]))
+                    && index
+                        .owner(&RANGE[1].text)
+                        .is_none_or(|range| !index.files[f].edges.contains(&range))
+                {
+                    continue;
+                }
                 if matches!(r, Ref::Name(n) if std::ptr::eq(n, &*REWRITE_MARKER)) {
                     if let Some(index) = &library
                         && own.is_none()
@@ -2128,6 +2139,22 @@ impl Elaborator {
                     )),
                 });
             }
+        }
+        // A program that writes a range and reaches `arithmetic`'s library
+        // (`auto` uses it where reached) gets the `Int` range's lemmas, with which `arithmetic` reads
+        // `x ∈ a ..< b` as its bounds; the range alone needs only
+        // `Int/Range.sw`, kept light since every range loads it.
+        if own.is_none()
+            && let Some(index) = &library
+            && let (Some(range), Some(omega), Some(lemmas)) = (
+                index.owner(&RANGE[1].text),
+                index.owner(crate::omega::LIBRARY[0]),
+                index.owner(INT_RANGE_LEMMAS),
+            )
+            && needs.files.contains(&range)
+            && index.closure(&needs.files, &|_| false).contains(&omega)
+        {
+            needs.files.insert(lemmas);
         }
         self.unit.module.referenced = referenced;
         self.unit.module.file = None;
@@ -4193,11 +4220,17 @@ pub(crate) static MEMBERSHIP: std::sync::LazyLock<[ast::Name; 2]> =
         })
     });
 
-/// What `a ..< b` and `a ..= b` refer to, written nowhere.
-pub(crate) static RANGE: std::sync::LazyLock<ast::Name> = std::sync::LazyLock::new(|| ast::Name {
-    text: "Std.List.range".to_string(),
-    span: Span::NOWHERE,
+/// What `a ..< b` and `a ..= b` refer to, written nowhere: the range on
+/// `Nat` and on `Int`, since which it is depends on the ends' type.
+pub(crate) static RANGE: std::sync::LazyLock<[ast::Name; 2]> = std::sync::LazyLock::new(|| {
+    ["Std.List.range", "Std.Int.range"].map(|text| ast::Name {
+        text: text.to_string(),
+        span: Span::NOWHERE,
+    })
 });
+
+/// A lemma of the `Int` range's lemma file, which `arithmetic` reads ranges with.
+const INT_RANGE_LEMMAS: &str = "Std.Int.memRangeBounds";
 
 /// The variables a pattern binds.
 fn pattern_binders<'a>(pattern: &'a Pattern, out: &mut Vec<&'a str>) {
@@ -4613,7 +4646,7 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);
             }
             Expr::Binary(BinOp::Range | BinOp::RangeThrough, a, b) => {
-                out.push(Ref::Name(&RANGE));
+                out.extend(RANGE.iter().map(Ref::Name));
                 then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);
             }
             Expr::App(a, b)
