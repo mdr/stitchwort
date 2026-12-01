@@ -199,7 +199,7 @@ theorem List.uniqueFromSeen ∀ [auto eq: DecEq a] (seen ys: List a)
     | [y, ..ys] => rewrite h y (Inl byComputing) then List.uniqueFromSeen seen ys (z m => h z (Inr m))
 
 theorem List.uniqueFromAppendSeen ∀ [auto eq: DecEq a] (seen xs ys: List a)
-    (cov: ∀ (y: a) => y ∈ ys → (List.any seen (== y) = True) ∨ (y ∈ xs)):
+    (cov: ∀ (y ∈ ys) => (List.any seen (== y) = True) ∨ (y ∈ xs)):
     List.uniqueFrom seen (List.append xs ys) = List.uniqueFrom seen xs :=
   match xs with
     | [] => List.uniqueFromSeen seen ys (y m =>

@@ -173,7 +173,7 @@ pub(crate) enum LamParam {
 /// written as patterns are named `%arg<i>` and taken apart by a
 /// one-alternative `match` around the body.
 pub(crate) fn lambda_of(params: Vec<LamParam>, body: Expr, start: Span, end: Span) -> Expr {
-    let span = start.to(body.span());
+    let span = start.to(end);
     let mut scrutinees = Vec::new();
     let mut patterns = Vec::new();
     for param in &params {
@@ -238,12 +238,18 @@ pub(crate) fn lambda_of(params: Vec<LamParam>, body: Expr, start: Span, end: Spa
 /// the `∈`'s span and the range `c`.
 pub(crate) type ForallGroup = (Vec<Name>, bool, bool, Expr, Option<(Span, Expr)>);
 
-/// `forall` at `keyword` with parameter groups `groups`: a function type
-/// for each name of each group, every one spanning the whole `forall`. A
-/// bounded name's premise follows it: `∀ (x ∈ c) => P` is `∀ (x: _) => x ∈
-/// c → P` (D3841).
-pub(crate) fn forall_of(groups: Vec<ForallGroup>, mut body: Expr, keyword: Span) -> Expr {
-    let span = keyword.to(body.span());
+/// `forall` at `keyword` with parameter groups `groups`, from the keyword
+/// to `end` (the whole body as written, its closing brackets too): a
+/// function type for each name of each group, every one spanning the whole
+/// `forall`. A bounded name's premise follows it: `∀ (x ∈ c) => P` is `∀ (x:
+/// _) => x ∈ c → P` (D3841).
+pub(crate) fn forall_of(
+    groups: Vec<ForallGroup>,
+    mut body: Expr,
+    end: Span,
+    keyword: Span,
+) -> Expr {
+    let span = keyword.to(end);
     for (names, implicit, auto, dom, bound) in groups.into_iter().rev() {
         for name in names.into_iter().rev() {
             if let Some((at, range)) = &bound {
@@ -273,14 +279,14 @@ fn member(name: &Name, at: Span, range: Expr) -> Expr {
 }
 
 /// One bounded binder of an `∃`, each name `∃ (x: _) => x ∈ c ∧ body`
-/// (D3841), from the binder's first token `start`; with a written type,
-/// the lambda is typed.
-fn exists_bounded(keyword: Span, start: Span, bounded: Bounded, mut body: Expr) -> Expr {
+/// (D3841), from the binder's first token `start` to `end` (the whole body
+/// as written); with a written type, the lambda is typed.
+fn exists_bounded(keyword: Span, start: Span, bounded: Bounded, mut body: Expr, end: Span) -> Expr {
     let (vars, at, range) = bounded;
     for (name, ty) in vars.into_iter().rev() {
         let premise = member(&name, at, range.clone());
         let inner = Expr::Binary(BinOp::And, Box::new(premise), Box::new(body));
-        let span = start.to(inner.span());
+        let span = start.to(end);
         let lambda = match ty {
             Some(ty) => Expr::TypedLam(name, Mode::Explicit, Box::new(ty), Box::new(inner), span),
             None => Expr::Lam(vec![name], Box::new(inner), span),
@@ -630,20 +636,20 @@ impl<'f> Lower<'f> {
                 _ => layers.push(vec![part]),
             }
         };
+        let body_end = element_span(body)?;
         let mut body = self.expr(body)?;
         for layer in layers.into_iter().rev() {
             let start = first_token(layer[0])?;
             body = match layer[0] {
                 Element::Node(param) if param.kind() == NodeKind::BoundedParam => {
-                    exists_bounded(keyword, start, self.bounded(param)?, body)
+                    exists_bounded(keyword, start, self.bounded(param)?, body, body_end)
                 }
                 _ => {
                     let mut params = Vec::new();
                     for &part in &layer {
                         self.lambda_param(NodeKind::Exists, part, &mut params)?;
                     }
-                    let end = body.span();
-                    let lambda = lambda_of(params, body, start, end);
+                    let lambda = lambda_of(params, body, start, body_end);
                     let outer = lambda.span();
                     exists_chain(keyword, lambda, outer)
                 }
@@ -742,7 +748,8 @@ impl<'f> Lower<'f> {
         if groups.is_empty() {
             return Err(Unsupported::Missing(kind, "a parameter"));
         }
-        Ok(forall_of(groups, self.expr(body)?, keyword))
+        let body_end = element_span(body)?;
+        Ok(forall_of(groups, self.expr(body)?, body_end, keyword))
     }
 
     /// `if c then a else b`, or `if h: c then …`, which binds a proof.
@@ -843,6 +850,16 @@ fn first_token(element: Element<'_>) -> Lowering<Span> {
             let first = node.file().tokens().get(node.token_range().start);
             Ok(required(first, node.kind(), "tokens")?.span)
         }
+    }
+}
+
+/// An element's whole span, from its first token to its last one: a
+/// construct built from it ends there, closing brackets of what it holds
+/// included.
+fn element_span(element: Element<'_>) -> Lowering<Span> {
+    match element {
+        Element::Leaf(leaf) => Ok(leaf.span()),
+        Element::Node(node) => required(node.span(), node.kind(), "tokens"),
     }
 }
 

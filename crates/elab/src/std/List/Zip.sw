@@ -300,7 +300,7 @@ theorem List.all2OfMapRight ∀ (g: b → c) (r: a → c → Prop) (xs: List a) 
 --| Mapping two functions over one list gives lists related pointwise, when
 --| the related values are `f x` and `g x` for each member `x`.
 theorem List.all2MapBoth ∀ (r: b → c → Prop) (f: a → b) (g: a → c)
-    (xs: List a) (pointwise: ∀ (x: a) => x ∈ xs → r (f x) (g x)):
+    (xs: List a) (pointwise: ∀ (x ∈ xs) => r (f x) (g x)):
     List.All2 r (xs.map f) (xs.map g) :=
   match xs with
     | [] => Trivial

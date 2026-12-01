@@ -862,14 +862,18 @@ fn bounded_forall(text: &str, from: usize, to: usize, typed: bool) -> Option<Vec
         // A type that is the element type is dropped; `_` has nothing to keep.
         _ => format!("({} ∈ {range})", fold.name.text),
     };
-    // Only `=>` between the binder and the premise: not a header's parameter.
+    // Only `=>` between the binder and the premise: not a header's
+    // parameter. The premise and the body may be in brackets their spans
+    // stop inside, so the seam's brackets are skipped with its whitespace.
     let gap = written.get(close..fold.premise.span().start as usize)?;
-    (gap.trim() == "=>").then_some(())?;
-    let end = fold.premise.span().end as usize;
-    let joiner = written.get(end..fold.rest.span().start as usize)?;
-    ["→", "->", "∧", "&&"]
-        .contains(&joiner.trim())
-        .then_some(())?;
+    (seam_tokens(gap) == "=>").then_some(())?;
+    let premise_end = fold.premise.span().end as usize;
+    let seam = written.get(premise_end..fold.rest.span().start as usize)?;
+    let joiner = ["→", "->", "∧", "&&"]
+        .into_iter()
+        .find(|joiner| seam_tokens(seam) == *joiner)?;
+    // The premise and its joiner go; the body keeps its brackets as written.
+    let joiner_at = seam.find(joiner)?;
     let binder = match group_type {
         Some(ty) => format!(": {ty}) {binder}"),
         None => binder,
@@ -882,12 +886,21 @@ fn bounded_forall(text: &str, from: usize, to: usize, typed: bool) -> Option<Vec
         Edit {
             range: span(
                 text,
-                from + fold.premise.span().start as usize,
-                from + fold.rest.span().start as usize,
+                from + close + gap.find("=>")? + "=>".len(),
+                from + premise_end + joiner_at + joiner.len(),
             ),
             new_text: String::new(),
         },
     ])
+}
+
+/// `text` without whitespace or round brackets: the tokens of a seam
+/// between a binder and its premise or body, whose spans stop inside the
+/// brackets written around them.
+fn seam_tokens(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_whitespace() && !matches!(c, '(' | ')'))
+        .collect()
 }
 
 /// The list literal `[x]` for the call `NonEmptyList.singleton x` at
