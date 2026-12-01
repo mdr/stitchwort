@@ -1,5 +1,5 @@
 {
-  "next": 5417,
+  "next": 5418,
   "tickets": [
     {
       "id": 47,
@@ -34206,6 +34206,23 @@
         "749f8c237",
         "e50c7f19d"
       ]
+    },
+    {
+      "id": 5417,
+      "title": "stitchwort rename refuses when the project has stale hash notes on unrelated std lemmas; nothing unrelated to the renamed declaration may block a rename, and its whole-project check should be scoped to what can reach the declaration",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "editor-playground",
+      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's view: 'from a user's point of view, they don't give a shit about hashes ... That's an internal implementation detail ... So the rename should still go ahead ... The system should just sort that out.' Case: a Sonnet agent ran stitchwort rename on lemmas in aoc/src/Aoc/Common/Proofs/Plane.sw (clampOnEdge → boxClampOnEdge); rename first checks the whole aoc/ project and refused over hash notes on std lemmas (e.g. Std.List.countRangeEq) in an unrelated Day09 namespace, probably stale after today's std changes. Nothing written; the agent fell back to sed. Exact output not captured: reproduce first (in a scratch copy of aoc/, never editing aoc/ itself). Want: (1) a rename never blocked by hash notes or any failure unrelated to the declaration renamed; it renames, sorts hashes out itself (refresh the notes it moves, leave others), and at most mentions them. (2) its check limited to the namespaces that can reach the declaration, so it fits lanes' load rule (today agents either break the rule or avoid the tool). Lane: Opus or Sonnet; any change to what rename refuses on purpose (e.g. real errors in the renamed declaration's dependents) is described in the report.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
     }
   ]
 }
