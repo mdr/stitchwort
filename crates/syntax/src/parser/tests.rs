@@ -8,12 +8,7 @@ use crate::lexer::lex;
 fn with_parser<T>(text: &str, run: impl FnOnce(&mut Parser<'_>) -> T) -> T {
     let file = SourceMap::new().next_id();
     let tokens = lex(file, text).unwrap();
-    let mut parser = Parser::new(
-        &tokens,
-        file,
-        text.len(),
-        StackLimit::from_here(DEFAULT_STACK),
-    );
+    let mut parser = Parser::new(&tokens, text, file, StackLimit::from_here(DEFAULT_STACK));
     run(&mut parser)
 }
 
@@ -454,6 +449,46 @@ fn a_row_on_the_line_after_its_arrow_is_a_row() {
         sexp("def f (t:\n () →\n {e} a): Unit := ()"),
         format!("(Def def f (Param ( t : {row} )) (ResultType : Unit) (Body := (Unit ( ))))")
     );
+}
+
+/// An operator's spelling is what the source wrote, not its token's byte
+/// length: `∉` and `!in` are both three bytes, and so are `↔` and `<->`
+/// (SW-5400). Each pair here is the ASCII spelling and its Unicode alias
+/// (D1200), which lex to the same token.
+#[test]
+fn spelled_tells_operator_spellings_apart_by_source_text() {
+    let cases = [
+        ("a !in xs", 1, "`!in`"),
+        ("a ∉ xs", 1, "`∉`"),
+        ("a in xs", 1, "`in`"),
+        ("a ∈ xs", 1, "`∈`"),
+        ("a -> b", 1, "`->`"),
+        ("a → b", 1, "`→`"),
+        ("a <-> b", 1, "`<->`"),
+        ("a ↔ b", 1, "`↔`"),
+        ("a && b", 1, "`&&`"),
+        ("a ∧ b", 1, "`∧`"),
+        ("a || b", 1, "`||`"),
+        ("a ∨ b", 1, "`∨`"),
+        ("a <= b", 1, "`<=`"),
+        ("a ≤ b", 1, "`≤`"),
+        ("a >= b", 1, "`>=`"),
+        ("a ≥ b", 1, "`≥`"),
+        ("a != b", 1, "`!=`"),
+        ("a ≠ b", 1, "`≠`"),
+        ("!a", 0, "`!`"),
+        ("¬a", 0, "`¬`"),
+        ("exists (x: Nat) => p", 0, "`exists`"),
+        ("∃ (x: Nat) => p", 0, "`∃`"),
+        ("forall (x: Nat) => p", 0, "`forall`"),
+        ("∀ (x: Nat) => p", 0, "`∀`"),
+        ("rewrite h ← t", 2, "`←`"),
+    ];
+    for (text, index, expected) in cases {
+        with_parser(text, |parser| {
+            assert_eq!(parser.spelled(&parser.tokens[index]), expected, "{text:?}");
+        });
+    }
 }
 
 /// `byWalking` at the end of the file used to bump past the last token

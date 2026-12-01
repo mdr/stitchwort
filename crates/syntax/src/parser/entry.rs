@@ -242,7 +242,7 @@ fn parse_tokens(
         });
     }
     for group in groups {
-        let mut parser = Parser::new(group, file, text.len(), limit);
+        let mut parser = Parser::new(group, text, file, limit);
         // What the declaration turned out to be, once it has parsed.
         let mut root = NodeKind::Error;
         let mut signature_kept = false;
@@ -399,7 +399,7 @@ fn namespace_line(file: FileId, text: &str, stack: usize) -> Result<Option<Names
     let Some(group) = groups.first() else {
         return Ok(None);
     };
-    let mut parser = Parser::new(group, file, text.len(), limit);
+    let mut parser = Parser::new(group, text, file, limit);
     if parser.peek() != Some(&Tok::KwNamespace) {
         return Ok(None);
     }
@@ -483,7 +483,7 @@ fn parse_expression_tree_as(
             return (Err(error), tree);
         }
     };
-    let mut parser = Parser::new(&lexed.tokens, file, text.len(), limit);
+    let mut parser = Parser::new(&lexed.tokens, text, file, limit);
     parser.expression = true;
     let parsed = if result_type {
         parser.result_type()
