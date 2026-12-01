@@ -48,7 +48,7 @@ def LargestFiniteArea (coordinates: List Location) (size: Nat): Prop :=
 
 --| "The total distance to all given coordinates": the sum of the Manhattan
 --| distances from `location` to each.
-def totalDistanceTo (coordinates: List Location) (location: Location): Nat := (coordinates.map (.distance location)).sum
+def totalDistanceTo (coordinates: List Location) (location: Location): Nat := coordinates.sumBy (.distance location)
 
 --| Part 2: the region of locations whose total distance is under `limit` has
 --| `size` locations: they can be listed, each once.

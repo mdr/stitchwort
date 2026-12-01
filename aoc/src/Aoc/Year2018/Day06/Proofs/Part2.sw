@@ -25,15 +25,6 @@ import Std (Add, Bool, Eq, Int, List, Nat, NonEmptyList, Void)
 
 -- Std candidates: sums and counts ----------------------------------------------
 
---| Summing the mapped list is summing by the function.
-theorem sumMapIsSumBy ∀ [auto add: Add b] (xs: List a) (f: a → b): (xs.map f).sum = xs.sumBy f := match xs with
-  | [] => byComputing
-  | [x, ..rest] =>
-    calc [f x, ..rest.map f].sum
-      _ = f x + (rest.map f).sum := List.sumCons (f x) (rest.map f)
-      _ = f x + rest.sumBy f := Eq.cong (t => f x + t) (sumMapIsSumBy rest f)
-      _ = [x, ..rest].sumBy f := Eq.flipped (List.sumByCons rest x f)
-
 --| When every term is at least `least`, the sum is at least that many
 --| times the number of terms.
 theorem sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat)
@@ -93,7 +84,7 @@ theorem withinReach ∀ (points: List a) (position: a → Int) (low high v: Int)
 theorem totalSplits ∀ (coordinates: NonEmptyList Location) (x y: Int):
     totalDistanceTo coordinates.toList { x, y } = columnTotal coordinates x + rowTotal coordinates y :=
   calc totalDistanceTo coordinates.toList { x, y }
-    _ = coordinates.toList.sumBy (.distance { x, y }) := sumMapIsSumBy coordinates.toList (.distance { x, y })
+    _ = coordinates.toList.sumBy (.distance { x, y }) := byComputing
     _ = columnTotal coordinates x + rowTotal coordinates y := sumByDistance coordinates.toList { x, y }
 
 --| The box `solvePart2` searches: the coordinates' box, widened on every
