@@ -1189,6 +1189,8 @@ fn show(g: &Ev, names: &[Name], term: &Term) -> String {
 use serde_json::{Value, json};
 
 fn wire_term(t: &Term) -> Value {
+    // Depth: `t` is a term the checker already holds, which `translate` and the other
+    // passes over old declarations walk to the same depth.
     let all = |ts: &[Rc<Term>]| ts.iter().map(|t| wire_term(t)).collect::<Vec<_>>();
     match t {
         Term::Loc(_, inner) => wire_term(inner),
@@ -1250,6 +1252,7 @@ fn wire_icit(icit: Icit) -> u8 {
 
 /// The term `wire_term` wrote, if `v` is one.
 fn unwire_term(v: &Value) -> Option<Term> {
+    // Depth: `v` was parsed by serde_json, which refuses nesting past 128 levels.
     let a = v.as_array()?;
     let uint = |i: usize| a.get(i)?.as_u64().map(|n| n as usize);
     let sub = |i: usize| unwire_term(a.get(i)?).map(Rc::new);

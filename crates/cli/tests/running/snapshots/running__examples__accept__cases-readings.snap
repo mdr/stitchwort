@@ -12,6 +12,16 @@ expression: warnings
     │ Note: `x ∈ xs` on a list is `List.Mem x xs`, which a `Bool` test decides by `List.decMem`, whose test is `xs.contains x`: the same value, not the same term; the quick fix "Write ∈" does it
 ────╯
 try: write ∈
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/cases-readings.sw:17:5 ]
+    │
+ 17 │     ∀ (x: Nat) => x ∈ xs → (x > 2) = False :=
+    │     ───────────────────┬──────────────────  
+    │                        ╰──────────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
 [L-THEOREM-BINDERS] Warning: the statement of `noneBig` starts with `∀`
     ╭─[ accept/cases-readings.sw:17:5 ]
     │
