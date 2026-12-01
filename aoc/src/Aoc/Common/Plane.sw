@@ -172,10 +172,10 @@ def Box.locations (box: Box f): List (Coords f) :=
   [for y in box.low.y ..= box.high.y, x in box.low.x ..= box.high.x => { x, y }]
 
 --| The smallest box holding every one of the points.
-def Box.around (points: NonEmptyList (Coords f)): Box f := {
-  low = { x = points.minimumOf .x, y = points.minimumOf .y },
-  high = { x = points.maximumOf .x, y = points.maximumOf .y }
-}
+def Box.around (points: NonEmptyList (Coords f)): Box f :=
+  let (left, right) := points.minMaxOf .x
+  let (bottom, top) := points.minMaxOf .y
+  { low = { x = left, y = bottom }, high = { x = right, y = top } }
 
 --| Whether the place is in the box and on one of its four sides.
 def Box.onEdge (box: Box f) (coords: Coords f): Bool :=
