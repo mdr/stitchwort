@@ -1,5 +1,5 @@
 {
-  "next": 5432,
+  "next": 5433,
   "tickets": [
     {
       "id": 47,
@@ -14103,7 +14103,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: 'sounds good, we want this to be nippy for people landing on it'. Next after SW-5425. First measure today's first project check in the browser (the 129 s is from mid-November; SW-5396 and later changes may have moved it), then build option B.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: 'sounds good, we want this to be nippy for people landing on it'. Next after SW-5425. First measure today's first project check in the browser (the 129 s is from mid-November; SW-5396 and later changes may have moved it), then build option B.\n\nFrom SW-5396 (1 Dec): the first check of #aoc/2026/day01 spends ~3 s of 4.7 s in one tick checking Day01 and Aoc.Common, which the shipped std cache doesn't cover. Ship Aoc.Common's entries (and per-day ones, depending on D3845) first.",
       "created": "2026-11-13",
       "updated": "2026-12-01",
       "commits": []
@@ -33839,7 +33839,7 @@
     {
       "id": 5396,
       "title": "Playground first load fetches std.cache.gz three times and std.bundle twice (a second worker loads std again while the first check runs)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5396",
       "labels": [
@@ -33847,7 +33847,7 @@
         "kind:perf"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5389's lane (1 Dec 2026), measured with a test server that sends no caching headers; the live site sends cache-control: max-age=600, so the browser cache may absorb the repeats. Reproduce against the published site in a fresh profile first (count requests), then share one download between workers or let the second wait for the first. Also: first check of #aoc/2026/day01 takes 4.7 s after everything has loaded.",
+      "body": "From SW-5389's lane (1 Dec 2026), measured with a test server that sends no caching headers; the live site sends cache-control: max-age=600, so the browser cache may absorb the repeats. Reproduce against the published site in a fresh profile first (count requests), then share one download between workers or let the second wait for the first. Also: first check of #aoc/2026/day01 takes 4.7 s after everything has loaded.\n\nLane result (Sonnet, 1 Dec 2026, 29 min, est. 40): the published site fetches std.bundle and std.cache.gz once on first load (the coi service worker's second cache request is fromDiskCache; max-age=600 absorbs repeats); repeats only show with no-store headers (local servers, some private windows), and the compiler worker fetches again only on Tests/Run. Its fix (share bytes between workers, 7f52e6181 on lane/SW-5396) holds ~23 MB of cache bytes in the page for the session and makes a first Run wait on the LSP worker. Orchestrator's call: not merged (the visitor-facing gain is nil on the published site; memory cost is real); branch dropped. Kept findings: first check of #aoc/2026/day01 ≈ 0.5 s boot + 0.5 s std + ~3 s in one tick checking Day01 and Aoc.Common (not in the shipped cache) + 1.4 s proof files → SW-3061 should ship Aoc.Common's entries first; web/serve.sh's python server unreliable under load (SW-5432).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -34485,6 +34485,23 @@
       ],
       "epic": "syntax-language",
       "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's: 'we should definitely have the ability to compose functions ... perhaps a Unicode operator as well would be quite nice.' Case: proving factor ∘ distribute = id today needs ((p: (a, Either b c)) => factor (distribute p)) = id := Quot.funext _ _ _ _ factorDistribute. Design: name/namespace; ∘ plus ASCII spelling (>> isn't an operator today, docs/syntax.md); precedence/associativity beside |> and method sections; forward composition or not; lemmas ((g ∘ f) x = g (f x) ideally by computing, associativity, id laws via Quot.funext, a helper so g ∘ f = id follows from a pointwise proof); guide, syntax doc, both formatters (tools/fmt per its slices), tour page. Decisions to Matt one at a time.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5432,
+      "title": "web/serve.sh's python server fails under load ('The project didn't load' after the first run); use the browser tests' node server for task web:serve, and suggest a free port range for lane servers",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5396 (1 Dec 2026).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
