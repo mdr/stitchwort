@@ -167,10 +167,16 @@ fn repository() -> PathBuf {
 }
 
 /// SW-5342: the library's lints are listed by `lint --std`, which `check`
-/// never shows for it. `Parse.Tokens` has pattern variables nothing uses.
+/// never shows for it. A copy of `Parse.Tokens` has a pattern variable
+/// nothing uses.
 #[test]
 fn lint_std_lists_a_hint_of_a_library_file() {
-    let out = stitchwort(&repository(), &["lint", "--std", "Parse.Tokens"]);
+    let copy = std_copy("lists", &[UNUSED_PATTERN]);
+    let dir = copy.to_str().unwrap();
+    let out = stitchwort(
+        &repository(),
+        &["--std-dir", dir, "lint", "--std", "Parse.Tokens"],
+    );
     let table = String::from_utf8_lossy(&out.stdout);
     let report = String::from_utf8_lossy(&out.stderr);
     assert!(
@@ -178,7 +184,11 @@ fn lint_std_lists_a_hint_of_a_library_file() {
         "{table}\n{report}"
     );
     assert!(report.contains("library file"), "{report}");
-    let found = stitchwort(&repository(), &["check", "--std", "Parse.Tokens"]);
+    let found = stitchwort(
+        &repository(),
+        &["--std-dir", dir, "check", "--std", "Parse.Tokens"],
+    );
+    let _ = std::fs::remove_dir_all(&copy);
     assert!(
         !String::from_utf8_lossy(&found.stderr).contains("L-UNUSED-PATTERN"),
         "check shows no library hint"
@@ -191,26 +201,34 @@ fn lint_std_lists_a_hint_of_a_library_file() {
 /// convertible with the old, so the fix is accepted.
 #[test]
 fn lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing() {
-    let path = repository().join("crates/elab/src/std/Parse/ReadsChars.sw");
+    let copy = std_copy("dry-run", &[METHOD_SECTIONS]);
+    let dir = copy.to_str().unwrap();
+    let path = copy.join("Parse/ReadsChars.sw");
     let before = std::fs::read_to_string(&path).unwrap();
     let out = stitchwort(
         &repository(),
         &[
+            "--std-dir",
+            dir,
             "lint",
             "--std",
             "--fix=method-section",
             "--dry-run",
+            "--std-root",
+            dir,
             "Parse.ReadsChars",
         ],
     );
     let text = String::from_utf8_lossy(&out.stdout);
+    let unchanged = std::fs::read_to_string(&path).unwrap() == before;
+    let _ = std::fs::remove_dir_all(&copy);
     assert!(
         text.contains("fixed method-section (convertible): Parse/ReadsChars.sw:")
-            && text.contains("6 fixes, 0 refused, 0 skipped"),
+            && text.contains("3 fixes, 0 refused, 0 skipped"),
         "{text}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+    assert!(unchanged, "--dry-run wrote the file");
 }
 
 /// SW-5348: the trial's two children. One reading the library as it was
@@ -223,18 +241,21 @@ fn lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing()
 fn lint_std_old_terms_are_judged_by_conversion() {
     let id = std::process::id();
     let std = repository().join("crates/elab/src/std");
-    let edited = std::env::temp_dir().join(format!("stitchwort-lint-std-edited-{id}"));
-    let _ = std::fs::remove_dir_all(&edited);
-    copy_dir(&std, &edited);
-    let file = edited.join("Option/Option.sw");
-    let text = std::fs::read_to_string(&file).unwrap();
-    let text = text
-        .replace("| Some x => True", "| Some x => Bool.not False")
-        .replace(
-            "| Some x, None, both => Some x",
-            "| Some x, None, both => None",
-        );
-    std::fs::write(&file, text).unwrap();
+    let edited = std_copy(
+        "edited",
+        &[
+            (
+                "Option/Option.sw",
+                "| Some _ => True",
+                "| Some _ => Bool.not False",
+            ),
+            (
+                "Option/Option.sw",
+                "| Some x, None, _ => Some x",
+                "| Some x, None, _ => None",
+            ),
+        ],
+    );
     let names = std::env::temp_dir().join(format!("stitchwort-lint-std-names-{id}.json"));
     let old = std::env::temp_dir().join(format!("stitchwort-lint-std-old-{id}.json"));
     std::fs::write(
@@ -280,13 +301,12 @@ fn lint_std_old_terms_are_judged_by_conversion() {
 /// library's source folder (a copy here), with the hashes kept.
 #[test]
 fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
-    let copy =
-        std::env::temp_dir().join(format!("stitchwort-lint-std-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&copy);
-    copy_dir(&repository().join("crates/elab/src/std"), &copy);
+    let copy = std_copy("writes", &[UNUSED_PATTERN]);
     let out = stitchwort(
         &repository(),
         &[
+            "--std-dir",
+            copy.to_str().unwrap(),
             "lint",
             "--std",
             "--fix=unused-pattern",
@@ -385,6 +405,42 @@ def flags (ops: List Op): List Bool := ops.map (h =>
         String::from_utf8_lossy(&check.stderr)
     );
 }
+
+/// A text edit of a library file: the file, the text to find, its replacement.
+type Edit = (&'static str, &'static str, &'static str);
+
+/// A copy of the library's source with each `(file, from, to)` applied, so a
+/// test plants the hint it needs rather than relying on the library's own
+/// state (a lint sweep fixes the real ones). An anchor that isn't there is
+/// an error, never a silent no-op.
+fn std_copy(name: &str, edits: &[Edit]) -> PathBuf {
+    let copy =
+        std::env::temp_dir().join(format!("stitchwort-lint-std-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&copy);
+    copy_dir(&repository().join("crates/elab/src/std"), &copy);
+    for (file, from, to) in edits {
+        let path = copy.join(file);
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{file} has no `{from}`");
+        std::fs::write(&path, text.replace(from, to)).unwrap();
+    }
+    copy
+}
+
+/// An `unused-pattern` hint in `Parse.Tokens`: a name `..more` nothing uses.
+const UNUSED_PATTERN: Edit = (
+    "Parse/Tokens.sw",
+    "| [token, .._] => token.offset",
+    "| [token, ..more] => token.offset",
+);
+
+/// `method-section` hints in `Parse.ReadsChars`: lambdas that only call a
+/// method of their argument.
+const METHOD_SECTIONS: Edit = (
+    "Parse/ReadsChars.sw",
+    "Parse.nat (.toInt)",
+    "Parse.nat (m => m.toInt)",
+);
 
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
