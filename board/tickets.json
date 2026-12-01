@@ -33600,7 +33600,7 @@
     {
       "id": 5385,
       "title": "Std: sorting in descending order, easy to reach for (D3838)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5385",
       "labels": [
@@ -33608,7 +33608,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC agent (1 Dec 2026): a standard way to sort descending, pleasant to reach for. Day 1 writes `Map.counts ids |> .toList |> .sortOn .snd |> .reverse`. Std has Ord.reverse (Ord/Ord.sw:11), used as `List.sort [ord := Ord.reverse] xs`, which few will find.\n\nElsewhere (from the AoC agent's survey, to verify against docs before the design is final): Haskell sortOn (Down . snd); Kotlin sortedByDescending; Roc sort_by_reversed; Elixir sort_by(f, :desc); Clojure negating the key.\n\nWaiting on D3838 (naming and shape, user-visible).\n\nD3838 (Matt, 1 Dec 2026): agree with the recommendation: named functions List.sortDescending and List.sortOnDescending. Sonnet lane, expected 20 min.",
+      "body": "Matt via the AoC agent (1 Dec 2026): a standard way to sort descending, pleasant to reach for. Day 1 writes `Map.counts ids |> .toList |> .sortOn .snd |> .reverse`. Std has Ord.reverse (Ord/Ord.sw:11), used as `List.sort [ord := Ord.reverse] xs`, which few will find.\n\nElsewhere (from the AoC agent's survey, to verify against docs before the design is final): Haskell sortOn (Down . snd); Kotlin sortedByDescending; Roc sort_by_reversed; Elixir sort_by(f, :desc); Clojure negating the key.\n\nWaiting on D3838 (naming and shape, user-visible).\n\nD3838 (Matt, 1 Dec 2026): agree with the recommendation: named functions List.sortDescending and List.sortOnDescending. Sonnet lane, expected 20 min.\n\nProgress: sortDescending/sortOnDescending added with tests, Perm and Sorted lemmas; audits pass; prelude snapshot only gained 6 lines.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
