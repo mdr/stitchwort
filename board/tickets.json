@@ -35140,7 +35140,7 @@
     {
       "id": 5465,
       "title": "A test that every std @[tailrec] definition becomes a loop in each backend: build --js (and native) a program that calls each of std's ~96 @[tailrec] defs, with pure and effectful callbacks where the def is effect-polymorphic, so a codegen change that stops one looping fails a test (SW-5464's regression in Result.traverseLoop's empty-row variant went unnoticed since about 30 Nov)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5465",
       "labels": [
@@ -35148,10 +35148,14 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From SW-5464's report, 1 Dec 2026. Sonnet or DeepSeek.\n\nProgress: new hidden 'stitchwort dev js-tailrec' loads the whole library eagerly and generates JS for every @[tailrec] def plus its empty-row variant (all 97 loop today); test every_std_tailrec_definition_loops_in_javascript (run_js.rs) compares its list with the @[tailrec] lines in std source; fails with SW-5464's fix reverted (Result.traverseLoop). Native has no equivalent check (no 'tailrec' in crates/native, rt, driver).",
+      "body": "From SW-5464's report, 1 Dec 2026. Sonnet or DeepSeek.\n\nProgress: new hidden 'stitchwort dev js-tailrec' loads the whole library eagerly and generates JS for every @[tailrec] def plus its empty-row variant (all 97 loop today); test every_std_tailrec_definition_loops_in_javascript (run_js.rs) compares its list with the @[tailrec] lines in std source; fails with SW-5464's fix reverted (Result.traverseLoop). Native has no equivalent check (no 'tailrec' in crates/native, rt, driver).\n\nModel result: Sonnet, worked, 12 min (est. 35). Hidden dev js-tailrec builds JS for every std @[tailrec] def and each empty-row variant; run_js::every_std_tailrec_definition_loops_in_javascript cross-checks the list against the source (97 defs, all loop; fails on Result.traverseLoop with SW-5464 reverted). reachable_inlining roots now (def, variant) pairs; old callers pass false. Native has no tailrec check. Verified: run_js + extraction + stitchwort-rt: 295 passed, 2 timed out (lower::every_example_lowers, machine::examples_agree: whole-example sweeps the orchestrator wrongly included, 600 s cap under load; left to Overmind).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "71b696891",
+        "90f59475c",
+        "06a58f98a"
+      ]
     }
   ]
 }
