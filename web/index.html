@@ -198,6 +198,8 @@
     font-weight: 400;
     line-height: 1.55;
   }
+  /* CodeMirror's own rule gives .cm-editor `display: flex !important`, which an inline `display: none` can't beat. */
+  .editor .cm-editor[hidden] { display: none !important; }
   .editor .cm-editor.cm-focused { outline: none; border-color: var(--leaf); }
   .editor .cm-scroller { font-family: inherit; line-height: inherit; overflow: auto; }
   .editor .cm-content { padding: 14px 0; caret-color: var(--ink); }
@@ -252,28 +254,69 @@
     .cm-editor .cm-link-line { animation: none; background: var(--leaf-soft); }
   }
 
-  /* A project's files: a row of tabs that scrolls inside itself (so the page
-     never scrolls sideways), and the controls for the open file. */
-  .filebar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-  .filetabs { flex: 1 1 100%; display: flex; gap: 4px; overflow-x: auto; min-width: 0; padding-bottom: 2px; }
-  .filetabs button {
-    flex: none;
-    white-space: nowrap;
+  /* A project's files, laid out as in an editor: a tree of every file on the
+     left; above the editor, tabs for the files that are open (a row that
+     scrolls inside itself, so the page never scrolls sideways). */
+  .workbench { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+  .workbench:has(#filebar:not([hidden])) { grid-template-columns: minmax(9rem, 14rem) minmax(0, 1fr); }
+  .wbmain { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .workbench:has(#filebar[hidden]) > .filetree { display: none; }
+  .filetree {
+    box-sizing: border-box; min-width: 0; max-height: 640px; overflow: auto;
+    background: var(--petal); border: 1px solid var(--line); border-radius: 8px; padding: 6px 0;
+    font-family: var(--mono); font-variation-settings: "MONO" 1, "CASL" 0; font-size: 12.5px;
+  }
+  .filetree ul { list-style: none; margin: 0; padding: 0; }
+  .filetree button {
+    display: flex; align-items: baseline; gap: 4px; width: 100%; box-sizing: border-box; text-align: left;
+    background: transparent; border: 0; border-radius: 0; color: var(--ink);
+    padding: 2px 8px 2px calc(8px + var(--depth, 0) * 12px);
+    font: inherit; font-weight: 500; white-space: nowrap;
+  }
+  .filetree button:hover { background: var(--leaf-soft); }
+  .filetree .folder { color: var(--muted); }
+  .filetree .folder::before { content: "▸"; width: 1em; flex: none; }
+  .filetree .folder[aria-expanded="true"]::before { content: "▾"; }
+  .filetree .file { padding-left: calc(8px + 1em + var(--depth, 0) * 12px); }
+  .filetree .file[aria-current="true"] { background: var(--leaf-soft); }
+  .filetree .file[data-errors] { color: var(--bad); }
+  .filetree .mark, .filetabs .mark { margin-left: 5px; font-weight: 700; }
+  .filetree .edited, .filetabs .edited { color: var(--leaf); }
+  .filebar { display: flex; align-items: center; gap: 4px 8px; min-width: 0; }
+  .filetabs { flex: 1 1 0; display: flex; gap: 2px; overflow-x: auto; min-width: 0; padding-bottom: 2px; }
+  .filetab { flex: none; display: flex; align-items: stretch; border: 1px solid transparent; border-radius: 6px; }
+  .filetab:has(> [aria-selected="true"]) { background: var(--petal); border-color: var(--line); }
+  .filetab button {
     background: transparent;
     border-color: transparent;
     color: var(--muted);
     padding: 4px 9px;
+    white-space: nowrap;
     font-family: var(--mono);
     font-variation-settings: "MONO" 1, "CASL" 0;
     font-size: 12.5px;
     font-weight: 500;
   }
-  .filetabs button[aria-selected="true"] { background: var(--petal); border-color: var(--line); color: var(--ink); }
-  .filetabs button[data-errors] { color: var(--bad); }
-  .filetabs .mark { margin-left: 5px; font-weight: 700; }
-  .filetabs .edited { color: var(--leaf); }
-  .filebar select { font-size: 0.82rem; padding: 3px 8px; max-width: 100%; }
-  .filebar .hint { font-size: 0.8rem; font-weight: 500; padding: 3px 8px; }
+  .filetab [aria-selected="true"] { color: var(--ink); }
+  .filetab [data-errors] { color: var(--bad); }
+  .filetab .close { padding: 4px 6px; margin-left: -6px; }
+  .filetab .close:hover { color: var(--ink); }
+  #tree-toggle { display: none; font-size: 0.8rem; font-weight: 500; padding: 3px 8px; }
+  .filemenu { position: relative; flex: none; }
+  .filemenu summary { cursor: pointer; list-style: none; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--petal); }
+  .filemenu summary::-webkit-details-marker { display: none; }
+  .filemenu .menu-body {
+    position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; display: flex; flex-direction: column; gap: 4px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 8px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18); white-space: nowrap;
+  }
+  .filemenu .hint { font-size: 0.8rem; font-weight: 500; padding: 3px 8px; }
+  @media (max-width: 820px) {
+    .workbench:has(#filebar:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+    .filetree { display: none; max-height: 40vh; }
+    .workbench.tree-open:has(#filebar:not([hidden])) > .filetree { display: block; }
+    #tree-toggle { display: inline-block; flex: none; }
+  }
   .banner {
     display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
     font-size: 0.85rem; padding: 8px 12px; border-radius: 8px;
@@ -611,21 +654,31 @@
       <button id="format" type="button" title="Format the code (Shift+Alt+F)">Format</button>
       <button id="run" class="primary run" type="button" title="Run main (Ctrl+Enter)">Run ▸</button>
     </div>
-    <div id="filebar" class="filebar" hidden>
-      <div id="filetabs" class="filetabs" role="tablist" aria-label="Files of this day"></div>
-      <select id="other-files" aria-label="Other files of the project"></select>
-      <button id="reset-file" class="hint" type="button" title="Go back to the bundled text of this file">Reset this file</button>
-      <button id="reset-project" class="hint" type="button" title="Go back to the bundled text of every file">Reset the project</button>
-      <span id="reset-confirm" class="hint" hidden>Reset every file?
-        <button id="reset-yes" class="hint" type="button">Yes, reset</button>
-        <button id="reset-no" class="hint" type="button">No</button></span>
-    </div>
-    <div id="banner" class="banner" role="status" hidden></div>
-    <div id="stdbar" class="banner std" hidden>
-      <span>Standard library: <code id="std-name"></code> (read-only)</span>
-      <button id="std-back" type="button" title="Back to where you were (Esc, or Alt+Left)">Back</button>
-    </div>
-    <div class="editor" id="editor">
+    <div class="workbench" id="workbench">
+      <nav id="filetree" class="filetree" aria-label="Files of the project"></nav>
+      <div class="wbmain">
+        <div id="filebar" class="filebar" hidden>
+          <button id="tree-toggle" class="hint" type="button" aria-expanded="false" aria-controls="filetree">Files</button>
+          <div id="filetabs" class="filetabs" role="tablist" aria-label="Open files"></div>
+          <details id="file-menu" class="filemenu">
+            <summary title="Reset a file or the project" aria-label="File menu">⋯</summary>
+            <div class="menu-body">
+              <button id="reset-file" class="hint" type="button" title="Go back to the bundled text of this file">Reset this file</button>
+              <button id="reset-project" class="hint" type="button" title="Go back to the bundled text of every file">Reset the project</button>
+              <span id="reset-confirm" class="hint" hidden>Reset every file?
+                <button id="reset-yes" class="hint" type="button">Yes, reset</button>
+                <button id="reset-no" class="hint" type="button">No</button></span>
+            </div>
+          </details>
+        </div>
+        <div id="banner" class="banner" role="status" hidden></div>
+        <div id="stdbar" class="banner std" hidden>
+          <span>Standard library: <code id="std-name"></code> (read-only)</span>
+          <button id="std-back" type="button" title="Back to where you were (Esc, or Alt+Left)">Back</button>
+        </div>
+        <div class="editor" id="editor">
+        </div>
+      </div>
     </div>
     <div id="goalpanel" class="goalpanel" role="region" aria-label="Goal at the cursor" aria-live="polite" hidden></div>
   </section>
@@ -1730,7 +1783,10 @@ export def area: Shape -> Nat
 
   const filebar = document.getElementById("filebar");
   const fileTabs = document.getElementById("filetabs");
-  const otherFiles = document.getElementById("other-files");
+  const fileTree = document.getElementById("filetree");
+  const workbench = document.getElementById("workbench");
+  const treeToggle = document.getElementById("tree-toggle");
+  const fileMenu = document.getElementById("file-menu");
   const resetFile = document.getElementById("reset-file");
   const resetProject = document.getElementById("reset-project");
   const resetConfirm = document.getElementById("reset-confirm");
@@ -1777,7 +1833,7 @@ export def area: Shape -> Nat
       .then(([texts, data]) => {
         const bundled = new Map(manifest.files.map((path, i) => [path, texts[i]]));
         const state = { name, manifest, bundled, texts: new Map(bundled), stale: new Map(), dropped: [], day: 0, open: "",
-                        extras: new Set(), outlineTabs: null, errors: new Set(), namespaceOf: new Map(), carets: new Map(),
+                        openTabs: [], expanded: new Set(), tree: null, errors: new Set(), namespaceOf: new Map(), carets: new Map(),
                         examples: new Map(), data };
         for (const path of manifest.files) {
           let saved = null;
@@ -1831,53 +1887,131 @@ export def area: Shape -> Nat
     return [day.open, ...project.manifest.files.filter((p) => p.startsWith(`${folder}Tests/`) || p.startsWith(`${folder}Proofs/`))];
   }
 
-  function tabPaths() {
-    const list = [...(project.outlineTabs ?? initialTabs())];
-    for (const path of [...project.extras, project.open]) if (!list.includes(path)) list.push(path);
-    return list;
+  /** The project's files as nested folders (`path` is the folder's own), built once. */
+  function treeOf(manifest) {
+    const root = { path: "", folders: new Map(), files: [] };
+    for (const path of manifest.files) {
+      const parts = path.split("/");
+      let node = root;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (!node.folders.has(parts[i])) node.folders.set(parts[i], { path: parts.slice(0, i + 1).join("/"), folders: new Map(), files: [] });
+        node = node.folders.get(parts[i]);
+      }
+      node.files.push(path);
+    }
+    return root;
+  }
+
+  /** The folders a path is under, outermost first. */
+  const foldersOf = (path) => path.split("/").slice(0, -1).map((_, i, parts) => parts.slice(0, i + 1).join("/"));
+
+  /** Opens the folders above `path` in the tree. */
+  function revealInTree(path) {
+    for (const folder of foldersOf(path)) project.expanded.add(folder);
   }
 
   /**
-   * The paths the tabs and the Other files list were last built for. Every
-   * key calls `renderTabs`, and rebuilding them (over 600 elements in an AoC
-   * day) costs most of a second a key where an accessibility client is on,
-   * as Firefox rebuilds its accessibles for every node replaced (SW-4929); so
-   * they are rebuilt only when their files change, and the marks change in place.
+   * What the tabs and the tree were last built for. Every key calls
+   * `renderTabs`, and rebuilding them (hundreds of elements in an AoC day)
+   * costs most of a second a key where an accessibility client is on, as
+   * Firefox rebuilds its accessibles for every node replaced (SW-4929); so
+   * they are rebuilt only when the open files or the open folders change,
+   * and the marks change in place.
    */
   let tabsShown = "";
-  let othersShown = "";
+  let treeShown = "";
+  let revealed = "";
 
   function renderTabs() {
-    const paths = tabPaths();
+    const paths = project.openTabs;
     // A tab's label depends on the day (`tabLabel`), so the day is part of what they show.
     const tabsKey = JSON.stringify([project.name, project.day, paths]);
     if (tabsKey !== tabsShown) {
       tabsShown = tabsKey;
       fileTabs.replaceChildren(...paths.map((path) => {
-        const tab = el("button", { type: "button", role: "tab", title: path }, tabLabel(path));
+        const label = tabLabel(path);
+        const tab = el("button", { type: "button", role: "tab", title: path }, label);
         tab.dataset.path = path;
         tab.addEventListener("click", () => openFile(path));
-        return tab;
+        const wrap = el("span", { className: "filetab" }, tab);
+        if (paths.length > 1) {
+          const close = el("button", { type: "button", className: "close", title: `Close ${label}` }, "×");
+          close.setAttribute("aria-label", `Close ${label}`);
+          close.addEventListener("click", () => closeTab(path));
+          wrap.append(close);
+        }
+        return wrap;
       }));
     }
-    for (const tab of fileTabs.children) markTab(tab);
-    const others = project.manifest.files.filter((p) => !paths.includes(p));
-    const othersKey = JSON.stringify(others);
-    if (othersKey !== othersShown) {
-      othersShown = othersKey;
-      otherFiles.replaceChildren(el("option", { value: "" }, "Other files…"),
-        ...others.map((p) => el("option", { value: p }, p.replace(/^src\/(Aoc|Rogue)\//, ""))));
+    for (const tab of fileTabs.querySelectorAll('[role="tab"]')) markFile(tab, "aria-selected");
+    renderTree();
+    const selected = fileTabs.querySelector('[aria-selected="true"]');
+    if (selected && revealed !== `${tabsKey}${project.open}`) {
+      revealed = `${tabsKey}${project.open}`;
+      selected.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     }
-    otherFiles.hidden = others.length === 0;
     resetFile.disabled = !isEdited(project.open);
     resetProject.disabled = !project.manifest.files.some(isEdited);
   }
 
-  /** Brings a tab's selection and its errors and edited marks up to date, touching only what differs. */
-  function markTab(tab) {
+  function renderTree() {
+    project.tree ??= treeOf(project.manifest);
+    const key = JSON.stringify([project.name, [...project.expanded].sort()]);
+    if (key !== treeShown) {
+      treeShown = key;
+      const list = (node, depth) => el("ul", {}, ...[
+        ...[...node.folders.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, folder]) => {
+          const open = project.expanded.has(folder.path);
+          const button = el("button", { type: "button", className: "folder", title: folder.path }, name);
+          button.setAttribute("aria-expanded", String(open));
+          button.dataset.folder = folder.path;
+          button.style.setProperty("--depth", depth);
+          button.addEventListener("click", () => toggleFolder(folder.path));
+          return el("li", {}, button, ...(open ? [list(folder, depth + 1)] : []));
+        }),
+        ...[...node.files].sort((a, b) => a.localeCompare(b)).map((path) => {
+          const button = el("button", { type: "button", className: "file", title: path }, path.slice(path.lastIndexOf("/") + 1));
+          button.dataset.path = path;
+          button.style.setProperty("--depth", depth);
+          button.addEventListener("click", () => { openFile(path); workbench.classList.remove("tree-open"); treeToggle.setAttribute("aria-expanded", "false"); });
+          return el("li", {}, button);
+        }),
+      ]);
+      const focused = document.activeElement?.dataset?.folder;
+      fileTree.replaceChildren(list(project.tree, 0));
+      if (focused) fileTree.querySelector(`[data-folder="${CSS.escape(focused)}"]`)?.focus();
+    }
+    for (const file of fileTree.querySelectorAll(".file")) markFile(file, "aria-current");
+  }
+
+  function toggleFolder(path) {
+    if (!project.expanded.delete(path)) project.expanded.add(path);
+    renderTree();
+  }
+
+  treeToggle.addEventListener("click", () => {
+    const open = workbench.classList.toggle("tree-open");
+    treeToggle.setAttribute("aria-expanded", String(open));
+  });
+
+  /** Closes a tab, and shows the one next to it if it was the file on show. */
+  function closeTab(path) {
+    const tabs = project.openTabs;
+    const at = tabs.indexOf(path);
+    if (at < 0 || tabs.length < 2) return;
+    tabs.splice(at, 1);
+    if (project.open === path) openFile(tabs[Math.min(at, tabs.length - 1)]);
+    else renderTabs();
+  }
+
+  /**
+   * Brings a file's mark of being on show (`current`, the attribute for it) and its errors and edited
+   * marks up to date, touching only what differs.
+   */
+  function markFile(tab, current) {
     const { path } = tab.dataset;
     const selected = String(path === project.open);
-    if (tab.getAttribute("aria-selected") !== selected) tab.setAttribute("aria-selected", selected);
+    if (tab.getAttribute(current) !== selected) tab.setAttribute(current, selected);
     const errors = project.errors.has(path);
     const edited = isEdited(path);
     if (errors === ("errors" in tab.dataset) && edited === ("edited" in tab.dataset)) return;
@@ -1956,7 +2090,8 @@ export def area: Shape -> Nat
   function openFile(path) {
     if (project.open !== path) {
       rememberCaret();
-      if (!tabPaths().includes(path)) project.extras.add(path);
+      if (!project.openTabs.includes(path)) project.openTabs.splice(project.openTabs.indexOf(project.open) + 1, 0, path);
+      revealInTree(path);
       project.open = path;
       store(`${keysOf(project.name)}open`, path);
     }
@@ -1990,12 +2125,11 @@ export def area: Shape -> Nat
     source.checkFirst(paths.map(projectUri));
   }
 
-  /** Works out the day's tabs from the compiler's outline: the day's program, its proofs, then what they use. */
+  /** Works out from the compiler's outline which files the day has and the order they are checked in. */
   function useOutline(outline) {
     const day = project.manifest.days[project.day];
     const byName = new Map(outline.namespaces.map((n) => [n.name, n]));
     project.namespaceOf = new Map(outline.namespaces.flatMap((n) => n.files.map((f) => [f, n.name])));
-    const own = new Set(day.namespaces);
     const used = new Set();
     // The day's files in the order they are checked: what a file uses first.
     const order = [];
@@ -2008,13 +2142,7 @@ export def area: Shape -> Nat
     };
     day.namespaces.forEach(visit);
     project.checkOrder = order;
-    const shared = [...used].filter((n) => !own.has(n)).flatMap(files).sort();
-    const tabs = [...day.namespaces.flatMap(files), ...shared];
     focusDay(day.namespaces.flatMap(files));
-    if (JSON.stringify(tabs) !== JSON.stringify(project.outlineTabs)) {
-      project.outlineTabs = tabs;
-      renderTabs();
-    }
   }
 
   /** Checks from the errors' files which tabs get the red mark. */
@@ -2074,8 +2202,10 @@ export def area: Shape -> Nat
     const day = manifest.days[Math.min(index, manifest.days.length - 1)];
     project.day = manifest.days.indexOf(day);
     project.open = openPath && manifest.files.includes(openPath) ? openPath : day.open;
-    project.extras = new Set();
-    project.outlineTabs = null;
+    project.openTabs = [project.open];
+    // The day's own folder, with its subfolders, is open: its files are what you came for.
+    const dayFolder = day.open.replace(/[^/]*$/, "");
+    project.expanded = new Set([...foldersOf(project.open), ...manifest.files.filter((p) => p.startsWith(dayFolder)).flatMap(foldersOf)]);
     project.checkOrder = null;
     project.errors = new Set();
     focusDay(initialTabs());
@@ -2392,11 +2522,7 @@ export def area: Shape -> Nat
     if (project?.name === manifest.name) picker.value = `${manifest.name}:${project.day}`;
   }
 
-  otherFiles.addEventListener("change", () => {
-    const path = otherFiles.value;
-    otherFiles.value = "";
-    if (path) openFile(path);
-  });
+  document.addEventListener("click", (e) => { if (!fileMenu.contains(e.target)) fileMenu.open = false; });
   resetFile.addEventListener("click", () => {
     project.stale.delete(project.open);
     project.texts.set(project.open, project.bundled.get(project.open));
@@ -2579,7 +2705,7 @@ export def area: Shape -> Nat
     const diagnostics = [];
     // Errors with no file (a project that can't be analysed) are the
     // server's on `stitchwort.yaml`.
-    const paths = project ? [...new Set([...(project.checkOrder ?? []), ...tabPaths()]), "stitchwort.yaml"] : [null];
+    const paths = project ? [...new Set([...(project.checkOrder ?? initialTabs()), ...project.openTabs]), "stitchwort.yaml"] : [null];
     for (const found of paths) {
       const path = found === "stitchwort.yaml" ? undefined : found;
       for (const d of source.diagnosticsOf(found === null ? SINGLE_URI : projectUri(found)) ?? []) {

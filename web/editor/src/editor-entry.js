@@ -544,7 +544,7 @@ export class Editor {
     if (this.shown === view) return;
     const height = this.shown?.dom.style.height;
     const focused = this.shown?.hasFocus;
-    for (const v of [...this.views.values(), ...this.stdViews.values()]) v.dom.style.display = v === view ? "" : "none";
+    for (const v of [...this.views.values(), ...this.stdViews.values()]) v.dom.hidden = v !== view;
     if (height) view.dom.style.height = height;
     this.shown = view;
     const uri = [...this.views].find(([, v]) => v === view)?.[0];
@@ -557,7 +557,7 @@ export class Editor {
   /** Makes a view for `uri`, hidden. */
   makeView(uri, text, options) {
     const view = new EditorView({ parent: this.parent, state: this.stateFor(uri, text, options) });
-    view.dom.style.display = "none";
+    view.dom.hidden = true;
     trackPointer(view);
     return view;
   }
