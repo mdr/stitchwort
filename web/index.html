@@ -2305,8 +2305,9 @@ export def area: Shape -> Nat
     }
     if (project) rememberCaret();
     project = state;
-    giveServer(state);
     const day = manifest.days[Math.min(index, manifest.days.length - 1)];
+    await giveShippedCache(name, day);
+    giveServer(state);
     project.day = manifest.days.indexOf(day);
     project.open = openPath && manifest.files.includes(openPath) ? openPath : day.open;
     project.openTabs = [project.open];
@@ -3398,6 +3399,53 @@ export def area: Shape -> Nat
     source.open({ uri: SINGLE_URI, text });
   }
   function exitStd() { source.exitStd(); }
+
+  /**
+   * The AoC check-cache entries shipped with the page (web/bundle-aoc-cache.mjs, SW-3061): `common` (Aoc.Common
+   * and what no day owns) and the day's own namespaces, fetched when the day is opened and given to the server
+   * before it checks them. A file that is missing, damaged or made for other texts is left out or unused, and
+   * the namespaces are checked as without it.
+   */
+  const shippedGroups = new Set();
+  async function giveShippedCache(name, day) {
+    if (name !== "aoc" || !day?.year) return;
+    const groups = ["common", `${day.year}-day${dayNumber(day)}`].filter((g) => !shippedGroups.has(g));
+    for (const g of groups) shippedGroups.add(g);
+    const root = `/playground/${name}`;
+    await versionReady;
+    const { shippedCacheDir } = await import(`./stack-guard.js${LOAD}`);
+    const dir = shippedCacheDir();
+    const read = async (group) => {
+      try {
+        const r = await fetch(projectUrl(`../${dir}/${group}.cache.gz`, name));
+        if (!r.ok) return [];
+        const packed = await r.arrayBuffer();
+        const bytes = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+        const view = new DataView(bytes.buffer);
+        const text = new TextDecoder();
+        const entries = [];
+        for (let at = 0; at < bytes.length; ) {
+          const unitLength = view.getUint32(at, true);
+          const unit = text.decode(bytes.subarray(at + 4, at + 4 + unitLength));
+          at += 4 + unitLength;
+          const key = bytes.slice(at, at + 32);
+          const entryLength = view.getUint32(at + 32, true);
+          const entry = bytes.slice(at + 36, at + 36 + entryLength);
+          if (key.length !== 32 || entry.length !== entryLength) return [];
+          at += 36 + entryLength;
+          entries.push({ root, unit, key, entry });
+        }
+        (source.stats.shipped ??= []).push([`${group}.cache.gz`, packed.byteLength]);
+        return entries;
+      } catch {
+        (source.stats.shipped ??= []).push([`${group}.cache.gz`, -1]);
+        shippedGroups.delete(group);
+        return [];
+      }
+    };
+    const found = (await Promise.all(groups.map(read))).flat();
+    source.restoreEntries(found);
+  }
 
   /** Gives the language server the project, with the saved edits, so that its files are checked as the project's. */
   function giveServer(state) {

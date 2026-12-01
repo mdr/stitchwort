@@ -18,6 +18,10 @@ web/bundle-std.sh . web/pkg
 node web/bundle-std-cache.mjs web/pkg
 # The AoC project's files, for the playground's Advent of Code group.
 web/bundle-projects.sh . web/pkg
+# The AoC project's check-cache entries (pkg/projects/aoc.cache/), which the page
+# fetches for the day it opens, so that the day and Aoc.Common are replayed, not
+# checked (SW-3061; a few minutes, the project checked once for each stack guard).
+node --stack-size=3500 web/bundle-aoc-cache.mjs web/pkg
 # The editor (CodeMirror 6 and the language-server client), from web/editor/.
 web/editor/build.sh web/dist
 # pkg/version.json: the content hashes the page caches by (docs/proposals/

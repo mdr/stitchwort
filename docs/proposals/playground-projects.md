@@ -742,3 +742,44 @@ research behind the workflow.
   only, builds `.#playground`, and deploys with the Pages actions.
 - Still open: whether Pages compresses `.wasm`, the font (§10.1), and the
   puzzle inputs being public once published (D119 against §10.3's [A1]).
+
+### As built: shipped AoC check-cache entries (SW-3061, 1 December 2026)
+
+The playground's language server has a check cache in memory only, so the
+first check of a day elaborated `Aoc.Common` and the day's namespaces in full
+(SW-2919's option B in `docs/reviews/SW-2919-plan.md`, built as a lazily
+fetched file per day rather than one bundle for the project).
+
+- **Made at build time, not committed.** `web/bundle-aoc-cache.mjs` (called by
+  `web/build.sh`, the `playground` package in `flake.nix` and `task
+  web:aoc-cache`) checks the bundled AoC project once in the page's own
+  WebAssembly, as the worker does, and keeps every namespace entry the server's
+  cache writes (`stitchwortCacheEntry`). It writes `pkg/projects/aoc.cache/`
+  (Chrome and Firefox) and `aoc.cache.webkit/` (WebKit's smaller stack guard is
+  one of the keys' limits): `common.cache.gz` (Aoc.Common and what no day owns)
+  and `YYYY-dayNN.cache.gz` (a day's own namespaces, tests and proofs
+  included), plus `index.json`. About 2.5 minutes for each guard, run with
+  `node --stack-size=3500` so the deepest namespaces fit. A record is the unit,
+  the 32-byte key and the entry. The files are under `pkg/projects/`, so
+  `version.json`'s `projects` hash covers them.
+- **Fetched when a day is opened.** `loadProject` in `web/index.html` fetches
+  `common` and the day's file (each once per page), decodes them and calls
+  `editor.restoreEntries`, which keeps them like entries the server wrote (a
+  restarted worker is given them too) and posts them to the worker
+  (`restore_cache_entry`) before the project is given to the server. A project
+  already loaded takes entries at its next tick (`ProjectCaches::restore_pending`),
+  which is how a day opened later gets its own. A file that is missing, damaged
+  or made for other texts is left out or never hit: an entry is found only by a
+  key covering the namespace's text, the configuration, the namespace set and
+  the build, and replayed only if its dependencies' hashes match.
+- **Sizes (gzipped).** Whole set 8.5 MB (WebKit's 8.3 MB), never fetched whole:
+  `common` 0.46 MB, a day 0.06 to 0.3 MB (2026 day 1 0.06 MB, 2020 day 20
+  0.19 MB, 2024 day 13 0.14 MB), so a visit adds 0.5 to 0.8 MB.
+- **Before and after** (browser test harness, Chrome 158, cold cache, localhost;
+  `FIRST_CHECK=… node web/tests/browser.mjs "SW-3061 measure"`, `NOSHIP=1` for
+  before): time to the day's "checked by the kernel" status, 2026 day 1 5.0 s
+  to 4.2 s, 2020 day 20 6.2 s to 4.2 s, 2024 day 13 19.5 s to 4.2 s. What is
+  left is the library's cache (about 1 s on a cold cache), the project's load
+  (0.8 s), the plan (0.4 s) and the answers built for the open file (1.3 s).
+  The server's check of the rest of the project (about 125 s) is unchanged:
+  only the open day and Aoc.Common are shipped (D3845).
