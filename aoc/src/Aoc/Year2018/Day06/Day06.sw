@@ -12,6 +12,7 @@ import Std (Fail, Int, IO, List, Map, Nat, NonEmptyList, Option, Parse, Set, Tex
 def main(): {IO, Fail} () :=
   let coordinates := IO.readAll() |> parseCoordinates
   IO.print "Part 1: ${solvePart1 coordinates |> .orFail "every area is infinite"}"
+  IO.print "Part 2: ${solvePart2 coordinates (limit := 10000)}"
 
 --| A point of the grid, `0, 0` at the top left. The puzzle's coordinates
 --| are locations too.
@@ -53,3 +54,21 @@ def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Closest owner) if onEdge box location => owner) |> .toSet
   owners.filterMap (match some | (_, Closest owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
+
+--| The sum of the distances from `location` to every coordinate.
+def totalDistance (coordinates: NonEmptyList Location) (location: Location): Nat :=
+  coordinates.toList.map (.distance location) |> .sum
+
+--| How many locations have a total distance under `limit`. Only the box's
+--| locations are counted: a location outside the box is some steps out
+--| from the nearest location on its edge, and each step adds 1 to the
+--| distance to every coordinate, so its total is that edge location's plus
+--| the number of coordinates for each step. So if every edge total plus
+--| one step's worth is at least `limit`, nothing outside counts; otherwise
+--| it fails rather than miss part of the region.
+def solvePart2 (coordinates: NonEmptyList Location) (limit: Nat): {Fail} Nat :=
+  let box := boundingBox coordinates
+  let edge := box.locations.filter (onEdge box)
+  if edge.any (location => totalDistance coordinates location + coordinates.length < limit) then
+    Fail.fail "the region may reach beyond the coordinates' bounding box"
+  else box.locations.count (location => totalDistance coordinates location < limit)
