@@ -34719,7 +34719,7 @@
     {
       "id": 5442,
       "title": "stitchwort explain CODE: checked examples per error code, and a JSON list of all codes (idea 3; Lom, Vera, X07)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5442",
       "labels": [
@@ -34727,7 +34727,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). Today the only list is a table in docs/core.md.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). Today the only list is a table in docs/core.md.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nLane: stitchwort explain CODE built. 238 codes registered in docs/codes/codes.txt (checked both ways against crates/*/src by codes::every_code_is_listed); 61 entries in docs/codes/ (35 with checked broken/fixed examples, 26 text-only), embedded by crates/cli/build.rs so a new entry is one file. Tests: codes::entry_examples_check, every_code_is_listed, explain_* (CLI). Commit fd19eeae9.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
