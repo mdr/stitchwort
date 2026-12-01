@@ -758,7 +758,7 @@ define(info$Main$dCount, [
 define(info$Main$dEmail, [
   ["%mk", [["value", TEXT]]],
 ], true, [
-  ["proof field `valid` (`Email.isValid value`) doesn't hold", (o) => { const v0 = o; return $Std$dBool$ddecEq($Std$dText$dcontainsChars(charsOfText("@"), $Std$dText$dtoList(v0)), { tag: "True" }).tag === "True"; }],
+  ["proof field `valid` (`Email.isValid value`) doesn't hold", (o) => { const v0 = o; return $Std$dBool$ddecEq($Std$dText$dcontainsChars(charsOfText("@"), charsOfText(v0)), { tag: "True" }).tag === "True"; }],
 ], false, true, true);
 
 const $Std$dNat$dadd = (m, n) => m + n;
@@ -912,7 +912,6 @@ const $Std$dOrdering$ddecEq = (v0, v1) => {
   }
   throw new Error("unreachable");
 };
-const $Std$dText$dtoList = charsOfText;
 const $Std$dText$ddecEq = (a, b) => ({ tag: a === b ? "True" : "False" });
 const $Std$dText$dcompare = (a, b) => {
   const n = Math.min(a.length, b.length);

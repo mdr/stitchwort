@@ -183,6 +183,10 @@ impl<'g> Gen<'g> {
                         // A version array: its `toList` is built, as a
                         // `match` on it builds it.
                         format!("listOfArray({x})")
+                    } else if Some(*d) == self.text {
+                        // A `Text` is a string: its field is the list of
+                        // its characters, as matching `MkText cs` makes it.
+                        format!("charsOfText({x})")
                     } else if self.unboxed(*d).is_some() {
                         x
                     } else {
