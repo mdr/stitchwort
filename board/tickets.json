@@ -33176,9 +33176,9 @@
     {
       "id": 5361,
       "title": "Formatter fuzz: output parses to a different tree (Match{ becomes Seq() on a record literal in a lambda's body (example from SW-5215)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5370",
       "labels": [
         "kind:bug",
         "impact:high"
@@ -33323,9 +33323,9 @@
     {
       "id": 5370,
       "title": "Formatter fuzz: a block let whose value `a; b` is on the next line formats to a different tree (Let{ becomes Seq(); file left unchanged (Overmind batch 146, SEED=0x26112692 case 591941)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5370",
       "labels": [
         "kind:bug",
         "impact:low",
