@@ -33890,7 +33890,7 @@
     {
       "id": 5399,
       "title": "arithmetic can't prove ∀ (n: Nat) => n ∈ [1, 2, 3] → n < 5: its case split on the membership stops at 3 = n ∨ Void and reports n = 5",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5399",
       "labels": [
@@ -33899,7 +33899,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From SW-5397's lane (1 Dec 2026). The written-out form fails the same way; not caused by the bounded sugar. Reproduce first.",
+      "body": "From SW-5397's lane (1 Dec 2026). The written-out form fails the same way; not caused by the bounded sugar. Reproduce first.\n\nLane (Opus, 1 Dec 2026, ~25 min): reproduced (the split skipped `3 = n ∨ Void`: Void read as nothing). Fix in omega.rs: a Void hypothesis or case reads as the fact 0 = 1; a split whose left case closes with no split of its own is given back (chain steps free, at most 64 per path), so long literal lists fit the 8-split limit. Tests: examples/accept/arithmetic-literal-list-membership.sw, reject/arithmetic-literal-list-membership-false.sw; reject/omega-split-limit.sw now needs five disjunctions. Not done: a range tail after ++ (`n ∈ [1, 2] ++ (0 ..< b)`) isn't read as bounds in the split case.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
