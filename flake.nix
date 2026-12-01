@@ -109,6 +109,8 @@
               ./crates/elab/src/std/core/order.txt # the core's file list
               ./web/index.html # the playground's examples are checked
               ./web/guide # so are the guide's (crates/web)
+              ./docs/agent-guide.md # `stitchwort agent-guide` embeds it (crates/cli/src/agent_cmd.rs)
+              ./docs/codes # `stitchwort explain` embeds the entries
               ./docs/guide # the language guide's examples and quoted output are checked (crates/cli/tests/tools/guide.rs)
               ./web/tests/effect-shapes.sw # the effect-shape tests run it (crates/web)
               ./bench # benchmark counts are checked against the baseline
@@ -319,6 +321,7 @@
                 wasm-opt -Oz -ocimfs=30 --enable-bulk-memory --enable-nontrapping-float-to-int \
                   $out/pkg/stitchwort_web_bg.wasm -o $out/pkg/stitchwort_web_bg.wasm
                 cp ${./web/index.html} $out/index.html
+                cp ${./web/llms.txt} $out/llms.txt
                 cp -r --no-preserve=mode ${./web/guide} $out/guide
                 cp ${./web/playground-worker.js} $out/playground-worker.js
                 cp ${./web/lsp-worker.js} $out/lsp-worker.js

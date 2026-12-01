@@ -1,0 +1,18 @@
+# Stitchwort
+
+> A functional language with proofs: programs, tests and theorems about them are checked by one compiler, which has command-line tools built for AI agents (`check`, `goal --at`, `search`, `audit`, `explain`).
+
+An agent working in a Stitchwort project should run `stitchwort agent-guide` first: the same guide, built into the installed compiler, so it matches the version.
+
+## Try it
+
+- [Playground](https://mdr.github.io/stitchwort/): the compiler in the browser, with examples and Advent of Code solutions
+- [Feature tour](https://mdr.github.io/stitchwort/guide/guide.html): the language's features, each with a checked example
+
+## Guides
+
+- [Agent guide](https://github.com/mdr/stitchwort/blob/main/docs/agent-guide.md): the language's shape, how to prove, and the agent tools, for an AI agent writing Stitchwort
+- [Language guide](https://github.com/mdr/stitchwort/blob/main/docs/guide/README.md): chapters from getting started to proofs, with checked examples
+- [Syntax reference](https://github.com/mdr/stitchwort/blob/main/docs/syntax.md): every construct
+- [Proving guide](https://github.com/mdr/stitchwort/blob/main/docs/proving-guide.md): rules, workflow, tactics and common errors for proofs
+- [Diagnostic codes](https://github.com/mdr/stitchwort/tree/main/docs/codes): what each error code means (`stitchwort explain CODE`)

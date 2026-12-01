@@ -3,6 +3,7 @@
 #[path = "../support/diagnostics.rs"]
 mod diagnostics;
 
+mod agent_guide;
 mod audit;
 mod auto_membership_speed;
 mod axioms;
