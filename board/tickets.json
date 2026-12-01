@@ -14095,9 +14095,9 @@
     {
       "id": 3061,
       "title": "[Sonnet] Playground: ship AoC's project check-cache entries in a lazily fetched bundle so the first project check drops from ~129 s to ~25-35 s (est.; +10-14 MB gzipped); after SW-2919's in-memory store, judged on its measured replay cost (docs/reviews/SW-2919-plan.md option B)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-3061",
       "labels": [
         "kind:perf",
         "impact:medium"
