@@ -1,5 +1,5 @@
 {
-  "next": 5463,
+  "next": 5464,
   "tickets": [
     {
       "id": 47,
@@ -35080,6 +35080,23 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-5454's report, 1 Dec 2026.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5463,
+      "title": "Pair eta and the backends: SW-5461 found the JS backend compiled a Text field read to (x).chars on a plain JS string (undefined at run time). Audit every type SW-1851 newly gave eta that a backend represents natively (Text, Char, Pair, the ability types Abort/Fail/Emit, Effect.SigMap/Rec, Omega/Ring envs) in the JS backend, native codegen and the interpreter: a Proj on each must compile to what matching its constructor does; add a run test per type (Proj compiled and run) in both backends",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5463",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "record-eta",
+      "body": "From SW-5461, 1 Dec 2026: microtypes_cross_as_their_field failed with a TypeError before the fix. Sonnet.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
