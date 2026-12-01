@@ -85,8 +85,9 @@ pub(crate) fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
 fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let found = infer(cx, container);
-    let ty = match found {
-        Ok((_, ty)) => without_implicits(cx, ty),
+    // The error names `found`, the type as inferred: `ty` can't be quoted.
+    let (found, ty) = match found {
+        Ok((_, ty)) => (ty.clone(), without_implicits(cx, ty)),
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         // Its own error is reported when it's elaborated as part of the
         // proposition.
@@ -120,9 +121,9 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
         Ok(Value::Neutral(Head::Meta(_), _)) => Some(Container::List),
         _ => None,
     };
-    let shown = match (&kind, &ty) {
-        (None, Ok(ty)) => Some(cx.show(ty)),
-        _ => None,
+    let shown = match kind {
+        None => Some(cx.show(&found)),
+        Some(_) => None,
     };
     snapshot.restore(cx);
     match kind {
@@ -147,7 +148,9 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
 
 /// `ty` forced, past the implicit and auto parameters it takes first: a
 /// bare `Set.empty` is a `Set k` for `k` not yet known, and the elaboration
-/// of the proposition solves them.
+/// of the proposition solves them. The variables standing for those
+/// parameters are bound in no context, so the result is for looking at its
+/// head, never for quoting (`Ctx::show` on it panics).
 fn without_implicits(cx: &Ctx, ty: Value) -> Result<Value> {
     let g = cx.g();
     let mut ty = force(&g, ty)?;
