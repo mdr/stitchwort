@@ -196,7 +196,9 @@ is `E-TYPE-MISMATCH` ("expected `Text → Nat`, but this has type
 the second is seen. `compose (n => double n) parse` checks. Stage 1 must
 make `double ∘ parse` check, or file the row inference as its own ticket
 and note the workaround in the guide; the operator is much less useful
-without it.
+without it. Fixed by SW-5435: a pure function passed where the row is
+still unknown is checked at the end of the call, so `parse` decides the
+row (`examples/accept/pure-function-in-open-row.sw`).
 
 ### 3.5 Docs, formatters, tour, lint
 

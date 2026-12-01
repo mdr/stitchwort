@@ -4939,6 +4939,26 @@ fn explicit_arg_ready<'a>(
         held.postponed.push((value, dom, placeholder, id));
         return Ok(Ready::Held((term, ty)));
     }
+    // A pure function where a function into a row still unknown is
+    // expected fits whatever row the later arguments need, so it doesn't
+    // decide the row: in `compose double parse`, `parse` makes it `{Fail}`.
+    // What it fixes of the types is fixed now; it is checked at the
+    // application's end, where the row is the empty one if nothing else
+    // settled it (SW-5435). Only when a later parameter's type has the
+    // row, and no later lambda performs nothing: checked with the row
+    // unknown, such a lambda's term would be built differently from the
+    // one it has with the row settled first.
+    if more
+        && only_lambdas_depend_on_it(&cod.body, later)
+        && let Some(row) = unknown_row_of(cx, &dom)?
+        && later_parameters_mention(cx, (&dom, &cod), later, row)?
+        && later_may_settle_row(cx, later)?
+        && pure_into_unknown_row(cx, value, &dom)?
+    {
+        let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        held.open_rows.push((value, dom, placeholder, id));
+        return Ok(Ready::Held((term, ty)));
+    }
     let next_is_unit = matches!(later.first(), Some(Arg::Explicit(Expr::Unit(_))));
     // An argument that fails in place while its type has
     // unknowns is checked again once the application's type has
@@ -4961,6 +4981,112 @@ fn explicit_arg_ready<'a>(
         next_is_unit,
         snapshot,
     })))
+}
+
+/// Whether `value`, a name or a call, is a pure function that fits `dom`, a
+/// function type into a bare row `{?e}` still unknown, with the types they
+/// share compared ([`effects::pure_fits_unknown_row`]); if not, nothing is
+/// changed.
+fn pure_into_unknown_row(cx: &mut Ctx, value: &Expr, dom: &Value) -> Result<bool> {
+    if !matches!(value, Expr::Var(_) | Expr::Field(..) | Expr::App(..)) {
+        return Ok(false);
+    }
+    let fits = crate::undo::attempt(cx, |cx| {
+        crate::undo::transaction(cx, |cx| {
+            let (term, found) = infer(cx, value)?;
+            let (_, found) = insert(cx, term, found)?;
+            Ok(effects::pure_fits_unknown_row(cx, &found, dom)?.then_some(()))
+        })
+    })?;
+    Ok(matches!(fits, Some(Some(()))))
+}
+
+/// Whether an argument among `later` may settle a row a pure function
+/// before them leaves open: one that isn't a lambda, or a lambda whose body
+/// may perform abilities; and none is a lambda whose body performs
+/// nothing.
+fn later_may_settle_row(cx: &Ctx, later: &[Arg]) -> Result<bool> {
+    let mut settles = false;
+    for arg in later {
+        match arg {
+            Arg::Explicit(lambda @ (Expr::Lam(..) | Expr::TypedLam(..))) => {
+                match effects::lambda_body_reached(lambda, usize::MAX) {
+                    Some(body) if effects::may_perform(cx, body)? => settles = true,
+                    _ => return Ok(false),
+                }
+            }
+            Arg::Explicit(_) | Arg::Piped(_) => settles = true,
+            _ => {}
+        }
+    }
+    Ok(settles)
+}
+
+/// The unknown `?e`, if `ty` is a function type whose result, after its
+/// explicit parameters, is a computation in a bare row `{?e}` still
+/// unknown.
+fn unknown_row_of(cx: &mut Ctx, ty: &Value) -> Result<Option<usize>> {
+    let g = cx.g();
+    let mark = cx.mark();
+    let mut ty = force(&g, ty.clone())?;
+    let mut any = false;
+    let result = (|| -> Result<Option<usize>> {
+        while let Value::Pi(x, Icit::Explicit, dom, cod, _) = ty {
+            cx.bind_hidden(x, (*dom).clone());
+            let v = cx.last_var();
+            ty = force(&g, cod.apply(&g, v)?)?;
+            any = true;
+        }
+        if !any || effects::unknown_bare_value(cx, &ty)?.is_none() {
+            return Ok(None);
+        }
+        let tail = effects::comp_parts(cx, &ty)?.and_then(|(row, _)| row.tail);
+        Ok(match tail.map(|t| force(&g, t)).transpose()? {
+            Some(Value::Neutral(Head::Meta(m), _)) => Some(m),
+            _ => None,
+        })
+    })();
+    cx.reset(mark);
+    result
+}
+
+/// Whether the type of a parameter that the explicit arguments `later`
+/// go to, after the parameter of type `dom` before `cod`, mentions the unknown
+/// `row`: only such an argument can settle it.
+fn later_parameters_mention(
+    cx: &mut Ctx,
+    (dom, cod): (&Value, &Closure),
+    later: &[Arg],
+    row: usize,
+) -> Result<bool> {
+    let mut left = (later.iter())
+        .filter(|a| matches!(a, Arg::Explicit(_) | Arg::Piped(_)))
+        .count();
+    let g = cx.g();
+    let mark = cx.mark();
+    let result = (|| -> Result<bool> {
+        cx.bind_hidden(Name::from("_"), dom.clone());
+        let mut ty = force(&g, cod.apply(&g, cx.last_var())?)?;
+        while left > 0
+            && let Value::Pi(x, icit, dom, next, _) = ty
+        {
+            if icit == Icit::Explicit {
+                let written = cx.quote_folded(&dom)?;
+                if written
+                    .subterms()
+                    .any(|(t, _)| matches!(t, Term::Meta(m) if *m == row))
+                {
+                    return Ok(true);
+                }
+                left -= 1;
+            }
+            cx.bind_hidden(x, (*dom).clone());
+            ty = force(&g, next.apply(&g, cx.last_var())?)?;
+        }
+        Ok(false)
+    })();
+    cx.reset(mark);
+    result
 }
 
 /// [`explicit_arg`] after the argument `written` checked in place as
@@ -5152,6 +5278,9 @@ struct Held<'a> {
     postponed: Vec<(&'a Expr, Value, Value, usize)>,
     searches: Vec<(&'a Expr, Value, Value, usize)>,
     after_expected: Vec<(&'a Expr, Value, Value, usize)>,
+    /// Pure functions passed where the row is still unknown, checked once
+    /// the other arguments have had their say on it.
+    open_rows: Vec<(&'a Expr, Value, Value, usize)>,
     expecting: Option<Value>,
     /// `expecting` before it was forced.
     expecting_named: Option<Value>,
@@ -5200,6 +5329,7 @@ impl<'a> Held<'a> {
             // what their goals are (rule 1 of stage 7).
             searches: Vec::new(),
             after_expected: Vec::new(),
+            open_rows: Vec::new(),
             expecting,
             expecting_named,
             hold_lambdas,
@@ -5226,6 +5356,7 @@ fn finish_application(
         postponed,
         searches,
         after_expected,
+        open_rows,
         expecting,
         expecting_named,
         queued_from,
@@ -5261,6 +5392,18 @@ fn finish_application(
         // out what its calls unfold to (`r.id == target` on `Text`, with
         // `r`'s type unknown until now, as `Text.decEqFrom … (List.decEq …)`
         // instead of the call `Text.decEq`, which extraction runs natively).
+        term = fill_placeholder(&term, id, &checked).unwrap_or(term);
+    }
+    // Checked as they would have been in place: against the row the
+    // other arguments settled (made to fit it by `compare`), or, if none
+    // did, settling it as the empty one.
+    for (value, dom, placeholder, id) in open_rows {
+        let head = head_before_placeholder(&term, id).unwrap_or_else(|| term.clone());
+        let checked = check_arg(cx, &head, value, &dom)?;
+        let evaluated = cx.eval(&checked)?;
+        if !cx.unify(&evaluated, &placeholder)? {
+            return Err(cx.mismatch(&placeholder, &evaluated));
+        }
         term = fill_placeholder(&term, id, &checked).unwrap_or(term);
     }
     // The application's end, before its type is compared with the type
