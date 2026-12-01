@@ -1,5 +1,5 @@
 {
-  "next": 5462,
+  "next": 5463,
   "tickets": [
     {
       "id": 47,
@@ -34933,7 +34933,7 @@
     {
       "id": 5454,
       "title": "After pair eta (SW-1851): an implicit fixed only by a call that eta now opens is no longer inferred (tools/fmt followsListItemsEnd needed [self := self] [selfTwin := selfTwin]: listItemsEnd ?self … pair computes through the unknown pair). A program that elaborated before needs an annotation: restore inference (try solving the implicit before opening the call, or postpone)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5454",
       "labels": [
@@ -34942,10 +34942,12 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the Fable review of SW-1851 (docs/reviews/SW-1851-eta-by-shape.md), 1 Dec 2026. Then drop the explicit implicits in tools/fmt/src/Syntax/FollowsBase.sw.",
+      "body": "From the Fable review of SW-1851 (docs/reviews/SW-1851-eta-by-shape.md), 1 Dec 2026. Then drop the explicit implicits in tools/fmt/src/Syntax/FollowsBase.sw.\n\nModel result: Opus, worked, 58 min (est. 45). Squash-merged. Unifier: after a by-computation comparison of two calls succeeds, the arguments' answer is recorded as a fallback for each still-unsolved non-proof unknown, used only if it would otherwise be E-UNSOLVED (filling at once broke Fmt.ToldDeclProofs.elShape and moved 37 std hashes). FollowsBase.sw's explicit implicits removed. Verified on main: unify::tests, record_eta, hash_stability, pinned: 65; examples (eta-implicit-from-arguments, eta-by-shape, composition, records): 16; tools/fmt check --no-cache --project: 150 namespaces. Not done: matching.rs:1701's E-UNSOLVED doesn't consult the fallback; no perf measurement. Finding: a unifier trace switch (STITCHWORT_TRACE_UNIFY) would have saved 15 min.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "af0a05922"
+      ]
     },
     {
       "id": 5455,
@@ -35062,6 +35064,22 @@
       ],
       "epic": "record-eta",
       "body": "Overmind, 1 Dec 2026 ~20:04. Last passing 6492fdfa1. Likely cause 4d8156d9c (SW-1851). Follow the pattern of SW-1851's own dead-arm removals.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5462,
+      "title": "Unifier trace switch (STITCHWORT_TRACE_UNIFY): print each comparison the unifier makes and how it resolves, so a lane debugging inference needn't add and remove a hand trace (SW-5454 lost ~15 min and three rebuilds to it); a line in docs/testing.md on debugging unification",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5454's report, 1 Dec 2026.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
