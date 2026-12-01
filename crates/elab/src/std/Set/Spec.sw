@@ -439,9 +439,7 @@ theorem Set.isSubsetElim ∀ [auto ord: Ord k] (a b: Set k)
     (Eq.trans (Set.isSubsetToList a b).flipped h)
     ((Set.containsToList a key).forward inA)
 
-theorem Set.isSubsetIntro ∀ [auto ord: Ord k] [a b: Set k]
-    (h: ∀ (key: k) => key ∈ a → key ∈ b):
-    Set.isSubset a b = True :=
+theorem Set.isSubsetIntro ∀ [auto ord: Ord k] [a b: Set k] (h: ∀ (key ∈ a) => key ∈ b): Set.isSubset a b = True :=
   Eq.trans
     (Set.isSubsetToList a b)
     (Set.allEntriesIntro (key2 => key2 ∈ b) (Map.toList a.items) (key mem =>
@@ -454,7 +452,7 @@ test "set: isSubset, edge cases" :=
 
 --| `a.isSubset b` reads as "every key of `a` is in `b`".
 @[reading]
-theorem Set.isSubsetReads ∀ [auto ord: Ord k] (a b: Set k): Set.isSubset a b ↔ ∀ (key: k) => key ∈ a → key ∈ b :=
+theorem Set.isSubsetReads ∀ [auto ord: Ord k] (a b: Set k): Set.isSubset a b ↔ ∀ (key ∈ a) => key ∈ b :=
   { forward = Set.isSubsetElim a b, backward = Set.isSubsetIntro }
 
 -- Folds and `map`
@@ -578,7 +576,7 @@ theorem Set.containsFoldRemove ∀ [auto ord: Ord k] (keys: List k) (s: Set k) (
 
 --| Inserting `f` of each of `keys` gives what the set held and `f` of each.
 theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List k) (s: Set j) (key: j):
-    (key ∈ List.foldLeft keys s (acc x => Set.insert acc (f x))) ↔ ((key ∈ s) ∨ (∃ (x: k) => x ∈ keys ∧ f x = key)) :=
+    (key ∈ List.foldLeft keys s (acc x => Set.insert acc (f x))) ↔ ((key ∈ s) ∨ (∃ (x ∈ keys) => f x = key)) :=
   match keys with
     | [] => {
       forward = held => Inl held,
@@ -605,7 +603,7 @@ theorem Set.containsFoldInsertMap ∀ [auto ord: Ord j] (f: k → j) (keys: List
 
 --| `map` holds `f` of each key, and nothing else.
 theorem Set.containsMap ∀ [auto ordKeys: Ord k] [auto ord: Ord j] (s: Set k) (f: k → j) (key: j):
-    (key ∈ Set.map s f) ↔ (∃ (x: k) => x ∈ s ∧ f x = key) :=
+    (key ∈ Set.map s f) ↔ (∃ (x ∈ s) => f x = key) :=
   let folded := Set.containsFoldInsertMap f (Set.toList s) Set.empty key
   {
     forward = held =>
@@ -703,11 +701,10 @@ theorem Set.unionInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
 --| The size of a union of sets with no key in common is the sum of theirs
 --| (Mathlib's `Finset.card_disjUnion`).
 theorem Set.sizeUnionDisjoint ∀ [auto ord: Ord k] (a b: Set k)
-    (disjoint: ∀ (key: k) => key ∈ a → Set.contains b key = False):
+    (disjoint: ∀ (key ∈ a) => Set.contains b key = False):
     Set.size (Set.union a b) = Set.size a + Set.size b :=
   Set.induction
-    [p := t =>
-      (∀ (key: k) => key ∈ a → Set.contains t key = False) → Set.size (Set.union a t) = Set.size a + Set.size t]
+    [p := t => (∀ (key ∈ a) => Set.contains t key = False) → Set.size (Set.union a t) = Set.size a + Set.size t]
     (apart => Eq.trans (Eq.cong Set.size (Set.unionEmpty a)) (Eq.flipped (Nat.addZero (Set.size a))))
     (key t held absent apart =>
       let apartT := (other: k) (inA: other ∈ a) =>
@@ -774,10 +771,10 @@ theorem Set.differenceInsert ∀ [auto ord: Ord k] (a b: Set k) (key: k):
 
 --| Taking away a subset leaves the rest (Mathlib's `Finset.card_sdiff`).
 theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
-    (subset: ∀ (key: k) => key ∈ b → key ∈ a):
+    (subset: ∀ (key ∈ b) => key ∈ a):
     Set.size (Set.difference a b) + Set.size b = Set.size a :=
   Set.induction
-    [p := t => (∀ (key: k) => key ∈ t → key ∈ a) → Set.size (Set.difference a t) + Set.size t = Set.size a]
+    [p := t => (∀ ((key: k) ∈ t) => key ∈ a) → Set.size (Set.difference a t) + Set.size t = Set.size a]
     (inside =>
       Eq.trans (Nat.addZero (Set.size (Set.difference a Set.empty))) (Eq.cong Set.size (Set.differenceEmpty a)))
     (key t held absent inside =>
@@ -795,9 +792,7 @@ theorem Set.sizeDifferenceSubset ∀ [auto ord: Ord k] (a b: Set k)
     subset
 
 --| A subset is no larger (Mathlib's `Finset.card_le_card`).
-theorem Set.sizeSubset ∀ [auto ord: Ord k] (a b: Set k)
-    (subset: ∀ (key: k) => key ∈ b → key ∈ a):
-    Set.size b ≤ Set.size a :=
+theorem Set.sizeSubset ∀ [auto ord: Ord k] (a b: Set k) (subset: ∀ (key ∈ b) => key ∈ a): Set.size b ≤ Set.size a :=
   arithmetic [Set.sizeDifferenceSubset a b subset]
 
 --| An intersection is no larger than either side (Mathlib's
@@ -859,7 +854,7 @@ theorem Set.containsFoldIntersect ∀ [auto ord: Ord k] (key: k) (ss: List (Set 
 --| satisfy `yes`.
 theorem Set.sizeOfMembers ∀ [auto ord: Ord k] (set: Set k) (universe: List k) (yes: k → Bool)
     (distinct: List.Distinct universe)
-    (inside: ∀ (key: k) => key ∈ set → List.contains universe key = True)
+    (inside: ∀ (key ∈ set) => List.contains universe key = True)
     (agree: ∀ (key: k) => List.contains universe key = True → Set.contains set key = yes key):
     Set.size set = List.length (List.filter universe yes) :=
   let same: List.Perm (Set.toList set) (List.filter universe yes) :=

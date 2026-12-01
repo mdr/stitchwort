@@ -38,7 +38,7 @@ theorem List.findAny ∀ (xs: List a) (p q: a → Bool) (y: a)
 --| With distinct keys, finding by an element's key finds that element (and
 --| [`List.findKey`], std/List/SortLemmas.sw, says what is found has the key).
 theorem List.findKeyDistinct ∀ [auto eq: DecEq k] (key: a → k):
-    ∀ (xs: List a) => List.Distinct (List.map xs key) → ∀ (x: a) => x ∈ xs → List.find xs (y => key y == key x) = Some x
+    ∀ (xs: List a) => List.Distinct (List.map xs key) → ∀ (x ∈ xs) => List.find xs (y => key y == key x) = Some x
   | [], d, x, m => m.impossible
   | [z, ..zs], Both notMem d, x, Inl e => rewrite e, DecEq.refl (key x)
   | [z, ..zs], Both notMem d, x, Inr m =>
@@ -59,7 +59,7 @@ theorem List.findKeyDistinctExample: List.find [(1, "a"), (2, "b")] (y => y.fst 
 
 --| A key of part of the list is a key of the list.
 theorem List.memMapOfSub ∀ (key: a → k) (s xs: List a)
-    (sub: ∀ (y: a) => y ∈ s → y ∈ xs) (z: k)
+    (sub: ∀ (y ∈ s) => y ∈ xs) (z: k)
     (m: z ∈ List.map s key):
     z ∈ List.map xs key :=
   List.anyElim (y => key y = z) (z ∈ List.map xs key) s (List.memMapAny s key z m) (y inS e =>
@@ -155,7 +155,7 @@ theorem List.maxAllByLone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (winne
 theorem List.maxAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
     (distinct: List.Distinct xs)
     (member: best ∈ xs)
-    (beats: ∀ (other: a) => other ∈ xs → other ≠ best → f other < f best):
+    (beats: ∀ (other ∈ xs) => other ≠ best → f other < f best):
     List.maxAllBy xs f = [best] :=
   let bestWins: best ∈ List.maxAllBy xs f :=
     (List.memMaxAllBy xs f best).backward
@@ -179,7 +179,7 @@ theorem List.maxAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List
 theorem List.maxAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (first second: a) (rest: List a)
     (distinct: List.Distinct xs)
     (tied: List.maxAllBy xs f = [first, second, ..rest]):
-    ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f other < f best) :=
+    ¬(∃ (best ∈ xs) => ∀ (other ∈ xs) => other ≠ best → f other < f best) :=
   match
     | Witness best (Both member beats) =>
       let lone := List.maxAllByOfBeater xs f best distinct member beats
@@ -235,7 +235,7 @@ theorem List.minAllByLone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (winne
 theorem List.minAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
     (distinct: List.Distinct xs)
     (member: best ∈ xs)
-    (beats: ∀ (other: a) => other ∈ xs → other ≠ best → f best < f other):
+    (beats: ∀ (other ∈ xs) => other ≠ best → f best < f other):
     List.minAllBy xs f = [best] :=
   let bestWins: best ∈ List.minAllBy xs f :=
     (List.memMinAllBy xs f best).backward
@@ -259,7 +259,7 @@ theorem List.minAllByOfBeater ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List
 theorem List.minAllByTie ∀ [auto eq: DecEq a] [auto ord: Ord b] (xs: List a) (f: a → b) (first second: a) (rest: List a)
     (distinct: List.Distinct xs)
     (tied: List.minAllBy xs f = [first, second, ..rest]):
-    ¬(∃ (best: a) => best ∈ xs ∧ ∀ (other: a) => other ∈ xs → other ≠ best → f best < f other) :=
+    ¬(∃ (best ∈ xs) => ∀ (other ∈ xs) => other ≠ best → f best < f other) :=
   match
     | Witness best (Both member beats) =>
       let lone := List.minAllByOfBeater xs f best distinct member beats
@@ -333,7 +333,7 @@ theorem List.findMapIsHeadFilterMap ∀ (xs: List a) (f: a → Option b):
 --| which one, by way of `filterMap`).
 theorem List.memOfFindMap ∀ (f: a → Option b) (xs: List a) (y: b)
     (found: List.findMap xs f = Some y):
-    ∃ (x: a) => x ∈ xs ∧ f x = Some y :=
+    ∃ (x ∈ xs) => f x = Some y :=
   match xs with
     | [x, ..xs] =>
       match c: f x with
@@ -626,16 +626,14 @@ theorem List.filterMapSomeMem ∀ (xs: List a) (f: a → Option b) (g: a → b)
   Eq.trans (List.filterMapCongMem xs f (x => Some (g x)) h) (List.filterMapSome xs g)
 
 --| A `filterMap` that keeps every element as it is gives the list back.
-theorem List.filterMapAll ∀ (f: a → Option a) (xs: List a)
-    (h: ∀ (x: a) => x ∈ xs → f x = Some x):
-    List.filterMap xs f = xs :=
+theorem List.filterMapAll ∀ (f: a → Option a) (xs: List a) (h: ∀ (x ∈ xs) => f x = Some x): List.filterMap xs f = xs :=
   match xs with
     | [] => byComputing
     | [x, ..xs] => rewrite h x (Inl byComputing) then Eq.cong (Cons x) (List.filterMapAll f xs (y m => h y (Inr m)))
 
 --| `filterMap` after `map`, when each element maps back to itself.
 theorem List.filterMapMapSelf ∀ (g: a → b) (f: b → Option a) (xs: List a)
-    (h: ∀ (x: a) => x ∈ xs → f (g x) = Some x):
+    (h: ∀ (x ∈ xs) => f (g x) = Some x):
     List.filterMap (List.map xs g) f = xs :=
   Eq.trans (List.filterMapMap xs f g) (List.filterMapAll (x => f (g x)) xs h)
 
@@ -706,7 +704,7 @@ theorem List.sumByRangeSplit ∀ (f: Nat → Nat) (t b: Nat)
 -- sums of zero -----------------------------------------------------------------
 
 --| A sum of numbers is 0 only if each is.
-theorem List.sumByZeroElim: ∀ (xs: List a) (f: a → Nat) => List.sumBy xs f = 0 → ∀ (x: a) => x ∈ xs → f x = 0
+theorem List.sumByZeroElim: ∀ (xs: List a) (f: a → Nat) => List.sumBy xs f = 0 → ∀ (x ∈ xs) => f x = 0
   | [], f, h, x, m => m.impossible
   | [y, ..ys], f, h, x, Inl e =>
     rewrite <- e then (Nat.addEqZero (f y) (List.sumBy ys f) (Eq.trans (List.sumByCons ys y f).flipped h)).left
@@ -716,10 +714,9 @@ theorem List.sumByZeroElim: ∀ (xs: List a) (f: a → Nat) => List.sumBy xs f =
       x
       m
 
-theorem List.sumByZeroIntro ∀ (xs: List a) (f: a → Nat) (h: ∀ (x: a) => x ∈ xs → f x = 0): List.sumBy xs f = 0 :=
-  match xs with
-    | [] => byComputing
-    | [y, ..ys] => rewrite List.sumByCons ys y f, h y (Inl byComputing), List.sumByZeroIntro ys f (x m => h x (Inr m))
+theorem List.sumByZeroIntro ∀ (xs: List a) (f: a → Nat) (h: ∀ (x ∈ xs) => f x = 0): List.sumBy xs f = 0 := match xs with
+  | [] => byComputing
+  | [y, ..ys] => rewrite List.sumByCons ys y f, h y (Inl byComputing), List.sumByZeroIntro ys f (x m => h x (Inr m))
 
 --| A count over `from ..< until` is the count over `from ..< cut` when no
 --| number from `cut` on passes: the tail of the range adds nothing.
@@ -1030,9 +1027,13 @@ theorem List.memFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a → 
 theorem List.distinctFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a → b → Bool) (f: a → b → c) (key: c → a)
     (d: List.Distinct xs)
     (distinctEach: ∀ (x: a) => x ∈ xs → List.Distinct (g x))
-    (injective: ∀ (x: a) => x ∈ xs
-      → ∀ (z1 z2: b) => z1 ∈ g x → z2 ∈ g x → p x z1 = True → p x z2 = True → f x z1 = f x z2 → z1 = z2)
-    (keyed: ∀ (x: a) => x ∈ xs → ∀ (z: b) => z ∈ g x → p x z = True → key (f x z) = x):
+    (injective: ∀ (x ∈ xs) => ∀ (z1 z2: b) => z1 ∈ g x
+      → z2 ∈ g x
+      → p x z1 = True
+      → p x z2 = True
+      → f x z1 = f x z2
+      → z1 = z2)
+    (keyed: ∀ (x ∈ xs) => ∀ (z ∈ g x) => p x z = True → key (f x z) = x):
     List.Distinct (List.flatMap xs (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None))) :=
   List.distinctFlatMap
     (x => List.filterMap (g x) (z => if p x z then Some (f x z) else None))
