@@ -34345,7 +34345,7 @@
     {
       "id": 5424,
       "title": "lint_std_fix_skips_a_refused_site_and_writes_the_rest reads live std (expects List.decMem refused at List/Toolkit.sw:639; SW-5414 moved it to 636 and more sites refuse now): plant its case in a std copy like SW-5412's std_copy, so std edits can't break it",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5424",
       "labels": [
@@ -34354,7 +34354,7 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Fails on main after SW-5414 (1 Dec 2026). Also check every other test in crates/cli/tests/tools/lint_fix.rs and std_dir.rs for line numbers or text of the live std, and move them to std_copy too.",
+      "body": "Fails on main after SW-5414 (1 Dec 2026). Also check every other test in crates/cli/tests/tools/lint_fix.rs and std_dir.rs for line numbers or text of the live std, and move them to std_copy too.\n\nPlanted accepted site in std copy; refused decMem found by name. std_dir type_complexity fixed with alias. 21 lint_fix/std_dir tests pass.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
