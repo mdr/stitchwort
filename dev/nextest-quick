@@ -36,6 +36,9 @@ EXTRAS = [
     # SW-4674's is caught the same day (about 0.7 s).
     "(package(stitchwort-driver) & binary(library) & test(=derive_cost::derived_instances_of_wide_constructors_stay_cheap))",
     "(package(stitchwort-cli) & binary(extraction) & test(=extract::generated_code_is_stable))",
+    # Every std tail-recursive definition still compiles to a JS loop, so a
+    # regression like SW-5464's is caught the same day (about 46 s).
+    "(package(stitchwort-cli) & binary(running) & test(=run_js::every_std_tailrec_definition_loops_in_javascript))",
     "(package(stitchwort-cli) & binary(running) & test(/^aoc_answers::(year2021_day(01|03|07)|year2024_day(01|02|03|04|05|07|09)|year2025_day(01|03|05|07))$/))",
 ]
 
