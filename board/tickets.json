@@ -1,5 +1,5 @@
 {
-  "next": 5429,
+  "next": 5430,
   "tickets": [
     {
       "id": 47,
@@ -34349,7 +34349,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Overmind's rolling check, 1 Dec 2026; last passing bench 96345c362 (230 commits back), not bisected. All six move by the same 0.5 MB, so likely something they all load (std growth today: bounded sweep, SW-5411/5416 lemmas, Int ranges, SW-5401's library index edge?). Find which merge(s) moved it (measure the six at a few first-parent points), say whether it's expected growth or a leak/retention, and either fix it or re-record the baseline with the reason (docs/performance log entry, D3444).\n\nOrchestrator, 1 Dec 2026: bisect handed to Overmind's next gap (lanes don't run the benchmark); baseline decision after its report.",
+      "body": "Overmind's rolling check, 1 Dec 2026; last passing bench 96345c362 (230 commits back), not bisected. All six move by the same 0.5 MB, so likely something they all load (std growth today: bounded sweep, SW-5411/5416 lemmas, Int ranges, SW-5401's library index edge?). Find which merge(s) moved it (measure the six at a few first-parent points), say whether it's expected growth or a leak/retention, and either fix it or re-record the baseline with the reason (docs/performance log entry, D3444).\n\nOrchestrator, 1 Dec 2026: bisect handed to Overmind's next gap (lanes don't run the benchmark); baseline decision after its report.\n\nOvermind's bisect (1 Dec 2026): all std, not the compiler (be01f7af8's binary with 96345c362's std peaks the same as the old binary). Growth since the baseline: +496 KB from what the benchmark loads, step by step SW-5058 +100 KB, SW-5068 +294 KB, SW-5196 -378 KB, SW-5290 +312 KB, SW-5322/5325/5323 +65 KB, SW-5401 +36 KB, SW-5411 +48 KB; 96345c362 was already +9.27%. It tracks which declarations load (List/Toolkit, Bool, Ord), not their count (+3% decls, +11% peak). Orchestrator's call: re-record the six check-closed-* baselines with this reason (Overmind measures them on the quiet machine); a profile of what sets the peak during loading is SW-5429.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -34437,6 +34437,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 1 Dec 2026 (SW-5365): yes, the playground shows lint hints. Today they arrive as warnings. Check how the language server marks them (DiagnosticSeverity::Hint / Information) and do the same in web/editor; offer the lint's quick fix as a code action where the editor offers one; keep the_playground_examples_check_and_pass_their_tests failing on any hint in an example.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5429,
+      "title": "Profile what sets the checker's peak heap while loading std: Overmind's SW-5423 bisect found +5 declarations moving check-closed-* peaks by +294 KB and -2 by -378 KB (one moment during loading, not total size)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5423 (1 Dec 2026). Not profiled yet; a heap profile of check-closed-dot at the step commits (SW-5068, SW-5196, SW-5290) would show which structure peaks. Profile before optimising.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
