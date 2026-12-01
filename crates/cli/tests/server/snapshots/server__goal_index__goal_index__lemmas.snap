@@ -2,7 +2,7 @@
 source: crates/cli/tests/server/goal_index.rs
 expression: "format!(\"{made} lemmas, {} goals without one\\n\\n{}\", summary.len() - made,\nsummary.join(\"\\n\"))"
 ---
-180 lemmas, 52 goals without one
+194 lemmas, 52 goals without one
 
 arm-as-written-computes goal 1: no lemma
 arm-as-written-computes goal 2: theorem stepsGoal2: f "" ≠ 0 ∨ "" = "" := ?
@@ -77,6 +77,18 @@ bool-constant-branches goal 2: theorem allTwoGoal1 (b: Bool) (c: Bool): [b, c].a
 bool-constant-branches goal 3: theorem anyTwoGoal1 (b: Bool) (c: Bool): [b, c].any (x => x) = b := ?
 bool-constant-branches goal 4: theorem besideBoolGoal1 (k: Nat) (b: Bool): (k <= 2) = (k <= 2 && b) := ?
 bool-facts-printed-bare goal 1: theorem shownGoal1 (a: Bool) (b: Bool) (n: Nat) (xs: List Nat) (h1: a) (h2: (a && b) = True) (h3: xs.any (x => x <= n)) (h4: a = False) (h5: ¬a) (h6: a ∧ b) (h7: (a = True) = (b = True)): b := ?
+bounded-quantifiers goal 1: theorem listBoundedGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 2: theorem listLongGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 3: theorem setBoundedGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?
+bounded-quantifiers goal 4: theorem setLongGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?
+bounded-quantifiers goal 5: theorem mapBoundedGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?
+bounded-quantifiers goal 6: theorem mapLongGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?
+bounded-quantifiers goal 7: theorem existsBoundedGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 8: theorem existsLongGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?
+bounded-quantifiers goal 9: theorem nestedGoal1 (grid: List (List Nat)): ∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell := ?
+bounded-quantifiers goal 10: theorem groupedGoal1 (xs: List Nat): ∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a := ?
+bounded-quantifiers goal 11: theorem mixedGoal1 (xs: List Nat): ∀ (n: Nat) (x ∈ xs) => n ≤ x + n := ?
+bounded-quantifiers goal 12: theorem namedGoal1 (xs: List Nat): ∀ (x: Nat) (h: x ∈ xs) => h = h := ?
 call-under-binder goal 1: theorem shownGoal1 (xs: List Nat): xs.any isSmall = xs.any (n => isSmall n) := ?
 catch-all-facts goal 1: theorem numbersGoal1 (p: Nat → Prop): p 5 := ?
 catch-all-facts goal 2: theorem numbersGoal2 (p: Nat → Prop): p 7 := ?
@@ -111,6 +123,7 @@ closed-comparison-as-written goal 8: theorem decidedGoal1 (n: Nat): pick True < 
 closed-comparison-as-written goal 9: theorem decidedGoal2 (n: Nat): pick False < 2 := ?
 closed-comparison-as-written goal 10: theorem apartGoal1 (h: 0 < 1 → 2 < 3): 0 < 1 := ?
 closed-comparison-as-written goal 11: theorem underGoal1 (n: Nat) (same: n = n): 0 < 1 := ?
+composition-printed goal 1: theorem shownGoal1 (x: Nat) (h1: (double ∘ succ) x = 8) (h2: succ ∘ double = succ ∘ double) (h3: (double ∘ succ ∘ double) x = x): (double ∘ succ) x = 8 := ?
 constant-by-name goal 1: theorem healedAtMostGoal1 (hitPoints: Nat) (rooms: List Nat) (same: rooms = startingRooms): healed hitPoints ≤ maxHitPoints := ?
 constructor-clash-qualified goal 1: theorem mkIsGoal1 (t: Text): mk t = Doc.Str t := ?
 counterexample-at-hole goal 1: theorem doubleIsSquareGoal1 (n: Nat): n + n = n * n := ?
@@ -219,6 +232,7 @@ rewrite-repeatedly-then-goal goal 1: theorem leftGoal1 (xs: List Nat) (ys: List 
 rewrite-steps goal 1: theorem rewriteStepsGoal1 (a: Nat) (b: Nat) (same: a = b): f (Succ b) = f (Succ b) := ?
 sections goal 1: no lemma
 sections goal 2: theorem countBelowGoal1 (xs: List Nat) (n: Nat): xs.count (< n) ≤ xs.length := ?
+set-map-membership goal 1: theorem shownGoal1 (x: Nat) (s: Set Nat [ord := Std.Nat.instOrd]) (m: Map Nat Text [ord := Std.Nat.instOrd]) (inSet: x ∈ s) (outSet: x ∉ s) (inMap: x ∈ m): x ∈ s ∧ x ∈ m := ?
 settle-from-expected-retried goal 1: theorem holedGoal1: double 0 = 0 := ?
 step-then-folded goal 1: theorem stepsAtOnceGoal1 (a: Nat) (b: Nat): (if True then concatenate a b else 0) = concatenate a b := ?
 sums-as-written goal 1: theorem plusOneGoal1 (x: Nat): x + 1 = 1 + x := ?

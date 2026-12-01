@@ -143,6 +143,34 @@ fn a_pipeline_that_does_not_fit_has_one_stage_a_line() {
 }
 
 #[test]
+fn composition_keeps_its_spelling_and_spaces() {
+    // D1209: each spelling as written, with a space either side.
+    check("def h: Nat → Nat := g∘f\n", "def h: Nat → Nat := g ∘ f\n");
+    check("def h: Nat → Nat := g<<f\n", "def h: Nat → Nat := g << f\n");
+    check(
+        "def h: Nat → Nat := f>>g>>k\n",
+        "def h: Nat → Nat := f >> g >> k\n",
+    );
+    check(
+        "def h: List Nat := xs.map (show ∘ score)\n",
+        "def h: List Nat := xs.map (show ∘ score)\n",
+    );
+    check(
+        "def h: Nat := k (∘ f) (g ∘) (>>)\n",
+        "def h: Nat := k (∘ f) (g ∘) (>>)\n",
+    );
+}
+
+#[test]
+fn a_composition_that_does_not_fit_has_one_function_a_line() {
+    let a = long(50);
+    check(
+        &format!("def x: Nat → Nat := {a}1 >> {a}2 >> {a}3\n"),
+        &format!("def x: Nat → Nat :=\n  {a}1\n    >> {a}2\n    >> {a}3\n"),
+    );
+}
+
+#[test]
 fn a_comma_bracket_breaks_one_item_a_line() {
     // S2, S31, D1012: the opener ends the line, the closer has its own.
     let a = long(50);

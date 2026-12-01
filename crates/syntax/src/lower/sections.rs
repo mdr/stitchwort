@@ -8,7 +8,7 @@
 //! [`is_section_operator`]).
 
 use crate::Span;
-use crate::ast::{BinOp, Expr, Name, NeForm, NodeId, SECTION};
+use crate::ast::{BinOp, COMPOSE, Expr, Name, NeForm, NodeId, SECTION};
 use crate::lexer::Tok;
 use crate::tree::{Element, Leaf, Node, NodeKind};
 
@@ -44,6 +44,8 @@ pub(crate) fn is_operator(tok: &Tok) -> bool {
             | Tok::KwIn
             | Tok::NotIn
             | Tok::Iff
+            | Tok::Compose
+            | Tok::ComposeForward
     )
 }
 
@@ -91,8 +93,20 @@ pub(crate) fn operation(tok: &Tok, at: Span, lhs: Expr, rhs: Expr) -> Expr {
                 Box::new(rhs),
             )
         }
+        Tok::Compose => compose(at, lhs, rhs),
+        Tok::ComposeForward => compose(at, rhs, lhs),
         _ => unreachable!("not an operator"),
     }
+}
+
+/// `g ∘ f`, written at `at`: `Std.Function.compose g f`, the name at the
+/// operator. `f >> g` is the same term.
+pub(crate) fn compose(at: Span, g: Expr, f: Expr) -> Expr {
+    let head = var(COMPOSE, at);
+    Expr::App(
+        Box::new(Expr::App(Box::new(head), Box::new(g))),
+        Box::new(f),
+    )
 }
 
 pub(crate) fn var(text: &str, span: Span) -> Expr {

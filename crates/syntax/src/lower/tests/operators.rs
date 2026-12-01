@@ -563,3 +563,89 @@ fn ne_remembers_whether_it_was_written_ascii_or_unicode() {
         Expr::Binary(BinOp::Ne(NeForm::Unicode), ..)
     ));
 }
+
+#[test]
+fn composition_binds_tighter_than_arithmetic_and_looser_than_application() {
+    // docs/proposals/composition.md §3.2. `g ∘ f` is `Std.Function.compose
+    // g f`, `<<` is the same token, and `f >> g` the same term as `g ∘ f`.
+    let cases = [
+        ("g ∘ f", "((Std.Function.compose g) f)"),
+        ("g << f", "((Std.Function.compose g) f)"),
+        ("f >> g", "((Std.Function.compose g) f)"),
+        // Right-grouping `∘`, left-grouping `>>`: the same term.
+        (
+            "h ∘ g ∘ f",
+            "((Std.Function.compose h) ((Std.Function.compose g) f))",
+        ),
+        (
+            "f >> g >> h",
+            "((Std.Function.compose h) ((Std.Function.compose g) f))",
+        ),
+        // Application first; brackets apply the composite, written flat.
+        ("g ∘ f x", "((Std.Function.compose g) (f x))"),
+        ("(g ∘ f) x", "(((Std.Function.compose g) f) x)"),
+        ("g ∘ f = id", "(Eq ((Std.Function.compose g) f) id)"),
+        // A pipe applies the composite to the value.
+        ("x |> g ∘ f", "(((Std.Function.compose g) f) x)"),
+        ("x |> f >> g", "(((Std.Function.compose g) f) x)"),
+        ("x |> (g ∘ f)", "(((Std.Function.compose g) f) x)"),
+        (
+            "xs.map (show ∘ score)",
+            "(xs.map ((Std.Function.compose show) score))",
+        ),
+        (
+            "not ∘ xs.contains",
+            "((Std.Function.compose not) xs.contains)",
+        ),
+        ("a + g ∘ f", "(Add a ((Std.Function.compose g) f))"),
+        ("a * g ∘ f", "(Mul a ((Std.Function.compose g) f))"),
+        ("!p ∘ q", "((Std.Function.compose (Std.Bool.not p)) q)"),
+        // A method section stops before the operator.
+        (
+            "(.name ∘ parse)",
+            "((Std.Function.compose (\\%section %section.name)) parse)",
+        ),
+        (
+            ".name >> show",
+            "((Std.Function.compose show) (\\%section %section.name))",
+        ),
+    ];
+    for (text, want) in cases {
+        assert_eq!(pipe_shape(text), want, "{text}");
+    }
+}
+
+#[test]
+fn composition_operator_sections() {
+    let cases = [
+        ("(∘ f)", "(\\%section ((Std.Function.compose %section) f))"),
+        ("(g ∘)", "(\\%section ((Std.Function.compose g) %section))"),
+        ("(>> g)", "(\\%section ((Std.Function.compose g) %section))"),
+        ("(f >>)", "(\\%section ((Std.Function.compose %section) f))"),
+    ];
+    for (text, want) in cases {
+        assert_eq!(section_shape(text), want, "{text}");
+    }
+    assert_eq!(
+        section_shape("(∘)"),
+        "(\\%left %right ((Std.Function.compose %left) %right))"
+    );
+    assert_eq!(
+        section_shape("(>>)"),
+        "(\\%left %right ((Std.Function.compose %right) %left))"
+    );
+}
+
+#[test]
+fn composition_directions_dont_mix() {
+    for text in ["g ∘ f >> h", "f >> g << h", "f >> g ∘ h"] {
+        let error = parse_errors(&format!("def t: Nat → Nat := {text}\n"));
+        assert!(error.contains("can't be mixed"), "{text}: {error}");
+    }
+    assert!(parse_module_text("def t: Nat → Nat := h ∘ (f >> g)\n").is_ok());
+    // A line may start with the operator, continuing the line above.
+    assert_eq!(
+        pipe_body("  f\n    >> g\n    >> h"),
+        "((Std.Function.compose h) ((Std.Function.compose g) f))"
+    );
+}

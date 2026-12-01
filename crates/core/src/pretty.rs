@@ -850,8 +850,11 @@ enum Prec {
     /// `a ++ b`: looser than `+`, grouping to the right.
     Append,
     Add,
-    /// `*`, `/`, `%`: tighter than `+`, looser than a prefix minus.
+    /// `*`, `/`, `%`: tighter than `+`, looser than composition.
     Mul,
+    /// `g ∘ f`: tighter than `*`, looser than a prefix minus, grouping to
+    /// the right.
+    Compose,
     /// A prefix minus: tighter than `*`, looser than application.
     Neg,
     App,
@@ -1897,6 +1900,19 @@ impl<'g> Printer<'g> {
         }
         if let Some(shown) = self.bool_logic(names, term) {
             return Some(shown);
+        }
+        // `Function.compose g f` as `g ∘ f`, whichever way it was written
+        // (D3848); applied further, `(g ∘ f) x`.
+        if self.g.env.registry().is_def(Builtin::Compose, *id)
+            && let [g, f, rest @ ..] = args
+        {
+            let g = self.print(names, g, Prec::Neg);
+            let f = self.print(names, f, Prec::Compose);
+            let composite = format!("{g} {} {f}", self.sym("∘", "<<"));
+            if rest.is_empty() {
+                return Some((composite, Prec::Compose));
+            }
+            return Some(self.applied(names, format!("({composite})"), rest.iter().copied()));
         }
         // `if c then a else b`.
         if self.g.env.registry().is_def(Builtin::IfThenElse, *id)

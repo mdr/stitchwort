@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Nat` has no field or function `scale`
+    ╭─[ reject/composition-after-method-section.sw:11:64 ]
+    │
+ 11 │ def scaled (rules: List Rule): List (Nat → Nat) := rules.map (.scale ∘ double)
+    │                                                                ──┬──  
+    │                                                                  ╰──── looked in `Nat`
+────╯

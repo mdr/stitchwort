@@ -94,6 +94,10 @@ pub enum Tok {
     NotIn,
     /// `<->` (or `↔`): `p <-> q` is `Iff p q` (D1202).
     Iff,
+    /// `<<` (or `∘`): `g << f` is `Function.compose g f`, `g` after `f`.
+    Compose,
+    /// `>>`: forward composition, `f >> g` is `g << f`.
+    ComposeForward,
     /// `←`, the Unicode spelling of `<-` (D3823). `<-` itself is two tokens,
     /// `<` and `-` with nothing between them, so that `a<-1` stays a
     /// comparison; the parser reads either spelling where an arrow belongs:
@@ -1048,10 +1052,18 @@ fn lex_from(
                     i += 1;
                     Tok::Le
                 }
+                b'<' if bytes.get(i) == Some(&b'<') => {
+                    i += 1;
+                    Tok::Compose
+                }
                 b'<' => Tok::Lt,
                 b'>' if bytes.get(i) == Some(&b'=') => {
                     i += 1;
                     Tok::Ge
+                }
+                b'>' if bytes.get(i) == Some(&b'>') => {
+                    i += 1;
+                    Tok::ComposeForward
                 }
                 b'>' => Tok::Gt,
                 b'!' => Tok::Bang,
@@ -1418,6 +1430,7 @@ pub const UNICODE_ALIASES: &[(char, &str)] = &[
     ('→', "->"),
     ('↔', "<->"),
     ('←', "<-"),
+    ('∘', "<<"),
     ('∧', "&&"),
     ('∨', "||"),
     ('¬', "!"),
@@ -1436,6 +1449,7 @@ fn unicode_alias(ch: char) -> Option<Tok> {
         '→' => Tok::Arrow,
         '↔' => Tok::Iff,
         '←' => Tok::LeftArrow,
+        '∘' => Tok::Compose,
         '∧' => Tok::AndAnd,
         '∨' => Tok::OrOr,
         '¬' => Tok::Bang,
@@ -1486,7 +1500,6 @@ const UNSUPPORTED: &[(char, &str)] = &[
     ),
     ('·', "write `*`"),
     ('÷', "write `/`"),
-    ('∘', "there's no composition operator: write a lambda"),
 ];
 
 /// The error for a character the lexer doesn't know. For a symbol from
@@ -1908,6 +1921,30 @@ mod tests {
             assert_eq!(tokens(&alias.to_string()), expected, "{alias}");
         }
         assert_eq!(tokens("<-"), Ok(vec![Tok::Lt, Tok::Minus]));
+    }
+
+    #[test]
+    fn composition_tokens() {
+        let lower = |s: &str| Tok::Lower(s.into());
+        assert_eq!(
+            tokens("g<<f g ∘ f f>>g"),
+            Ok(vec![
+                lower("g"),
+                Tok::Compose,
+                lower("f"),
+                lower("g"),
+                Tok::Compose,
+                lower("f"),
+                lower("f"),
+                Tok::ComposeForward,
+                lower("g"),
+            ])
+        );
+        // Longest match: `<<=` is `<<` and `=`, `>>=` is `>>` and `=`, and
+        // `<<-` is `<<` and `-`.
+        assert_eq!(tokens("<<="), Ok(vec![Tok::Compose, Tok::Equals]));
+        assert_eq!(tokens(">>="), Ok(vec![Tok::ComposeForward, Tok::Equals]));
+        assert_eq!(tokens("<<-"), Ok(vec![Tok::Compose, Tok::Minus]));
     }
 
     #[test]

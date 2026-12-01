@@ -17,6 +17,7 @@ Finite
 Text
 Int
 Effect
+Function
 IO
 DecEq
 Compare

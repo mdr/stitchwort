@@ -1,0 +1,650 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem listBoundedGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?",
+      "target": "∀ (x ∈ xs) => x ≤ x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∀ (x ∈ xs) => x ≤ x",
+        "range": [
+          6,
+          61,
+          6,
+          62
+        ]
+      }
+    ],
+    "message": "in `listBounded`",
+    "notes": [],
+    "range": [
+      6,
+      61,
+      6,
+      62
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "L-BOUNDED-FORALL",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              8,
+              37,
+              8,
+              45
+            ],
+            "replacement": "(x ∈ xs)"
+          },
+          {
+            "range": [
+              8,
+              48,
+              8,
+              57
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Write ∀ (x ∈ c)"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`(x ∈ c)` says this shorter",
+        "range": [
+          8,
+          35,
+          8,
+          63
+        ]
+      }
+    ],
+    "message": "write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`",
+    "notes": [
+      "the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∀ (x ∈ c)\" does it"
+    ],
+    "range": [
+      8,
+      35,
+      8,
+      63
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem listLongGoal1 (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?",
+      "target": "∀ (x ∈ xs) => x ≤ x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∀ (x ∈ xs) => x ≤ x",
+        "range": [
+          8,
+          67,
+          8,
+          68
+        ]
+      }
+    ],
+    "message": "in `listLong`",
+    "notes": [],
+    "range": [
+      8,
+      67,
+      8,
+      68
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "s",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem setBoundedGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?",
+      "target": "∀ (x ∈ s) => x ≤ x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "s: Set Nat [ord := Std.Nat.instOrd]\n⊢ ∀ (x ∈ s) => x ≤ x",
+        "range": [
+          11,
+          57,
+          11,
+          58
+        ]
+      }
+    ],
+    "message": "in `setBounded`",
+    "notes": [],
+    "range": [
+      11,
+      57,
+      11,
+      58
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "L-BOUNDED-FORALL",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              13,
+              34,
+              13,
+              42
+            ],
+            "replacement": "(x ∈ s)"
+          },
+          {
+            "range": [
+              13,
+              45,
+              13,
+              53
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Write ∀ (x ∈ c)"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`(x ∈ c)` says this shorter",
+        "range": [
+          13,
+          32,
+          13,
+          59
+        ]
+      }
+    ],
+    "message": "write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`",
+    "notes": [
+      "the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∀ (x ∈ c)\" does it"
+    ],
+    "range": [
+      13,
+      32,
+      13,
+      59
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "s",
+          "type": "Set Nat [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem setLongGoal1 (s: Set Nat [ord := Std.Nat.instOrd]): ∀ (x ∈ s) => x ≤ x := ?",
+      "target": "∀ (x ∈ s) => x ≤ x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "s: Set Nat [ord := Std.Nat.instOrd]\n⊢ ∀ (x ∈ s) => x ≤ x",
+        "range": [
+          13,
+          63,
+          13,
+          64
+        ]
+      }
+    ],
+    "message": "in `setLong`",
+    "notes": [],
+    "range": [
+      13,
+      63,
+      13,
+      64
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "m",
+          "type": "Map Nat Text [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem mapBoundedGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?",
+      "target": "∀ (k ∈ m) => k ≤ k"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "m: Map Nat Text [ord := Std.Nat.instOrd]\n⊢ ∀ (k ∈ m) => k ≤ k",
+        "range": [
+          15,
+          62,
+          15,
+          63
+        ]
+      }
+    ],
+    "message": "in `mapBounded`",
+    "notes": [],
+    "range": [
+      15,
+      62,
+      15,
+      63
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "L-BOUNDED-FORALL",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              17,
+              39,
+              17,
+              47
+            ],
+            "replacement": "(k ∈ m)"
+          },
+          {
+            "range": [
+              17,
+              50,
+              17,
+              58
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Write ∀ (x ∈ c)"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`(x ∈ c)` says this shorter",
+        "range": [
+          17,
+          37,
+          17,
+          64
+        ]
+      }
+    ],
+    "message": "write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`",
+    "notes": [
+      "the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∀ (x ∈ c)\" does it"
+    ],
+    "range": [
+      17,
+      37,
+      17,
+      64
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "m",
+          "type": "Map Nat Text [ord := Std.Nat.instOrd]"
+        }
+      ],
+      "lemma": "theorem mapLongGoal1 (m: Map Nat Text [ord := Std.Nat.instOrd]): ∀ (k ∈ m) => k ≤ k := ?",
+      "target": "∀ (k ∈ m) => k ≤ k"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "m: Map Nat Text [ord := Std.Nat.instOrd]\n⊢ ∀ (k ∈ m) => k ≤ k",
+        "range": [
+          17,
+          68,
+          17,
+          69
+        ]
+      }
+    ],
+    "message": "in `mapLong`",
+    "notes": [],
+    "range": [
+      17,
+      68,
+      17,
+      69
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem existsBoundedGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?",
+      "target": "∃ (x ∈ xs) => x ≤ x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∃ (x ∈ xs) => x ≤ x",
+        "range": [
+          20,
+          63,
+          20,
+          64
+        ]
+      }
+    ],
+    "message": "in `existsBounded`",
+    "notes": [],
+    "range": [
+      20,
+      63,
+      20,
+      64
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "L-BOUNDED-FORALL",
+    "file": 0,
+    "fixes": [
+      {
+        "applicability": "certain",
+        "edits": [
+          {
+            "range": [
+              22,
+              39,
+              22,
+              47
+            ],
+            "replacement": "(x ∈ xs)"
+          },
+          {
+            "range": [
+              22,
+              50,
+              22,
+              59
+            ],
+            "replacement": ""
+          }
+        ],
+        "title": "Write ∀ (x ∈ c)"
+      }
+    ],
+    "labels": [
+      {
+        "file": 0,
+        "message": "`(x ∈ c)` says this shorter",
+        "range": [
+          22,
+          37,
+          22,
+          65
+        ]
+      }
+    ],
+    "message": "write `∃ (x: T) => x ∈ c ∧ P` as `∃ (x ∈ c) => P`",
+    "notes": [
+      "the same term: `∃ (x ∈ c) => P` is `∃ (x: T) => x ∈ c ∧ P`, and the goal prints it that way too (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∀ (x ∈ c)\" does it"
+    ],
+    "range": [
+      22,
+      37,
+      22,
+      65
+    ],
+    "severity": "hint"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem existsLongGoal1 (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?",
+      "target": "∃ (x ∈ xs) => x ≤ x"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∃ (x ∈ xs) => x ≤ x",
+        "range": [
+          22,
+          69,
+          22,
+          70
+        ]
+      }
+    ],
+    "message": "in `existsLong`",
+    "notes": [],
+    "range": [
+      22,
+      69,
+      22,
+      70
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "grid",
+          "type": "List (List Nat)"
+        }
+      ],
+      "lemma": "theorem nestedGoal1 (grid: List (List Nat)): ∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell := ?",
+      "target": "∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "grid: List (List Nat)\n⊢ ∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell",
+        "range": [
+          25,
+          88,
+          25,
+          89
+        ]
+      }
+    ],
+    "message": "in `nested`",
+    "notes": [],
+    "range": [
+      25,
+      88,
+      25,
+      89
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem groupedGoal1 (xs: List Nat): ∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a := ?",
+      "target": "∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a",
+        "range": [
+          27,
+          67,
+          27,
+          68
+        ]
+      }
+    ],
+    "message": "in `grouped`",
+    "notes": [],
+    "range": [
+      27,
+      67,
+      27,
+      68
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem mixedGoal1 (xs: List Nat): ∀ (n: Nat) (x ∈ xs) => n ≤ x + n := ?",
+      "target": "∀ (n: Nat) (x ∈ xs) => n ≤ x + n"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∀ (n: Nat) (x ∈ xs) => n ≤ x + n",
+        "range": [
+          30,
+          68,
+          30,
+          69
+        ]
+      }
+    ],
+    "message": "in `mixed`",
+    "notes": [],
+    "range": [
+      30,
+      68,
+      30,
+      69
+    ],
+    "severity": "goal"
+  },
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "xs",
+          "type": "List Nat"
+        }
+      ],
+      "lemma": "theorem namedGoal1 (xs: List Nat): ∀ (x: Nat) (h: x ∈ xs) => h = h := ?",
+      "target": "∀ (x: Nat) (h: x ∈ xs) => h = h"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "xs: List Nat\n⊢ ∀ (x: Nat) (h: x ∈ xs) => h = h",
+        "range": [
+          33,
+          67,
+          33,
+          68
+        ]
+      }
+    ],
+    "message": "in `named`",
+    "notes": [],
+    "range": [
+      33,
+      67,
+      33,
+      68
+    ],
+    "severity": "goal"
+  }
+]

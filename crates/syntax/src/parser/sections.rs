@@ -75,7 +75,9 @@ impl Parser<'_> {
         let operator = right.expect("checked by operator_section_ahead");
         match self.tokens[operator].tok {
             Tok::Plus => self.mul_expr()?,
-            Tok::Star | Tok::Slash | Tok::Percent => self.unary()?,
+            Tok::Star | Tok::Slash | Tok::Percent | Tok::Compose | Tok::ComposeForward => {
+                self.unary()?
+            }
             Tok::PlusPlus => self.add_expr()?,
             Tok::AndAnd | Tok::OrOr | Tok::Iff => self.cmp_expr()?,
             _ => self.append_expr()?,
@@ -99,7 +101,9 @@ impl Parser<'_> {
     fn section_operand(&mut self, tok: &Tok) -> Result<()> {
         match tok {
             Tok::Plus => self.mul_expr(),
-            Tok::Star | Tok::Slash | Tok::Percent => self.unary(),
+            Tok::Star | Tok::Slash | Tok::Percent | Tok::Compose | Tok::ComposeForward => {
+                self.unary()
+            }
             Tok::AndAnd => self.cmp_expr(),
             Tok::OrOr => {
                 // `a && b && c`, grouping to the right.

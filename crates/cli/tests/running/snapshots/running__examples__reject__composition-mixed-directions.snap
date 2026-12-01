@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: `∘` and `>>` can't be mixed without brackets
+   ╭─[ reject/composition-mixed-directions.sw:9:32 ]
+   │
+ 9 │ def mixed: Nat → Nat := double ∘ succ >> double
+   │                                ┬      ─┬  
+   │                                ╰────────── this composes right to left
+   │                                        │  
+   │                                        ╰── and this left to right
+   │ 
+   │ Note: write the chain in one direction, `h ∘ g ∘ f` or `f >> g >> h`, or bracket a part: `h ∘ (f >> g)`
+───╯

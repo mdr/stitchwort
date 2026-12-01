@@ -94,8 +94,26 @@ pub const NAMELESS: &str = "_";
 
 /// The library functions the parser writes at an operator, so the function
 /// of an application is at the operator rather than before its operands:
-/// `p <-> q` is `Std.Iff p q`, and `x !in xs` is `Std.Bool.not (x in xs)`.
-pub const OPERATOR_HEADS: &[&str] = &["Std.Iff", "Std.Bool.not"];
+/// `p <-> q` is `Std.Iff p q`, `x !in xs` is `Std.Bool.not (x in xs)`, and
+/// `g ∘ f` is `Std.Function.compose g f`.
+pub const OPERATOR_HEADS: &[&str] = &["Std.Iff", "Std.Bool.not", COMPOSE];
+
+/// The function `g ∘ f`, `g << f` and `f >> g` write.
+pub const COMPOSE: &str = "Std.Function.compose";
+
+/// Whether `e` is a composition written with an operator, `g ∘ f` or
+/// `f >> g`: [`COMPOSE`] applied to two arguments, written after one of
+/// them (a call `Std.Function.compose g f` writes it first).
+pub fn is_composition(e: &Expr) -> bool {
+    let Expr::App(gf, f) = e else {
+        return false;
+    };
+    let Expr::App(head, g) = &**gf else {
+        return false;
+    };
+    matches!(&**head, Expr::Var(n)
+        if n.text == COMPOSE && n.span.start > g.span().start.min(f.span().start))
+}
 
 fn is_operator_head_var(e: &Expr) -> bool {
     matches!(e, Expr::Var(n) if OPERATOR_HEADS.contains(&n.text.as_str()))
@@ -592,6 +610,13 @@ impl Expr {
                 Expr::Binary(BinOp::Lt | BinOp::Le, a, b) => break a.span().to(b.span()),
                 Expr::App(f, arg) if is_operator_head_var(f) => {
                     break f.own_span().to(arg.span());
+                }
+                // `f >> g` is `compose g f`, its parts in neither order.
+                Expr::App(gf, f)
+                    if matches!(&**gf, Expr::App(head, _)
+                        if matches!(&**head, Expr::Var(n) if n.text == COMPOSE)) =>
+                {
+                    break gf.span().to(f.span());
                 }
                 Expr::App(a, _)
                 | Expr::Arrow(a, _)

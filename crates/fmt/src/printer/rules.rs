@@ -152,6 +152,7 @@ fn level(tok: &Tok) -> Option<u8> {
         Plus | Minus => 6,
         Star | Slash | Percent => 7,
         PipeGt => 8,
+        Compose | ComposeForward => 9,
         _ => return None,
     })
 }

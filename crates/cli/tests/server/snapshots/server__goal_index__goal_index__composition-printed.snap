@@ -1,0 +1,54 @@
+---
+source: crates/cli/tests/server/goal_index.rs
+expression: json
+---
+[
+  {
+    "code": "GOAL",
+    "file": 0,
+    "fixes": [],
+    "goal": {
+      "hypotheses": [
+        {
+          "name": "x",
+          "type": "Nat"
+        },
+        {
+          "name": "h1",
+          "type": "(double ∘ succ) x = 8"
+        },
+        {
+          "name": "h2",
+          "type": "succ ∘ double = succ ∘ double"
+        },
+        {
+          "name": "h3",
+          "type": "(double ∘ succ ∘ double) x = x"
+        }
+      ],
+      "lemma": "theorem shownGoal1 (x: Nat) (h1: (double ∘ succ) x = 8) (h2: succ ∘ double = succ ∘ double) (h3: (double ∘ succ ∘ double) x = x): (double ∘ succ) x = 8 := ?",
+      "target": "(double ∘ succ) x = 8"
+    },
+    "labels": [
+      {
+        "file": 0,
+        "message": "x: Nat\nh1: (double ∘ succ) x = 8\nh2: succ ∘ double = succ ∘ double\nh3: (double ∘ succ ∘ double) x = x\n⊢ (double ∘ succ) x = 8",
+        "range": [
+          13,
+          2,
+          13,
+          3
+        ]
+      }
+    ],
+    "message": "in `shown`",
+    "notes": [],
+    "range": [
+      13,
+      2,
+      13,
+      3
+    ],
+    "severity": "goal"
+  }
+]

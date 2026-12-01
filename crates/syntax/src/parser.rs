@@ -296,6 +296,11 @@ struct Modes {
     /// value left from an expression already read names a token behind the
     /// parser.
     section_head: Option<usize>,
+    /// The token of a method section that a composition after it has
+    /// already ended (`.name ∘ parse`, [`Parser::compose_chain`]), so the
+    /// expression's parser doesn't mark the whole expression as the
+    /// section.
+    section_closed: Option<usize>,
 }
 
 /// What a recovery point restores before it carries on past an error
@@ -919,6 +924,7 @@ impl<'t> Parser<'t> {
             | Tok::OrOr
             | Tok::Arrow
             | Tok::Iff
+            | Tok::Compose
             | Tok::LeftArrow
             | Tok::NotEq
             | Tok::Le
@@ -962,6 +968,8 @@ impl<'t> Parser<'t> {
                 | Tok::Star
                 | Tok::Slash
                 | Tok::Percent
+                | Tok::Compose
+                | Tok::ComposeForward
                 | Tok::NotIn
         )
     }
@@ -3858,7 +3866,7 @@ impl<'t> Parser<'t> {
         if self.peek() == Some(&Tok::Iff) {
             self.iff(start)?;
         }
-        if section {
+        if section && self.modes.section_closed != Some(start as usize) {
             self.node(start, NodeKind::Section);
         }
         if self.peek() == Some(&Tok::Arrow) {
@@ -4375,7 +4383,7 @@ impl<'t> Parser<'t> {
                     self.modes.section_head = Some(self.pos);
                 }
                 self.append_expr()?;
-                if section {
+                if section && self.modes.section_closed != Some(operand as usize) {
                     self.node(operand, NodeKind::Section);
                 }
             }
@@ -4714,14 +4722,60 @@ impl<'t> Parser<'t> {
         Ok(())
     }
 
-    /// `*`, `/`, `%`: left-associative, binding tighter than `+`.
+    /// `*`, `/`, `%`: left-associative, binding tighter than `+`. Each
+    /// operand may be a composition, `g ∘ f`, which binds tighter still.
     fn mul_expr(&mut self) -> Result<()> {
         let start = self.mark();
         self.unary()?;
+        if matches!(self.peek(), Some(Tok::Compose | Tok::ComposeForward)) {
+            self.compose_chain(start)?;
+        }
         while matches!(self.peek(), Some(Tok::Star | Tok::Slash | Tok::Percent)) {
             self.bump();
+            let operand = self.mark();
             self.unary()?;
+            if matches!(self.peek(), Some(Tok::Compose | Tok::ComposeForward)) {
+                self.compose_chain(operand)?;
+            }
             self.node(start, NodeKind::Binary);
+        }
+        Ok(())
+    }
+
+    /// `h ∘ g ∘ f` (or `<<`), grouping to the right, or `f >> g >> h`,
+    /// grouping to the left, after the first operand, from token `start`:
+    /// tighter than `*`, looser than a prefix `!` or `-` and application,
+    /// so `g ∘ f x` is `g ∘ (f x)` and `!p ∘ q` is `(!p) ∘ q`. Both
+    /// groupings give the same term, `h ∘ (g ∘ f)`; mixing the two
+    /// directions needs brackets. A method section that starts the chain
+    /// stops before the operator, so `.name ∘ parse` composes the section:
+    /// the operands are functions (docs/proposals/composition.md §3.2). Out
+    /// of line, as `logic_chain` is, so the frames of other expressions
+    /// stay as they were.
+    #[inline(never)]
+    fn compose_chain(&mut self, start: u32) -> Result<()> {
+        if self.modes.section_head == Some(start as usize) {
+            self.node(start, NodeKind::Section);
+            self.modes.section_closed = Some(start as usize);
+        }
+        let first = self.tokens[self.pos].tok.clone();
+        let first_op = self.here();
+        let mut operands = vec![start];
+        while let Some(tok @ (Tok::Compose | Tok::ComposeForward)) = self.peek() {
+            if *tok != first {
+                return Err(mixed_composition(first_op, first == Tok::Compose, self.here()).into());
+            }
+            self.bump();
+            let operand = self.mark();
+            self.unary()?;
+            if first == Tok::ComposeForward {
+                self.node(start, NodeKind::Binary);
+            } else {
+                operands.push(operand);
+            }
+        }
+        if first == Tok::Compose {
+            self.mark_right_nested(&operands);
         }
         Ok(())
     }
@@ -5598,6 +5652,8 @@ fn describe(tok: &Tok) -> String {
         Tok::KwIn => "`in`".into(),
         Tok::NotIn => "`!in`".into(),
         Tok::Iff => "`<->`".into(),
+        Tok::Compose => "`<<`".into(),
+        Tok::ComposeForward => "`>>`".into(),
         Tok::LeftArrow => "`<-`".into(),
         Tok::KwExists => "`exists`".into(),
         Tok::KwForall => "`forall`".into(),
@@ -5611,6 +5667,25 @@ fn describe(tok: &Tok) -> String {
         Tok::DotDotEq => "`..=`".into(),
         Tok::At => "`@[`".into(),
     }
+}
+
+/// `E-PARSE`: `∘` (or `<<`) and `>>` in one chain without brackets, the
+/// first at `first` (`backward` if it is `∘`), the second at `here`.
+#[cold]
+#[inline(never)]
+fn mixed_composition(first: Span, backward: bool, here: Span) -> Diagnostic {
+    let (first_label, here_label) = if backward {
+        ("this composes right to left", "and this left to right")
+    } else {
+        ("this composes left to right", "and this right to left")
+    };
+    Diagnostic::error("E-PARSE", "`∘` and `>>` can't be mixed without brackets")
+        .with_label(first, first_label)
+        .with_label(here, here_label)
+        .with_note(
+            "write the chain in one direction, `h ∘ g ∘ f` or `f >> g >> h`, or bracket a \
+             part: `h ∘ (f >> g)`",
+        )
 }
 
 /// `E-PARSE`: a lambda's parameter with a default value.
