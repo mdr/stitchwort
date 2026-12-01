@@ -34719,9 +34719,9 @@
     {
       "id": 5442,
       "title": "stitchwort explain CODE: checked examples per error code, and a JSON list of all codes (idea 3; Lom, Vera, X07)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5442",
       "labels": [
         "kind:feature",
         "impact:medium"
