@@ -1,5 +1,5 @@
 {
-  "next": 5399,
+  "next": 5401,
   "tickets": [
     {
       "id": 47,
@@ -33843,6 +33843,40 @@
       ],
       "epic": "syntax-language",
       "body": "Stage 2 of docs/proposals/bounded-quantifiers.md; after SW-5397. Sonnet, 20 min. Moving the construct into a slice is Matt's (D3688).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5399,
+      "title": "arithmetic can't prove ∀ (n: Nat) => n ∈ [1, 2, 3] → n < 5: its case split on the membership stops at 3 = n ∨ Void and reports n = 5",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-5397's lane (1 Dec 2026). The written-out form fails the same way; not caused by the bounded sugar. Reproduce first.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5400,
+      "title": "Parser::spelled shows ∉ as `!in`: it tells the spellings apart by byte length, and ∉ and !in are both 3 bytes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:cosmetic"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5397's lane (1 Dec 2026): crates/syntax/src/parser.rs. Messages that use spelled with ∉ print the wrong spelling. Fix by the token's text, with a test.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
