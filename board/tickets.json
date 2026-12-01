@@ -34541,7 +34541,7 @@
     {
       "id": 5435,
       "title": "Row-polymorphic higher-order call fixes its effect row from the first argument: compose double parse (double: Nat → Nat, parse: Text → {Fail} Nat) fails E-TYPE-MISMATCH; eta-expanding the first argument works. Also (x => double (parse x)) t in a {Fail} function: 'expected Nat, but this has type {Fail} Nat'",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5435",
       "labels": [
@@ -34550,7 +34550,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5431's probes (1 Dec 2026), scratchpad lane-5431/probe. Blocks composition stage 1 (∘ over effectful functions).",
+      "body": "From SW-5431's probes (1 Dec 2026), scratchpad lane-5431/probe. Blocks composition stage 1 (∘ over effectful functions).\n\nLane (Opus, 1 Dec): fixed both symptoms in the elaborator, no kernel change (3c094052f). (1) A pure named function passed where a later parameter shares a still-unknown bare row is held to the application's end (check.rs explicit_arg_ready / finish_application, effects::pure_fits_unknown_row), so compose double parse is Text → {Fail} Nat; not held when a later lambda performs nothing (its term would change). (2) Separate cause: may_perform didn't look into a lambda at a call's head; (x => double (parse x)) t now runs the body (effects::lambda_body_reached). Examples: accept/pure-function-in-open-row.sw, reject/effectful-function-as-pure-in-row.sw, reject/effectful-composition-in-pure-function.sw. Prelude and row examples' hashes unchanged.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
