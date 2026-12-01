@@ -12,7 +12,7 @@ import Std (Char, Fail, IO, List, Map, NonEmptyList, Option, Parse, Text)
 def main(): {IO, Fail} () :=
   let boxIds := parseBoxIds IO.readAll()
   IO.print "Part 1: ${solvePart1 boxIds}"
-  IO.print "Part 2: ${solvePart2 boxIds}"
+  IO.print "Part 2: ${solvePart2 boxIds |> .orFail "no two box IDs differ at exactly one position"}"
 
 --| The puzzle input: one box ID per line, such as `abcdef`.
 def parseBoxIds (input: Text): {Fail} List BoxId :=

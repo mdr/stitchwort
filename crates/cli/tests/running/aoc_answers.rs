@@ -16,6 +16,11 @@ static SPAWN: Mutex<()> = Mutex::new(());
 
 /// Each day's answers: the year, the day, part 1 and part 2.
 const ANSWERS: &[(&str, &str, &str, &str)] = &[
+    ("2018", "01", "582", "488"),
+    ("2018", "02", "7350", "wmlnjevbfodamyiqpucrhsukg"),
+    ("2018", "03", "103806", "625"),
+    ("2018", "04", "36898", "80711"),
+    ("2018", "05", "10878", "6874"),
     ("2020", "01", "1016619", "218767230"),
     ("2020", "02", "603", "404"),
     ("2020", "03", "276", "7812180000"),
@@ -90,6 +95,7 @@ const ANSWERS: &[(&str, &str, &str, &str)] = &[
     ("2025", "07", "1594", "15650261281478"),
     ("2025", "08", "42315", "8079278220"),
     ("2025", "09", "4756718172", "1665679194"),
+    ("2026", "01", "39288496", "102181716"),
 ];
 
 /// Days whose `main` takes minutes, left out of the runs over every day: each
@@ -149,6 +155,31 @@ fn check_with(year: &str, day: &str, cache: &[&str]) {
 
 fn check(year: &str, day: &str) {
     check_with(year, day, &["--no-cache"]);
+}
+
+#[test]
+fn year2018_day01() {
+    check("2018", "01");
+}
+
+#[test]
+fn year2018_day02() {
+    check("2018", "02");
+}
+
+#[test]
+fn year2018_day03() {
+    check("2018", "03");
+}
+
+#[test]
+fn year2018_day04() {
+    check("2018", "04");
+}
+
+#[test]
+fn year2018_day05() {
+    check("2018", "05");
 }
 
 #[test]
@@ -446,6 +477,11 @@ fn year2025_day08() {
 #[test]
 fn year2025_day09() {
     check("2025", "09");
+}
+
+#[test]
+fn year2026_day01() {
+    check("2026", "01");
 }
 
 /// Each day run from the check cache a whole project `check` wrote, as
