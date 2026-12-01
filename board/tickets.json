@@ -34898,7 +34898,7 @@
     {
       "id": 5453,
       "title": "Held grew to 232 bytes (bound 208) from SW-5435's open_rows Vec in struct Held (check.rs): box the field (check::tests::held_size_is_bounded red on main)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5453",
       "labels": [
@@ -34907,10 +34907,12 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind, 6492fdfa1 merge tests (1 Dec 2026, ~18:32); cause 3c094052f.",
+      "body": "Overmind, 6492fdfa1 merge tests (1 Dec 2026, ~18:32); cause 3c094052f.\n\nModel result: DeepSeek, worked, ~12 min (est. 15). postponed and open_rows share one Option<Box<Deferred>>, made at the first hold: Held 232 -> 192 bytes (boxing open_rows alone gave 216). Verified: held_size_is_bounded, hash_stability prelude/examples, examples: 20 passed.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "c0b8fee26"
+      ]
     },
     {
       "id": 5454,
