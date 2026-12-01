@@ -1,5 +1,5 @@
 {
-  "next": 5423,
+  "next": 5424,
   "tickets": [
     {
       "id": 47,
@@ -34312,6 +34312,23 @@
       ],
       "epic": "std-library",
       "body": "AoC session for Matt, 1 Dec 2026, from aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw 'Std candidates' (5091f1399): (1) sumMapIsSumBy ∀ [auto add: Add b] (xs: List a) (f: a → b): (xs.map f).sum = xs.sumBy f. (2) sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat) (each: ∀ (x ∈ xs) => least ≤ f x): xs.length * least ≤ xs.sumBy f, plus the at-most twin. (3) ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1). Also offered, maybe too specific: withinReach (Plane.sw / Part2.sw), the 1-D 'summed distance to v under limit keeps v within limit / n of their range' on a non-empty list; judge whether it fits std (orchestrator's call, reasons in the report). Check std first for existing equivalents. Names: orchestrator's call. Tell the AoC session when landed; don't edit aoc/.\n\nCorrection from the AoC session: withinReach is in aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw with the other three, not Plane.sw.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5423,
+      "title": "Red on main (Overmind, be01f7af8): bench counts_have_not_regressed: peak heap +11.2% (4.4 → 4.9 MB) on six check-closed-* benchmarks (print, dot, eqeq, list-eqeq, if-less, byComputing), over the +10% threshold",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind's rolling check, 1 Dec 2026; last passing bench 96345c362 (230 commits back), not bisected. All six move by the same 0.5 MB, so likely something they all load (std growth today: bounded sweep, SW-5411/5416 lemmas, Int ranges, SW-5401's library index edge?). Find which merge(s) moved it (measure the six at a few first-parent points), say whether it's expected growth or a leak/retention, and either fix it or re-record the baseline with the reason (docs/performance log entry, D3444).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
