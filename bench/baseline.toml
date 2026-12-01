@@ -159,38 +159,38 @@ peak_bytes = 393012
 time_ms = 21.4
 
 [check-closed-print]
-steps = 1311873
-visits = 265737
-allocations = 1676261
-peak_bytes = 4383691
+steps = 1386107
+visits = 278507
+allocations = 1781302
+peak_bytes = 4876434
 time_ms = 220.3
 
 [check-closed-dot]
-steps = 1310965
-visits = 265561
-allocations = 1675057
-peak_bytes = 4382397
+steps = 1385199
+visits = 278333
+allocations = 1780123
+peak_bytes = 4875140
 time_ms = 199.9
 
 [check-closed-eqeq]
-steps = 1311081
-visits = 265609
-allocations = 1675223
-peak_bytes = 4382215
+steps = 1385315
+visits = 278379
+allocations = 1780280
+peak_bytes = 4874958
 time_ms = 197.1
 
 [check-closed-list-eqeq]
-steps = 1311456
-visits = 265654
-allocations = 1675623
-peak_bytes = 4382524
+steps = 1385692
+visits = 278418
+allocations = 1780649
+peak_bytes = 4875267
 time_ms = 163.1
 
 [check-closed-if-less]
-steps = 1311776
-visits = 265988
-allocations = 1676313
-peak_bytes = 4382557
+steps = 1386010
+visits = 278754
+allocations = 1781377
+peak_bytes = 4875300
 time_ms = 224.5
 
 [check-closed-indexed]
@@ -283,10 +283,10 @@ peak_bytes = 105003727
 time_ms = 263.9
 
 [check-closed-byComputing]
-steps = 1311004
-visits = 265575
-allocations = 1675138
-peak_bytes = 4382860
+steps = 1385240
+visits = 278347
+allocations = 1780201
+peak_bytes = 4875603
 time_ms = 189.9
 
 [std]

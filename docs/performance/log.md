@@ -46,6 +46,19 @@ in [../proposals/README.md](../proposals/README.md).
 
 ## 30 Nov 2026
 
+### SW-5423: the six `check-closed-*` benchmarks re-recorded; std grew, the elaborator didn't (1 Dec 2026)
+
+The closed-program benchmarks (print, dot, eqeq, list-eqeq, if-less,
+byComputing) each check a small file against std's prelude, so their counts
+follow std's size. Over November std gained lemmas and lint sweeps, and the
+six moved together by nearly identical amounts: steps +74,235 (+5.7%),
+visits +12,770 (+4.8%), allocations +105,045 (+6.3%), peak_bytes exactly
++492,743 (+11.2%). Overmind bisected peak_bytes to std commits, with no
+compiler change (SW-5423); SW-5429 profiles what sets the peak. Counts
+re-recorded at 5e7e93e8d (jobs 8, 5 runs, Overmind). time_ms is left as
+recorded on 26 Nov (acf3237b1): Overmind's 311-319 ms come from a different
+machine, and the baseline's times are only comparable on one machine.
+
 ### SW-5302: `rename` and the trial commands check in parallel: `Aoc.Common.adjacent` 27.6 s -> 12.6 s (62 s -> 20 s when both checks elaborate), one day unchanged
 
 - **Problem.** `rename` and the commands built on the trial checked
