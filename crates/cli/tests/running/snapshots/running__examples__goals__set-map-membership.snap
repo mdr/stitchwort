@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `shown`
+    ╭─[ goals/set-map-membership.sw:10:3 ]
+    │
+ 10 │   ?
+    │   ┬  
+    │   ╰── x: Nat
+    │       s: Set Nat [ord := Std.Nat.instOrd]
+    │       m: Map Nat Text [ord := Std.Nat.instOrd]
+    │       inSet: x ∈ s
+    │       outSet: x ∉ s
+    │       inMap: x ∈ m
+    │       ⊢ x ∈ s ∧ x ∈ m
+────╯

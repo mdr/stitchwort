@@ -2054,6 +2054,17 @@ impl<'g> Printer<'g> {
                 let rhs = self.print(names, rhs, Prec::Add);
                 (format!("{lhs} {op} {rhs}"), Prec::Eq)
             }
+            // A set's or a map's `s.contains x = True` as `x ∈ s`, as it
+            // is written (docs/syntax.md, `L-MEMBERSHIP`).
+            Term::Eq(_, a, b)
+                if !self.show_hidden.get()
+                    && self.is_ctor(b, Builtin::True)
+                    && let Some((x, container)) = self.keyed_membership(a) =>
+            {
+                let x = self.print(names, x, Prec::Add);
+                let container = self.print(names, container, Prec::Range);
+                (format!("{x} {} {container}", self.sym("∈", "in")), Prec::Eq)
+            }
             // A test being `True` as the test alone, `c.isDigit`, which reads
             // back to this where a proposition is expected
             // (docs/proposals/bool-as-proposition.md §4.4).
@@ -2237,6 +2248,18 @@ impl<'g> Printer<'g> {
             let a = self.print(names, a, Prec::Range);
             let b = self.print(names, b, Prec::Range);
             return (format!("{a} {} {b}", self.sym("≠", "!=")), Prec::Eq);
+        }
+        if let Term::Eq(_, test, t) = prop.strip_loc()
+            && !self.show_hidden.get()
+            && self.is_ctor(t, Builtin::True)
+            && let Some((x, container)) = self.keyed_membership(test)
+        {
+            let x = self.print(names, x, Prec::Add);
+            let container = self.print(names, container, Prec::Range);
+            return (
+                format!("{x} {} {container}", self.sym("∉", "!in")),
+                Prec::Eq,
+            );
         }
         if !self.show_hidden.get()
             && let Some((x, under, xs)) = self.membership(prop)
@@ -2900,6 +2923,19 @@ impl<'g> Printer<'g> {
                 };
                 (matches!(y.strip_loc(), Term::Var(0)) && !x.mentions(0)).then_some((&**x, 1, *xs))
             }
+            _ => None,
+        }
+    }
+
+    /// The key and the container of `Set.contains s x` or `Map.contains m x`,
+    /// the test that `x ∈ s` on a set or a map elaborates to being `True`.
+    fn keyed_membership<'t>(&self, test: &'t Term) -> Option<(&'t Term, &'t Term)> {
+        let (head, args) = explicit_spine(test.strip_loc());
+        let Term::Def(d) = head else {
+            return None;
+        };
+        match (&*self.g.def(*d).path, &args[..]) {
+            ("Std.Set.contains" | "Std.Map.contains", [container, x]) => Some((x, container)),
             _ => None,
         }
     }
