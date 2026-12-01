@@ -1,5 +1,5 @@
 {
-  "next": 5378,
+  "next": 5379,
   "tickets": [
     {
       "id": 47,
@@ -33449,6 +33449,23 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 1 Dec 2026: 'Tests should be the default tab I think'. Open on Tests. Orchestrator's call: an entry with no tests (most tour examples) opens on Check rather than an empty 'No tests yet' panel. A tab the viewer picked, or one a direct link names, still wins. Given to the SW-5373 lane (same file).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5378,
+      "title": "Playground: the first visit in a fresh browser shows 'The project didn't load' (NetworkError); a reload works",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 1 Dec 2026, local serve of the SW-5373 lane (web/serve.sh, port 8000), Firefox with a clean profile, opening #aoc/2026/day01: the first load showed \"The project didn't load\" and \"The bundled project couldn't be fetched: NetworkError when attempting to fetch resource.\", with the example dropdown on \"Proofs about lists\". A reload worked.\n\nServer log: every request in the first load returned 200 (782 aoc files, the manifests, the wasm) except /favicon.ico (404). So the failure was in the browser.\n\nSuspected cause (unconfirmed): web/coi-serviceworker.js (vendored coi-serviceworker 0.1.7) registers on a first visit and then calls window.location.reload() to get cross-origin isolation (lines 129-136). The app has already started fetching the project's ~780 files by then; the reload aborts those fetches, which reject with NetworkError, and the error is rendered. The published site uses the same worker (GitHub Pages can't send COOP/COEP), so every first-time visitor probably sees this.\n\nFix: reproduce first, in a fresh browser profile (headless Chrome with a new user-data-dir, and Firefox if available). Then don't start loading, or don't report a failure, until the page is cross-origin isolated or the worker's reload has been ruled out. For example, skip the app's start when coi-serviceworker is about to reload, or treat an aborted fetch during unload as no error. Add a browser test with a fresh profile.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
