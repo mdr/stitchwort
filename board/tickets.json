@@ -1,5 +1,5 @@
 {
-  "next": 5393,
+  "next": 5394,
   "tickets": [
     {
       "id": 47,
@@ -33729,6 +33729,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5370's lane (1 Dec 2026), unchecked.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5393,
+      "title": "Bounded quantifiers: ∀ (x ∈ xs) => P and ∃ (x ∈ xs) => P as sugar (D3840; reopens D1206)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5393",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 1 Dec 2026: 'Would/could we ever consider syntax sugar for theorems along the lines of ∀ (id: ContainerId) => id ∈ [a, b, c] -> ... as ∀ (id ∈ [a, b, c]) -> ... (either with explicit type annotation or without if it can be inferred and is obvious to a reader)'. D3840 (Matt): yes, reopening D1206 (docs/proposals/logic-notation.md: not now, because (e in xs) -> … already means an implication over an e in scope; the ∀ form avoids that). Stage 0: Opus design note docs/proposals/bounded-quantifiers.md; then build lanes.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
