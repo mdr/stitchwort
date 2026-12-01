@@ -281,6 +281,9 @@ impl LibraryIndex {
         }
         instances_beside(&index, &scratch)?;
         let mut needs: Vec<Needs> = Vec::new();
+        // The files that write a range, whose `Int` reading is in a file of
+        // its own (`Int/Range.sw`), itself built on files with ranges.
+        let mut ranges: Vec<usize> = Vec::new();
         for (f, file) in index.files.iter().enumerate() {
             let mut n = Needs::default();
             // The file's own imports are in scope for its references, so a
@@ -292,6 +295,12 @@ impl LibraryIndex {
             scratch.add_imports(&file.module().imports, true, &mut ignored);
             for (decl, equations) in grouped(&file.module().decls) {
                 for (r, _) in decl_refs(decl, equations) {
+                    if let Ref::Name(name) = &r
+                        && std::ptr::eq(*name, &crate::module::RANGE[1])
+                    {
+                        ranges.push(f);
+                        continue;
+                    }
                     scratch.note_library_use(&index, &r, &mut n);
                 }
             }
@@ -304,6 +313,19 @@ impl LibraryIndex {
         for (file, n) in index.files.iter_mut().zip(&needs) {
             file.edges = n.files.iter().copied().collect();
             file.equation_needs = n.equations.clone();
+        }
+        // A range's `Int.range` is needed only where that file doesn't need
+        // the one writing the range, as for a dot call's target below: the
+        // `Nat` ranges of the list files are those `Int.range` is made of.
+        // A library file below it that wants an `Int` range can't have one.
+        if let Some(int_range) = index.owner("Std.Int.range") {
+            let below = index.closure(&BTreeSet::from([int_range]), &|_| false);
+            ranges.dedup();
+            for f in ranges {
+                if !below.contains(&f) && !index.files[f].edges.contains(&int_range) {
+                    index.files[f].edges.push(int_range);
+                }
+            }
         }
         // A file's dot calls need what they can reach given what the file
         // itself needs: the values it makes have types from those files

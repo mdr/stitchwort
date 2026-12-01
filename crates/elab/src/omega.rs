@@ -510,6 +510,22 @@ struct Ranges {
     from_bounds: DefId,
     /// `List.memRangeFromOf x c s (h: s ≤ x < s + c): x ∈ List.rangeFrom c s`.
     from_of: DefId,
+    /// The `Int` range's three, when its file is loaded.
+    int: Option<IntRanges>,
+}
+
+/// `Int.range`, and the lemmas reading `x ∈ Int.range a b` as its bounds.
+struct IntRanges {
+    range: DefId,
+    /// `Int.memRangeBounds x a b (m: x ∈ Int.range a b): a ≤ x < b`.
+    bounds: DefId,
+    /// `Int.memRangeOf x a b (h: a ≤ x < b): x ∈ Int.range a b`.
+    of: DefId,
+    range_from: DefId,
+    /// `Int.memRangeFrom x c s (m: x ∈ Int.rangeFrom c s): s ≤ x < s + c.toInt`.
+    from_bounds: DefId,
+    /// `Int.memRangeFromOf x c s (h: s ≤ x < s + c.toInt): x ∈ Int.rangeFrom c s`.
+    from_of: DefId,
 }
 
 impl Ranges {
@@ -527,6 +543,16 @@ impl Ranges {
             of: def("Std.List.memRangeOf")?,
             from_bounds: def("Std.List.memRangeFrom")?,
             from_of: def("Std.List.memRangeFromOf")?,
+            int: (|| {
+                Some(IntRanges {
+                    range: def("Std.Int.range")?,
+                    bounds: def("Std.Int.memRangeBounds")?,
+                    of: def("Std.Int.memRangeOf")?,
+                    range_from: def("Std.Int.rangeFrom")?,
+                    from_bounds: def("Std.Int.memRangeFrom")?,
+                    from_of: def("Std.Int.memRangeFromOf")?,
+                })
+            })(),
         })
     }
 
@@ -595,6 +621,16 @@ impl Ranges {
                 };
                 (RangeKind::Range, [x.clone(), a.clone(), b.clone()])
             }
+            Value::Call(id, spine, _)
+                if self.int.as_ref().is_some_and(|int| *id == int.range)
+                    && !stitchwort_core::value::is_call_field(spine) =>
+            {
+                let ends = stitchwort_core::value::call_args(spine);
+                let [(a, _), (b, _)] = ends.as_slice() else {
+                    return Ok(None);
+                };
+                (RangeKind::Int, [x.clone(), a.clone(), b.clone()])
+            }
             _ => match force(&cx.g(), xs.clone())? {
                 Value::Neutral(Head::Def(id), spine) if id == self.range_from => {
                     let [Elim::App(c, _), Elim::App(s, _)] = spine.iter().as_slice() else {
@@ -602,6 +638,17 @@ impl Ranges {
                     };
                     return Ok(Some((
                         RangeKind::From,
+                        vec![both(cx, x)?, both(cx, c)?, both(cx, s)?],
+                    )));
+                }
+                Value::Neutral(Head::Def(id), spine)
+                    if self.int.as_ref().is_some_and(|int| id == int.range_from) =>
+                {
+                    let [Elim::App(c, _), Elim::App(s, _)] = spine.iter().as_slice() else {
+                        return Ok(None);
+                    };
+                    return Ok(Some((
+                        RangeKind::IntFrom,
                         vec![both(cx, x)?, both(cx, c)?, both(cx, s)?],
                     )));
                 }
@@ -625,6 +672,38 @@ enum RangeKind {
     Range,
     /// `List.rangeFrom c s`, what a range unfolds to.
     From,
+    /// `Int.range a b`.
+    Int,
+    /// `Int.rangeFrom c s`, what an `Int` range unfolds to.
+    IntFrom,
+}
+
+impl Ranges {
+    /// The lemma reading a membership of `kind` as its bounds.
+    fn bounds(&self, kind: RangeKind) -> DefId {
+        match (kind, &self.int) {
+            (RangeKind::Range, _) => self.bounds,
+            (RangeKind::From, _) => self.from_bounds,
+            (RangeKind::Int, Some(int)) => int.bounds,
+            (RangeKind::IntFrom, Some(int)) => int.from_bounds,
+            (RangeKind::Int | RangeKind::IntFrom, None) => {
+                unreachable!("an `Int` range is found only when its lemmas are loaded")
+            }
+        }
+    }
+
+    /// The lemma proving a membership of `kind` from its bounds.
+    fn of(&self, kind: RangeKind) -> DefId {
+        match (kind, &self.int) {
+            (RangeKind::Range, _) => self.of,
+            (RangeKind::From, _) => self.from_of,
+            (RangeKind::Int, Some(int)) => int.of,
+            (RangeKind::IntFrom, Some(int)) => int.from_of,
+            (RangeKind::Int | RangeKind::IntFrom, None) => {
+                unreachable!("an `Int` range is found only when its lemmas are loaded")
+            }
+        }
+    }
 }
 
 impl Lib {
@@ -1026,10 +1105,7 @@ fn prove_goal(
     if let Some(ranges) = &lib.ranges
         && let Some((kind, mut args)) = ranges.parts(cx, expected)?
     {
-        let which = match kind {
-            RangeKind::Range => ranges.of,
-            RangeKind::From => ranges.from_of,
-        };
+        let which = ranges.of(kind);
         let (_, ty) = lemma(cx, which, &args)?;
         let Value::Pi(_, _, bounds, _, _) = force(&cx.g(), ty)? else {
             unreachable!("a range lemma takes the bounds")
@@ -1656,10 +1732,7 @@ impl Reader<'_> {
         if let Some(ranges) = &lib.ranges
             && let Some((kind, mut args)) = ranges.parts(cx, prop)?
         {
-            let which = match kind {
-                RangeKind::Range => ranges.bounds,
-                RangeKind::From => ranges.from_bounds,
-            };
+            let which = ranges.bounds(kind);
             args.push((proof.clone(), prop.clone()));
             let (bounds, ty) = lemma(cx, which, &args)?;
             return self.read(cx, bounds, &ty, origin, depth + 1);

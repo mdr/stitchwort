@@ -8023,12 +8023,14 @@ fn warn_range_in_brackets(cx: &Ctx, items: &[Expr]) {
 
 /// `a ..< b` is `List.range a b`, and `a ..= b` is `List.range a (b + 1)`
 /// (docs/proposals/ranges.md §6.2). They are calls of the definition, not its
-/// unfolding, so goals and messages print them back as ranges. `Nat` only
-/// for now.
+/// unfolding, so goals and messages print them back as ranges. On `Int`
+/// ends they are `Int.range` (§7), and on a `new` type over `Nat` the `Nat`
+/// range mapped through its constructor.
 fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
     if let Some(ranged) = crate::new_types::range(cx, op, a, b)? {
         return Ok(ranged);
     }
+    let int = is_int_range(cx, a, b)?;
     let span = a.span().to(b.span());
     let end = match op {
         BinOp::RangeThrough => Expr::Binary(
@@ -8041,7 +8043,12 @@ fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
     let call = Expr::App(
         Box::new(Expr::App(
             Box::new(Expr::Var(AstName {
-                text: "Std.List.range".to_string(),
+                text: if int {
+                    "Std.Int.range"
+                } else {
+                    "Std.List.range"
+                }
+                .to_string(),
                 span,
             })),
             Box::new(a.clone()),
@@ -8056,14 +8063,54 @@ fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
             .iter()
             .any(|l| l.span == a.span() || l.span == b.span());
         if e.code == "E-TYPE-MISMATCH" && at_operand {
-            e.with_note(format!(
-                "`{}` makes a list of numbers, and ranges exist for `Nat` only so far (`Int` is to come)",
-                op.symbol()
-            ))
+            let symbol = op.symbol();
+            e.with_note(if int {
+                format!(
+                    "`{symbol}` with an `Int` end needs both ends `Int`: turn a `Nat` end into one with `.toInt`"
+                )
+            } else {
+                format!(
+                    "`{symbol}` makes a list of numbers, and ranges exist for `Nat` and `Int` (and `new` types over `Nat`)"
+                )
+            })
         } else {
             e
         }
     })
+}
+
+/// Whether an end of `a ..< b` is an `Int`: a negative numeral, or an
+/// expression inferred as one and then forgotten, as
+/// `new_types::range_type` does, so the range is elaborated once. A
+/// numeral takes its type from the other end; an end that doesn't infer
+/// decides nothing (its own error is reported when the range is built).
+fn is_int_range(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<bool> {
+    let Some(int) = cx.g().env.registry().loaded_data(Builtin::Int) else {
+        return Ok(false);
+    };
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let mut found = false;
+    for end in [a, b] {
+        match crate::numbers::literal(end) {
+            Some((_, true)) => {
+                found = true;
+                break;
+            }
+            Some((_, false)) => continue,
+            None => {}
+        }
+        let ty = match infer(cx, end) {
+            Ok((_, ty)) => ty,
+            Err(e) if crate::undo::fatal(&e) => return Err(e),
+            Err(_) => continue,
+        };
+        if matches!(force(&cx.g(), ty)?, Value::Data(d, _) if d == int) {
+            found = true;
+            break;
+        }
+    }
+    snapshot.restore(cx);
+    Ok(found)
 }
 
 /// `a ++ b`: `textAppend` for texts, `append` for lists, chosen by the type of

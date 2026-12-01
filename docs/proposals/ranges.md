@@ -375,7 +375,7 @@ only how the end state reads.
 ## 7. Which types
 
 - **`Nat`.** Every site in §2 uses `Nat`. This comes first.
-- **`Int`.** Day 17 wants `1 ..= target.right` on `Int`, so that `aimed`
+- **`Int`.** **Built (SW-5401, 1 Dec 2026):** `Int.range a b` is `Int.rangeFrom (b - a).toNat a`, recursive like `List.rangeFrom` rather than the `map` below, so that the file every range loads (`std/Int/Range.sw`) needs no list lemmas or `arithmetic`; the lemmas are in `std/Int/RangeLemmas.sw`, loaded where a program writes a range and uses `arithmetic` or `auto`. Day 17 wants `1 ..= target.right` on `Int`, so that `aimed`
   can use the velocity directly instead of `i.toInt + 1` (Day17.sw:94-99,
   **[checked]**). Grids with negative coordinates would want it too.
   - It would be `Int.range a b := (0 ..< (b - a).toNat).map (i => a +

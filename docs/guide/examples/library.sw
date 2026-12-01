@@ -1,5 +1,5 @@
 -- Chapter 6: a tour of the standard library.
-import Std (Array, Each, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
+import Std (Array, Each, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
 import Std.Each (each)
 
 -- begin lists
@@ -31,6 +31,15 @@ theorem inRange ∀ (x n: Nat) (h: x < n): x ∈ 0 ..< n := arithmetic
 
 theorem upTo ∀ (x n: Nat) (h: x ∈ 0 ..< n): x < n := arithmetic
 -- end ranges
+
+-- begin int-ranges
+def columns (left right: Int): List Int := left ..= right
+
+test "an Int range" := columns (-2) 1 == [-2, -1, 0, 1]
+test "empty past the end" := columns 1 (-1) == []
+
+theorem column ∀ (x left right: Int) (h: x ∈ left ..= right): left ≤ x := arithmetic
+-- end int-ranges
 
 -- begin option
 def lookupAge (name: Text): Option Nat := if name == "Ada" then Some 36 else None

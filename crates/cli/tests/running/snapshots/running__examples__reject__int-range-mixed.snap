@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: type mismatch
+   ╭─[ reject/int-range-mixed.sw:6:41 ]
+   │
+ 6 │ def span (a: Nat) (b: Int): List Int := a ..< b
+   │                                         ┬  
+   │                                         ╰── expected `Int`, but this has type `Nat`
+   │ 
+   │ Note: `..<` with an `Int` end needs both ends `Int`: turn a `Nat` end into one with `.toInt`
+───╯
