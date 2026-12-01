@@ -33144,9 +33144,9 @@
     {
       "id": 5359,
       "title": "x ∈ byDecision panics the compiler (E-INTERNAL, value.rs read-back out of context) instead of E-TYPE-MISMATCH; regression since 59dd93503",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "lane/SW-5359",
       "labels": [
         "kind:bug",
         "impact:high"
