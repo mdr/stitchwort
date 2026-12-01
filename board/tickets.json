@@ -35116,7 +35116,7 @@
     {
       "id": 5464,
       "title": "Red on main: run_js::std_traversals_over_a_million_elements_are_stack_safe: 'Std.Result.traverseLoop is marked @[tailrec], but the JavaScript backend could not make a loop of it' (E-INTERNAL from build --js). Passed at 77b75e504 (Overmind's merge tests); fails at 5249f4e3a+. Candidates merged since: SW-5454 (unifier fallback), SW-5461 (crates/js/src/expr.rs Text field read), SW-5460 (Expr::span), SW-5446 (lint), SW-5443/5442/5441/5447 (CLI only)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5464",
       "labels": [
@@ -35125,7 +35125,7 @@
         "sev:major"
       ],
       "epic": "effects-native",
-      "body": "Found by the SW-5463 verifier, 1 Dec 2026.",
+      "body": "Found by the SW-5463 verifier, 1 Dec 2026.\n\nCause: not SW-5454/5461 (a 77b75e504 build fails too on the same program). The empty-row variant of Result.traverseLoop calls its lifted %match1 as a variant, and Gen::inlines_member refused all members when the loop is a variant's, so no loop. Fix: allow it when the member call is a variant too. Tests: run_js traversals, unique, flat_map, folds, list_functions pass.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
