@@ -20,7 +20,7 @@ type Location = Coords YDown
 
 --| What a location is closest to: one coordinate, or a tie between two or
 --| more, which counts towards no one's area.
-type NearestCoordinate = | Closest (coordinate: Location) | Tied
+type NearestCoordinate = | Unique (coordinate: Location) | Tied
 
 --| The puzzle input: one coordinate per line, and at least one.
 def parseCoordinates (input: Text): {Fail} NonEmptyList Location :=
@@ -31,7 +31,7 @@ def location(): {Parse Char} Location := { x = Parse.int(), y = (Parse.text ", "
 --| The coordinate closest to `location`, if only one is.
 def findNearestCoordinate (coordinates: List Location) (location: Location): NearestCoordinate :=
   match coordinates.minAllBy (.distance location) with
-    | [only] => Closest only
+    | [only] => Unique only
     | _ => Tied
 
 --| The smallest box holding every coordinate.
@@ -52,8 +52,8 @@ def onEdge (box: Box YDown) (location: Location): Bool :=
 def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let box := boundingBox coordinates
   let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
-  let infinite := owners.filterMap (match some | (location, Closest owner) if onEdge box location => owner) |> .toSet
-  owners.filterMap (match some | (_, Closest owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
+  let infinite := owners.filterMap (match some | (location, Unique owner) if onEdge box location => owner) |> .toSet
+  owners.filterMap (match some | (_, Unique owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
 
 --| The sum of the distances from `location` to every coordinate.
 def totalDistance (coordinates: NonEmptyList Location) (location: Location): Nat :=
