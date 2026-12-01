@@ -39,6 +39,12 @@ test "an Int range" := columns (-2) 1 == [-2, -1, 0, 1]
 test "empty past the end" := columns 1 (-1) == []
 
 theorem column ∀ (x left right: Int) (h: x ∈ left ..= right): left ≤ x := arithmetic
+
+def isDigit (x: Int): Bool := x in 0 ..< 10
+
+test "numerals take Int from x" := isDigit 7 && !isDigit (-1)
+
+theorem digit ∀ (x: Int) (h: x ∈ 0 ..< 10): x < 10 := arithmetic
 -- end int-ranges
 
 -- begin option

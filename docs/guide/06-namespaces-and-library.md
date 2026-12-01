@@ -218,7 +218,7 @@ theorem upTo ∀ (x n: Nat) (h: x ∈ 0 ..< n): x < n := arithmetic
 
 In a proof, `arithmetic` and `auto` read `x ∈ a ..< b` (and `..=`) as the two bounds `a ≤ x` and `x < b`, and prove such a membership from them, as the two theorems above do. `List.memRange` says the same as a lemma, `x ∈ a ..< b ↔ a ≤ x < b`, and `List.lengthRange` gives the length. As a `Bool`, `x in a ..< b` is two comparisons, however long the range (`List.inRange`; `List.inRangeIff` and `List.containsRange` tie it to the membership and to `contains`). A range is never written in brackets: `[0 ..< n]` is a list holding one list, which is almost never meant, so it gets the warning `W-RANGE-IN-BRACKETS` (write `[(0 ..< n)]` if the nesting is). `[2..n]`, as in Haskell, is a syntax error that says to write `2 ..= n` for a range or `[2, ..n]` for a spread.
 
-On `Int` ends, `a ..< b` and `a ..= b` are lists of `Int`s (`Int.range a b`), chosen by the ends' type, with the same reading in proofs, the same two-comparison test, and the facts `Int.memRange` and `Int.lengthRange`. Both ends are then `Int`s: a `Nat` end is a type mismatch, turned into an `Int` with `.toInt`. Other types (`Char`, `Text`) don't have ranges yet.
+On `Int` ends, `a ..< b` and `a ..= b` are lists of `Int`s (`Int.range a b`), chosen by the ends' type, with the same reading in proofs, the same two-comparison test, and the facts `Int.memRange` and `Int.lengthRange`. Both ends are then `Int`s: a `Nat` end is a type mismatch, turned into an `Int` with `.toInt`. A range of numerals alone takes its type from what's expected: with `x: Int`, `x in 0 ..< 3` and `x ∈ 0 ..< 3` are `Int` ranges, as is `0 ..< 3` where a `List Int` is expected, and otherwise it is a `Nat` range. Other types (`Char`, `Text`) don't have ranges yet.
 
 <!-- snippet: library.sw#int-ranges -->
 ```stitchwort
@@ -228,6 +228,12 @@ test "an Int range" := columns (-2) 1 == [-2, -1, 0, 1]
 test "empty past the end" := columns 1 (-1) == []
 
 theorem column ∀ (x left right: Int) (h: x ∈ left ..= right): left ≤ x := arithmetic
+
+def isDigit (x: Int): Bool := x in 0 ..< 10
+
+test "numerals take Int from x" := isDigit 7 && !isDigit (-1)
+
+theorem digit ∀ (x: Int) (h: x ∈ 0 ..< 10): x < 10 := arithmetic
 ```
 
 ### Option and Result
