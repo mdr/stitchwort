@@ -1,5 +1,5 @@
 {
-  "next": 5425,
+  "next": 5427,
   "tickets": [
     {
       "id": 47,
@@ -34366,6 +34366,40 @@
         "b8801636a",
         "74f42a2d3"
       ]
+    },
+    {
+      "id": 5425,
+      "title": "Reds on main (Overmind, f69a69f48), formatter: printer::tests::a_lambda_before_a_semicolon_keeps_its_body_after_the_arrow fails, and examples/accept/sequence-expression.sw is no longer formatted (fmt::the_repository_sources_are_formatted)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "parser-proofs",
+      "body": "Overmind's merge tests, 1 Dec 2026 (last green 96345c362). (3) printer/tests.rs:18: got (let f :=\\n  (n: Nat\\n    -- c\\n  ) =>\\n  n + 1; f 2), expected (let f := (n: Nat\\n     -- c\\n   ) => n + 1;\\n   f 2). (4) examples/accept/sequence-expression.sw unformatted. Suspects: today's fmt merges SW-5367 (47ed5b019, 92f7cc733), SW-5368 (68dad27db), SW-5370. Decide per case whether the test or the printer is right (the two formatters must agree, and tools/fmt may need the same change); a reformat of the example only if the new layout is the intended one.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5426,
+      "title": "Reds on main (Overmind, f69a69f48): unguarded recursion in term_diff.rs wire_term/unwire_term; 2 unreachable arms in std/List/Filter.sw (123, 214); accept__cases-readings snapshot gains an L-BOUNDED-FORALL hint; extract float-order.js reordered; server search::what_closes_a_goal line 803 → 811",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind's merge tests, 1 Dec 2026 (last green 96345c362): (1) stitchwort-core::it recursion::self_recursion_is_guarded_or_stated: crates/driver/src/live/term_diff.rs wire_term, unwire_term (SW-5348) need the stack guard or a stated bound. (2) stitchwort-driver::library std_library::the_library_has_no_unreachable_arms: std/List/Filter.sw:123, :214 (today's sweeps/lemmas; SW-5415 touched Filter.sw after). (5) stitchwort-cli::running examples::accepted_examples_check: accept__cases-readings gains an L-BOUNDED-FORALL hint at cases-readings.sw:17 (SW-5404): rewrite the example to the bounded form or re-record, whichever the example is about. (6) stitchwort-cli::extraction extract::generated_code_is_stable: float-order.js, same 1501 lines reordered (36 diff lines): find why the order changed (nondeterminism vs a real change from today's std). (7) stitchwort-cli::server search::what_closes_a_goal: a 'line' value 803 → 811 (live std moved; make it robust if it reads std line numbers, else re-record). Stale .snap.new files in crates/cli/tests/server/snapshots from 01:27 belong to (7).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
     }
   ]
 }
