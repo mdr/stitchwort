@@ -1,5 +1,5 @@
 {
-  "next": 5451,
+  "next": 5452,
   "tickets": [
     {
       "id": 47,
@@ -34497,10 +34497,22 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's: 'we should definitely have the ability to compose functions ... perhaps a Unicode operator as well would be quite nice.' Case: proving factor ∘ distribute = id today needs ((p: (a, Either b c)) => factor (distribute p)) = id := Quot.funext _ _ _ _ factorDistribute. Design: name/namespace; ∘ plus ASCII spelling (>> isn't an operator today, docs/syntax.md); precedence/associativity beside |> and method sections; forward composition or not; lemmas ((g ∘ f) x = g (f x) ideally by computing, associativity, id laws via Quot.funext, a helper so g ∘ f = id follows from a pointwise proof); guide, syntax doc, both formatters (tools/fmt per its slices), tour page. Decisions to Matt one at a time.\n\nDesign note merged (docs/proposals/composition.md, Opus, 6 min, est. 35). Decisions on Matt's page: D3847 ASCII spelling (<<), D3848 forward >>, D3849 L-COMPOSE lint. Stages: 1 Opus 50 min (function, lexer, parser, printer, Rust fmt; fix or file the effect-row finding), 2 Sonnet 25 (lemmas, docs), 3 Sonnet 40 (tools/fmt lexer, outside slices), 4 DeepSeek 30 (lint, if D3849).\n\nD3847-D3849 (Matt, 1 Dec 2026, accepted on the decisions page): D3847 << is ∘'s ASCII spelling; D3848 forward f >> g, same term as g ∘ f, printed ∘; D3849 L-COMPOSE hint with --fix, never applied unasked. Stage 1 waits on SW-5435 (effect row fixed by the first argument) or fixes it itself.\n\nStage 1 done (Opus, 1 Dec 2026, about 25 min, est. 50): Function.compose and its core laws in core/Function.sw; tokens << (alias ∘) and >>; parser level between * and prefix, ∘ right, >> left, mixing E-PARSE; method sections stop before the operator; operator sections; printer shows g ∘ f; Rust formatter keeps the spelling; (g ∘ f) x lowers flat and x |> g ∘ f applies the composite, so double ∘ parse checks applied and piped. The self-hosted formatter refuses all three spellings (∘ an unknown character; << and >> lex as two < or > and fail to parse): stage 3 still owes the lexer. Pre-existing elaborator gaps found, not fixed: an untyped lambda applied in place whose parameter types come from its body ((∘) double succ, (g f => x => g (f x)) double succ 3) and xs.foldRight id (∘) 1 (result row unresolved before application).",
+      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's: 'we should definitely have the ability to compose functions ... perhaps a Unicode operator as well would be quite nice.' Case: proving factor ∘ distribute = id today needs ((p: (a, Either b c)) => factor (distribute p)) = id := Quot.funext _ _ _ _ factorDistribute. Design: name/namespace; ∘ plus ASCII spelling (>> isn't an operator today, docs/syntax.md); precedence/associativity beside |> and method sections; forward composition or not; lemmas ((g ∘ f) x = g (f x) ideally by computing, associativity, id laws via Quot.funext, a helper so g ∘ f = id follows from a pointwise proof); guide, syntax doc, both formatters (tools/fmt per its slices), tour page. Decisions to Matt one at a time.\n\nDesign note merged (docs/proposals/composition.md, Opus, 6 min, est. 35). Decisions on Matt's page: D3847 ASCII spelling (<<), D3848 forward >>, D3849 L-COMPOSE lint. Stages: 1 Opus 50 min (function, lexer, parser, printer, Rust fmt; fix or file the effect-row finding), 2 Sonnet 25 (lemmas, docs), 3 Sonnet 40 (tools/fmt lexer, outside slices), 4 DeepSeek 30 (lint, if D3849).\n\nD3847-D3849 (Matt, 1 Dec 2026, accepted on the decisions page): D3847 << is ∘'s ASCII spelling; D3848 forward f >> g, same term as g ∘ f, printed ∘; D3849 L-COMPOSE hint with --fix, never applied unasked. Stage 1 waits on SW-5435 (effect row fixed by the first argument) or fixes it itself.\n\nStage 1 done (Opus, 1 Dec 2026, about 25 min, est. 50): Function.compose and its core laws in core/Function.sw; tokens << (alias ∘) and >>; parser level between * and prefix, ∘ right, >> left, mixing E-PARSE; method sections stop before the operator; operator sections; printer shows g ∘ f; Rust formatter keeps the spelling; (g ∘ f) x lowers flat and x |> g ∘ f applies the composite, so double ∘ parse checks applied and piped. The self-hosted formatter refuses all three spellings (∘ an unknown character; << and >> lex as two < or > and fail to parse): stage 3 still owes the lexer. Pre-existing elaborator gaps found, not fixed: an untyped lambda applied in place whose parameter types come from its body ((∘) double succ, (g f => x => g (f x)) double succ 3) and xs.foldRight id (∘) 1 (result row unresolved before application).\n\nStage 1 merged. Model result: Opus, worked, 25 min (est. 50) + 3 min fixing two stale >> syntax tests found by the verifier. g ∘ f, g << f, f >> g; Function.compose in std/core/Function.sw (not Helpers.sw: needs the effect machinery); laws by computing; tools/fmt refuses all three spellings (<< and >> mis-lex as two tokens, fails to parse; stage 3 fixes). Verified: syntax, fmt, hash_stability, bound_to_the_prelude, goal_index, lint_fix, repository formatted, composition examples, tools/fmt check --no-cache. Next: stage 2 (Function.ext, leftInverse, guide, tour, VS Code grammar; Sonnet), stage 3 (tools/fmt lexer), stage 4 (L-COMPOSE, DeepSeek). Pre-existing bugs filed: SW-5451.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "2f35fc1ab",
+        "f10f42f29",
+        "032b7168e",
+        "ec1a9ff1d",
+        "9e7f1cf87",
+        "008d99071",
+        "c7c49b42a",
+        "e966edccc",
+        "dc9ed2b29",
+        "e3d59ede1",
+        "60e46ac67"
+      ]
     },
     {
       "id": 5432,
@@ -34827,6 +34839,23 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-3061's measurements, 1 Dec 2026. Also: SW-5396's 'tick is elaboration' premise was wrong; dev/test-affected rules don't know web/bundle-aoc-cache.mjs; WebKit cache untested in a real WebKit.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5451,
+      "title": "Higher-order inference gaps found writing composition: an untyped lambda applied in place can't take its parameter types from its body ((g f => x => g (f x)) double succ 3, so (∘) double succ and [succ].map ((∘) double)); [double, succ].foldRight id (∘) 1 leaves the result's row unsettled ('applied to an argument, but its type is {_} (Nat → Nat)'); (f a) b through brackets counted as pure (see SW-5448)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5431 stage 1's report, 1 Dec 2026; examples/accept/composition.sw works around them.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
