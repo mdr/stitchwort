@@ -133,6 +133,43 @@ pub(super) fn load(
     Ok((project, live))
 }
 
+/// The project, not checked yet, for a command that checks only part of it
+/// ([`LiveProject::set_scope`]): library files load as a namespace needs
+/// them, and each file's sketch comes from `check`'s scan, so the files
+/// outside the part are not parsed.
+pub(super) fn open(
+    project_flag: Option<&Path>,
+    cache: &CacheArgs,
+    what: &str,
+    example: &str,
+) -> Result<(super::Project, LiveProject), Vec<String>> {
+    let Some(project) = locate_project(project_flag, what, example) else {
+        return Err(Vec::new());
+    };
+    super::use_index_cache(cache, &project.dir);
+    let mut session = super::new_live_session(&project.dir);
+    use_cache(&mut session, cache, &project.dir);
+    let mut sources = SourceMap::new();
+    let files: BTreeMap<String, String> =
+        match project_sources(&project.files, &project.name, &mut sources) {
+            Ok(files) => files.into_iter().collect(),
+            Err(errors) => return Err(errors.iter().map(|d| d.message.clone()).collect()),
+        };
+    let scan = session.scan_cached(
+        &project.name,
+        (files.iter())
+            .map(|(p, t)| (p.clone(), t.clone()))
+            .collect(),
+    );
+    let config = std::fs::read_to_string(project.dir.join("stitchwort.yaml")).ok();
+    let mut live = LiveProject::new_loading_on_demand(session, &project.name, config, files);
+    if let Some(scan) = &scan {
+        live.use_scan(scan);
+    }
+    live.fill_ahead_with(super::live_fill_ahead(cache, &project.dir));
+    Ok((project, live))
+}
+
 pub(super) fn trial_edits(args: &TrialArgs) -> ExitCode {
     if args.std_mode {
         if args.apply || args.edits.is_some() {

@@ -101,6 +101,30 @@ def run: Nat := handle twice() with
   | return n => n
 ";
 
+/// Two namespaces that load `List.countRangeEq`'s library file:
+/// `Shop.Count`, which uses `Shop` and comes first, and `Shop.Using`, which
+/// uses `Shop.Aux`.
+const LIBRARY: [(&str, &str); 3] = [
+    (
+        "aux.sw",
+        "namespace Shop.Aux\n\ndef tick (n: Nat): Nat := n + 1\n",
+    ),
+    (
+        "count.sw",
+        "namespace Shop.Count\n\nimport Shop (limit)\nimport Std (Bool, List, Nat)\n\n\
+         def more: Nat := limit + 1\n\n\
+         theorem counted ∀ (n k: Nat): List.count (List.range 0 n) (== k) = Bool.toNat (k < n) :=\n  \
+         List.countRangeEq n k\n",
+    ),
+    (
+        "using.sw",
+        "namespace Shop.Using\n\nimport Shop.Aux (tick)\nimport Std (Bool, List, Nat)\n\n\
+         def two: Nat := tick 1\n\n\
+         theorem counted ∀ (n k: Nat): List.count (List.range 0 n) (== k) = Bool.toNat (k < n) :=\n  \
+         List.countRangeEq n k\n",
+    ),
+];
+
 fn project(test: &str) -> PathBuf {
     let base =
         std::env::temp_dir().join(format!("stitchwort-rename-{}-{test}", std::process::id()));
@@ -116,9 +140,26 @@ fn project(test: &str) -> PathBuf {
     if test.starts_with("broken") {
         std::fs::write(
             dir.join("src/broken.sw"),
-            "namespace Shop.Broken\n\ndef x: Nat := )\n",
+            "namespace Shop.Broken\n\nimport Shop (step)\n\ndef x: Nat := )\n",
         )
         .unwrap();
+    }
+    if test.starts_with("elsewhere") {
+        std::fs::write(
+            dir.join("src/other.sw"),
+            "namespace Other\n\ndef x: Nat := )\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("src/wrong.sw"),
+            "namespace Other.Wrong\n\ndef y: Nat := True\n",
+        )
+        .unwrap();
+    }
+    if test.starts_with("library") {
+        for (file, text) in LIBRARY {
+            std::fs::write(dir.join("src").join(file), text).unwrap();
+        }
     }
     if test.starts_with("types") {
         std::fs::write(dir.join("src/shapes.sw"), SHAPES).unwrap();
@@ -634,4 +675,39 @@ fn a_name_that_is_not_one_identifier_is_refused_even_with_anyway() {
         assert_eq!(output.status.code(), Some(2), "{bad}");
         assert_eq!(read(&dir, "src/cases.sw"), CASES);
     }
+}
+
+/// SW-5417: a namespace that can't reach the renamed declaration is not
+/// checked, so it doesn't parse, or has an error, without refusing it.
+#[test]
+fn a_failure_in_a_namespace_the_rename_cannot_reach_does_not_stop_it() {
+    let dir = project("elsewhere");
+    let output = rename(&dir, &["Shop.step", "advance"]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}{}",
+        out(&output),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(read(&dir, "src/shop.sw").contains("def advance (count: Nat)"));
+}
+
+/// SW-5417: a library file loads with the first namespace checked that
+/// needs it, `Shop.Count` here. Checking the rename, `Shop.Aux` and
+/// `Shop.Using`, which it changes, go first, so `Shop.Using` loads it. The
+/// library's declarations are not the namespace's, and the rename keeps
+/// their meaning: it is not refused over them.
+#[test]
+fn library_declarations_loaded_elsewhere_do_not_stop_a_rename() {
+    let dir = project("library");
+    let output = rename(&dir, &["Shop.Aux.tick", "tock"]);
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}{}",
+        out(&output),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(read(&dir, "src/using.sw").contains("def two: Nat := tock 1"));
 }

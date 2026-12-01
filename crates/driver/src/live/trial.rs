@@ -34,7 +34,7 @@ use stitchwort_syntax::{Diagnostic, Severity, Span};
 
 use super::term_diff::{self, DeclTerms, Difference};
 use super::{
-    LiveProject, NamespaceOutcome, OutlineItem, Place, Progress, lsp_range, syntactic_outline,
+    LiveProject, NamespaceOutcome, OutlineItem, Place, Progress, Step, lsp_range, syntactic_outline,
 };
 use crate::declhash::{DeclHash, owner, settled};
 use crate::nav::Range;
@@ -762,7 +762,16 @@ impl LiveProject {
                 out.push(Refusal::Library { path: path.clone() });
             }
         }
+        // Only a file of a namespace in the scope can use what the edits
+        // change; one outside it that doesn't parse is no reason to refuse.
+        let checked: BTreeSet<&str> = self.steps.iter().map(|s| s.name.as_str()).collect();
         for (path, parsed) in &self.parsed {
+            if self
+                .namespace_of(path)
+                .is_some_and(|ns| !checked.contains(ns))
+            {
+                continue;
+            }
             if let Some(error) = parsed.errors.first() {
                 let range = error.labels.first().map_or([0; 4], |l| {
                     lsp_range(&parsed.text, l.span.start as usize, l.span.end as usize)
@@ -832,6 +841,38 @@ impl LiveProject {
         Ok(out)
     }
 
+    /// The declarations `step` added that are its namespace's own, datas
+    /// then definitions: not the library's. A library file a namespace
+    /// needs is loaded while it is checked, so its declarations are among
+    /// the step's; but which step loads one depends on what was checked
+    /// before (or answered by the check cache), so it differs between a
+    /// trial's before and after, and no edit to the project can change
+    /// what it means (SW-5417). A declaration under the namespace's name is
+    /// always its own; one outside it is the library's if the library
+    /// declares it, or a name it is generated under (`Std.List.foo.%match1`).
+    fn own_ids(&self, step: &Step) -> Vec<Id> {
+        let g = &self.session.elab.ev();
+        let elab = &self.session.elab;
+        let own = |name: &str| {
+            let under = name
+                .strip_prefix(step.name.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'));
+            under
+                || !(name.match_indices('.').map(|(i, _)| &name[..i]))
+                    .chain(std::iter::once(name))
+                    .any(|prefix| elab.library_declares(prefix))
+        };
+        (step.datas.clone())
+            .filter(|&i| own(g.env.datas()[i].path()))
+            .map(Id::Data)
+            .chain(
+                (step.defs.clone())
+                    .filter(|&i| own(g.env.defs()[i].path()))
+                    .map(Id::Def),
+            )
+            .collect()
+    }
+
     /// The hashes of the declarations of the steps `wanted` picks, by
     /// namespace.
     fn hashes(
@@ -850,7 +891,11 @@ impl LiveProject {
                 continue;
             }
             let mut decls = Vec::new();
-            for i in step.datas.clone() {
+            let ids = self.own_ids(step);
+            for i in ids.iter().filter_map(|id| match id {
+                Id::Data(i) => Some(*i),
+                Id::Def(_) => None,
+            }) {
                 let mut ran_out = false;
                 let hash = match renaming {
                     Some(r) => settled(renamed_data_hash(g, DataId(i), r), &mut ran_out),
@@ -872,7 +917,10 @@ impl LiveProject {
                     helpers: BTreeSet::new(),
                 });
             }
-            for i in step.defs.clone() {
+            for i in ids.iter().filter_map(|id| match id {
+                Id::Def(i) => Some(*i),
+                Id::Data(_) => None,
+            }) {
                 let mut ran_out = false;
                 let hash = match renaming {
                     Some(r) => settled(renamed_def_hash(g, DefId(i), r), &mut ran_out),
@@ -1072,12 +1120,7 @@ impl LiveProject {
             if was.outcome != NamespaceOutcome::Checked || is.outcome != NamespaceOutcome::Checked {
                 continue;
             }
-            let ids: Vec<Id> = step
-                .datas
-                .clone()
-                .map(Id::Data)
-                .chain(step.defs.clone().map(Id::Def))
-                .collect();
+            let ids = self.own_ids(step);
             let expected: Vec<(String, &Decl)> = was
                 .decls
                 .iter()

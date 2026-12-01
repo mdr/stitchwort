@@ -17,6 +17,7 @@ use std::process::ExitCode;
 
 use serde_json::{Value, json};
 use stitchwort_driver::lint_fix::{self, FixError, Fixed, Report, Selection};
+use stitchwort_driver::live::{Progress, Scope};
 
 use super::CacheArgs;
 
@@ -72,11 +73,17 @@ pub(super) fn fix(args: &Args) -> ExitCode {
         Ok(selection) => selection,
         Err(message) => return refused(args.json, message),
     };
-    let (project, mut live) =
-        match super::trial_cmd::load(args.project, args.cache, "fix the lints of", "lint --fix") {
-            Ok(loaded) => loaded,
-            Err(messages) => return refused(args.json, messages.join("; ")),
-        };
+    let (what, example) = ("fix the lints of", "lint --fix");
+    let opened = if args.targets.is_empty() {
+        super::trial_cmd::load(args.project, args.cache, what, example)
+    } else {
+        super::trial_cmd::open(args.project, args.cache, what, example)
+    };
+    let (project, mut live) = match opened {
+        Ok(opened) => opened,
+        Err(messages) => return refused(args.json, messages.join("; ")),
+    };
+    live.read_files();
     let mut files: Vec<String> = Vec::new();
     let mut namespaces: Vec<&str> = Vec::new();
     for target in args.targets {
@@ -111,6 +118,17 @@ pub(super) fn fix(args: &Args) -> ExitCode {
             || files.iter().any(|f| f == path)
             || in_namespaces(path)
     };
+    // Only the targets, what uses them (which a fix's trial compares) and
+    // what those use are checked: a namespace that can't reach a fix can't
+    // stop it, nor cost the time to check it (SW-5417).
+    if !args.targets.is_empty() {
+        let scope = Scope {
+            namespaces: Default::default(),
+            files: of.keys().filter(|p| wanted(p)).cloned().collect(),
+        };
+        live.set_scope(Some(scope));
+        while let Ok(Progress::Checked { .. }) = live.step() {}
+    }
     let report = match lint_fix::fix(&mut live, selection, &wanted) {
         Ok(report) => report,
         Err(FixError::Refused(messages)) => return refused(args.json, messages.join("; ")),

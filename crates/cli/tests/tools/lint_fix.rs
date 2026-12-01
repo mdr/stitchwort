@@ -162,6 +162,80 @@ fn fix_names_a_lint_with_a_fix() {
     assert_eq!(read(&dir, "src/fixes.sw"), fixes);
 }
 
+/// A theorem that loads `List.countRangeEq`'s library file.
+const COUNTED: &str = "
+theorem counted ∀ (n k: Nat): List.count (List.range 0 n) (== k) = Bool.toNat (k < n) :=
+  List.countRangeEq n k
+";
+
+/// `Fixes` and, by `extra`'s name, other namespaces, without the excluded
+/// file of [`project`].
+fn project_with(name: &str, extra: &[(&str, String)]) -> PathBuf {
+    let dir = scratch(name);
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(dir.join("src/fixes.sw"), LAMBDAS).unwrap();
+    for (file, text) in extra {
+        std::fs::write(dir.join("src").join(file), text).unwrap();
+    }
+    dir
+}
+
+/// SW-5417: a fix in one namespace is checked against what can reach it,
+/// so a namespace elsewhere that doesn't parse, or has an error, neither
+/// refuses it nor is checked.
+#[test]
+fn a_failure_in_a_namespace_the_fix_cannot_reach_does_not_stop_it() {
+    let dir = project_with(
+        "elsewhere",
+        &[
+            ("broken.sw", "namespace Broken\n\ndef x: Nat := )\n".into()),
+            ("wrong.sw", "namespace Wrong\n\ndef y: Nat := True\n".into()),
+        ],
+    );
+    let out = stitchwort(&dir, &["lint", "--fix=match-lambda", "Fixes"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("in 1 file: written"), "{stdout}");
+    assert_ne!(read(&dir, "src/fixes.sw"), LAMBDAS);
+}
+
+/// SW-5417: a library file loads with the first namespace checked that
+/// needs it. `Fixes.B` loads `countRangeEq`'s first; the fix's trial
+/// checks `Fixes` and `Fixes.C`, which uses it, again before `Fixes.B`, so
+/// `Fixes.C` loads it then. The library's declarations are not the
+/// namespace's, and are not compared.
+#[test]
+fn a_library_file_loaded_by_another_namespace_is_not_a_change() {
+    let header = "\nimport Std (Bool, List, Nat)\n";
+    let dir = project_with(
+        "library",
+        &[
+            ("b.sw", format!("namespace Fixes.B\n{header}{COUNTED}")),
+            (
+                "c.sw",
+                format!(
+                    "namespace Fixes.C\n\nimport Fixes (Op, costs)\n{header}\n\
+                     def total (operators: List Op): Nat := (costs operators).sum\n{COUNTED}"
+                ),
+            ),
+        ],
+    );
+    let out = stitchwort(&dir, &["lint", "--fix", "Fixes"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("in 1 file: written"), "{stdout}");
+}
+
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }

@@ -5,9 +5,14 @@
 //!
 //! The part of the project the rename can change is checked
 //! ([`LiveProject::rename_plan_scoped`]), the rename's edits made by
-//! [`stitchwort_driver::rename`] and tried on it ([`LiveProject::trial`]). Clean, the files are written. With problems
-//! nothing is written, unless `--anyway`: then the edits go in and the
-//! problems are listed as what is left to fix by hand (D3467).
+//! [`stitchwort_driver::rename`] and tried on it ([`LiveProject::trial`]):
+//! a namespace outside that part never stops it. Clean, the files are
+//! written. With problems nothing is written, unless `--anyway`: then the
+//! edits go in and the problems are listed as what is left to fix by hand
+//! (D3467).
+//!
+//! [`LiveProject::rename_plan_scoped`]: stitchwort_driver::live::LiveProject::rename_plan_scoped
+//! [`LiveProject::trial`]: stitchwort_driver::live::LiveProject::trial
 //!
 //! `--anyway` also overrides the refusals where the edits can still be made
 //! textually (SW-5345): a name a local can't have, a site that can't be
@@ -26,12 +31,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use stitchwort_cli::project::project_sources;
-use stitchwort_driver::live::{Edit, LiveProject, Place, TrialOutcome};
+use stitchwort_driver::live::{Edit, Place, TrialOutcome};
 use stitchwort_driver::rename::{Caveat, RenamePlan, Target};
-use stitchwort_syntax::{Severity, SourceMap};
+use stitchwort_syntax::Severity;
 
-use super::{CacheArgs, live_fill_ahead, locate_project, new_live_session, use_cache};
+use super::CacheArgs;
 
 pub(super) struct Args<'a> {
     pub target: &'a str,
@@ -91,44 +95,15 @@ fn print_json(value: Value) {
 }
 
 fn run(args: &Args) -> u8 {
-    let Some(project) = locate_project(args.project, "rename in", "rename Foo.bar baz") else {
-        return REFUSED;
-    };
-    // The library's name index and the core from the cache, as `check`
-    // reads them, rather than made again: a third of a second.
-    super::use_index_cache(args.cache, &project.dir);
-    let mut session = new_live_session(&project.dir);
-    use_cache(&mut session, args.cache, &project.dir);
-    let mut sources = SourceMap::new();
-    let files: std::collections::BTreeMap<String, String> =
-        match project_sources(&project.files, &project.name, &mut sources) {
-            Ok(files) => files.into_iter().collect(),
-            Err(errors) => {
-                let messages = errors.iter().map(|d| d.message.clone()).collect();
-                return refused(args, messages);
-            }
+    let (project, live) =
+        match super::trial_cmd::open(args.project, args.cache, "rename in", "rename Foo.bar baz") {
+            Ok(opened) => opened,
+            Err(messages) if messages.is_empty() => return REFUSED,
+            Err(messages) => return refused(args, messages),
         };
-    // Each file's sketch from `check`'s scan: the files outside the scope
-    // are then not parsed.
-    let scan = session.scan_cached(
-        &project.name,
-        (files.iter())
-            .map(|(p, t)| (p.clone(), t.clone()))
-            .collect(),
-    );
-    let config = std::fs::read_to_string(project.dir.join("stitchwort.yaml")).ok();
     // Dropping the checked project would take a second, for nothing: the
     // process ends after this.
-    let mut live = std::mem::ManuallyDrop::new(LiveProject::new_loading_on_demand(
-        session,
-        &project.name,
-        config,
-        files,
-    ));
-    if let Some(scan) = &scan {
-        live.use_scan(scan);
-    }
-    live.fill_ahead_with(live_fill_ahead(args.cache, &project.dir));
+    let mut live = std::mem::ManuallyDrop::new(live);
     let target = parse_target(args.target, &project.dir);
     let planned = live.rename_plan_scoped(&target, args.new_name);
     let plan = match planned {

@@ -1019,6 +1019,32 @@ impl LiveProject {
         self.texts.keys().map(String::as_str)
     }
 
+    /// Reads the files not read yet, as a check's first step would: from
+    /// their sketches in the scan ([`LiveProject::use_scan`]) where it has
+    /// them, else by parsing. [`LiveProject::namespace_of`] then answers for
+    /// every file, before anything is checked.
+    pub fn read_files(&mut self) {
+        self.parse_scratch();
+    }
+
+    /// Whether, as far as the syntax of its files tells, `namespace` may
+    /// declare `rest` (a name without the namespace and its `.`): one of
+    /// its files declares a name whose first component is `rest`'s. False
+    /// for a namespace the project doesn't have. A key a file's syntax
+    /// can't settle (behind an import's local name) may be missed, so a
+    /// caller treats false as a guess.
+    pub(crate) fn may_declare(&mut self, namespace: &str, rest: &str) -> bool {
+        self.read_files();
+        let first = rest.split('.').next().unwrap_or(rest);
+        let first_of = |key: &str| key.split('.').next() == Some(first);
+        (self.texts.keys()).any(|path| {
+            self.namespace_of(path) == Some(namespace)
+                && self.sketches.get(path).is_none_or(|sketch| {
+                    (sketch.declared.iter().chain(&sketch.names)).any(|k| first_of(k))
+                })
+        })
+    }
+
     /// Whether [`LiveProject::step`] has work to do.
     pub fn pending(&self) -> bool {
         self.dirty || !self.plan.is_empty()

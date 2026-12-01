@@ -192,9 +192,11 @@ impl LiveProject {
     /// trial would find nothing new in them.
     ///
     /// Which namespace declares the target is first guessed from the target
-    /// itself: every namespace its full name could be in, or the file's for
-    /// a position. A position on a use of a declaration from elsewhere
-    /// widens the scope to the declaring namespace's once it is resolved,
+    /// itself: the namespaces its full name could be in whose files declare
+    /// a name it could be, or the file's for a position; if that finds no
+    /// such name, every namespace its full name could be in. A position on
+    /// a use of a declaration from elsewhere widens the scope to the
+    /// declaring namespace's once it is resolved,
     /// and a file outside it with a doc link that may name the target
     /// (which needs no import) widens it to that file's namespace.
     ///
@@ -208,6 +210,29 @@ impl LiveProject {
         &mut self,
         target: &Target,
         new: &str,
+    ) -> Result<Result<RenamePlan, RenameError>, Cancelled> {
+        let planned = self.rename_plan_within(target, new, true)?;
+        match &planned {
+            // The narrow scope's guess at the declaring namespace missed:
+            // every namespace the name could be in.
+            Err(RenameError::NoSuchName(_)) if matches!(target, Target::Name(_)) => {
+                self.rename_plan_within(target, new, false)
+            }
+            _ => Ok(planned),
+        }
+    }
+
+    /// [`LiveProject::rename_plan_scoped`] from a first scope that is, when
+    /// `narrow`, only the namespaces whose syntax says they may declare the
+    /// name: `Aoc.Common.Proofs.clamp` could be `clamp` of
+    /// `Aoc.Common.Proofs` or `Proofs.clamp` of `Aoc.Common`, and the
+    /// second, used by most of a project, is left out unless it declares
+    /// something `Proofs…` (SW-5417).
+    fn rename_plan_within(
+        &mut self,
+        target: &Target,
+        new: &str,
+        narrow: bool,
     ) -> Result<Result<RenamePlan, RenameError>, Cancelled> {
         let mut scope = Scope::default();
         match target {
@@ -223,7 +248,9 @@ impl LiveProject {
                         prefix.push('.');
                     }
                     prefix.push_str(part);
-                    scope.namespaces.insert(prefix.clone());
+                    if !narrow || self.may_declare(&prefix, &name[prefix.len() + 1..]) {
+                        scope.namespaces.insert(prefix.clone());
+                    }
                 }
                 // The name may be a namespace's, which with those under it
                 // is renamed.

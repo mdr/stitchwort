@@ -628,7 +628,9 @@ enum Command {
         /// (same term, same statement, convertible); `--fix=NAME`, every
         /// fix of that lint, proved-equal ones too. In a theorem's statement
         /// only same-term fixes are applied (and `theorem-binders`); fixes in
-        /// excluded files are left alone. Exit status: 0
+        /// excluded files are left alone. With targets, only they, the
+        /// namespaces that use them and what those use are checked, so a
+        /// failure elsewhere doesn't stop a fix. Exit status: 0
         /// done, 1 a problem no fix accounts for (nothing written), 2
         /// refused
         #[arg(long, value_name = "NAME", num_args = 0..=1, require_equals = true,
@@ -1049,8 +1051,10 @@ enum Command {
     /// the project, moving the files named after a renamed namespace
     /// (docs/proposals/refactoring.md). The renamed project is
     /// checked first, and compared with the project now: its diagnostics,
-    /// and the meaning (content hash) of every declaration. Written only if
-    /// that finds no problem, or with `--anyway`. Where many namespaces
+    /// and the meaning (content hash) of every declaration. Only what can
+    /// reach the renamed declaration is checked (its namespace, those that
+    /// use it and what they use), so a failure elsewhere doesn't stop it.
+    /// Written only if that finds no problem, or with `--anyway`. Where many namespaces
     /// must be checked again, as many workers as `check` uses check them
     /// side by side first (STITCHWORT_JOBS; not with --no-cache), with the
     /// same result. A data type's, constructor's and field's names are part
