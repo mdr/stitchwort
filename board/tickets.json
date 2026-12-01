@@ -32921,7 +32921,7 @@
     {
       "id": 5347,
       "title": "Test helpers that collect all diagnostic codes (resources.rs codes(), syntax_recovery, compact_text, rewrite, decision_search, std_library, projects namespaces/project/include, signature_defaults::refused; cli lsp.rs/scope.rs codes) break when a test's source triggers a hint; give the test crates one shared errors-only helper and use it",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5347",
       "labels": [
@@ -32929,10 +32929,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5346 (30 Nov 2026).",
+      "body": "From SW-5346 (30 Nov 2026).\n\nModel result: DeepSeek, worked (also fixed a stale std_library order test), ~35 min (est. 30)",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
-      "commits": []
+      "updated": "2026-12-01",
+      "commits": [
+        "01c29aa70",
+        "91d98c74b"
+      ]
     },
     {
       "id": 5348,
@@ -33094,9 +33097,9 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5343 (30 Nov 2026), running lint --std --fix over std: (1) a fix on a multi-line clause lambda (h => match h with … over multi-line arms; a := x |> matches body) emits unparseable text ('expected ), found }'), and since the trial can't blame it the whole run writes nothing (List/Toolkit.sw, List/Sort.sw, others); (2) L-MATCHES is offered for Prop-valued definitions, where matches can't check (E-AUTO-NONE: Doc.Proofs.WaitsParts and others); (3) --fix=method-section over std ran 30+ min of trial rounds without output: needs a per-round cost fix or progress output; (4) the membership fix at List.decMem is refused with E-STD and that refusal stalls every other fix in the same run (one refused site should be skipped, not stop the rest). Each gets a test.\n\nLane (Sonnet): all four fixed on lane/SW-5356. (1) clause-arm bodies lost the bracket closing their last argument (spans end short), plus a parse check that skips and reports any fix whose text won't parse; (2) L-MATCHES not offered when the definition's result is Prop; (3) library trial named changed declarations Std.X while fixes are in X, so no fix was ever blamed and each refusal cost a round per fix: method-section Parse.ReadsChars 40 s to 16 s, Text.Text 9.5 to 6.5 s, Parse.Chars 17 to 7 s; rounds now print to stderr; (4) an E-STD load failure no fix accounts for is retried in halving groups instead of stopping the run. Model result: Sonnet, worked, 35 min (est. 50).",
+      "body": "From SW-5343 (30 Nov 2026), running lint --std --fix over std: (1) a fix on a multi-line clause lambda (h => match h with … over multi-line arms; a := x |> matches body) emits unparseable text ('expected ), found }'), and since the trial can't blame it the whole run writes nothing (List/Toolkit.sw, List/Sort.sw, others); (2) L-MATCHES is offered for Prop-valued definitions, where matches can't check (E-AUTO-NONE: Doc.Proofs.WaitsParts and others); (3) --fix=method-section over std ran 30+ min of trial rounds without output: needs a per-round cost fix or progress output; (4) the membership fix at List.decMem is refused with E-STD and that refusal stalls every other fix in the same run (one refused site should be skipped, not stop the rest). Each gets a test.\n\nLane (Sonnet): all four fixed on lane/SW-5356. (1) clause-arm bodies lost the bracket closing their last argument (spans end short), plus a parse check that skips and reports any fix whose text won't parse; (2) L-MATCHES not offered when the definition's result is Prop; (3) library trial named changed declarations Std.X while fixes are in X, so no fix was ever blamed and each refusal cost a round per fix: method-section Parse.ReadsChars 40 s to 16 s, Text.Text 9.5 to 6.5 s, Parse.Chars 17 to 7 s; rounds now print to stderr; (4) an E-STD load failure no fix accounts for is retried in halving groups instead of stopping the run. Model result: Sonnet, worked, 35 min (est. 50).\n\nModel result: Sonnet, worked (missing hash snapshot for its new example, recorded at merge), 26 min (est. 50)",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-01",
       "commits": [
         "3982cf883",
         "c40b66f87",
