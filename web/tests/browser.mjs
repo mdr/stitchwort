@@ -2147,21 +2147,35 @@ const DAY2 = "src/Aoc/Year2025/Day02/Day02.sw";
 /** Day 2's own files, which come first among its tabs; then the files of the namespaces it uses (all of
  *  Aoc.Common, so more as other days add to it), then the spec. */
 const DAY2_OWN_TABS = ["Day02.sw", "Tests/BruteForce.sw", "Tests/Examples.sw", "Tests/Input.sw", "Proofs/Part1.sw", "Proofs/Part2.sw", "Proofs/Repeated.sw", "Proofs/Templates.sw"];
-const DAY2_TABS_READY = `[...document.querySelectorAll("#filetabs button")].some((b) => b.firstChild.textContent === "Spec/Spec.sw")`;
+const DAY2_TABS_READY = `document.querySelector("#filetabs [role=tab]") && document.querySelector("#filetree .file")`;
+const DAY2_DIR = "src/Aoc/Year2025/Day02/";
 
 /** The labels of the file tabs. */
-const fileTabs = (page) => page.ev(`[...document.querySelectorAll("#filetabs button")].map((b) => b.firstChild.textContent)`);
-/** Opens the dropdown's `index`th day, day `day` of its year, and waits for it to check; its tabs are those of
+const fileTabs = (page) => page.ev(`[...document.querySelectorAll("#filetabs [role=tab]")].map((b) => b.firstChild.textContent)`);
+/** Opens day `day` of `year` from the dropdown (`index` is no longer used: new years shifted the days), and waits for it to check; its tabs are those of
  *  its namespaces. */
-async function openEntry(page, index, day, year) {
-  await page.pick(`aoc:${index}`);
+async function openEntry(page, index, day, year = 2025) {
+  const id = await page.ev(`[...document.querySelectorAll("#example option")].find((o) => o.textContent === ${JSON.stringify(`${year} / Day ${day}`)})?.value`);
+  await page.pick(id);
   await page.untilStatus(dayStatus(day, year), 60000);
 }
 /** The text the closed picker shows. */
 const pickerLabel = (page) => page.ev(`document.getElementById("example").selectedOptions[0].textContent`);
 /** Opens a day of 2025. */
 const openDay = (page, day) => openEntry(page, day - 1, day);
-const openTab = (page, label) => page.ev(`[...document.querySelectorAll("#filetabs button")].find((b) => b.firstChild.textContent === ${JSON.stringify(label)}).click()`);
+/** Opens a file by clicking through the tree: unfolds the folders above it, then clicks it. */
+const openFromTree = (page, path) => page.ev(`(() => {
+  const path = ${JSON.stringify(path)}, parts = path.split("/");
+  for (let i = 1; i < parts.length; i++) {
+    const folder = document.querySelector('#filetree [data-folder="' + parts.slice(0, i).join("/") + '"]');
+    if (folder.getAttribute("aria-expanded") === "false") folder.click();
+  }
+  document.querySelector('#filetree [data-path="' + path + '"]').click();
+})()`);
+/** The files the tree shows, as paths. */
+const treeFiles = (page) => page.ev(`[...document.querySelectorAll("#filetree .file")].map((b) => b.dataset.path)`);
+/** Clicks the tab of an open file. */
+const openTab = (page, label) => page.ev(`[...document.querySelectorAll("#filetabs [role=tab]")].find((b) => b.firstChild.textContent === ${JSON.stringify(label)}).click()`);
 const sourceText = (page) => page.ev(`window.editor.value`);
 /** The bundled text of a file, fetched as the page does. */
 const bundled = (page, path) => page.ev(`fetch("pkg/projects/aoc/${path}").then((r) => r.text())`);
@@ -2209,23 +2223,26 @@ test("the AoC days are listed, and a day opens its program with its files as tab
   assert.equal(await page.status(), "2025 / Day 2 and its proofs checked by the kernel");
   assert.equal(await page.ev(`document.getElementById("filebar").hidden`), false);
   await page.until(DAY2_TABS_READY, 10000, "day 2's tabs");
-  const tabs = await fileTabs(page);
-  assert.deepEqual(tabs.slice(0, DAY2_OWN_TABS.length), DAY2_OWN_TABS);
-  for (const used of ["Common/Range.sw", "Common/Proofs/Range.sw", "Spec/Spec.sw"]) assert.ok(tabs.includes(used), `${used} in ${tabs}`);
+  assert.deepEqual(await fileTabs(page), ["Day02.sw"], "only the day's program is open");
+  // The tree has the day's own folder open, with its files.
+  const files = await treeFiles(page);
+  for (const own of DAY2_OWN_TABS) assert.ok(files.includes(DAY2_DIR + own), `${own} in the tree`);
   assert.equal(await sourceText(page), await bundled(page, DAY2));
   assert.match(await page.output(), /Every definition type-checks/);
   await assertAligned(page, "day 2");
   // Switching tabs shows another file of the day.
-  await openTab(page, "Proofs/Part1.sw");
+  await openFromTree(page, DAY2_DIR + "Proofs/Part1.sw");
   await page.until(`document.querySelector('#filetabs [aria-selected="true"]').firstChild.textContent === "Proofs/Part1.sw"`);
+  assert.deepEqual(await fileTabs(page), ["Day02.sw", "Proofs/Part1.sw"]);
   assert.equal(await sourceText(page), await bundled(page, "src/Aoc/Year2025/Day02/Proofs/Part1.sw"));
   assert.equal(await page.status(), dayStatus(2), "still checked");
   await assertAligned(page, "day 2 proofs tab");
   // Another day has its own files as tabs.
   await openDay(page, 4);
-  await page.until(`document.querySelectorAll("#filetabs button")[0]?.firstChild.textContent === "Day04.sw"`);
-  const day4 = await fileTabs(page);
-  assert.ok(day4.includes("Proofs/Part1.sw") && day4.includes("Tests/Spec.sw"), `day 4's tabs: ${day4}`);
+  await page.until(`document.querySelectorAll("#filetabs [role=tab]")[0]?.firstChild.textContent === "Day04.sw"`);
+  assert.deepEqual(await fileTabs(page), ["Day04.sw"]);
+  const day4 = await treeFiles(page);
+  assert.ok(day4.some((f) => f.endsWith("Day04/Proofs/Part1.sw")) && day4.some((f) => f.endsWith("Day04/Tests/Spec.sw")), `day 4's files: ${day4}`);
 }, { ms: 120000 });
 
 test("every day checks, with its proofs, and runs on its example and on its puzzle input", async (page) => {
@@ -2301,14 +2318,14 @@ test("an error in a shared file shows in the Check tab, marks its tab, and links
   await page.untilChecked();
   await openDay(page, 2);
   await page.until(DAY2_TABS_READY);
-  await openTab(page, "Common/Range.sw");
+  await openFromTree(page, "src/Aoc/Common/Range.sw");
   await page.until(`document.querySelector('#filetabs [aria-selected="true"]').firstChild.textContent === "Common/Range.sw"`);
   const range = await sourceText(page);
   await edit(page, range + "\ndef broken: Nat := byComputing\n");
   await page.untilStatus("1 error", 60000);
   const shown = await page.ev(`({
     errors: [...document.querySelectorAll("#output pre.errors")].map((p) => p.textContent),
-    marked: [...document.querySelectorAll("#filetabs button[data-errors]")].map((b) => b.firstChild.textContent),
+    marked: [...document.querySelectorAll("#filetabs [role=tab][data-errors]")].map((b) => b.firstChild.textContent),
     jumps: [...document.querySelectorAll("#output button.jump")].map((b) => b.textContent) })`);
   assert.ok(shown.errors.length >= 1, shown.errors.join("\n"));
   assert.match(shown.errors[0], /E-TYPE-MISMATCH/);
@@ -2334,22 +2351,22 @@ test("a saved edit survives a reload, shows on its tab, and can be reset", async
   const original = await sourceText(page);
   await edit(page, original + "\n-- my edit\n");
   await savedEdit(page, DAY2);
-  assert.equal(await page.ev(`document.querySelectorAll("#filetabs button[data-edited]").length`), 1);
+  assert.equal(await page.ev(`document.querySelectorAll("#filetabs [role=tab][data-edited]").length`), 1);
   await page.reload();
   await page.until(`document.getElementById("status").textContent === ${JSON.stringify(dayStatus(2))}`, 60000);
   assert.equal(await sourceText(page), original + "\n-- my edit\n");
-  assert.equal(await page.ev(`document.querySelector("#filetabs button[data-edited]")?.firstChild.textContent`), "Day02.sw");
+  assert.equal(await page.ev(`document.querySelector("#filetabs [role=tab][data-edited]")?.firstChild.textContent`), "Day02.sw");
   // The edit is on every day that uses the file, and the page remembers which file was open.
   await openDay(page, 5);
-  await page.until(`document.querySelectorAll("#filetabs button").length >= 2`);
-  assert.equal(await page.ev(`document.querySelectorAll("#filetabs button[data-edited]").length`), 0, "day 5 doesn't show day 2's file");
+  await page.until(`document.querySelector("#filetabs [role=tab]")?.firstChild.textContent === "Day05.sw"`);
+  assert.equal(await page.ev(`document.querySelectorAll("#filetabs [role=tab][data-edited]").length`), 0, "day 5 doesn't show day 2's file");
   await openDay(page, 2);
   assert.equal(await sourceText(page), original + "\n-- my edit\n");
-  await page.pick("aoc:1");
+  await openDay(page, 2);
   await page.click("#reset-file");
   await page.until(`window.editor.value === ${JSON.stringify(original)}`);
   assert.equal(await page.ev(`localStorage.getItem("stitchwort.project.aoc.file.${DAY2}")`), null, "the saved edit is gone");
-  assert.equal(await page.ev(`document.querySelectorAll("#filetabs button[data-edited]").length`), 0);
+  assert.equal(await page.ev(`document.querySelectorAll("#filetabs [role=tab][data-edited]").length`), 0);
   // Resetting the whole project asks first.
   await edit(page, original + "\n-- again\n");
   await savedEdit(page, DAY2);
@@ -2464,7 +2481,7 @@ test("the roguelike is a second project: it checks with its proofs, plays on key
   await page.pick("rogue:1");
   await page.until(`document.getElementById("status").textContent.endsWith("checked by the kernel") || document.getElementById("status").textContent === "Checked by the kernel"`, 120000, "the roguelike to check");
   assert.equal(await page.ev(`document.getElementById("filebar").hidden`), false);
-  assert.ok((await fileTabs(page)).includes("Rogue.sw") && (await fileTabs(page)).includes("Proofs/Step.sw"));
+  assert.ok((await fileTabs(page)).includes("Rogue.sw") && (await treeFiles(page)).some((f) => f.endsWith("Proofs/Step.sw")));
   assert.equal(await page.ev(`location.hash`), "#rogue/play-scripted");
   assert.equal(await page.ev(`document.getElementById("run").title`), "Run Rogue.main (Ctrl+Enter)");
   // The hint says how to play, and the input starts as a key script.
@@ -2625,6 +2642,7 @@ test("sf/ is a project with a chapter per entry, opens by link, and shows open g
   assert.equal(await page.ev(`document.getElementById("example").value`), "sf:1");
   assert.equal(await page.ev(`location.hash`), "#sf/induction");
   assert.ok((await fileTabs(page)).includes("Induction.sw"));
+  assert.ok((await treeFiles(page)).some((f) => f.endsWith("/Induction.sw")));
 }, { ms: 200000 });
 
 test("a chapter's Run is disabled and says chapters are checked, not run, until an AoC day is picked", async (page) => {
@@ -2686,6 +2704,13 @@ test("on a phone, a project's file tabs scroll inside themselves", async (page) 
   await page.untilChecked();
   await openDay(page, 2);
   await page.until(DAY2_TABS_READY);
+  for (const own of DAY2_OWN_TABS.slice(1)) await openFromTree(page, DAY2_DIR + own);
+  const hidden = await page.ev(`getComputedStyle(document.getElementById("filetree")).display`);
+  assert.equal(hidden, "none", "the tree is behind the Files button on a phone");
+  await page.click("#tree-toggle");
+  assert.notEqual(await page.ev(`getComputedStyle(document.getElementById("filetree")).display`), "none", "the Files button shows the tree");
+  await shots(page, "file-tree-phone-open");
+  await page.click("#tree-toggle");
   const l = await page.ev(`(() => { const t = document.getElementById("filetabs");
     return { width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
              tabs: { client: t.clientWidth, scroll: t.scrollWidth, overflow: getComputedStyle(t).overflowX } }; })()`);
@@ -3043,7 +3068,7 @@ test("in a project, typing with pauses keeps the compiler's worker", async (page
   assert.ok(made <= 1, `${made} compiler workers started while typing 8 keys`);
 }, { ms: 180000 });
 
-test("in a project, typing keeps the file tabs and the Other files list", async (page) => {
+test("in a project, typing keeps the file tabs and the file tree", async (page) => {
   await page.open();
   await page.untilChecked();
   await openDay(page, 2);
@@ -3052,7 +3077,7 @@ test("in a project, typing keeps the file tabs and the Other files list", async 
   await page.ev(`(() => {
     window.__tabChanges = { added: 0, removed: 0 };
     const count = (records) => { for (const r of records) { window.__tabChanges.added += r.addedNodes.length; window.__tabChanges.removed += r.removedNodes.length; } };
-    for (const id of ["filetabs", "other-files"]) new MutationObserver(count).observe(document.getElementById(id), { childList: true, subtree: true });
+    for (const id of ["filetabs", "filetree"]) new MutationObserver(count).observe(document.getElementById(id), { childList: true, subtree: true });
   })()`);
   await caretAtEnd(page);
   for (const ch of "\n-- a note") {
@@ -3060,18 +3085,17 @@ test("in a project, typing keeps the file tabs and the Other files list", async 
     await sleep(50);
   }
   await page.until(`/checked by the kernel/i.test(document.getElementById("status").textContent)`, 60000, "the edited day to check");
-  // The first key marks the tab as edited; nothing else changes. Before, every
+  // The first key marks the tab and the tree's file as edited; nothing else changes. Before, every
   // key rebuilt the tabs and the list (about 630 nodes a key in day 2), which
   // Firefox's accessibility engine turned into most of a second (SW-4929).
   const changes = await page.ev(`JSON.stringify(window.__tabChanges)`);
-  assert.equal(changes, JSON.stringify({ added: 1, removed: 0 }), "nodes added to and removed from the tabs and the list");
-  assert.equal(await page.ev(`document.querySelectorAll("#filetabs button[data-edited]").length`), 1);
-  // A file picked from the list still opens in a tab of its own and leaves the list.
-  const picked = await page.ev(`(() => { const list = document.getElementById("other-files"); const path = list.options[1].value;
-    list.value = path; list.dispatchEvent(new Event("change")); return path; })()`);
-  await page.until(`document.querySelector("#filetabs button[aria-selected=true]")?.dataset.path === ${JSON.stringify(picked)}`, 10000, "the picked file's tab");
-  assert.equal(await page.ev(`[...document.getElementById("other-files").options].some((o) => o.value === ${JSON.stringify(picked)})`), false);
-  assert.equal(await page.ev(`document.querySelectorAll("#filetabs button[aria-selected=true]").length`), 1);
+  assert.equal(changes, JSON.stringify({ added: 2, removed: 0 }), "nodes added to and removed from the tabs and the tree");
+  assert.equal(await page.ev(`document.querySelectorAll("#filetabs [role=tab][data-edited]").length`), 1);
+  // A file picked from the tree opens in a tab of its own.
+  const picked = DAY2_DIR + "Tests/Examples.sw";
+  await openFromTree(page, picked);
+  await page.until(`document.querySelector("#filetabs [role=tab][aria-selected=true]")?.dataset.path === ${JSON.stringify(picked)}`, 10000, "the picked file's tab");
+  assert.equal(await page.ev(`document.querySelectorAll("#filetabs [role=tab][aria-selected=true]").length`), 1);
 }, { ms: 180000 });
 
 test("the roguelike's files open without false errors", async (page) => {
@@ -3244,6 +3268,64 @@ test("without COOP/COEP headers, the service worker isolates the page, and the s
 }, { ms: 120000 });
 
 // Running them -------------------------------------------------------------------
+
+// The file tree and the open files' tabs (SW-5376) ------------------------------------
+
+const DAY1 = "src/Aoc/Year2026/Day01/";
+/** What the editor area shows: the editors on view (CodeMirror's own rule once kept every file's editor on view, one below the other), and the text of the one. */
+const editorsOnView = (page) => page.ev(`[...document.querySelectorAll("#editor .cm-editor")].filter((e) => e.getBoundingClientRect().height > 0).length`);
+const selectedTab = (page) => page.ev(`document.querySelector('#filetabs [aria-selected="true"]')?.dataset.path`);
+
+test("a file opened from the tree shows in the one editor, and its tab switches back and closes", async (page) => {
+  await page.open({ hash: "#aoc/2026/day01" });
+  await page.until(DAY2_TABS_READY, 60000, "the day's tabs and tree");
+  const own = await sourceText(page);
+  assert.deepEqual(await fileTabs(page), ["Day01.sw"]);
+  assert.equal(await page.ev(`document.querySelector("#filetabs .close")`), null, "the only tab has no close button");
+  assert.equal(await editorsOnView(page), 1);
+  // Opening a file from the tree adds a tab and shows the file, in place of the first.
+  await openFromTree(page, DAY1 + "Tests/Examples.sw");
+  await page.until(`document.querySelector('#filetabs [aria-selected="true"]')?.firstChild.textContent === "Tests/Examples.sw"`);
+  const examples = await sourceText(page);
+  assert.equal(examples, await bundled(page, DAY1 + "Tests/Examples.sw"));
+  assert.notEqual(examples, own);
+  assert.equal(await editorsOnView(page), 1, "one editor on view after a second file opened");
+  await openFromTree(page, DAY1 + "Proofs/FirstThree.sw");
+  assert.deepEqual(await fileTabs(page), ["Day01.sw", "Tests/Examples.sw", "Proofs/FirstThree.sw"]);
+  assert.equal(await editorsOnView(page), 1, "one editor on view after a third file opened");
+  await shots(page, "file-tree");
+  assert.equal(await page.ev(`document.querySelector('#filetree [aria-current="true"]').dataset.path`), DAY1 + "Proofs/FirstThree.sw");
+  // A tab switches the editor back.
+  await openTab(page, "Day01.sw");
+  assert.equal(await selectedTab(page), DAY1 + "Day01.sw");
+  assert.equal(await sourceText(page), own);
+  assert.equal(await editorsOnView(page), 1);
+  assert.equal(await page.ev(`window.editor.view.dom.getBoundingClientRect().height > 0`), true, "the editor on view is the one of the open file");
+  await assertAligned(page, "after switching tabs");
+  // Closing the file on show shows its neighbour; closing another leaves the one on show.
+  await page.ev(`document.querySelector('#filetabs [data-path="${DAY1}Day01.sw"]').parentElement.querySelector(".close").click()`);
+  assert.deepEqual(await fileTabs(page), ["Tests/Examples.sw", "Proofs/FirstThree.sw"]);
+  assert.equal(await selectedTab(page), DAY1 + "Tests/Examples.sw");
+  assert.equal(await sourceText(page), examples);
+  await page.ev(`document.querySelector('#filetabs [data-path="${DAY1}Proofs/FirstThree.sw"]').parentElement.querySelector(".close").click()`);
+  assert.deepEqual(await fileTabs(page), ["Tests/Examples.sw"]);
+  assert.equal(await sourceText(page), examples);
+  assert.equal(await editorsOnView(page), 1);
+}, { ms: 120000 });
+
+test("a link to a line of another file opens it in a tab and the tree, with the caret on the line", async (page) => {
+  await page.open({ hash: "#aoc/2026/day01:src/Aoc/Year2026/Day01/Proofs/Part1.sw:15" });
+  await page.until(DAY2_TABS_READY, 60000, "the day's tabs and tree");
+  const part1 = DAY1 + "Proofs/Part1.sw";
+  await page.until(`document.querySelector('#filetabs [aria-selected="true"]')?.dataset.path === ${JSON.stringify(part1)}`, 60000, "the linked file");
+  assert.equal(await sourceText(page), await bundled(page, part1));
+  assert.equal(await page.ev(`document.querySelector('#filetree [aria-current="true"]')?.dataset.path`), part1);
+  await untilCaret(page, 10000, "line 15", "t === 15");
+  assert.equal(await editorsOnView(page), 1);
+  // The day's own folder is open in the tree, other years' are not.
+  assert.equal(await page.ev(`document.querySelector('#filetree [data-folder="${DAY1.slice(0, -1)}"]').getAttribute("aria-expanded")`), "true");
+  assert.equal(await page.ev(`document.querySelector('#filetree [data-folder="src/Aoc/Year2025"]')?.getAttribute("aria-expanded")`), "false");
+}, { ms: 120000 });
 
 async function main() {
   if (!existsSync(join(root, "pkg", "stitchwort_web_bg.wasm"))) {
