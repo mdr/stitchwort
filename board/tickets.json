@@ -1,5 +1,5 @@
 {
-  "next": 5470,
+  "next": 5472,
   "tickets": [
     {
       "id": 47,
@@ -35100,7 +35100,7 @@
     {
       "id": 5462,
       "title": "Unifier trace switch (STITCHWORT_TRACE_UNIFY): print each comparison the unifier makes and how it resolves, so a lane debugging inference needn't add and remove a hand trace (SW-5454 lost ~15 min and three rebuilds to it); a line in docs/testing.md on debugging unification",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5462",
       "labels": [
@@ -35108,10 +35108,14 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5454's report, 1 Dec 2026.\n\nSeconded by SW-5451 (~20 min of rebuild-per-eprintln) and SW-5466 (built a temporary env-gated trace printing each comparison with pretty::term and each solution; not committed). Three lanes in a day.\n\nDone on lane/SW-5462 (bbf7113b7): STITCHWORT_TRACE_UNIFY / STITCHWORT_TRACE_ROWS (value 1 or a declaration-name filter), crates/elab/src/trace.rs, documented in docs/testing.md 'Debugging inference'. Test kernel_dump::traces_unification_and_rows_only_when_asked passes. Cost when off: +0.03% instructions on Fmt.HangProofs check --no-cache (152.13G vs 152.17G), wall indistinguishable. Model result: Sonnet, worked, ~25 min (est. 35).",
+      "body": "From SW-5454's report, 1 Dec 2026.\n\nSeconded by SW-5451 (~20 min of rebuild-per-eprintln) and SW-5466 (built a temporary env-gated trace printing each comparison with pretty::term and each solution; not committed). Three lanes in a day.\n\nDone on lane/SW-5462 (bbf7113b7): STITCHWORT_TRACE_UNIFY / STITCHWORT_TRACE_ROWS (value 1 or a declaration-name filter), crates/elab/src/trace.rs, documented in docs/testing.md 'Debugging inference'. Test kernel_dump::traces_unification_and_rows_only_when_asked passes. Cost when off: +0.03% instructions on Fmt.HangProofs check --no-cache (152.13G vs 152.17G), wall indistinguishable. Model result: Sonnet, worked, ~25 min (est. 35).\n\nModel result: Sonnet, worked, 18 min (est. 35). STITCHWORT_TRACE_UNIFY / STITCHWORT_TRACE_ROWS (=1, or a declaration-name filter; project declarations only), crates/elab/src/trace.rs, docs/testing.md 'Debugging inference'. Off-cost +0.03% instructions (noise) on Fmt.HangProofs. Gaps: unknowns print as _ on comparison lines; pruning/folding solutions not hooked. Merge verifier caught two SW-5451 recursions (function_parts, call_performs) failing recursion::self_recursion_is_guarded_or_stated: fixed in 18b301f62 (loop; Depth comment), 49 + 2 tests pass.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "6e7f1dfcd",
+        "9f3bd8e18",
+        "bbf7113b7"
+      ]
     },
     {
       "id": 5463,
@@ -35242,6 +35246,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5459 batch 3, 1 Dec 2026. DeepSeek.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5470,
+      "title": "stitchwort-rt sweeps lower::every_example_lowers and machine::examples_agree take ~540 s each unloaded (Overmind, 1 Dec), close to nextest's 600 s cap; under 2 threads and load they time out. Profile and speed them up, or split them, or raise their slow-timeout in the sweeps group with a reason",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From Overmind's run at f9bf0ed85, 1 Dec 2026.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5471,
+      "title": "dev/test-affected_test.py fails: RealInventory.test_every_rule_with_a_table_entry_selects_something: rule build-config selects no test; find what it should select (or drop its table entry)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "Seen 1 Dec 2026 while adding the tailrec test to the quick tier (not caused by that change).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
