@@ -33144,15 +33144,15 @@
     {
       "id": 5359,
       "title": "x ∈ byDecision panics the compiler (E-INTERNAL, value.rs read-back out of context) instead of E-TYPE-MISMATCH; regression since 59dd93503",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5359",
       "labels": [
         "kind:bug",
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind fuzz (elab), 1 Dec 2026, batch 127 (fuzz:elab SEED=0x2611267f CASES=5000, case 3298, mutated from accept/by-decision.sw). Regression: at efddd4985 the compiler panics; at 59dd93503 it gave the right error.\n\nReproducer:\nimport Std (Nat, byDecision)\ntheorem bad (key: Nat): key ∈ byDecision\n\nNow: panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 1 read back with 1 in scope: the caller is quoting outside the context the value was made in (E-INTERNAL). Expected: [E-TYPE-MISMATCH] `in` needs a list, a set or a map on its right. Also panics with := ?, in a def (def bad (key: Nat): Prop := key ∈ byDecision), and with an empty user type for Nat. Other non-containers on the right error properly. byDecision is def byDecision [p: Prop] [auto h: p]: p := h.\n\nOvermind's inference, not bisected: membership.rs commits since 59dd93503: 1439ed7ce (SW-5194, empty-set membership; right side's type has an unsolved implicit) likeliest; also 6e02cbb6b, 144e1f801 (SW-5338).\n\nFix the cause (quoting outside the value's context), with the reproducer as a reject example.\n",
+      "body": "Overmind fuzz (elab), 1 Dec 2026, batch 127 (fuzz:elab SEED=0x2611267f CASES=5000, case 3298, mutated from accept/by-decision.sw). Regression: at efddd4985 the compiler panics; at 59dd93503 it gave the right error.\n\nReproducer:\nimport Std (Nat, byDecision)\ntheorem bad (key: Nat): key ∈ byDecision\n\nNow: panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 1 read back with 1 in scope: the caller is quoting outside the context the value was made in (E-INTERNAL). Expected: [E-TYPE-MISMATCH] `in` needs a list, a set or a map on its right. Also panics with := ?, in a def (def bad (key: Nat): Prop := key ∈ byDecision), and with an empty user type for Nat. Other non-containers on the right error properly. byDecision is def byDecision [p: Prop] [auto h: p]: p := h.\n\nOvermind's inference, not bisected: membership.rs commits since 59dd93503: 1439ed7ce (SW-5194, empty-set membership; right side's type has an unsolved implicit) likeliest; also 6e02cbb6b, 144e1f801 (SW-5338).\n\nFix the cause (quoting outside the value's context), with the reproducer as a reject example.\n\nLane started 10:40 on Opus (elaborator core). Expected: 30 min.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -33572,15 +33572,15 @@
     {
       "id": 5384,
       "title": "Std: List.takeRight, the partner of dropRight, with its lemmas",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5384",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC agent (1 Dec 2026, from the AoC 2026 day 1 Reddit megathread): \"generally useful\". Std has List.dropRight (List/Toolkit.sw:968, `List.take xs (List.length xs - count)`) but no matching take. Elsewhere: Kotlin takeLast, Clojure take-last, Python xs[-3:].\n\nAdd List.takeRight (xs: List a) (count: Nat): List a next to dropRight (same argument order), = List.drop xs (List.length xs - count), with full API docs and lemmas: length (min count xs.length), takeRight relates to take of the reverse (takeRight n xs = (take xs.reverse n).reverse), the split xs = dropRight xs n ++ takeRight xs n, takeRight of length or more is xs, takeRight 0 is []. Name: takeRight, to pair with dropRight (orchestrator's call; it mirrors the existing name). Message the AoC agent when it lands. Routine std proof lane (Sonnet).\n",
+      "body": "Matt via the AoC agent (1 Dec 2026, from the AoC 2026 day 1 Reddit megathread): \"generally useful\". Std has List.dropRight (List/Toolkit.sw:968, `List.take xs (List.length xs - count)`) but no matching take. Elsewhere: Kotlin takeLast, Clojure take-last, Python xs[-3:].\n\nAdd List.takeRight (xs: List a) (count: Nat): List a next to dropRight (same argument order), = List.drop xs (List.length xs - count), with full API docs and lemmas: length (min count xs.length), takeRight relates to take of the reverse (takeRight n xs = (take xs.reverse n).reverse), the split xs = dropRight xs n ++ takeRight xs n, takeRight of length or more is xs, takeRight 0 is []. Name: takeRight, to pair with dropRight (orchestrator's call; it mirrors the existing name). Message the AoC agent when it lands. Routine std proof lane (Sonnet).\n\nLane started 10:40 on Sonnet with SW-5386. Expected: 30 min.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -33604,9 +33604,9 @@
     {
       "id": 5386,
       "title": "Std: Map.invert, each value with the non-empty list of keys that have it, with its membership lemma",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5384",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -33620,16 +33620,16 @@
     {
       "id": 5387,
       "title": "A signature with an unimported type (NonEmptyList a) reports 'unknown name a' at the first automatic type variable, never naming the missing type",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5387",
       "labels": [
         "kind:bug",
         "impact:high",
         "sev:major"
       ],
       "epic": "diagnostics",
-      "body": "Matt via the AoC agent (1 Dec 2026): \"this is the sort of paper cut that it's very important for us to fix to help agents and humans fix problems\".\n\nRepro (replayed by the orchestrator on main's release binary, 1 Dec):\n\n  namespace Repro\n  import Std (List)\n\n  def wrap (xs: List a): NonEmptyList a := xs\n\nstitchwort check gives:\n  [E-UNKNOWN-NAME] Error: unknown name `a`   (at 4:20, the `a` in `List a`)\n  1 error: in `Repro.wrap`\n\nThe real problem is that NonEmptyList isn't imported; the message never says so. The AoC agent took three tries to find it (renaming the variables only moved the error; writing [k v: Type] out finally gave \"unknown name NonEmptyList\").\n\nSuspected cause (unconfirmed): automatic implicits bind only when every use is in a type position (docs/syntax.md, \"Automatic implicits\"); an unknown head `NonEmptyList a` stops that use from counting, so `a` is left unbound and its error comes first or instead.\n\nExpected: `unknown name NonEmptyList` with the usual import hint, and either bind `a` anyway or say nothing about it. Test: a reject example with its snapshot (and its hash snapshot). Elaborator diagnostics: Opus (core language) or Sonnet; the orchestrator picks at start.\n",
+      "body": "Matt via the AoC agent (1 Dec 2026): \"this is the sort of paper cut that it's very important for us to fix to help agents and humans fix problems\".\n\nRepro (replayed by the orchestrator on main's release binary, 1 Dec):\n\n  namespace Repro\n  import Std (List)\n\n  def wrap (xs: List a): NonEmptyList a := xs\n\nstitchwort check gives:\n  [E-UNKNOWN-NAME] Error: unknown name `a`   (at 4:20, the `a` in `List a`)\n  1 error: in `Repro.wrap`\n\nThe real problem is that NonEmptyList isn't imported; the message never says so. The AoC agent took three tries to find it (renaming the variables only moved the error; writing [k v: Type] out finally gave \"unknown name NonEmptyList\").\n\nSuspected cause (unconfirmed): automatic implicits bind only when every use is in a type position (docs/syntax.md, \"Automatic implicits\"); an unknown head `NonEmptyList a` stops that use from counting, so `a` is left unbound and its error comes first or instead.\n\nExpected: `unknown name NonEmptyList` with the usual import hint, and either bind `a` anyway or say nothing about it. Test: a reject example with its snapshot (and its hash snapshot). Elaborator diagnostics: Opus (core language) or Sonnet; the orchestrator picks at start.\n\nLane started 10:40 on Opus (elaborator core). Expected: 30 min.\n\nD3839 (Matt, 1 Dec 2026): proceed; lanes resumed.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
