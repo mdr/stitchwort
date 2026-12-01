@@ -325,6 +325,10 @@ def Expr.holdsTrailingComment (expr: Expr): Bool :=
   let count := expr.words.filter Word.trails |> .length
   count > (if expr.trails then 1 else 0)
 
+--| Whether a comment is anywhere in the element: above one of its tokens or
+--| after one (`holds_comment`).
+def Expr.holdsComment (expr: Expr): Bool := expr.words.any (word => word.noted || word.trails)
+
 --| Whether own-line comments come before the element (`has_leading`).
 def Expr.noted (expr: Expr): Bool := expr.firstWord.noted
 
@@ -906,12 +910,27 @@ def defFrom (headerDoc: Doc) (breaks: Bool) (assignDoc below choice: Doc): Doc :
 --| header (SW-5334). The comment puts the `:=` on a line of its own at 2;
 --| displaced together with it, the steps go 2 in from that line, where at
 --| 2 from the declaration they would line up with the `:=` and end the
---| body. Slice 1 has no `calc`, so its proofs keep to `defDoc`.
-def assignedDoc (header: Header) (colonEq: Comments) (value: Expr): Doc :=
-  let doc := defDoc header colonEq value
-  match value with
-    | Calc _ _ _ => if header.result.trails && !header.holdsComment then displacedBody doc else doc
-    | _ => doc
+--| body. An own-line comment before `:=` starts the `:=` line too, at 2
+--| (SW-5368): the comment is printed outside the displaced part, so that
+--| part starts at the column the comment leaves, and the steps go 2 in
+--| from it. Slice 1 has no `calc`, so its proofs keep to `defDoc`.
+def assignedDoc (header: Header) (colonEq: Comments) (value: Expr): Doc := match value with
+  | Calc _ _ _ =>
+    if !colonEq.above.isEmpty then
+      let notes :=
+        (fixedWord ":=" colonEq).leading { before = False, hoisted = False, item = False, at = 0, inArm = False } 0
+      notedBody notes (defDoc header { colonEq | above = [] } value)
+    else
+      let doc := defDoc header colonEq value
+      if header.result.trails && !header.holdsComment then displacedBody doc else doc
+  | _ => defDoc header colonEq value
+
+--| `defFrom`'s document with `notes` (the `:=`'s own-line comments) before
+--| the `:=`, and the `:=` and the body displaced together.
+def notedBody (notes: List Doc): Doc → Doc
+  | Concat [header, space, assign, IfBroken id below choice] =>
+    Doc.concat [header, space, Doc.concat notes, Displaced (Doc.concat [assign, IfBroken id below choice])]
+  | doc => doc
 
 --| Whether a comment ends a line inside the header before a body laid out
 --| from the header's last line, which then breaks: `defDoc`'s `inside`
@@ -1201,6 +1220,7 @@ def letDoc (binding: Let) (exprLet: Bool) (around: Around): Doc := match binding
     if exprLet then
       if assign.trails || value.noted then Doc.concat [head, HardLine, value.el valueAround]
       else if value.isBlock then Doc.concat [head, choice]
+      else if value.breaksOverComment then Doc.concat [head, HardLine, unblockedValueEl value valueAround]
       else Doc.concat [head, Doc.text " ", valueEl value valueAround True]
     else
       let id := around.at + 1
@@ -1222,7 +1242,35 @@ def letInDoc (binding: Let) (semicolon: Comments) (body: Expr) (around: Around):
 --| the `:=` line, and the body after the `;` stays on the value's line: a line starting at the `let`'s column, or
 --| a value at +2, would be a block that ends at the `;` (SW-4922, `let_value_comment_below`).
 def Let.valueBelow (binding: Let): Bool := match binding with
-  | { colonEq, value, .. } => colonEq.after.isSome || value.noted
+  | { colonEq, value, .. } => colonEq.after.isSome || value.noted || value.breaksOverComment
+
+--| Whether an expression `let`'s value is a lambda or an `if` with a comment in it
+--| (`let_value_breaks_over_comment`). The comment breaks a line inside the value, which at a deeper column would
+--| start a block that the `let`'s `;` ends; such a value starts below the `:=` at the indentation in force and
+--| keeps its own breaks there (`unblockedValueEl`). Other values break over comments on the `:=` line, as
+--| before (SW-3574, SW-5204, SW-5367).
+def Expr.breaksOverComment (value: Expr): Bool := match value with
+  | Binding BindsLambda _ _ _ _ | If _ None _ _ _ _ _ => value.holdsComment
+  | _ => False
+
+--| An expression `let`'s value that breaks over a comment (`safe_let_value`), before its `;`: a lambda's body
+--| on the line after `=>`, and an `if`'s branches each on its keyword's line, so no line of the value starts
+--| right of its first.
+def unblockedValueEl (value: Expr) (around: Around): Doc := match value with
+  | Binding BindsLambda _ params arrow body =>
+    let inside := { around | hoisted = True }
+    let words := paramsWords params
+    let size := words.length
+    let arrowDoc := arrow.leaf (inside.next (trailsBack words.reverse) size) (inside.at + size)
+    let bodyDoc := body.el (inside.next arrow.trails (size + 1))
+    value.framed around (Doc.concat [spaced (paramDocs inside params ++ [arrowDoc]), HardLine, bodyDoc])
+  | If keyword None condition thenKeyword whenTrue elseKeyword whenFalse =>
+    let inside := { around | hoisted = True }
+    let clauses :=
+      ifClauses (unblocked := True) Nothing keyword condition thenKeyword whenTrue elseKeyword whenFalse inside
+    value.framed around
+      (Doc.group (Doc.concat ((if clauses.length > 2 then [BreakParent] else []) ++ Doc.joinedWith Line clauses)))
+  | _ => value.el around
 
 --| `if c then a else b` (`if_`, S19), its clauses not yet grouped: on one
 --| line if it fits, otherwise one clause a line at the `if`'s column, each
@@ -1231,14 +1279,16 @@ def Let.valueBelow (binding: Let): Bool := match binding with
 def ifDoc (keyword: Word) (condition: Expr) (thenKeyword: Word) (whenTrue: Expr) (elseKeyword: Word)
     (whenFalse: Expr) (around: Around):
     Doc :=
-  let clauses := ifClauses Nothing keyword condition thenKeyword whenTrue elseKeyword whenFalse around
+  let clauses :=
+    ifClauses (unblocked := False) Nothing keyword condition thenKeyword whenTrue elseKeyword whenFalse around
   Doc.concat ((if clauses.length > 2 then [BreakParent] else []) ++ Doc.joinedWith Line clauses)
 
 --| The clauses of an `if` and of the `else if`s after it, each a group;
 --| `prefix` is the `else ` before an `else if`'s `if`. An `if` that a
 --| comment puts on the line after its `else` is a branch of its own.
-def ifClauses (prefix: Doc) (keyword: Word) (condition: Expr) (thenKeyword: Word) (whenTrue: Expr) (elseKeyword: Word)
-    (whenFalse: Expr) (around: Around):
+--| `unblocked` keeps each branch on its keyword's line (`unblockedValueEl`).
+def ifClauses (unblocked: Bool) (prefix: Doc) (keyword: Word) (condition: Expr) (thenKeyword: Word) (whenTrue: Expr)
+    (elseKeyword: Word) (whenFalse: Expr) (around: Around):
     List Doc :=
   let thenAt := 1 + condition.size
   let elseAt := thenAt + 1 + whenTrue.size
@@ -1252,14 +1302,15 @@ def ifClauses (prefix: Doc) (keyword: Word) (condition: Expr) (thenKeyword: Word
     Doc.text " ",
     thenKeyword.leaf thenAround thenAround.at
   ]
+  let gap := if unblocked then Doc.text " " else Line
   let clause :=
-    Doc.group (Doc.concat [head, Nest 2 (Doc.concat [Line, whenTrue.el (around.next thenKeyword.trails (thenAt + 1))])])
+    Doc.group (Doc.concat [head, Nest 2 (Doc.concat [gap, whenTrue.el (around.next thenKeyword.trails (thenAt + 1))])])
   let elseDoc := elseKeyword.leaf elseAround elseAround.at
   match whenFalse with
     | If nextKeyword None nextCondition nextThen nextTrue nextElse nextFalse if !whenFalse.noted
         && !elseKeyword.trails => [
       clause,
-      ..ifClauses
+      ..ifClauses unblocked
         (Doc.concat [elseDoc, Doc.text " "])
         nextKeyword
         nextCondition
@@ -1269,7 +1320,7 @@ def ifClauses (prefix: Doc) (keyword: Word) (condition: Expr) (thenKeyword: Word
         nextFalse
         otherAround
     ]
-    | _ => [clause, Doc.group (Doc.concat [elseDoc, Nest 2 (Doc.concat [Line, whenFalse.el otherAround])])]
+    | _ => [clause, Doc.group (Doc.concat [elseDoc, Nest 2 (Doc.concat [gap, whenFalse.el otherAround])])]
 
 --| A `match`'s document, and the form that hugs a `:=` line, its `match …
 --| with` unbroken (D3553).
