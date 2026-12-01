@@ -1,5 +1,6 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 560
 expression: output
 ---
 [GOAL] Goal: in `listBounded`
@@ -10,6 +11,16 @@ expression: output
    │                                                              ╰── xs: List Nat
    │                                                                  ⊢ ∀ (x ∈ xs) => x ≤ x
 ───╯
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+   ╭─[ goals/bounded-quantifiers.sw:9:36 ]
+   │
+ 9 │ theorem listLong ∀ (xs: List Nat): ∀ (x: Nat) => x ∈ xs → x ≤ x := ?
+   │                                    ──────────────┬─────────────  
+   │                                                  ╰─────────────── `(x ∈ c)` says this shorter
+   │ 
+   │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+───╯
+try: write ∀ (x ∈ c)
 [GOAL] Goal: in `listLong`
    ╭─[ goals/bounded-quantifiers.sw:9:68 ]
    │
@@ -26,6 +37,16 @@ expression: output
     │                                                          ╰── s: Set Nat [ord := Std.Nat.instOrd]
     │                                                              ⊢ ∀ (x ∈ s) => x ≤ x
 ────╯
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ goals/bounded-quantifiers.sw:14:33 ]
+    │
+ 14 │ theorem setLong ∀ (s: Set Nat): ∀ (x: Nat) => x ∈ s → x ≤ x := ?
+    │                                 ─────────────┬─────────────  
+    │                                              ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
 [GOAL] Goal: in `setLong`
     ╭─[ goals/bounded-quantifiers.sw:14:64 ]
     │
@@ -42,6 +63,16 @@ expression: output
     │                                                               ╰── m: Map Nat Text [ord := Std.Nat.instOrd]
     │                                                                   ⊢ ∀ (k ∈ m) => k ≤ k
 ────╯
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ goals/bounded-quantifiers.sw:18:38 ]
+    │
+ 18 │ theorem mapLong ∀ (m: Map Nat Text): ∀ (k: Nat) => k ∈ m → k ≤ k := ?
+    │                                      ─────────────┬─────────────  
+    │                                                   ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
 [GOAL] Goal: in `mapLong`
     ╭─[ goals/bounded-quantifiers.sw:18:69 ]
     │
@@ -58,6 +89,16 @@ expression: output
     │                                                                ╰── xs: List Nat
     │                                                                    ⊢ ∃ (x ∈ xs) => x ≤ x
 ────╯
+[L-BOUNDED-FORALL] Hint: write `∃ (x: T) => x ∈ c ∧ P` as `∃ (x ∈ c) => P`
+    ╭─[ goals/bounded-quantifiers.sw:23:38 ]
+    │
+ 23 │ theorem existsLong ∀ (xs: List Nat): ∃ (x: Nat) => x ∈ xs ∧ x ≤ x := ?
+    │                                      ──────────────┬─────────────  
+    │                                                    ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∃ (x ∈ c) => P` is `∃ (x: T) => x ∈ c ∧ P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
 [GOAL] Goal: in `existsLong`
     ╭─[ goals/bounded-quantifiers.sw:23:70 ]
     │

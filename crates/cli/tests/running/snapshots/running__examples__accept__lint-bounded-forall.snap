@@ -1,5 +1,6 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 371
 expression: warnings
 ---
 [L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
@@ -41,6 +42,7 @@ try: write ∀ (x ∈ c)
     │ 
     │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
 ────╯
+try: write ∀ (x ∈ c)
 [L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ ((x: T) ∈ c) => P`
     ╭─[ accept/lint-bounded-forall.sw:21:33 ]
     │
