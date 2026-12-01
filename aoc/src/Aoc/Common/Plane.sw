@@ -166,6 +166,13 @@ type Box (f: Type) = { low: Coords f, high: Coords f }
 def Box.contains (box: Box f) (coords: Coords f): Bool :=
   box.low.x ≤ coords.x ≤ box.high.x ∧ box.low.y ≤ coords.y ≤ box.high.y
 
+--| Every place in the box, edges included, a row of `x` at a time from
+--| the lowest `y`; none if the box is empty.
+def Box.locations (box: Box f): List (Coords f) :=
+  [ for down in 0 ..< (box.high.y - box.low.y + 1).toNat,
+        across in 0 ..< (box.high.x - box.low.x + 1).toNat =>
+    { x = box.low.x + across.toInt, y = box.low.y + down.toInt } ]
+
 --| The smallest `x`, the left edge.
 def Box.left (box: Box f): Int := box.low.x
 

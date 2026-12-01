@@ -54,6 +54,12 @@ test "Manhattan length and distance" :=
 test "a box includes its edges" :=
   let box: Box YUp := { low = up 20 (-10), high = up 30 (-5) }
   box.contains (up 20 (-5)) ∧ box.contains (up 30 (-10)) ∧ !box.contains (up 31 (-7)) ∧ !box.contains (up 25 (-4))
+test "a box's locations, edges included" :=
+  let box: Box YDown := { low = down (-1) 5, high = down 0 7 }
+  box.locations == [down (-1) 5, down 0 5, down (-1) 6, down 0 6, down (-1) 7, down 0 7]
+test "an empty box has no locations" :=
+  let box: Box YDown := { low = down 3 0, high = down 2 9 }
+  box.locations == []
 test "a box's top and bottom depend on the frame" :=
   let high: Box YUp := { low = up 20 (-10), high = up 30 (-5) }
   let low: Box YDown := { low = down 20 (-10), high = down 30 (-5) }

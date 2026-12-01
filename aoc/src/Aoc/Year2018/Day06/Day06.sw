@@ -39,12 +39,6 @@ def boundingBox (coordinates: NonEmptyList Location): Box YDown := {
   high = { x = coordinates.maximumOf .x, y = coordinates.maximumOf .y }
 }
 
---| Every location in the box, edges included.
-def locationsIn (box: Box YDown): List Location :=
-  [ for down in 0 ..= (box.high.y - box.low.y).natAbs,
-        across in 0 ..= (box.high.x - box.low.x).natAbs =>
-    { x = box.low.x + across.toInt, y = box.low.y + down.toInt } ]
-
 --| Whether the location is on the box's edge.
 def onEdge (box: Box YDown) (location: Location): Bool :=
   location.x == box.low.x || location.x == box.high.x || location.y == box.low.y || location.y == box.high.y
@@ -56,6 +50,6 @@ def onEdge (box: Box YDown) (location: Location): Bool :=
 --| is infinite.
 def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let box := boundingBox coordinates
-  let owners := locationsIn box |> .map (location => (location, nearest coordinates.toList location))
+  let owners := box.locations |> .map (location => (location, nearest coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Closest owner) if onEdge box location => owner) |> .toSet
   owners.filterMap (match some | (_, Closest owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
