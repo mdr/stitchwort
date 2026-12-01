@@ -33424,9 +33424,9 @@
     {
       "id": 5376,
       "title": "Playground: file tree plus tabs for open files (VS Code style), replacing the file tab strip and Other files; fix tabs that don't switch and the stray second editor",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5376",
       "labels": [
         "kind:improvement",
         "impact:high"
@@ -33456,9 +33456,9 @@
     {
       "id": 5378,
       "title": "Playground: the first visit in a fresh browser shows 'The project didn't load' (NetworkError); a reload works",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5378",
       "labels": [
         "kind:bug",
         "impact:high",
