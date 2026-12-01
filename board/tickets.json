@@ -33939,9 +33939,9 @@
     {
       "id": 5402,
       "title": "tools/fmt prints the old layouts the Rust formatter just fixed (SW-5204's if-with-comment in a bracketed let: unparseable; SW-5368's own-line comment before := calc): the formatters disagree inside slice 6a",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5402",
       "labels": [
         "kind:bug",
         "impact:high",
