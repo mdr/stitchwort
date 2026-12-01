@@ -8,7 +8,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
     "checks": "(varies)",
     "exhausted": true,
     "internalErrors": 0,
-    "matched": 90,
+    "matched": 93,
     "maxCandidates": 50,
     "outOfBudget": 8,
     "tried": 50,
@@ -85,7 +85,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
       "file": "std/List/SortLemmas.sw",
       "goal": "(a.compare c).isLessEq",
       "import": "import Std (Nat)",
-      "line": 804,
+      "line": 803,
       "name": "Std.Nat.compareLeq",
       "proof": "rewrite <- Nat.compareLeq a c then ?",
       "type": "∀ (m n: Nat) => (m.compare n).isLessEq = (m <= n)"
@@ -102,7 +102,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
   },
   "version": 1,
   "warnings": [
-    "90 declarations match the target; the first 50 were tried (--candidates N for more)",
+    "93 declarations match the target; the first 50 were tried (--candidates N for more)",
     "8 comparisons ran out of steps (with Std.Float.Theory.overflowHalf, Std.Float.Theory.largestBelow, Std.Float.Theory.infinityAbove and 2 more): those may match and weren't listed"
   ]
 }
