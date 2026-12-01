@@ -34227,7 +34227,7 @@
     {
       "id": 5418,
       "title": "Checker panics on AoC 2020 day 1's proofs at main ~20174ed60: value.rs:5545 'variable at level 5 read back with 5 in scope' in Aoc.Year2020.Day01.Proofs; lint --fix on any aoc namespace dies on it",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5418",
       "labels": [
@@ -34236,7 +34236,7 @@
         "sev:severe"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reported by the AoC 2018 session for Matt, 1 Dec 2026. Repro, from aoc/ with a release build of main at ~20174ed60: STITCHWORT_JOBS=2 ../target/release/stitchwort check Aoc.Year2020.Day01 → thread panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 5 read back with 5 in scope: the caller is quoting outside the context the value was made in; [E-INTERNAL] the checker panicked while checking namespace Aoc.Year2020.Day01.Proofs. Suspects: today's merges (SW-5397 bounded lowering, SW-5401 Int ranges/membership, SW-5403 printer folding, SW-5404 lint, SW-5414 std sweep, SW-5416 lemmas). Second point: lint --fix on one namespace checks the whole project, so one panic anywhere blocks it (same family as SW-5417).",
+      "body": "Reported by the AoC 2018 session for Matt, 1 Dec 2026. Repro, from aoc/ with a release build of main at ~20174ed60: STITCHWORT_JOBS=2 ../target/release/stitchwort check Aoc.Year2020.Day01 → thread panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 5 read back with 5 in scope: the caller is quoting outside the context the value was made in; [E-INTERNAL] the checker panicked while checking namespace Aoc.Year2020.Day01.Proofs. Suspects: today's merges (SW-5397 bounded lowering, SW-5401 Int ranges/membership, SW-5403 printer folding, SW-5404 lint, SW-5414 std sweep, SW-5416 lemmas). Second point: lint --fix on one namespace checks the whole project, so one panic anywhere blocks it (same family as SW-5417).\n\nLane (Opus, 1 Dec 2026): trigger is SW-5404 (merge 8720e5205): membership::element_type, the L-BOUNDED-FORALL fact called from infer_pi, quoted the element parameter that without_implicits made, a variable bound in no context; day 1's `∀ (y: Nat) => y ∈ Set.empty → y ∈ []` reached it. Fix: no implicit stripping there, a type still taking implicits gives \"can't tell\" (hint keeps the type, `∀ ((y: Nat) ∈ Set.empty)`). Test: two Set.empty cases in examples/accept/lint-bounded-forall.sw (panics with main's binary, passes fixed). Day 1 checks. lint --fix checking the whole project: same family as SW-5417.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
