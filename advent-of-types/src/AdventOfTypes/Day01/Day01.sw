@@ -24,9 +24,8 @@ theorem distributeFactor ∀ (e: Either (a, b) (a, c)): distribute (factor e) = 
   | Right (_, _) => byComputing
 
 --| Factoring after distributing is the identity function.
-theorem factorAfterDistribute: ((p: (a, Either b c)) => factor (distribute p)) = id :=
-  Quot.funext _ _ _ _ factorDistribute
+theorem factorAfterDistribute: factor ∘ distribute = (id: (a, Either b c) → _) := Quot.funext _ _ _ _ factorDistribute
 
 --| Distributing after factoring is the identity function.
-theorem distributeAfterFactor: ((e: Either (a, b) (a, c)) => distribute (factor e)) = id :=
+theorem distributeAfterFactor: distribute ∘ factor = (id: Either (a, b) (a, c) → _) :=
   Quot.funext _ _ _ _ distributeFactor
