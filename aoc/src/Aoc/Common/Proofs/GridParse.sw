@@ -31,7 +31,6 @@ theorem checkGridOk ∀ (rows: List (List a)) (grid: Grid a)
     | { holds = False, sound = _, complete = c } =>
       let wide: firstWidth rows ≠ 0 := e => Bool.falseNotTrue (c e)
       match e: firstRagged rows with
-        | Some (index, _) => (Result.errNotOk h).impossible
         | None =>
           let same: rows = grid.rows := Eq.cong Grid.rows (Result.okInjective h)
           let notRagged :=
@@ -53,7 +52,6 @@ theorem checkGridRows ∀ (rows: List (List a)) (grid: Grid a)
   match Nat.decEq (firstWidth rows) 0 with
     | { holds = False, sound = _, complete = _ } =>
       match ragged: firstRagged rows with
-        | Some (index, _) => (Result.errNotOk h).impossible
         | None => Eq.cong Grid.rows (Result.okInjective h)
 
 --| Rows whose first has a cell are at least one.

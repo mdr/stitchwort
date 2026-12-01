@@ -13,7 +13,6 @@ theorem checkPassagesOk ∀ (passages result: List Passage)
     (h: Fail.toResult (() => checkPassages passages) = Ok result):
     result = passages ∧ passages.all (passage => not passage.joinsBig) = True :=
   match e: firstBigPair passages with
-    | Some (index, passage) => (Result.errNotOk h).impossible
     | None =>
       Both
         (Result.okInjective h).flipped

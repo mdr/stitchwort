@@ -38,7 +38,6 @@ theorem checkShapesOk ∀ (lines checked: List Line)
     (h: Fail.toResult (() => checkShapes lines) = Ok checked):
     checked.all (line => horizontalOrVertical line ∨ diagonal line) = True :=
   match e: firstBent lines with
-    | Some (index, _) => (Result.errNotOk h).impossible
     | None =>
       rewrite <- Result.okInjective h then
         List.findNotNoneAll lines

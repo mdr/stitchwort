@@ -111,7 +111,6 @@ theorem findTripleNoneCons ∀ (target x: Nat) (rest: List Nat)
   match c: x <= target with
     | True =>
       match pair: findPair (target - x) rest with
-        | Some (p, q) => (Option.someNotNone _ none).impossible
         | None => Both none (fits => byComputing)
     | False => Both none (fits => cases)
 
