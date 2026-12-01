@@ -33753,7 +33753,7 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5359's lane (1 Dec 2026): only a doc comment guards it now.",
+      "body": "From SW-5359's lane (1 Dec 2026): only a doc comment guards it now.\n\nSW-5418 (1 Dec 2026) was this trap: element_type quoted without_implicits' stand-ins for a bare Set.empty and panicked the checker. Fixed there by forcing instead; this ticket removes the trap for future callers.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -34215,7 +34215,7 @@
     },
     {
       "id": 5417,
-      "title": "stitchwort rename refuses when the project has stale hash notes on unrelated std lemmas; nothing unrelated to the renamed declaration may block a rename, and its whole-project check should be scoped to what can reach the declaration",
+      "title": "Project-wide tools (stitchwort rename, lint --fix) are blocked by failures unrelated to what they change (stale hash notes, a panic in another namespace); never block on those, and check only what can reach the change",
       "status": "next",
       "agent": "",
       "where": "",
@@ -34225,7 +34225,7 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's view: 'from a user's point of view, they don't give a shit about hashes ... That's an internal implementation detail ... So the rename should still go ahead ... The system should just sort that out.' Case: a Sonnet agent ran stitchwort rename on lemmas in aoc/src/Aoc/Common/Proofs/Plane.sw (clampOnEdge → boxClampOnEdge); rename first checks the whole aoc/ project and refused over hash notes on std lemmas (e.g. Std.List.countRangeEq) in an unrelated Day09 namespace, probably stale after today's std changes. Nothing written; the agent fell back to sed. Exact output not captured: reproduce first (in a scratch copy of aoc/, never editing aoc/ itself). Want: (1) a rename never blocked by hash notes or any failure unrelated to the declaration renamed; it renames, sorts hashes out itself (refresh the notes it moves, leave others), and at most mentions them. (2) its check limited to the namespaces that can reach the declaration, so it fits lanes' load rule (today agents either break the rule or avoid the tool). Lane: Opus or Sonnet; any change to what rename refuses on purpose (e.g. real errors in the renamed declaration's dependents) is described in the report.",
+      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's view: 'from a user's point of view, they don't give a shit about hashes ... That's an internal implementation detail ... So the rename should still go ahead ... The system should just sort that out.' Case: a Sonnet agent ran stitchwort rename on lemmas in aoc/src/Aoc/Common/Proofs/Plane.sw (clampOnEdge → boxClampOnEdge); rename first checks the whole aoc/ project and refused over hash notes on std lemmas (e.g. Std.List.countRangeEq) in an unrelated Day09 namespace, probably stale after today's std changes. Nothing written; the agent fell back to sed. Exact output not captured: reproduce first (in a scratch copy of aoc/, never editing aoc/ itself). Want: (1) a rename never blocked by hash notes or any failure unrelated to the declaration renamed; it renames, sorts hashes out itself (refresh the notes it moves, leave others), and at most mentions them. (2) its check limited to the namespaces that can reach the declaration, so it fits lanes' load rule (today agents either break the rule or avoid the tool). Lane: Opus or Sonnet; any change to what rename refuses on purpose (e.g. real errors in the renamed declaration's dependents) is described in the report.\n\nWidened (1 Dec 2026, orchestrator's call, from SW-5418): lint --fix=<class> on one aoc namespace checks the whole project and exited 1 on SW-5418's panic in Aoc.Year2020.Day01, writing nothing. Same fix family as rename.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
