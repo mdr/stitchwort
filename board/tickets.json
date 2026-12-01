@@ -1,5 +1,5 @@
 {
-  "next": 5450,
+  "next": 5451,
   "tickets": [
     {
       "id": 47,
@@ -14095,7 +14095,7 @@
     {
       "id": 3061,
       "title": "[Sonnet] Playground: ship AoC's project check-cache entries in a lazily fetched bundle so the first project check drops from ~129 s to ~25-35 s (est.; +10-14 MB gzipped); after SW-2919's in-memory store, judged on its measured replay cost (docs/reviews/SW-2919-plan.md option B)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-3061",
       "labels": [
@@ -14103,10 +14103,18 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: 'sounds good, we want this to be nippy for people landing on it'. Next after SW-5425. First measure today's first project check in the browser (the 129 s is from mid-November; SW-5396 and later changes may have moved it), then build option B.\n\nFrom SW-5396 (1 Dec): the first check of #aoc/2026/day01 spends ~3 s of 4.7 s in one tick checking Day01 and Aoc.Common, which the shipped std cache doesn't cover. Ship Aoc.Common's entries (and per-day ones, depending on D3845) first.\n\nD3845 (Matt, 1 Dec 2026): yes. The playground checks only the open files and what they import, with a 'check whole project' button; VS Code keeps its full background check. (Matt: 'Yeah, I think that's reasonable.') SW-3061 can fetch Aoc.Common's and the opened day's cache entries, not the whole project's.\n\nLane (Sonnet): built. web/bundle-aoc-cache.mjs makes pkg/projects/aoc.cache{,.webkit}/ at build (common 0.46 MB gz, a day 0.06-0.3 MB gz, 8.5 MB whole, never fetched whole); page fetches common + the opened day, restores into the server (ProjectCaches::restore_pending for a project already loaded). First check to the day status, Chrome cold: 2026 day 1 5.0 -> 4.2 s, 2020 day 20 6.2 -> 4.2 s, 2024 day 13 19.5 -> 4.2 s. The rest (library cache 1 s, project load 0.8 s, plan 0.4 s, answers 1.3 s) is untouched. Tests: browser \"AoC day first check replays\", \"damaged AoC check-cache\", \"first load shows its progress\".",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: 'sounds good, we want this to be nippy for people landing on it'. Next after SW-5425. First measure today's first project check in the browser (the 129 s is from mid-November; SW-5396 and later changes may have moved it), then build option B.\n\nFrom SW-5396 (1 Dec): the first check of #aoc/2026/day01 spends ~3 s of 4.7 s in one tick checking Day01 and Aoc.Common, which the shipped std cache doesn't cover. Ship Aoc.Common's entries (and per-day ones, depending on D3845) first.\n\nD3845 (Matt, 1 Dec 2026): yes. The playground checks only the open files and what they import, with a 'check whole project' button; VS Code keeps its full background check. (Matt: 'Yeah, I think that's reasonable.') SW-3061 can fetch Aoc.Common's and the opened day's cache entries, not the whole project's.\n\nLane (Sonnet): built. web/bundle-aoc-cache.mjs makes pkg/projects/aoc.cache{,.webkit}/ at build (common 0.46 MB gz, a day 0.06-0.3 MB gz, 8.5 MB whole, never fetched whole); page fetches common + the opened day, restores into the server (ProjectCaches::restore_pending for a project already loaded). First check to the day status, Chrome cold: 2026 day 1 5.0 -> 4.2 s, 2020 day 20 6.2 -> 4.2 s, 2024 day 13 19.5 -> 4.2 s. The rest (library cache 1 s, project load 0.8 s, plan 0.4 s, answers 1.3 s) is untouched. Tests: browser \"AoC day first check replays\", \"damaged AoC check-cache\", \"first load shows its progress\".\n\nModel result: Sonnet, worked, 36 min (est. 60). Measured first check (Chrome, cold, localhost): 2026 d1 5.0 -> 4.2 s, 2020 d20 6.2 -> 4.2 s, 2024 d13 19.5 -> 4.2 s. Fetch: common 463 KB gz + a day 60-186 KB; whole set 8.5 MB never fetched whole. web:pkg +5 min. Remaining 4.2 s: ~1 s std cache, 0.8 s project load, 0.4 s plan, 1.3 s 'answers' for the open file (SW-5450). Verified lsp package + lint examples, 134 passed; browser tests from the lane.",
       "created": "2026-11-13",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "f384efb96",
+        "699faddc4",
+        "0ebe8509c",
+        "2c9a1e58b",
+        "99a3922cb",
+        "53341d182",
+        "1adbd65f8"
+      ]
     },
     {
       "id": 3062,
@@ -34801,6 +34809,22 @@
       ],
       "epic": "diagnostics",
       "body": "Found re-recording after SW-5435's merge, 1 Dec 2026.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5450,
+      "title": "Playground first check: 'answers' (hover and token answers for the open file) take 1.3 s of the 4.2 s first check of an AoC day; profile and cut (also: std cache fetch ~1 s cold, could be split)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-3061's measurements, 1 Dec 2026. Also: SW-5396's 'tick is elaboration' premise was wrong; dev/test-affected rules don't know web/bundle-aoc-cache.mjs; WebKit cache untested in a real WebKit.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
