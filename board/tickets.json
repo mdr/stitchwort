@@ -34216,9 +34216,9 @@
     {
       "id": 5417,
       "title": "Project-wide tools (stitchwort rename, lint --fix) are blocked by failures unrelated to what they change (stale hash notes, a panic in another namespace); never block on those, and check only what can reach the change",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5417",
       "labels": [
         "kind:bug",
         "impact:high",
@@ -34286,9 +34286,9 @@
     {
       "id": 5421,
       "title": "Red on main (Overmind, be01f7af8): dev tree --spans finds 157 'Expr::Arrow is no node' / 'Expr::Binary is no node' on bounded binders (x ∈ xs) => …: SW-5397's lowering gives the Arrow and the membership Binary spans that match no syntax node; mark them as made-up spans (as SW-5324 did with Synthetic::Bind) or give them a real node's span",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5421",
       "labels": [
         "kind:bug",
         "impact:high",
@@ -34303,15 +34303,15 @@
     {
       "id": 5422,
       "title": "Std lemmas from AoC 2018 day 6 part 2: (map f).sum = sumBy f, a lower (and upper) bound on sumBy from a bound on each element, and n < d * (n / d + 1)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5422",
       "labels": [
         "kind:proof",
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "AoC session for Matt, 1 Dec 2026, from aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw 'Std candidates' (5091f1399): (1) sumMapIsSumBy ∀ [auto add: Add b] (xs: List a) (f: a → b): (xs.map f).sum = xs.sumBy f. (2) sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat) (each: ∀ (x ∈ xs) => least ≤ f x): xs.length * least ≤ xs.sumBy f, plus the at-most twin. (3) ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1). Also offered, maybe too specific: withinReach (Plane.sw / Part2.sw), the 1-D 'summed distance to v under limit keeps v within limit / n of their range' on a non-empty list; judge whether it fits std (orchestrator's call, reasons in the report). Check std first for existing equivalents. Names: orchestrator's call. Tell the AoC session when landed; don't edit aoc/.",
+      "body": "AoC session for Matt, 1 Dec 2026, from aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw 'Std candidates' (5091f1399): (1) sumMapIsSumBy ∀ [auto add: Add b] (xs: List a) (f: a → b): (xs.map f).sum = xs.sumBy f. (2) sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat) (each: ∀ (x ∈ xs) => least ≤ f x): xs.length * least ≤ xs.sumBy f, plus the at-most twin. (3) ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1). Also offered, maybe too specific: withinReach (Plane.sw / Part2.sw), the 1-D 'summed distance to v under limit keeps v within limit / n of their range' on a non-empty list; judge whether it fits std (orchestrator's call, reasons in the report). Check std first for existing equivalents. Names: orchestrator's call. Tell the AoC session when landed; don't edit aoc/.\n\nCorrection from the AoC session: withinReach is in aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw with the other three, not Plane.sw.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
