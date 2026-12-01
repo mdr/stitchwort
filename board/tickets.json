@@ -34500,9 +34500,9 @@
     {
       "id": 5431,
       "title": "Function composition in std with an operator (g ∘ f): design note first (name, operator and ASCII spelling, precedence beside |> and sections, forward composition, lemmas incl. a funext helper), then implementation",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5431",
       "labels": [
         "kind:feature",
         "impact:medium"
