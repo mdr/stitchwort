@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `in` needs a list, a set or a map on its right
+   ╭─[ reject/in-generic-not-a-collection-def.sw:5:35 ]
+   │
+ 5 │ def bad (key: Nat): Prop := key ∈ byDecision
+   │                                   ─────┬────  
+   │                                        ╰────── this is a `[p: Prop] → [auto h: p] → p`
+   │ 
+   │ Note: `x in xs` is `List.Mem x xs` on a list, and `s.contains x = True` on a set or a map (its keys)
+───╯
