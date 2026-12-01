@@ -1121,6 +1121,9 @@ def k (a: Option Nat) (b: Option Nat): Option Nat :=
   Some (x + y)
 
 theorem u (xs: List Nat): (∀ (x ∈ xs) => x ≤ x) ∧ (∃ (y ∈ xs) => y ≤ y) := ()
+
+def c (xs: List Nat): Bool :=
+  (3 |> f ∘ g == 8) && (3 |> f >> g == 8) && xs.map (.age >> g) == xs
 "#;
         let file = SourceMap::new().next_id();
         let (module, errors, tree) = parse_module_and_tree(file, text, crate::DEFAULT_STACK);

@@ -115,6 +115,16 @@ pub fn is_composition(e: &Expr) -> bool {
         if n.text == COMPOSE && n.span.start > g.span().start.min(f.span().start))
 }
 
+/// `compose g`: the function applied to the first operand.
+fn is_compose_head(e: &Expr) -> bool {
+    matches!(e, Expr::App(head, _) if matches!(&**head, Expr::Var(n) if n.text == COMPOSE))
+}
+
+/// `compose g f`, which may be applied further.
+fn is_compose_call(e: &Expr) -> bool {
+    matches!(e, Expr::App(gf, _) if is_compose_head(gf))
+}
+
 fn is_operator_head_var(e: &Expr) -> bool {
     matches!(e, Expr::Var(n) if OPERATOR_HEADS.contains(&n.text.as_str()))
 }
@@ -611,6 +621,9 @@ impl Expr {
                 Expr::App(f, arg) if is_operator_head_var(f) => {
                     break f.own_span().to(arg.span());
                 }
+                // `x |> g ∘ f` applies the composite to `x`, which is
+                // written before it.
+                Expr::App(c, x) if is_compose_call(c) => break c.span().to(x.span()),
                 // `f >> g` is `compose g f`, its parts in neither order.
                 Expr::App(gf, f)
                     if matches!(&**gf, Expr::App(head, _)
@@ -633,6 +646,9 @@ impl Expr {
         let end = loop {
             match last {
                 Expr::Binary(BinOp::Lt | BinOp::Le, a, b) => break a.span().to(b.span()),
+                // A composition's operands are in neither order (above).
+                Expr::App(c, x) if is_compose_call(c) => break c.span().to(x.span()),
+                Expr::App(gf, f) if is_compose_head(gf) => break gf.span().to(f.span()),
                 Expr::App(_, b)
                 | Expr::Arrow(_, b)
                 | Expr::Binary(_, _, b)
