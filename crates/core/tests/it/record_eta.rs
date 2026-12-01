@@ -264,6 +264,23 @@ fn a_record_of_proofs_only_has_no_eta() {
     assert!(two.is_err(), "x = y for two unknown values");
     assert!(rfl_about(&mut p, "proj", small_ty, proj(small, 0, v(0)), Term::Refl).is_err());
     assert!(!p.g.data(small).eta());
+    // The same declared as a plain `data`, so eta by shape is what refuses it.
+    let nat = p.nat_ty();
+    let shaped = data(&mut p.g, "ShapedSmall", vec![], Sort::Type(0));
+    let zero = p.num(0);
+    check::define_ctors(
+        &mut p.g,
+        shaped,
+        vec![ctor(
+            "MkShapedSmall",
+            vec![("ok", eq(Some(nat), zero.clone(), zero))],
+        )],
+    )
+    .expect("ShapedSmall");
+    assert!(!p.g.data(shaped).eta());
+    let shaped_ty = Term::data(shaped, vec![]);
+    let unit = Term::ctor(shaped, 0, vec![Term::Refl]);
+    assert!(rfl_about(&mut p, "shapedUnit", shaped_ty, v(0), unit).is_err());
 }
 
 #[test]
@@ -297,6 +314,18 @@ fn a_recursive_type_has_no_eta() {
     assert!(!p.g.data(lp).eta());
     let rebuilt = Term::ctor(lp, 0, vec![proj(lp, 0, v(0))]);
     assert!(rfl_about(&mut p, "loopEta", lp_ty, v(0), rebuilt).is_err());
+    // The same declared as a plain `data`, so eta by shape is what refuses it.
+    let sh = data(&mut p.g, "ShapeLoop", vec![], Sort::Type(0));
+    let sh_ty = Term::data(sh, vec![]);
+    check::define_ctors(
+        &mut p.g,
+        sh,
+        vec![ctor("MkShapeLoop", vec![("next", sh_ty.clone())])],
+    )
+    .expect("ShapeLoop");
+    assert!(!p.g.data(sh).eta());
+    let rebuilt = Term::ctor(sh, 0, vec![proj(sh, 0, v(0))]);
+    assert!(rfl_about(&mut p, "shapeLoopEta", sh_ty, v(0), rebuilt).is_err());
 }
 
 #[test]
@@ -554,6 +583,52 @@ fn a_projection_of_another_type_by_shape_is_refused() {
     assert_eq!(err.unwrap_err(), "E-TYPE-MISMATCH");
     let as_span = Term::ctor(span, 0, vec![proj(pair, 0, v(0)), proj(pair, 1, v(0))]);
     assert!(rfl_about(&mut p, "pairIsSpan", pair_ty, v(0), as_span).is_err());
+}
+
+/// `MkSpan p.fst p.snd` against `p: Pair`, asked of `conv` directly, in the
+/// machine and the reference evaluator: two one-constructor types with the
+/// same fields are different, whichever way round.
+#[test]
+fn a_span_of_a_pairs_fields_is_not_the_pair() {
+    let mut p = Prelude::new();
+    let nat = p.nat_ty();
+    let pair = data(&mut p.g, "Pair", vec![], Sort::Type(0));
+    let span = data(&mut p.g, "Span", vec![], Sort::Type(0));
+    for (d, name) in [(pair, "MkPair"), (span, "MkSpan")] {
+        check::define_ctors(
+            &mut p.g,
+            d,
+            vec![ctor(name, vec![("fst", nat.clone()), ("snd", nat.clone())])],
+        )
+        .expect("same layout");
+    }
+    let as_span = Term::ctor(span, 0, vec![proj(pair, 0, v(0)), proj(pair, 1, v(0))]);
+    // Control: the pair against its own fields is the same.
+    let as_pair = Term::ctor(pair, 0, vec![proj(pair, 0, v(0)), proj(pair, 1, v(0))]);
+    let ev = &p.g.ev();
+    let env = [Value::var(0)];
+    for (a, b, same) in [
+        (v(0), as_span.clone(), false),
+        (as_span, v(0), false),
+        (v(0), as_pair, true),
+    ] {
+        let machine = conv(
+            ev,
+            1,
+            &eval(ev, &env, &a).unwrap(),
+            &eval(ev, &env, &b).unwrap(),
+        )
+        .unwrap();
+        let refr = reference::conv(
+            ev,
+            1,
+            &reference::eval(ev, &env, &a).unwrap(),
+            &reference::eval(ev, &env, &b).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(machine, same, "machine: {a:?} against {b:?}");
+        assert_eq!(refr, same, "reference: {a:?} against {b:?}");
+    }
 }
 
 #[test]
