@@ -91,6 +91,19 @@ def NonEmptyList.maximumOf [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b): 
 def NonEmptyList.minimumOf [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b): b :=
   NonEmptyList.minimum (NonEmptyList.map xs f)
 
+--| One step of `NonEmptyList.minMaxOf`: the smallest and largest key so far,
+--| widened by the key of `x`.
+def NonEmptyList.minMaxStep [auto ord: Ord b] (f: a → b) (bounds: Pair b b) (x: a): Pair b b :=
+  MkPair (Ord.min bounds.fst (f x)) (Ord.max bounds.snd (f x))
+
+--| The smallest and largest value of `f` over the elements, as a `Pair`
+--| (`std`'s two-result type, as for `List.span`) with the smallest first, found
+--| in one pass over the list: `(xs.minMaxOf f).fst` is `xs.minimumOf f` and
+--| `.snd` is `xs.maximumOf f` ([`NonEmptyList.minMaxOfFst`],
+--| [`NonEmptyList.minMaxOfSnd`]).
+def NonEmptyList.minMaxOf [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b): Pair b b :=
+  List.foldLeft xs.tail (MkPair (f xs.head) (f xs.head)) (NonEmptyList.minMaxStep f)
+
 --| `f` on every element, in order; `f` may perform abilities ([`NonEmptyList.mapToList`]).
 def NonEmptyList.map (xs: NonEmptyList a) (f: a → {e} b): {e} NonEmptyList b :=
   let first := f xs.head

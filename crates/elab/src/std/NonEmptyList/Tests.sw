@@ -47,6 +47,13 @@ test "NonEmptyList.maxBy, minBy: the first wins a tie" :=
 test "NonEmptyList.maximumOf, minimumOf" :=
   NonEmptyList.example.maximumOf (x => x * 2) == 10 ∧ NonEmptyList.example.minimumOf (x => 10 - x) == 5
 
+test "NonEmptyList.minMaxOf" :=
+  NonEmptyList.example.minMaxOf (x => x * 2)
+    == MkPair (NonEmptyList.example.minimumOf (x => x * 2)) (NonEmptyList.example.maximumOf (x => x * 2))
+    ∧ ({ head = 4, tail = [9, 2, 9, 2] }: NonEmptyList Nat).minMaxOf (x => x) == MkPair 2 9
+    ∧ ({ head = 4, tail = [] }: NonEmptyList Nat).minMaxOf (x => x) == MkPair 4 4
+    ∧ ({ head = 3, tail = [1] }: NonEmptyList Nat).minMaxOf (x => 10 - x) == MkPair 7 9
+
 test "NonEmptyList.map, zip, zipWith" :=
   (NonEmptyList.example.map (x => x + 1)).toList == [4, 2, 5, 2, 6]
     ∧ (NonEmptyList.example.zip { head = "a", tail = ["b"] }).toList == [(3, "a"), (1, "b")]

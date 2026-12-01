@@ -905,6 +905,60 @@ def List.minAllBy [auto ord: Ord b] (xs: List a) (f: a → b): List a := match L
   | None => []
   | Some best => List.filter xs (x => List.minAllByKeep f best x)
 
+--| One step of `List.maxUniqueBy`: the best element so far and whether it is
+--| the only one with its key, after seeing `x`. A larger key replaces the
+--| best and makes it unique; an equal key keeps the (earlier) best and makes
+--| it not unique; a smaller key changes nothing.
+def List.maxUniqueByStep [auto ord: Ord b] (f: a → b) (state: Pair a Bool) (x: a): Pair a Bool :=
+  match Ord.compare (f state.fst) (f x) with
+    | Less => MkPair x True
+    | Equal => MkPair state.fst False
+    | Greater => state
+
+--| The answer of `List.maxUniqueBy` from its final fold state: the best element if it is unique.
+def List.maxUniqueByResult (state: Pair a Bool): Option a := match state.snd with
+  | True => Some state.fst
+  | False => None
+
+--| The element whose key is strictly the largest, or `None` when the list is
+--| empty or two elements tie for the largest key. It is one pass, with no
+--| intermediate list. Where `List.maxBy` quietly picks the first of a tie, this
+--| refuses to: `[(1, "a"), (3, "b"), (2, "c")].maxUniqueBy Pair.fst` is
+--| `Some (3, "b")`, but with a second element of that key added it is `None`. It is
+--| `List.maxAllBy` reduced to a single winner: `xs.maxUniqueBy f = Some x`
+--| exactly when `xs.maxAllBy f = [x]` (`List.maxUniqueByAllBy`). A key held
+--| by equal elements still counts as a tie: `[2, 2].maxUniqueBy (x => x)` is `None`.
+def List.maxUniqueBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a := match xs with
+  | [] => None
+  | [x, ..ys] => List.maxUniqueByResult (List.foldLeft ys (MkPair x True) (List.maxUniqueByStep f))
+
+--| One step of `List.minUniqueBy`: the best element so far and whether it is
+--| the only one with its key, after seeing `x`. A smaller key replaces the
+--| best and makes it unique; an equal key keeps the (earlier) best and makes
+--| it not unique; a larger key changes nothing.
+def List.minUniqueByStep [auto ord: Ord b] (f: a → b) (state: Pair a Bool) (x: a): Pair a Bool :=
+  match Ord.compare (f state.fst) (f x) with
+    | Greater => MkPair x True
+    | Equal => MkPair state.fst False
+    | Less => state
+
+--| The answer of `List.minUniqueBy` from its final fold state: the best element if it is unique.
+def List.minUniqueByResult (state: Pair a Bool): Option a := match state.snd with
+  | True => Some state.fst
+  | False => None
+
+--| The element whose key is strictly the smallest, or `None` when the list is
+--| empty or two elements tie for the smallest key. It is one pass, with no
+--| intermediate list. Where `List.minBy` quietly picks the first of a tie, this
+--| refuses to: `[(3, "a"), (1, "b"), (2, "c")].minUniqueBy Pair.fst` is
+--| `Some (1, "b")`, but with a second element of that key added it is `None`. It is
+--| `List.minAllBy` reduced to a single winner: `xs.minUniqueBy f = Some x`
+--| exactly when `xs.minAllBy f = [x]` (`List.minUniqueByAllBy`). A key held
+--| by equal elements still counts as a tie: `[2, 2].minUniqueBy (x => x)` is `None`.
+def List.minUniqueBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a := match xs with
+  | [] => None
+  | [x, ..ys] => List.minUniqueByResult (List.foldLeft ys (MkPair x True) (List.minUniqueByStep f))
+
 --| The largest value of `f` over the elements, or `None` for an empty list:
 --| `[(1, "a"), (3, "b"), (2, "c")].maximumOf Pair.fst` is `Some 3`. Where
 --| `List.maxBy` returns the element whose key is largest, this returns the
@@ -1101,6 +1155,28 @@ test "List.minAllBy empty" := ([]: List Nat).minAllBy (x => x) == []
 test "List.minBy first wins a tie" :=
   [MkPair 3 "z", MkPair 1 "a", MkPair 1 "b"].minBy Pair.fst == Some (MkPair 1 "a")
     ∧ ([]: List Nat).minBy (x => x) == None
+test "List.minUniqueBy a single winner" :=
+  [MkPair 3 "z", MkPair 1 "a", MkPair 2 "c"].minUniqueBy Pair.fst == Some (MkPair 1 "a")
+    ∧ [MkPair 1 "a", MkPair 3 "z", MkPair 2 "c"].minUniqueBy Pair.fst == Some (MkPair 1 "a")
+    ∧ [MkPair 3 "z", MkPair 2 "c", MkPair 1 "a"].minUniqueBy Pair.fst == Some (MkPair 1 "a")
+test "List.minUniqueBy ties" :=
+  [MkPair 3 "z", MkPair 1 "a", MkPair 1 "b"].minUniqueBy Pair.fst == None
+    ∧ [MkPair 1 "a", MkPair 3 "z", MkPair 1 "b"].minUniqueBy Pair.fst == None
+    ∧ [MkPair 2 "a", MkPair 2 "b"].minUniqueBy Pair.fst == None
+    ∧ [MkPair 2 "a", MkPair 3 "b", MkPair 2 "c", MkPair 1 "d"].minUniqueBy Pair.fst == Some (MkPair 1 "d")
+test "List.minUniqueBy singleton and empty" :=
+  [7].minUniqueBy (x => x) == Some 7 ∧ ([]: List Nat).minUniqueBy (x => x) == None ∧ [2, 2].minUniqueBy (x => x) == None
+test "List.maxUniqueBy a single winner" :=
+  [MkPair 1 "z", MkPair 3 "a", MkPair 2 "c"].maxUniqueBy Pair.fst == Some (MkPair 3 "a")
+    ∧ [MkPair 3 "a", MkPair 1 "z", MkPair 2 "c"].maxUniqueBy Pair.fst == Some (MkPair 3 "a")
+    ∧ [MkPair 1 "z", MkPair 2 "c", MkPair 3 "a"].maxUniqueBy Pair.fst == Some (MkPair 3 "a")
+test "List.maxUniqueBy ties" :=
+  [MkPair 1 "z", MkPair 3 "a", MkPair 3 "b"].maxUniqueBy Pair.fst == None
+    ∧ [MkPair 3 "a", MkPair 1 "z", MkPair 3 "b"].maxUniqueBy Pair.fst == None
+    ∧ [MkPair 2 "a", MkPair 2 "b"].maxUniqueBy Pair.fst == None
+    ∧ [MkPair 2 "a", MkPair 1 "b", MkPair 2 "c", MkPair 3 "d"].maxUniqueBy Pair.fst == Some (MkPair 3 "d")
+test "List.maxUniqueBy singleton and empty" :=
+  [7].maxUniqueBy (x => x) == Some 7 ∧ ([]: List Nat).maxUniqueBy (x => x) == None ∧ [2, 2].maxUniqueBy (x => x) == None
 test "List.maximumOf" := [2, 9, 4].maximumOf (n => n % 5) == Some 4 ∧ ([]: List Nat).maximumOf (n => n) == None
 test "List.minimumOf" := [7, 9, 4].minimumOf (n => n % 5) == Some 2 ∧ ([]: List Nat).minimumOf (n => n) == None
 test "List.maximumOf gives the key, not the element" :=

@@ -122,6 +122,30 @@ theorem NonEmptyList.minimumOfToList ∀ [auto ord: Ord b] (xs: NonEmptyList a) 
     List.minimumOf xs.toList f = Some (xs.minimumOf f) :=
   byComputing
 
+--| The smaller bound of `NonEmptyList.minMaxStep`'s fold is the minimum of the keys, folded on.
+theorem NonEmptyList.foldMinMaxFst ∀ [auto ord: Ord b] (f: a → b) (ys: List a) (bounds: Pair b b):
+    (List.foldLeft ys bounds (NonEmptyList.minMaxStep f)).fst = List.foldLeft (List.map ys f) bounds.fst Ord.min :=
+  match ys with
+    | [] => byComputing
+    | [y, ..rest] => NonEmptyList.foldMinMaxFst f rest (NonEmptyList.minMaxStep f bounds y)
+
+--| The larger bound of `NonEmptyList.minMaxStep`'s fold is the maximum of the keys, folded on.
+theorem NonEmptyList.foldMinMaxSnd ∀ [auto ord: Ord b] (f: a → b) (ys: List a) (bounds: Pair b b):
+    (List.foldLeft ys bounds (NonEmptyList.minMaxStep f)).snd = List.foldLeft (List.map ys f) bounds.snd Ord.max :=
+  match ys with
+    | [] => byComputing
+    | [y, ..rest] => NonEmptyList.foldMinMaxSnd f rest (NonEmptyList.minMaxStep f bounds y)
+
+--| `minMaxOf`'s first result is `minimumOf`.
+theorem NonEmptyList.minMaxOfFst ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b):
+    (xs.minMaxOf f).fst = xs.minimumOf f :=
+  NonEmptyList.foldMinMaxFst f xs.tail (MkPair (f xs.head) (f xs.head))
+
+--| `minMaxOf`'s second result is `maximumOf`.
+theorem NonEmptyList.minMaxOfSnd ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b):
+    (xs.minMaxOf f).snd = xs.maximumOf f :=
+  NonEmptyList.foldMinMaxSnd f xs.tail (MkPair (f xs.head) (f xs.head))
+
 theorem NonEmptyList.mapToList ∀ (xs: NonEmptyList a) (f: a → b): (xs.map f).toList = List.map xs.toList f :=
   byComputing
 
