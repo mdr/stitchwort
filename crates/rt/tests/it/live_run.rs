@@ -210,7 +210,12 @@ fn agree((session, program): (Session, Program), reads: &[&[u8]]) -> (usize, Str
     // allocates, so that every traced run starts alike.
     all_at_once(&session, &program, reads);
     let expected = all_at_once(&session, &program, reads);
-    assert_eq!(expected.trace.leaks(), [], "{}", expected.trace.render());
+    assert_eq!(
+        expected.trace.leaks(),
+        Vec::<u32>::new(),
+        "{}",
+        expected.trace.render()
+    );
     let limits = limits(&session, None, LimitScope::EachStretch);
     let at_once: Vec<&[&[u8]]> = vec![reads];
     let (together, waits_together) = live(program.clone(), &at_once, limits);
@@ -389,7 +394,7 @@ fn ctrl_c_while_waiting_stops_the_run() {
         assert_eq!(run.advance(&mut output).unwrap(), Advanced::Ended);
         drop(run);
         let trace = alloc_trace::finish();
-        assert_eq!(trace.leaks(), [], "{}", trace.render());
+        assert_eq!(trace.leaks(), Vec::<u32>::new(), "{}", trace.render());
         assert!(!String::from_utf8(output).unwrap().contains("stopped at"));
     });
 }
