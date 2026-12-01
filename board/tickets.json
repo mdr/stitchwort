@@ -1,5 +1,5 @@
 {
-  "next": 5389,
+  "next": 5390,
   "tickets": [
     {
       "id": 47,
@@ -33652,6 +33652,22 @@
       ],
       "epic": "audit-fuzzing",
       "body": "From SW-5384's lane (1 Dec 2026): task audit:touched -- List errors for lack of a stitchwort.yaml; stitchwort audit Std.List.takeRightReverse works; Std.<file> reports no theorems. Make audit:touched accept std namespaces (Std.List) and document the Std. prefix in docs/testing.md.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5389,
+      "title": "Playground: a real progress indicator on first load (download bar by bytes, then named stages), instead of the subtle 'Loading the compiler…' pill",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 1 Dec 2026 (screenshot: the status pill \"Loading the compiler…\"): \"we see this for a long time on first load, is there a way of showing a meaningful progress bar or spinner or anything, as it's a bit subtle and makes it look like the app has hung\".\n\nWhat a first visit downloads (published site, Content-Length, 1 Dec): pkg/stitchwort_web_bg.wasm 16.6 MB, pkg/std.cache.gz 5.7 MB (or std.cache.webkit.gz), pkg/std.bundle 3.6 MB, dist/editor.bundle.js 0.4 MB; then, for an AoC link, ~780 project files (fetched 16 at a time since SW-5378). After the downloads: compiling the WebAssembly, loading std's cache, checking the entry.\n\nWant: a visible, honest progress indicator in place of the subtle pill while loading:\n- a bar for the downloads, by bytes received against Content-Length (streamed fetch; fall back to an indeterminate bar where there's no length, e.g. compressed responses);\n- then named stages (\"Compiling…\", \"Loading the standard library…\", \"Loading the project: 312 of 780 files\", \"Checking…\"), each with a spinner if it can't measure;\n- prominent enough that the page doesn't look hung (a bar across the top of the editor, say), gone once the first check is done.\n\nAlso measure where the first-load time actually goes (on a throttled connection in headless Chrome) and report it, in case one stage dominates and can be made faster instead. Browser test: the indicator appears on load, advances, and disappears after the first check.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
