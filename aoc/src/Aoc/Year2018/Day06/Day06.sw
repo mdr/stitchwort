@@ -52,4 +52,5 @@ def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let box := boundingBox coordinates
   let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Closest owner) if onEdge box location => owner) |> .toSet
-  owners.filterMap (match some | (_, Closest owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
+  let finite := coordinates.toList.filter (coordinate => coordinate ∉ infinite) |> .toSet
+  owners.filterMap (match some | (_, Closest owner) if owner ∈ finite => owner) |> Map.counts |> .values |> .maximum
