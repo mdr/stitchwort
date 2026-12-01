@@ -16,6 +16,7 @@ use stitchwort_elab::project::FileModeContext;
 use stitchwort_fmt::Error as FmtError;
 use stitchwort_syntax::{Diagnostic, Severity, SourceMap, parse_namespace_line};
 
+mod agent_cmd;
 mod breaks_cmd;
 mod build;
 mod check_fix;
@@ -699,6 +700,21 @@ enum Command {
         /// `title` (null if there is no explanation yet) and `explained`
         #[arg(long, requires = "list")]
         json: bool,
+    },
+    /// Print the guide for an AI agent writing Stitchwort (the language's
+    /// shape, how to prove, the agent tools). It is built into the
+    /// compiler, so it matches this version; its first line names it
+    AgentGuide,
+    /// Make a new project folder NAME with `stitchwort.yaml` and a first
+    /// namespace. With `--agent`, also an `AGENTS.md` that tells an AI agent
+    /// to run `stitchwort agent-guide` and lists the key commands
+    New {
+        /// The folder to create (empty or not yet there); its name gives the
+        /// namespace (`my-shop` is `MyShop`)
+        name: PathBuf,
+        /// Also write `AGENTS.md`
+        #[arg(long)]
+        agent: bool,
     },
     /// Print the version, where the standard library is read from, and a
     /// fingerprint of its files: which copy a run uses isn't otherwise
@@ -1805,6 +1821,8 @@ fn run(cli: Cli) -> ExitCode {
             )
         }
         Command::Explain { code, list, json } => explain_cmd::explain(code.as_deref(), list, json),
+        Command::AgentGuide => agent_cmd::agent_guide(),
+        Command::New { name, agent } => agent_cmd::new_project(&name, agent),
         Command::Version { json } => version(json, std_dir_given),
         Command::StdSource { path } => match stitchwort_cli::nav::std_source(&path, STACK) {
             Some(text) => {

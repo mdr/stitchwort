@@ -60,6 +60,7 @@ jobs:
           test -s result/stack-guard.js
           test -s result/pkg/std.cache.webkit.gz
           test -s result/coi-serviceworker.js
+          test -s result/llms.txt
           cat result/pkg/version.json
       - uses: actions/configure-pages@v6
       # `result` is a symlink into the Nix store; this action archives with
