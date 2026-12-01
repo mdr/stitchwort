@@ -50,6 +50,10 @@ pub(crate) struct Rules<'a> {
     no_hug: bool,
     /// The token where the `let` header of the expression `let` being printed starts.
     expr_let: Option<usize>,
+    /// The first token of an expression `let`'s value whose own comment
+    /// breaks lines: its lambda body or `if` branches stay at the value's
+    /// column, where the parser still reads the `let`'s `;`.
+    safe_let_value: Option<usize>,
     /// How many alternatives (arms, clauses) the node being built is in.
     arm_depth: usize,
     /// Each call's hug (S23), by its first token, for a body after `:=`
@@ -189,6 +193,7 @@ impl<'a> Rules<'a> {
             defer_trailing: None,
             no_hug: false,
             expr_let: None,
+            safe_let_value: None,
             arm_depth: 0,
             hugs: BTreeMap::new(),
             match_hugs: BTreeMap::new(),
@@ -800,7 +805,29 @@ impl<'a> Rules<'a> {
             }
         } else if let Some(Element::Node(body)) = body {
             let inner: Vec<Element> = body.children().collect();
-            let assign = self.el(inner[0]);
+            // A comment ending the header's line, or an own-line comment
+            // before `:=`, leaves `:=` on a line of its own, indented; a
+            // `calc`'s steps then go 2 in from that line, not from the
+            // declaration, or they would line up with the `:=` and read as
+            // another item (SW-5334, SW-5368).
+            let assign_leading = self.has_leading(inner[0]);
+            let assign_apart =
+                assign_leading || (!comment_inside && self.trivia[header_last].trailing.is_some());
+            let calc_after_comment = assign_apart
+                && matches!(&inner[1..], [Element::Node(value)] if value.kind() == NodeKind::Calc);
+            // An own-line comment before `:=` starts the `:=` line itself:
+            // print it outside the displaced part, so that part starts at
+            // the column the comment left, and the `calc`'s steps indent
+            // from there.
+            let (leading, assign) = if calc_after_comment && assign_leading {
+                let first = Self::first(inner[0]);
+                let leading = Doc::concat(self.leading(first));
+                let assign =
+                    Doc::concat([self.token_text(first), Doc::concat(self.trailing(first))]);
+                (leading, assign)
+            } else {
+                (Doc::Nil, self.el(inner[0]))
+            };
             let below_and_choice = self.body_after(&inner[1..]);
             let (below, choice) = below_and_choice;
             parts.push(Doc::text(" "));
@@ -812,13 +839,7 @@ impl<'a> Rules<'a> {
                     flat: Box::new(choice),
                 },
             ]);
-            // A comment ending the header's line leaves `:=` on a line of
-            // its own, indented; a `calc`'s steps then go 2 in from that
-            // line, not from the declaration, or they would line up with
-            // the `:=` and read as another item (SW-5334).
-            let calc_after_comment = !comment_inside
-                && self.trivia[header_last].trailing.is_some()
-                && matches!(&inner[1..], [Element::Node(value)] if value.kind() == NodeKind::Calc);
+            parts.push(leading);
             parts.push(if calc_after_comment {
                 Doc::Displaced(Box::new(assigned))
             } else {
@@ -1534,8 +1555,17 @@ impl<'a> Rules<'a> {
         Doc::concat(parts)
     }
 
-    /// Whether an expression `let`'s value starts below its `:=` because an
-    /// own-line comment waits before it.
+    /// Whether an element holds a comment: one before its first token or
+    /// after one of its tokens.
+    fn holds_comment(&self, el: Element<'_>) -> bool {
+        let (a, b) = (Self::first(el), Self::last(el));
+        (a..=b).any(|i| self.trivia[i].trailing.is_some() || !self.trivia[i].leading.is_empty())
+    }
+
+    /// Whether an expression `let`'s value starts below its `:=` because a
+    /// comment is before it or inside it, where a line break would make the
+    /// parser read a block and lose the `;` after the value (SW-4917,
+    /// SW-5204, SW-5367).
     fn let_value_comment_below(&self, node: Node<'_>) -> bool {
         let children: Vec<Element> = node.children().collect();
         let Some(assign) = children
@@ -1544,9 +1574,9 @@ impl<'a> Rules<'a> {
         else {
             return false;
         };
-        children
-            .get(assign + 1)
-            .is_some_and(|&el| self.has_leading(el))
+        let value = &children[assign + 1..];
+        value.first().is_some_and(|&el| self.has_leading(el))
+            || value.iter().any(|&el| self.holds_comment(el))
     }
 
     /// `let p := value` (S17): the value as a body after `:=` (S12).
@@ -1569,6 +1599,7 @@ impl<'a> Rules<'a> {
             // starts on the `:=` line and goes on below.
             let value = &children[assign + 1..];
             let comment_below = value.first().is_some_and(|&el| self.has_leading(el));
+            let comment_inside = value.iter().any(|&el| self.holds_comment(el));
             let starts_below = comment_below
                 || value.first().is_some_and(|&el| {
                     let first = Self::first(el);
@@ -1576,6 +1607,18 @@ impl<'a> Rules<'a> {
                         || self.ends_line_with_comment_before(first)
                 });
             if !starts_below {
+                if comment_inside {
+                    // A comment inside the value (SW-5204, SW-5367) breaks
+                    // a line in it. Starting the value below at the
+                    // indentation in force makes that a line of the block
+                    // rather than a new block: the `;` after it still
+                    // belongs to the `let`. Its own breaks stay at that
+                    // column too (`safe_let_value`).
+                    let saved = self.safe_let_value.replace(Self::first(value[0]));
+                    let value = self.join(value);
+                    self.safe_let_value = saved;
+                    return Doc::concat([head, Doc::HardLine, value]);
+                }
                 let value = self.join(value);
                 return Doc::concat([head, Doc::text(" "), value]);
             }
@@ -2090,6 +2133,14 @@ impl<'a> Rules<'a> {
         // it stays after `=>` and breaks inside itself.
         let end = node.token_range().end;
         if self.tokens.get(end).is_some_and(|t| t.tok == Tok::Semi) {
+            if self.safe_let_value == Some(node.token_range().start) {
+                // An expression `let`'s value breaks over a comment: its
+                // body starts at the value's own column, where the parser
+                // keeps reading the value rather than a new block
+                // (SW-5367).
+                let doc = Doc::concat([head, Doc::nest(0, Doc::concat([Doc::HardLine, body]))]);
+                return (doc.clone(), doc);
+            }
             let space = self.space_el(children[arrow], children[arrow + 1]);
             let doc = Doc::concat([head, space, body]);
             return (doc.clone(), doc);
@@ -2109,6 +2160,12 @@ impl<'a> Rules<'a> {
         let mut clauses = Vec::new();
         let mut current = node;
         let mut else_prefix: Option<Element> = None;
+        // An expression `let`'s value that breaks over a comment: keep each
+        // branch on its keyword's line, so no branch starts a line at a
+        // deeper column, which the parser would read as a new block
+        // (SW-5204).
+        let safe = self.safe_let_value == Some(node.token_range().start);
+        let branch_sep = || if safe { Doc::text(" ") } else { Doc::Line };
         loop {
             let children: Vec<Element> = current.children().collect();
             let then = children
@@ -2132,7 +2189,7 @@ impl<'a> Rules<'a> {
             let branch = self.join(&children[then + 1..els]);
             clauses.push(Doc::group(Doc::concat([
                 Doc::concat(head),
-                Doc::nest(2, Doc::concat([Doc::Line, branch])),
+                Doc::nest(2, Doc::concat([branch_sep(), branch])),
             ])));
             let other = children[els + 1];
             // An `if` that a comment puts on the line after its `else`
@@ -2150,7 +2207,7 @@ impl<'a> Rules<'a> {
                     let branch = self.el(other);
                     clauses.push(Doc::group(Doc::concat([
                         else_doc,
-                        Doc::nest(2, Doc::concat([Doc::Line, branch])),
+                        Doc::nest(2, Doc::concat([branch_sep(), branch])),
                     ])));
                     break;
                 }
