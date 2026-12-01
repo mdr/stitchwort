@@ -33899,9 +33899,9 @@
     {
       "id": 5401,
       "title": "Ranges over Int: a ..< b and a ..= b with Int ends give a List Int (empty when the start is past the end), with membership and length lemmas (AoC request, Matt)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5401",
       "labels": [
         "kind:feature",
         "impact:medium"
