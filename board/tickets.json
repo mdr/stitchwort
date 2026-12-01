@@ -34377,9 +34377,9 @@
     {
       "id": 5425,
       "title": "Reds on main (Overmind, f69a69f48), formatter: printer::tests::a_lambda_before_a_semicolon_keeps_its_body_after_the_arrow fails, and examples/accept/sequence-expression.sw is no longer formatted (fmt::the_repository_sources_are_formatted)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5425",
       "labels": [
         "kind:bug",
         "impact:high",
@@ -34525,9 +34525,9 @@
     {
       "id": 5434,
       "title": "A neutral data sum in std (Either or Sum): design note first (type and constructor names vs programs' Left/Right, prelude or import, ⊕ operator), then the type, List.partitionMap, map/elim/swap, Result conversions, lemmas",
-      "status": "review",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5434",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -34541,9 +34541,9 @@
     {
       "id": 5435,
       "title": "Row-polymorphic higher-order call fixes its effect row from the first argument: compose double parse (double: Nat → Nat, parse: Text → {Fail} Nat) fails E-TYPE-MISMATCH; eta-expanding the first argument works. Also (x => double (parse x)) t in a {Fail} function: 'expected Nat, but this has type {Fail} Nat'",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5435",
       "labels": [
         "kind:bug",
         "impact:medium",
