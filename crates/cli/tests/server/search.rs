@@ -76,6 +76,21 @@ fn project(name: &str) -> PathBuf {
     dir
 }
 
+/// A report's share of the library as placeholders: how many declarations
+/// matched the goal, in the budget and in the warning that says the list was
+/// truncated. Both grow whenever std gains a lemma the goal fits, which says
+/// nothing about the answers these snapshots are for.
+fn without_library_size(report: &mut Value) {
+    report["budget"]["matched"] = "(the library's size)".into();
+    let warnings = report.get_mut("warnings").and_then(Value::as_array_mut);
+    for warning in warnings.into_iter().flatten() {
+        let text = warning.as_str().unwrap();
+        if let Some((_, rest)) = text.split_once(" declarations match") {
+            *warning = format!("(the library's size) declarations match{rest}").into();
+        }
+    }
+}
+
 /// The results' names, and a field of each.
 fn names(report: &Value) -> Vec<&str> {
     (report["results"].as_array().unwrap().iter())
@@ -632,6 +647,7 @@ fn what_closes_a_goal() {
             hit["line"] = "(the library's line)".into();
         }
     }
+    without_library_size(&mut report);
     insta::assert_snapshot!(serde_json::to_string_pretty(&report).unwrap());
     // Nothing closes a false goal: 1. No goal there, or a query too: 2.
     let (code, report) = json(&dir, &["--at", "goals.sw:7", "--time", AT_TIME]);
@@ -733,8 +749,8 @@ fn what_closes_a_goal_in_a_project() {
     let mut report = report;
     report["budget"]["candidates"] = "(the library's size)".into();
     report["budget"]["checks"] = "(varies)".into();
-    report["budget"]["matched"] = "(varies)".into();
     report["budget"]["tried"] = "(varies)".into();
+    without_library_size(&mut report);
     insta::assert_snapshot!(serde_json::to_string_pretty(&report).unwrap());
     // `--project` naming another project than the file's is refused.
     let other = shop("at-project-other");

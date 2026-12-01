@@ -12,7 +12,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
       "rejected": 0
     },
     "internalErrors": 0,
-    "matched": "(varies)",
+    "matched": "(the library's size)",
     "maxCandidates": 50,
     "outOfBudget": 8,
     "tried": "(varies)",
@@ -108,7 +108,7 @@ expression: "serde_json::to_string_pretty(&report).unwrap()"
   },
   "version": 1,
   "warnings": [
-    "56 declarations match the target; the first 50 were tried (--candidates N for more)",
+    "(the library's size) declarations match the target; the first 50 were tried (--candidates N for more)",
     "8 comparisons ran out of steps (with Std.Float.Theory.overflowHalf, Std.Float.Theory.largestBelow, Std.Float.Theory.infinityAbove and 2 more): those may match and weren't listed"
   ]
 }
