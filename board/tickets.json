@@ -1,5 +1,5 @@
 {
-  "next": 5461,
+  "next": 5462,
   "tickets": [
     {
       "id": 47,
@@ -35048,6 +35048,23 @@
         "6afd10960",
         "7be0a7068"
       ]
+    },
+    {
+      "id": 5461,
+      "title": "Reds on main after pair eta (Overmind, 77b75e504): (1) std_library::the_library_has_no_unreachable_arms: std/Map/Spec.sw:498, the '| None, [(a, x), ..rest], asc => fits.impossible' arm of Map.Spec.ascendingAbove is now provably dead; (2) extract::generated_code_is_stable: microtype-comparisons.js changed (Text.toList of a Text now a .chars field read; const $Std$dText$dtoList gone), and later snapshots may differ too",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5461",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "record-eta",
+      "body": "Overmind, 1 Dec 2026 ~20:04. Last passing 6492fdfa1. Likely cause 4d8156d9c (SW-1851). Follow the pattern of SW-1851's own dead-arm removals.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
     }
   ]
 }
