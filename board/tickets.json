@@ -33278,7 +33278,7 @@
       "labels": [
         "kind:bug",
         "impact:low",
-        "sev:low"
+        "sev:minor"
       ],
       "epic": "syntax-language",
       "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  (let size := () => -- c\n  p; size ())\n\nfmt: \"formatter bug … the output doesn't parse: expected `;` after the value of `let`, but found `)` (file left unchanged)\". Without `-- c` it formats to `(let size := () => p; size ())`. The source is only valid with the lambda body at the `(let` column (indent it two further and check rejects it with the same parse error).\n\nFound by Overmind fuzz:fmt batch 137, SEED=0x26112689 CASES=1000000 COMMENTS=0.3, case 599841, at 96345c362 (CLI built at efddd4985).\n\nPossibly one cause with SW-5204 (comment between then/else inside a bracketed let; also a comment forcing a line break inside `(let …; …)`); Overmind's inference, unchecked. Fix both together if so. Bug fix carries a golden test; check tools/fmt behaves the same.\n",
