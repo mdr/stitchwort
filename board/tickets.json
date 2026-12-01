@@ -1,5 +1,5 @@
 {
-  "next": 5390,
+  "next": 5391,
   "tickets": [
     {
       "id": 47,
@@ -33626,7 +33626,7 @@
     {
       "id": 5387,
       "title": "A signature with an unimported type (NonEmptyList a) reports 'unknown name a' at the first automatic type variable, never naming the missing type",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5387",
       "labels": [
@@ -33635,10 +33635,13 @@
         "sev:major"
       ],
       "epic": "diagnostics",
-      "body": "Matt via the AoC agent (1 Dec 2026): \"this is the sort of paper cut that it's very important for us to fix to help agents and humans fix problems\".\n\nRepro (replayed by the orchestrator on main's release binary, 1 Dec):\n\n  namespace Repro\n  import Std (List)\n\n  def wrap (xs: List a): NonEmptyList a := xs\n\nstitchwort check gives:\n  [E-UNKNOWN-NAME] Error: unknown name `a`   (at 4:20, the `a` in `List a`)\n  1 error: in `Repro.wrap`\n\nThe real problem is that NonEmptyList isn't imported; the message never says so. The AoC agent took three tries to find it (renaming the variables only moved the error; writing [k v: Type] out finally gave \"unknown name NonEmptyList\").\n\nSuspected cause (unconfirmed): automatic implicits bind only when every use is in a type position (docs/syntax.md, \"Automatic implicits\"); an unknown head `NonEmptyList a` stops that use from counting, so `a` is left unbound and its error comes first or instead.\n\nExpected: `unknown name NonEmptyList` with the usual import hint, and either bind `a` anyway or say nothing about it. Test: a reject example with its snapshot (and its hash snapshot). Elaborator diagnostics: Opus (core language) or Sonnet; the orchestrator picks at start.\n\nLane started 10:40 on Opus (elaborator core). Expected: 30 min.\n\nD3839 (Matt, 1 Dec 2026): proceed; lanes resumed.",
+      "body": "Matt via the AoC agent (1 Dec 2026): \"this is the sort of paper cut that it's very important for us to fix to help agents and humans fix problems\".\n\nRepro (replayed by the orchestrator on main's release binary, 1 Dec):\n\n  namespace Repro\n  import Std (List)\n\n  def wrap (xs: List a): NonEmptyList a := xs\n\nstitchwort check gives:\n  [E-UNKNOWN-NAME] Error: unknown name `a`   (at 4:20, the `a` in `List a`)\n  1 error: in `Repro.wrap`\n\nThe real problem is that NonEmptyList isn't imported; the message never says so. The AoC agent took three tries to find it (renaming the variables only moved the error; writing [k v: Type] out finally gave \"unknown name NonEmptyList\").\n\nSuspected cause (unconfirmed): automatic implicits bind only when every use is in a type position (docs/syntax.md, \"Automatic implicits\"); an unknown head `NonEmptyList a` stops that use from counting, so `a` is left unbound and its error comes first or instead.\n\nExpected: `unknown name NonEmptyList` with the usual import hint, and either bind `a` anyway or say nothing about it. Test: a reject example with its snapshot (and its hash snapshot). Elaborator diagnostics: Opus (core language) or Sonnet; the orchestrator picks at start.\n\nLane started 10:40 on Opus (elaborator core). Expected: 30 min.\n\nD3839 (Matt, 1 Dec 2026): proceed; lanes resumed.\n\nCause: autobind.rs walk_at treated an unknown head's arguments as value uses, so a lowercase variable under it didn't bind, and checking failed at its earlier use. Now an unknown capitalised head's arguments count as types; the signature is still rejected. A misspelt type gets 'did you mean'. Model result: Opus, worked, 15 min (est. 30).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "c0da932c9",
+        "4b69b16d3"
+      ]
     },
     {
       "id": 5388,
@@ -33668,6 +33671,23 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 1 Dec 2026 (screenshot: the status pill \"Loading the compiler…\"): \"we see this for a long time on first load, is there a way of showing a meaningful progress bar or spinner or anything, as it's a bit subtle and makes it look like the app has hung\".\n\nWhat a first visit downloads (published site, Content-Length, 1 Dec): pkg/stitchwort_web_bg.wasm 16.6 MB, pkg/std.cache.gz 5.7 MB (or std.cache.webkit.gz), pkg/std.bundle 3.6 MB, dist/editor.bundle.js 0.4 MB; then, for an AoC link, ~780 project files (fetched 16 at a time since SW-5378). After the downloads: compiling the WebAssembly, loading std's cache, checking the entry.\n\nWant: a visible, honest progress indicator in place of the subtle pill while loading:\n- a bar for the downloads, by bytes received against Content-Length (streamed fetch; fall back to an indeterminate bar where there's no length, e.g. compressed responses);\n- then named stages (\"Compiling…\", \"Loading the standard library…\", \"Loading the project: 312 of 780 files\", \"Checking…\"), each with a spinner if it can't measure;\n- prominent enough that the page doesn't look hung (a bar across the top of the editor, say), gone once the first check is done.\n\nAlso measure where the first-load time actually goes (on a throttled connection in headless Chrome) and report it, in case one stage dominates and can be made faster instead. Browser test: the indicator appears on load, advances, and disappears after the first check.\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5390,
+      "title": "Automatic implicits: a signature-bound variable used as a head (f: Type -> Type, then f a) leaves its arguments as value uses, so a isn't bound automatically",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5387's lane (1 Dec 2026), unchecked: crates/elab/src/autobind.rs walk_at. Reproduce first; decide whether an argument of a bound type-valued variable counts as a type.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
