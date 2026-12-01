@@ -6,7 +6,7 @@
 --| The tests are in `Aoc.Year2026.Day01.Tests` (Tests/).
 
 namespace Aoc.Year2026.Day01
-import Std (Fail, IO, List, Map, NonEmptyList, Option, Text)
+import Std (Fail, IO, List, Map, Option, Text)
 
 def main(): {IO, Fail} () :=
   let ids := IO.readAll() |> parseIds
@@ -36,31 +36,3 @@ def productOfFirstThree (ranked: List (ContainerId, Nat)): {Fail} Nat := match r
     if rest.any (((_, other)) => other == count) then Fail.fail "the third and fourth IDs in the ranking tie"
     else first.value * second.value * third.value
   | _ => Fail.fail "there are fewer than three different IDs"
-
--- Comparison: grouping IDs by count.
-
---| The IDs that occur each number of times, fewest occurrences first.
-def groupsByCount (ids: List ContainerId): List (List ContainerId) :=
-  Map.counts ids |> invert |> .values |> .map .toList
-
---| Each value of the map, with the keys that have it: a stand-in for a
---| `Map.invert` in std, which a program can't add to.
-def invert [auto ord: Ord v] (m: Map k v [ord := o]): Map v (NonEmptyList k) := Map.groupMap m.toList .snd .fst
-
---| The product of the three IDs that occur most often, by groups.
-def solvePart1ByGroups (ids: List ContainerId): {Fail} Nat := groupsByCount ids |> .reverse |> takeThree
-
---| The product of the three IDs that occur least often, by groups.
-def solvePart2ByGroups (ids: List ContainerId): {Fail} Nat := groupsByCount ids |> takeThree
-
---| Takes whole groups, in order, until there are three IDs. A group that
---| would take the total past three is a tie across the boundary, so that fails.
-def takeThree (groups: List (List ContainerId)): {Fail} Nat :=
-  --| The three, given how many of them are still to find.
-  def fill: (groups: List (List ContainerId)) → (stillToFind: Nat) → {Fail} List ContainerId
-    | [], _ => Fail.fail "there are fewer than three different IDs"
-    | [group, ..rest], stillToFind =>
-      if group.length < stillToFind then group ++ fill rest (stillToFind - group.length)
-      else if group.length == stillToFind then group
-      else Fail.fail "the third and fourth IDs in the ranking tie"
-  fill groups 3 |> .map .value |> .product

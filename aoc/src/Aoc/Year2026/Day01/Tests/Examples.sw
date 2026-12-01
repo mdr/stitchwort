@@ -23,13 +23,3 @@ def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseIds in
 test "part 2, the example" := trySolve2 example == Ok 193050
 
 test "part 2: a tie between third and fourth from the bottom fails" := !(trySolve2 "1\n2\n3\n4\n5\n5\n").isOk
-
-def tryGroups1 (input: Text): Result Nat Text := Fail.toResult (() => parseIds input |> solvePart1ByGroups)
-def tryGroups2 (input: Text): Result Nat Text := Fail.toResult (() => parseIds input |> solvePart2ByGroups)
-
-test "groups, part 1, the example" := tryGroups1 example == Ok 186276
-test "groups, part 2, the example" := tryGroups2 example == Ok 193050
-test "groups: a tie between third and fourth place fails" := !(tryGroups1 "1\n1\n2\n2\n3\n4\n").isOk
-test "groups: a tie inside the top three is fine" := tryGroups1 "1\n1\n2\n2\n3\n3\n4\n" == Ok 6
-test "groups: fewer than three different IDs fails" := !(tryGroups1 "1\n2\n").isOk
-test "groups, part 2: a tie between third and fourth from the bottom fails" := !(tryGroups2 "1\n2\n3\n4\n5\n5\n").isOk
