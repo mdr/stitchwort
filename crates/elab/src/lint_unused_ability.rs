@@ -112,6 +112,15 @@ impl Elaborator {
                     self.call_effects(cx, head, &args, params, &bound, &mut effects);
                     continue;
                 }
+                // A name on its own is a call with no written arguments: a
+                // definition or operation of computation type is run where it
+                // stands (`def failing: {Fail} Nat` named as `failing`), and so
+                // is a field whose type is a computation (`task.run`). A dot
+                // call with no arguments and `t |> .f` are this form too,
+                // since the pipe fills the section's receiver in.
+                Expr::Var(..) | Expr::Field(..) => {
+                    self.call_effects(cx, expr, &[], params, &bound, &mut effects);
+                }
                 // A handler's own row comes from its clauses, and a local
                 // definition's from its body: neither is read here.
                 Expr::Handle { .. } | Expr::LocalDefs { .. } => {
@@ -187,10 +196,11 @@ impl Elaborator {
                 // A name bound in the body stands for something the
                 // signature doesn't say (`let f := …` can shadow a
                 // parameter); a parameter's own type says what calling it
-                // does.
+                // does. On its own it's a value, which performs nothing:
+                // whatever made it may have been run where it was bound.
                 None => {
                     if bound.contains(name.text.as_str()) {
-                        effects.unknown = true;
+                        effects.unknown = !args.is_empty();
                     } else if let Some((_, ty)) = params
                         .iter()
                         .find(|(param, _)| *param == name.text.as_str())
@@ -200,7 +210,11 @@ impl Elaborator {
                             None => effects.unknown = true,
                         }
                     } else {
-                        effects.unknown = true;
+                        // A name that resolves to nothing and isn't a
+                        // signature parameter is one the declaration binds
+                        // itself (an equation's pattern variable): a value on
+                        // its own, a callee when called.
+                        effects.unknown = !args.is_empty();
                     }
                 }
             },
@@ -214,13 +228,56 @@ impl Elaborator {
                 };
                 match self.lint_dot(field.span) {
                     Some(id) => self.def_effects(cx, id, explicit, effects),
-                    // A field holding a function: what calling it does is
-                    // in the value, not in a definition's type.
-                    None => effects.unknown = true,
+                    // The checker doesn't record a record's own projection
+                    // as a dot call; its type is read off the record the
+                    // receiver's written type names. A field holding a
+                    // function is a value, so what calling it does is in it.
+                    None => match self.field_projection(recv, &field.text, params) {
+                        Some(id) => self.def_effects(cx, id, args.len() + 1, effects),
+                        None => effects.unknown = true,
+                    },
                 }
             }
             _ => effects.unknown = true,
         }
+    }
+
+    /// The projection `recv.field` reads, when the checker didn't record what
+    /// the field call found: the field of a record whose written type is a
+    /// parameter's (`def area (p: Point)`, then `p.x` is `Point.%x`).
+    fn field_projection(
+        &self,
+        recv: &Expr,
+        field: &str,
+        params: &[(&str, &Expr)],
+    ) -> Option<stitchwort_core::DefId> {
+        let Expr::Var(name) = recv else {
+            return None;
+        };
+        let (_, ty) = params
+            .iter()
+            .find(|(param, _)| *param == name.text.as_str())?;
+        let mut head = *ty;
+        while let Expr::App(f, _) = head {
+            head = f;
+        }
+        let Expr::Var(record) = head else {
+            return None;
+        };
+        let Some((Global::Data(d), _)) = self.named(&record.text) else {
+            return None;
+        };
+        let info = self.tables.records.get(d)?;
+        let (index, _) = self
+            .kernel
+            .data(*d)
+            .ctors()
+            .first()?
+            .fields
+            .iter()
+            .enumerate()
+            .find(|(_, (name, _))| &**name == field)?;
+        info.projections.get(index).copied().flatten()
     }
 
     /// What calling definition `id` with `explicit` arguments does.

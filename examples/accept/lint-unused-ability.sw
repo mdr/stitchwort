@@ -4,7 +4,7 @@
 -- row promises more than the function does, and the lint `unused-ability` (a
 -- hint) says which ability to drop. The quick fix removes it, and the row's
 -- braces when it is the last one.
-import Std (List, Text, Fail, IO)
+import Std (List, Text, Fail, Empty, IO)
 
 ability Log where
   say: Nat → {Log} ()
@@ -32,6 +32,31 @@ def fails (n: Nat): {Fail} Nat := if n == 0 then Fail.fail "zero" else n
 -- Not: the body calls a function that fails (`Fail.need`'s row is `{Fail}`).
 def viaCall (t: Text): {Fail} Nat := Text.toNatOrFail t
 
+-- Not: a dot call with no written arguments, which is a call all the same.
+def viaDot (t: Text): {Fail} Nat := t.toNatOrFail
+
+-- Not: the same in a `let`.
+def viaDotInLet (t: Text): {Fail} Nat :=
+  let n := t.toNatOrFail
+  n + 1
+
+-- Not: a pipe into a method section, which fills the receiver in (`t |> .f`
+-- is `t.f`), so it is the call above.
+def viaPipeDot (t: Text): {Fail} Nat := t |> .toNatOrFail
+
+-- Not: a definition of computation type named on its own is run there.
+def failing: {Fail} Nat := Fail.fail "no"
+
+def viaConstant: {Fail} Nat := failing
+
+-- Not: an operation's name on its own is a function value, not a call.
+def viaOp: Text → {Fail} Empty := Fail.stop
+
+-- Not: a record's field, called on its own (`task.run` is `task.run ()`).
+type Task: Type = { run: () → {Fail} Nat }
+
+def viaField (task: Task): {Fail} Nat := task.run ()
+
 -- Not: the body calls a parameter whose type has the ability.
 def viaParam (f: Nat → {Fail} Nat) (n: Nat): {Fail} Nat := f n
 
@@ -55,3 +80,7 @@ test "the pure rows still give their values" :=
   Fail.toOption (() => pure 1) == Some 2
     && Fail.toOption (() => partial 5) == Some 5
     && Fail.toOption (() => callsPure [1, 2] "abc") == Some 5
+    && Fail.toOption (() => viaDot "12") == Some 12
+    && Fail.toOption (() => viaDotInLet "12") == Some 13
+    && Fail.toOption (() => viaPipeDot "12") == Some 12
+    && Fail.toOption (() => viaField { run = () => 7 }) == Some 7
