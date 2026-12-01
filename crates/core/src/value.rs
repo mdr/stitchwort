@@ -4033,8 +4033,8 @@ fn eta_case(g: &Ev, d: DataId) -> bool {
 /// call, and saying nothing more. Conversion then decides fewer equalities,
 /// never more, so this is sound; the reference evaluator holds the same
 /// definitions (`reference::eval_tree`). Today `Float.add`, `mul`, `div`,
-/// `rem`, `floor`, `ceil`, `trunc` and `round` have both a native and a
-/// record pattern.
+/// `rem`, `floor`, `ceil`, `trunc`, `round` and `sqrt` have both a native and
+/// a record pattern.
 pub fn eta_held(g: &Ev, id: DefId) -> bool {
     g.env.builtins().has_native(id)
 }
@@ -6670,6 +6670,21 @@ pub fn stuck_on_variable(g: &Ev, value: &Value) -> Option<usize> {
     }
 }
 
+/// What call `value` is stuck on when that is a field read of a variable
+/// (`t.chars`, `p.fst.snd`): the neutral value itself, a variable under
+/// projections. `None` when it is stuck on a bare variable or on anything
+/// else. For a type with eta a `match` on the variable changes nothing: the
+/// call waits for the field. Error path only; it runs in the machine's
+/// budget.
+pub fn stuck_on_field(g: &Ev, value: &Value) -> Option<Value> {
+    let (head, spine) = stuck_on_neutral(g, value).ok()??;
+    let Head::Var(..) = head else {
+        return None;
+    };
+    let projections = spine.iter().count() > 0 && spine.iter().all(|e| matches!(e, Elim::Proj(..)));
+    projections.then(|| Value::Neutral(head, spine))
+}
+
 /// The head of the value that call `value` is stuck on: `value` forced is a
 /// definition applied to all its arguments whose case tree, walked as
 /// [`same_stuck_trees`] walks it, stops at a `case` on a neutral value headed
@@ -6682,6 +6697,12 @@ pub fn stuck_on_variable(g: &Ev, value: &Value) -> Option<usize> {
 /// stuck on an opaque one or on a number, a bare variable or unknown). It
 /// runs in the machine's budget.
 pub fn stuck_on(g: &Ev, value: &Value) -> Result<Option<Head>> {
+    Ok(stuck_on_neutral(g, value)?.map(|(head, _)| head))
+}
+
+/// [`stuck_on`] with the spine of the neutral value it stops at, which a
+/// field read of the head's variable has projections in.
+fn stuck_on_neutral(g: &Ev, value: &Value) -> Result<Option<(Head, Spine)>> {
     // Calls stuck on calls nest as deeply as the value (`same (same (… m))`
     // 200,000 deep, SW-5127), so the chain is followed in a loop rather than
     // on the native stack.
@@ -6691,7 +6712,7 @@ pub fn stuck_on(g: &Ev, value: &Value) -> Result<Option<Head>> {
         let forced = force(g, value)?;
         let Value::Neutral(Head::Def(id), spine) = &forced else {
             return Ok(match forced {
-                Value::Neutral(Head::Meta(m), _) if computed => Some(Head::Meta(m)),
+                Value::Neutral(head @ Head::Meta(_), spine) if computed => Some((head, spine)),
                 _ => None,
             });
         };
@@ -6717,8 +6738,8 @@ pub fn stuck_on(g: &Ev, value: &Value) -> Result<Option<Head>> {
         }
         let tree = Term::peel_lams_rc(body, def.arity);
         value = match walk_tree(g, tree, args, eta_held(g, *id))? {
-            TreeEnd::Stuck(_, _, Value::Neutral(head @ (Head::Var(..) | Head::Meta(_)), _)) => {
-                return Ok(Some(head));
+            TreeEnd::Stuck(_, _, Value::Neutral(head @ (Head::Var(..) | Head::Meta(_)), spine)) => {
+                return Ok(Some((head, spine)));
             }
             // An `if` or a `match` on a call (`if beats m m then …`) waits
             // for whatever that call waits for.

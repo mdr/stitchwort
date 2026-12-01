@@ -12036,23 +12036,46 @@ fn stuck_side_note(cx: &Ctx, a: &Value, b: &Value) -> Option<String> {
         return None;
     }
     let names = cx.shown_names(false);
-    let name = |level: usize| names.get(level).map(|n| n.to_string());
-    let hint = |v: &str| {
-        format!(
-            "it can't compute further until `{v}` is known; a `match` on `{v}` (or `cases {v}`) splits it"
-        )
+    // What a side waits for, and whether that is a field read: for a type
+    // with eta, a `match` on the variable changes nothing, as the call waits
+    // for the field.
+    let waits_on = |side: &Value, level: Option<usize>| -> Option<(String, bool)> {
+        if let Some(field) = stitchwort_core::value::stuck_on_field(&g, side) {
+            let term = cx.quote_for_note(&field)?;
+            return Some((pretty::term_for_message_in(&g, cx.e, &names, &term), true));
+        }
+        Some((names.get(level?)?.to_string(), false))
     };
-    match (sa.and_then(name), sb.and_then(name)) {
-        (Some(x), Some(y)) => Some(format!(
+    let hint = |(v, field): &(String, bool)| {
+        if *field {
+            format!(
+                "it can't compute further until the field `{v}` is known; its type has eta, so \
+                 a `match` on the value it is read from changes nothing"
+            )
+        } else {
+            format!(
+                "it can't compute further until `{v}` is known; a `match` on `{v}` (or `cases {v}`) splits it"
+            )
+        }
+    };
+    match (waits_on(a, sa), waits_on(b, sb)) {
+        (Some((x, false)), Some((y, false))) => Some(format!(
             "the left side is stuck on `{x}` and the right side on `{y}`: neither can compute \
              further until its variable is known; a `match` (or `cases`) on one splits it"
         )),
+        (Some(x), Some(y)) => Some(format!(
+            "the left side is stuck on `{}` and the right side on `{}`: neither can compute \
+             further until that is known",
+            x.0, y.0
+        )),
         (Some(x), None) if sb.is_none() => {
-            Some(format!("the left side is stuck on `{x}`: {}", hint(&x)))
+            Some(format!("the left side is stuck on `{}`: {}", x.0, hint(&x)))
         }
-        (None, Some(y)) if sa.is_none() => {
-            Some(format!("the right side is stuck on `{y}`: {}", hint(&y)))
-        }
+        (None, Some(y)) if sa.is_none() => Some(format!(
+            "the right side is stuck on `{}`: {}",
+            y.0,
+            hint(&y)
+        )),
         _ => None,
     }
 }

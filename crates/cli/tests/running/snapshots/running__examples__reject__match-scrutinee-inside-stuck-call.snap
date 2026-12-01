@@ -9,7 +9,7 @@ expression: output
     │             ─────┬─────  
     │                  ╰─────── `t.extra` and `0` aren't equal
     │ 
-    │ Note 1: the left side is stuck on `t`: it can't compute further until `t` is known; a `match` on `t` (or `cases t`) splits it
+    │ Note 1: the left side is stuck on `t.note`: it can't compute further until the field `t.note` is known; its type has eta, so a `match` on the value it is read from changes nothing
     │ 
     │ Note 2: the `match` on `t.note` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
     │ 
@@ -22,7 +22,7 @@ expression: output
     │               ─────┬─────  
     │                    ╰─────── `t.extra` and `0` aren't equal
     │ 
-    │ Note 1: the left side is stuck on `t`: it can't compute further until `t` is known; a `match` on `t` (or `cases t`) splits it
+    │ Note 1: the left side is stuck on `t.note`: it can't compute further until the field `t.note` is known; its type has eta, so a `match` on the value it is read from changes nothing
     │ 
     │ Note 2: the `match` on `t.note` replaces it only where the goal shows it, as written or computed, not inside a call that is stuck: a record pattern that destructures the value, or a helper lemma taking the matched part as a variable, reaches the inner `match`
     │ 

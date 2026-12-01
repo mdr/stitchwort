@@ -1,0 +1,27 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ reject/stuck-on-field-of-eta-type.sw:13:71 ]
+    │
+  9 │ ╭─▶ def Bag.isEmpty (b: Bag): Bool := match b.items with
+    ┆ ┆   
+ 11 │ ├─▶   | [_, .._] => False
+    │ │                           
+    │ ╰─────────────────────────── this `match`
+    │ 
+ 13 │     theorem emptyBag ∀ (b: Bag) (none: b.items = []): b.isEmpty = True := byComputing
+    │                                                                           ─────┬─────  
+    │                                                                                ╰─────── `b.isEmpty` and `True` aren't equal
+    │     
+    │     Note 1: computing the left side gives `(match b.items with …)`
+    │     
+    │     Note 2: the left side is stuck on `b.items`: it can't compute further until the field `b.items` is known; its type has eta, so a `match` on the value it is read from changes nothing
+    │     
+    │     Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
+    │     
+    │     Note 4: the `match` inside `Bag.isEmpty` has generated equations, one for each way through it: `Bag.isEmpty.eq.nil`, `Bag.isEmpty.eq.cons`, each under the hypothesis its branch is taken under; `stitchwort doc Bag.isEmpty` lists them
+    │     
+    │     Note 5: `(match …)` is a `match` written inside `Bag.isEmpty`, marked "this `match`" above; the compiler turned it into a function that source can't name. The same `match` written again can be that function, but only if it is alike in every arm and captures the same variables (a `let` or parameter in scope before the copy that the original didn't see makes it another), and the original is in a definition this declaration names; otherwise it is another such function, equal to it only if neither calls the definition it's written in. To state a lemma about it, make it a local `def` in its arm and refer to it as `owner.name`, where `owner` is the definition it is written in (docs/syntax.md, "Proving things about a definition with an inner `match`")
+────╯
