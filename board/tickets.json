@@ -1,5 +1,5 @@
 {
-  "next": 5369,
+  "next": 5370,
   "tickets": [
     {
       "id": 47,
@@ -33299,6 +33299,23 @@
       ],
       "epic": "syntax-language",
       "body": "Follow-up to SW-5334 (comment at the end of the statement line before := calc), whose fix 877e38e5f covers that case only.\n\nReproducer (stitchwort check accepts it):\n\ntheorem bad (a: Nat): a = a\n-- note\n:= calc a\n    _ = a\n\nfmt: \"formatter bug … the output doesn't parse: expected a step `_ = e` on the next line, indented past `calc`, but the next `calc` step starts here (file left unchanged)\". Also fails with `:=` indented 1 or 2 spaces, and with both the comment and `:=` indented. Without the comment it formats fine.\n\nFound by Overmind fuzz:fmt batch 140, SEED=0x2611268c CASES=1000000 (no injected comments; the comment came from the mutated source), case 259533, at 96345c362. Bug fix carries a golden test next to SW-5334's calc-after-result-comment; check tools/fmt behaves the same.\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5369,
+      "title": "Formatter fuzz: a comment before `|` in a shorthand record update (`{ p -- c | column }`) fails fmt's comment check ('the comment moved'); file left unchanged (Overmind batch 143, SEED=0x2611268f case 594909)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "syntax-language",
+      "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ntype Pos = { row: Nat, column: Nat }\ndef f (p: Pos) (column: Nat): Pos :=\n  { p -- c\n    | column }\n\nfmt: \"formatter bug … comments: the comment `-- c` moved\" (file left unchanged). Without the comment it formats to `{ p | column }`. With a full update (`| column = 1`) the same comment position formats fine (comment moves to after `|`), so only the shorthand field form trips the comment-preservation check.\n\nFound by Overmind fuzz:fmt batch 143, SEED=0x2611268f CASES=1000000 COMMENTS=0.3, case 594909, at 96345c362 (CLI at efddd4985). Distinct from SW-5204/5367/5368 (those print unparseable output; this is the comment check). Bug fix carries a golden test; check tools/fmt behaves the same.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
