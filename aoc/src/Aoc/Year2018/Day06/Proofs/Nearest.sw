@@ -31,6 +31,27 @@ theorem minAllByCount ∀ [auto ord: Ord b] [auto eq: DecEq a] (xs: List a) (f: 
 
 -- Owners
 
+--| A named owner is the only coordinate `minAllBy` keeps.
+theorem nearestToMinAll ∀ (coordinates: List Location) (coordinate location: Location)
+    (found: findNearestCoordinate coordinates location = Unique coordinate):
+    List.minAllBy coordinates (.distance location) = [coordinate] :=
+  (List.minUniqueByAllBy coordinates (.distance location) coordinate).forward
+    (match m: List.minUniqueBy coordinates (.distance location) with
+      | Some only =>
+        let same: only = coordinate :=
+          Eq.cong
+            (match
+              | Unique c => c
+              | Tied => only)
+            found
+        rewrite same)
+
+--| If `minAllBy` keeps only one coordinate, it is the named owner.
+theorem minAllToNearest ∀ (coordinates: List Location) (coordinate location: Location)
+    (only: List.minAllBy coordinates (.distance location) = [coordinate]):
+    findNearestCoordinate coordinates location = Unique coordinate :=
+  rewrite (List.minUniqueByAllBy coordinates (.distance location) coordinate).backward only
+
 --| An owner is one of the coordinates.
 theorem ownsMem ∀ (coordinates: List Location) (coordinate location: Location)
     (owns: Owns coordinates coordinate location):
@@ -45,36 +66,29 @@ theorem ownsMem ∀ (coordinates: List Location) (coordinate location: Location)
 theorem nearestToOwns ∀ (coordinates: List Location) (coordinate location: Location)
     (found: findNearestCoordinate coordinates location = Unique coordinate):
     Owns coordinates coordinate location :=
-  match m: List.minAllBy coordinates (.distance location) with
-    | [only] =>
-      let same: only = coordinate :=
-        Eq.cong
-          (match
-            | Unique c => c
-            | Tied => only)
-          found
-      let kept: coordinate ∈ List.minAllBy coordinates (.distance location) := rewrite m, same then Inl byComputing
-      let (member, least) := (List.memMinAllBy coordinates (.distance location) coordinate).forward kept
-      let counted: (List.minAllBy coordinates (.distance location)).count (== coordinate)
-        = coordinates.count (== coordinate) :=
-        minAllByCount coordinates (.distance location) coordinate kept
-      let once: [coordinate].count (== coordinate) = 1 :=
-        rewrite List.countCons [] coordinate (== coordinate), DecEq.refl coordinate
-      (
-        rewrite m, same, once at counted then counted.flipped,
-        other otherIn apart =>
-          if nearer: coordinate.distance location < other.distance location then nearer
-          else
-            let alsoKept: other ∈ List.minAllBy coordinates (.distance location) :=
-              (List.memMinAllBy coordinates (.distance location) other).backward (
-                otherIn,
-                y yIn => arithmetic [least y yIn]
-              )
-            let inOne: other ∈ [coordinate] := rewrite m, same at alsoKept then alsoKept
-            match inOne with
-              | Inl isIt => (apart isIt.flipped).impossible
-              | Inr nowhere => nowhere.impossible
-      )
+  let m := nearestToMinAll coordinates coordinate location found
+  let kept: coordinate ∈ List.minAllBy coordinates (.distance location) := rewrite m then Inl byComputing
+  let (member, least) := (List.memMinAllBy coordinates (.distance location) coordinate).forward kept
+  let counted: (List.minAllBy coordinates (.distance location)).count (== coordinate)
+    = coordinates.count (== coordinate) :=
+    minAllByCount coordinates (.distance location) coordinate kept
+  let once: [coordinate].count (== coordinate) = 1 :=
+    rewrite List.countCons [] coordinate (== coordinate), DecEq.refl coordinate
+  (
+    rewrite m, once at counted then counted.flipped,
+    other otherIn apart =>
+      if nearer: coordinate.distance location < other.distance location then nearer
+      else
+        let alsoKept: other ∈ List.minAllBy coordinates (.distance location) :=
+          (List.memMinAllBy coordinates (.distance location) other).backward (
+            otherIn,
+            y yIn => arithmetic [least y yIn]
+          )
+        let inOne: other ∈ [coordinate] := rewrite m at alsoKept then alsoKept
+        match inOne with
+          | Inl isIt => (apart isIt.flipped).impossible
+          | Inr nowhere => nowhere.impossible
+  )
 
 --| An owner is named.
 --|
@@ -96,18 +110,21 @@ theorem ownsToNearest ∀ (coordinates: List Location) (coordinate location: Loc
     else (arithmetic [nearer z zMember same, zLeast coordinate member]: Void).impossible
   let counted: (List.minAllBy coordinates (.distance location)).count (== coordinate) = 1 :=
     rewrite minAllByCount coordinates (.distance location) coordinate kept then once
-  match m: List.minAllBy coordinates (.distance location) with
-    | [only] => rewrite onlyIt only (Inl byComputing)
-    | [a, b, ..rest] =>
-      let aIs := onlyIt a (Inl byComputing)
-      let bIs := onlyIt b (Inr (Inl byComputing))
-      let two: [coordinate, coordinate, ..rest].count (== coordinate) = 2 + rest.count (== coordinate) :=
-        rewrite List.countCons [coordinate, ..rest] coordinate (== coordinate),
-            List.countCons rest coordinate (== coordinate),
-            DecEq.refl coordinate then
-          arithmetic
-      let atOnce: [coordinate, coordinate, ..rest].count (== coordinate) = 1 := rewrite aIs, bIs at counted then counted
-      (arithmetic: Void).impossible
+  let m: List.minAllBy coordinates (.distance location) = [coordinate] :=
+    match all: List.minAllBy coordinates (.distance location) with
+      | [only] => rewrite onlyIt only (Inl byComputing)
+      | [a, b, ..rest] =>
+        let aIs := onlyIt a (Inl byComputing)
+        let bIs := onlyIt b (Inr (Inl byComputing))
+        let two: [coordinate, coordinate, ..rest].count (== coordinate) = 2 + rest.count (== coordinate) :=
+          rewrite List.countCons [coordinate, ..rest] coordinate (== coordinate),
+              List.countCons rest coordinate (== coordinate),
+              DecEq.refl coordinate then
+            arithmetic
+        let atOnce: [coordinate, coordinate, ..rest].count (== coordinate) = 1 :=
+          rewrite aIs, bIs at counted then counted
+        (arithmetic: Void).impossible
+  minAllToNearest coordinates coordinate location m
 
 --| `findNearestCoordinate` names an owner exactly when the spec says it owns the location.
 theorem nearestOwns ∀ (coordinates: List Location) (coordinate location: Location):

@@ -395,6 +395,28 @@ theorem boxMemEdge ∀ (box: Box f) (coords: Coords f): coords ∈ box.edge ↔ 
       holds
 }
 
+--| The box around some points is the one from their least and greatest `x` and `y`.
+theorem boxAroundEq ∀ (points: NonEmptyList (Coords f)):
+    Box.around points
+      = {
+        low = { x = points.minimumOf .x, y = points.minimumOf .y },
+        high = { x = points.maximumOf .x, y = points.maximumOf .y }
+      } :=
+  rewrite NonEmptyList.minMaxOfFst points (.x),
+      NonEmptyList.minMaxOfSnd points (.x),
+      NonEmptyList.minMaxOfFst points (.y),
+      NonEmptyList.minMaxOfSnd points (.y)
+
+--| The low corner of the box around some points, field by field.
+theorem boxAroundLow ∀ (points: NonEmptyList (Coords f)):
+    (Box.around points).low.x = points.minimumOf .x ∧ (Box.around points).low.y = points.minimumOf .y :=
+  rewrite boxAroundEq points then (byComputing, byComputing)
+
+--| The high corner of the box around some points, field by field.
+theorem boxAroundHigh ∀ (points: NonEmptyList (Coords f)):
+    (Box.around points).high.x = points.maximumOf .x ∧ (Box.around points).high.y = points.maximumOf .y :=
+  rewrite boxAroundEq points then (byComputing, byComputing)
+
 --| The box around some points holds each of them.
 theorem boxAroundContains ∀ (points: NonEmptyList (Coords f)) (p: Coords f):
     p ∈ points.toList → (Box.around points).contains p = True :=
@@ -403,6 +425,8 @@ theorem boxAroundContains ∀ (points: NonEmptyList (Coords f)) (p: Coords f):
     let lowY := NonEmptyList.minimumLe (points.map (.y)) p.y (NonEmptyList.mapMem points (.y) p mem)
     let highX := NonEmptyList.maximumLe (points.map (.x)) p.x (NonEmptyList.mapMem points (.x) p mem)
     let highY := NonEmptyList.maximumLe (points.map (.y)) p.y (NonEmptyList.mapMem points (.y) p mem)
+    let (lowXIs, lowYIs) := boxAroundLow points
+    let (highXIs, highYIs) := boxAroundHigh points
     arithmetic
 
 --| A point of the list has the least `x` (and likewise for each of the four extremes).
@@ -426,6 +450,8 @@ theorem boxAroundMinimal ∀ (points: NonEmptyList (Coords f)) (box: Box f)
   let inC := all c cMem
   let inD := all d dMem
   let ordered := boxAroundContains points
+  let (lowXIs, lowYIs) := boxAroundLow points
+  let (highXIs, highYIs) := boxAroundHigh points
   (arithmetic, arithmetic)
 
 -- Std candidates

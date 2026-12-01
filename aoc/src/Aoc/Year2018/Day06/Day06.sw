@@ -30,9 +30,9 @@ def location(): {Parse Char} Location := { x = Parse.int(), y = (Parse.text ", "
 
 --| The coordinate closest to `location`, if only one is.
 def findNearestCoordinate (coordinates: List Location) (location: Location): NearestCoordinate :=
-  match coordinates.minAllBy (.distance location) with
-    | [only] => Unique only
-    | _ => Tied
+  match coordinates.minUniqueBy (.distance location) with
+    | Some only => Unique only
+    | None => Tied
 
 --| The size of the largest finite area. A coordinate closest to a location
 --| on the box's edge has an infinite area: from there, every step outwards
