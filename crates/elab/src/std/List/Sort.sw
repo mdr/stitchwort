@@ -94,6 +94,16 @@ def List.sortBy (xs: List a) (cmp: a → a → Ordering): List a := List.sortWit
 -- (docs/proposals/interfaces.md §7.4)
 def List.sort [auto ord: Ord a] (xs: List a): List a := List.sortBy xs Ord.compare
 
+--| Sorts into descending order, biggest first, by the type's `Ord`. Stable:
+--| equal elements keep their original order, as with `List.sort` (it is not
+--| the reverse of `List.sort`, which would flip ties). The result is sorted downwards ([`List.sortDescendingSorted`]) and a
+--| permutation of the list ([`List.sortDescendingPerm`]).
+def List.sortDescending [auto ord: Ord a] (xs: List a): List a := List.sortBy xs (x y => Ord.compare y x)
+
+test "List.sortDescending" := List.sortDescending [3, 1, 2, 3] == [3, 3, 2, 1]
+test "List.sortDescending of empty" := List.sortDescending ([]: List Nat) == []
+test "List.sortDescending pipes" := ([1, 3, 2] |> .sortDescending) == [3, 2, 1]
+
 --| `List.LeHead le bound xs`: `bound` may come before the first element of `xs`, if any.
 @[noReceiver]
 def List.LeHead (le: a → a → Bool) (bound: a): (xs: List a) → Prop
@@ -279,6 +289,24 @@ test "List.sortByMap" :=
 --| ([`List.sortOnPerm`]).
 def List.sortOn [auto ord: Ord k] (xs: List a) (key: a → k): List a :=
   List.sortBy xs (x y => Ord.compare (key x) (key y))
+
+--| Sorts by a key, descending by the key's `Ord`: biggest key first. Stable:
+--| elements with equal keys keep their original order (as with Kotlin's
+--| `sortedByDescending`); this is not the reverse of `List.sortOn`, which
+--| would flip ties. `xs |> .sortOnDescending key`, for example the most
+--| frequent first, `Map.counts ids |> .toList |> .sortOnDescending .snd`. A
+--| permutation of the list ([`List.sortOnDescendingPerm`]), sorted downwards by
+--| key ([`List.sortOnDescendingSorted`]).
+def List.sortOnDescending [auto ord: Ord k] (xs: List a) (key: a → k): List a :=
+  List.sortBy xs (x y => Ord.compare (key y) (key x))
+
+test "List.sortOnDescending" :=
+  List.sortOnDescending [MkPair 1 "a", MkPair 3 "c", MkPair 2 "d", MkPair 3 "b"] (p => p.fst)
+    == [MkPair 3 "c", MkPair 3 "b", MkPair 2 "d", MkPair 1 "a"]
+test "List.sortOnDescending pipes" := ([3, 1, 2] |> .sortOnDescending (n => 10 - n)) == [1, 2, 3]
+test "List.sortOnDescending counts" :=
+  List.sortOnDescending [MkPair "a" 1, MkPair "b" 3, MkPair "c" 3] (p => p.snd)
+    == [MkPair "b" 3, MkPair "c" 3, MkPair "a" 1]
 
 test "List.sortOn" :=
   List.sortOn [MkPair 3 "c", MkPair 1 "a", MkPair 3 "b", MkPair 2 "d"] (p => p.fst)
