@@ -34,25 +34,15 @@ def findNearestCoordinate (coordinates: List Location) (location: Location): Nea
     | [only] => Unique only
     | _ => Tied
 
---| The smallest box holding every coordinate.
-def boundingBox (coordinates: NonEmptyList Location): Box YDown := {
-  low = { x = coordinates.minimumOf .x, y = coordinates.minimumOf .y },
-  high = { x = coordinates.maximumOf .x, y = coordinates.maximumOf .y }
-}
-
---| Whether the location is on the box's edge.
-def onEdge (box: Box YDown) (location: Location): Bool :=
-  location.x == box.low.x || location.x == box.high.x || location.y == box.low.y || location.y == box.high.y
-
 --| The size of the largest finite area. A coordinate closest to a location
 --| on the box's edge has an infinite area: from there, every step outwards
 --| adds 1 to the distance to every coordinate, so it stays closest forever.
 --| Every other coordinate's area lies inside the box. `None` if every area
 --| is infinite.
 def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
-  let box := boundingBox coordinates
+  let box := Box.around coordinates
   let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
-  let infinite := owners.filterMap (match some | (location, Unique owner) if onEdge box location => owner) |> .toSet
+  let infinite := owners.filterMap (match some | (location, Unique owner) if box.onEdge location => owner) |> .toSet
   owners.filterMap (match some | (_, Unique owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
 
 --| The sum of the distances from `location` to every coordinate.
@@ -67,8 +57,7 @@ def totalDistance (coordinates: NonEmptyList Location) (location: Location): Nat
 --| one step's worth is at least `limit`, nothing outside counts; otherwise
 --| it fails rather than miss part of the region.
 def solvePart2 (coordinates: NonEmptyList Location) (limit: Nat): {Fail} Nat :=
-  let box := boundingBox coordinates
-  let edge := box.locations.filter (onEdge box)
-  if edge.any (location => totalDistance coordinates location + coordinates.length < limit) then
+  let box := Box.around coordinates
+  if box.edge.any (location => totalDistance coordinates location + coordinates.length < limit) then
     Fail.fail "the region may reach beyond the coordinates' bounding box"
   else box.locations.count (location => totalDistance coordinates location < limit)
