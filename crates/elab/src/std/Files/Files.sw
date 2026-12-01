@@ -221,7 +221,7 @@ def Disk.isFile (disk: Disk) (place: Path): Bool := place ∈ disk.files
 def Disk.blocked (disk: Disk) (place: Path): Bool := Disk.foldersAbove place |> .any (folder => disk.isFile folder)
 
 --| Whether `path` goes up a folder somewhere: the pretend disk refuses it.
-def Disk.climbs (path: Path): Bool := path.normal.parts.contains ".."
+def Disk.climbs (path: Path): Bool := ".." ∈ path.normal.parts
 
 --| The error for a path with `..`, which the pretend disk has no folder above
 --| for.

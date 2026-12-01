@@ -170,7 +170,7 @@ def Args.readEach [auto value: Args.Value a] (place: Text): (texts: List Text) â
 --| A flag: `True` if it is on the command line. `help` says what it does.
 def Args.flag (name: Text) (help: Text := ""): Args.Spec Bool := {
   items = [{ long = name, kind = Flag, metavar = "", help, default = None }],
-  read = found => Ok (found.flags.contains name)
+  read = found => Ok (name âˆˆ found.flags)
 }
 
 --| An option with one value, `--name VALUE` or `--name=VALUE`, that is
