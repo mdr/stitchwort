@@ -34303,7 +34303,7 @@
     {
       "id": 5422,
       "title": "Std lemmas from AoC 2018 day 6 part 2: (map f).sum = sumBy f, a lower (and upper) bound on sumBy from a bound on each element, and n < d * (n / d + 1)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5422",
       "labels": [
@@ -34311,10 +34311,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "AoC session for Matt, 1 Dec 2026, from aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw 'Std candidates' (5091f1399): (1) sumMapIsSumBy ∀ [auto add: Add b] (xs: List a) (f: a → b): (xs.map f).sum = xs.sumBy f. (2) sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat) (each: ∀ (x ∈ xs) => least ≤ f x): xs.length * least ≤ xs.sumBy f, plus the at-most twin. (3) ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1). Also offered, maybe too specific: withinReach (Plane.sw / Part2.sw), the 1-D 'summed distance to v under limit keeps v within limit / n of their range' on a non-empty list; judge whether it fits std (orchestrator's call, reasons in the report). Check std first for existing equivalents. Names: orchestrator's call. Tell the AoC session when landed; don't edit aoc/.\n\nCorrection from the AoC session: withinReach is in aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw with the other three, not Plane.sw.",
+      "body": "AoC session for Matt, 1 Dec 2026, from aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw 'Std candidates' (5091f1399): (1) sumMapIsSumBy ∀ [auto add: Add b] (xs: List a) (f: a → b): (xs.map f).sum = xs.sumBy f. (2) sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat) (each: ∀ (x ∈ xs) => least ≤ f x): xs.length * least ≤ xs.sumBy f, plus the at-most twin. (3) ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1). Also offered, maybe too specific: withinReach (Plane.sw / Part2.sw), the 1-D 'summed distance to v under limit keeps v within limit / n of their range' on a non-empty list; judge whether it fits std (orchestrator's call, reasons in the report). Check std first for existing equivalents. Names: orchestrator's call. Tell the AoC session when landed; don't edit aoc/.\n\nCorrection from the AoC session: withinReach is in aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw with the other three, not Plane.sw.\n\nAdded List.sumMap, List.sumByAtLeast/AtMost, Nat.ltMulDivSucc (Nat/Divides.sw: Arith.sw would cycle), Int.withinReach (kept: general 1-D bound, orchestrator's call). Statements checked by orchestrator. Verifier: pins + prelude 6 of 6. Model result: Sonnet, worked, 7 min (est. 35).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "322ba08e1",
+        "54278a1bd"
+      ]
     },
     {
       "id": 5423,
