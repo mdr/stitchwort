@@ -35177,7 +35177,7 @@
     {
       "id": 5466,
       "title": "Fold of compose leaves its result a computation: [double].foldRight id (g f => Function.compose g f) 1 == 2 and [double, succ].foldRight id (∘) 1 still fail after SW-5451: a lambda body calling an effect-polymorphic function, checked against ?a → ?a, compares the expected type first and solves ?a as a computation in compose's row (Comp NoOp NoRes Nat) instead of Nat. Also: a known-empty computation type (CompD Total Empty Nat) stored unreduced as a meta's solution makes comp_parts treat it as a computation; consider reducing on solve",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5466",
       "labels": [
@@ -35186,7 +35186,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5451's report, 1 Dec 2026. Opus (row/expected-type interaction).",
+      "body": "From SW-5451's report, 1 Dec 2026. Opus (row/expected-type interaction).\n\nLane (Opus, 1 Dec 2026, a020e6bb2): fixed. Cause: not the expected-type order. In `compose g f`, `g` (pure) fits `b → {e} c` leaving `e` open (pure_fits_unknown_row); `f: ?a → ?a` (id's type) against `?a → {e} Nat` solves `?a := CompD ?d ?e Nat`, which is `Nat` once ?d/?e settle as Total/Empty, but force replaces a solution only at the head, so the call stayed stuck and comp_parts read it as a computation in the closed empty row. Fix: comp_parts evaluates afresh a CompIn/CompD stuck on an unknown solved since (effects.rs stuck_on_solved/afresh, as unify::afresh). Reducing on solve can't help: ?a is solved while ?d/?e are still unknown; the staleness appears later, so the fix is where the solution is read. Example: higher-order-in-place.sw \"fold of compositions\", \"fold of the bare operator\". Prelude and example hashes unchanged. Tests: hash_stability prelude/examples, examples (9 named + full rejected), unify::tests + held_size_is_bounded (45), tools/fmt check --no-cache (150 namespaces).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
