@@ -1,135 +1,192 @@
---| Part 2 is correct: when `solvePart2` doesn't fail, its answer is the size
---| of the region (`part2Correct`), and it fails exactly when some location
---| on the box's edge has a total distance that, with one step's worth more,
---| is still under the limit (`part2Fails`).
+--| Part 2 is correct: `solvePart2`'s answer is the size of the region, for
+--| every list of coordinates and every limit (`part2Correct`).
 --|
---| A location outside the box is some steps out from the edge location it
---| clamps to, and its total is that location's plus the number of
---| coordinates for each step (`totalShift`). So when the check passes, no
---| location outside the box is in the region (`regionInBox`), and counting
---| the box's locations counts the whole region.
+--| A location's total distance is its column's total plus its row's
+--| (`totalSplits`). A column more than `reach` steps beyond the
+--| coordinates' box has a total of at least the limit (`withinReach`), and
+--| so does a row, so the whole region lies in the box widened by `reach`
+--| on every side (`searchBox`, `regionInSearchBox`). Counting that box's
+--| locations in the region, a row at a time, is what `solvePart2` adds up
+--| from the column and row totals (`searchBoxCount`).
 
 namespace Aoc.Year2018.Day06.Proofs
 import Aoc.Common (..)
 import Aoc.Common.Proofs (
   boxAroundContains,
+  boxContains,
   boxLocationsDistinct,
-  boxMemEdge,
+  boxLocationsFlat,
   boxMemLocations,
-  boxClampOnEdge,
-  boxClampThrough,
-  distanceSymm
+  sumByDistance
 )
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
-import Std (Bool, Eq, Fail, List, Nat, NonEmptyList, Result, Text, Void)
+import Std (Add, Bool, Eq, Int, List, Nat, NonEmptyList, Void)
 
---| A location `extra` farther from every coordinate than another has a
---| total that many times the number of coordinates larger.
-theorem totalShift ∀ (coordinates: List Location) (far near: Location) (extra: Nat)
-    (shift: ∀ (c ∈ coordinates) => c.distance far = c.distance near + extra):
-    totalDistanceTo coordinates far = totalDistanceTo coordinates near + coordinates.length * extra :=
-  match coordinates with
-    | [] => byComputing
-    | [c, ..rest] =>
-      let restShift := totalShift rest far near extra (d member => shift d (Inr member))
-      let here := shift c (Inl byComputing)
-      let spread: (rest.length + 1) * extra = rest.length * extra + extra := algebra
-      let farTotal: totalDistanceTo [c, ..rest] far = c.distance far + totalDistanceTo rest far :=
-        List.sumCons (c.distance far) (rest.map (.distance far))
-      let nearTotal: totalDistanceTo [c, ..rest] near = c.distance near + totalDistanceTo rest near :=
-        List.sumCons (c.distance near) (rest.map (.distance near))
+-- Std candidates: sums and counts ----------------------------------------------
+
+--| When every term is at least `least`, the sum is at least that many
+--| times the number of terms.
+theorem sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat)
+    (each: ∀ (x ∈ xs) => least ≤ f x):
+    xs.length * least ≤ xs.sumBy f :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] =>
+      let restAtLeast := sumByAtLeast rest f least (y member => each y (Inr member))
+      let here := each x (Inl byComputing)
+      let spread: (rest.length + 1) * least = rest.length * least + least := algebra
+      let total := List.sumByCons rest x f
       arithmetic
 
---| The program's total distance is the spec's.
-theorem totalDistanceSame ∀ (coordinates: NonEmptyList Location) (location: Location):
-    totalDistance coordinates location = totalDistanceTo coordinates.toList location :=
-  byComputing
+--| One more than `n` over `d`, rounded down, times `d` is past `n`.
+theorem ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1) :=
+  let split := Nat.divModEq n d
+  let remainder := Nat.modLess n d positive
+  let spread: d * (n / d + 1) = (n / d) * d + d := algebra
+  arithmetic
 
-theorem lengthSame ∀ (coordinates: NonEmptyList Location): coordinates.length = coordinates.toList.length := byComputing
+-- Std candidate: on a line, far from every point -------------------------------
 
---| When no location on the box's edge has a total within a step's worth of
---| the limit, every location in the region is in the box: a location
---| outside is some steps out from the edge location it clamps to, and each
---| step adds one to its distance to every coordinate.
-theorem regionInBox ∀ (coordinates: NonEmptyList Location) (limit: Nat)
-    (edgeFar: ∀ (edge ∈ (Box.around coordinates).edge) => (totalDistance coordinates edge + coordinates.length < limit)
-      = False) (location: Location)
-    (under: totalDistanceTo coordinates.toList location < limit):
-    (Box.around coordinates).contains location :=
-  let box := Box.around coordinates
-  match outside: box.contains location with
-    | True => byComputing
-    | False =>
-      let near := box.clamp location
-      let (onEdge, away) := boxClampOnEdge box location (aroundNonempty coordinates) outside
-      let shifted := totalShift coordinates.toList location near (near.distance location) (c member =>
-        distanceFrom c location near (boxClampThrough box location c (boxAroundContains coordinates c member)))
-      let atEdge := edgeFar near ((boxMemEdge box near).backward onEdge)
-      let grows :=
-        Nat.leMulPos coordinates.toList.length (near.distance location) (arithmetic [distanceSymm location near])
-      (arithmetic [totalDistanceSame coordinates near, lengthSame coordinates]: Void).impossible
-
---| Part 2's answer, when it doesn't fail, is the size of the region.
+--| Points all between `low` and `high` on a line, with distances from `v`
+--| adding up to less than `limit`: then `v` is within `limit` over the
+--| number of points (rounded down) of that range. Each step beyond the
+--| range adds 1 to the distance to every point.
 --|
---| The check passed, so the region is in the box (`regionInBox`), and the
---| box's locations in it, listed once each, are the region.
-theorem part2Correct ∀ (coordinates: NonEmptyList Location) (limit size: Nat)
-    (solved: Fail.toResult (() => solvePart2 coordinates limit) = Ok size):
-    RegionSize coordinates.toList limit size :=
-  let box := Box.around coordinates
-  let safe := (location: Location) => totalDistance coordinates location < limit
-  match guard: box.edge.any (location => totalDistance coordinates location + coordinates.length < limit) with
-    | False =>
-      let counted: box.locations.count safe = size :=
-        Eq.cong
-          (match
-            | Ok v => v
-            | Err _ => 0)
-          solved
-      let edgeFar :=
-        (List.anyReadsFalse box.edge (location =>
-              totalDistance coordinates location + coordinates.length < limit)).forward guard
-      (
-        box.locations.filter safe,
-        List.distinctFilter _ _ (boxLocationsDistinct box),
-        location =>
-          {
-            forward = member =>
-              let kept := (List.memFilter box.locations safe member).right
-              arithmetic [totalDistanceSame coordinates location],
-            backward = under =>
-              List.memFilterIntro box.locations safe
-                ((boxMemLocations box location).backward (regionInBox coordinates limit edgeFar location under))
-                (arithmetic [totalDistanceSame coordinates location])
-          },
-        rewrite List.lengthFilter box.locations safe then counted
-      )
+--| Proof idea: a `v` more than that far out is at least `reach + 1` from
+--| every point, so the sum is at least the number of points times
+--| `reach + 1` (`sumByAtLeast`), which is past `limit` (`ltMulDivSucc`).
+theorem withinReach ∀ (points: List a) (position: a → Int) (low high v: Int) (limit: Nat)
+    (nonempty: points.length ≠ 0)
+    (inRange: ∀ (p ∈ points) => low ≤ position p ∧ position p ≤ high)
+    (under: points.sumBy (p => (position p - v).natAbs) < limit):
+    low - (limit / points.length).toInt ≤ v ∧ v ≤ high + (limit / points.length).toInt :=
+  let enough := ltMulDivSucc limit points.length nonempty
+  let left: low - (limit / points.length).toInt ≤ v :=
+    if far: v < low - (limit / points.length).toInt then
+      let total := sumByAtLeast points (p => (position p - v).natAbs) (limit / points.length + 1) (p member =>
+        let (above, _) := inRange p member
+        arithmetic)
+      (arithmetic: Void).impossible
+    else arithmetic
+  let right: v ≤ high + (limit / points.length).toInt :=
+    if far: high + (limit / points.length).toInt < v then
+      let total := sumByAtLeast points (p => (position p - v).natAbs) (limit / points.length + 1) (p member =>
+        let (_, below) := inRange p member
+        arithmetic)
+      (arithmetic: Void).impossible
+    else arithmetic
+  (left, right)
 
---| Part 2 fails exactly when some location on the box's edge has a total
---| distance that, with one more step's worth (one for each coordinate), is
---| still under the limit: the region might then reach outside the box. The
---| proof follows the program's check, read with `List.anyReads`.
-theorem part2Fails ∀ (coordinates: NonEmptyList Location) (limit: Nat):
-    (∃ (message: Text) => Fail.toResult (() => solvePart2 coordinates limit) = Err message)
-      ↔ ∃ (edge: Location) => (Box.around coordinates).onEdge edge
-        ∧ totalDistanceTo coordinates.toList edge + coordinates.toList.length < limit :=
+-- Part 2
+
+--| A location's total distance is its column's total plus its row's.
+theorem totalSplits ∀ (coordinates: NonEmptyList Location) (x y: Int):
+    totalDistanceTo coordinates.toList { x, y } = columnTotal coordinates x + rowTotal coordinates y :=
+  calc totalDistanceTo coordinates.toList { x, y }
+    _ = coordinates.toList.sumBy (.distance { x, y }) := byComputing
+    _ = columnTotal coordinates x + rowTotal coordinates y := sumByDistance coordinates.toList { x, y }
+
+--| The box `solvePart2` searches: the coordinates' box, widened on every
+--| side by the limit over the number of coordinates.
+def searchBox (coordinates: NonEmptyList Location) (limit: Nat): Box YDown :=
   let box := Box.around coordinates
-  let close := (location: Location) => totalDistance coordinates location + coordinates.length < limit
-  match guard: box.edge.any (location => totalDistance coordinates location + coordinates.length < limit) with
-    | True => {
-      forward = _ =>
-        let (edge, edgeIn, holds) := (List.anyReads box.edge close).forward guard
-        (
-          edge,
-          (boxMemEdge box edge).forward edgeIn,
-          arithmetic [totalDistanceSame coordinates edge, lengthSame coordinates]
-        ),
-      backward = _ => ("the region may reach beyond the coordinates' bounding box", byComputing)
-    }
-    | False => {
-      forward = (_, failed) => cases,
-      backward = (edge, onEdge, under) =>
-        let atEdge := (List.anyReadsFalse box.edge close).forward guard edge ((boxMemEdge box edge).backward onEdge)
-        (arithmetic [totalDistanceSame coordinates edge, lengthSame coordinates]: Void).impossible
-    }
+  let reach := (limit / coordinates.length).toInt
+  { low = { x = box.low.x - reach, y = box.low.y - reach }, high = { x = box.high.x + reach, y = box.high.y + reach } }
+
+--| Every location in the region is in the search box: its column's total
+--| and its row's are each under the limit (`totalSplits`), so neither is
+--| beyond reach (`withinReach`).
+theorem regionInSearchBox ∀ (coordinates: NonEmptyList Location) (limit: Nat) (location: Location)
+    (under: totalDistanceTo coordinates.toList location < limit):
+    (searchBox coordinates limit).contains location :=
+  let box := Box.around coordinates
+  let inBox := (p: Location) (member: p ∈ coordinates.toList) =>
+    (boxContains box p).forward (boxAroundContains coordinates p member)
+  match location with
+    | { x, y } =>
+      let split := totalSplits coordinates x y
+      let (left, right) :=
+        withinReach coordinates.toList
+          (.x)
+          box.low.x
+          box.high.x
+          x
+          limit
+          (arithmetic)
+          (p member =>
+            let (lowX, highX, _, _) := inBox p member
+            (lowX, highX))
+          (arithmetic)
+      let (top, bottom) :=
+        withinReach coordinates.toList
+          (.y)
+          box.low.y
+          box.high.y
+          y
+          limit
+          (arithmetic)
+          (p member =>
+            let (_, _, lowY, highY) := inBox p member
+            (lowY, highY))
+          (arithmetic)
+      (boxContains (searchBox coordinates limit) { x, y }).backward (left, right, top, bottom)
+
+--| Counting the search box's locations in the region, row by row, is the
+--| sum `solvePart2` makes of the rows' counts of columns.
+--|
+--| Proof idea: the box's locations are its rows one after another
+--| (`boxLocationsFlat`), so the count is a sum over rows of counts over
+--| columns (`List.countFlatMap`, `List.countMap`); `solvePart2` sums the
+--| same counts over the mapped totals (`List.sumByMap`, `List.countMap`),
+--| and the two tests agree by `totalSplits`.
+theorem searchBoxCount ∀ (coordinates: NonEmptyList Location) (limit: Nat):
+    (searchBox coordinates limit).locations.count (location => totalDistanceTo coordinates.toList location < limit)
+      = solvePart2 coordinates limit :=
+  let box := Box.around coordinates
+  let reach := (limit / coordinates.length).toInt
+  let xs := box.low.x - reach ..= box.high.x + reach
+  let ys := box.low.y - reach ..= box.high.y + reach
+  let inRegion := (location: Location) => totalDistanceTo coordinates.toList location < limit
+  let pairs := (x y: Int) => columnTotal coordinates x + rowTotal coordinates y < limit
+  calc (searchBox coordinates limit).locations.count inRegion
+    _ = [for y in ys, x in xs => ({ x, y }: Location)].count inRegion :=
+      rewrite boxLocationsFlat (searchBox coordinates limit)
+    _ = ys.sumBy (y => (xs.map (x => ({ x, y }: Location))).count inRegion) :=
+      List.countFlatMap (y => xs.map (x => ({ x, y }: Location))) inRegion ys
+    _ = ys.sumBy (y => xs.count (x => pairs x y)) := List.sumByCong ys _ _ (y =>
+      calc (xs.map (x => ({ x, y }: Location))).count inRegion
+        _ = xs.count (x => inRegion { x, y }) := List.countMap xs inRegion (x => ({ x, y }: Location))
+        _ = xs.count (x => pairs x y) := List.countCongMem xs _ _ (x _ => rewrite totalSplits coordinates x y))
+    _ = ys.sumBy (y => (xs.map (columnTotal coordinates)).count (column => column + rowTotal coordinates y < limit)) :=
+      List.sumByCong ys _ _ (y =>
+        Eq.flipped (List.countMap xs (column => column + rowTotal coordinates y < limit) (columnTotal coordinates)))
+    _ = solvePart2 coordinates limit :=
+      Eq.flipped
+        (List.sumByMap ys
+          (row => (xs.map (columnTotal coordinates)).count (column => column + row < limit))
+          (rowTotal coordinates))
+
+--| Part 2's answer is the size of the region: the search box's locations
+--| in the region, listed once each (`boxLocationsDistinct`), are the whole
+--| region (`regionInSearchBox`), and there are `solvePart2`'s answer of
+--| them (`searchBoxCount`).
+theorem part2Correct ∀ (coordinates: NonEmptyList Location) (limit: Nat):
+    RegionSize coordinates.toList limit (solvePart2 coordinates limit) :=
+  let searched := searchBox coordinates limit
+  let inRegion := (location: Location) => totalDistanceTo coordinates.toList location < limit
+  (
+    searched.locations.filter inRegion,
+    List.distinctFilter _ _ (boxLocationsDistinct searched),
+    location =>
+      {
+        forward = member =>
+          let kept := (List.memFilter searched.locations inRegion member).right
+          arithmetic,
+        backward = under =>
+          List.memFilterIntro searched.locations inRegion
+            ((boxMemLocations searched location).backward (regionInSearchBox coordinates limit location under))
+            (arithmetic)
+      },
+    rewrite List.lengthFilter searched.locations inRegion then searchBoxCount coordinates limit
+  )

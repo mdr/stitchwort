@@ -240,6 +240,13 @@ theorem distanceTriangle ∀ (coords other third: Coords f):
     Int.natAbsTriangle coords.y other.y third.y
   arithmetic
 
+--| The sum of the distances from some places to `p` is the sum of their
+--| distances along `x` plus the sum along `y`.
+theorem sumByDistance ∀ (places: List (Coords f)) (p: Coords f):
+    places.sumBy (c => c.distance p)
+      = places.sumBy (c => (c.x - p.x).natAbs) + places.sumBy (c => (c.y - p.y).natAbs) :=
+  List.sumByAdd places (c => (c.x - p.x).natAbs) (c => (c.y - p.y).natAbs)
+
 --| Only a place itself is at distance 0 from it.
 theorem distanceZeroOnly ∀ (coords other: Coords f) (zero: coords.distance other = 0): coords = other :=
   coordsExt _ _

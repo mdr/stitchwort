@@ -12,8 +12,8 @@
 --|
 --| The proofs (Proofs/) show that `solvePart1`'s answer is the largest
 --| finite area, that it gives none exactly when every area is infinite, and
---| that `solvePart2`'s answer, when it doesn't fail, is the size of the
---| region, failing exactly when its check of the box's edge does.
+--| that `solvePart2`'s answer is the size of the region, for any
+--| coordinates and limit.
 
 namespace Aoc.Year2018.Day06.Spec
 import Aoc.Year2018.Day06 (..)
@@ -48,7 +48,7 @@ def LargestFiniteArea (coordinates: List Location) (size: Nat): Prop :=
 
 --| "The total distance to all given coordinates": the sum of the Manhattan
 --| distances from `location` to each.
-def totalDistanceTo (coordinates: List Location) (location: Location): Nat := (coordinates.map (.distance location)).sum
+def totalDistanceTo (coordinates: List Location) (location: Location): Nat := coordinates.sumBy (.distance location)
 
 --| Part 2: the region of locations whose total distance is under `limit` has
 --| `size` locations: they can be listed, each once.
