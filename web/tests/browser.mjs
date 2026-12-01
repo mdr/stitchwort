@@ -3243,6 +3243,31 @@ test("without COOP/COEP headers, the service worker isolates the page, and the s
   await page.ev(`navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))`);
 }, { ms: 120000 });
 
+test("a first visit to a project link survives the odd failed request, as Firefox gives through the service worker", async (page) => {
+  isolating = false;
+  // Firefox fails a few of a project's ~800 simultaneous requests with a NetworkError on a first
+  // visit; here every tenth file fails once. The status line is watched across the worker's reload.
+  const watch = `const realFetch = window.fetch.bind(window);
+  const failed = new Set();
+  let count = 0;
+  window.fetch = (url, ...rest) => {
+    if (/\\/pkg\\/projects\\/.*\\.(sw|txt)/.test(String(url)) && count++ % 10 === 0 && !failed.has(String(url))) {
+      failed.add(String(url));
+      return Promise.reject(new TypeError("NetworkError when attempting to fetch resource."));
+    }
+    return realFetch(url, ...rest);
+  };
+  new MutationObserver(() => {
+    const t = document.getElementById("status")?.textContent ?? "";
+    if (/didn.t load/i.test(t)) localStorage.setItem("seen-failure", t);
+  }).observe(document, { subtree: true, childList: true, characterData: true });`;
+  await page.open({ patch: watch, hash: "#aoc/2025/day02" });
+  await page.until(`window.crossOriginIsolated === true && !!window.editor`, 30000, "isolation from the service worker");
+  await page.until(`document.getElementById("status").textContent.includes("checked by the kernel")`, 90000, "the day checked");
+  assert.equal(await page.ev(`localStorage.getItem("seen-failure")`), null);
+  await page.ev(`navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))`);
+}, { ms: 120000 });
+
 // Running them -------------------------------------------------------------------
 
 async function main() {
