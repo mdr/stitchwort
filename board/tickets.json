@@ -5028,9 +5028,9 @@
     {
       "id": 1851,
       "title": "[Opus, Opus review] Record eta stage 3: eta by shape (Pair, and Text, Char, Omega.Env/Row, Ring.Env/Mono, Effect.SigMap), measured first; stop at +10% instructions, a namespace twice as slow, or more than five broken proofs; whole-AoC and rogue --no-cache with eta on and off (6 min cap each)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-1851",
       "labels": [
         "kernel",
         "kind:improvement",
@@ -34481,9 +34481,9 @@
     {
       "id": 5431,
       "title": "Function composition in std with an operator (g ∘ f): design note first (name, operator and ASCII spelling, precedence beside |> and sections, forward composition, lemmas incl. a funext helper), then implementation",
-      "status": "review",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5431",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -34629,9 +34629,9 @@
     {
       "id": 5439,
       "title": "Search snapshots break on every std lemma addition: what_closes_a_goal's 'matched' count and the 'N declarations match' warning (93 → 95; in_a_project 56 → 58 after SW-5434). Redact the totals as SW-5426 redacted line numbers, re-record",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5439",
       "labels": [
         "kind:test",
         "impact:medium",
