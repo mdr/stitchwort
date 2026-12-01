@@ -1,5 +1,5 @@
 {
-  "next": 5439,
+  "next": 5440,
   "tickets": [
     {
       "id": 47,
@@ -34616,6 +34616,23 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 1 Dec 2026: 'have a dig through this site and the languages referenced ... can we steal any good ideas? Where do we fit into this framework? I think we're in the verification camp, probably.' Paper lane, Opus. Output docs/research/agent-languages.md.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5439,
+      "title": "Search snapshots break on every std lemma addition: what_closes_a_goal's 'matched' count and the 'N declarations match' warning (93 → 95; in_a_project 56 → 58 after SW-5434). Redact the totals as SW-5426 redacted line numbers, re-record",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 5e7e93e8d merge tests (1 Dec 2026, ~17:28): only those lines differ; result lists unchanged. Cause: SW-5434 4a91d94da added two matching lemmas. Tests: crates/cli/tests/server search::what_closes_a_goal and what_closes_a_goal_in_a_project.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
