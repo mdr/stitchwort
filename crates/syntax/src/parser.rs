@@ -928,8 +928,15 @@ impl<'t> Parser<'t> {
             | Tok::NotIn
             | Tok::KwExists
             | Tok::KwForall => {
-                let written = &self.source[token.span.start as usize..token.span.end as usize];
-                format!("`{written}`")
+                match self
+                    .source
+                    .get(token.span.start as usize..token.span.end as usize)
+                {
+                    Some(written) => format!("`{written}`"),
+                    // A span outside the source or off a character boundary:
+                    // describe the token rather than panic.
+                    None => describe(&token.tok),
+                }
             }
             _ => describe(&token.tok),
         }

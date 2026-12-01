@@ -491,6 +491,25 @@ fn spelled_tells_operator_spellings_apart_by_source_text() {
     }
 }
 
+/// A span the source doesn't cover, as a parser over a fragment whose tokens
+/// came from a larger file could have, falls back to the token's description
+/// instead of panicking (SW-5400).
+#[test]
+fn spelled_falls_back_to_describe_for_a_span_it_cannot_read() {
+    with_parser("a ∉ xs", |parser| {
+        // Past the end of the source.
+        let mut token = parser.tokens[1].clone();
+        token.span = Span::new(parser.file, 100, 103);
+        assert_eq!(parser.spelled(&token), "`!in`");
+        assert_eq!(parser.spelled(&token), describe(&token.tok));
+
+        // Off a character boundary: the second byte of `∉`.
+        let mut token = parser.tokens[1].clone();
+        token.span = Span::new(parser.file, 2, 3);
+        assert_eq!(parser.spelled(&token), "`!in`");
+    });
+}
+
 /// `byWalking` at the end of the file used to bump past the last token
 /// looking for its list of facts (the formatter fuzzer's seed 0x9e3779b97f4a7c15).
 #[test]
