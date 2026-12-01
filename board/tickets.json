@@ -33230,7 +33230,7 @@
     {
       "id": 5364,
       "title": "dev_doc test expects the old document shape for def x: Nat := 1 (size 27, Concat 4; now 28, Concat 3)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5364",
       "labels": [
@@ -33238,15 +33238,17 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::tools dev_doc::a_declaration_is_written_as_its_text_and_its_document at crates/cli/tests/tools/dev_doc.rs:33: output starts decl 1 / size 28 / Concat 3 / IdGroup 1 where the test expects size 27 / Concat 4. Probably SW-5334's header-comment layout change in crates/fmt (bc927aa2b, ce1b30234). Check the new shape is intended and that tools/fmt's doc matches (SW-5341), then update the expectation.",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::tools dev_doc::a_declaration_is_written_as_its_text_and_its_document at crates/cli/tests/tools/dev_doc.rs:33: output starts decl 1 / size 28 / Concat 3 / IdGroup 1 where the test expects size 27 / Concat 4. Probably SW-5334's header-comment layout change in crates/fmt (bc927aa2b, ce1b30234). Check the new shape is intended and that tools/fmt's doc matches (SW-5341), then update the expectation.\n\nModel result: DeepSeek, worked, 12 min (est. 30).\n\nCause: bc927aa2b (SW-5334) merged the assignment and its IfBroken into one Concat.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "cead15da0"
+      ]
     },
     {
       "id": 5365,
       "title": "Playground example ex-abilities now reports an L-UNUSED-PATTERN hint (playground test expects ok:true with no warnings)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5364",
       "labels": [
@@ -33254,15 +33256,17 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-web tests::the_playground_examples_check_and_pass_their_tests: ex-abilities gives warnings: [L-UNUSED-PATTERN] at playground.sw:15:14 (| MkPair x y => x, y unused). Fix the example (use _) and check the other playground examples for hints; decide whether the playground should show hints at all (it shows them as warnings today).",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-web tests::the_playground_examples_check_and_pass_their_tests: ex-abilities gives warnings: [L-UNUSED-PATTERN] at playground.sw:15:14 (| MkPair x y => x, y unused). Fix the example (use _) and check the other playground examples for hints; decide whether the playground should show hints at all (it shows them as warnings today).\n\nModel result: DeepSeek, worked, 12 min (est. 30).\n\nFixed ex-abilities and ex-main. Not decided: whether the playground shows hints at all (today as warnings).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "25bcecdb9"
+      ]
     },
     {
       "id": 5366,
       "title": "indexed_families test takes the first diagnostic and gets the L-MATCHES hint instead of E-NONEXHAUSTIVE",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5364",
       "labels": [
@@ -33270,10 +33274,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::tools indexed_families::a_number_case_left_out_is_impossible_when_a_hypothesis_computes_to_false (crates/cli/tests/tools/indexed_families.rs:351): left L-MATCHES, right E-NONEXHAUSTIVE. Use SW-5347's shared errors-only helper (crates/cli/tests/support/diagnostics.rs); grep the cli tests for other first-diagnostic assertions.",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::tools indexed_families::a_number_case_left_out_is_impossible_when_a_hypothesis_computes_to_false (crates/cli/tests/tools/indexed_families.rs:351): left L-MATCHES, right E-NONEXHAUSTIVE. Use SW-5347's shared errors-only helper (crates/cli/tests/support/diagnostics.rs); grep the cli tests for other first-diagnostic assertions.\n\nModel result: DeepSeek, worked, 12 min (est. 30).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "787faf238"
+      ]
     },
     {
       "id": 5367,
