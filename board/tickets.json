@@ -34534,7 +34534,7 @@
     {
       "id": 5433,
       "title": "Playground: check only the open files and what they import (D3845), with a 'check whole project' button; stage 5 of docs/proposals/incremental-recheck.md",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5433",
       "labels": [
@@ -34542,7 +34542,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "D3845 (Matt, 1 Dec 2026): yes. Errors in unopened files show when opened or on the button. VS Code unchanged. Measure first-load CPU before and after (browser test phases).",
+      "body": "D3845 (Matt, 1 Dec 2026): yes. Errors in unopened files show when opened or on the button. VS Code unchanged. Measure first-load CPU before and after (browser test phases).\n\nDone (Sonnet, ~1h15): LSP option openScope + stitchwort/checkProject + stitchwort/progress; playground sends openScope (?check=all keeps the old behaviour) and has a Check whole project button. Server busy time in the first 60 s of #aoc/2020/day20: 53.5 s before (198 namespaces written), 3.9 s after (0 written). Tests: lsp memory an_open_scope_server_checks..., browser 'an AoC day's landing checks...' (fails with SCOPE_QUERY=?check=all), 'Check whole project checks...', first-load progress.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
