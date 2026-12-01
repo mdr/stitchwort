@@ -1,5 +1,5 @@
 {
-  "next": 5440,
+  "next": 5448,
   "tickets": [
     {
       "id": 47,
@@ -34607,7 +34607,7 @@
     {
       "id": 5438,
       "title": "Research: agentlanguages.dev and the languages it lists: where Stitchwort fits, ideas worth taking",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5438",
       "labels": [
@@ -34615,7 +34615,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 1 Dec 2026: 'have a dig through this site and the languages referenced ... can we steal any good ideas? Where do we fit into this framework? I think we're in the verification camp, probably.' Paper lane, Opus. Output docs/research/agent-languages.md.",
+      "body": "Matt, 1 Dec 2026: 'have a dig through this site and the languages referenced ... can we steal any good ideas? Where do we fit into this framework? I think we're in the verification camp, probably.' Paper lane, Opus. Output docs/research/agent-languages.md.\n\nNote merged (docs/research/agent-languages.md). Opus, 9 min (est. 45). Ideas 1-8 filed as backlog tickets; positioning question (README/DESIGN say agents are a target audience?) is Matt's: D3853 on the decisions page.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -34633,6 +34633,134 @@
       ],
       "epic": "test-infra",
       "body": "Overmind, 5e7e93e8d merge tests (1 Dec 2026, ~17:28): only those lines differ; result lists unchanged. Cause: SW-5434 4a91d94da added two matching lemmas. Tests: crates/cli/tests/server search::what_closes_a_goal and what_closes_a_goal_in_a_project.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5440,
+      "title": "Pin approved theorem statements by hash: audit fails if a pinned statement changes; stitchwort spec prints statements only, for review (idea 1; Jacquard, Sigil, Separan)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "proof-automation",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). Turns D3688's never-weaken rule into a failing check.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5441,
+      "title": "Ship an agent guide with the binary (stitchwort guide --agent or similar, matching the installed version) and llms.txt on the playground site (idea 2; Zero, Vow, Aver, ilo)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). ",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5442,
+      "title": "stitchwort explain CODE: checked examples per error code, and a JSON list of all codes (idea 3; Lom, Vera, X07)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). Today the only list is a table in docs/core.md.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5443,
+      "title": "check --fix: apply the Certain fixes that check --index already reports, in bulk (idea 4; Lom, X07, Zero)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). crates/driver/src/fixes.rs rates fixes Certain or Check.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5444,
+      "title": "Error-repair benchmark: broken files from real lane transcripts, scored by error code, to choose which messages to rewrite first; includes counting error codes in transcripts (agentic-proving.md §8 rank 6) (idea 5; Lom RepairLoopBench, ilo)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). ",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5445,
+      "title": "doc NAMESPACE --budget N: a namespace's signatures and theorem statements cut to a token budget (idea 6; Aver, Lume, SEMAPRAX)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). ",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5446,
+      "title": "L-UNUSED-ABILITY lint: a function declares an ability it never uses (idea 7; Sigil)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). ",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5447,
+      "title": "audit --coverage: per definition, proved, only tested, or untouched (idea 8; Thermite)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). ",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
