@@ -463,6 +463,18 @@ theorem Map.Spec.keysAbove ∀ (ord: Ord k) (key: k) (lo: Option k) (xs: List (k
     | Some low, [(kk, vv), ..rest], Both above arest, Inr m =>
       ord.trans low kk key above (Map.Spec.keysAbove ord key (Some kk) rest arest m)
 
+--| The keys of an ascending list ascend: each is below all the ones after it.
+theorem Map.Spec.pairwiseKeys ∀ (ord: Ord k) (lo: Option k) (xs: List (k, v))
+    (asc: Map.Spec.Ascending ord lo xs):
+    List.Pairwise (a b => Ord.compare a b = Less) (List.map xs Pair.fst) :=
+  match xs, asc with
+    | [], asc => Trivial
+    | [(kk, vv), ..rest], Both above arest =>
+      Both
+        (List.allOfMem (b => Ord.compare kk b = Less) (List.map rest Pair.fst) (key member =>
+          Map.Spec.keysAbove ord key (Some kk) rest arest member))
+        (Map.Spec.pairwiseKeys ord (Some kk) rest arest)
+
 --| The keys of an ascending list don't repeat.
 theorem Map.Spec.keysDistinct ∀ (ord: Ord k) (lo: Option k) (xs: List (k, v))
     (asc: Map.Spec.Ascending ord lo xs):
