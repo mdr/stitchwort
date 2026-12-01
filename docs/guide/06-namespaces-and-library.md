@@ -34,7 +34,7 @@ try: add `import Std (Text)`
 - **Full names.** `Std.Text.toNat` always works.
 - **Syntax.** `+`, `==`, `++`, `if`, literals and `${…}` always mean the library's.
 
-`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Map`, `Set`, `Vec`, `Array` and `Float`, need an import even for the type's name.
+`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Either`, `Map`, `Set`, `Vec`, `Array` and `Float`, need an import even for the type's name.
 
 A short name means, first found: a local variable, the file's own declaration, a name imported by name, a name from an `(..)` import, the prelude. So a file can declare its own `length` or `Option` without a clash. "The file's own declaration" means anything its namespace declares, in whichever file: a `closerAhead` in a sibling file beats the one `import Lib (..)` brings, and no warning goes with it. A type mismatch on such a name says which name hid which. Two declarations of one name in a namespace, in any files, are an error at the second one (`E-DUPLICATE`) and nowhere else; a definition named like a constructor of a type in the same namespace is too, since a short name can't mean both. A type and its only constructor may share a name (`type Box = | Box (inner: Nat)`): written as a type, `Box` is the type, and the constructor in a value is `Box.Box`.
 
@@ -258,6 +258,42 @@ test "ok" := parseAge "36" == Ok 36
 test "err" := parseAge "old" == Err "not a number: 'old'"
 test "map over Ok" := (parseAge "36").map (age => age * 2) == Ok 72
 test "traverse stops at the first Err" := Result.traverse ["1", "x", "y"] parseAge == Err "not a number: 'x'"
+```
+
+### Either
+
+Some values are one of two kinds, and neither kind is a failure: a word is a number or it isn't, a line is an instruction or a comment, and a test splits a list into what it keeps and what it drops. `Either a b` says exactly that: the value is `Left` of an `a` or `Right` of a `b`. `Result a e` has the same shape, but its names promise more: `Ok` and `Err` say success and failure. Use `Result` when one side is an error, and `Either` when both sides are ordinary values.
+
+`Either` is not in the prelude, so a file writes `import Std (Either)`. The two sides are equal: neither one is the "right" one to have.
+
+<!-- snippet: library.sw#either -->
+```stitchwort
+def wordOrNumber (word: Text): Either Nat Text := match word.toNat with
+  | Some n => Left n
+  | None => Right word
+
+test "one of two kinds" := wordOrNumber "7" == Left 7 ∧ wordOrNumber "go" == Right "go"
+test "partitionMap sorts both ways in one pass" :=
+  ["1", "go", "20", "5"].partitionMap wordOrNumber == MkPair [1, 20, 5] ["go"]
+test "a function for each side" :=
+  (wordOrNumber "7").map (n => n + 1) (word => word.length) == Left 8
+    ∧ (wordOrNumber "go").map (n => n + 1) (word => word.length) == Right 2
+test "toResult, when one side is an error" := (wordOrNumber "go").toResult == Err "go"
+```
+
+`partitionMap` applies its function to every element and puts the `Left`s and the `Right`s in two lists, each in order, in one pass. It is `filterMap .left` and `filterMap .right` in one pass, as `List.partitionMapFilters` states; `List.partition` is the same when the test is a `Bool`.
+
+`Either` has the helpers the other types have too: `elim` takes a function for each side and gives one result, `map` takes one for each side, `mapLeft` and `mapRight` change one side and keep the other, `swap` turns `Left` into `Right` and back, `isLeft` and `isRight` are the predicates, `left` and `right` give an `Option` of one side's value, and `leftOr` and `rightOr` give that value or a fallback. `toResult` and `Result.toEither` convert between the two, keeping the type parameters in place: a `Left` becomes an `Ok`, and a `Right` an `Err`.
+
+A file that declares its own `Left` or `Right` keeps them: a constructor's short name belongs to the file, as [chapter 3](03-data.md#two-types-with-one-constructor-name) explains. Such a file writes `Either.Left` and `Either.Right` for this type's, as `examples/accept/either-own-constructors.sw` does:
+
+<!-- snippet: ../../../examples/accept/either-own-constructors.sw@Turn,split -->
+```stitchwort
+type Turn = | Left (distance: Nat) | Right (distance: Nat)
+
+def split (turns: List Turn): Pair (List Nat) (List Nat) := turns.partitionMap (match
+  | Left d => Either.Left d
+  | Right d => Either.Right d)
 ```
 
 ### Text

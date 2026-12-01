@@ -1,5 +1,5 @@
 -- Chapter 6: a tour of the standard library.
-import Std (Array, Each, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
+import Std (Array, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
 import Std.Each (each)
 
 -- begin lists
@@ -66,6 +66,20 @@ test "err" := parseAge "old" == Err "not a number: 'old'"
 test "map over Ok" := (parseAge "36").map (age => age * 2) == Ok 72
 test "traverse stops at the first Err" := Result.traverse ["1", "x", "y"] parseAge == Err "not a number: 'x'"
 -- end result
+
+-- begin either
+def wordOrNumber (word: Text): Either Nat Text := match word.toNat with
+  | Some n => Left n
+  | None => Right word
+
+test "one of two kinds" := wordOrNumber "7" == Left 7 ∧ wordOrNumber "go" == Right "go"
+test "partitionMap sorts both ways in one pass" :=
+  ["1", "go", "20", "5"].partitionMap wordOrNumber == MkPair [1, 20, 5] ["go"]
+test "a function for each side" :=
+  (wordOrNumber "7").map (n => n + 1) (word => word.length) == Left 8
+    ∧ (wordOrNumber "go").map (n => n + 1) (word => word.length) == Right 2
+test "toResult, when one side is an error" := (wordOrNumber "go").toResult == Err "go"
+-- end either
 
 -- begin text
 test "split and join" := ("a,b,c".split ',').join '-' == "a-b-c"
