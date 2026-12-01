@@ -120,9 +120,8 @@ def cells (rows: List (List a)): List (Position, a) :=
   rows.gridCells |> .map (((at, cell)) => (({ row = at.fst, column = at.snd }: Position), cell))
 
 --| The cell at `position`; `None` off the rows.
-def cellAt (rows: List (List a)) (position: Position): Option a := match rows.get position.row with
-  | Some row => row.get position.column
-  | None => None
+def cellAt (rows: List (List a)) (position: Position): Option a :=
+  rows.get position.row |>.flatMap (.get position.column)
 
 --| The positions of the cells of `cells` whose tile passes `keep`, in the
 --| order of `cells` (`Grid.positionsWhere`, for rows of any lengths).
@@ -170,7 +169,7 @@ def Grid.width (grid: Grid a): Nat := firstWidth grid.rows
 theorem Grid.widthNonZero ∀ (grid: Grid a): grid.width ≠ 0 := same => grid.nonEmpty.read same
 
 --| Every row is as long as the first.
-def Grid.Rectangle (grid: Grid a): Prop := ∀ (row: List a) => row ∈ grid.rows → row.length = grid.width
+def Grid.Rectangle (grid: Grid a): Prop := ∀ (row ∈ grid.rows) => row.length = grid.width
 
 --| `Rectangle`, as a `Bool` that can be computed and searched
 --| (`Aoc.Common.Proofs.isRectangleIff`).

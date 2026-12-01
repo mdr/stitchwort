@@ -9,26 +9,6 @@ import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
 import Std (Bool, DecEq, Eq, List, Nat, Void)
 
--- Std candidates
-
---| An element counted is in the list.
-theorem memOfCount ∀ [auto eq: DecEq a] (xs: List a) (x: a) (counted: 0 < xs.count (== x)): x ∈ xs := match xs with
-  | [y, ..rest] =>
-    let split: 0 < Bool.toNat (y == x) + rest.count (== x) :=
-      rewrite List.countCons rest y (== x) at counted then counted
-    match same: y == x with
-      | True => Inl (DecEq.sound same)
-      | False => Inr (memOfCount rest x (arithmetic))
-
---| `minAllBy` keeps every copy of an element it keeps.
-theorem minAllByCount ∀ [auto ord: Ord b] [auto eq: DecEq a] (xs: List a) (f: a → b) (x: a)
-    (kept: x ∈ List.minAllBy xs f):
-    (List.minAllBy xs f).count (== x) = xs.count (== x) :=
-  match found: List.minBy xs f with
-    | Some best =>
-      let (_, keepX) := List.memFilter xs (z => List.minAllByKeep f best z) kept
-      List.countFilter xs (== x) (z => List.minAllByKeep f best z) (z same => rewrite DecEq.sound same then keepX)
-
 -- Owners
 
 --| A named owner is the only coordinate `minAllBy` keeps.
@@ -56,12 +36,12 @@ theorem minAllToNearest ∀ (coordinates: List Location) (coordinate location: L
 theorem ownsMem ∀ (coordinates: List Location) (coordinate location: Location)
     (owns: Owns coordinates coordinate location):
     coordinate ∈ coordinates :=
-  memOfCount coordinates coordinate (arithmetic [owns.left])
+  List.memOfCountPositive coordinate coordinates (arithmetic [owns.left])
 
 --| A named owner owns the location.
 --|
 --| `minAllBy` gave `[coordinate]`, so it is a nearest coordinate, every copy
---| of it was kept (`minAllByCount`), and any other coordinate as near would
+--| of it was kept (`List.minAllByCount`), and any other coordinate as near would
 --| have been kept too.
 theorem nearestToOwns ∀ (coordinates: List Location) (coordinate location: Location)
     (found: findNearestCoordinate coordinates location = Unique coordinate):
@@ -71,7 +51,7 @@ theorem nearestToOwns ∀ (coordinates: List Location) (coordinate location: Loc
   let (member, least) := (List.memMinAllBy coordinates (.distance location) coordinate).forward kept
   let counted: (List.minAllBy coordinates (.distance location)).count (== coordinate)
     = coordinates.count (== coordinate) :=
-    minAllByCount coordinates (.distance location) coordinate kept
+    List.minAllByCount coordinates (.distance location) coordinate kept
   let once: [coordinate].count (== coordinate) = 1 :=
     rewrite List.countCons [] coordinate (== coordinate), DecEq.refl coordinate
   (
@@ -104,12 +84,12 @@ theorem ownsToNearest ∀ (coordinates: List Location) (coordinate location: Loc
       member,
       y yIn => if same: y = coordinate then (rewrite same then arithmetic) else arithmetic [nearer y yIn same]
     )
-  let onlyIt: ∀ (z: Location) => z ∈ List.minAllBy coordinates (.distance location) → z = coordinate := z zIn =>
+  let onlyIt: ∀ (z ∈ List.minAllBy coordinates (.distance location)) => z = coordinate := z zIn =>
     let (zMember, zLeast) := (List.memMinAllBy coordinates (.distance location) z).forward zIn
     if same: z = coordinate then same
     else (arithmetic [nearer z zMember same, zLeast coordinate member]: Void).impossible
   let counted: (List.minAllBy coordinates (.distance location)).count (== coordinate) = 1 :=
-    rewrite minAllByCount coordinates (.distance location) coordinate kept then once
+    rewrite List.minAllByCount coordinates (.distance location) coordinate kept then once
   let m: List.minAllBy coordinates (.distance location) = [coordinate] :=
     match all: List.minAllBy coordinates (.distance location) with
       | [only] => rewrite onlyIt only (Inl byComputing)
@@ -133,7 +113,7 @@ theorem nearestOwns ∀ (coordinates: List Location) (coordinate location: Locat
 
 --| A location has the same owner as a place every coordinate is `extra` nearer to.
 theorem ownsShift ∀ (coordinates: List Location) (coordinate far near: Location) (extra: Nat)
-    (shift: ∀ (c: Location) => c ∈ coordinates → c.distance far = c.distance near + extra):
+    (shift: ∀ (c ∈ coordinates) => c.distance far = c.distance near + extra):
     Owns coordinates coordinate far ↔ Owns coordinates coordinate near :=
   {
     forward = owns =>
@@ -158,6 +138,6 @@ theorem distanceFrom ∀ (c far near: Coords f)
 
 --| A location has the same owner as a place on a shortest path from it to every coordinate.
 theorem ownsThrough ∀ (coordinates: List Location) (coordinate far near: Location)
-    (between: ∀ (c: Location) => c ∈ coordinates → CoordsBetween far near c):
+    (between: ∀ (c ∈ coordinates) => CoordsBetween far near c):
     Owns coordinates coordinate far ↔ Owns coordinates coordinate near :=
   ownsShift coordinates coordinate far near (near.distance far) (c member => distanceFrom c far near (between c member))

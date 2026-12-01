@@ -10,4 +10,4 @@ import Std (DecEq, List)
 --| is not among the keys, or the lists are of different lengths.
 def valueAt [auto eq: DecEq k] (fallback: v): (keys: List k) → (values: List v) → (key: k) → v
   | [first, ..rest], [value, ..values], key => if key == first then value else valueAt fallback rest values key
-  | _, _, key => fallback
+  | _, _, _ => fallback

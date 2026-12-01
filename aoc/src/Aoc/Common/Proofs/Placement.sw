@@ -45,7 +45,7 @@ theorem mapValueAt ∀ [auto eq: DecEq k] (fallback: v) (keys: List k) (values: 
 --| A key's value is related to it as the values are to the keys.
 theorem valueAtRelated ∀ [auto eq: DecEq k] (fallback: v) (related: v → k → Prop):
     ∀ (keys: List k) (values: List v) => List.All2 related values keys
-      → ∀ (key: k) => key ∈ keys → related (valueAt fallback keys values key) key
+      → ∀ (key ∈ keys) => related (valueAt fallback keys values key) key
   | [first, ..rest], [value, ..values], Both here later, key, member =>
     match same: key == first with
       | True => rewrite same.read then here
@@ -56,7 +56,7 @@ theorem valueAtRelated ∀ [auto eq: DecEq k] (fallback: v) (related: v → k �
 --| A key's value is one of the values.
 theorem valueAtMember ∀ [auto eq: DecEq k] (fallback: v):
     ∀ (keys: List k) (values: List v) => keys.length = values.length
-      → ∀ (key: k) => key ∈ keys → valueAt fallback keys values key ∈ values
+      → ∀ (key ∈ keys) => valueAt fallback keys values key ∈ values
   | [], values, lengths, key, member => member.impossible
   | [first, ..rest], [], lengths, key, member => (Nat.succNotZero _ lengths).impossible
   | [first, ..rest], [value, ..values], lengths, key, member =>

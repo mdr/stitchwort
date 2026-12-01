@@ -337,7 +337,7 @@ theorem memPositionsWhere ∀ (cells: List (Position, a)) (keep: a → Bool) (po
     backward = found =>
       Exists.elim found (tile both =>
         let (Both inCells passes) := both
-        (List.memFilterMap (match some | (here, tile) if keep tile => here) position cells).backward
+        (List.memFilterMap (match some | (here, kept) if keep kept => here) position cells).backward
           (Witness (position, tile) (Both inCells (keepsCell keep position tile passes))))
   }
 

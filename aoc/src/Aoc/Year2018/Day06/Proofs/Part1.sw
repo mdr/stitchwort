@@ -270,10 +270,11 @@ theorem areaUnique ∀ (coordinates: List Location) (owner: Location) (size othe
     size = other :=
   let (listed, distinct, members, length) := area
   let (otherListed, otherDistinct, otherMembers, otherLength) := otherArea
-  let into := List.distinctLength listed otherListed distinct (location member =>
-    (otherMembers location).backward ((members location).forward member))
-  let back := List.distinctLength otherListed listed otherDistinct (location member =>
-    (members location).backward ((otherMembers location).forward member))
+  let sameLength := List.lengthEqOfDistinctSameMembers listed otherListed distinct otherDistinct (location =>
+    {
+      forward = member => (otherMembers location).backward ((members location).forward member),
+      backward = member => (members location).backward ((otherMembers location).forward member)
+    })
   arithmetic
 
 --| An area isn't both finite and infinite.
@@ -284,28 +285,6 @@ theorem areaNotInfinite ∀ (coordinates: List Location) (owner: Location) (size
   let (listed, _, members, _) := area
   let (location, owns, missing) := infinite listed
   missing ((members location).backward owns)
-
---| What `finiteOwners` lists is a coordinate with nothing on the edge.
-theorem memFiniteOwners ∀ (coordinates: NonEmptyList Location) (owner: Location)
-    (listed: owner ∈ finiteOwners coordinates):
-    owner ∈ coordinates.toList ∧ owner ∉ edgeOwners coordinates :=
-  let (pair, pairIn, kept) :=
-    (List.memFilterMap (finiteKeep (edgeOwners coordinates)) owner (owners coordinates)).forward listed
-  let (location, _, isPair) := List.memMapElim _ pair _ pairIn
-  let (nearest, finite) :=
-    finiteKeepSome (edgeOwners coordinates) location owner _ (rewrite <- isPair at kept then kept)
-  (ownsMem _ _ location (nearestToOwns _ _ _ nearest), finite)
-
---| The puzzle's example, coordinates A to F.
-def exampleCoordinates: NonEmptyList Location := {
-  head = { x = 1, y = 1 },
-  tail = [{ x = 1, y = 6 }, { x = 8, y = 3 }, { x = 3, y = 4 }, { x = 5, y = 5 }, { x = 8, y = 9 }]
-}
-
---| `memFiniteOwners` applies: in the example, D at 3, 4 owns nothing on the edge.
-theorem memFiniteOwnersExample: ({ x = 3, y = 4 }: Location) ∈ exampleCoordinates.toList
-      ∧ ({ x = 3, y = 4 }: Location) ∉ edgeOwners exampleCoordinates :=
-  memFiniteOwners exampleCoordinates { x = 3, y = 4 } byDecision
 
 --| `solvePart1`'s answer is the largest finite area.
 --|
@@ -352,8 +331,7 @@ theorem part1Correct ∀ (coordinates: NonEmptyList Location) (size: Nat)
 --| An owner of something on the edge has an infinite area; any other
 --| coordinate is in the list `solvePart1` takes the largest count of.
 theorem part1None ∀ (coordinates: NonEmptyList Location):
-    solvePart1 coordinates = None
-      ↔ ∀ (coordinate: Location) => coordinate ∈ coordinates.toList → InfiniteArea coordinates.toList coordinate :=
+    solvePart1 coordinates = None ↔ ∀ (coordinate ∈ coordinates.toList) => InfiniteArea coordinates.toList coordinate :=
   {
     forward = none =>
       coordinate member =>

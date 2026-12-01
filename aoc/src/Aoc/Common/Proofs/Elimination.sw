@@ -69,7 +69,7 @@ theorem settleSteps ∀ [auto eq: DecEq a] (settled: List a) (slots next: List (
                     rewrite <- Option.someInjective same then
                       And.left
                         (List.memFilter slot.candidates
-                          (item => not (settled.contains item))
+                          (item => not (item ∈ settled))
                           (rewrite left then Inl byComputing))))
                   (stepsRefl slots)
             | [first, second, ..more] => passSteps settled slot slots next found (settleSteps settled slots)
@@ -111,9 +111,7 @@ theorem settleAdds ∀ [auto eq: DecEq a] (settled: List a) (slots next: List (S
             | [only] =>
               let kept :=
                 And.right
-                  (List.memFilter slot.candidates
-                    (item => not (settled.contains item))
-                    (rewrite left then Inl byComputing))
+                  (List.memFilter slot.candidates (item => not (item ∈ settled)) (rewrite left then Inl byComputing))
               rewrite <- Option.someInjective found then
                 Witness only
                   (Both (Bool.notTrue _ kept) (other =>
@@ -207,12 +205,12 @@ theorem settledIn ∀ [auto eq: DecEq a] (pick: a) (other: List a) (slots: List 
 --| settled nowhere, and none of `outside`.
 theorem freshOf ∀ [auto eq: DecEq a] (outside other: List a) (slots: List (Slot a))
     (h: Agrees other slots) (h1: other.Distinct)
-    (apart: ∀ (pick: a) => pick ∈ outside → pick ∉ other):
+    (apart: ∀ (pick ∈ outside) => pick ∉ other):
     List.All2 (item slot => slot.choice = None → item ∉ outside ++ chosen slots) other slots :=
   match other, slots, h, h1 with
     | [], [], agrees, distinct => Trivial
     | [item, ..other], [slot, ..slots], Both (Both candidate settledHere) agrees, Both fresh distinct =>
-      let restApart: ∀ (pick: a) => pick ∈ outside ++ chosen [slot] → pick ∉ other := pick member =>
+      let restApart: ∀ (pick ∈ outside ++ chosen [slot]) => pick ∉ other := pick member =>
         match List.memAppend pick outside (chosen [slot]) member with
           | Inl outer => inOther => apart pick outer (Inr inOther)
           | Inr here =>
@@ -276,10 +274,7 @@ theorem settleAgrees ∀ [auto eq: DecEq a] (settled other: List a) (slots next:
                 | True => Void.impossible (And.left fresh byComputing contained.read)
                 | False => byComputing
               let remains: item ∈ slot.remaining settled :=
-                List.memFilterIntro slot.candidates
-                  (pick => not (settled.contains pick))
-                  agrees.left.left
-                  (rewrite notSettled)
+                List.memFilterIntro slot.candidates (pick => not (pick ∈ settled)) agrees.left.left (rewrite notSettled)
               let forced: item = only := match (rewrite left at remains then remains) with
                 | Inl same => same.flipped
                 | Inr none => none.impossible

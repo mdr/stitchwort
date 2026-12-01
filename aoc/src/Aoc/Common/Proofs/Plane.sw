@@ -360,8 +360,8 @@ theorem boxLocationsDistinct ∀ (box: Box f): box.locations.Distinct :=
   rewrite boxLocationsFlat box then
     List.distinctFlatMap _
       (.y) _
-      (intDistinctRange _ _)
-      (y mem => List.distinctMap _ (intDistinctRange _ _) _ (a b same => Eq.cong (.x) same))
+      (Int.distinctRange _ _)
+      (y mem => List.distinctMap _ (Int.distinctRange _ _) _ (a b same => Eq.cong (.x) same))
       (y mem place placeMem =>
         let (x, xMem, placed) := List.memMapElim _ place _ placeMem
         rewrite <- placed)
@@ -425,30 +425,23 @@ theorem boxAroundHigh ∀ (points: NonEmptyList (Coords f)):
 theorem boxAroundContains ∀ (points: NonEmptyList (Coords f)) (p: Coords f):
     p ∈ points.toList → (Box.around points).contains p = True :=
   mem =>
-    let lowX := NonEmptyList.minimumLe (points.map (.x)) p.x (NonEmptyList.mapMem points (.x) p mem)
-    let lowY := NonEmptyList.minimumLe (points.map (.y)) p.y (NonEmptyList.mapMem points (.y) p mem)
-    let highX := NonEmptyList.maximumLe (points.map (.x)) p.x (NonEmptyList.mapMem points (.x) p mem)
-    let highY := NonEmptyList.maximumLe (points.map (.y)) p.y (NonEmptyList.mapMem points (.y) p mem)
+    let lowX := NonEmptyList.minimumOfLe points (.x) p mem
+    let lowY := NonEmptyList.minimumOfLe points (.y) p mem
+    let highX := NonEmptyList.maximumOfGe points (.x) p mem
+    let highY := NonEmptyList.maximumOfGe points (.y) p mem
     let (lowXIs, lowYIs) := boxAroundLow points
     let (highXIs, highYIs) := boxAroundHigh points
     arithmetic
 
---| A point of the list has the least `x` (and likewise for each of the four extremes).
-theorem pointsExtreme ∀ (points: NonEmptyList (Coords f)) (key: Coords f → Int) (value: Int)
-    (mem: NonEmptyList.Mem value (points.map key)):
-    ∃ (p: Coords f) => p ∈ points.toList ∧ key p = value :=
-  let (p, pMem, same) := List.memMapElim key value points.toList mem
-  (p, pMem, same)
-
 --| Minimality: a box that holds every point holds the corners of the box around them, so the box around
 --| them is inside any other that holds them.
 theorem boxAroundMinimal ∀ (points: NonEmptyList (Coords f)) (box: Box f)
-    (all: ∀ (p: Coords f) => p ∈ points.toList → box.contains p = True):
+    (all: ∀ (p ∈ points.toList) => box.contains p = True):
     box.contains (Box.around points).low = True ∧ box.contains (Box.around points).high = True :=
-  let (a, aMem, aSame) := pointsExtreme points (.x) _ (NonEmptyList.minimumMem (points.map (.x)))
-  let (b, bMem, bSame) := pointsExtreme points (.y) _ (NonEmptyList.minimumMem (points.map (.y)))
-  let (c, cMem, cSame) := pointsExtreme points (.x) _ (NonEmptyList.maximumMem (points.map (.x)))
-  let (d, dMem, dSame) := pointsExtreme points (.y) _ (NonEmptyList.maximumMem (points.map (.y)))
+  let (a, aMem, aSame) := NonEmptyList.minimumOfAttained points (.x)
+  let (b, bMem, bSame) := NonEmptyList.minimumOfAttained points (.y)
+  let (c, cMem, cSame) := NonEmptyList.maximumOfAttained points (.x)
+  let (d, dMem, dSame) := NonEmptyList.maximumOfAttained points (.y)
   let inA := all a aMem
   let inB := all b bMem
   let inC := all c cMem
@@ -457,16 +450,6 @@ theorem boxAroundMinimal ∀ (points: NonEmptyList (Coords f)) (box: Box f)
   let (lowXIs, lowYIs) := boxAroundLow points
   let (highXIs, highYIs) := boxAroundHigh points
   (arithmetic, arithmetic)
-
--- Std candidates
-
---| A run of integers has no repeats.
-theorem intDistinctRangeFrom ∀ (c: Nat) (s: Int): List.Distinct (Int.rangeFrom c s) := match c with
-  | Zero => Trivial
-  | Succ c => Both (m => Void.impossible (arithmetic [Int.memRangeFrom s c (s + 1) m])) (intDistinctRangeFrom c (s + 1))
-
---| A range of integers has no repeats.
-theorem intDistinctRange ∀ (a b: Int): List.Distinct (Int.range a b) := intDistinctRangeFrom (b - a).toNat a
 
 -- Distance along a line, and clamping into a box
 

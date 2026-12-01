@@ -24,9 +24,7 @@ import Std (List, Nat)
 --| once, and every coordinate at another place is farther from `location`.
 def Owns (coordinates: List Location) (coordinate location: Location): Prop :=
   coordinates.count (== coordinate) = 1
-    ∧ ∀ (other: Location) => other ∈ coordinates
-      → other ≠ coordinate
-      → coordinate.distance location < other.distance location
+    ∧ ∀ (other ∈ coordinates) => other ≠ coordinate → coordinate.distance location < other.distance location
 
 --| `coordinate`'s area is finite, with `size` locations: they can be
 --| listed, each once.
@@ -43,7 +41,7 @@ def InfiniteArea (coordinates: List Location) (coordinate: Location): Prop :=
 --| some coordinate's area is finite with `size` locations, and every finite
 --| area has at most that many.
 def LargestFiniteArea (coordinates: List Location) (size: Nat): Prop :=
-  (∃ (coordinate: Location) => coordinate ∈ coordinates ∧ AreaOf coordinates coordinate size)
+  (∃ (coordinate ∈ coordinates) => AreaOf coordinates coordinate size)
     ∧ ∀ (coordinate: Location) (other: Nat) => coordinate ∈ coordinates
       → AreaOf coordinates coordinate other
       → other ≤ size
