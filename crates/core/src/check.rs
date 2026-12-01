@@ -3603,18 +3603,15 @@ pub fn mark_no_eta(g: &mut Kernel, id: DataId) {
 //    and universes are exact, so a field in `Type` never holds a proof.
 // 5. It isn't marked `no_eta` (interface dictionaries; that only removes
 //    equalities).
-// 6. For now, it was declared as a record (`Data::record`, fixed and hashed
-//    when declared). Eta by shape (D2499: `Pair`, `Char`, `Text` and other
-//    one-constructor types written with `|`) is stage 3 (SW-1644): it
-//    changes far more goals (every function matching a `Char` computes on
-//    an unknown one), so it's measured and its proofs updated there. Like
-//    5, this only withholds equalities.
 //
-// All of it is read from the declaration, so the elaborator is trusted
-// with nothing but the mark in 5. Rule 1 doesn't check that `n` is a value
-// of the type: it relies on conversion's same-type contract (both sides
-// of every comparison have one type; docs/proposals/proof-irrelevance.md
-// §7.4), which proof irrelevance already needs.
+// Whether it was declared as a record doesn't matter: eta is by shape
+// (D2499, stage 3), so `Pair`, `Char`, `Text` and one-constructor types
+// written with `|` have it too. All of it is read from the declaration, so
+// the elaborator is trusted with nothing but the mark in 5. Rule 1 doesn't
+// check that `n` is a value of the type: it relies on conversion's
+// same-type contract (both sides of every comparison have one type;
+// docs/proposals/proof-irrelevance.md §7.4), which proof irrelevance
+// already needs.
 
 /// Whether final data type `data` has record eta (see above).
 pub(crate) fn qualifies_for_eta(data: &Data) -> bool {
@@ -3623,7 +3620,6 @@ pub(crate) fn qualifies_for_eta(data: &Data) -> bool {
     };
     let me = data.group[0];
     data.state == State::Final
-        && data.record
         && !data.no_eta
         && data.indices.is_empty()
         && data.sort != Sort::Prop

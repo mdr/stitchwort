@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+   ╭─[ reject/eta-by-shape-recursive.sw:6:60 ]
+   │
+ 6 │ theorem streamEta ∀ (s: Stream): s = More s.head s.rest := byComputing
+   │                                                            ─────┬─────  
+   │                                                                 ╰─────── `s` and `More s.head s.rest` aren't equal
+   │ 
+   │ Note: `byComputing` proves `a = b` only when both sides compute to the same value
+───╯

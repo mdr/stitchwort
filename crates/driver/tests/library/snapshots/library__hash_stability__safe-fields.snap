@@ -41,7 +41,7 @@ Main.test "different values" 3f9575f1056a6a8b15ee45cd50728493e9512ee3b39618ffdde
 Main.test "int equal" f1455f429eda6e7988abab81a20321ba183ade3934ff38becd36b7b4f9436f70
 Main.test "int different" 359c92908251d51992776becc21fc775cc575c5d59e06ecc832b567fdb92211b
 Main.test "record equality" 6f1445d956ee792d6e6b54443f1e2d90291b519a416ff1311ab7a42dd7d0cfba
-Main.test "record inequality" 9b0eec990cab15ad6ee3e28eb6d8b0b2677741b2fcae9c0657e4092e307bbac9
+Main.test "record inequality" c051c581b5ee3d8e12d9c8b2f52f69d0216c25b783c290e7c9c82a9ba316c624
 Main.test "out of range is none" 319f82aa0a7a90bee349bc7eba9b3d55bd6d275c13a52479c8ee626c31ed11b9
 Main.test "ordered" 7e80114bfe3112219815f826fcceaded6f7be5e3bbe7b0f17c110d03dbb6caec
 Main.test "int ordered" 77b9982449361c342bf3e8270a5e7468bb34e5bc9a4c439f84eb2d17fe8a195a
