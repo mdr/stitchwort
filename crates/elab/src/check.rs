@@ -3370,6 +3370,7 @@ fn infer_pi(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         // starts from an alias (`bank: Bank`), as for a parameter.
         cx.set_written(crate::dot::Written::Here(shifted));
     }
+    crate::membership::note_bounded(cx, name, cod);
     let result = check_type(cx, cod);
     // `(x: Nat) -> x + 1` is a function type whose codomain isn't one;
     // written with `=>` it would be the lambda `(x: Nat) => x + 1`. Only
@@ -7272,13 +7273,19 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             _,
         ) => check_if(cx, binder.as_ref(), cond, then, otherwise, &expected, named),
         (Expr::Lam(names, body, span), Value::Pi(_, Icit::Explicit, dom, cod, _)) => {
+            if let [name] = &names[..] {
+                crate::membership::note_bounded(cx, name, body);
+            }
             explicit_lambda(cx, expr, (names, body, *span), dom, cod, &expected)
                 .map_err(|error| fun_parameter_note(cx, names, error))
         }
         (
             Expr::TypedLam(name, Mode::Explicit, ann, body, _),
             Value::Pi(_, Icit::Explicit, dom, cod, _),
-        ) => typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod),
+        ) => {
+            crate::membership::note_bounded(cx, name, body);
+            typed_lambda(cx, name, Icit::Explicit, ann, body, dom, cod)
+        }
         (Expr::Lam(names, _, span), _) => lambda_not_function(cx, expr, names, *span, &expected)
             .map_err(|error| fun_parameter_note(cx, names, error)),
         (Expr::Var(name), Value::Eq(_, a, b))

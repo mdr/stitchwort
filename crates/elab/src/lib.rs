@@ -2079,6 +2079,19 @@ impl Elaborator {
         })
     }
 
+    /// The name of the bounded binder (`∀ (x ∈ c)`, D3841) whose variable
+    /// and range `span` lies within, if any.
+    fn bounded_at(&self, span: Span) -> Option<String> {
+        self.attempt
+            .bounded_binders
+            .borrow()
+            .iter()
+            .find(|(name, range, _)| {
+                name.file == span.file && name.start <= span.start && span.end <= range.end
+            })
+            .map(|(_, _, text)| text.clone())
+    }
+
     /// The error of metavariable `m`, unsolved where a term is finished:
     /// also a waiting `match`'s, stuck on it at the end (`matching.rs`).
     pub(crate) fn unsolved_error(&self, m: usize) -> Diagnostic {
@@ -2118,7 +2131,11 @@ impl Elaborator {
             m if self.has_goal_at(self.attempt.store.metas.borrow()[m].span) => {
                 goals::open_goal(self.attempt.store.metas.borrow()[m].span)
             }
-            m if self.attempt.parameter_metas.borrow().contains_key(&m) => {
+            m if self.attempt.parameter_metas.borrow().contains_key(&m)
+                && self
+                    .bounded_at(self.attempt.store.metas.borrow()[m].span)
+                    .is_none() =>
+            {
                 let span = self.attempt.store.metas.borrow()[m].span;
                 let name = self.attempt.parameter_metas.borrow()[&m].clone();
                 Diagnostic::error(
@@ -2133,9 +2150,17 @@ impl Elaborator {
             }
             m => {
                 let span = self.attempt.store.metas.borrow()[m].span;
+                let bounded = self.bounded_at(span);
+                let bounded_note;
                 let note = if self.attempt.proof_holes.borrow().contains(&m) {
                     // A proof left as `_` (D641).
                     "write `?` to see what's needed here"
+                } else if let Some(name) = bounded {
+                    bounded_note = format!(
+                        "a bounded binder's variable has the type of its range's elements, and \
+                         nothing here fixes it: write the type, `(({name}: T) ∈ …)`"
+                    );
+                    &bounded_note
                 } else if matches!(self.unit.module.phase, Phase::Signature | Phase::Header) {
                     // A `_` in a declaration's type is checked before its
                     // body, so no argument or body can fill it (SW-2850).

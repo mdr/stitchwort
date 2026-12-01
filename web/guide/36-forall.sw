@@ -19,5 +19,14 @@ theorem atLeastOne: ∀ (n: Nat) => n > 0 -> n >= 1 := n => positive => arithmet
 -- `∀` and `∃` together: every number has a successor.
 theorem successor ∀ (n: Nat): ∃ (m: Nat) => m = n + 1 := Witness (n + 1) byComputing
 
+-- A binder can name a collection instead of a type: "for every `x` in
+-- `xs`". It's short for `∀ (x: _) => x ∈ xs → …`, so the proof takes the
+-- element and the proof that it's in the list.
+theorem inBoth ∀ (xs: List Nat): ∀ (x ∈ xs) => x ∈ [0, ..xs] := x inXs => Inr inXs
+
+-- `∃` too: some number in the list is big. The proof is a tuple of the
+-- number, where it is in the list, and why it's big.
+theorem someBig: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
+
 -- Goals and messages show these statements with `∀`, whichever way they
 -- were written: put `?` in place of a proof to see one.

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected `=>` after the parameters of `∀`, but found `->`
+   ╭─[ reject/bounded-arrow.sw:4:48 ]
+   │
+ 4 │ def AllZero (xs: List Nat): Prop := ∀ (x ∈ xs) -> x = 0
+   │                                                ─┬  
+   │                                                 ╰── here
+   │ 
+   │ Note: a bounded binder is followed by `=>` too, as every quantifier's parameters are: `∀ (x ∈ xs) => P`; `->` is the arrow inside its body
+───╯

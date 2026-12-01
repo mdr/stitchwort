@@ -572,6 +572,35 @@ theorem c (p: Nat -> Prop) (h: ∀ n => p n): ∀ (m: Nat) => m > 0 → p m := m
     assert_eq!(own_lines(pi), own_lines(forall));
 }
 
+/// A bounded binder is sugar (D3841, D3842): `∀ (x ∈ c) => P` is `∀ (x: _)
+/// => x ∈ c → P` and `∃ (x ∈ c) => P` is `∃ (x: _) => x ∈ c ∧ P`, binders
+/// nesting left to right, so each declaration hashes as its written-out
+/// form, proofs included.
+#[test]
+fn bounded_quantifiers_hash_as_the_written_out_form() {
+    let sugar = "import Std (Set)
+def a (xs: List Nat) (top: Nat): Prop := ∀ (x ∈ xs) => x ≤ top
+theorem b ∀ (xs: List Nat): ∀ (x ∈ xs) => x ∈ xs := x mem => mem
+theorem c: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
+def d (grid: List (List Nat)): Prop := ∀ (row ∈ grid) (cell ∈ row) => cell < 10
+def e (xs: List Nat): Prop := ∀ ((p q: Int) ∈ [1, 2]) (r ∈ xs) => p ≤ q ∧ r = r
+def f (s: Set Nat) (xs: List Nat): Prop := ∃ (n: Nat) (x ∈ s) k ((y: Nat) ∈ xs) => x + y = n + k
+theorem g ∀ (n: Nat): forall (i in 0 ..< n) => i < n := i mem => arithmetic
+";
+    let written = "import Std (Set)
+def a (xs: List Nat) (top: Nat): Prop := ∀ (x: _) => x ∈ xs → x ≤ top
+theorem b ∀ (xs: List Nat): ∀ (x: _) => x ∈ xs → x ∈ xs := x mem => mem
+theorem c: ∃ (n: _) => n ∈ [4, 9] ∧ n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
+def d (grid: List (List Nat)): Prop := ∀ (row: _) => row ∈ grid → ∀ (cell: _) => cell ∈ row → cell < 10
+def e (xs: List Nat): Prop := ∀ (p: Int) => p ∈ [1, 2] → ∀ (q: Int) => q ∈ [1, 2] → ∀ (r: _) => r ∈ xs → p ≤ q ∧ r = r
+def f (s: Set Nat) (xs: List Nat): Prop := ∃ (n: Nat) => ∃ x => x ∈ s ∧ ∃ k => ∃ (y: Nat) => y ∈ xs ∧ x + y = n + k
+theorem g ∀ (n: Nat): ∀ (i: _) => i ∈ 0 ..< n → i < n := i mem => arithmetic
+";
+    let lines = own_lines(sugar);
+    assert_eq!(lines.lines().count(), 7, "{lines}");
+    assert_eq!(lines, own_lines(written));
+}
+
 /// A group `(a b: T)` is shorthand for `(a: T) (b: T)` (D3679): wherever
 /// it's written, its declarations hash as the split form's, also when a `_`
 /// or an implicit argument in `T` comes out differently for each name.

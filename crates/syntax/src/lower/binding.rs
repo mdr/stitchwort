@@ -6,7 +6,7 @@
 
 use crate::Span;
 use crate::ast::{
-    Alt, BIND, BIND_OK, BIND_SOME, Expr, LocalDef, MatchKind, Mode, Name, Pattern, Scrutinee,
+    Alt, BIND, BIND_OK, BIND_SOME, BinOp, Expr, LocalDef, MatchKind, Mode, Name, Pattern, Scrutinee,
 };
 use crate::lexer::Tok;
 use crate::tree::{Element, Leaf, Node, NodeKind};
@@ -234,15 +234,21 @@ pub(crate) fn lambda_of(params: Vec<LamParam>, body: Expr, start: Span, end: Spa
 }
 
 /// One group of a `forall`'s parameters: its names, whether it's implicit,
-/// whether it's `auto`, and its type.
-pub(crate) type ForallGroup = (Vec<Name>, bool, bool, Expr);
+/// whether it's `auto`, and its type; and for a bounded binder, `(x ∈ c)`,
+/// the `∈`'s span and the range `c`.
+pub(crate) type ForallGroup = (Vec<Name>, bool, bool, Expr, Option<(Span, Expr)>);
 
 /// `forall` at `keyword` with parameter groups `groups`: a function type
-/// for each name of each group, every one spanning the whole `forall`.
+/// for each name of each group, every one spanning the whole `forall`. A
+/// bounded name's premise follows it: `∀ (x ∈ c) => P` is `∀ (x: _) => x ∈
+/// c → P` (D3841).
 pub(crate) fn forall_of(groups: Vec<ForallGroup>, mut body: Expr, keyword: Span) -> Expr {
     let span = keyword.to(body.span());
-    for (names, implicit, auto, dom) in groups.into_iter().rev() {
+    for (names, implicit, auto, dom, bound) in groups.into_iter().rev() {
         for name in names.into_iter().rev() {
+            if let Some((at, range)) = &bound {
+                body = Expr::Arrow(Box::new(member(&name, *at, range.clone())), Box::new(body));
+            }
             body = Expr::Pi {
                 name,
                 implicit,
@@ -255,6 +261,38 @@ pub(crate) fn forall_of(groups: Vec<ForallGroup>, mut body: Expr, keyword: Span)
     }
     body
 }
+
+/// `x ∈ range`, the premise of a bounded binder named `name`, its `∈` at
+/// `at`. The variable's span is the binder's name, so errors land on it.
+fn member(name: &Name, at: Span, range: Expr) -> Expr {
+    Expr::Binary(
+        BinOp::In(at),
+        Box::new(Expr::Var(name.clone())),
+        Box::new(range),
+    )
+}
+
+/// One bounded binder of an `∃`, each name `∃ (x: _) => x ∈ c ∧ body`
+/// (D3841), from the binder's first token `start`; with a written type,
+/// the lambda is typed.
+fn exists_bounded(keyword: Span, start: Span, bounded: Bounded, mut body: Expr) -> Expr {
+    let (vars, at, range) = bounded;
+    for (name, ty) in vars.into_iter().rev() {
+        let premise = member(&name, at, range.clone());
+        let inner = Expr::Binary(BinOp::And, Box::new(premise), Box::new(body));
+        let span = start.to(inner.span());
+        let lambda = match ty {
+            Some(ty) => Expr::TypedLam(name, Mode::Explicit, Box::new(ty), Box::new(inner), span),
+            None => Expr::Lam(vec![name], Box::new(inner), span),
+        };
+        body = exists_chain(keyword, lambda, span);
+    }
+    body
+}
+
+/// A bounded binder's names, each with its written type if any, the
+/// `∈`'s span, and the range.
+type Bounded = (Vec<(Name, Option<Expr>)>, Span, Expr);
 
 /// A clause lambda's alternatives `alts` as the lambda over a `match` on
 /// its parameters, `%arg0` and on, named at its keyword `keyword`; written
@@ -484,61 +522,10 @@ impl<'f> Lower<'f> {
         let body = loop {
             let part = required(parts.next(), kind, "`=>` and its body")?;
             start.get_or_insert(first_token(part)?);
-            match part {
-                Element::Leaf(leaf) => match leaf.tok() {
-                    Tok::FatArrow => break required(parts.next(), kind, "its body")?,
-                    Tok::Underscore => {
-                        let name = Name {
-                            text: "_".to_string(),
-                            span: leaf.span(),
-                        };
-                        params.push(LamParam::Plain(name, None));
-                    }
-                    _ => {
-                        let name = required(name(leaf), kind, "a parameter")?;
-                        params.push(LamParam::Plain(name, None));
-                    }
-                },
-                Element::Node(param) if param.kind() == NodeKind::LambdaParam => {
-                    let Param::Named {
-                        names,
-                        ty,
-                        implicit,
-                        auto,
-                        ..
-                    } = self.param(param)?
-                    else {
-                        return Err(Unsupported::Missing(kind, "a named parameter"));
-                    };
-                    let mode = match (implicit, auto) {
-                        (false, _) => Mode::Explicit,
-                        (true, false) => Mode::Implicit,
-                        (true, true) => Mode::Auto,
-                    };
-                    for name in names {
-                        params.push(LamParam::Typed(name, mode, ty.clone()));
-                    }
-                }
-                // `((a, b): A)`: a pattern with a written type.
-                Element::Node(typed) if typed.kind() == NodeKind::PatternTyped => {
-                    let (pattern, ty) = self.pattern_typed(typed)?;
-                    let name = Name {
-                        text: format!("%arg{}", params.len()),
-                        span: pattern.span(),
-                    };
-                    params.push(LamParam::TypedPattern(name, pattern, ty));
-                }
-                Element::Node(_) => match self.pattern(part)? {
-                    Pattern::Var(ref name) => params.push(LamParam::Plain(name.clone(), None)),
-                    pattern => {
-                        let name = Name {
-                            text: format!("%arg{}", params.len()),
-                            span: pattern.span(),
-                        };
-                        params.push(LamParam::Plain(name, Some(pattern)));
-                    }
-                },
+            if matches!(part, Element::Leaf(leaf) if *leaf.tok() == Tok::FatArrow) {
+                break required(parts.next(), kind, "its body")?;
             }
+            self.lambda_param(kind, part, &mut params)?;
         };
         if params.is_empty() {
             return Err(Unsupported::Missing(kind, "a parameter"));
@@ -546,6 +533,72 @@ impl<'f> Lower<'f> {
         let start = required(start, kind, "a parameter")?;
         let end = required(last_token(node), kind, "tokens")?;
         Ok(lambda_of(params, self.expr(body)?, start, end))
+    }
+
+    /// One parameter `part` of a lambda (or an `∃`, its `kind`), pushed to
+    /// `params`: a name, `_`, a typed group, or a pattern.
+    fn lambda_param(
+        &self,
+        kind: NodeKind,
+        part: Element<'f>,
+        params: &mut Vec<LamParam>,
+    ) -> Lowering<()> {
+        match part {
+            Element::Leaf(leaf) => match leaf.tok() {
+                Tok::FatArrow => return Err(Unsupported::Missing(kind, "a parameter")),
+                Tok::Underscore => {
+                    let name = Name {
+                        text: "_".to_string(),
+                        span: leaf.span(),
+                    };
+                    params.push(LamParam::Plain(name, None));
+                }
+                _ => {
+                    let name = required(name(leaf), kind, "a parameter")?;
+                    params.push(LamParam::Plain(name, None));
+                }
+            },
+            Element::Node(param) if param.kind() == NodeKind::LambdaParam => {
+                let Param::Named {
+                    names,
+                    ty,
+                    implicit,
+                    auto,
+                    ..
+                } = self.param(param)?
+                else {
+                    return Err(Unsupported::Missing(kind, "a named parameter"));
+                };
+                let mode = match (implicit, auto) {
+                    (false, _) => Mode::Explicit,
+                    (true, false) => Mode::Implicit,
+                    (true, true) => Mode::Auto,
+                };
+                for name in names {
+                    params.push(LamParam::Typed(name, mode, ty.clone()));
+                }
+            }
+            // `((a, b): A)`: a pattern with a written type.
+            Element::Node(typed) if typed.kind() == NodeKind::PatternTyped => {
+                let (pattern, ty) = self.pattern_typed(typed)?;
+                let name = Name {
+                    text: format!("%arg{}", params.len()),
+                    span: pattern.span(),
+                };
+                params.push(LamParam::TypedPattern(name, pattern, ty));
+            }
+            Element::Node(_) => match self.pattern(part)? {
+                Pattern::Var(ref name) => params.push(LamParam::Plain(name.clone(), None)),
+                pattern => {
+                    let name = Name {
+                        text: format!("%arg{}", params.len()),
+                        span: pattern.span(),
+                    };
+                    params.push(LamParam::Plain(name, Some(pattern)));
+                }
+            },
+        }
+        Ok(())
     }
 
     /// `exists (x: T) => P`: `Exists T ((x: T) => P)`, a layer for each
@@ -557,9 +610,79 @@ impl<'f> Lower<'f> {
             Some(Element::Leaf(leaf)) if *leaf.tok() == Tok::KwExists => leaf.span(),
             _ => return Err(Unsupported::Missing(NodeKind::Exists, "`exists`")),
         };
-        let lambda = self.lambda_parts(node, parts)?;
-        let outer = lambda.span();
-        Ok(exists_chain(keyword, lambda, outer))
+        let bounded =
+            |el: &Element<'f>| matches!(el, Element::Node(n) if n.kind() == NodeKind::BoundedParam);
+        if !node.children().any(|el| bounded(&el)) {
+            let lambda = self.lambda_parts(node, parts)?;
+            let outer = lambda.span();
+            return Ok(exists_chain(keyword, lambda, outer));
+        }
+        // Runs of ordinary parameters, each its own lambda, between the
+        // bounded binders, built from the body outwards.
+        let mut layers: Vec<Vec<Element<'f>>> = Vec::new();
+        let body = loop {
+            let part = required(parts.next(), NodeKind::Exists, "`=>` and its body")?;
+            if matches!(part, Element::Leaf(leaf) if *leaf.tok() == Tok::FatArrow) {
+                break required(parts.next(), NodeKind::Exists, "its body")?;
+            }
+            match layers.last_mut() {
+                Some(run) if !bounded(&part) && !bounded(&run[0]) => run.push(part),
+                _ => layers.push(vec![part]),
+            }
+        };
+        let mut body = self.expr(body)?;
+        for layer in layers.into_iter().rev() {
+            let start = first_token(layer[0])?;
+            body = match layer[0] {
+                Element::Node(param) if param.kind() == NodeKind::BoundedParam => {
+                    exists_bounded(keyword, start, self.bounded(param)?, body)
+                }
+                _ => {
+                    let mut params = Vec::new();
+                    for &part in &layer {
+                        self.lambda_param(NodeKind::Exists, part, &mut params)?;
+                    }
+                    let end = body.span();
+                    let lambda = lambda_of(params, body, start, end);
+                    let outer = lambda.span();
+                    exists_chain(keyword, lambda, outer)
+                }
+            };
+        }
+        Ok(body)
+    }
+
+    /// A bounded binder, `(x y ∈ c)` or `((x y: T) ∈ c)` ([`Bounded`]).
+    fn bounded(&self, node: Node<'f>) -> Lowering<Bounded> {
+        let kind = NodeKind::BoundedParam;
+        let mut vars = Vec::new();
+        let mut at = None;
+        let mut range = None;
+        for part in node.children() {
+            if at.is_some() && range.is_none() {
+                range = Some(self.expr(part)?);
+                continue;
+            }
+            match part {
+                Element::Leaf(leaf) => match leaf.tok() {
+                    Tok::LParen | Tok::RParen => {}
+                    Tok::KwIn => at = Some(leaf.span()),
+                    _ => vars.push((required(name(leaf), kind, "a name")?, None)),
+                },
+                Element::Node(group) if group.kind() == NodeKind::LambdaParam => {
+                    let Param::Named { names, ty, .. } = self.param(group)? else {
+                        return Err(Unsupported::Missing(kind, "a named parameter"));
+                    };
+                    vars.extend(names.into_iter().map(|name| (name, Some(ty.clone()))));
+                }
+                Element::Node(_) => return Err(Unsupported::Missing(kind, "a name")),
+            }
+        }
+        if vars.is_empty() {
+            return Err(Unsupported::Missing(kind, "a name"));
+        }
+        let at = required(at, kind, "`∈`")?;
+        Ok((vars, at, required(range, kind, "its range")?))
     }
 
     /// `forall (x: T) => P`: the function type `(x: T) -> P` ([`forall_of`]).
@@ -581,12 +704,12 @@ impl<'f> Lower<'f> {
                             text: "_".to_string(),
                             span: leaf.span(),
                         };
-                        groups.push((vec![name], false, false, Expr::Hole(leaf.span())));
+                        groups.push((vec![name], false, false, Expr::Hole(leaf.span()), None));
                     }
                     _ => {
                         let name = required(name(leaf), kind, "a parameter")?;
                         let hole = Expr::Hole(name.span);
-                        groups.push((vec![name], false, false, hole));
+                        groups.push((vec![name], false, false, hole, None));
                     }
                 },
                 Element::Node(param) if param.kind() == NodeKind::LambdaParam => {
@@ -603,7 +726,14 @@ impl<'f> Lower<'f> {
                     // A group is shorthand for a parameter per name
                     // (D3679), each checking its own copy of the type.
                     for name in names {
-                        groups.push((vec![name], implicit, implicit && auto, ty.clone()));
+                        groups.push((vec![name], implicit, implicit && auto, ty.clone(), None));
+                    }
+                }
+                Element::Node(param) if param.kind() == NodeKind::BoundedParam => {
+                    let (vars, at, range) = self.bounded(param)?;
+                    for (name, ty) in vars {
+                        let dom = ty.unwrap_or(Expr::Hole(name.span));
+                        groups.push((vec![name], false, false, dom, Some((at, range.clone()))));
                     }
                 }
                 Element::Node(_) => return Err(Unsupported::Missing(kind, "a parameter")),

@@ -428,6 +428,21 @@ fn a_long_pattern_breaks_like_a_call() {
 }
 
 #[test]
+fn a_bounded_binder_prints_as_a_parameter() {
+    // S28, with bounded binders (D3841, D3842): spaced as a parameter,
+    // `∈` or `in` as written, and a long range breaks as a long type does.
+    check(
+        "def p (xs: List Nat): Prop := ∀ (x∈xs)  ((a b:Int) in [1,2]) => ∃ (y ∈ xs) => x+a+b = y\n",
+        "def p (xs: List Nat): Prop := ∀ (x ∈ xs) ((a b: Int) in [1, 2]) => ∃ (y ∈ xs) => x + a + b = y\n",
+    );
+    let (a, b) = (long(50), long(50));
+    check(
+        &format!("theorem t: ∀ (row ∈ [{a}, {b}]) (cell ∈ row) => cell < 10 := ?\n"),
+        &format!("theorem t: ∀ (row ∈ [{a},\n      {b}]) (cell ∈ row) => cell < 10 :=\n  ?\n"),
+    );
+}
+
+#[test]
 fn a_long_exists_chain_continues_below() {
     // S28.
     let (a, b) = (long(60), long(60));

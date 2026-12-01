@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a bounded binder's variables are names, not a pattern
+   ╭─[ reject/bounded-pattern.sw:4:51 ]
+   │
+ 4 │ def Diagonal (pairs: List (Nat, Nat)): Prop := ∀ ((a, b) ∈ pairs) => a = b
+   │                                                   ───┬──  
+   │                                                      ╰──── here
+   │ 
+   │ Note: name the element and take it apart in the body, `∀ (pair ∈ pairs) => P pair.fst pair.snd`, or write it out: `∀ (a: A) (b: B) => (a, b) ∈ pairs → P a b`
+───╯

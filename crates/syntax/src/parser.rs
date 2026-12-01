@@ -3206,6 +3206,10 @@ impl<'t> Parser<'t> {
                 Some(Tok::Underscore) => {
                     self.bump();
                 }
+                // `∃ (x ∈ c)`, `∃ ((x: T) ∈ c)`: a bounded binder.
+                Some(Tok::LParen) if kind == NodeKind::Exists && self.bounded_param_ahead() => {
+                    self.bounded_param()?;
+                }
                 // `(x: A)`, `(x y: A)`: parameters with a written type, as in
                 // a definition's header.
                 Some(Tok::LParen) if self.annotated_param_ahead() => {
@@ -3231,6 +3235,11 @@ impl<'t> Parser<'t> {
                     self.expect(Tok::RParen, "`)`")?;
                     self.node(first, NodeKind::PatternTyped);
                 }
+                Some(Tok::LParen)
+                    if kind == NodeKind::Exists && self.bounded_misuse(false).is_some() =>
+                {
+                    return Err(self.bounded_misuse(false).expect("just found").into());
+                }
                 Some(Tok::LParen | Tok::LBrace) => self.pattern()?,
                 _ => break,
             }
@@ -3253,6 +3262,127 @@ impl<'t> Parser<'t> {
             i += 1;
         }
         i > 1 && self.peek_at(i) == Some(&Tok::Colon)
+    }
+
+    /// Whether a `(` here opens a bounded binder of a `∀` or `∃`, `(x y ∈
+    /// c)` or `((x y: T) ∈ c)` (docs/proposals/bounded-quantifiers.md, D3841,
+    /// D3842). Neither is a valid binder otherwise, so no other reading is
+    /// taken from them.
+    fn bounded_param_ahead(&self) -> bool {
+        let names_from = |mut i: usize| {
+            let start = i;
+            while matches!(self.peek_at(i), Some(Tok::Lower(w)) if !w.contains('.')) {
+                i += 1;
+            }
+            (i > start).then_some(i)
+        };
+        if self.peek() != Some(&Tok::LParen) {
+            return false;
+        }
+        if self.peek_at(1) == Some(&Tok::LParen) {
+            let Some(close) = self.matching.get(self.pos + 1).copied() else {
+                return false;
+            };
+            if close == NO_PARTNER {
+                return false;
+            }
+            let after = close as usize - self.pos + 1;
+            return names_from(2).is_some_and(|i| self.peek_at(i) == Some(&Tok::Colon))
+                && self.peek_at(after) == Some(&Tok::KwIn);
+        }
+        names_from(1).is_some_and(|i| self.peek_at(i) == Some(&Tok::KwIn))
+    }
+
+    /// `(x y ∈ c)` or `((x y: T) ∈ c)`, once [`Self::bounded_param_ahead`]
+    /// has said this is one: a `BoundedParam`, holding the names (or the
+    /// typed group, a `LambdaParam`), the `∈` and the range.
+    fn bounded_param(&mut self) -> Result<()> {
+        let first = self.mark();
+        self.bump();
+        if self.peek() == Some(&Tok::LParen) {
+            let group = self.mark();
+            if let Some(default) = self.header_param_parts()?.default {
+                return Err(error(
+                    self.lowered_span(default),
+                    "a bounded binder's variable can't have a default",
+                )
+                .into());
+            }
+            self.node(group, NodeKind::LambdaParam);
+        } else {
+            while matches!(self.peek(), Some(Tok::Lower(_))) {
+                self.lower("a name")?;
+            }
+        }
+        self.expect(Tok::KwIn, "`∈`")?;
+        self.expr()?;
+        self.expect(Tok::RParen, "`)`")?;
+        self.node(first, NodeKind::BoundedParam);
+        Ok(())
+    }
+
+    /// At a `(` after `∀` (`forall`) or `∃`, a bounded binder written in a
+    /// form it doesn't take: another relation, `(n < 10)`, or a pattern,
+    /// `((a, b) ∈ pairs)`. Neither text means anything today.
+    fn bounded_misuse(&self, forall: bool) -> Option<Diagnostic> {
+        let close = match self.matching.get(self.pos).copied() {
+            Some(NO_PARTNER) | None => return None,
+            Some(close) => close as usize,
+        };
+        let (quantifier, connective) = if forall {
+            ("∀", "→")
+        } else {
+            ("∃", "∧")
+        };
+        let mut i = self.pos + 1;
+        while i < close && matches!(&self.tokens[i].tok, Tok::Lower(w) if !w.contains('.')) {
+            i += 1;
+        }
+        let relation = matches!(
+            self.tokens[i].tok,
+            Tok::NotIn | Tok::Lt | Tok::Le | Tok::Gt | Tok::Ge | Tok::NotEq | Tok::Equals
+        );
+        if i > self.pos + 1 && relation {
+            return Some(
+                Diagnostic::error(
+                    "E-PARSE",
+                    "a variable after a quantifier is bounded with `∈`, and only `∈`",
+                )
+                .with_label(self.tokens[i].span, "only `∈` can bound a variable here")
+                .with_note(format!(
+                    "`{quantifier} (x ∈ xs) => P` is `{quantifier} (x: _) => x ∈ xs \
+                     {connective} P`; write any other condition out, as in `{quantifier} (n: \
+                     Nat) => n < 10 {connective} P`"
+                )),
+            );
+        }
+        // `((a, b) ∈ pairs)`: an `∈` at the top level of the bracket.
+        let mut j = self.pos + 1;
+        while j < close {
+            match &self.tokens[j].tok {
+                Tok::KwIn if j > self.pos + 1 => {
+                    let pattern = self.tokens[self.pos + 1].span.to(self.tokens[j - 1].span);
+                    return Some(
+                        error(
+                            pattern,
+                            "a bounded binder's variables are names, not a pattern",
+                        )
+                        .with_note(format!(
+                            "name the element and take it apart in the body, \
+                                 `{quantifier} (pair ∈ pairs) => P pair.fst pair.snd`, or \
+                                 write it out: `{quantifier} (a: A) (b: B) => (a, b) ∈ pairs \
+                                 {connective} P a b`"
+                        )),
+                    );
+                }
+                Tok::LParen | Tok::LBracket | Tok::LBrace => match self.matching[j] {
+                    NO_PARTNER => return None,
+                    inner => j = inner as usize + 1,
+                },
+                _ => j += 1,
+            }
+        }
+        None
     }
 
     /// Whether a `(` here opens a pattern with a written type, `((a, b): A)`:
@@ -3817,9 +3947,14 @@ impl<'t> Parser<'t> {
         let keyword = self.mark();
         self.bump();
         if !self.lambda_ahead()? {
+            let note = if self.bounded_param_ahead() {
+                BOUNDED_ARROW
+            } else {
+                "\"there exists\" is written `exists (x: T) => P`"
+            };
             return Err(self
                 .unexpected("a parameter and `=>` after `exists`")
-                .with_note("\"there exists\" is written `exists (x: T) => P`")
+                .with_note(note)
                 .into());
         }
         self.lambda(keyword, NodeKind::Exists)
@@ -3852,6 +3987,7 @@ impl<'t> Parser<'t> {
         let keyword = self.mark();
         self.bump();
         let mut groups = 0;
+        let mut bounded = false;
         loop {
             let first = self.mark();
             match self.peek() {
@@ -3860,6 +3996,10 @@ impl<'t> Parser<'t> {
                 }
                 Some(Tok::Underscore) => {
                     self.bump();
+                }
+                Some(Tok::LParen) if self.bounded_param_ahead() => {
+                    self.bounded_param()?;
+                    bounded = true;
                 }
                 Some(Tok::LParen) if self.annotated_param_ahead() => {
                     if let Some(default) = self.header_param_parts()?.default {
@@ -3880,6 +4020,9 @@ impl<'t> Parser<'t> {
                     self.header_param_parts()?;
                     self.node(first, NodeKind::LambdaParam);
                 }
+                Some(Tok::LParen) if self.bounded_misuse(true).is_some() => {
+                    return Err(self.bounded_misuse(true).expect("just found").into());
+                }
                 _ => break,
             }
             groups += 1;
@@ -3893,6 +4036,8 @@ impl<'t> Parser<'t> {
             let note = if self.peek() == Some(&Tok::Comma) {
                 "\"for all\" is written `forall (x: T) => P` or `∀ (x: T) => P`: `=>` follows \
                  the parameters, not `,`"
+            } else if bounded && self.peek() == Some(&Tok::Arrow) {
+                BOUNDED_ARROW
             } else {
                 "\"for all\" is written `forall (x: T) => P` or `∀ (x: T) => P`: its \
                  parameters are names or bracketed groups, `(x y: T)` or `[a: Type]`, then `=>`"
@@ -5499,6 +5644,10 @@ fn old_in(at: Span, construct: &str) -> Diagnostic {
 
 /// An `E-PARSE` error at `span`, labelled `here`: the message already says
 /// what went wrong, and repeating it under the caret adds nothing.
+/// The note for a bounded `∀` or `∃` followed by `->`.
+const BOUNDED_ARROW: &str = "a bounded binder is followed by `=>` too, as every quantifier's \
+                             parameters are: `∀ (x ∈ xs) => P`; `->` is the arrow inside its body";
+
 pub(crate) fn error(span: Span, message: impl Into<String>) -> Diagnostic {
     Diagnostic::error("E-PARSE", message).with_label(span, "here")
 }

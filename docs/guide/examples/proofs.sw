@@ -419,6 +419,14 @@ theorem atOneAndTwo ∀ (p: Nat -> Prop) (all: ∀ (n: Nat) => p n): p 1 ∧ p 2
 theorem swapSum ∀ (comm: ∀ (a b: Nat) => a + b = b + a): 2 + 5 = 5 + 2 := comm 2 5
 -- end forall
 
+-- begin bounded
+def Highest (adapters: List Nat) (highest: Nat): Prop := highest ∈ adapters ∧ (∀ (x ∈ adapters) => x ≤ highest)
+
+theorem belowTop ∀ (n: Nat): ∀ (i ∈ 0 ..< n) => i < n := i inRange => arithmetic
+
+theorem bigOne: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
+-- end bounded
+
 test "unseen" := unseen [1, 2] [1, 2, 3] == [3]
 
 -- begin literal-arms
