@@ -30313,7 +30313,7 @@
     {
       "id": 5204,
       "title": "Formatter fuzz: a comment between `then` and `else` inside a let in a sequence makes fmt print code that doesn't parse ('`;` needs an expression after it'); file left unchanged (Overmind batch 93, SEED=0x2611265d CASES=1000000 COMMENTS=0.3, case 393247)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -30322,10 +30322,14 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Reported by Overmind, 30 Nov, at 891c4f2da. Reproducer (stitchwort check accepts it):\ndef ifValue (b: Bool): Nat := (let y := if b then 1\n-- c\n else 2; y + 10)\nstitchwort fmt: 'the output doesn't parse: `;` needs an expression after it' (file left unchanged). Without the comment, fmt joins it to `(let y := if b then 1 else 2; y + 10)`. Likely the line comment forces a break that ends the let/sequence early. Bad output not yet seen; cause not looked for. Check tools/fmt for the same case. Sibling: SW-5201 (comment in an ability row). Found in compute mode; triage in lanes mode.\n\nPossibly the same cause as SW-5367 (comment after => in a bracketed let), per Overmind; fix together if so.",
+      "body": "Reported by Overmind, 30 Nov, at 891c4f2da. Reproducer (stitchwort check accepts it):\ndef ifValue (b: Bool): Nat := (let y := if b then 1\n-- c\n else 2; y + 10)\nstitchwort fmt: 'the output doesn't parse: `;` needs an expression after it' (file left unchanged). Without the comment, fmt joins it to `(let y := if b then 1 else 2; y + 10)`. Likely the line comment forces a break that ends the let/sequence early. Bad output not yet seen; cause not looked for. Check tools/fmt for the same case. Sibling: SW-5201 (comment in an ability row). Found in compute mode; triage in lanes mode.\n\nPossibly the same cause as SW-5367 (comment after => in a bracketed let), per Overmind; fix together if so.\n\nFixed with SW-5367 (same cause).",
       "created": "2026-11-30",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "47ed5b019",
+        "92f7cc733",
+        "374e9f3ce"
+      ]
     },
     {
       "id": 5205,
@@ -33287,7 +33291,7 @@
     {
       "id": 5367,
       "title": "Formatter fuzz: a comment after `=>` in a bracketed `(let …; …)` makes fmt print code that doesn't parse; file left unchanged (Overmind batch 137, SEED=0x26112689 case 599841)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5367",
       "labels": [
@@ -33296,15 +33300,19 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  (let size := () => -- c\n  p; size ())\n\nfmt: \"formatter bug … the output doesn't parse: expected `;` after the value of `let`, but found `)` (file left unchanged)\". Without `-- c` it formats to `(let size := () => p; size ())`. The source is only valid with the lambda body at the `(let` column (indent it two further and check rejects it with the same parse error).\n\nFound by Overmind fuzz:fmt batch 137, SEED=0x26112689 CASES=1000000 COMMENTS=0.3, case 599841, at 96345c362 (CLI built at efddd4985).\n\nPossibly one cause with SW-5204 (comment between then/else inside a bracketed let; also a comment forcing a line break inside `(let …; …)`); Overmind's inference, unchecked. Fix both together if so. Bug fix carries a golden test; check tools/fmt behaves the same.\n",
+      "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  (let size := () => -- c\n  p; size ())\n\nfmt: \"formatter bug … the output doesn't parse: expected `;` after the value of `let`, but found `)` (file left unchanged)\". Without `-- c` it formats to `(let size := () => p; size ())`. The source is only valid with the lambda body at the `(let` column (indent it two further and check rejects it with the same parse error).\n\nFound by Overmind fuzz:fmt batch 137, SEED=0x26112689 CASES=1000000 COMMENTS=0.3, case 599841, at 96345c362 (CLI built at efddd4985).\n\nPossibly one cause with SW-5204 (comment between then/else inside a bracketed let; also a comment forcing a line break inside `(let …; …)`); Overmind's inference, unchecked. Fix both together if so. Bug fix carries a golden test; check tools/fmt behaves the same.\n\nModel result: DeepSeek, needed fixes (let-value rule too broad, broke SW-3574's unit test; reverted, narrowed to lambda/if values; run cut by network, committed by orchestrator), 45 min (est. 40). tools/fmt disagrees on SW-5204/5368: SW-5402.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "47ed5b019",
+        "92f7cc733",
+        "374e9f3ce"
+      ]
     },
     {
       "id": 5368,
       "title": "Formatter fuzz: a comment on its own line before `:= calc` still makes fmt print code that doesn't parse; SW-5334's fix covers only an end-of-line comment (Overmind batch 140, SEED=0x2611268c case 259533)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5367",
       "labels": [
@@ -33313,15 +33321,18 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Follow-up to SW-5334 (comment at the end of the statement line before := calc), whose fix 877e38e5f covers that case only.\n\nReproducer (stitchwort check accepts it):\n\ntheorem bad (a: Nat): a = a\n-- note\n:= calc a\n    _ = a\n\nfmt: \"formatter bug … the output doesn't parse: expected a step `_ = e` on the next line, indented past `calc`, but the next `calc` step starts here (file left unchanged)\". Also fails with `:=` indented 1 or 2 spaces, and with both the comment and `:=` indented. Without the comment it formats fine.\n\nFound by Overmind fuzz:fmt batch 140, SEED=0x2611268c CASES=1000000 (no injected comments; the comment came from the mutated source), case 259533, at 96345c362. Bug fix carries a golden test next to SW-5334's calc-after-result-comment; check tools/fmt behaves the same.\n",
+      "body": "Follow-up to SW-5334 (comment at the end of the statement line before := calc), whose fix 877e38e5f covers that case only.\n\nReproducer (stitchwort check accepts it):\n\ntheorem bad (a: Nat): a = a\n-- note\n:= calc a\n    _ = a\n\nfmt: \"formatter bug … the output doesn't parse: expected a step `_ = e` on the next line, indented past `calc`, but the next `calc` step starts here (file left unchanged)\". Also fails with `:=` indented 1 or 2 spaces, and with both the comment and `:=` indented. Without the comment it formats fine.\n\nFound by Overmind fuzz:fmt batch 140, SEED=0x2611268c CASES=1000000 (no injected comments; the comment came from the mutated source), case 259533, at 96345c362. Bug fix carries a golden test next to SW-5334's calc-after-result-comment; check tools/fmt behaves the same.\n\nModel result: DeepSeek, needed fixes (let-value rule too broad, broke SW-3574's unit test; reverted, narrowed to lambda/if values; run cut by network, committed by orchestrator), 45 min (est. 40). tools/fmt disagrees on SW-5204/5368: SW-5402.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "68dad27db",
+        "374e9f3ce"
+      ]
     },
     {
       "id": 5369,
       "title": "Formatter fuzz: a comment before `|` in a shorthand record update (`{ p -- c | column }`) fails fmt's comment check ('the comment moved'); file left unchanged (Overmind batch 143, SEED=0x2611268f case 594909)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5367",
       "labels": [
@@ -33330,10 +33341,13 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ntype Pos = { row: Nat, column: Nat }\ndef f (p: Pos) (column: Nat): Pos :=\n  { p -- c\n    | column }\n\nfmt: \"formatter bug … comments: the comment `-- c` moved\" (file left unchanged). Without the comment it formats to `{ p | column }`. With a full update (`| column = 1`) the same comment position formats fine (comment moves to after `|`), so only the shorthand field form trips the comment-preservation check.\n\nFound by Overmind fuzz:fmt batch 143, SEED=0x2611268f CASES=1000000 COMMENTS=0.3, case 594909, at 96345c362 (CLI at efddd4985). Distinct from SW-5204/5367/5368 (those print unparseable output; this is the comment check). Bug fix carries a golden test; check tools/fmt behaves the same.\n",
+      "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ntype Pos = { row: Nat, column: Nat }\ndef f (p: Pos) (column: Nat): Pos :=\n  { p -- c\n    | column }\n\nfmt: \"formatter bug … comments: the comment `-- c` moved\" (file left unchanged). Without the comment it formats to `{ p | column }`. With a full update (`| column = 1`) the same comment position formats fine (comment moves to after `|`), so only the shorthand field form trips the comment-preservation check.\n\nFound by Overmind fuzz:fmt batch 143, SEED=0x2611268f CASES=1000000 COMMENTS=0.3, case 594909, at 96345c362 (CLI at efddd4985). Distinct from SW-5204/5367/5368 (those print unparseable output; this is the comment check). Bug fix carries a golden test; check tools/fmt behaves the same.\n\nModel result: DeepSeek, needed fixes (let-value rule too broad, broke SW-3574's unit test; reverted, narrowed to lambda/if values; run cut by network, committed by orchestrator), 45 min (est. 40). tools/fmt disagrees on SW-5204/5368: SW-5402.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "7eac03ee9",
+        "374e9f3ce"
+      ]
     },
     {
       "id": 5370,
