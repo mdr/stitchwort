@@ -3281,7 +3281,7 @@ theorem Float.Theory.quotientBits ∀ (x d: Float)
       (Float.Theory.positiveNotZero d pos)
   let pd: 0 < den := Float.Theory.natAbsPos (Float.Model.units b) (Float.Theory.unitsPositive d pos)
   calc (x / d).bits
-    _ = (Float.ofBits (Float.Model.divBits a b)).bits := Eq.cong (q => q.bits) (Float.Theory.divOfBits x d)
+    _ = (Float.ofBits (Float.Model.divBits a b)).bits := Eq.cong (.bits) (Float.Theory.divOfBits x d)
     _ = Float.Model.divBits a b :=
       Float.Theory.ofBitsBits
         (Float.Model.divBits a b)
@@ -3317,7 +3317,7 @@ theorem Float.Theory.quotientSpecial ∀ (x d: Float)
       (Float.Theory.finiteBits d fd)
       (Float.Theory.positiveSignClear d pos)
   calc (x / d).bits
-    _ = (Float.ofBits (Float.Model.divBits x.bits d.bits)).bits := Eq.cong (q => q.bits) (Float.Theory.divOfBits x d)
+    _ = (Float.ofBits (Float.Model.divBits x.bits d.bits)).bits := Eq.cong (.bits) (Float.Theory.divOfBits x d)
     _ = Float.Model.divBits x.bits d.bits :=
       Float.Theory.ofBitsBits
         (Float.Model.divBits x.bits d.bits)
@@ -3777,14 +3777,14 @@ theorem Float.Theory.floorOfBits ∀ (x: Float): (Float.floor x).bits = Float.Mo
   let e: Float.floor x = Float.ofBits (Float.Model.floorBits x.bits) := match x with
     | { bits = a, valid = p } => byComputing
   Eq.trans
-    (Eq.cong (q => q.bits) e)
+    (Eq.cong (.bits) e)
     (Float.Theory.ofBitsBits (Float.Model.floorBits x.bits) (Float.Theory.floorBitsValid x.bits x.valid))
 
 theorem Float.Theory.ceilOfBits ∀ (x: Float): (Float.ceil x).bits = Float.Model.ceilBits x.bits :=
   let e: Float.ceil x = Float.ofBits (Float.Model.ceilBits x.bits) := match x with
     | { bits = a, valid = p } => byComputing
   Eq.trans
-    (Eq.cong (q => q.bits) e)
+    (Eq.cong (.bits) e)
     (Float.Theory.ofBitsBits (Float.Model.ceilBits x.bits) (Float.Theory.ceilBitsValid x.bits x.valid))
 
 --| `floor x <= x` in the total order, for every double: the NaN and the
@@ -4339,7 +4339,7 @@ theorem Float.Theory.addWhole ∀ (y c: Float) (f k: Int)
   let sum: (y + c).bits = Float.Model.roundRatio (Int.mul (Int.add f k) (OfNat p)) 1 (-1074) z := calc (y + c).bits
     _ = (Float.ofBits
         (Float.Model.roundRatio (Int.add (Float.Theory.units y) (Float.Theory.units c)) 1 (-1074) z)).bits :=
-      Eq.cong (w => w.bits) (Float.Theory.addFinite y c (Float.Theory.isFiniteOf y fy) fc)
+      Eq.cong (.bits) (Float.Theory.addFinite y c (Float.Theory.isFiniteOf y fy) fc)
     _ = Float.Model.roundRatio (Int.add (Float.Theory.units y) (Float.Theory.units c)) 1 (-1074) z :=
       Float.Theory.ofBitsBits
         (Float.Model.roundRatio (Int.add (Float.Theory.units y) (Float.Theory.units c)) 1 (-1074) z)
@@ -4774,7 +4774,7 @@ theorem Float.Theory.remOfBits ∀ (x y: Float)
       (Float.Theory.finiteBits y fy)
       (Float.Theory.modelNotZero y zy)
   Eq.trans
-    (Eq.cong (q => q.bits) e)
+    (Eq.cong (.bits) e)
     (Float.Theory.ofBitsBits
       (Float.Model.remBits x.bits y.bits)
       (Float.Theory.validTo
@@ -5050,7 +5050,7 @@ theorem Float.Theory.leDouble ∀ (x y: Float)
               1
               (-1074)
               (Float.Model.signBit y.bits ∧ Float.Model.signBit y.bits))).bits :=
-          Eq.cong (w => w.bits) (Float.Theory.addFinite y y fy fy)
+          Eq.cong (.bits) (Float.Theory.addFinite y y fy fy)
         _ = Float.Model.roundRatio
             (Int.add (Float.Theory.units y) (Float.Theory.units y))
             1
@@ -5253,7 +5253,7 @@ theorem Float.Theory.addBitsOf ∀ (x c: Float)
   let z: Bool := Float.Model.signBit x.bits ∧ Float.Model.signBit c.bits
   let n: Int := Int.add (Float.Theory.units x) (Float.Theory.units c)
   Eq.trans
-    (Eq.cong (w => w.bits) (Float.Theory.addFinite x c fx fc))
+    (Eq.cong (.bits) (Float.Theory.addFinite x c fx fc))
     (Float.Theory.ofBitsBits
       (Float.Model.roundRatio n 1 (-1074) z)
       (Float.Theory.roundRatioValid 1 (-1074) z byComputing n))
@@ -5378,7 +5378,7 @@ theorem Float.Theory.mulBitsOf ∀ (x c: Float)
   let valid: Float.isValid (Float.Model.mulBits x.bits c.bits) = True :=
     J (r w => Float.isValid r = True) (Float.Theory.roundRatioValid 1 (-2148) z byComputing n) rounded.flipped
   calc (x * c).bits
-    _ = (Float.ofBits (Float.Model.mulBits x.bits c.bits)).bits := Eq.cong (w => w.bits) (Float.Theory.mulOfBits x c)
+    _ = (Float.ofBits (Float.Model.mulBits x.bits c.bits)).bits := Eq.cong (.bits) (Float.Theory.mulOfBits x c)
     _ = Float.Model.mulBits x.bits c.bits := Float.Theory.ofBitsBits (Float.Model.mulBits x.bits c.bits) valid
     _ = Float.Model.roundRatio n 1 (-2148) z := rounded
 
@@ -5689,7 +5689,7 @@ theorem Float.Theory.mulTenWhole ∀ (y: Float) (n: Int)
           (k => (algebra: k * p * 1 = k * 1 * (1 * p)))
   let r: (y * 10.0).bits = Float.Model.roundRatio (Int.mul ten (OfNat p)) 1 (-1074) z := calc (y * 10.0).bits
     _ = (Float.ofBits (Float.Model.mulBits a 4621819117588971520)).bits :=
-      Eq.cong (q => q.bits) (Float.Theory.mulOfBits y 10.0)
+      Eq.cong (.bits) (Float.Theory.mulOfBits y 10.0)
     _ = Float.Model.mulBits a 4621819117588971520 :=
       Float.Theory.ofBitsBits
         (Float.Model.mulBits a 4621819117588971520)
@@ -6674,7 +6674,7 @@ theorem Float.roundNear ∀ (y k: Float) (n: Int)
     (Float.round y)
     k
     (calc (Float.round y).bits
-      _ = (Float.ofBits (Float.Model.roundBits y.bits)).bits := Eq.cong (r => r.bits) e
+      _ = (Float.ofBits (Float.Model.roundBits y.bits)).bits := Eq.cong (.bits) e
       _ = Float.Model.roundBits y.bits := Float.Theory.ofBitsBits (Float.Model.roundBits y.bits) valid
       _ = Float.Model.roundScaled n 0 s := near
       _ = Float.Model.roundRatio (Int.mul n (OfNat p)) 1 (-1074) s := Float.Theory.roundWhole n s

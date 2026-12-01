@@ -73,7 +73,7 @@ theorem Float.mkExt ∀ (a b: Nat)
 theorem Float.bitsExt ∀ (x y: Float) (e: x.bits = y.bits): x = y := match x, y with
   | { bits = a, valid = p }, { bits = b, valid = q } => Float.mkExt a b p e q
 
-theorem Float.bitsNe ∀ (x y: Float) (h: x.bits ≠ y.bits): x ≠ y := e => h (Eq.cong (k => k.bits) e)
+theorem Float.bitsNe ∀ (x y: Float) (h: x.bits ≠ y.bits): x ≠ y := e => h (Eq.cong (.bits) e)
 
 --| A decision whether two doubles are equal, from one on their bits.
 def Float.decEqFrom (x y: Float) (bitsEq: Decidable (x.bits = y.bits)): Decidable (x = y) :=
