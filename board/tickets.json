@@ -1,5 +1,5 @@
 {
-  "next": 5391,
+  "next": 5393,
   "tickets": [
     {
       "id": 47,
@@ -33144,7 +33144,7 @@
     {
       "id": 5359,
       "title": "x ∈ byDecision panics the compiler (E-INTERNAL, value.rs read-back out of context) instead of E-TYPE-MISMATCH; regression since 59dd93503",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5359",
       "labels": [
@@ -33152,10 +33152,13 @@
         "impact:high"
       ],
       "epic": "elaborator-kernel",
-      "body": "Overmind fuzz (elab), 1 Dec 2026, batch 127 (fuzz:elab SEED=0x2611267f CASES=5000, case 3298, mutated from accept/by-decision.sw). Regression: at efddd4985 the compiler panics; at 59dd93503 it gave the right error.\n\nReproducer:\nimport Std (Nat, byDecision)\ntheorem bad (key: Nat): key ∈ byDecision\n\nNow: panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 1 read back with 1 in scope: the caller is quoting outside the context the value was made in (E-INTERNAL). Expected: [E-TYPE-MISMATCH] `in` needs a list, a set or a map on its right. Also panics with := ?, in a def (def bad (key: Nat): Prop := key ∈ byDecision), and with an empty user type for Nat. Other non-containers on the right error properly. byDecision is def byDecision [p: Prop] [auto h: p]: p := h.\n\nOvermind's inference, not bisected: membership.rs commits since 59dd93503: 1439ed7ce (SW-5194, empty-set membership; right side's type has an unsolved implicit) likeliest; also 6e02cbb6b, 144e1f801 (SW-5338).\n\nFix the cause (quoting outside the value's context), with the reproducer as a reject example.\n\nLane started 10:40 on Opus (elaborator core). Expected: 30 min.",
+      "body": "Overmind fuzz (elab), 1 Dec 2026, batch 127 (fuzz:elab SEED=0x2611267f CASES=5000, case 3298, mutated from accept/by-decision.sw). Regression: at efddd4985 the compiler panics; at 59dd93503 it gave the right error.\n\nReproducer:\nimport Std (Nat, byDecision)\ntheorem bad (key: Nat): key ∈ byDecision\n\nNow: panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 1 read back with 1 in scope: the caller is quoting outside the context the value was made in (E-INTERNAL). Expected: [E-TYPE-MISMATCH] `in` needs a list, a set or a map on its right. Also panics with := ?, in a def (def bad (key: Nat): Prop := key ∈ byDecision), and with an empty user type for Nat. Other non-containers on the right error properly. byDecision is def byDecision [p: Prop] [auto h: p]: p := h.\n\nOvermind's inference, not bisected: membership.rs commits since 59dd93503: 1439ed7ce (SW-5194, empty-set membership; right side's type has an unsolved implicit) likeliest; also 6e02cbb6b, 144e1f801 (SW-5338).\n\nFix the cause (quoting outside the value's context), with the reproducer as a reject example.\n\nLane started 10:40 on Opus (elaborator core). Expected: 30 min.\n\nCause: 1439ed7ce (SW-5194) added without_implicits, which opens a container's implicit parameters with variables no context binds; container_kind printed that opened type for the error, and for byDecision (bare p) the read-back panicked. Fix: the error names the type as inferred. Model result: Opus, worked, 20 min (est. 30).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "f12c15c9e",
+        "62bff65c3"
+      ]
     },
     {
       "id": 5360,
@@ -33176,7 +33179,7 @@
     {
       "id": 5361,
       "title": "Formatter fuzz: output parses to a different tree (Match{ becomes Seq() on a record literal in a lambda's body (example from SW-5215)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5370",
       "labels": [
@@ -33187,7 +33190,10 @@
       "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-fmt::it fuzz::the_formatter_never_panics_and_is_idempotent: case 49347 (seed 0x9e3779b97f4a7c15, rng state 0x56a90eb3703d5177): internal error (tree: the output parses to a different tree: the original has Match{ where the output has Seq(); input begins with the comment of the SW-5215 example (a record literal in a lambda's body, passed before the argument that says its type, from AoC 2018 day 3's proofs). Reproduce with the seed, minimise, fix the Rust formatter; check tools/fmt agrees (D3704).\n\nPossibly the same cause as SW-5370 (let value 'a; b' on the next line becomes Seq); check together.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "d0f0a5cb8",
+        "b9d4efe49"
+      ]
     },
     {
       "id": 5362,
@@ -33323,7 +33329,7 @@
     {
       "id": 5370,
       "title": "Formatter fuzz: a block let whose value `a; b` is on the next line formats to a different tree (Let{ becomes Seq(); file left unchanged (Overmind batch 146, SEED=0x26112692 case 591941)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5370",
       "labels": [
@@ -33332,10 +33338,13 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Reproducer (stitchwort check accepts it; no comments involved):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  let x :=\n    1; 2\n  x + p\n\nfmt: \"formatter bug … tree: the output parses to a different tree: the original has `Let{` where the output has `Seq(` (file left unchanged)\". Also fails with a type (`let x: Nat :=`) and patterns `let () :=` / `let (a, b) :=` (those report `Match{` for `Let{`). `let x := (1; 2)` is fine. Overmind's inference (output not seen): fmt joins the value onto the `:=` line without brackets, where a `;` after a let's value ends the value (docs/syntax.md); the value needs brackets or must stay on its own line.\n\nNot new: fails at 7eb638d6c and 59dd93503 too. Found by Overmind fuzz:fmt batch 146, SEED=0x26112692 CASES=1000000, case 591941, at 96345c362.\n\nPossibly the same cause as SW-5361 (test:all fuzz: Match{ becomes Seq(); orchestrator's guess, unchecked). Bug fix carries a golden test; check tools/fmt behaves the same.\n\nCorrection (Overmind): the pattern forms let () := and let (a, b) := report 'the original has Match{ where the output has Seq(' — the same message as SW-5361, which makes a shared cause likelier. let x := / let x: Nat := report Let{ → Seq(.",
+      "body": "Reproducer (stitchwort check accepts it; no comments involved):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  let x :=\n    1; 2\n  x + p\n\nfmt: \"formatter bug … tree: the output parses to a different tree: the original has `Let{` where the output has `Seq(` (file left unchanged)\". Also fails with a type (`let x: Nat :=`) and patterns `let () :=` / `let (a, b) :=` (those report `Match{` for `Let{`). `let x := (1; 2)` is fine. Overmind's inference (output not seen): fmt joins the value onto the `:=` line without brackets, where a `;` after a let's value ends the value (docs/syntax.md); the value needs brackets or must stay on its own line.\n\nNot new: fails at 7eb638d6c and 59dd93503 too. Found by Overmind fuzz:fmt batch 146, SEED=0x26112692 CASES=1000000, case 591941, at 96345c362.\n\nPossibly the same cause as SW-5361 (test:all fuzz: Match{ becomes Seq(); orchestrator's guess, unchecked). Bug fix carries a golden test; check tools/fmt behaves the same.\n\nCorrection (Overmind): the pattern forms let () := and let (a, b) := report 'the original has Match{ where the output has Seq(' — the same message as SW-5361, which makes a shared cause likelier. let x := / let x: Nat := report Let{ → Seq(.\n\nCause: a Seq let value went on the := line, where ; starts the let's body. Fix: body_after puts a Seq value below := like a Block (crates/fmt/src/printer/rules.rs). SW-5361 is the same cause (case 49347 passes). tools/fmt refuses block lets (notYet), unverified by run. Model result: Sonnet, worked, 4 min (est. 30).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "d0f0a5cb8",
+        "b9d4efe49"
+      ]
     },
     {
       "id": 5371,
@@ -33688,6 +33697,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5387's lane (1 Dec 2026), unchecked: crates/elab/src/autobind.rs walk_at. Reproduce first; decide whether an argument of a bound type-valued variable counts as a type.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5391,
+      "title": "membership.rs: without_implicits hands out a value that panics if printed; open the container's type with fresh metavariables inside container_kind's snapshot instead",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5359's lane (1 Dec 2026): only a doc comment guards it now.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5392,
+      "title": "Formatter: probe a let whose value is itself a let (let x := let y := 1; y) for the same ; ambiguity as SW-5370",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5370's lane (1 Dec 2026), unchecked.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
