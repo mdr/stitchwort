@@ -2791,6 +2791,8 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
                 // `(f a) b` is the call `f a b`, so it performs what `f`
                 // does given both; `(f a)` alone is judged as a call of
                 // one argument (SW-5448).
+                // Depth: each call goes one pair of written brackets in, so
+                // the parser's nesting limit bounds it.
                 Some(call) => call_performs(cx, call, explicit, live)?,
                 None => may_perform(cx, other)?,
             },

@@ -6423,54 +6423,58 @@ fn only_lambdas_depend_on_it(rest: &Term, args: &[Arg]) -> bool {
 /// The domain and codomain of `ty`, a function type with an explicit
 /// parameter (made one, if it's unknown).
 pub(crate) fn function_parts(cx: &mut Ctx, ty: &Value) -> Result<(Value, Closure)> {
-    match force(&cx.g(), ty.clone())? {
-        Value::Pi(_, Icit::Explicit, dom, cod, _) => Ok(((*dom).clone(), cod)),
-        Value::Neutral(Head::Meta(_), _) => {
-            // Unknown type: it must be a function type.
-            let dom = cx.fresh_meta();
-            let dom = cx.eval(&dom)?;
-            let mark = cx.mark();
-            cx.bind_hidden("x".into(), dom.clone());
-            let cod = cx.fresh_meta();
-            cx.reset(mark);
-            let cod = Closure {
-                env: cx.env.as_slice().into(),
-                body: Rc::new(cod),
-            };
-            let pi = Value::Pi(
-                "x".into(),
-                Icit::Explicit,
-                Rc::new(dom.clone()).into(),
-                cod.clone(),
-                ProofMark::Unknown,
-            );
-            if !cx.unify(ty, &pi)? {
-                return Err(cx.mismatch(&pi, ty));
+    let mut ty = ty.clone();
+    loop {
+        return match force(&cx.g(), ty.clone())? {
+            Value::Pi(_, Icit::Explicit, dom, cod, _) => Ok(((*dom).clone(), cod)),
+            Value::Neutral(Head::Meta(_), _) => {
+                // Unknown type: it must be a function type.
+                let dom = cx.fresh_meta();
+                let dom = cx.eval(&dom)?;
+                let mark = cx.mark();
+                cx.bind_hidden("x".into(), dom.clone());
+                let cod = cx.fresh_meta();
+                cx.reset(mark);
+                let cod = Closure {
+                    env: cx.env.as_slice().into(),
+                    body: Rc::new(cod),
+                };
+                let pi = Value::Pi(
+                    "x".into(),
+                    Icit::Explicit,
+                    Rc::new(dom.clone()).into(),
+                    cod.clone(),
+                    ProofMark::Unknown,
+                );
+                if !cx.unify(&ty, &pi)? {
+                    return Err(cx.mismatch(&pi, &ty));
+                }
+                Ok((dom, cod))
             }
-            Ok((dom, cod))
-        }
-        // A call's result in a row nothing has settled, as
-        // `[double, succ].foldRight id (g f => x => g (f x))` gives with the
-        // lambda pure: given an argument, it is a function, which a
-        // computation isn't, so the row is the empty one (SW-5451).
-        other if let Some(value) = effects::unknown_bare_value(cx, &other)? => {
-            effects::settle_empty(cx, &other)?;
-            function_parts(cx, &value)
-        }
-        other => {
-            let error = cx.error(
-                "E-NOT-A-FUNCTION",
-                "this isn't a function",
-                format!(
-                    "it's applied to an argument, but its type is `{}`",
-                    cx.show(&other)
-                ),
-            );
-            Err(match crate::reading::cons_step_note(cx, &other)? {
-                Some(note) => error.with_note(note),
-                None => error,
-            })
-        }
+            // A call's result in a row nothing has settled, as
+            // `[double, succ].foldRight id (g f => x => g (f x))` gives with the
+            // lambda pure: given an argument, it is a function, which a
+            // computation isn't, so the row is the empty one (SW-5451).
+            other if let Some(value) = effects::unknown_bare_value(cx, &other)? => {
+                effects::settle_empty(cx, &other)?;
+                ty = value;
+                continue;
+            }
+            other => {
+                let error = cx.error(
+                    "E-NOT-A-FUNCTION",
+                    "this isn't a function",
+                    format!(
+                        "it's applied to an argument, but its type is `{}`",
+                        cx.show(&other)
+                    ),
+                );
+                Err(match crate::reading::cons_step_note(cx, &other)? {
+                    Some(note) => error.with_note(note),
+                    None => error,
+                })
+            }
+        };
     }
 }
 
