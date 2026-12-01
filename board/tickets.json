@@ -1,5 +1,5 @@
 {
-  "next": 5372,
+  "next": 5373,
   "tickets": [
     {
       "id": 47,
@@ -33349,6 +33349,23 @@
       ],
       "epic": "std-library",
       "body": "From AoC 2026 day 1 (the AoC agent, pushed as 152d1c514), proved in aoc/src/Aoc/Year2026/Day01/Proofs/Ranking.sw under \"Std candidates\". Move into std next to List.Pairwise's lemmas (crates/elab/src/std/List/SortLemmas.sw, or a List/Pairwise.sw if it reads better), with API docs; then message the AoC agent so day 1 switches over (it adopts them itself, memory aoc2018-adopts-own-requests).\n\n- pairwiseOfMap (Ranking.sw:18): Pairwise rel (xs.map f) → Pairwise (x y => rel (f x) (f y)) xs. Add the converse too if cheap (an iff).\n- pairwiseImplies (Ranking.sw:29): (∀ x y, rel1 x y → rel2 x y) → Pairwise rel1 xs → Pairwise rel2 xs.\n- pairwiseSnoc (Ranking.sw:39): Pairwise rel xs → All (x => rel x last) xs → Pairwise rel (xs ++ [last]).\n- pairwiseReverse (Ranking.sw:49): Pairwise rel xs → Pairwise (x y => rel y x) xs.reverse.\n\nChecked 1 Dec: std has pairwiseOfSorted(On), pairwiseAppendLeft, pairwiseAppendAcross, pairwiseRunsMerge; none of these four. Orchestrator's call: FirstThree.sw:14 notMemFrontAnd (x ∉ front ++ back → last ∈ back → x ∉ front ++ [last]) stays in the day, too specific for std.\n\nRoutine proof lane (Sonnet). Check the statements match the names.\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5372,
+      "title": "Editor: an old language server colours a changed std file with the old file's positions (words in Sort.sw's doc comments coloured)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:cosmetic"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt saw words inside Sort.sw's doc comments coloured (1 Dec 2026, e.g. \"or the list itself if `x` isn't\" with \"or\", \"he l\", \"t i\", \"f i\", \"is\" in the keyword/name colour).\n\nCause (measured): his language server process started 30 Nov 20:34, before the std lint sweep (3c47a86d0, 23:03) moved Sort.sw's lines by two. std is built into the binary, so the server's names and positions are the old Sort.sw's, painted onto the new text: old line 173 `test \"List.sort by Ord.reverse\" := List.sort [ord := Ord.reverse]` lands its List/sort/ord/Ord/reverse spans on exactly the coloured fragments of new line 173; old line 165's List.Sorted/Nat.leq spans give \"hol\", \"s o\", \" ea\", \"ry l\", \"ter on\" on new 165, as in the screenshot.\n\nTwo follow-ups:\n1. When a std (library) file's open text differs from the std the server was built with, send no semantic tokens (and no position-based answers: hover, go to, inlay hints) for it, or answer from the open text; never paint old positions onto new text.\n2. SW-5340's restart-on-rebuild didn't fire: the binary was rebuilt at 07:21 but the 20:34 server kept running, presumably because the extension with SW-5340 (installed 21:48) wasn't loaded until a window reload. Check; nothing to fix if so.\n\nReproduce: run a server built before a std change on the changed file. Bug fix carries a test.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
