@@ -1083,12 +1083,23 @@ fn a_last_comma_on_its_own_line_leaves_a_blank_line_between_the_comments_around_
 fn a_lambda_before_a_semicolon_keeps_its_body_after_the_arrow() {
     check(
         "def lambdaValue: Nat := (let f := (n: Nat\n-- c\n) => n + 1; f 2)\n",
-        "def lambdaValue: Nat :=\n  (let f := (n: Nat\n     -- c\n   ) => n + 1;\n   f 2)\n",
+        "def lambdaValue: Nat :=\n  (let f :=\n  (n: Nat\n    -- c\n  ) =>\n  n + 1; f 2)\n",
     );
     let name = long(100);
     check(
         &format!("def lambdaValue: Nat := (let f := (n: Nat) => n + {name}; f 2)\n"),
         &format!("def lambdaValue: Nat :=\n  (let f := (n: Nat) => n\n     + {name};\n   f 2)\n"),
+    );
+}
+
+/// A sequence as a definition's or an arm's body joins the `:=` or `=>`
+/// line; only a `let`'s value goes below (SW-5370, SW-5425).
+#[test]
+fn a_sequence_body_joins_its_line() {
+    check("def f: Nat :=\n  0; 1\n", "def f: Nat := 0; 1\n");
+    check(
+        "def g (o: Option Nat): Nat := match o with\n  | Some k =>\n    0; k\n  | None => 1; 2\n",
+        "def g (o: Option Nat): Nat := match o with\n  | Some k => 0; k\n  | None => 1; 2\n",
     );
 }
 

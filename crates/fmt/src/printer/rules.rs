@@ -1098,6 +1098,14 @@ impl<'a> Rules<'a> {
     /// all of it fits; on the line if it is a `match`, `calc`, comma bracket,
     /// text block or hug whose first line fits; else below.
     fn body_after(&mut self, value: &[Element<'_>]) -> (Doc, Doc) {
+        self.body_after_in(value, false)
+    }
+
+    /// `body_after`, where `let_value` says the value is a `let`'s: a
+    /// sequence there goes below, since its `;` on the `:=` line would
+    /// read as the `let`'s own (SW-5370). A definition's or an arm's
+    /// sequence body has no such `;` and joins the line.
+    fn body_after_in(&mut self, value: &[Element<'_>], let_value: bool) -> (Doc, Doc) {
         let doc = Doc::shared(self.join(value));
         let below = Doc::nest(2, Doc::concat([Doc::HardLine, doc.clone()]));
         // A comment ending the `:=` line (or `=>`) puts the value below
@@ -1110,7 +1118,8 @@ impl<'a> Rules<'a> {
         if after_comment
             || value.first().is_some_and(|&el| {
                 self.has_leading(el)
-                    || matches!(Self::kind(el), Some(NodeKind::Block | NodeKind::Seq))
+                    || Self::kind(el) == Some(NodeKind::Block)
+                    || (let_value && Self::kind(el) == Some(NodeKind::Seq))
             })
         {
             return (below.clone(), below);
@@ -1601,7 +1610,7 @@ impl<'a> Rules<'a> {
         };
         // As a header (S6): a value after a `let` line that broke goes below.
         let head = self.join(&children[..=assign]);
-        let (below, choice) = self.body_after(&children[assign + 1..]);
+        let (below, choice) = self.body_after_in(&children[assign + 1..], true);
         // An expression `let`'s value never goes below a header that broke:
         // a value starting a line is a block, where the `;` after it
         // would be a sequence's, not the `let`'s.
