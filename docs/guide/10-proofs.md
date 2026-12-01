@@ -1387,6 +1387,15 @@ theorem doubleIsTimesTwo: double = (n => 2 * n) := Quot.funext Nat (n => Nat) do
 Quot.sound
 ```
 
+`Function.ext` is that theorem with the function types inferred from the goal, for functions whose result type doesn't depend on the argument. It needs only the pointwise proof, and it proves equations about composites (`∘`, see "Composition" in the functions chapter) the same way: the composite unfolds to a lambda, so each side is checked at a general argument. `Function.leftInverse` states the common case, `g ∘ f = id` from `g (f x) = x`.
+
+<!-- snippet: proofs.sw#ext -->
+```stitchwort
+theorem doubleIsTimesTwoExt: double = (n => 2 * n) := Function.ext twiceIsDouble
+
+theorem addAfterAdd: (n => n + 1) ∘ (n => n + 2) = (n => n + 3) := Function.ext (n => byComputing)
+```
+
 `stitchwort axioms` answers for one theorem. A theorem can also check and still be worth little: a lemma it uses may be an unfinished `?`, or its hypotheses may contradict each other, so that it proves its conclusion only for inputs that don't exist (`theorem vacuous (n: Nat) (h: n + 1 = 0): n = 42 := arithmetic` checks). `stitchwort audit` looks at every theorem of a file, a namespace or a project for these and for axioms you didn't allow, and prints a line for each one with a finding:
 
 <!-- output: audit proofs.sw sumFastIsSum -->

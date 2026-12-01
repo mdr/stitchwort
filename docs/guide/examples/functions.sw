@@ -90,6 +90,15 @@ test "compare a pipeline" := [1, 2, 3, 4] |> List.filter (n => n % 2 == 0) == [2
 test "a pipe after ∧" := wordLengths "" == [] ∧ ["a", "b"] |> .length == 2
 -- end pipe-precedence
 
+-- begin composition
+def wordCount: Text → Nat := .trim >> .split ' ' >> .length
+
+def wordCountBackwards: Text → Nat := .length ∘ .split ' ' ∘ .trim
+
+test "composition" := wordCount "the quick fox" == 3 ∧ wordCountBackwards "the quick fox" == 3
+test "a composite is a function" := ["a b", "c"].map (.split ' ' >> .length) == [2, 1]
+-- end composition
+
 -- begin sections
 def distances (points: List Point): List Nat := points.map .manhattan
 

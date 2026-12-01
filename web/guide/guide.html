@@ -26,6 +26,11 @@
   <pre data-src="50-new-types.sw"></pre>
 </section>
 
+<section data-slug="composition" data-title="Composing functions: ∘, &lt;&lt; and &gt;&gt;">
+  <p><code>g ∘ f</code> is the function that runs <code>f</code>, then <code>g</code>; <code>g &lt;&lt; f</code> is the same with an ASCII spelling, and <code>f &gt;&gt; g</code> writes it in the order the steps run, so <code>.score &gt;&gt; show</code> reads as a pipeline. A composite is a function like any other: pass it to <code>map</code>, or name it. It is tighter than arithmetic and looser than application. Laws about composites are proved pointwise: <code>Function.ext</code> turns a proof for every argument into an equation of functions, and <code>Function.leftInverse</code> proves <code>g ∘ f = id</code> from <code>g (f x) = x</code>.</p>
+  <pre data-src="51-composition.sw"></pre>
+</section>
+
 <section data-slug="variant-fields" data-title="Constructors with named fields">
   <p>Declare a constructor's fields in braces, <code>| Circle { id: Text, radius: Nat }</code>, and you can use their names. <code>Circle { radius = 3, id }</code> builds one by name, in any order, and a pattern <code>Circle { radius, .. }</code> picks fields by name. When every constructor has a field of the same name and type, as <code>id</code> is here, the field works on the whole type: <code>shape.id</code> reads it and <code>{ shape | id = x }</code> changes it, whichever constructor the shape is. A constructor declared with brackets, like <code>Some</code>, takes braces as a record argument instead: <code>Some { name = "tea", price = 3 }</code>.</p>
   <pre data-src="04-variant-fields.sw"></pre>

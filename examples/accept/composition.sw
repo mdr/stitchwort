@@ -2,7 +2,7 @@
 -- after `f`, `g << f` is the same, and `f >> g` is the same term written
 -- in the order the functions run.
 
-import Std (Either, Fail, Function, Quot)
+import Std (Either, Fail, Function, id)
 
 def double (n: Nat): Nat := n * 2
 
@@ -82,4 +82,9 @@ theorem factorDistribute ∀ (p: (a, Either b c)): factor (distribute p) = p := 
   | (x, Right z) => byComputing
 
 theorem factorAfterDistribute: factor ∘ distribute = ((p: (Nat, Either Bool Text)) => p) :=
-  Quot.funext _ _ _ _ factorDistribute
+  Function.ext factorDistribute
+
+-- The same with `id`, by name: `Function.leftInverse` is `Function.ext`
+-- with the equation spelled `g ∘ f = id`.
+theorem factorLeftInverse: factor ∘ distribute = (id: (Nat, Either Bool Text) → (Nat, Either Bool Text)) :=
+  Function.leftInverse factorDistribute

@@ -205,6 +205,22 @@ test "a pipe after ∧" := wordLengths "" == [] ∧ ["a", "b"] |> .length == 2
 
 The second test is `(wordLengths "" == []) ∧ ((["a", "b"] |> .length) == 2)`. To pipe the result of a comparison, bracket it: `(a == b) |> f`.
 
+## Composition
+
+`g ∘ f` is the function that runs `f`, then `g`: `(g ∘ f) x` is `g (f x)`. `<<` is the ASCII spelling of `∘`, and `f >> g` is the same function written in the order the steps run, so a pipeline of steps reads left to right. Each function can be a name, a lambda or a section (`.trim`), and a composite is a function like any other, to pass to `map` or to give a name:
+
+<!-- snippet: functions.sw#composition -->
+```stitchwort
+def wordCount: Text → Nat := .trim >> .split ' ' >> .length
+
+def wordCountBackwards: Text → Nat := .length ∘ .split ' ' ∘ .trim
+
+test "composition" := wordCount "the quick fox" == 3 ∧ wordCountBackwards "the quick fox" == 3
+test "a composite is a function" := ["a b", "c"].map (.split ' ' >> .length) == [2, 1]
+```
+
+`∘` binds tighter than arithmetic and looser than application, so `g ∘ f x` is `g ∘ (f x)`; to apply a composite, bracket it: `(g ∘ f) x`, or pipe into it: `x |> g ∘ f`. A chain of `∘` or of `>>` needs no brackets, but the two can't be mixed in one chain without them. If either function performs abilities, so does the composite. Laws about composites are in the proofs chapter.
+
 ## Sections
 
 `.name args` with nothing before the dot is a short function: `.manhattan` is `p => p.manhattan`, and `.split ','` is `t => t.split ','`, which is `t => Text.split t ','`. As an argument, a section with arguments needs brackets:
