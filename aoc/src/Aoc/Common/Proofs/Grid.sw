@@ -198,7 +198,7 @@ def aroundBlock (r c: Nat): List Position :=
 theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): touching at other = True :=
   match at, other with
     | { row = r, column = c }, { row = a, column = b } =>
-      let (Both inBlock other) :=
+      let (Both inBlock apart) :=
         List.memFilter (aroundBlock r c) (near => not (near.row == r && near.column == c)) member
       List.anyElim
         (row =>
@@ -219,7 +219,7 @@ theorem aroundTouching ∀ (at other: Position) (member: other ∈ at.around): t
               let sameColumn: column = b := Eq.cong Position.column same
               let (Both rowAbove rowBelow) := ((List.memRange _ _ _).forward inRows)
               let (Both columnLeft columnRight) := ((List.memRange _ _ _).forward inColumns)
-              touchingOfBounds r c a b (arithmetic) (arithmetic) (arithmetic) (arithmetic) other))
+              touchingOfBounds r c a b (arithmetic) (arithmetic) (arithmetic) (arithmetic) apart))
 
 --| ...and every touching position is around.
 theorem touchingAround ∀ (at other: Position) (near: touching at other = True): other ∈ at.around :=

@@ -197,7 +197,8 @@ theorem downPath ∀ (allowed: Position → Bool) (column row count: Nat)
 
 --| Along the top row, then down the last column, of `height` rows and
 --| `width` columns.
-def route (height width: Nat): List Position := rightSteps 0 0 (width - 1) ++ downSteps 0 (width - 1) (height - 1)
+def route (height width: Nat): List Position :=
+  rightSteps (row := 0) (column := 0) (width - 1) ++ downSteps (row := 0) (column := width - 1) (height - 1)
 
 --| If every position within `height` rows and `width` columns is allowed,
 --| the route is a path from the top left to the bottom right.

@@ -21,7 +21,7 @@ def chosen (slots: List (Slot a)): List a := slots.filterMap .choice
 
 --| The values this position could still take, leaving out those in `taken`.
 def Slot.remaining [auto eq: DecEq a] (slot: Slot a) (taken: List a): List a :=
-  slot.candidates.filter (value => not (taken.contains value))
+  slot.candidates.filter (value => not (value ∈ taken))
 
 --| Settles the first position not yet settled that has one value left, or
 --| `None` if there is none.
@@ -38,10 +38,7 @@ def settle [auto eq: DecEq a] (taken: List a): List (Slot a) → Option (List (S
 --| Every position's value, if every position is settled.
 def allSettled: List (Slot a) → Option (List a)
   | [] => Some []
-  | [slot, ..slots] =>
-    match slot.choice with
-      | Some value => (allSettled slots).map (Cons value)
-      | None => None
+  | [slot, ..slots] => slot.choice.flatMap (value => (allSettled slots).map (Cons value))
 
 --| Settles positions one at a time until all are, in at most `rounds`
 --| rounds (each settles one, so as many rounds as positions are enough);

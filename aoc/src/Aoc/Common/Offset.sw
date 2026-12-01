@@ -47,12 +47,8 @@ def Position.minus (position from: Position): Offset :=
 --| The position `offset` away: `None` above row 0 or left of column 0.
 --| Past the far edges there is no limit here; `Grid.offset` bounds it.
 def Position.offset (position: Position) (offset: Offset): Option Position :=
-  match (position.row.toInt + offset.rows).toNatChecked with
-    | None => None
-    | Some row =>
-      match (position.column.toInt + offset.columns).toNatChecked with
-        | None => None
-        | Some column => Some { row, column }
+  (position.row.toInt + offset.rows).toNatChecked.flatMap (row =>
+    (position.column.toInt + offset.columns).toNatChecked.map (column => { row, column }))
 
 --| The position `offset` away, if it is on the grid's rectangle.
 def Grid.offset (grid: Grid a) (position: Position) (offset: Offset): Option Position :=
