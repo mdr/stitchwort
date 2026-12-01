@@ -286,24 +286,7 @@ pub(crate) fn record_update_bar(tokens: &[Token], bar: usize) -> bool {
             _ => {}
         }
     }
-    if stitchwort_syntax::record_braces(tokens, open) {
-        return true;
-    }
-    // `record_braces` tells a row from a record by what follows the `}`.
-    // A shorthand update, `{ r | f }`, that ends the file has nothing
-    // after it; no ability row can end a file either, so its bar is the
-    // update's (SW-5369).
-    let mut depth = 0usize;
-    for (i, token) in tokens.iter().enumerate().skip(bar + 1) {
-        match token.tok {
-            Tok::LParen | Tok::LBracket | Tok::LBrace => depth += 1,
-            Tok::RParen | Tok::RBracket if depth > 0 => depth -= 1,
-            Tok::RBrace if depth > 0 => depth -= 1,
-            Tok::RBrace => return tokens.get(i + 1).is_none(),
-            _ => {}
-        }
-    }
-    false
+    stitchwort_syntax::record_braces(tokens, open)
 }
 
 #[cfg(test)]
