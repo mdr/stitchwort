@@ -3639,7 +3639,10 @@ fn infer_unnamed_head_app(cx: &mut Ctx, head: &Expr, args: &[Arg]) -> Result<(Te
             Term::Nat(Rc::new(n.clone())),
             Value::Data(nat(cx)?, Vec::new().into()),
         ),
-        _ => infer(cx, head)?,
+        _ => match in_place_lambda(cx, head, args)? {
+            Some(done) => return Ok(done),
+            None => infer(cx, head)?,
+        },
     };
     match apply_args(cx, head, args) {
         Err(e)
@@ -3657,6 +3660,66 @@ fn infer_unnamed_head_app(cx: &mut Ctx, head: &Expr, args: &[Arg]) -> Result<(Te
         }
         result => result,
     }
+}
+
+/// `head args`, where `head` is a lambda without parameter types called in
+/// place, as `(∘)` is in `(∘) double succ 3`: the arguments for its first
+/// parameters are elaborated first, and the lambda with those parameters'
+/// types known. Elaborated alone, the lambda would have to type `g (f x)`
+/// with `g`'s type unknown: a function type whose result depends on
+/// `f x`, which can't be solved as the lambda's result (SW-5451). Only
+/// for the leading arguments that are names, fields or calls, whose types
+/// don't wait for the type expected of them as a literal's do, and that
+/// perform nothing. `None` where there are none, or that fails: the
+/// lambda is then elaborated alone, as any other head.
+#[inline(never)]
+fn in_place_lambda(cx: &mut Ctx, head: &Expr, args: &[Arg]) -> Result<Option<(Term, Value)>> {
+    let mut lambda = head;
+    while let Expr::Bracketed(inner, _) = lambda {
+        lambda = inner;
+    }
+    if !matches!(lambda, Expr::Lam(..)) || lambda.section_name().is_some() {
+        return Ok(None);
+    }
+    let (names, _) = curried_lambda(lambda);
+    let mut values = Vec::new();
+    for arg in args.iter().take(names.len()) {
+        match arg {
+            Arg::Explicit(e @ (Expr::Var(_) | Expr::Field(..) | Expr::App(..)))
+                if !effects::may_perform(cx, e)? =>
+            {
+                values.push(*e);
+            }
+            _ => break,
+        }
+    }
+    if values.is_empty() {
+        return Ok(None);
+    }
+    crate::undo::attempt(cx, |cx| {
+        let mut terms = Vec::new();
+        let mut types = Vec::new();
+        for value in &values {
+            let (term, ty) = infer(cx, value)?;
+            let (term, ty) = insert(cx, term, ty)?;
+            terms.push(term);
+            types.push(ty);
+        }
+        let names: Vec<Name> = names.iter().map(|name| name.text.as_str().into()).collect();
+        let (mut term, mut ty) = infer_lambda_given(cx, lambda, &names, &types)?;
+        let g = cx.g();
+        for arg in terms {
+            let Value::Pi(_, _, _, cod, _) = force(&g, ty)? else {
+                unreachable!("the lambda's type has a parameter for each argument")
+            };
+            ty = cod.apply(&g, cx.eval(&arg)?)?;
+            term = Term::App(Rc::new(term), Rc::new(arg), Icit::Explicit);
+        }
+        match &args[values.len()..] {
+            [] => Ok((term, ty)),
+            rest => apply_args(cx, (term, ty), rest),
+        }
+    })
 }
 
 /// [`infer_app_with`] of a name that isn't a variable, before it's looked
@@ -3876,13 +3939,43 @@ fn settle_inferred_row(cx: &Ctx, row: &Term, value: &Value) -> Result<()> {
 /// and its later uses to work out. A body that may perform abilities
 /// works out the row of its result too.
 fn infer_lambda(cx: &mut Ctx, lambda: &Expr, names: &[Name]) -> Result<(Term, Value)> {
+    infer_lambda_given(cx, lambda, names, &[])
+}
+
+/// [`infer_lambda`], with the types of its first parameters `given`: the
+/// lambda is checked against a function type that takes those, and whose
+/// later parameters' and result's types are unknowns that can't depend on
+/// them. Called in place, the lambda's given parameters are its arguments,
+/// so an unknown that depended on one would be left applied to an
+/// argument (`?t double`), which nothing solves (SW-5451).
+fn infer_lambda_given(
+    cx: &mut Ctx,
+    lambda: &Expr,
+    names: &[Name],
+    given: &[Value],
+) -> Result<(Term, Value)> {
     let (row, row_value) = inferred_row(cx)?;
     let body = match lambda {
         Expr::Lam(..) => Some((curried_lambda(lambda).1, &row_value)),
         _ => None,
     };
-    let fresh = fresh_function_type_in(cx, names, body)?;
-    let ty = cx.eval(&fresh.term)?;
+    let fresh = fresh_function_type_in(cx, &names[given.len()..], body)?;
+    let g = cx.g();
+    let mut written = match given.len() {
+        0 => fresh.term,
+        n => fresh.term.shift(&g, n, 0)?,
+    };
+    for (i, (name, ty)) in names.iter().zip(given).enumerate().rev() {
+        let dom = cx.quote_folded(ty)?.shift(&g, i, 0)?;
+        written = Term::Pi(
+            name.clone(),
+            Icit::Explicit,
+            Rc::new(dom),
+            Rc::new(written),
+            ProofMark::Unknown,
+        );
+    }
+    let ty = cx.eval(&written)?;
     let term = check(cx, lambda, &ty)?;
     if fresh.result_performs {
         settle_inferred_row(cx, &row, &row_value)?;
@@ -6318,6 +6411,14 @@ pub(crate) fn function_parts(cx: &mut Ctx, ty: &Value) -> Result<(Value, Closure
                 return Err(cx.mismatch(&pi, ty));
             }
             Ok((dom, cod))
+        }
+        // A call's result in a row nothing has settled, as
+        // `[double, succ].foldRight id (g f => x => g (f x))` gives with the
+        // lambda pure: given an argument, it is a function, which a
+        // computation isn't, so the row is the empty one (SW-5451).
+        other if let Some(value) = effects::unknown_bare_value(cx, &other)? => {
+            effects::settle_empty(cx, &other)?;
+            function_parts(cx, &value)
         }
         other => {
             let error = cx.error(

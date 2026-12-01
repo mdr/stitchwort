@@ -26,10 +26,10 @@ test "piped" := 3 |> double ∘ succ == 8 && 3 |> succ >> double == 8
 test "sections" :=
   (∘ succ) double 3 == 8 && (double ∘) succ 3 == 8 && (>> double) succ 3 == 8 && (succ >>) double 3 == 8
 
--- The operator alone, `(∘)`, is `g f => g ∘ f`.
-def applyBoth (op: (Nat → Nat) → (Nat → Nat) → Nat → Nat) (x: Nat): Nat := op double succ x
-
-test "bare operator" := applyBoth (∘) 3 == 8 && applyBoth (>>) 3 == 7
+-- The operator alone, `(∘)`, is `g f => g ∘ f`, called in place or given
+-- one function.
+test "bare operator" :=
+  (∘) double succ 3 == 8 && (>>) double succ 3 == 7 && [succ].map ((∘) double) |> .map (h => h 3) == [8]
 
 type Person = { name: Text, age: Nat }
 
