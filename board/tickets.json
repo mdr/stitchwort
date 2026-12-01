@@ -34098,7 +34098,7 @@
     {
       "id": 5411,
       "title": "Std: List.minUniqueBy / maxUniqueBy (the strictly smallest/largest by key, None on empty or tie) and a one-pass NonEmptyList.minMaxOf, with lemmas (AoC request)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5411",
       "labels": [
