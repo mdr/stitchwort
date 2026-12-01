@@ -913,6 +913,11 @@ theorem List.sortSorted ∀ [auto ord: Ord a] (xs: List a):
     List.Sorted (x y => Ordering.isLessEq (Ord.compare x y)) (List.sort xs) :=
   List.sortBySorted Ord.compare Ord.leTotal xs
 
+--| Sorted downwards: each element is at least the next.
+theorem List.sortDescendingSorted ∀ [auto ord: Ord a] (xs: List a):
+    List.Sorted (x y => Ordering.isLessEq (Ord.compare y x)) (List.sortDescending xs) :=
+  List.sortBySorted (x y => Ord.compare y x) (x y => Ord.leTotal y x) xs
+
 --| `isLessEq` is "not `Greater`".
 theorem Ordering.notGreaterOfIsLessEq ∀ (c: Ordering) (h: Ordering.isLessEq c = True): c ≠ Greater := e =>
   Bool.falseNotTrue (rewrite e at h)
@@ -2166,6 +2171,18 @@ theorem List.sortOnEq ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
 
 theorem List.sortOnPerm ∀ [auto ord: Ord k] (xs: List a) (key: a → k): List.Perm (List.sortOn xs key) xs :=
   List.sortByPerm xs (x y => Ord.compare (key x) (key y))
+
+theorem List.sortDescendingPerm ∀ [auto ord: Ord a] (xs: List a): List.Perm (List.sortDescending xs) xs :=
+  List.sortByPerm xs (x y => Ord.compare y x)
+
+theorem List.sortOnDescendingPerm ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
+    List.Perm (List.sortOnDescending xs key) xs :=
+  List.sortByPerm xs (x y => Ord.compare (key y) (key x))
+
+--| Sorted downwards by key: each key is at least the next.
+theorem List.sortOnDescendingSorted ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
+    List.Sorted (x y => Ordering.isLessEq (Ord.compare (key y) (key x))) (List.sortOnDescending xs key) :=
+  List.sortBySorted (x y => Ord.compare (key y) (key x)) (x y => Ord.leTotal (key y) (key x)) xs
 
 --| The keys of the sorted list are the sorted keys.
 theorem List.sortOnMap ∀ [auto ord: Ord k] (xs: List a) (key: a → k):
