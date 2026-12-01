@@ -33821,7 +33821,7 @@
     {
       "id": 5397,
       "title": "Bounded quantifiers stage 1: parse ∀/∃ (x ∈ c) and ((x: T) ∈ c), lower to the written-out form, errors, Rust formatter, docs and tour page (D3841, D3842)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5397",
       "labels": [
@@ -33829,10 +33829,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Stage 1 of docs/proposals/bounded-quantifiers.md (SW-5393). D3841 and D3842 decided by Matt, 1 Dec 2026. Expected 45 min.\n\nLane started 11:28 1 Dec (Opus, est. 45 min).\n\nDone 11:58 (Opus, ~30 min of 45): commit 813fd3529. Parser BoundedParam in ∀ and ∃, lowering to the written-out form, E-PARSE for pattern/other relation/->, elaboration notes for range and unknown type, Rust fmt test, accept + 6 reject examples, hash_stability case (sugar = written-out), docs (syntax.md, guide ch. 10, tour 36, D1206 line). Finding: `arithmetic` can't prove `∀ (n: Nat) => n ∈ [1, 2, 3] → n < 5` (its membership case split stops at `3 = n ∨ Void`), written-out form too.",
+      "body": "Stage 1 of docs/proposals/bounded-quantifiers.md (SW-5393). D3841 and D3842 decided by Matt, 1 Dec 2026. Expected 45 min.\n\nLane started 11:28 1 Dec (Opus, est. 45 min).\n\nDone 11:58 (Opus, ~30 min of 45): commit 813fd3529. Parser BoundedParam in ∀ and ∃, lowering to the written-out form, E-PARSE for pattern/other relation/->, elaboration notes for range and unknown type, Rust fmt test, accept + 6 reject examples, hash_stability case (sugar = written-out), docs (syntax.md, guide ch. 10, tour 36, D1206 line). Finding: `arithmetic` can't prove `∀ (n: Nat) => n ∈ [1, 2, 3] → n < 5` (its membership case split stops at `3 = n ∨ Void`), written-out form too.\n\nModel result: Opus, worked, 26 min (est. 45). Orchestrator verifier: bounded/logic examples 7, hash_stability + syntax + fmt + guide + soundness 17, all pass.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "813fd3529",
+        "c3f7d6e72"
+      ]
     },
     {
       "id": 5398,
