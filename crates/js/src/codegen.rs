@@ -900,14 +900,19 @@ impl<'g> Gen<'g> {
     ///
     /// A definition isn't inlined into a `match` lifted out of it:
     /// `f.%match1` calls `f`, which loops, rather than holding a copy of it.
-    pub(crate) fn inlines_member(&self, member: DefId, call: &SelfCall) -> bool {
+    pub(crate) fn inlines_member(
+        &self,
+        member: DefId,
+        member_variant: bool,
+        call: &SelfCall,
+    ) -> bool {
         let def = self.g.def(call.id);
         let Some(group) = def.group().as_deref() else {
             return false;
         };
-        // A member's body is the generic one, which a variant's loop
-        // doesn't reach: it calls the member's variant instead.
-        if call.variant {
+        // A variant's loop reaches the member's variant (an empty-row call,
+        // whose body `inline_helper` takes), not its generic body.
+        if call.variant && !member_variant {
             return false;
         }
         if member == call.id || !group.contains(&member) || call.inlined.borrow().contains(&member)
@@ -1848,7 +1853,7 @@ impl<'g> Gen<'g> {
             /// The parameters, the body, and the environment's size there.
             FnHole(Vec<stitchwort_core::Name>, Term, usize),
         }
-        let member = self.inlines_member(id, call);
+        let member = self.inlines_member(id, variant, call);
         let mut bound = Vec::new();
         let mut any_hole = false;
         for (i, arg) in args.iter().enumerate() {
