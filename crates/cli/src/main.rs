@@ -18,6 +18,7 @@ use stitchwort_syntax::{Diagnostic, Severity, SourceMap, parse_namespace_line};
 
 mod breaks_cmd;
 mod build;
+mod check_fix;
 mod doc_cmd;
 mod lint_cmd;
 mod lint_std;
@@ -586,6 +587,33 @@ enum Command {
         /// STITCHWORT_JOBS; `--jobs 1` runs one job
         #[arg(short = 'j', long, value_name = "N", value_parser = parse_jobs)]
         jobs: Option<usize>,
+        /// Apply the fixes the checker is certain of, check again, and
+        /// repeat until none is left, a round changes nothing, or 5 rounds
+        /// have been made. Today those are: `import` for an unknown name
+        /// (E-UNKNOWN-NAME), the missing arms of a `match`
+        /// (E-NONEXHAUSTIVE; the new arms' bodies are `?`, one arm each,
+        /// never the or-pattern alternative) and `some` in a refutable
+        /// `for` pattern (E-FOR-REFUTABLE). A fix marked `check` (a nearest
+        /// name for an unknown field, `filterMap` to `map`) is never
+        /// applied, and nor is a lint's: `lint --fix` does those, each tried
+        /// first. Prints each change (file:line, code, what), then what
+        /// `check` still reports; exits as `check` does on the final state.
+        /// Files or namespaces of the project, not `--std`
+        #[arg(
+            long,
+            conflicts_with_all = ["std", "index", "only", "counterexamples", "expand_repeatedly", "expand_walk", "expand_facts", "stdout"]
+        )]
+        fix: bool,
+        /// With --fix: print the diff of the first round and write nothing
+        /// (the later rounds need the files written; run without it to
+        /// see them)
+        #[arg(long, requires = "fix")]
+        dry_run: bool,
+        /// With --fix: print the result as JSON (version 1, as `lint --fix
+        /// --json`): `applied`, `rounds`, `files` (a diff each) and
+        /// `remaining`, the diagnostics `check` still reports
+        #[arg(long, requires = "fix")]
+        json: bool,
     },
     /// Report the lints, style suggestions with fixes (docs/syntax.md,
     /// "Lints"): what `check` reports, with every lint shown at its level,
@@ -1646,6 +1674,19 @@ fn run(cli: Cli) -> ExitCode {
     match cli.command {
         Command::Check {
             targets,
+            project,
+            fix: true,
+            dry_run,
+            json,
+            ..
+        } => check_fix::run(&check_fix::Args {
+            targets: &targets,
+            project: project.as_deref(),
+            dry_run,
+            json,
+        }),
+        Command::Check {
+            targets,
             std: true,
             warnings,
             cache,
@@ -1669,6 +1710,9 @@ fn run(cli: Cli) -> ExitCode {
             recheck,
             timings: _,
             jobs,
+            fix: _,
+            dry_run: _,
+            json: _,
         } => check(
             &targets,
             project.as_deref(),

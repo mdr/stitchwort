@@ -9,6 +9,7 @@ mod axioms;
 mod binder_chain_speed;
 mod broken_pipe;
 mod check_early;
+mod check_fix;
 mod dev_cache;
 mod dev_doc;
 mod dev_tree;
