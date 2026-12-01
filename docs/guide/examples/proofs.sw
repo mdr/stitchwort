@@ -1,5 +1,5 @@
 -- Chapter 10: proofs.
-import Std (Eq, Exists, Fail, Fin, Iff, Int, List, Nat, Option, Parse, Quot, Vec, byDecision)
+import Std (Eq, Exists, Fail, Fin, Function, Iff, Int, List, Nat, Option, Parse, Quot, Vec, byDecision)
 import Std.Exists (Witness)
 
 -- begin byComputing
@@ -376,6 +376,12 @@ theorem givesCapped ∀ (limit: Nat): Parse.Gives Parse.Invariant.any (() => cap
 -- begin funext
 theorem doubleIsTimesTwo: double = (n => 2 * n) := Quot.funext Nat (n => Nat) double (n => 2 * n) twiceIsDouble
 -- end funext
+
+-- begin ext
+theorem doubleIsTimesTwoExt: double = (n => 2 * n) := Function.ext twiceIsDouble
+
+theorem addAfterAdd: (n => n + 1) ∘ (n => n + 2) = (n => n + 3) := Function.ext (n => byComputing)
+-- end ext
 
 -- begin export
 export def clampPercent (n: Nat): Nat := clampTo 100 n
