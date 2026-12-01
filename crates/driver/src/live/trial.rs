@@ -885,21 +885,7 @@ impl LiveProject {
                 let proofless = statements
                     .then(|| settled(proofless_hash(g, DefId(i)), &mut ran_out))
                     .flatten();
-                let terms = terms.then(|| {
-                    let def = &g.env.defs()[i];
-                    DeclTerms {
-                        ty: std::rc::Rc::new(def.ty().clone()),
-                        body: def.body().cloned(),
-                        proof_result: proof_positions(g, DefId(i))
-                            .is_some_and(|positions| positions.result),
-                        names: term_diff::ref_names(
-                            g,
-                            &lifted,
-                            def.ty(),
-                            def.body().map(|body| body.as_ref()),
-                        ),
-                    }
-                });
+                let terms = terms.then(|| DeclTerms::of(g, &lifted, i));
                 decls.push(Decl {
                     name: g.env.defs()[i].path().to_string(),
                     hash,

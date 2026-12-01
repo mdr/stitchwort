@@ -185,11 +185,12 @@ fn lint_std_lists_a_hint_of_a_library_file() {
     );
 }
 
-/// SW-5342: `--std --fix=NAME --dry-run` finds the library's fixes and
-/// writes nothing. `Parse.readsInt`'s method sections move its hash
-/// (convertible), which the library's trial, comparing hashes, refuses.
+/// SW-5342, SW-5348: `--std --fix=NAME --dry-run` finds the library's fixes
+/// and writes nothing. `Parse.readsInt`'s method sections move its hash
+/// (convertible): the trial asks the kernel, which finds the new term
+/// convertible with the old, so the fix is accepted.
 #[test]
-fn lint_std_fix_refuses_a_fix_that_moves_a_hash_and_writes_nothing() {
+fn lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing() {
     let path = repository().join("crates/elab/src/std/Parse/ReadsChars.sw");
     let before = std::fs::read_to_string(&path).unwrap();
     let out = stitchwort(
@@ -204,12 +205,75 @@ fn lint_std_fix_refuses_a_fix_that_moves_a_hash_and_writes_nothing() {
     );
     let text = String::from_utf8_lossy(&out.stdout);
     assert!(
-        text.contains("refused method-section: Parse/ReadsChars.sw:")
-            && text.contains("its hash moved"),
+        text.contains("fixed method-section (convertible): Parse/ReadsChars.sw:")
+            && text.contains("6 fixes, 0 refused, 0 skipped"),
         "{text}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
     assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
+}
+
+/// SW-5348: the trial's two children. One reading the library as it was
+/// writes the old terms of named declarations (`--terms-of`); one reading an
+/// edited copy says for each whether it is convertible with its new
+/// declaration (`--old-terms`). `Option.isSome` written as `Bool.not False`
+/// for `True` is; `Option.merge` with a `Some` turned to `None` isn't; an
+/// untouched `Option.getOr` is.
+#[test]
+fn lint_std_old_terms_are_judged_by_conversion() {
+    let id = std::process::id();
+    let std = repository().join("crates/elab/src/std");
+    let edited = std::env::temp_dir().join(format!("stitchwort-lint-std-edited-{id}"));
+    let _ = std::fs::remove_dir_all(&edited);
+    copy_dir(&std, &edited);
+    let file = edited.join("Option/Option.sw");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let text = text
+        .replace("| Some x => True", "| Some x => Bool.not False")
+        .replace(
+            "| Some x, None, both => Some x",
+            "| Some x, None, both => None",
+        );
+    std::fs::write(&file, text).unwrap();
+    let names = std::env::temp_dir().join(format!("stitchwort-lint-std-names-{id}.json"));
+    let old = std::env::temp_dir().join(format!("stitchwort-lint-std-old-{id}.json"));
+    std::fs::write(
+        &names,
+        r#"["Std.Option.isSome", "Std.Option.merge", "Std.Option.getOr"]"#,
+    )
+    .unwrap();
+    let json = |dir: &Path, flag: &str, file: &Path| -> Value {
+        let out = stitchwort(
+            &repository(),
+            &[
+                "--std-dir",
+                dir.to_str().unwrap(),
+                "lint",
+                "--std",
+                "--json",
+                flag,
+                file.to_str().unwrap(),
+                "Option/Option.sw",
+            ],
+        );
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+            panic!("{e}: {}", String::from_utf8_lossy(&out.stderr));
+        })
+    };
+    let dumped = json(&std, "--terms-of", &names);
+    std::fs::write(&old, dumped["terms"].to_string()).unwrap();
+    let judged = json(&edited, "--old-terms", &old);
+    let _ = std::fs::remove_dir_all(&edited);
+    let _ = std::fs::remove_file(&names);
+    let _ = std::fs::remove_file(&old);
+    assert_eq!(
+        judged["convertible"],
+        serde_json::json!({
+            "Std.Option.isSome": true,
+            "Std.Option.merge": false,
+            "Std.Option.getOr": true,
+        })
+    );
 }
 
 /// SW-5342: `--std --fix=NAME` writes a fix its trial accepted into the
