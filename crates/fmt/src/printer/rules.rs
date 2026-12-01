@@ -1087,9 +1087,10 @@ impl<'a> Rules<'a> {
             before > 0 && self.trivia[before - 1].trailing.is_some()
         });
         if after_comment
-            || value
-                .first()
-                .is_some_and(|&el| self.has_leading(el) || Self::kind(el) == Some(NodeKind::Block))
+            || value.first().is_some_and(|&el| {
+                self.has_leading(el)
+                    || matches!(Self::kind(el), Some(NodeKind::Block | NodeKind::Seq))
+            })
         {
             return (below.clone(), below);
         }
