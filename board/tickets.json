@@ -33837,9 +33837,9 @@
     {
       "id": 5398,
       "title": "Bounded quantifiers stage 2: tools/fmt refuses the bounded binder (must-refuse test)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5398",
       "labels": [
         "kind:test",
         "impact:low"
