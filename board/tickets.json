@@ -1,5 +1,5 @@
 {
-  "next": 5424,
+  "next": 5425,
   "tickets": [
     {
       "id": 47,
@@ -34216,7 +34216,7 @@
     {
       "id": 5417,
       "title": "Project-wide tools (stitchwort rename, lint --fix) are blocked by failures unrelated to what they change (stale hash notes, a panic in another namespace); never block on those, and check only what can reach the change",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5417",
       "labels": [
@@ -34225,10 +34225,13 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's view: 'from a user's point of view, they don't give a shit about hashes ... That's an internal implementation detail ... So the rename should still go ahead ... The system should just sort that out.' Case: a Sonnet agent ran stitchwort rename on lemmas in aoc/src/Aoc/Common/Proofs/Plane.sw (clampOnEdge → boxClampOnEdge); rename first checks the whole aoc/ project and refused over hash notes on std lemmas (e.g. Std.List.countRangeEq) in an unrelated Day09 namespace, probably stale after today's std changes. Nothing written; the agent fell back to sed. Exact output not captured: reproduce first (in a scratch copy of aoc/, never editing aoc/ itself). Want: (1) a rename never blocked by hash notes or any failure unrelated to the declaration renamed; it renames, sorts hashes out itself (refresh the notes it moves, leave others), and at most mentions them. (2) its check limited to the namespaces that can reach the declaration, so it fits lanes' load rule (today agents either break the rule or avoid the tool). Lane: Opus or Sonnet; any change to what rename refuses on purpose (e.g. real errors in the renamed declaration's dependents) is described in the report.\n\nWidened (1 Dec 2026, orchestrator's call, from SW-5418): lint --fix=<class> on one aoc namespace checks the whole project and exited 1 on SW-5418's panic in Aoc.Year2020.Day01, writing nothing. Same fix family as rename.\n\nLane (Opus, 1 Dec 2026, ~50 min, est. 60): reproduced in a copy of aoc/: `rename Aoc.Common.Proofs.boxClampOnEdge …` by full name refused with 13 \"would change what `Std.List.getOrIndexOf` means (in `Aoc.Year2025.Day09.Proofs`)\" problems; by position it was clean. Cause: the \"hash notes\" were the trial comparing library declarations loaded on demand inside a namespace's step; which step loads a library file depends on the check order, which the trial changes (affected namespaces first), so Std lemmas moved from Year2021.Day05.Proofs to Year2025.Day09.Proofs. Not stale notes. Fix (fb1a9ebd0): the trial compares only a namespace's own declarations; rename by full name scopes only prefix namespaces whose files may declare the name (falls back to all on no-such-name); lint --fix with targets checks only targets, users and what those use (on-demand library, scan sketches; one AoC day 10 s); an unparsable file outside the checked part no longer refuses a trial. Tests: rename::a_failure_in_a_namespace_the_rename_cannot_reach_does_not_stop_it, rename::library_declarations_loaded_elsewhere_do_not_stop_a_rename, lint_fix::a_failure_in_a_namespace_the_fix_cannot_reach_does_not_stop_it, lint_fix::a_library_file_loaded_by_another_namespace_is_not_a_change. The fixture of rename::anyway_renames_in_a_project_that_does_not_parse now imports Shop, so its broken file is within reach.\n",
+      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's view: 'from a user's point of view, they don't give a shit about hashes ... That's an internal implementation detail ... So the rename should still go ahead ... The system should just sort that out.' Case: a Sonnet agent ran stitchwort rename on lemmas in aoc/src/Aoc/Common/Proofs/Plane.sw (clampOnEdge → boxClampOnEdge); rename first checks the whole aoc/ project and refused over hash notes on std lemmas (e.g. Std.List.countRangeEq) in an unrelated Day09 namespace, probably stale after today's std changes. Nothing written; the agent fell back to sed. Exact output not captured: reproduce first (in a scratch copy of aoc/, never editing aoc/ itself). Want: (1) a rename never blocked by hash notes or any failure unrelated to the declaration renamed; it renames, sorts hashes out itself (refresh the notes it moves, leave others), and at most mentions them. (2) its check limited to the namespaces that can reach the declaration, so it fits lanes' load rule (today agents either break the rule or avoid the tool). Lane: Opus or Sonnet; any change to what rename refuses on purpose (e.g. real errors in the renamed declaration's dependents) is described in the report.\n\nWidened (1 Dec 2026, orchestrator's call, from SW-5418): lint --fix=<class> on one aoc namespace checks the whole project and exited 1 on SW-5418's panic in Aoc.Year2020.Day01, writing nothing. Same fix family as rename.\n\nLane (Opus, 1 Dec 2026, ~50 min, est. 60): reproduced in a copy of aoc/: `rename Aoc.Common.Proofs.boxClampOnEdge …` by full name refused with 13 \"would change what `Std.List.getOrIndexOf` means (in `Aoc.Year2025.Day09.Proofs`)\" problems; by position it was clean. Cause: the \"hash notes\" were the trial comparing library declarations loaded on demand inside a namespace's step; which step loads a library file depends on the check order, which the trial changes (affected namespaces first), so Std lemmas moved from Year2021.Day05.Proofs to Year2025.Day09.Proofs. Not stale notes. Fix (fb1a9ebd0): the trial compares only a namespace's own declarations; rename by full name scopes only prefix namespaces whose files may declare the name (falls back to all on no-such-name); lint --fix with targets checks only targets, users and what those use (on-demand library, scan sketches; one AoC day 10 s); an unparsable file outside the checked part no longer refuses a trial. Tests: rename::a_failure_in_a_namespace_the_rename_cannot_reach_does_not_stop_it, rename::library_declarations_loaded_elsewhere_do_not_stop_a_rename, lint_fix::a_failure_in_a_namespace_the_fix_cannot_reach_does_not_stop_it, lint_fix::a_library_file_loaded_by_another_namespace_is_not_a_change. The fixture of rename::anyway_renames_in_a_project_that_does_not_parse now imports Shop, so its broken file is within reach.\n\nCause (reproduced): not stale hash notes. The trial compared every declaration a namespace's check added, including std lemmas loaded on demand, and the trial reorders namespaces, so a library file loaded under a different namespace looked like a change (1,827 'changed meaning' problems). Fix: compare each namespace's own declarations; rename and targeted lint --fix check only what can reach the change (Day06 dry run 10 s); real new errors within reach still refuse. Verifier: rename, lint_fix, driver trial tests 49 of 50; the one failure is lint_std_fix_skips_a_refused_site (live-std line 639 moved by SW-5414), filed SW-5424. Model result: Opus, worked, 35 min (est. 60).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "fb1a9ebd0",
+        "b8e49aaab"
+      ]
     },
     {
       "id": 5418,
@@ -34335,6 +34338,23 @@
       ],
       "epic": "test-infra",
       "body": "Overmind's rolling check, 1 Dec 2026; last passing bench 96345c362 (230 commits back), not bisected. All six move by the same 0.5 MB, so likely something they all load (std growth today: bounded sweep, SW-5411/5416 lemmas, Int ranges, SW-5401's library index edge?). Find which merge(s) moved it (measure the six at a few first-parent points), say whether it's expected growth or a leak/retention, and either fix it or re-record the baseline with the reason (docs/performance log entry, D3444).\n\nOrchestrator, 1 Dec 2026: bisect handed to Overmind's next gap (lanes don't run the benchmark); baseline decision after its report.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5424,
+      "title": "lint_std_fix_skips_a_refused_site_and_writes_the_rest reads live std (expects List.decMem refused at List/Toolkit.sw:639; SW-5414 moved it to 636 and more sites refuse now): plant its case in a std copy like SW-5412's std_copy, so std edits can't break it",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5424",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "test-infra",
+      "body": "Fails on main after SW-5414 (1 Dec 2026). Also check every other test in crates/cli/tests/tools/lint_fix.rs and std_dir.rs for line numbers or text of the live std, and move them to std_copy too.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
