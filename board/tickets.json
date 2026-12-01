@@ -1,5 +1,5 @@
 {
-  "next": 5397,
+  "next": 5399,
   "tickets": [
     {
       "id": 47,
@@ -33747,7 +33747,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 1 Dec 2026: 'Would/could we ever consider syntax sugar for theorems along the lines of ∀ (id: ContainerId) => id ∈ [a, b, c] -> ... as ∀ (id ∈ [a, b, c]) -> ... (either with explicit type annotation or without if it can be inferred and is obvious to a reader)'. D3840 (Matt): yes, reopening D1206 (docs/proposals/logic-notation.md: not now, because (e in xs) -> … already means an implication over an e in scope; the ∀ form avoids that). Stage 0: Opus design note docs/proposals/bounded-quantifiers.md; then build lanes.\n\nDesign note merged: docs/proposals/bounded-quantifiers.md. Open: D3841 (adopt, replacing D1206), D3842 (((x: T) ∈ c) spelling), D3843 (goals print the sugar + L-BOUNDED-FORALL + sweep), D3844 (stays after the colon). 5 stages listed in the note. Opus, 7 min (est. 25).\n\nD3841 (Matt, 1 Dec 2026): yes, adopt ∀ (x ∈ c) => P / ∃ (x ∈ c) => P as in the note, replacing D1206.",
+      "body": "Matt, 1 Dec 2026: 'Would/could we ever consider syntax sugar for theorems along the lines of ∀ (id: ContainerId) => id ∈ [a, b, c] -> ... as ∀ (id ∈ [a, b, c]) -> ... (either with explicit type annotation or without if it can be inferred and is obvious to a reader)'. D3840 (Matt): yes, reopening D1206 (docs/proposals/logic-notation.md: not now, because (e in xs) -> … already means an implication over an e in scope; the ∀ form avoids that). Stage 0: Opus design note docs/proposals/bounded-quantifiers.md; then build lanes.\n\nDesign note merged: docs/proposals/bounded-quantifiers.md. Open: D3841 (adopt, replacing D1206), D3842 (((x: T) ∈ c) spelling), D3843 (goals print the sugar + L-BOUNDED-FORALL + sweep), D3844 (stays after the colon). 5 stages listed in the note. Opus, 7 min (est. 25).\n\nD3841 (Matt, 1 Dec 2026): yes, adopt ∀ (x ∈ c) => P / ∃ (x ∈ c) => P as in the note, replacing D1206.\n\nD3842 (Matt, 1 Dec 2026): yes, the written type is ∀ ((x: T) ∈ c) ('the paren form is fine'). Stage 1 starts as SW-5397 (Opus).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": [
@@ -33801,6 +33801,38 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5389's lane (1 Dec 2026), measured with a test server that sends no caching headers; the live site sends cache-control: max-age=600, so the browser cache may absorb the repeats. Reproduce against the published site in a fresh profile first (count requests), then share one download between workers or let the second wait for the first. Also: first check of #aoc/2026/day01 takes 4.7 s after everything has loaded.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5397,
+      "title": "Bounded quantifiers stage 1: parse ∀/∃ (x ∈ c) and ((x: T) ∈ c), lower to the written-out form, errors, Rust formatter, docs and tour page (D3841, D3842)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5397",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Stage 1 of docs/proposals/bounded-quantifiers.md (SW-5393). D3841 and D3842 decided by Matt, 1 Dec 2026. Expected 45 min.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5398,
+      "title": "Bounded quantifiers stage 2: tools/fmt refuses the bounded binder (must-refuse test)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Stage 2 of docs/proposals/bounded-quantifiers.md; after SW-5397. Sonnet, 20 min. Moving the construct into a slice is Matt's (D3688).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
