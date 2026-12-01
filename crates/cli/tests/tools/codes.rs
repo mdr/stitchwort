@@ -1,0 +1,248 @@
+//! The diagnostic codes (`stitchwort explain`, `docs/codes/`, SW-5442):
+//!
+//! - `docs/codes/codes.txt` lists every code the compiler can emit: each code
+//!   written as a string literal in `crates/*/src` is in it, and each code in
+//!   it is written there. The codes in `docs/core.md`'s table are in it.
+//! - Each entry `docs/codes/CODE.md` is for a listed code, starts
+//!   `# CODE: Title`, and its examples are real: the ` ```sw broken ` block
+//!   gives exactly that one code, and the ` ```sw fixed ` block checks
+//!   clean.
+//! - `explain CODE`, an unknown code and `explain --list --json`.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+fn stitchwort(args: &[&str], cwd: &Path) -> (Option<i32>, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(args)
+        .current_dir(cwd)
+        .env("STITCHWORT_JOBS", "2")
+        .output()
+        .expect("run stitchwort");
+    (
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// The codes in `docs/codes/codes.txt`.
+fn registry() -> BTreeSet<String> {
+    std::fs::read_to_string(root().join("docs/codes/codes.txt"))
+        .expect("docs/codes/codes.txt")
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// The `E-`, `W-` and `L-` codes in `text` that are the whole of a
+/// string literal.
+fn quoted_codes(text: &str, out: &mut BTreeSet<String>) {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while let Some(start) = text[i..].find("\"") {
+        let from = i + start + 1;
+        let Some(len) = text[from..].find('"') else {
+            break;
+        };
+        let word = &text[from..from + len];
+        let shaped = word.len() > 2
+            && matches!(word.get(..2), Some("E-" | "W-" | "L-"))
+            && word[2..]
+                .chars()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-');
+        if shaped {
+            out.insert(word.to_string());
+            i = from + len + 1;
+        } else {
+            // A quote that closes nothing we want may open the next literal.
+            i = from;
+        }
+        if i >= bytes.len() {
+            break;
+        }
+    }
+}
+
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            rust_files(&path, out);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            out.push(path);
+        }
+    }
+}
+
+/// Code-shaped strings in the sources that are not diagnostics: the test
+/// inputs of the renderer.
+const NOT_CODES: [&str; 1] = ["W-X"];
+
+#[test]
+fn every_code_is_listed() {
+    let mut files = Vec::new();
+    for krate in std::fs::read_dir(root().join("crates")).expect("crates") {
+        let src = krate.expect("a crate").path().join("src");
+        if src.is_dir() {
+            rust_files(&src, &mut files);
+        }
+    }
+    let mut emitted = BTreeSet::new();
+    for file in files {
+        quoted_codes(
+            &std::fs::read_to_string(&file).expect("a source file"),
+            &mut emitted,
+        );
+    }
+    for fake in NOT_CODES {
+        emitted.remove(fake);
+    }
+    let listed = registry();
+    let missing: Vec<_> = emitted.difference(&listed).collect();
+    assert!(
+        missing.is_empty(),
+        "codes in the source but not in docs/codes/codes.txt: {missing:?}"
+    );
+    let stale: Vec<_> = listed.difference(&emitted).collect();
+    assert!(
+        stale.is_empty(),
+        "codes in docs/codes/codes.txt that no source writes: {stale:?}"
+    );
+
+    let core = std::fs::read_to_string(root().join("docs/core.md")).expect("docs/core.md");
+    let table = core.split("## Error codes").nth(1).expect("the table");
+    let mut documented = BTreeSet::new();
+    for line in table.lines().take_while(|l| !l.starts_with("## ")) {
+        if line.starts_with('|') {
+            let mut ticked = BTreeSet::new();
+            quoted_codes(&line.replace('`', "\""), &mut ticked);
+            documented.extend(ticked);
+        }
+    }
+    let unlisted: Vec<_> = documented.difference(&listed).collect();
+    assert!(
+        unlisted.is_empty(),
+        "codes in docs/core.md's table but not in docs/codes/codes.txt: {unlisted:?}"
+    );
+}
+
+/// The text of the fenced block opened by `fence` in `text`.
+fn block(text: &str, fence: &str) -> Option<String> {
+    let (_, rest) = text.split_once(&format!("```{fence}\n"))?;
+    Some(
+        rest.split_once("```")
+            .expect("a closed block")
+            .0
+            .to_string(),
+    )
+}
+
+/// `check --no-cache` of `source` as a file: whether it succeeded and the
+/// codes it printed.
+fn check(dir: &Path, name: &str, source: &str) -> (bool, BTreeSet<String>, String) {
+    std::fs::write(dir.join(name), source).unwrap();
+    let (status, out, err) = stitchwort(&["check", "--no-cache", "--color", "never", name], dir);
+    let text = format!("{out}{err}");
+    let mut codes = BTreeSet::new();
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix('[')
+            && let Some((code, _)) = rest.split_once(']')
+        {
+            codes.insert(code.to_string());
+        }
+    }
+    (status == Some(0), codes, text)
+}
+
+#[test]
+fn entry_examples_check() {
+    let listed = registry();
+    let dir = std::env::temp_dir().join(format!("stitchwort-codes-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut entries = 0;
+    let mut examples = 0;
+    for file in std::fs::read_dir(root().join("docs/codes")).expect("docs/codes") {
+        let path = file.expect("an entry").path();
+        let Some(code) = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_suffix(".md"))
+            .filter(|c| c.contains('-'))
+        else {
+            continue;
+        };
+        entries += 1;
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(listed.contains(code), "{code}: not in docs/codes/codes.txt");
+        assert!(
+            text.starts_with(&format!("# {code}: ")),
+            "{code}: the first line is `# {code}: Title`"
+        );
+        let (broken, fixed) = (block(&text, "sw broken"), block(&text, "sw fixed"));
+        assert_eq!(
+            broken.is_some(),
+            fixed.is_some(),
+            "{code}: an entry has both examples or neither"
+        );
+        let (Some(broken), Some(fixed)) = (broken, fixed) else {
+            continue;
+        };
+        examples += 1;
+        let (ok, codes, output) = check(&dir, "broken.sw", &broken);
+        let wanted = BTreeSet::from([code.to_string()]);
+        assert!(
+            codes == wanted && ok == code.starts_with("W-"),
+            "{code}: the broken example gives {codes:?}:\n{output}"
+        );
+        let (ok, codes, output) = check(&dir, "fixed.sw", &fixed);
+        assert!(
+            ok && codes.is_empty(),
+            "{code}: the fixed example doesn't check clean:\n{output}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(entries > 0 && examples > 0);
+}
+
+#[test]
+fn explain_prints_entry_and_unexplained() {
+    let cwd = root();
+    let (status, out, _) = stitchwort(&["explain", "e-type-mismatch"], &cwd);
+    assert_eq!(status, Some(0));
+    assert!(out.starts_with("# E-TYPE-MISMATCH: "), "{out}");
+    assert!(out.contains("```sw broken"), "{out}");
+    let (status, out, _) = stitchwort(&["explain", "E-IO"], &cwd);
+    assert_eq!(status, Some(0));
+    assert_eq!(out.trim(), "E-IO: no explanation yet");
+}
+
+#[test]
+fn explain_unknown_code_exits_1_with_nearest() {
+    let (status, out, err) = stitchwort(&["explain", "E-PARS"], &root());
+    assert_eq!(status, Some(1));
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("nearest codes: E-PARSE"), "{err}");
+}
+
+#[test]
+fn explain_list_json() {
+    let (status, out, _) = stitchwort(&["explain", "--list", "--json"], &root());
+    assert_eq!(status, Some(0));
+    let json: serde_json::Value = serde_json::from_str(&out).expect("JSON");
+    assert_eq!(json["version"], 1);
+    let codes = json["codes"].as_array().expect("codes");
+    let find = |code: &str| codes.iter().find(|c| c["code"] == code).expect(code);
+    assert_eq!(find("E-PARSE")["explained"], true);
+    assert_eq!(find("E-PARSE")["title"], "Syntax error");
+    assert_eq!(find("E-IO")["explained"], false);
+    assert!(find("E-IO")["title"].is_null());
+    assert_eq!(codes.len(), registry().len());
+}

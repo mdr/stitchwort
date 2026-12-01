@@ -18,6 +18,7 @@ For a lane writing a small fixture or probe project (every line below was checke
 - **Pairs:** `(a, b)` is a `Pair a b`; its fields are `.fst` and `.snd` (or `Pair.fst`, `Pair.snd`).
 - **Record eta** (`theorem Pt.eta ∀ (p: Pt): { x = p.x, y = p.y } = p := byComputing`) holds for every one-constructor, non-recursive type with a field that isn't a proof: a type declared with braces, a pair (`(p.fst, p.snd) = p`), or `type Wrap = | MkWrap (n: Nat)` (`MkWrap w.n = w`), all by `byComputing`.
 - **Lists:** `[1, 2]`, `[x, ..xs]`, `[]`.
+- **Diagnostic codes:** every diagnostic starts with its code, `[E-TYPE-MISMATCH]`. `stitchwort explain E-TYPE-MISMATCH` prints what it means with an example that gives it and the fixed one; `stitchwort explain --list [--json]` lists every code ([`docs/codes/`](codes/README.md), SW-5442).
 
 ## Where to add syntax (for contributors)
 

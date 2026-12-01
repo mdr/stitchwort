@@ -20,6 +20,7 @@ mod breaks_cmd;
 mod build;
 mod check_fix;
 mod doc_cmd;
+mod explain_cmd;
 mod lint_cmd;
 mod lint_std;
 mod oracle_cmd;
@@ -682,6 +683,22 @@ enum Command {
         /// convertible with the one this reading has
         #[arg(long, value_name = "FILE", requires = "std", hide = true)]
         old_terms: Option<PathBuf>,
+    },
+    /// Explain a diagnostic code (`E-TYPE-MISMATCH`): what it means, an
+    /// example that gives it and the fixed example (`docs/codes/`). A code
+    /// without an explanation yet says so and exits 0; a code that doesn't
+    /// exist exits 1 with the nearest ones. `--list` lists every code with
+    /// its title
+    Explain {
+        /// The code, such as `E-PARSE`
+        code: Option<String>,
+        /// List every code with its title, instead
+        #[arg(long)]
+        list: bool,
+        /// With `--list`, print JSON (version 1): `codes`, each with `code`,
+        /// `title` (null if there is no explanation yet) and `explained`
+        #[arg(long, requires = "list")]
+        json: bool,
     },
     /// Print the version, where the standard library is read from, and a
     /// fingerprint of its files: which copy a run uses isn't otherwise
@@ -1787,6 +1804,7 @@ fn run(cli: Cli) -> ExitCode {
                 jobs_asked(jobs),
             )
         }
+        Command::Explain { code, list, json } => explain_cmd::explain(code.as_deref(), list, json),
         Command::Version { json } => version(json, std_dir_given),
         Command::StdSource { path } => match stitchwort_cli::nav::std_source(&path, STACK) {
             Some(text) => {

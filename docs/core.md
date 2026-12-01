@@ -688,6 +688,8 @@ The interpreter (`stitchwort run`) makes the same functions loops in its IR (`cr
 
 ## Error codes
 
+Every code has a one-file explanation in `docs/codes/` (`stitchwort explain CODE`, `explain --list`); `docs/codes/codes.txt` lists the codes that exist, and a test checks it against the source. This table is the short form.
+
 | Code | Meaning |
 |---|---|
 | `E-PARSE` | Syntax error |
