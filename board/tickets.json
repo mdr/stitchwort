@@ -1,5 +1,5 @@
 {
-  "next": 5367,
+  "next": 5368,
   "tickets": [
     {
       "id": 47,
@@ -30322,9 +30322,9 @@
         "impact:low"
       ],
       "epic": "audit-fuzzing",
-      "body": "Reported by Overmind, 30 Nov, at 891c4f2da. Reproducer (stitchwort check accepts it):\ndef ifValue (b: Bool): Nat := (let y := if b then 1\n-- c\n else 2; y + 10)\nstitchwort fmt: 'the output doesn't parse: `;` needs an expression after it' (file left unchanged). Without the comment, fmt joins it to `(let y := if b then 1 else 2; y + 10)`. Likely the line comment forces a break that ends the let/sequence early. Bad output not yet seen; cause not looked for. Check tools/fmt for the same case. Sibling: SW-5201 (comment in an ability row). Found in compute mode; triage in lanes mode.",
+      "body": "Reported by Overmind, 30 Nov, at 891c4f2da. Reproducer (stitchwort check accepts it):\ndef ifValue (b: Bool): Nat := (let y := if b then 1\n-- c\n else 2; y + 10)\nstitchwort fmt: 'the output doesn't parse: `;` needs an expression after it' (file left unchanged). Without the comment, fmt joins it to `(let y := if b then 1 else 2; y + 10)`. Likely the line comment forces a break that ends the let/sequence early. Bad output not yet seen; cause not looked for. Check tools/fmt for the same case. Sibling: SW-5201 (comment in an ability row). Found in compute mode; triage in lanes mode.\n\nPossibly the same cause as SW-5367 (comment after => in a bracketed let), per Overmind; fix together if so.",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-01",
       "commits": []
     },
     {
@@ -33265,6 +33265,23 @@
       ],
       "epic": "diagnostics",
       "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-cli::tools indexed_families::a_number_case_left_out_is_impossible_when_a_hypothesis_computes_to_false (crates/cli/tests/tools/indexed_families.rs:351): left L-MATCHES, right E-NONEXHAUSTIVE. Use SW-5347's shared errors-only helper (crates/cli/tests/support/diagnostics.rs); grep the cli tests for other first-diagnostic assertions.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5367,
+      "title": "Formatter fuzz: a comment after `=>` in a bracketed `(let …; …)` makes fmt print code that doesn't parse; file left unchanged (Overmind batch 137, SEED=0x26112689 case 599841)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:low"
+      ],
+      "epic": "syntax-language",
+      "body": "Reproducer (stitchwort check accepts it):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  (let size := () => -- c\n  p; size ())\n\nfmt: \"formatter bug … the output doesn't parse: expected `;` after the value of `let`, but found `)` (file left unchanged)\". Without `-- c` it formats to `(let size := () => p; size ())`. The source is only valid with the lambda body at the `(let` column (indent it two further and check rejects it with the same parse error).\n\nFound by Overmind fuzz:fmt batch 137, SEED=0x26112689 CASES=1000000 COMMENTS=0.3, case 599841, at 96345c362 (CLI built at efddd4985).\n\nPossibly one cause with SW-5204 (comment between then/else inside a bracketed let; also a comment forcing a line break inside `(let …; …)`); Overmind's inference, unchecked. Fix both together if so. Bug fix carries a golden test; check tools/fmt behaves the same.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
