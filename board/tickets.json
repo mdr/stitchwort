@@ -34735,9 +34735,9 @@
     {
       "id": 5443,
       "title": "check --fix: apply the Certain fixes that check --index already reports, in bulk (idea 4; Lom, X07, Zero)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5443",
       "labels": [
         "kind:feature",
         "impact:medium"
