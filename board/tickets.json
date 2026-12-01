@@ -33373,7 +33373,7 @@
     {
       "id": 5373,
       "title": "Playground: line numbers overlap the code when it scrolls sideways (the gutter's background was transparent)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5373",
       "labels": [
@@ -33382,7 +33382,7 @@
         "sev:cosmetic"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026 (screenshot, narrow window): the playground editor's line numbers overlap the code. CodeMirror's gutter is sticky, so when the code scrolls sideways it passes under the numbers; .editor .cm-gutters had background: transparent (web/index.html:191), so the code showed through. Fix (orchestrator, one line): background: var(--petal), the editor's own background, in both themes.\n\nNot yet verified, so reopened. A second screenshot (wide window, 1 Dec 2026) shows the code cut by about 12 characters on every line, even short ones, so either the scroller is scrolled sideways for no visible reason, or the gutter sits on top of the content (zero layout width). 34188b37f only makes the gutter opaque. Reproduce in headless Chrome (web/test.sh's setup) at AoC 2026 day 1, find which it is, fix it, and add a browser test that the first character of a line is to the right of the gutter.\n\nD3835 (Matt, 1 Dec 2026): yes, one Sonnet lane for SW-5373 and SW-5374 together, although lanes are otherwise paused. Expected: 30 min.",
+      "body": "Matt, 1 Dec 2026 (screenshot, narrow window): the playground editor's line numbers overlap the code. CodeMirror's gutter is sticky, so when the code scrolls sideways it passes under the numbers; .editor .cm-gutters had background: transparent (web/index.html:191), so the code showed through. Fix (orchestrator, one line): background: var(--petal), the editor's own background, in both themes.\n\nNot yet verified, so reopened. A second screenshot (wide window, 1 Dec 2026) shows the code cut by about 12 characters on every line, even short ones, so either the scroller is scrolled sideways for no visible reason, or the gutter sits on top of the content (zero layout width). 34188b37f only makes the gutter opaque. Reproduce in headless Chrome (web/test.sh's setup) at AoC 2026 day 1, find which it is, fix it, and add a browser test that the first character of a line is to the right of the gutter.\n\nD3835 (Matt, 1 Dec 2026): yes, one Sonnet lane for SW-5373 and SW-5374 together, although lanes are otherwise paused. Expected: 30 min.\n\nNot reproduced in headless Chrome 158 (2000 and 700 px, fresh load, hash navigation, reload, and the live published page): gutter 17-68 px, first character at 76 px, scrollLeft 0. No fix guessed; the opaque gutter stays. Added a layout test (both widths) that passes. Probably browser-specific (Safari?): needs Matt's browser and version.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": [
@@ -33392,7 +33392,7 @@
     {
       "id": 5374,
       "title": "Playground: draggable split between the editor and the info panel, starting at 75% editor",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5373",
       "labels": [
@@ -33400,7 +33400,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026: 'the vertical split between editor and info should be draggable, and start with maybe 75% editor'. In the playground's wide layout, put a drag handle between the editor column and the Check/Tests/Evaluate/JavaScript/Run panel. It should start at 75% for the editor, keep both sides at a usable minimum, work with a keyboard (arrow keys on the focused handle), remember the position per viewer (localStorage, wrapped in try/catch), and stay as it is in the stacked phone layout. Include a browser test.\n",
+      "body": "Matt, 1 Dec 2026: 'the vertical split between editor and info should be draggable, and start with maybe 75% editor'. In the playground's wide layout, put a drag handle between the editor column and the Check/Tests/Evaluate/JavaScript/Run panel. It should start at 75% for the editor, keep both sides at a usable minimum, work with a keyboard (arrow keys on the focused handle), remember the position per viewer (localStorage, wrapped in try/catch), and stay as it is in the stacked phone layout. Include a browser test.\n\nDone: draggable split (#splitter), 75% start, 320/240 px minimums, pointer and arrow/Home/End keys, localStorage in try/catch, editor re-measures; browser test added. Commit ddc6850b3.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
