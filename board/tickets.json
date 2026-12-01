@@ -33745,9 +33745,9 @@
     {
       "id": 5391,
       "title": "membership.rs: without_implicits hands out a value that panics if printed; open the container's type with fresh metavariables inside container_kind's snapshot instead",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5391",
       "labels": [
         "kind:cleanup",
         "impact:low"
@@ -33836,9 +33836,9 @@
     {
       "id": 5396,
       "title": "Playground first load fetches std.cache.gz three times and std.bundle twice (a second worker loads std again while the first check runs)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5396",
       "labels": [
         "impact:medium",
         "kind:perf"
@@ -33910,9 +33910,9 @@
     {
       "id": 5400,
       "title": "Parser::spelled shows ∉ as `!in`: it tells the spellings apart by byte length, and ∉ and !in are both 3 bytes",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5400",
       "labels": [
         "kind:bug",
         "impact:low",
