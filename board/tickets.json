@@ -1,5 +1,5 @@
 {
-  "next": 5454,
+  "next": 5457,
   "tickets": [
     {
       "id": 47,
@@ -34889,6 +34889,55 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Overmind, 6492fdfa1 merge tests (1 Dec 2026, ~18:32); cause 3c094052f.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5454,
+      "title": "After pair eta (SW-1851): an implicit fixed only by a call that eta now opens is no longer inferred (tools/fmt followsListItemsEnd needed [self := self] [selfTwin := selfTwin]: listItemsEnd ?self … pair computes through the unknown pair). A program that elaborated before needs an annotation: restore inference (try solving the implicit before opening the call, or postpone)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the Fable review of SW-1851 (docs/reviews/SW-1851-eta-by-shape.md), 1 Dec 2026. Then drop the explicit implicits in tools/fmt/src/Syntax/FollowsBase.sw.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5455,
+      "title": "Pair eta follow-ups from the Fable review: a direct conv test for MkSpan p.fst p.snd against p: Pair in both evaluators; by-shape (data) cases in a_recursive_type_has_no_eta and a_record_of_proofs_only_has_no_eta; docs/core.md: Float.sqrt missing from the held natives, rule 2's paragraph still says 'record' (and value.rs:4040); the 'stuck on t … a match on t splits it' note misleads for eta types (Text: stuck on t.chars)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "record-eta",
+      "body": "From docs/reviews/SW-1851-eta-by-shape.md, 1 Dec 2026.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5456,
+      "title": "Record eta stage 4b: the pair sweep (Sonnet, 45 min): remove pair matches in proofs that exist only to compute (record-eta-remaining.md §3.1 grep 5, §3.2 list), the AoC 2020 notes' 'pairs have no eta' lines get a dated mark; also 78 pre-existing W-UNREACHABLE warnings in tools/fmt",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "record-eta",
+      "body": "After SW-1851. Plan: docs/proposals/record-eta-remaining.md §5 item 4b.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
