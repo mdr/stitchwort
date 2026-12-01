@@ -1236,6 +1236,26 @@ impl<'g> Printer<'g> {
                 let Term::Lam(x, _, body, _) = args[1].strip_loc() else {
                     unreachable!("just matched")
                 };
+                // `x ∈ c ∧ P` as the bounded `∃ (x ∈ c) => P` (D3843).
+                if let Term::Data(a, conj) = body.strip_loc()
+                    && conj.len() == 2
+                    && is(self.g, Builtin::And, *a)
+                    && let Some(range) = self.bound_range(&conj[0])
+                {
+                    let x = binder(x, names, body);
+                    names.push(x.clone());
+                    let range = self.print(names, range, Prec::Range);
+                    let rest = self.print(names, &conj[1], Prec::Arrow);
+                    names.pop();
+                    return (
+                        format!(
+                            "{} ({x} {} {range}) => {rest}",
+                            self.sym("∃", "exists"),
+                            self.sym("∈", "in")
+                        ),
+                        Prec::Arrow,
+                    );
+                }
                 let ty = self.print(names, &args[0], Prec::Arrow);
                 let x = binder(x, names, body);
                 names.push(x.clone());
@@ -2131,23 +2151,48 @@ impl<'g> Printer<'g> {
     /// in the group. An unused explicit binder, `p → q`, ends the run, so a
     /// hypothesis stays an implication inside the body.
     fn forall(&self, names: &mut Vec<Name>, term: &Term) -> (String, Prec) {
-        // Each group: its kind, its type as printed, and its names.
-        let mut groups: Vec<(Icit, String, Vec<Name>)> = Vec::new();
+        // Each group: its kind, its type as printed (for a bounded group,
+        // its range), its names, and whether it is bounded.
+        let mut groups: Vec<(Icit, String, Vec<Name>, bool)> = Vec::new();
         let mut bound = 0;
         let mut body = term.strip_loc();
         while let Term::Pi(x, icit, a, b, _) = body {
             if !(icit.is_implicit() || b.mentions(0)) {
                 break;
             }
-            let dom = self.print(names, a, Prec::Arrow);
             let x = binder(x, names, b);
+            // `x` followed by a premise `x ∈ c` nobody uses: `(x ∈ c)`
+            // (D3843).
+            if *icit == Icit::Explicit
+                && let Some((range, rest)) = self.bounded_premise(b)
+            {
+                names.push(x.clone());
+                let range_text = self.print(names, range, Prec::Range);
+                names.pop();
+                match groups.last_mut() {
+                    // The range may not mention a variable of the group:
+                    // `(row ∈ grid) (cell ∈ row)` isn't `(row cell ∈ …)`.
+                    Some((Icit::Explicit, r, xs, true))
+                        if *r == range_text && !(0..xs.len()).any(|i| range.mentions(i + 1)) =>
+                    {
+                        xs.push(x.clone());
+                    }
+                    _ => groups.push((Icit::Explicit, range_text, vec![x.clone()], true)),
+                }
+                names.push(x);
+                names.push(Name::from("%unused"));
+                bound += 2;
+                body = rest.strip_loc();
+                continue;
+            }
+            let dom = self.print(names, a, Prec::Arrow);
             match groups.last_mut() {
-                Some((kind, ty, xs))
+                Some((kind, ty, xs, false))
                     if kind == icit && *ty == dom && !(0..xs.len()).any(|i| a.mentions(i)) =>
                 {
                     xs.push(x.clone());
                 }
-                _ => groups.push((*icit, dom, vec![x.clone()])),
+                _ => groups.push((*icit, dom, vec![x.clone()], false)),
             }
             names.push(x);
             bound += 1;
@@ -2157,9 +2202,12 @@ impl<'g> Printer<'g> {
         names.truncate(names.len() - bound);
         let groups: Vec<String> = groups
             .into_iter()
-            .map(|(icit, ty, xs)| {
+            .map(|(icit, ty, xs, bounded)| {
                 let xs: Vec<String> = xs.iter().map(|x| x.to_string()).collect();
                 let xs = xs.join(" ");
+                if bounded {
+                    return format!("({xs} {} {ty})", self.sym("∈", "in"));
+                }
                 match icit {
                     Icit::Explicit => format!("({xs}: {ty})"),
                     Icit::Implicit => format!("[{xs}: {ty}]"),
@@ -2172,6 +2220,41 @@ impl<'g> Printer<'g> {
             format!("{forall} {} => {body}", groups.join(" ")),
             Prec::Arrow,
         )
+    }
+
+    /// The range of a bounded binder, from what follows its variable: an
+    /// explicit premise `x ∈ c`, `x` being the variable just bound, whose
+    /// proof the rest doesn't use, and `c` not mentioning `x`. Also the
+    /// rest, under the premise's binder (D3843).
+    fn bounded_premise<'t>(&self, after: &'t Term) -> Option<(&'t Term, &'t Term)> {
+        let Term::Pi(_, Icit::Explicit, premise, rest, _) = after.strip_loc() else {
+            return None;
+        };
+        if rest.mentions(0) {
+            return None;
+        }
+        Some((self.bound_range(premise)?, rest))
+    }
+
+    /// The container of `premise` if it is membership of the variable
+    /// bound just outside it, `x ∈ c` with `c` not mentioning `x`. Not
+    /// under `show_hidden`, which shows memberships as they are.
+    fn bound_range<'t>(&self, premise: &'t Term) -> Option<&'t Term> {
+        if self.show_hidden.get() {
+            return None;
+        }
+        if let Some((x, under, xs)) = self.membership(premise) {
+            return (matches!(x.strip_loc(), Term::Var(i) if *i == under) && !xs.mentions(0))
+                .then_some(xs);
+        }
+        let Term::Eq(_, test, t) = premise.strip_loc() else {
+            return None;
+        };
+        if !self.is_ctor(t, Builtin::True) {
+            return None;
+        }
+        let (x, container) = self.keyed_membership(test)?;
+        (matches!(x.strip_loc(), Term::Var(0)) && !container.mentions(0)).then_some(container)
     }
 
     /// Whether the type `ty` is evidently a proposition, from its form
