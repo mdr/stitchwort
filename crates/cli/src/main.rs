@@ -604,10 +604,10 @@ enum Command {
         /// their lints not listed. Reads the library `--std-dir` names (or
         /// the usual one). With --fix, changes the library's source (see
         /// --std-root), each fix tried on an edited copy of it, as the
-        /// fix's class promises but judged by declaration hashes alone: a
-        /// fix that moves a hash is refused (convertible ones can't be
-        /// shown), and proved-equal ones are skipped unless the whole
-        /// library is the target
+        /// fix's class promises, judged by declaration hashes: a convertible
+        /// fix may move one if the kernel finds the new declaration
+        /// convertible with the old, and proved-equal ones are skipped
+        /// unless the whole library is the target
         #[arg(long, conflicts_with = "project")]
         std: bool,
         /// With --std --fix: the library's source folder (default:
@@ -641,6 +641,17 @@ enum Command {
         /// alone: print the library's lints and declaration hashes as JSON
         #[arg(long)]
         json: bool,
+        /// With --std --json (for the `--std --fix` trial's own use): add
+        /// the old terms of the declarations FILE lists (a JSON array of
+        /// full names) to the output, as `terms`
+        #[arg(long, value_name = "FILE", requires = "std", hide = true)]
+        terms_of: Option<PathBuf>,
+        /// With --std --json (for the `--std --fix` trial's own use): FILE
+        /// is a `terms` of another reading of the library; add to the
+        /// output, as `convertible`, whether each of its declarations is
+        /// convertible with the one this reading has
+        #[arg(long, value_name = "FILE", requires = "std", hide = true)]
+        old_terms: Option<PathBuf>,
     },
     /// Print the version, where the standard library is read from, and a
     /// fingerprint of its files: which copy a run uses isn't otherwise
@@ -1658,8 +1669,12 @@ fn run(cli: Cli) -> ExitCode {
             fix,
             dry_run,
             json,
+            terms_of,
+            old_terms,
             ..
         } => lint_std::run(&lint_std::Args {
+            terms_of: terms_of.as_deref(),
+            old_terms: old_terms.as_deref(),
             targets: &targets,
             fix: &fix,
             dry_run,

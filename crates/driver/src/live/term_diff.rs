@@ -25,7 +25,7 @@ use stitchwort_core::ProofMark;
 
 use stitchwort_core::erase::proof_positions;
 use stitchwort_core::pretty;
-use stitchwort_core::term::{Branch, Icit, Name, NumArm, QuotForm, Term};
+use stitchwort_core::term::{Branch, Icit, Name, NumArm, QuotForm, Sort, Term};
 use stitchwort_core::value::{proof_field, proof_param};
 use stitchwort_core::{DataId, DefId, Ev, Limits};
 use stitchwort_elab::shown::cut_to;
@@ -1177,6 +1177,312 @@ fn quot_name(form: QuotForm) -> &'static str {
 /// `term` printed with `names` (the old declaration's), cut short.
 fn show(g: &Ev, names: &[Name], term: &Term) -> String {
     cut_to(&pretty::term_for_message(g, names, term), SHOWN)
+}
+
+// The old terms across processes (SW-5348): a library edit is checked by a
+// process that reads the edited library, and a process reads the library
+// only once, so the old declarations' terms are written out by one reading
+// the library as it was and read back by the other. Ids are only ever read
+// through the names in [`RefNames`], so they travel as they are; source
+// locations and proof marks are dropped, as [`translate`] drops them.
+
+use serde_json::{Value, json};
+
+fn wire_term(t: &Term) -> Value {
+    let all = |ts: &[Rc<Term>]| ts.iter().map(|t| wire_term(t)).collect::<Vec<_>>();
+    match t {
+        Term::Loc(_, inner) => wire_term(inner),
+        Term::Var(i) => json!(["v", i]),
+        Term::Def(id) => json!(["d", id.0]),
+        Term::Data(d, args) => json!(["D", d.0, all(args)]),
+        Term::Ctor(d, c, args) => json!(["C", d.0, c, all(args)]),
+        Term::Nat(n) => json!(["n", n.to_string()]),
+        Term::Chars(c) => json!(["s", c.as_slice().iter().collect::<String>()]),
+        Term::Sort(Sort::Prop) => json!(["S"]),
+        Term::Sort(Sort::Type(i)) => json!(["S", i]),
+        Term::Pi(n, icit, a, b, _) => {
+            json!(["P", &**n, wire_icit(*icit), wire_term(a), wire_term(b)])
+        }
+        Term::Lam(n, icit, b, _) => json!(["L", &**n, wire_icit(*icit), wire_term(b)]),
+        Term::App(f, a, icit) => json!(["A", wire_term(f), wire_term(a), wire_icit(*icit)]),
+        Term::Ann(a, b) => json!(["N", wire_term(a), wire_term(b)]),
+        Term::Let(n, a, v, b, erased, _) => {
+            json!(["l", &**n, wire_term(a), wire_term(v), wire_term(b), erased])
+        }
+        Term::Case(ix, d, branches) => {
+            let branches: Vec<Value> = branches
+                .iter()
+                .map(|b| {
+                    let names: Vec<&str> = b.names.iter().map(|n| &**n).collect();
+                    json!([names, b.body.as_ref().map(|b| wire_term(b))])
+                })
+                .collect();
+            json!(["c", ix, d.0, branches])
+        }
+        Term::NumCase(ix, arms, default) => {
+            let arms: Vec<Value> = arms
+                .iter()
+                .map(|a| json!([a.value.to_string(), wire_term(&a.body)]))
+                .collect();
+            json!(["m", ix, arms, wire_term(default)])
+        }
+        Term::Eq(ty, a, b) => json!([
+            "E",
+            ty.as_ref().map(|t| wire_term(t)),
+            wire_term(a),
+            wire_term(b)
+        ]),
+        Term::Refl => json!(["r"]),
+        Term::J(m, b, p, _) => json!(["J", wire_term(m), wire_term(b), wire_term(p)]),
+        Term::Proj(d, i, t) => json!(["p", d.0, i, wire_term(t)]),
+        Term::Quot(form, args, flag, _) => json!(["q", format!("{form:?}"), all(args), flag]),
+        Term::Meta(i) => json!(["M", i]),
+    }
+}
+
+fn wire_icit(icit: Icit) -> u8 {
+    match icit {
+        Icit::Explicit => 0,
+        Icit::Implicit => 1,
+        Icit::Auto => 2,
+    }
+}
+
+/// The term `wire_term` wrote, if `v` is one.
+fn unwire_term(v: &Value) -> Option<Term> {
+    let a = v.as_array()?;
+    let uint = |i: usize| a.get(i)?.as_u64().map(|n| n as usize);
+    let sub = |i: usize| unwire_term(a.get(i)?).map(Rc::new);
+    let subs = |i: usize| -> Option<Vec<Rc<Term>>> {
+        a.get(i)?
+            .as_array()?
+            .iter()
+            .map(|t| unwire_term(t).map(Rc::new))
+            .collect()
+    };
+    let name = |i: usize| -> Option<Name> { Some(Rc::from(a.get(i)?.as_str()?)) };
+    let icit = |i: usize| match a.get(i)?.as_u64()? {
+        0 => Some(Icit::Explicit),
+        1 => Some(Icit::Implicit),
+        2 => Some(Icit::Auto),
+        _ => None,
+    };
+    let big = |v: &Value| -> Option<Rc<stitchwort_core::BigUint>> {
+        v.as_str()?.parse().ok().map(Rc::new)
+    };
+    Some(match a.first()?.as_str()? {
+        "v" => Term::Var(uint(1)?),
+        "d" => Term::Def(DefId(uint(1)?)),
+        "D" => Term::Data(DataId(uint(1)?), subs(2)?),
+        "C" => Term::Ctor(DataId(uint(1)?), uint(2)?, subs(3)?),
+        "n" => Term::Nat(big(a.get(1)?)?),
+        "s" => {
+            let buf: Rc<[char]> = a.get(1)?.as_str()?.chars().collect();
+            Term::Chars(stitchwort_core::chars::Chars::whole(buf))
+        }
+        "S" => match a.get(1) {
+            None => Term::Sort(Sort::Prop),
+            Some(i) => Term::Sort(Sort::Type(i.as_u64()? as u32)),
+        },
+        "P" => Term::Pi(name(1)?, icit(2)?, sub(3)?, sub(4)?, ProofMark::Unknown),
+        "L" => Term::Lam(name(1)?, icit(2)?, sub(3)?, ProofMark::Unknown),
+        "A" => Term::App(sub(1)?, sub(2)?, icit(3)?),
+        "N" => Term::Ann(sub(1)?, sub(2)?),
+        "l" => Term::Let(
+            name(1)?,
+            sub(2)?,
+            sub(3)?,
+            sub(4)?,
+            a.get(5)?.as_bool()?,
+            ProofMark::Unknown,
+        ),
+        "c" => {
+            let branches = a
+                .get(3)?
+                .as_array()?
+                .iter()
+                .map(|b| {
+                    let b = b.as_array()?;
+                    let names = b
+                        .first()?
+                        .as_array()?
+                        .iter()
+                        .map(|n| Some(Rc::from(n.as_str()?)))
+                        .collect::<Option<Vec<Name>>>()?;
+                    let body = match b.get(1)? {
+                        Value::Null => None,
+                        t => Some(Rc::new(unwire_term(t)?)),
+                    };
+                    Some(Branch { names, body })
+                })
+                .collect::<Option<Vec<_>>>()?;
+            Term::Case(uint(1)?, DataId(uint(2)?), branches.into())
+        }
+        "m" => {
+            let arms = a
+                .get(2)?
+                .as_array()?
+                .iter()
+                .map(|arm| {
+                    let arm = arm.as_array()?;
+                    Some(NumArm {
+                        value: big(arm.first()?)?,
+                        body: Rc::new(unwire_term(arm.get(1)?)?),
+                    })
+                })
+                .collect::<Option<Vec<_>>>()?;
+            Term::NumCase(uint(1)?, arms.into(), sub(3)?)
+        }
+        "E" => Term::Eq(
+            match a.get(1)? {
+                Value::Null => None,
+                t => Some(Rc::new(unwire_term(t)?)),
+            },
+            sub(2)?,
+            sub(3)?,
+        ),
+        "r" => Term::Refl,
+        "J" => Term::J(sub(1)?, sub(2)?, sub(3)?, ProofMark::Unknown),
+        "p" => Term::Proj(DataId(uint(1)?), uint(2)?, sub(3)?),
+        "q" => {
+            let form = match a.get(1)?.as_str()? {
+                "Type" => QuotForm::Type,
+                "Mk" => QuotForm::Mk,
+                "Lift" => QuotForm::Lift,
+                "Ind" => QuotForm::Ind,
+                "Sound" => QuotForm::Sound,
+                _ => return None,
+            };
+            Term::Quot(form, subs(2)?, a.get(3)?.as_bool()?, ProofMark::Unknown)
+        }
+        "M" => Term::Meta(uint(1)?),
+        _ => return None,
+    })
+}
+
+fn wire_opt(t: &Option<Rc<Term>>) -> Value {
+    t.as_ref().map_or(Value::Null, |t| wire_term(t))
+}
+
+fn unwire_opt(v: &Value) -> Option<Option<Rc<Term>>> {
+    match v {
+        Value::Null => Some(None),
+        t => unwire_term(t).map(|t| Some(Rc::new(t))),
+    }
+}
+
+impl RefNames {
+    fn wire(&self) -> Value {
+        let named = |m: &BTreeMap<usize, String>| -> Vec<Value> {
+            m.iter().map(|(k, v)| json!([k, v])).collect()
+        };
+        let helpers: Vec<Value> = self
+            .helpers
+            .iter()
+            .map(|(k, body)| json!([k, wire_opt(body)]))
+            .collect();
+        json!({
+            "defs": named(&self.defs),
+            "datas": named(&self.datas),
+            "helpers": helpers,
+            "cyclic": self.cyclic.iter().collect::<Vec<_>>(),
+        })
+    }
+
+    fn unwire(v: &Value) -> Option<RefNames> {
+        let pairs = |key: &str| -> Option<Vec<(usize, &Value)>> {
+            v.get(key)?
+                .as_array()?
+                .iter()
+                .map(|p| Some((p.get(0)?.as_u64()? as usize, p.get(1)?)))
+                .collect()
+        };
+        let named = |key: &str| -> Option<BTreeMap<usize, String>> {
+            pairs(key)?
+                .into_iter()
+                .map(|(k, n)| Some((k, n.as_str()?.to_string())))
+                .collect()
+        };
+        Some(RefNames {
+            defs: named("defs")?,
+            datas: named("datas")?,
+            helpers: pairs("helpers")?
+                .into_iter()
+                .map(|(k, b)| Some((k, unwire_opt(b)?)))
+                .collect::<Option<_>>()?,
+            cyclic: v
+                .get("cyclic")?
+                .as_array()?
+                .iter()
+                .map(|n| Some(n.as_u64()? as usize))
+                .collect::<Option<_>>()?,
+        })
+    }
+}
+
+impl DeclTerms {
+    /// Definition `i`'s terms, with the names of what they mention.
+    pub(crate) fn of(g: &Ev, lifted: &BTreeSet<usize>, i: usize) -> Self {
+        let def = &g.env.defs()[i];
+        DeclTerms {
+            ty: Rc::new(def.ty().clone()),
+            body: def.body().cloned(),
+            proof_result: stitchwort_core::erase::proof_positions(g, DefId(i))
+                .is_some_and(|positions| positions.result),
+            names: ref_names(g, lifted, def.ty(), def.body().map(|body| body.as_ref())),
+        }
+    }
+
+    pub(crate) fn wire(&self) -> Value {
+        json!({
+            "ty": wire_term(&self.ty),
+            "body": wire_opt(&self.body),
+            "proof_result": self.proof_result,
+            "names": self.names.wire(),
+        })
+    }
+
+    pub(crate) fn unwire(v: &Value) -> Option<DeclTerms> {
+        Some(DeclTerms {
+            ty: Rc::new(unwire_term(v.get("ty")?)?),
+            body: unwire_opt(v.get("body")?)?,
+            proof_result: v.get("proof_result")?.as_bool()?,
+            names: RefNames::unwire(v.get("names")?)?,
+        })
+    }
+}
+
+impl DataTerms {
+    pub(crate) fn wire(&self) -> Value {
+        json!({
+            "shape": self.shape,
+            "terms": self.terms.iter().map(|t| wire_term(t)).collect::<Vec<_>>(),
+            "names": self.names.wire(),
+        })
+    }
+
+    pub(crate) fn unwire(v: &Value) -> Option<DataTerms> {
+        Some(DataTerms {
+            shape: v.get("shape")?.as_str()?.to_string(),
+            terms: v
+                .get("terms")?
+                .as_array()?
+                .iter()
+                .map(|t| unwire_term(t).map(Rc::new))
+                .collect::<Option<_>>()?,
+            names: RefNames::unwire(v.get("names")?)?,
+        })
+    }
+}
+
+impl NewIds {
+    pub(crate) fn def(&self, name: &str) -> Option<usize> {
+        self.defs.get(name).copied()
+    }
+
+    pub(crate) fn data(&self, name: &str) -> Option<usize> {
+        self.datas.get(name).copied()
+    }
 }
 
 #[cfg(test)]

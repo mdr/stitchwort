@@ -5,14 +5,19 @@
 //! The library is read once per process, so the fix tries each round's
 //! edits on a copy of it that a child process (`lint --std --json
 //! --std-dir COPY`) reads, and compares its declaration hashes with the
-//! round before's, as `sweep theorem-binders --std` does. That is a weaker
-//! trial than a project's, which can ask the kernel whether an old and a
-//! new body are convertible: a fix that moves a hash the class's promise
-//! doesn't allow without that question is refused, and a proved-equal fix,
-//! which may move any hash, is judged only when the run loads the whole
-//! library, so that nothing that uses it goes unchecked.
+//! round before's, as `sweep theorem-binders --std` does. A convertible
+//! fix may move hashes (SW-5348): the moved declarations' old terms are
+//! written out by a child that reads the library as the last kept round
+//! left it (`--terms-of`), and read back by one that reads the edited copy,
+//! which asks the kernel whether each is convertible with its new
+//! declaration (`--old-terms`), as a project's trial does. A hash moved
+//! otherwise, or a conversion that can't be decided in the limits, is
+//! refused. A proved-equal fix, which may move any hash, is judged only
+//! when the run loads the whole library, so that nothing that uses it goes
+//! unchecked.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -20,6 +25,7 @@ use serde_json::{Value, json};
 use stitchwort_driver::declhash::{self, DeclHash};
 use stitchwort_driver::lint_fix::{self, Candidate, FixError, FixHost};
 use stitchwort_driver::live::{ChangedMeaning, LintFinding, NewDiagnostic, Problems};
+use stitchwort_driver::std_terms;
 use stitchwort_elab::lint::FixClass;
 use stitchwort_syntax::Severity;
 
@@ -33,6 +39,12 @@ pub(super) struct Args<'a> {
     pub json: bool,
     pub std_root: Option<&'a Path>,
     pub cache: &'a CacheArgs,
+    /// Add the old terms of the declarations this file names (see
+    /// [`stitchwort_driver::std_terms::dump`]) to the `--json` listing.
+    pub terms_of: Option<&'a Path>,
+    /// Add whether the old terms in this file are convertible with the
+    /// library's ([`stitchwort_driver::std_terms::judge`]) to it.
+    pub old_terms: Option<&'a Path>,
 }
 
 pub(super) fn run(args: &Args) -> ExitCode {
@@ -42,7 +54,7 @@ pub(super) fn run(args: &Args) -> ExitCode {
         args.targets.to_vec()
     };
     if args.fix.is_empty() {
-        list(&targets, args.json, args.cache)
+        list(&targets, args)
     } else {
         fix(args, &targets)
     }
@@ -50,7 +62,8 @@ pub(super) fn run(args: &Args) -> ExitCode {
 
 /// Lints the library files `targets` name, with what they need loaded, and
 /// prints the lints of the files named.
-fn list(targets: &[String], json: bool, cache: &CacheArgs) -> ExitCode {
+fn list(targets: &[String], args: &Args) -> ExitCode {
+    let (json, cache) = (args.json, args.cache);
     super::LINT_MODE.store(true, std::sync::atomic::Ordering::Relaxed);
     super::use_index_cache(cache, Path::new("."));
     // No check cache: a file it answers for has no lints to give.
@@ -105,16 +118,39 @@ fn list(targets: &[String], json: bool, cache: &CacheArgs) -> ExitCode {
             .iter()
             .map(|d| trial_cmd::decl_json(d, true))
             .collect();
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&json!({
-                "version": 1,
-                "files": files,
-                "lints": lints,
-                "declarations": declarations,
-            }))
-            .expect("JSON")
-        );
+        let mut listing = json!({
+            "version": 1,
+            "files": files,
+            "lints": lints,
+            "declarations": declarations,
+        });
+        let read = |path: &Path| -> Result<Value, String> {
+            let text = std::fs::read_to_string(path)
+                .map_err(|e| format!("can't read {}: {e}", path.display()))?;
+            serde_json::from_str(&text).map_err(|e| format!("can't read {}: {e}", path.display()))
+        };
+        if let Some(path) = args.terms_of {
+            let names: Vec<String> = match read(path).map(serde_json::from_value) {
+                Ok(Ok(names)) => names,
+                _ => {
+                    eprintln!("error: can't read the names in {}", path.display());
+                    super::discard(session);
+                    return ExitCode::from(2);
+                }
+            };
+            listing["terms"] = std_terms::dump(&session, &names);
+        }
+        if let Some(path) = args.old_terms {
+            match read(path) {
+                Ok(old) => listing["convertible"] = json!(std_terms::judge(&session, &old)),
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    super::discard(session);
+                    return ExitCode::from(2);
+                }
+            }
+        }
+        println!("{}", serde_json::to_string_pretty(&listing).expect("JSON"));
         super::discard(session);
         return ExitCode::SUCCESS;
     }
@@ -157,16 +193,30 @@ struct Found {
 /// `lint --std --json` of `targets`, run on the library in `dir`. The error
 /// is what the child said when the library didn't load.
 fn found_in(dir: &Path, targets: &[String]) -> Result<Found, String> {
+    found_from(&listing_of(dir, targets, &[])?)
+}
+
+/// What `lint --std --json` of `targets`, run on the library in `dir` with
+/// the further arguments `extra`, printed.
+fn listing_of(dir: &Path, targets: &[String], extra: &[(&str, &Path)]) -> Result<Value, String> {
     let exe = std::env::current_exe().map_err(|e| format!("can't find myself: {e}"))?;
     let output = Command::new(exe)
         .arg("--std-dir")
         .arg(dir)
         .args(["lint", "--std", "--json"])
+        .args(
+            extra
+                .iter()
+                .flat_map(|(flag, file)| [OsStr::new(flag), file.as_os_str()]),
+        )
         .args(targets)
         .output()
         .map_err(|e| format!("can't run the lint: {e}"))?;
-    let value: Value = serde_json::from_slice(&output.stdout)
-        .map_err(|_| String::from_utf8_lossy(&output.stderr).trim().to_string())?;
+    serde_json::from_slice(&output.stdout)
+        .map_err(|_| String::from_utf8_lossy(&output.stderr).trim().to_string())
+}
+
+fn found_from(value: &Value) -> Result<Found, String> {
     let findings = value
         .get("lints")
         .and_then(Value::as_array)
@@ -196,12 +246,58 @@ fn found_in(dir: &Path, targets: &[String]) -> Result<Found, String> {
 /// The library as a copy on disk, with what a child found in it.
 struct StdHost {
     copy: PathBuf,
+    /// The library as the last kept round left it: what a convertible fix's
+    /// old terms are read from.
+    kept: PathBuf,
     targets: Vec<String>,
     found: Found,
 }
 
+impl StdHost {
+    /// Drops from `diff.changed` the declarations a convertible fix may
+    /// move: those the kernel finds convertible with the declaration the
+    /// last kept round had. A declaration whose conversion can't be
+    /// decided, or whose old or new hash ran out, stays changed, as does
+    /// every one if a child fails.
+    fn accept_convertible(&self, diff: &mut declhash::HashDiff) {
+        let names: Vec<&str> = diff
+            .changed
+            .iter()
+            .filter(|c| !c.undecided)
+            .map(|c| c.name.as_str())
+            .collect();
+        if names.is_empty() {
+            return;
+        }
+        let scratch = self.copy.with_extension("terms");
+        let Ok(()) = std::fs::create_dir_all(&scratch) else {
+            return;
+        };
+        let verdicts = (|| -> Result<BTreeMap<String, bool>, String> {
+            let wanted = scratch.join("names.json");
+            std::fs::write(&wanted, json!(names).to_string()).map_err(|e| e.to_string())?;
+            let old = listing_of(&self.kept, &self.targets, &[("--terms-of", &wanted)])?;
+            let old_file = scratch.join("old.json");
+            std::fs::write(
+                &old_file,
+                old.get("terms").unwrap_or(&Value::Null).to_string(),
+            )
+            .map_err(|e| e.to_string())?;
+            let judged = listing_of(&self.copy, &self.targets, &[("--old-terms", &old_file)])?;
+            serde_json::from_value(judged.get("convertible").cloned().unwrap_or(Value::Null))
+                .map_err(|e| e.to_string())
+        })()
+        .unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&scratch);
+        diff.changed
+            .retain(|c| c.undecided || !verdicts.get(&c.name).copied().unwrap_or(false));
+    }
+}
+
 impl FixHost for StdHost {
-    type Attempt = (Vec<(String, String)>, Option<Found>);
+    /// The files' old texts, what the edited copy found, and the files'
+    /// new texts.
+    type Attempt = (Vec<(String, String)>, Option<Found>, Vec<(String, String)>);
 
     fn text(&self, path: &str) -> Option<String> {
         std::fs::read_to_string(self.copy.join(path)).ok()
@@ -209,11 +305,6 @@ impl FixHost for StdHost {
 
     fn excluded(&self, _path: &str) -> bool {
         false
-    }
-
-    fn convertible_reason(&self) -> &'static str {
-        "its hash moved, and the library's trial can't tell whether the new term is convertible \
-         with the old"
     }
 
     fn unjudged(&self, class: FixClass) -> Option<&'static str> {
@@ -274,11 +365,14 @@ impl FixHost for StdHost {
                 None
             }
             Ok(found) => {
-                let diff = declhash::compare(
+                let mut diff = declhash::compare(
                     &self.found.hashes,
                     &found.hashes,
                     &lint_fix::promise_of(class),
                 );
+                if class == FixClass::Convertible {
+                    self.accept_convertible(&mut diff);
+                }
                 let names: Vec<(String, Vec<String>)> = files
                     .iter()
                     .map(|(path, new)| (path.clone(), lint_fix::declaration_names(new)))
@@ -326,20 +420,26 @@ impl FixHost for StdHost {
                 Some(found)
             }
         };
-        Ok((problems, (before, found)))
+        Ok((problems, (before, found, files.to_vec())))
     }
 
     fn progress(&self, message: &str) {
         eprintln!("{message}");
     }
 
-    fn keep(&mut self, (_, found): Self::Attempt) {
+    fn keep(&mut self, (_, found, files): Self::Attempt) {
         if let Some(found) = found {
             self.found = found;
         }
+        for (path, new) in files {
+            // A failed write leaves the old text, so a later round's old
+            // terms are the library's as of an earlier one: its trial
+            // refuses what it can't tell, never accepts it.
+            let _ = std::fs::write(self.kept.join(path), new);
+        }
     }
 
-    fn restore(&mut self, (before, _): Self::Attempt) -> Result<(), FixError> {
+    fn restore(&mut self, (before, _, _): Self::Attempt) -> Result<(), FixError> {
         for (path, old) in before {
             std::fs::write(self.copy.join(&path), old)
                 .map_err(|e| FixError::Refused(vec![format!("can't write the copy: {e}")]))?;
@@ -362,19 +462,28 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
         return refused("can't find the library's source: give --std-root".to_string());
     };
     let copy = std::env::temp_dir().join(format!("stitchwort-lint-std-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&copy);
-    if let Err(e) = sweep_cmd::copy_dir(&root, &copy) {
-        return refused(format!("can't copy the library: {e}"));
+    let kept = copy.with_extension("kept");
+    let remove_copies = || {
+        let _ = std::fs::remove_dir_all(&copy);
+        let _ = std::fs::remove_dir_all(&kept);
+    };
+    remove_copies();
+    for dir in [&copy, &kept] {
+        if let Err(e) = sweep_cmd::copy_dir(&root, dir) {
+            remove_copies();
+            return refused(format!("can't copy the library: {e}"));
+        }
     }
     let found = match found_in(&copy, targets) {
         Ok(found) => found,
         Err(report) => {
-            let _ = std::fs::remove_dir_all(&copy);
+            remove_copies();
             return refused(format!("the library doesn't load as it is: {report}"));
         }
     };
     let mut host = StdHost {
         copy: copy.clone(),
+        kept: kept.clone(),
         targets: targets.to_vec(),
         found,
     };
@@ -385,7 +494,7 @@ fn fix(args: &Args, targets: &[String]) -> ExitCode {
             &|_| true,
         )
     });
-    let _ = std::fs::remove_dir_all(&copy);
+    remove_copies();
     let report = match result {
         Ok(report) => report,
         Err(FixError::Refused(messages)) => return refused(messages.join("; ")),
