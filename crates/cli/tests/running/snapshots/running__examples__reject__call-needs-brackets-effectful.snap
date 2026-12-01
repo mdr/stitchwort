@@ -1,7 +1,25 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
+   ╭─[ reject/call-needs-brackets-effectful.sw:6:16 ]
+   │
+ 6 │ def start (): {IO} Nat := 5
+   │                ─┬  
+   │                 ╰── nothing here performs `IO`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
+[L-UNUSED-ABILITY] Hint: `IO` is declared but never performed
+   ╭─[ reject/call-needs-brackets-effectful.sw:8:21 ]
+   │
+ 8 │ def play (n: Nat): {IO} Nat := n + 1
+   │                     ─┬  
+   │                      ╰── nothing here performs `IO`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
 [E-TYPE-MISMATCH] Error: type mismatch
     ╭─[ reject/call-needs-brackets-effectful.sw:10:29 ]
     │

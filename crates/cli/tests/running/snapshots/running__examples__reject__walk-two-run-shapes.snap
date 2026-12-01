@@ -1,6 +1,5 @@
 ---
 source: crates/cli/tests/running/examples.rs
-assertion_line: 803
 expression: output
 ---
 [L-METHOD-SECTION] Hint: write this lambda as a method section: `.offset`
@@ -23,6 +22,15 @@ try: write a method section
     │ Note: a method section `.f.g args` is the lambda `x => x.f.g args`, with the receiver left out; as an argument it takes no arguments, so a section with some is bracketed (docs/syntax.md, "Method sections"); the quick fix "Write a method section" does it
 ────╯
 try: write a method section
+[L-UNUSED-ABILITY] Hint: `Parse` is declared but never performed
+    ╭─[ reject/walk-two-run-shapes.sw:21:15 ]
+    │
+ 21 │ def fixed(): {Parse Nat} Nat := 1
+    │               ────┬────  
+    │                   ╰────── nothing here performs `Parse`
+    │ 
+    │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+────╯
 [E-WALK] Error: the walk stops: the two runs differ here: the first runs a call and goes on, the second gives a value
     ╭─[ reject/walk-two-run-shapes.sw:23:98 ]
     │

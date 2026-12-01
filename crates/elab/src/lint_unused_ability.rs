@@ -419,6 +419,8 @@ fn bound_names<'a>(bodies: &[&'a Expr]) -> HashSet<&'a str> {
 
 /// The names a pattern binds.
 fn pattern_names<'a>(pattern: &'a Pattern, out: &mut HashSet<&'a str>) {
+    // Depth: each level of a pattern is one parser level (`pattern_expected`
+    // calls `deeper()`), so the parser's nesting limit bounds it.
     match pattern {
         Pattern::Var(name) | Pattern::TextRest(name) => {
             out.insert(&name.text);
