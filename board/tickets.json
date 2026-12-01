@@ -34191,7 +34191,7 @@
     {
       "id": 5416,
       "title": "Std lemmas from AoC 2018: Int.range distinct, NonEmptyList.minimumOf/maximumOf bound and attained, List count>0 gives a member, minAllBy keeps every copy, distinct lists with the same members have the same length",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5416",
       "labels": [
@@ -34199,10 +34199,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "AoC session for Matt, 1 Dec 2026, proved in aoc/: (1) Int.distinctRange ∀ (a b: Int): List.Distinct (Int.range a b), and the Int.rangeFrom form (aoc/src/Aoc/Common/Proofs/Plane.sw intDistinctRange, intDistinctRangeFrom); beside Int.memRange. (2) NonEmptyList.minimumOf ≤ every key (x ∈ xs.toList → xs.minimumOf f ≤ f x) and attained (∃ (x ∈ xs.toList) => f x = xs.minimumOf f), max twins (Plane.sw pointsExtreme, boxAroundContains go via map + minimumLe). (3) List.memOfCount: 0 < xs.count p → ∃ (x ∈ xs) => p x (and the (== a) form → a ∈ xs) (Day06/Proofs/Nearest.sw). (4) List.minAllByCount: minAllBy keeps every copy of an element it keeps (same file). (5) Distinct lists with the same members have the same length (via List.distinctLength both ways; Day06/Proofs/Part1.sw areaUnique). Names and forms: orchestrator's call. Check first whether std already has any (e.g. List.countPos in Count.sw). Tell the AoC session when landed; don't edit aoc/.\n\nLane: added Int.distinctRange(From), NonEmptyList.minimumOfLe/maximumOfGe/minimumOfAttained/maximumOfAttained, List.minAllByCount/maxAllByCount (Filter.sw), List.lengthEqOfDistinctSameMembers. memOfCount already in std: List.existsOfCountPositive and List.memOfCountPositive (Count.sw; latter got a doc). Commit 749f8c237.",
+      "body": "AoC session for Matt, 1 Dec 2026, proved in aoc/: (1) Int.distinctRange ∀ (a b: Int): List.Distinct (Int.range a b), and the Int.rangeFrom form (aoc/src/Aoc/Common/Proofs/Plane.sw intDistinctRange, intDistinctRangeFrom); beside Int.memRange. (2) NonEmptyList.minimumOf ≤ every key (x ∈ xs.toList → xs.minimumOf f ≤ f x) and attained (∃ (x ∈ xs.toList) => f x = xs.minimumOf f), max twins (Plane.sw pointsExtreme, boxAroundContains go via map + minimumLe). (3) List.memOfCount: 0 < xs.count p → ∃ (x ∈ xs) => p x (and the (== a) form → a ∈ xs) (Day06/Proofs/Nearest.sw). (4) List.minAllByCount: minAllBy keeps every copy of an element it keeps (same file). (5) Distinct lists with the same members have the same length (via List.distinctLength both ways; Day06/Proofs/Part1.sw areaUnique). Names and forms: orchestrator's call. Check first whether std already has any (e.g. List.countPos in Count.sw). Tell the AoC session when landed; don't edit aoc/.\n\nLane: added Int.distinctRange(From), NonEmptyList.minimumOfLe/maximumOfGe/minimumOfAttained/maximumOfAttained, List.minAllByCount/maxAllByCount (Filter.sw), List.lengthEqOfDistinctSameMembers. memOfCount already in std: List.existsOfCountPositive and List.memOfCountPositive (Count.sw; latter got a doc). Commit 749f8c237.\n\nAdded Int.distinctRange(From), NonEmptyList.minimumOfLe/maximumOfGe/minimumOfAttained/maximumOfAttained, List.minAllByCount/maxAllByCount, List.lengthEqOfDistinctSameMembers; item 3 already std (List.existsOfCountPositive, List.memOfCountPositive, doc added). Statements checked by orchestrator. Verifier: pins + prelude 6 of 6. Model result: Sonnet, worked, 8 min (est. 45).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "749f8c237",
+        "e50c7f19d"
+      ]
     }
   ]
 }
