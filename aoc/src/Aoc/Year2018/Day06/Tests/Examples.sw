@@ -1,6 +1,7 @@
 --| Day 6's tests: the examples from the puzzle.
 
 namespace Aoc.Year2018.Day06.Tests
+import Aoc.Common (Box, YDown)
 import Aoc.Year2018.Day06 (..)
 import Std (Fail, Nat, Option, Result, Text)
 
@@ -22,10 +23,10 @@ def trySolve2 (input: Text) (limit: Nat): Result Nat Text :=
 --| The example's region, with total distance under 32, has 16 locations.
 test "part 2, the example" := trySolve2 example 32 == Ok 16
 
---| A lone coordinate's box is just itself, and with a limit of 5 the region
---| is the diamond around it, almost all outside the box: that fails.
-test "part 2 fails when the region may reach beyond the box" :=
-  trySolve2 "3, 3\n" 5 == Err "the region may reach beyond the coordinates' bounding box"
+--| A lone coordinate's region with a limit of 5 is the diamond of radius 4
+--| around it, 2 × 4 × 5 + 1 = 41 locations, almost all outside the
+--| coordinates' box (just the coordinate itself).
+test "part 2 counts a region beyond the coordinates' box" := trySolve2 "3, 3\n" 5 == Ok 41
 
 --| Coordinates at the four corners of a 20 by 20 box with a plus of five in
 --| the middle: every area but the plus's centre reaches the edge, so the
@@ -36,6 +37,22 @@ test "part 1 counts no part of an infinite area" :=
   trySolve1 "0, 0\n20, 0\n0, 20\n20, 20\n10, 10\n12, 10\n8, 10\n10, 12\n10, 8\n" == Ok (Some 1)
 
 --| Two coordinates whose region, with the puzzle's limit, spreads far beyond
---| their tiny box: counting only the box would be wrong, so it fails.
-test "part 2 fails rather than count only a too-small box" :=
-  trySolve2 "0, 0\n1, 1\n" 10000 == Err "the region may reach beyond the coordinates' bounding box"
+--| their tiny box. By hand: a column's total is 2k + 1 for exactly two
+--| columns (x = -k and x = 1 + k), for each k from 0, and the same for rows,
+--| so the region is 4 times the pairs (a, b) with (2a + 1) + (2b + 1) <
+--| 10000, that is a + b ≤ 4998: 4 × 4999 × 5000 / 2 = 49,990,000 (also
+--| counted by brute force outside Stitchwort).
+test "part 2 counts a region far beyond the coordinates' box" := trySolve2 "0, 0\n1, 1\n" 10000 == Ok 49990000
+
+--| How many of a box's locations have a total distance under `limit`,
+--| counted one by one: the answer when the box holds the whole region.
+def countInBox (input: Text) (limit: Nat) (box: Box YDown): Result Nat Text := Fail.toResult (() =>
+  let coordinates := parseCoordinates input
+  box.locations.count (location => (coordinates.toList.map (.distance location) |> .sum) < limit))
+
+--| The same two coordinates with a limit of 30, counted directly over a
+--| box well beyond the region (no location with |x| or |y| over 15 is in
+--| it): 4 times the pairs with a + b ≤ 13, 420.
+test "part 2 matches a direct count over a large enough box" :=
+  let box: Box YDown := { low = { x = -20, y = -20 }, high = { x = 21, y = 21 } }
+  trySolve2 "0, 0\n1, 1\n" 30 == Ok 420 && countInBox "0, 0\n1, 1\n" 30 box == Ok 420

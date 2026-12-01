@@ -48,19 +48,29 @@ def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   coordinates.toList.filter (coordinate => coordinate ∉ infinite)
     |> .maximumOf (coordinate => counts.getOr coordinate 0)
 
---| The sum of the distances from `location` to every coordinate.
-def totalDistance (coordinates: NonEmptyList Location) (location: Location): Nat :=
-  coordinates.toList.map (.distance location) |> .sum
+--| The sum of the distances along `x` from column `x` to every coordinate.
+--| A Manhattan distance is the distance along `x` plus the distance along
+--| `y`, so a location's total distance is its column's total plus its
+--| row's (`rowTotal`).
+def columnTotal (coordinates: NonEmptyList Location) (x: Int): Nat :=
+  coordinates.sumBy (coordinate => (coordinate.x - x).natAbs)
 
---| How many locations have a total distance under `limit`. Only the box's
---| locations are counted: a location outside the box is some steps out
---| from the nearest location on its edge, and each step adds 1 to the
---| distance to every coordinate, so its total is that edge location's plus
---| the number of coordinates for each step. So if every edge total plus
---| one step's worth is at least `limit`, nothing outside counts; otherwise
---| it fails rather than miss part of the region.
-def solvePart2 (coordinates: NonEmptyList Location) (limit: Nat): {Fail} Nat :=
+--| The sum of the distances along `y` from row `y` to every coordinate.
+def rowTotal (coordinates: NonEmptyList Location) (y: Int): Nat :=
+  coordinates.sumBy (coordinate => (coordinate.y - y).natAbs)
+
+--| How many locations have a total distance under `limit`: the pairs of a
+--| column's total and a row's total that add up to less than it.
+--|
+--| Only columns up to `reach` beyond the coordinates' box can hold the
+--| region: past the box, each step out adds 1 to the distance to every
+--| coordinate, so a column `reach + 1` steps out has a total of at least
+--| the number of coordinates times `reach + 1`, which is more than
+--| `limit` with `reach` the limit over the number of coordinates, rounded
+--| down. The same holds for rows.
+def solvePart2 (coordinates: NonEmptyList Location) (limit: Nat): Nat :=
   let box := Box.around coordinates
-  if box.edge.any (location => totalDistance coordinates location + coordinates.length < limit) then
-    Fail.fail "the region may reach beyond the coordinates' bounding box"
-  else box.locations.count (location => totalDistance coordinates location < limit)
+  let reach := (limit / coordinates.length).toInt
+  let columns := (box.low.x - reach ..= box.high.x + reach).map (columnTotal coordinates)
+  let rows := (box.low.y - reach ..= box.high.y + reach).map (rowTotal coordinates)
+  rows.sumBy (row => columns.count (column => column + row < limit))
