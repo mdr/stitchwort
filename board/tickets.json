@@ -34181,9 +34181,9 @@
     {
       "id": 5415,
       "title": "L-BOUNDED-FORALL's span stops before closing brackets in the premise (e.g. y ∈ before → f y < f (List.foldLeft xs start (List.maxByStep f), so its fix can't parse and is refused: 14 hints left in std after SW-5414",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5415",
       "labels": [
         "kind:bug",
         "impact:low"
@@ -34328,7 +34328,7 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Overmind's rolling check, 1 Dec 2026; last passing bench 96345c362 (230 commits back), not bisected. All six move by the same 0.5 MB, so likely something they all load (std growth today: bounded sweep, SW-5411/5416 lemmas, Int ranges, SW-5401's library index edge?). Find which merge(s) moved it (measure the six at a few first-parent points), say whether it's expected growth or a leak/retention, and either fix it or re-record the baseline with the reason (docs/performance log entry, D3444).",
+      "body": "Overmind's rolling check, 1 Dec 2026; last passing bench 96345c362 (230 commits back), not bisected. All six move by the same 0.5 MB, so likely something they all load (std growth today: bounded sweep, SW-5411/5416 lemmas, Int ranges, SW-5401's library index edge?). Find which merge(s) moved it (measure the six at a few first-parent points), say whether it's expected growth or a leak/retention, and either fix it or re-record the baseline with the reason (docs/performance log entry, D3444).\n\nOrchestrator, 1 Dec 2026: bisect handed to Overmind's next gap (lanes don't run the benchmark); baseline decision after its report.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
