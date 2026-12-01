@@ -1,5 +1,5 @@
 {
-  "next": 5412,
+  "next": 5413,
   "tickets": [
     {
       "id": 47,
@@ -34112,6 +34112,23 @@
       "commits": [
         "a973ad1dc"
       ]
+    },
+    {
+      "id": 5412,
+      "title": "Four lint_std tests (crates/cli/tests/tools/lint_fix.rs) read hints from the live std, which SW-5343's sweep removed: they fail on main; make each plant its own hint in a std copy",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5412",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "test-infra",
+      "body": "Broken by the SW-5343 part 2 merge (1 Dec 2026); the orchestrator's verifier for it didn't run lint_fix tests. Failing on main at 163526af9: lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing, lint_std_fix_writes_a_fix_that_keeps_every_hash, lint_std_old_terms_are_judged_by_conversion, lint_std_lists_a_hint_of_a_library_file. They expect L-UNUSED-PATTERN / L-METHOD-SECTION hints in Parse/Tokens.sw, Parse/ReadsChars.sw.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
     }
   ]
 }
