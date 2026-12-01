@@ -34286,7 +34286,7 @@
     {
       "id": 5421,
       "title": "Red on main (Overmind, be01f7af8): dev tree --spans finds 157 'Expr::Arrow is no node' / 'Expr::Binary is no node' on bounded binders (x ∈ xs) => …: SW-5397's lowering gives the Arrow and the membership Binary spans that match no syntax node; mark them as made-up spans (as SW-5324 did with Synthetic::Bind) or give them a real node's span",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5421",
       "labels": [

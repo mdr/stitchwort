@@ -1119,6 +1119,8 @@ def k (a: Option Nat) (b: Option Nat): Option Nat :=
   let x <- a
   let y ← b
   Some (x + y)
+
+theorem u (xs: List Nat): (∀ (x ∈ xs) => x ≤ x) ∧ (∃ (y ∈ xs) => y ≤ y) := ()
 "#;
         let file = SourceMap::new().next_id();
         let (module, errors, tree) = parse_module_and_tree(file, text, crate::DEFAULT_STACK);
@@ -1148,6 +1150,7 @@ def k (a: Option Nat) (b: Option Nat): Option Nat :=
                 Section,
                 PatternMatch,
                 Bind,
+                Bounded,
                 Header,
             ]
         );
