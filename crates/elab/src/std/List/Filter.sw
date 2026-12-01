@@ -643,7 +643,7 @@ theorem List.pairsMap ∀ (xs: List a) (f: a → b):
 
 --| A `filterMap` that keeps every element, changed by `g`, is a `map`.
 theorem List.filterMapSomeMem ∀ (xs: List a) (f: a → Option b) (g: a → b)
-    (h: ∀ (x: a) => x ∈ xs → f x = Some (g x)):
+    (h: ∀ (x ∈ xs) => f x = Some (g x)):
     List.filterMap xs f = List.map xs g :=
   Eq.trans (List.filterMapCongMem xs f (x => Some (g x)) h) (List.filterMapSome xs g)
 
@@ -974,7 +974,7 @@ theorem List.memFilterMapElim ∀ (f: a → Option b) (y: b) (xs: List a)
 --| [`List.memFilterMapElim`] as one statement, to rewrite with. It holds for `filterMap (match some | …)`
 --| as for any `f`.
 theorem List.memFilterMap ∀ (f: a → Option b) (y: b) (xs: List a):
-    (y ∈ List.filterMap xs f) ↔ (∃ (x: a) => (x ∈ xs) ∧ (f x = Some y)) :=
+    (y ∈ List.filterMap xs f) ↔ (∃ (x ∈ xs) => (f x = Some y)) :=
   {
     forward = m => List.anyMember (x => f x = Some y) xs (List.memFilterMapElim f y xs m),
     backward = found => Exists.elim found (x both => List.memFilterMapIntro f x y xs both.left both.right)
@@ -1008,14 +1008,13 @@ theorem List.filterMapIf ∀ (xs: List a) (p: a → Bool) (f: a → b):
 --| What a guarded `filterMap` (a comprehension with an `if`) keeps: `y` is in it just when some element of the
 --| list passes `p` and has `y = f x`.
 theorem List.memFilterMapIf ∀ (xs: List a) (p: a → Bool) (f: a → b) (y: b):
-    (y ∈ List.filterMap xs (x => if p x then Some (f x) else None))
-      ↔ (∃ (x: a) => (x ∈ xs) ∧ (p x = True) ∧ (y = f x)) :=
+    (y ∈ List.filterMap xs (x => if p x then Some (f x) else None)) ↔ (∃ (x ∈ xs) => (p x = True) ∧ (y = f x)) :=
   {
     forward = m =>
       Exists.elim ((List.memFilterMap (x => if p x then Some (f x) else None) y xs).forward m) (x both =>
         Bool.inspect
           (p x)
-          (b => p x = b → ∃ (x: a) => (x ∈ xs) ∧ (p x = True) ∧ (y = f x))
+          (b => p x = b → ∃ (x ∈ xs) => (p x = True) ∧ (y = f x))
           (h _ => Witness x (Both both.left (Both h (Eq.flipped (Option.someInjective (rewrite h at both.right))))))
           (h _ => Void.impossible (Option.noneNotSome y (rewrite h at both.right)))
           byComputing),
@@ -1076,7 +1075,7 @@ theorem List.memFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a → 
 --| each result `f x z` (so results of different `x` differ).
 theorem List.distinctFlatMapFilterMapIf ∀ (xs: List a) (g: a → List b) (p: a → b → Bool) (f: a → b → c) (key: c → a)
     (d: List.Distinct xs)
-    (distinctEach: ∀ (x: a) => x ∈ xs → List.Distinct (g x))
+    (distinctEach: ∀ (x ∈ xs) => List.Distinct (g x))
     (injective: ∀ (x ∈ xs) => ∀ (z1 z2: b) => z1 ∈ g x
       → z2 ∈ g x
       → p x z1 = True

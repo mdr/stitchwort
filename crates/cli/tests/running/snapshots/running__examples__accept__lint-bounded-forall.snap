@@ -132,3 +132,13 @@ try: write ∀ (x ∈ c)
     │ Note: the written type is not the element type `c` would give, so `((x: T) ∈ c)` keeps it: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
 ────╯
 try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:50:44 ]
+    │
+ 50 │ def nestedBrackets (xs: List Nat): Prop := ∀ (x: Nat) => x ∈ xs → f (g (h x))
+    │                                            ─────────────────┬────────────────  
+    │                                                             ╰────────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)

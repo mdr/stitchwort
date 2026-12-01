@@ -40,3 +40,11 @@ def emptySet: Prop := ∀ (y: Nat) => y ∈ Set.empty → y = y
 theorem emptySetInProof ∀ (xs: List Nat): xs = xs :=
   let nothing: ∀ (y: Nat) => y ∈ Set.empty → y ∈ [] := y contained => cases
   byComputing
+
+def f (n: Nat): Prop := n = n
+
+def g (n: Nat): Nat := n
+
+def h (n: Nat): Nat := n
+
+def nestedBrackets (xs: List Nat): Prop := ∀ (x: Nat) => x ∈ xs → f (g (h x))

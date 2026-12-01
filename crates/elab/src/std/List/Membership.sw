@@ -319,7 +319,7 @@ theorem List.allOfMem ∀ (p: a → Prop) (xs: List a) (h: ∀ (x ∈ xs) => p x
 --| and the lists apart: `key` says which element of `xs` each result came from.
 theorem List.distinctFlatMap ∀ (f: a → List b) (key: b → a) (xs: List a)
     (d: List.Distinct xs)
-    (distinctEach: ∀ (x: a) => x ∈ xs → List.Distinct (f x))
+    (distinctEach: ∀ (x ∈ xs) => List.Distinct (f x))
     (keyed: ∀ (x ∈ xs) => ∀ (y ∈ f x) => key y = x):
     List.Distinct (List.flatMap xs f) :=
   match xs, d with
@@ -340,7 +340,7 @@ theorem List.distinctFlatMap ∀ (f: a → List b) (key: b → a) (xs: List a)
 --| [`List.distinctFlatMap`] for the spelling `concat (map xs f)`.
 theorem List.distinctConcatMap ∀ (f: a → List b) (key: b → a) (xs: List a)
     (distinct: List.Distinct xs)
-    (distinctEach: ∀ (x: a) => x ∈ xs → List.Distinct (f x))
+    (distinctEach: ∀ (x ∈ xs) => List.Distinct (f x))
     (keyed: ∀ (x ∈ xs) => ∀ (y ∈ f x) => key y = x):
     List.Distinct (List.concat (List.map xs f)) :=
   rewrite <- List.flatMapEqConcatMap f xs then List.distinctFlatMap f key xs distinct distinctEach keyed
@@ -461,7 +461,7 @@ theorem List.memRange ∀ (x a b: Nat): x ∈ List.range a b ↔ (a ≤ x < b) :
 
 --| The ranges `a ..< b` and `c ..< d` share a number exactly when the later
 --| start comes before the earlier end.
-theorem List.rangesShare ∀ (a b c d: Nat): Nat.max a c < Nat.min b d ↔ ∃ (x: Nat) => (x ∈ a ..< b) ∧ (x ∈ c ..< d) := {
+theorem List.rangesShare ∀ (a b c d: Nat): Nat.max a c < Nat.min b d ↔ ∃ (x ∈ (a ..< b)) => (x ∈ c ..< d) := {
   forward = below =>
     (
       Nat.max a c,
@@ -1138,10 +1138,10 @@ theorem List.foldMaxByFirstKeep ∀ [auto ord: Ord b] (f: a → b) (ys: List a) 
     (kept: f y <= f start)
     (split: ∃ (before: List a) => ∃ (after: List a) => ([start, ..ys]
       = before ++ [List.foldLeft ys start (List.maxByStep f), ..after])
-      ∧ (∀ (z: a) => z ∈ before → f z < f (List.foldLeft ys start (List.maxByStep f)))):
+      ∧ (∀ (z ∈ before) => f z < f (List.foldLeft ys start (List.maxByStep f)))):
     ∃ (before: List a) => ∃ (after: List a) => ([start, y, ..ys]
       = before ++ [List.foldLeft ys start (List.maxByStep f), ..after])
-      ∧ (∀ (z: a) => z ∈ before → f z < f (List.foldLeft ys start (List.maxByStep f))) :=
+      ∧ (∀ (z ∈ before) => f z < f (List.foldLeft ys start (List.maxByStep f))) :=
   match split with
     | Witness [] (Witness after (Both same earlier)) =>
       let isStart: start = List.foldLeft ys start (List.maxByStep f) := List.consInjectiveHead same
@@ -1168,7 +1168,7 @@ theorem List.foldMaxByFirstKeep ∀ [auto ord: Ord b] (f: a → b) (ys: List a) 
 theorem List.foldMaxByFirst ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (start: a):
     ∃ (before: List a) => ∃ (after: List a) => ([start, ..xs]
       = before ++ [List.foldLeft xs start (List.maxByStep f), ..after])
-      ∧ (∀ (y: a) => y ∈ before → f y < f (List.foldLeft xs start (List.maxByStep f))) :=
+      ∧ (∀ (y ∈ before) => f y < f (List.foldLeft xs start (List.maxByStep f))) :=
   match xs with
     | [] => Witness [] (Witness [] (Both byComputing (y member => member.impossible)))
     | [y, ..ys] =>
@@ -1177,18 +1177,17 @@ theorem List.foldMaxByFirst ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (sta
           let startBelow: f start < f y := ord.lessThanOf (f start) (f y) order
           match List.foldMaxByFirst f ys y with
             | Witness before (Witness after (Both split earlier)) =>
-              let below: ∀ (z: a) => z ∈ [start, ..before] → f z < f (List.foldLeft ys y (List.maxByStep f)) :=
-                z member =>
-                  match member with
-                    | Inl same =>
-                      rewrite <- same then
-                        Ord.lessLeTrans
-                          (f start)
-                          (f y)
-                          (f (List.foldLeft ys y (List.maxByStep f)))
-                          startBelow
-                          (List.foldMaxByGeStart f ys y)
-                    | Inr inBefore => earlier z inBefore
+              let below: ∀ (z ∈ [start, ..before]) => f z < f (List.foldLeft ys y (List.maxByStep f)) := z member =>
+                match member with
+                  | Inl same =>
+                    rewrite <- same then
+                      Ord.lessLeTrans
+                        (f start)
+                        (f y)
+                        (f (List.foldLeft ys y (List.maxByStep f)))
+                        startBelow
+                        (List.foldMaxByGeStart f ys y)
+                  | Inr inBefore => earlier z inBefore
               Witness [start, ..before] (Witness after (Both (rewrite split) below))
         | Greater =>
           let flipped: Ord.compare (f y) (f start) = Less := rewrite order at ord.flip (f start) (f y)
