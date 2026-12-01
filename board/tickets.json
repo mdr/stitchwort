@@ -33171,7 +33171,7 @@
         "impact:high"
       ],
       "epic": "proof-automation",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-driver::library search_at_bench::stage_two_on_any_std_statement, after 556 s: thread panicked at crates/core/src/value.rs:1966:18: internal error: applying an equation. A real panic in core during proof search over a std statement; find which statement (run with --no-capture), make a minimal reproducer, fix the cause. Likely new since std changed on 30 Nov (Std.Relation SW-5353, lint sweep SW-5343, effect-polymorphic combinators SW-5323). Related? SW-5359 (another core read-back panic).",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-driver::library search_at_bench::stage_two_on_any_std_statement, after 556 s: thread panicked at crates/core/src/value.rs:1966:18: internal error: applying an equation. A real panic in core during proof search over a std statement; find which statement (run with --no-capture), make a minimal reproducer, fix the cause. Likely new since std changed on 30 Nov (Std.Relation SW-5353, lint sweep SW-5343, effect-polymorphic combinators SW-5323). Related? SW-5359 (another core read-back panic).\n\nNot reproduced at 76512391a (1 Dec 11:09): the same test with STITCHWORT_TIER=all, SEARCH_AT_BENCH_TRACE=1, passed alone in 1175 s. test:all ran it beside the whole suite. Next: rerun in the next test:all with SEARCH_AT_BENCH_TRACE=1 set, so a panic names its goal.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -33674,7 +33674,7 @@
     {
       "id": 5389,
       "title": "Playground: a real progress indicator on first load (download bar by bytes, then named stages), instead of the subtle 'Loading the compiler…' pill",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5389",
       "labels": [
@@ -33682,10 +33682,14 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026 (screenshot: the status pill \"Loading the compiler…\"): \"we see this for a long time on first load, is there a way of showing a meaningful progress bar or spinner or anything, as it's a bit subtle and makes it look like the app has hung\".\n\nWhat a first visit downloads (published site, Content-Length, 1 Dec): pkg/stitchwort_web_bg.wasm 16.6 MB, pkg/std.cache.gz 5.7 MB (or std.cache.webkit.gz), pkg/std.bundle 3.6 MB, dist/editor.bundle.js 0.4 MB; then, for an AoC link, ~780 project files (fetched 16 at a time since SW-5378). After the downloads: compiling the WebAssembly, loading std's cache, checking the entry.\n\nWant: a visible, honest progress indicator in place of the subtle pill while loading:\n- a bar for the downloads, by bytes received against Content-Length (streamed fetch; fall back to an indeterminate bar where there's no length, e.g. compressed responses);\n- then named stages (\"Compiling…\", \"Loading the standard library…\", \"Loading the project: 312 of 780 files\", \"Checking…\"), each with a spinner if it can't measure;\n- prominent enough that the page doesn't look hung (a bar across the top of the editor, say), gone once the first check is done.\n\nAlso measure where the first-load time actually goes (on a throttled connection in headless Chrome) and report it, in case one stage dominates and can be made faster instead. Browser test: the indicator appears on load, advances, and disappears after the first check.\n\nLane (Sonnet): bar and stages built (4d95e9295); browser test 'the first load shows its progress' passes, fails against the old page. First-load measurement in the report.",
+      "body": "Matt, 1 Dec 2026 (screenshot: the status pill \"Loading the compiler…\"): \"we see this for a long time on first load, is there a way of showing a meaningful progress bar or spinner or anything, as it's a bit subtle and makes it look like the app has hung\".\n\nWhat a first visit downloads (published site, Content-Length, 1 Dec): pkg/stitchwort_web_bg.wasm 16.6 MB, pkg/std.cache.gz 5.7 MB (or std.cache.webkit.gz), pkg/std.bundle 3.6 MB, dist/editor.bundle.js 0.4 MB; then, for an AoC link, ~780 project files (fetched 16 at a time since SW-5378). After the downloads: compiling the WebAssembly, loading std's cache, checking the entry.\n\nWant: a visible, honest progress indicator in place of the subtle pill while loading:\n- a bar for the downloads, by bytes received against Content-Length (streamed fetch; fall back to an indeterminate bar where there's no length, e.g. compressed responses);\n- then named stages (\"Compiling…\", \"Loading the standard library…\", \"Loading the project: 312 of 780 files\", \"Checking…\"), each with a spinner if it can't measure;\n- prominent enough that the page doesn't look hung (a bar across the top of the editor, say), gone once the first check is done.\n\nAlso measure where the first-load time actually goes (on a throttled connection in headless Chrome) and report it, in case one stage dominates and can be made faster instead. Browser test: the indicator appears on load, advances, and disappears after the first check.\n\nLane (Sonnet): bar and stages built (4d95e9295); browser test 'the first load shows its progress' passes, fails against the old page. First-load measurement in the report.\n\nMeasured (20 Mbit/s, fresh profile, #aoc/2026/day01): wasm download 7 s of 18.4; compile ~0.03 s; std ~1.6 s; project 787 files overlapping std load; first check 4.7 s. Review: live host gzips the wasm and std.bundle, so sizes now come from version.json. Browser tests rerun by orchestrator: pass. Model result: Sonnet, needed fixes (compressed downloads went indeterminate), 34 min (est. 45).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "4d95e9295",
+        "705cd411b",
+        "96db1ccd4"
+      ]
     },
     {
       "id": 5390,
