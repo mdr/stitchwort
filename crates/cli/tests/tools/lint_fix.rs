@@ -400,15 +400,16 @@ fn lint_std_fix_writes_a_fix_that_keeps_every_hash() {
     assert!(after.contains("| [token, .._] => token.offset"), "{after}");
 }
 
-/// SW-5356: one site the library's trial refuses (`List.decMem`, whose fix
-/// breaks the library's load) is skipped and listed, and the run still
-/// writes the other fixes; it says what each round is doing on stderr.
+/// SW-5356, SW-5424: one site the library's trial refuses (`List.decMem`,
+/// whose fix breaks the library's load, as the lemmas about it spell
+/// `List.Mem` for the same reason) is skipped and listed, and the run still
+/// writes the other fixes; it says what each round is doing on stderr. A
+/// copy plants a theorem with a `List.Mem` that is safe to fix, so the
+/// "writes the rest" half doesn't rest on which sites the library has left;
+/// the refused site is found by name, not line.
 #[test]
 fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
-    let copy =
-        std::env::temp_dir().join(format!("stitchwort-lint-std-refuse-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&copy);
-    copy_dir(&repository().join("crates/elab/src/std"), &copy);
+    let copy = std_copy("refuse", &[PLANTED_MEMBERSHIP]);
     let out = stitchwort(
         &repository(),
         &[
@@ -425,14 +426,22 @@ fn lint_std_fix_skips_a_refused_site_and_writes_the_rest() {
     let after = std::fs::read_to_string(copy.join("List/Toolkit.sw")).unwrap();
     let _ = std::fs::remove_dir_all(&copy);
     assert!(
-        text.contains("refused membership: List/Toolkit.sw:639 (`List.decMem`)"),
+        text.lines()
+            .any(|l| l.starts_with("refused membership: List/Toolkit.sw:")
+                && l.contains("(`List.decMem`)")),
         "{text}\n{progress}"
     );
     assert!(
-        text.contains("fixed membership (same term): List/Toolkit.sw:"),
+        text.lines().any(
+            |l| l.starts_with("fixed membership (same term): List/Toolkit.sw:")
+                && l.contains("(`List.plantedMembership`)")
+        ),
         "{text}\n{progress}"
     );
-    assert!(after.contains("(m: x ∈ xs) => p1 x = p2 x"), "{text}");
+    assert!(
+        after.contains("theorem List.plantedMembership ∀ (x: a) (xs: List a) (h: x ∈ xs): x ∈ xs"),
+        "{after}"
+    );
     assert!(
         progress.contains("same term fixes, round 1: trying"),
         "{progress}"
@@ -514,6 +523,14 @@ const METHOD_SECTIONS: Edit = (
     "Parse/ReadsChars.sw",
     "Parse.nat (.toInt)",
     "Parse.nat (m => m.toInt)",
+);
+
+/// A `membership` hint in `List.Toolkit` whose fix is accepted: `List.Mem`
+/// written out in a theorem nothing else mentions.
+const PLANTED_MEMBERSHIP: Edit = (
+    "List/Toolkit.sw",
+    "test \"List.decMem\" :=",
+    "theorem List.plantedMembership ∀ (x: a) (xs: List a) (h: List.Mem x xs): List.Mem x xs := h\n\ntest \"List.decMem\" :=",
 );
 
 fn copy_dir(from: &Path, to: &Path) {

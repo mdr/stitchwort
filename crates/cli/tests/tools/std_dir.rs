@@ -469,6 +469,15 @@ fn version_reports_the_std_dir_and_fingerprint() {
     let _ = std::fs::remove_dir_all(&second);
 }
 
+/// A fault case: its name, the `(file, text)` appended to the library, the
+/// arguments of the run, and the strings its output must contain.
+type FaultCase = (
+    &'static str,
+    &'static [(&'static str, &'static str)],
+    &'static [&'static str],
+    &'static [&'static str],
+);
+
 /// A fault in the library's own source (SW-3859, SW-2074, SW-3261, SW-5104)
 /// is an ordinary error with a code that points at the library file, for
 /// whoever edits the library: never a panic or `E-INTERNAL`. Each case adds
@@ -476,7 +485,7 @@ fn version_reports_the_std_dir_and_fingerprint() {
 /// (`--std FILE`, or the program `ok.sw`) against the copy.
 #[test]
 fn a_fault_in_the_std_source_is_an_ordinary_error() {
-    let cases: [(&str, &[(&str, &str)], &[&str], &[&str]); 4] = [
+    let cases: [FaultCase; 4] = [
         (
             // The same theorem twice.
             "duplicate",
