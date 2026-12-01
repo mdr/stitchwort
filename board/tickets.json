@@ -33745,7 +33745,7 @@
     {
       "id": 5391,
       "title": "membership.rs: without_implicits hands out a value that panics if printed; open the container's type with fresh metavariables inside container_kind's snapshot instead",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5391",
       "labels": [
@@ -33753,10 +33753,13 @@
         "impact:low"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5359's lane (1 Dec 2026): only a doc comment guards it now.\n\nSW-5418 (1 Dec 2026) was this trap: element_type quoted without_implicits' stand-ins for a bare Set.empty and panicked the checker. Fixed there by forcing instead; this ticket removes the trap for future callers.",
+      "body": "From SW-5359's lane (1 Dec 2026): only a doc comment guards it now.\n\nSW-5418 (1 Dec 2026) was this trap: element_type quoted without_implicits' stand-ins for a bare Set.empty and panicked the checker. Fixed there by forcing instead; this ticket removes the trap for future callers.\n\nwithout_implicits fills implicits with fresh metas inside container_kind's snapshot; container_kind's unknown-type branch now keys on the type being unknown before stripping (byDecision reject examples keep E-TYPE-MISMATCH). Verifier: rejected/goal examples, example hashes pass; accepted_examples_check fails only on accept__cases-readings, the known SW-5426 red. Model result: Sonnet, worked, 13 min (est. 30).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "9ecdd1466",
+        "0e2b4cb7b"
+      ]
     },
     {
       "id": 5392,
