@@ -33946,9 +33946,9 @@
     {
       "id": 5403,
       "title": "Bounded quantifiers stage 3: goals, hover and messages print ∀ (x: T) => x ∈ c → P as ∀ (x ∈ c) => P, and ∃ likewise (D3843)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5403",
       "labels": [
         "kind:feature",
         "impact:medium"
