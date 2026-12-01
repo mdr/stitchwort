@@ -17,3 +17,9 @@ test "a tie between third and fourth place fails" := !(trySolve1 "1\n1\n2\n2\n3\
 test "a tie inside the top three is fine" := trySolve1 "1\n1\n2\n2\n3\n3\n4\n" == Ok 6
 
 test "fewer than three different IDs fails" := !(trySolve1 "1\n2\n").isOk
+
+def trySolve2 (input: Text): Result Nat Text := Fail.toResult (() => parseIds input |> solvePart2)
+
+test "part 2, the example" := trySolve2 example == Ok 193050
+
+test "part 2: a tie between third and fourth from the bottom fails" := !(trySolve2 "1\n2\n3\n4\n5\n5\n").isOk
