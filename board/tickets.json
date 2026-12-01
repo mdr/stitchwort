@@ -1,5 +1,5 @@
 {
-  "next": 5422,
+  "next": 5423,
   "tickets": [
     {
       "id": 47,
@@ -34296,6 +34296,22 @@
       ],
       "epic": "syntax-language",
       "body": "Overmind's rolling check, 1 Dec 2026: 135 Arrow, 22 Binary; 155 read like 'x ∈ xs) => …', 2 are 'b ∈ xs' at examples/{goals,accept}/bounded-quantifiers.sw:28/31. Spread across aoc, std (List/Membership.sw 44) and examples. First: examples/goals/bounded-quantifiers.sw:31:49 'Expr::Arrow is no node: x ∈ xs) => x + n ≥ n'. 0 declarations not parsed, 0 internal errors. Last passing tree step 96345c362. Lowering: crates/syntax/src/lower/binding.rs (forall_of, member, exists_bounded). Precedent: SW-5324 (15154ff16), Synthetic::Bind.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5422,
+      "title": "Std lemmas from AoC 2018 day 6 part 2: (map f).sum = sumBy f, a lower (and upper) bound on sumBy from a bound on each element, and n < d * (n / d + 1)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "AoC session for Matt, 1 Dec 2026, from aoc/src/Aoc/Year2018/Day06/Proofs/Part2.sw 'Std candidates' (5091f1399): (1) sumMapIsSumBy ∀ [auto add: Add b] (xs: List a) (f: a → b): (xs.map f).sum = xs.sumBy f. (2) sumByAtLeast ∀ (xs: List a) (f: a → Nat) (least: Nat) (each: ∀ (x ∈ xs) => least ≤ f x): xs.length * least ≤ xs.sumBy f, plus the at-most twin. (3) ltMulDivSucc ∀ (n d: Nat) (positive: d ≠ 0): n < d * (n / d + 1). Also offered, maybe too specific: withinReach (Plane.sw / Part2.sw), the 1-D 'summed distance to v under limit keeps v within limit / n of their range' on a non-empty list; judge whether it fits std (orchestrator's call, reasons in the report). Check std first for existing equivalents. Names: orchestrator's call. Tell the AoC session when landed; don't edit aoc/.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
