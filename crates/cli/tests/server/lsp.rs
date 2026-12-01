@@ -285,7 +285,7 @@ fn aoc() -> PathBuf {
     .clone()
 }
 
-use crate::diagnostics::error_codes_json as codes;
+use crate::diagnostics::{error_codes_json as codes, errors_json};
 
 /// The codes of the errors and open goals (severity 3), without lint hints.
 fn codes_with_goals(diagnostics: &[Value]) -> Vec<String> {
@@ -307,7 +307,7 @@ fn a_file_on_its_own_as_you_type() {
     client.open(&uri, broken);
     let found = client.diagnostics(&uri, 1);
     assert_eq!(codes(&found), ["E-TYPE-MISMATCH"], "{found:?}");
-    assert_eq!(found[0]["range"]["start"]["line"], 2);
+    assert_eq!(errors_json(&found)[0]["range"]["start"]["line"], 2);
 
     // Unsaved: the file on disk keeps its error.
     let fixed = broken.replace("\"a\"", "1");
@@ -811,7 +811,7 @@ fn a_false_theorem_gets_a_counterexample_note() {
     client.open(&uri, text);
     let found = client.diagnostics(&uri, 1);
     assert_eq!(codes(&found), ["E-REFL"], "{found:?}");
-    let message = found[0]["message"].as_str().unwrap();
+    let message = errors_json(&found)[0]["message"].as_str().unwrap();
     assert!(
         message.contains("Note 1: this statement is false; a counterexample:\n  a = 0\n  b = 1"),
         "{message}"
@@ -833,7 +833,7 @@ fn several_notes_are_numbered_like_the_command_line() {
     client.open(&uri, text);
     let found = client.diagnostics(&uri, 1);
     assert_eq!(codes(&found), ["E-REFL"], "{found:?}");
-    let message = found[0]["message"].as_str().unwrap();
+    let message = errors_json(&found)[0]["message"].as_str().unwrap();
     assert!(
         message.contains("\nNote 1: ") && message.contains("\nNote 2: "),
         "{message}"

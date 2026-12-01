@@ -3,7 +3,7 @@
 //! in dependency order (in source order where that allows), and definitions
 //! that refer to each other are checked as a group.
 
-use crate::diagnostics::error_codes as codes;
+use crate::diagnostics::{error_codes as codes, errors as only_errors};
 use stitchwort_cli::driver::{Cache, Outcome, Session};
 use stitchwort_core::hash::def_hash;
 use stitchwort_core::{DefId, Limits};
@@ -54,7 +54,8 @@ fn declarations_are_checked_after_what_they_use() {
 fn errors_and_tests_are_reported_in_source_order() {
     // `x` is checked after `y`, but its error comes first.
     let (_, result) = load("def x : Nat := y + True\n\ndef y : Nat := Zero Zero\n");
-    let errors = result.unwrap_err();
+    let rejected = result.unwrap_err();
+    let errors = only_errors(&rejected);
     assert_eq!(errors.len(), 2, "{errors:#?}");
     assert!(
         errors[0].primary_span().unwrap().start < errors[1].primary_span().unwrap().start,

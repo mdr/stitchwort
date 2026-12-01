@@ -2,6 +2,7 @@
 //! §7): what the examples under `examples/` don't pin down, chiefly
 //! warnings, which they don't record, and smaller errors.
 
+use crate::diagnostics::first_error;
 use stitchwort_cli::driver::Session;
 use stitchwort_syntax::Diagnostic;
 
@@ -22,7 +23,7 @@ fn with_vec(rest: &str) -> String {
 fn error(text: &str) -> Diagnostic {
     let (_, result) = load(text);
     let errors = result.expect_err("should be rejected");
-    errors.into_iter().next().expect("an error")
+    first_error(&errors).expect("an error").clone()
 }
 
 fn unreachable(session: &Session) -> Vec<&Diagnostic> {

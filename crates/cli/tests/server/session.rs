@@ -1,5 +1,6 @@
 //! The REPL path: elaborating, evaluating and printing standalone expressions.
 
+use crate::diagnostics::error_codes as codes;
 use stitchwort_cli::driver::Session;
 use stitchwort_syntax::parse_expression;
 
@@ -86,7 +87,7 @@ fn files_build_on_the_prelude_and_earlier_files() {
     let errors = session
         .load("b.sw", "def double : Nat := 1\n")
         .expect_err("redefinition");
-    assert_eq!(errors[0].code, "E-DUPLICATE");
+    assert_eq!(codes(&errors), ["E-DUPLICATE"]);
 }
 
 /// A group of definitions that call each other where `decreasing` is on a
@@ -104,7 +105,7 @@ fn decreasing_on_a_later_member_of_a_group_is_refused() {
              def ping (n: Nat): Nat\n  decreasing n\n:=\n  if h: n = 0 then 0 else pong (n - 1)\n",
         )
         .expect_err("refused");
-    assert_eq!(errors[0].code, "E-DECREASING", "{errors:?}");
+    assert_eq!(codes(&errors), ["E-DECREASING"], "{errors:?}");
 }
 
 #[test]
@@ -140,10 +141,10 @@ fn imports_typed_in_accumulate() {
     let again = session.add_imports("<input>", "import Std (List)");
     assert_eq!(again[0].code, "L-IMPORT-TWICE");
     let unknown = session.add_imports("<input>", "import Std (Nope)");
-    assert_eq!(unknown[0].code, "E-IMPORT-UNKNOWN");
+    assert_eq!(codes(&unknown), ["E-IMPORT-UNKNOWN"]);
     let namespace = session.add_imports("<input>", "import Nope (x)");
-    assert_eq!(namespace[0].code, "E-IMPORT-UNKNOWN");
+    assert_eq!(codes(&namespace), ["E-IMPORT-UNKNOWN"]);
     // Declarations aren't imports.
     let decl = session.add_imports("<input>", "def x : Nat := 1");
-    assert_eq!(decl[0].code, "E-PARSE");
+    assert_eq!(codes(&decl), ["E-PARSE"]);
 }
