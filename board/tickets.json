@@ -34387,9 +34387,9 @@
     {
       "id": 5426,
       "title": "Reds on main (Overmind, f69a69f48): unguarded recursion in term_diff.rs wire_term/unwire_term; 2 unreachable arms in std/List/Filter.sw (123, 214); accept__cases-readings snapshot gains an L-BOUNDED-FORALL hint; extract float-order.js reordered; server search::what_closes_a_goal line 803 → 811",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5426",
       "labels": [
         "kind:bug",
         "impact:high",
