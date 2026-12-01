@@ -35026,9 +35026,9 @@
     {
       "id": 5459,
       "title": "stitchwort explain: write entries for the remaining ~177 codes (docs/codes/CODE.md: title, 2-3 sentences, sw broken + sw fixed blocks checked by codes::entry_examples_check; examples/reject/*.sw has minimal files for many), and examples for the 26 text-only entries; confirm E-IMPORT and E-MISMATCH (only in tests) aren't real codes",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5459",
       "labels": [
         "kind:docs",
         "impact:medium"
