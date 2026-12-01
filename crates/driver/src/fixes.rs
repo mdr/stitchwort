@@ -422,6 +422,7 @@ fn lint_edits(
         NAMED_ARGUMENTS => named_arguments(text, from, to, data?),
         stitchwort_elab::lint::COMPREHENSION => comprehension(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::METHOD_SECTION => method_section(text, from, to).map(|e| vec![e]),
+        stitchwort_elab::lint::COMPOSE => compose(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::RANGE => range_edit(text, from, to).map(|e| vec![e]),
         stitchwort_elab::lint::NONEMPTY_BRACKETS => {
             nonempty_brackets(text, from, to).map(|e| vec![e])
@@ -1054,6 +1055,70 @@ fn method_section(text: &str, from: usize, to: usize) -> Option<Edit> {
         range: span(text, start, end),
         new_text,
     })
+}
+
+/// The composition for the lambda `x => g (f x)` at `from..to` that
+/// `compose` reported: its functions as written, joined with `∘`. A span
+/// ends before the bracket that closes its last argument, so the closing
+/// brackets are taken in ([`bracket_range`]); the joined text is parsed and
+/// checked to be a composition of the same functions, so a span that stops
+/// short is refused rather than written. `None` if the text there isn't such
+/// a lambda (it has changed since).
+fn compose(text: &str, from: usize, to: usize) -> Option<Edit> {
+    let (from, to) = bracket_range(text, from, to)?;
+    let written = text.get(from..to)?;
+    // Parsed where it is: a body over several lines reads its layout by
+    // column.
+    let line_start = text[..from].rfind('\n').map_or(0, |i| i + 1);
+    let pad: String = text[line_start..from].chars().map(|_| ' ').collect();
+    let padded = format!("{pad}{written}");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", padded.clone());
+    let expr = stitchwort_syntax::parse_expression(file, &padded).ok()?;
+    let functions = stitchwort_elab::lint::composition_of(&expr)?;
+    let operands: Vec<String> = (functions.iter())
+        .map(|function| {
+            let span = function.span();
+            Some(
+                padded
+                    .get(span.start as usize..span.end as usize)?
+                    .trim()
+                    .to_string(),
+            )
+        })
+        .collect::<Option<_>>()?;
+    let new_text = operands.join(" ∘ ");
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", new_text.clone());
+    let joined = stitchwort_syntax::parse_expression(file, &new_text).ok()?;
+    let expected = operands.len() - 1 + (functions.iter()).map(|f| compose_nodes(f)).sum::<usize>();
+    (stitchwort_syntax::ast::is_composition(&joined) && compose_nodes(&joined) == expected).then(
+        || Edit {
+            range: span(text, from, to),
+            new_text,
+        },
+    )
+}
+
+/// How many `∘`s the expression is written with: `g ∘ f ∘ h` has two.
+fn compose_nodes(expr: &stitchwort_syntax::ast::Expr) -> usize {
+    use stitchwort_syntax::ast::{Expr, is_composition};
+    let mut expr = expr;
+    let mut count = 0;
+    loop {
+        if let Expr::Bracketed(inner, _) = expr {
+            expr = inner;
+            continue;
+        }
+        if !is_composition(expr) {
+            return count;
+        }
+        let Expr::App(_, right) = expr else {
+            return count;
+        };
+        count += 1;
+        expr = right;
+    }
 }
 
 /// The clause lambda for the lambda at `from..to` that a clause-lambda lint

@@ -186,6 +186,16 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-compose.sw",
+            [
+                "xs.map (double ∘ inc)",
+                "xs.map (double ∘ double ∘ inc)",
+                "xs.map (Text.length ∘ Text.trim)",
+                ":= f ∘ g",
+            ]
+            .as_slice(),
+        ),
+        (
             "lint-range.sw",
             [
                 "List Nat := 0 ..< n\n",
@@ -283,6 +293,45 @@ fn method_section_stays_quiet_where_the_lambda_is_not_one() {
     let (path, text) = example("lint-method-section-not-firing.sw");
     let session = checked(&path, &text);
     assert!(lints(&session).is_empty(), "{:#?}", lints(&session));
+}
+
+/// `compose` fires on the four lambdas of its example that are compositions,
+/// and on nothing else there: not on eta, a written parameter type, a
+/// parameter used again after the calls, or a method call on it.
+#[test]
+fn compose_fires_on_compositions_and_nowhere_else() {
+    let (path, text) = example("lint-compose.sw");
+    let session = checked(&path, &text);
+    let found = lints(&session);
+    assert_eq!(found.len(), 4, "{found:#?}");
+    assert!(found.iter().all(|d| d.code == "L-COMPOSE"), "{found:#?}");
+}
+
+/// `compose`'s fix writes a different term, not another spelling: the edited
+/// declaration's hash moves. That is why its class is one a plain `--fix`
+/// never applies.
+#[test]
+fn the_compose_fix_moves_the_hash() {
+    let (path, text) = example("lint-compose.sw");
+    let before = checked(&path, &text);
+    let fixed = with_fixes("lint-compose.sw", &text, &before);
+    let after = checked(&path, &fixed);
+    let hash = |session: &Session, text: &str, name: &str| {
+        hashes(session, text)
+            .into_iter()
+            .find(|(path, _)| *path == format!("Main.{name}"))
+            .unwrap_or_else(|| panic!("no hash for {name}"))
+            .1
+    };
+    assert_ne!(
+        hash(&before, &text, "bumped"),
+        hash(&after, &fixed, "bumped")
+    );
+    // The functions it calls are untouched.
+    assert_eq!(
+        hash(&before, &text, "double"),
+        hash(&after, &fixed, "double")
+    );
 }
 
 #[test]

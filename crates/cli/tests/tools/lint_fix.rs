@@ -551,6 +551,77 @@ def used (t: Text): {Fail} Nat := Text.toNatOrFail t
     assert!(!stdout.contains("L-UNUSED-ABILITY"), "{stdout}");
 }
 
+/// SW-5431: `compose` writes a lambda `x => g (f x)` as `g ∘ f`, and the
+/// deeper `x => h (g (f x))` as `h ∘ g ∘ f`. The two terms are convertible
+/// but not written alike, so the fix is a proved-equal class one: a plain
+/// `--fix` leaves it alone and `--fix=compose` applies it.
+#[test]
+fn a_lambda_that_is_a_composition_is_written_with_the_operator() {
+    let dir = scratch("compose");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let source = "\
+namespace Fixes
+
+import Std (List, Nat)
+
+def double (n: Nat): Nat := n * 2
+
+def inc (n: Nat): Nat := n + 1
+
+def bumped (xs: List Nat): List Nat := xs.map (n => double (inc n))
+
+def twice (xs: List Nat): List Nat := xs.map (n => double (double (inc n)))
+
+def eta (xs: List Nat): List Nat := xs.map (n => double n)
+";
+    std::fs::write(dir.join("src/fixes.sw"), source).unwrap();
+    let out = stitchwort(&dir, &["lint", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("nothing to write"), "{stdout}");
+    assert_eq!(read(&dir, "src/fixes.sw"), source);
+
+    let out = stitchwort(&dir, &["lint", "--fix=compose"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        stdout.contains("fixed compose (proved equal): src/fixes.sw:")
+            && stdout.contains("2 fixes, 0 refused, 0 skipped"),
+        "{stdout}"
+    );
+    let fixed = read(&dir, "src/fixes.sw");
+    assert!(
+        fixed.contains("def bumped (xs: List Nat): List Nat := xs.map (double ∘ inc)"),
+        "{fixed}"
+    );
+    assert!(
+        fixed.contains("def twice (xs: List Nat): List Nat := xs.map (double ∘ double ∘ inc)"),
+        "{fixed}"
+    );
+    // `x => double x` is eta, not a composition.
+    assert!(
+        fixed.contains("def eta (xs: List Nat): List Nat := xs.map (n => double n)"),
+        "{fixed}"
+    );
+    // The fixed file checks, and the lint finds nothing more.
+    let out = stitchwort(&dir, &["lint", "Fixes"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!stdout.contains("L-COMPOSE"), "{stdout}");
+}
+
 /// A text edit of a library file: the file, the text to find, its replacement.
 type Edit = (&'static str, &'static str, &'static str);
 

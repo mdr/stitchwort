@@ -83,7 +83,9 @@ pub enum FixClass {
     Convertible,
     /// The same function by a theorem, not by conversion: only no new
     /// diagnostics is promised, so `stitchwort lint --fix` applies it only
-    /// when the lint is named (`--fix=NAME`).
+    /// when the lint is named (`--fix=NAME`). `compose` asks for its fix the
+    /// same way: its two terms are convertible, but it writes a different
+    /// term, so it is the author's call.
     ProvedEqual,
     /// The lint has no fix.
     None,
@@ -163,6 +165,7 @@ pub const BOOL_COMPARE: &str = "L-BOOL-COMPARE";
 pub const IS_EMPTY: &str = "L-IS-EMPTY";
 pub const COMPREHENSION: &str = "L-COMPREHENSION";
 pub const METHOD_SECTION: &str = "L-METHOD-SECTION";
+pub const COMPOSE: &str = "L-COMPOSE";
 pub const RANGE: &str = "L-RANGE";
 pub const SHADOW: &str = "L-SHADOW";
 pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
@@ -373,6 +376,18 @@ pub const LINTS: &[Lint] = &[
         fix: Some("Write a method section"),
         doc: "a lambda that only calls a dot chain on its parameter, `x => x.f.g args`, is the \
               method section `.f.g args`",
+    },
+    Lint {
+        name: "compose",
+        code: COMPOSE,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' and theorems' bodies, and tests",
+        fix: Some("Write a composition"),
+        doc: "a lambda `x => g (f x)`, whose parameter is used only there and has no written \
+              type, is the composition `g ∘ f`, and `x => h (g (f x))` is `h ∘ g ∘ f`; not \
+              `x => f x` (eta), nor a lambda that only calls methods of its parameter \
+              (`method-section`'s)",
     },
     Lint {
         name: "allow-unused",
@@ -1244,6 +1259,9 @@ impl Elaborator {
             }
             Expr::Lam(..) => {
                 if let Some(d) = method_section_diagnostic(expr) {
+                    found.push(d);
+                }
+                if let Some(d) = composition_diagnostic(expr) {
                     found.push(d);
                 }
             }
@@ -2193,6 +2211,107 @@ pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
     }
     fields.reverse();
     Some((fields, more))
+}
+
+/// The functions a lambda `x => g (f x)`, or the deeper `x => h (g (f x))`,
+/// composes: `[g, f]` and `[h, g, f]`, outermost first. The lambda has one
+/// parameter, with no written type, which is used once, as the innermost
+/// call's only argument; every function is a name written without mentioning
+/// it ([`written_name`]). `x => f x` is eta, not a composition, and neither
+/// is a lambda whose parameter is used anywhere else (a method chain on it,
+/// say).
+pub fn composition_of(expr: &Expr) -> Option<Vec<&Expr>> {
+    let Expr::Lam(names, body, _) = expr else {
+        return None;
+    };
+    let [param] = names.as_slice() else {
+        return None;
+    };
+    if param.text == "_" || param.text.starts_with('%') {
+        return None;
+    }
+    let uses = free_names_of(body)
+        .iter()
+        .filter(|r| {
+            let (Ref::Name(n) | Ref::Dot(n, ..)) = r;
+            n.text.split('.').next() == Some(param.text.as_str())
+        })
+        .count();
+    if uses != 1 {
+        return None;
+    }
+    // The body is one call per function, the innermost of them the
+    // parameter: `h (g (f x))` is `App(h, App(g, App(f, x)))`.
+    let mut functions = Vec::new();
+    let mut call = strip_brackets(body);
+    loop {
+        let Expr::App(function, argument) = call else {
+            return None;
+        };
+        let argument = strip_brackets(argument);
+        if let Expr::Var(name) = argument
+            && name.text == param.text
+        {
+            functions.push(&**function);
+            break;
+        }
+        if !matches!(argument, Expr::App(..)) {
+            return None;
+        }
+        functions.push(&**function);
+        call = argument;
+    }
+    // A composition is of two or more functions: `x => f x` is eta.
+    if functions.len() < 2 || functions.iter().any(|f| written_name(f).is_none()) {
+        return None;
+    }
+    Some(functions)
+}
+
+/// How `expr` reads as a name, for a message and for the fix: a variable or
+/// a field chain, whose span is as long as the name. A name the lowering
+/// makes is shorter than its text or longer (`!p` is `Std.Bool.not p`, a
+/// name of twelve characters at the `!`), and can't be written back, so
+/// such a function is no operand here.
+fn written_name(expr: &Expr) -> Option<String> {
+    let span = strip_brackets(expr).span();
+    let mut fields = Vec::new();
+    let mut expr = strip_brackets(expr);
+    loop {
+        match expr {
+            Expr::Field(receiver, field, _) => {
+                fields.push(field.text.as_str());
+                expr = strip_brackets(receiver);
+            }
+            Expr::Var(name) => {
+                let mut text = name.text.clone();
+                for field in fields.iter().rev() {
+                    text.push('.');
+                    text.push_str(field);
+                }
+                return (text.len() == span.range().len()).then_some(text);
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn composition_diagnostic(expr: &Expr) -> Option<Diagnostic> {
+    let functions = composition_of(expr)?;
+    let names: Option<Vec<String>> = (functions.iter()).map(|f| written_name(f)).collect();
+    let composed = names?.join(" ∘ ");
+    Some(
+        Diagnostic::hint(
+            COMPOSE,
+            format!("write this lambda as a composition: `{composed}`"),
+        )
+        .with_label(expr.span(), format!("write `{composed}`"))
+        .with_note(
+            "`g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are \
+             convertible but not written alike and an edited declaration's hash moves \
+             (docs/syntax.md, \"Composition\"); the quick fix \"Write a composition\" does it",
+        ),
+    )
 }
 
 fn method_section_diagnostic(expr: &Expr) -> Option<Diagnostic> {

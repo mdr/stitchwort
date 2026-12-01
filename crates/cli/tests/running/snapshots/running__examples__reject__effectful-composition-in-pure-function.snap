@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-COMPOSE] Hint: write this lambda as a composition: `g ∘ f`
+   ╭─[ reject/effectful-composition-in-pure-function.sw:7:57 ]
+   │
+ 7 │ def compose (g: b → {e} c) (f: a → {e} b): a → {e} c := x => g (f x)
+   │                                                         ──────┬─────  
+   │                                                               ╰─────── write `g ∘ f`
+   │ 
+   │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+───╯
 [E-ABILITY] Error: this may perform `Fail`, which isn't allowed here
     ╭─[ reject/effectful-composition-in-pure-function.sw:13:36 ]
     │

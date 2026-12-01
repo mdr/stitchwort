@@ -1,0 +1,40 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-COMPOSE] Hint: write this lambda as a composition: `double ∘ inc`
+    ╭─[ accept/lint-compose.sw:14:48 ]
+    │
+ 14 │ def bumped (xs: List Nat): List Nat := xs.map (n => double (inc n))
+    │                                                ─────────┬─────────  
+    │                                                         ╰─────────── write `double ∘ inc`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
+[L-COMPOSE] Hint: write this lambda as a composition: `double ∘ double ∘ inc`
+    ╭─[ accept/lint-compose.sw:16:53 ]
+    │
+ 16 │ def bumpedTwice (xs: List Nat): List Nat := xs.map (n => double (double (inc n)))
+    │                                                     ──────────────┬─────────────  
+    │                                                                   ╰─────────────── write `double ∘ double ∘ inc`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
+[L-COMPOSE] Hint: write this lambda as a composition: `Text.length ∘ Text.trim`
+    ╭─[ accept/lint-compose.sw:18:50 ]
+    │
+ 18 │ def lengths (xs: List Text): List Nat := xs.map (t => Text.length (Text.trim t))
+    │                                                  ───────────────┬──────────────  
+    │                                                                 ╰──────────────── write `Text.length ∘ Text.trim`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
+[L-COMPOSE] Hint: write this lambda as a composition: `f ∘ g`
+    ╭─[ accept/lint-compose.sw:20:41 ]
+    │
+ 20 │ def both (f g: Nat → Nat): Nat → Nat := x => f (g x)
+    │                                         ──────┬─────  
+    │                                               ╰─────── write `f ∘ g`
+    │ 
+    │ Note: `g ∘ f` is `g` after `f`, the way `x => g (f x)` writes it, so the two are convertible but not written alike and an edited declaration's hash moves (docs/syntax.md, "Composition"); the quick fix "Write a composition" does it
+────╯
