@@ -495,7 +495,6 @@ theorem Map.Spec.ascendingAbove ∀ (ord: Ord k) (lo: Option k) (kk: k) (hi: Opt
     Map.Spec.Ascending ord (Some kk) acc :=
   match hi, acc, asc with
     | hi, [], asc => Trivial
-    | None, [(a, x), ..rest], asc => fits.impossible
     | Some h, [(a, x), ..rest], Both aa arest => Both (Map.Spec.lessOfLessLe ord kk h a b fits) arest
 
 theorem Map.Tree.ascendingOnto ∀ (ord: Ord k) (lo hi: Option k) (t: Map.Tree k v) (acc: List (k, v))
