@@ -34489,8 +34489,8 @@
     {
       "id": 5431,
       "title": "Function composition in std with an operator (g ∘ f): design note first (name, operator and ASCII spelling, precedence beside |> and sections, forward composition, lemmas incl. a funext helper), then implementation",
-      "status": "review",
-      "agent": "Opus",
+      "status": "doing",
+      "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5431",
       "labels": [
         "kind:feature",
@@ -34534,9 +34534,9 @@
     {
       "id": 5433,
       "title": "Playground: check only the open files and what they import (D3845), with a 'check whole project' button; stage 5 of docs/proposals/incremental-recheck.md",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5433",
       "labels": [
         "kind:improvement",
         "impact:medium"
