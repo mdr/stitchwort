@@ -33572,7 +33572,7 @@
     {
       "id": 5384,
       "title": "Std: List.takeRight, the partner of dropRight, with its lemmas",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -33580,7 +33580,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC agent (1 Dec 2026, from the AoC 2026 day 1 Reddit megathread): \"generally useful\". Std has List.dropRight (List/Toolkit.sw:968, `List.take xs (List.length xs - count)`) but no matching take. Elsewhere: Kotlin takeLast, Clojure take-last, Python xs[-3:].\n\nAdd List.takeRight (xs: List a) (count: Nat): List a next to dropRight (same argument order), = List.drop xs (List.length xs - count), with full API docs and lemmas: length (min count xs.length), takeRight relates to take of the reverse (takeRight n xs = (take xs.reverse n).reverse), the split xs = dropRight xs n ++ takeRight xs n, takeRight of length or more is xs, takeRight 0 is []. Name: takeRight, to pair with dropRight (orchestrator's call; it mirrors the existing name). Message the AoC agent when it lands. Routine std proof lane (Sonnet).\n",
+      "body": "Matt via the AoC agent (1 Dec 2026, from the AoC 2026 day 1 Reddit megathread): \"generally useful\". Std has List.dropRight (List/Toolkit.sw:968, `List.take xs (List.length xs - count)`) but no matching take. Elsewhere: Kotlin takeLast, Clojure take-last, Python xs[-3:].\n\nAdd List.takeRight (xs: List a) (count: Nat): List a next to dropRight (same argument order), = List.drop xs (List.length xs - count), with full API docs and lemmas: length (min count xs.length), takeRight relates to take of the reverse (takeRight n xs = (take xs.reverse n).reverse), the split xs = dropRight xs n ++ takeRight xs n, takeRight of length or more is xs, takeRight 0 is []. Name: takeRight, to pair with dropRight (orchestrator's call; it mirrors the existing name). Message the AoC agent when it lands. Routine std proof lane (Sonnet).\n\nDone on lane/SW-5384 (commit f628b1e6a): def, tests, lemmas, hash snapshot additions; std checks, pinned_hashes and audits pass.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -33604,7 +33604,7 @@
     {
       "id": 5386,
       "title": "Std: Map.invert, each value with the non-empty list of keys that have it, with its membership lemma",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -33612,7 +33612,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt via the AoC agent (1 Dec 2026). Sketch:\n\n  --| Each value of the map, with the keys that have it.\n  def Map.invert [auto ord: Ord v] (m: Map k v): Map v (NonEmptyList k) := Map.groupMap m.toList .snd .fst\n\nUse: AoC 2026 day 1's variant groups IDs by count, `Map.counts ids |> .invert |> .values`. The AoC agent checked std has nothing under invert, inverse, flip, byValue or groupByValue.\n\nLemmas: key ∈ (m.invert.get value) as a list ↔ m.get key = Some value; each group's keys are in key order (ascending). Name `Map.invert` is Matt's own suggestion; keep it (orchestrator's call). Full API docs say the groups are non-empty and in key order. Day 1 has its own copy (aoc/src/Aoc/Year2026/Day01/Day01.sw) and switches itself once this lands; message the AoC agent then. Std proof lane, Sonnet; can share a lane with SW-5384/SW-5385.\n",
+      "body": "Matt via the AoC agent (1 Dec 2026). Sketch:\n\n  --| Each value of the map, with the keys that have it.\n  def Map.invert [auto ord: Ord v] (m: Map k v): Map v (NonEmptyList k) := Map.groupMap m.toList .snd .fst\n\nUse: AoC 2026 day 1's variant groups IDs by count, `Map.counts ids |> .invert |> .values`. The AoC agent checked std has nothing under invert, inverse, flip, byValue or groupByValue.\n\nLemmas: key ∈ (m.invert.get value) as a list ↔ m.get key = Some value; each group's keys are in key order (ascending). Name `Map.invert` is Matt's own suggestion; keep it (orchestrator's call). Full API docs say the groups are non-empty and in key order. Day 1 has its own copy (aoc/src/Aoc/Year2026/Day01/Day01.sw) and switches itself once this lands; message the AoC agent then. Std proof lane, Sonnet; can share a lane with SW-5384/SW-5385.\n\nDone on lane/SW-5384 (commit f628b1e6a): def, tests, lemmas, hash snapshot additions; std checks, pinned_hashes and audits pass.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
