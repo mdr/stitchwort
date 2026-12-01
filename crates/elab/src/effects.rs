@@ -537,7 +537,11 @@ pub fn comp_parts_at(cx: &Ctx, level: usize, ty: &Value) -> Result<Option<(Row, 
     let delay = cx.g().env.builtins().primitive_id(Primitive::Delay);
     let comp_in = cx.g().env.registry().def(Builtin::CompIn);
     let comp_d = cx.g().env.registry().def(Builtin::CompD);
-    Ok(match force(&cx.g(), ty.clone())? {
+    let mut ty = force(&cx.g(), ty.clone())?;
+    if stuck_on_solved(cx, &ty, [comp_in, comp_d]) {
+        ty = afresh(cx, level, &ty)?;
+    }
+    Ok(match ty {
         // Stuck on its divergence index: a variable or an unknown.
         Value::Neutral(Head::Def(d), spine) if Some(d) == comp_d && spine.len() == 3 => {
             match (&spine[0], &spine[1], &spine[2]) {
@@ -596,6 +600,33 @@ pub fn comp_parts_at(cx: &Ctx, level: usize, ty: &Value) -> Result<Option<(Row, 
         }
         _ => None,
     })
+}
+
+/// Whether `ty` is a call of one of `defs` (`CompIn`, `CompD`) stuck on an
+/// argument that is an unknown solved since. [`force`] puts in a solution
+/// only at the head, so `CompD ?d ?e Nat`, the solution of a type unknown
+/// made while the row was unknown, stays stuck once `?d` and `?e` are
+/// solved as `Total` and `Empty`, though it is `Nat` (SW-5466).
+fn stuck_on_solved(cx: &Ctx, ty: &Value, defs: [Option<DefId>; 2]) -> bool {
+    let Value::Neutral(Head::Def(d), spine) = ty else {
+        return false;
+    };
+    let g = cx.g();
+    defs.contains(&Some(*d))
+        && spine.iter().any(|elim| {
+            matches!(elim, Elim::App(Value::Neutral(Head::Meta(m), _), _)
+                if g.meta_solution(*m).is_some())
+        })
+}
+
+/// `ty`, with `level` variables in scope, read back and evaluated again
+/// with every solution so far put in, so a call stuck on an unknown solved
+/// since takes its steps (as `unify::afresh`).
+fn afresh(cx: &Ctx, level: usize, ty: &Value) -> Result<Value> {
+    let g = cx.g();
+    let env: Vec<Value> = (0..level).map(Value::var).collect();
+    let term = crate::check::quote_folded(&g, level, ty)?;
+    Ok(force(&g, stitchwort_core::value::eval(&g, &env, &term)?)?)
 }
 
 /// Whether `res_arg`, the second argument of a `Comp ops res t` (or `Delay`)

@@ -22,6 +22,13 @@ test "bare operator given one function" := [succ].map ((∘) double) |> .map (h 
 -- A fold of pure functions, applied: its row is the empty one.
 test "fold of functions" := [double, succ].foldRight id (g f => x => g (f x)) 1 == 4
 
+-- The same with `Function.compose`, whose row is unknown when `id`'s type
+-- is solved: that type is then `{e} Nat`, and `Nat` once `e` is empty
+-- (SW-5466).
+test "fold of compositions" := [double].foldRight id (g f => Function.compose g f) 1 == 2
+
+test "fold of the bare operator" := [double, succ].foldRight id (∘) 1 == 4
+
 def parse (t: Text): {Fail} Nat := if t == "1" then 1 else Fail.fail "not one"
 
 def add (a b: Text): {Fail} Nat := parse a + parse b
