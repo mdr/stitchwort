@@ -1,5 +1,5 @@
 {
-  "next": 5434,
+  "next": 5435,
   "tickets": [
     {
       "id": 47,
@@ -34518,6 +34518,22 @@
       ],
       "epic": "editor-playground",
       "body": "D3845 (Matt, 1 Dec 2026): yes. Errors in unopened files show when opened or on the button. VS Code unchanged. Measure first-load CPU before and after (browser test phases).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5434,
+      "title": "A neutral data sum in std (Either or Sum): design note first (type and constructor names vs programs' Left/Right, prelude or import, ⊕ operator), then the type, List.partitionMap, map/elim/swap, Result conversions, lemmas",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5434",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's: 'we have like a result type which is isomorphic but has a semantic implication for humans reading it ... either is maybe more neutral.' Std's only data sum is Result (Ok/Err, orFail, failure wording); the propositional Or (Inl/Inr) exists. Cases: Advent of Types distribute: (a, Either b c) → Either (a, b) (a, c) (AoC declared its own Either); a choice between two instruction kinds; splitting a list two ways. Clash: Left/Right are constructors in programs (Aoc.Common Direction, AoC 2025 day 1 and 7 Turn, 2020 day 12 Side). Options: Either with Left/Right outside the prelude (import Std (Either)), or Inl/Inr-style names, maybe a ⊕ type operator (Lean's Sum). Plus List.partitionMap (xs: List a) (f: a → Either b c): (List b, List c); map/mapLeft/mapRight, elim/fold, swap, Result conversions, lemmas. Coordinate with SW-5431 (composition) for operator precedence if ⊕ is chosen.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
