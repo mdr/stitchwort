@@ -34146,7 +34146,7 @@
     {
       "id": 5413,
       "title": "clippy type_complexity in crates/cli/tests/tools/std_dir.rs:479 fails cargo clippy -p stitchwort-cli --test tools -D warnings",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34157,7 +34157,9 @@
       "body": "From SW-5412 (1 Dec 2026). A type alias fixes it.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "b8801636a"
+      ]
     },
     {
       "id": 5414,
@@ -34181,7 +34183,7 @@
     {
       "id": 5415,
       "title": "L-BOUNDED-FORALL's span stops before closing brackets in the premise (e.g. y ∈ before → f y < f (List.foldLeft xs start (List.maxByStep f), so its fix can't parse and is refused: 14 hints left in std after SW-5414",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5415",
       "labels": [
@@ -34189,10 +34191,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5414 (1 Dec 2026): every remaining span has unmatched '('; e.g. List/Membership.sw:1171. Fix the span to the whole ∀ body, then rerun lint --std --fix=bounded-forall for the 14.",
+      "body": "From SW-5414 (1 Dec 2026): every remaining span has unmatched '('; e.g. List/Membership.sw:1171. Fix the span to the whole ∀ body, then rerun lint --std --fix=bounded-forall for the 14.\n\nLowering's ∀/bounded-∃ spans now end at the whole body as written (closing brackets included); the fix skips brackets at the seams; 14 std fixes applied (0 hints left). Verifier: syntax tree tests + hashes + pins 37, lint/bounded examples 7, dev tree --spans 0 on 5 files. Model result: DeepSeek, worked, ~20 min (est. 25).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "67140864c",
+        "2b78032f1"
+      ]
     },
     {
       "id": 5416,
@@ -34345,7 +34350,7 @@
     {
       "id": 5424,
       "title": "lint_std_fix_skips_a_refused_site_and_writes_the_rest reads live std (expects List.decMem refused at List/Toolkit.sw:639; SW-5414 moved it to 636 and more sites refuse now): plant its case in a std copy like SW-5412's std_copy, so std edits can't break it",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5424",
       "labels": [
@@ -34354,10 +34359,13 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Fails on main after SW-5414 (1 Dec 2026). Also check every other test in crates/cli/tests/tools/lint_fix.rs and std_dir.rs for line numbers or text of the live std, and move them to std_copy too.\n\nPlanted accepted site in std copy; refused decMem found by name. std_dir type_complexity fixed with alias. 21 lint_fix/std_dir tests pass.",
+      "body": "Fails on main after SW-5414 (1 Dec 2026). Also check every other test in crates/cli/tests/tools/lint_fix.rs and std_dir.rs for line numbers or text of the live std, and move them to std_copy too.\n\nPlanted accepted site in std copy; refused decMem found by name. std_dir type_complexity fixed with alias. 21 lint_fix/std_dir tests pass.\n\nPlanted site via std_copy; the real List.decMem refusal asserted by name, no line number. Verifier: lint_fix/std_dir tests 21 of 21. Model result: Sonnet, worked, 6 min (est. 20).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "b8801636a",
+        "74f42a2d3"
+      ]
     }
   ]
 }
