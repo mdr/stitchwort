@@ -9,9 +9,9 @@
 --| when that matters. O(index), and tail-recursive.
 @[tailrec]
 def List.getOr: (xs: List a) → (index: Nat) → (fallback: a) → a
-  | [], i, fallback => fallback
-  | [x, ..xs], Zero, fallback => x
-  | [x, ..xs], Succ i, fallback => List.getOr xs i fallback
+  | [], _, fallback => fallback
+  | [x, .._], Zero, _ => x
+  | [_, ..xs], Succ i, fallback => List.getOr xs i fallback
 
 theorem List.getOrExample: List.getOr [7, 8] 1 0 = 8 := byComputing
 
@@ -63,8 +63,8 @@ theorem List.dropAt ∀ (d: a) (xs: List a) (k: Nat)
 --| The element at `index` of a list longer than `index`: no fallback is needed.
 @[tailrec]
 def List.getLt: (xs: List a) → (index: Nat) → [auto ok: index < List.length xs] → a
-  | [x, ..xs], Zero => x
-  | [x, ..xs], Succ index => List.getLt xs index [ok := ok]
+  | [x, .._], Zero => x
+  | [_, ..xs], Succ index => List.getLt xs index [ok := ok]
 
 --| `getLt` finds what `get` finds.
 theorem List.getLtGet ∀ (xs: List a) (i: Nat)
@@ -260,7 +260,7 @@ test "List.withIndexRange" :=
 --| Test `< length` for membership ([`List.containsIndexOf`]); for the first
 --| element satisfying a test, use [`List.findIndex`].
 def List.indexOf [auto eq: DecEq a]: (xs: List a) → (x: a) → Nat
-  | [], x => 0
+  | [], _ => 0
   | [y, ..ys], x => if y == x then 0 else Succ (List.indexOf ys x)
 
 test "List.indexOf" := [5, 7, 5].indexOf 7 == 1 ∧ [5, 7, 5].indexOf 5 == 0 ∧ [5, 7, 5].indexOf 9 == 3

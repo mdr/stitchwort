@@ -21,7 +21,7 @@ type Stream.Cells (a: Type) =
 --| The cells after the first, or none if there are none.
 def Stream.Cells.tail (c: Stream.Cells a): Stream.Cells a := match c with
   | Done => Done
-  | Cell x rest => rest ()
+  | Cell _ rest => rest ()
 
 --| The cells after the first `n`.
 def Stream.Cells.skip (c: Stream.Cells a) (n: Nat): Stream.Cells a := match n with
@@ -223,7 +223,7 @@ def Stream.Front.same [at: Nat → a] (x y: Stream.Front a at): Prop := True = T
 --| the slow way.
 def Stream.Cells.headOr (c: Stream.Cells a) (at: Nat → a): a := match c with
   | Done => at 0
-  | Cell x rest => x
+  | Cell x _ => x
 
 --| `headOr` of the cells of `g` is `g 0`.
 theorem Stream.Cells.headOrFromAt ∀ (g: Nat → a) (c: Stream.Cells a) (m: Nat)

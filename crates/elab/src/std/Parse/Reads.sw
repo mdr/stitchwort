@@ -2171,7 +2171,7 @@ theorem Parse.readsAttempt ∀ [inv: Parse.Invariant t] (p: () → {Parse t} a) 
 --| in order and not overlapping, with anything before, between and after
 --| the parts.
 def Parse.Scattered (spec: List t → a → Prop): (text: List t) → (values: List a) → Prop
-  | read, [] => Unit
+  | _, [] => Unit
   | read, [value, ..values] =>
     ∃ (skipped: List t) => ∃ (first: List t) => ∃ (rest: List t) => read = skipped ++ (first ++ rest)
       ∧ spec first value

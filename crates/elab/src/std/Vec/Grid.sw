@@ -16,8 +16,8 @@ def Vec.shiftRight (row: Vec a n) (fill: a): Vec a n := match row with
 --| the first one drops off, and `fill` comes in at the end.
 --| `[1, 2, 3].shiftLeft 0` is `[2, 3, 0]`.
 def Vec.shiftLeft: (xs: Vec a n) → (fill: a) → Vec a n
-  | VNil, fill => VNil
-  | VCons x xs, fill => VCons (Vec.headOr xs fill) (Vec.shiftLeft xs fill)
+  | VNil, _ => VNil
+  | VCons _ xs, fill => VCons (Vec.headOr xs fill) (Vec.shiftLeft xs fill)
 
 --| `f left x right` for every element x and its neighbours, with `pad` for a
 --| neighbour past either end: `[1, 2, 3].around 0 (l x r => l + x + r)` is

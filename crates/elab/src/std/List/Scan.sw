@@ -11,7 +11,7 @@
 --| `NonEmptyList`, one longer than the input ([`List.lengthScanLeft`]), so `.last`, `.maximum`
 --| and `.minimum` of a scan are values, and `.tail` is the accumulations after the initial value.
 def List.scanLeft: (xs: List a) → (initial: b) → (f: b → a → b) → NonEmptyList b
-  | [], initial, f => { head = initial, tail = [] }
+  | [], initial, _ => { head = initial, tail = [] }
   | [x, ..xs], initial, f => { head = initial, tail = (List.scanLeft xs (f initial x) f).toList }
 
 theorem List.scanLeftCons ∀ (xs: List a) (z: b) (f: b → a → b):

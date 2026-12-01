@@ -8,27 +8,27 @@
 --| `f` of the value; an error stays as it is.
 def Result.map: (result: Result a err) → (f: a → {e} b) → {e} Result b err
   | Ok x, f => Ok (f x)
-  | Err m, f => Err m
+  | Err m, _ => Err m
 
 --| `f` of the error; a value stays as it is.
 def Result.mapError: (result: Result a err) → (f: err → {e} d) → {e} Result a d
-  | Ok x, f => Ok x
+  | Ok x, _ => Ok x
   | Err m, f => Err (f m)
 
 --| `f` of the value, which may itself fail; an error stays as it is.
 def Result.flatMap: (result: Result a err) → (f: a → {e} Result b err) → {e} Result b err
   | Ok x, f => f x
-  | Err m, f => Err m
+  | Err m, _ => Err m
 
 --| `Some` of the value, or `None` for an error (which is dropped).
 def Result.toOption: (result: Result a e) → Option a
   | Ok x => Some x
-  | Err m => None
+  | Err _ => None
 
 --| Whether there is a value: `(Ok 3).isOk` is `True`.
 def Result.isOk: (result: Result a e) → Bool
-  | Ok x => True
-  | Err m => False
+  | Ok _ => True
+  | Err _ => False
 
 --| `f` of each element in turn: every value, or the first error. A loop, so
 --| it is stack-safe on long lists; [`Result.traverseCons`] is its step.
@@ -116,7 +116,7 @@ theorem Result.traverseOfAll2 ∀ (f: a → Result b e) (r: a → b → Prop)
 --| The value in an `Option`, or `Err err`: `t.toNat.toResult "not a number"`.
 def Option.toResult: (option: Option a) → (err: e) → Result a e
   | None, err => Err err
-  | Some x, err => Ok x
+  | Some x, _ => Ok x
 
 theorem Result.toOptionToResult ∀ (err: e) (o: Option a): Result.toOption (Option.toResult o err) = o := match o with
   | None | Some _ => byComputing

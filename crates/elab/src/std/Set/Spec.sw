@@ -22,7 +22,7 @@ theorem Set.sizeToList ∀ (s: Set k [ord := o]): Set.size s = List.length (Set.
 -- `contains` is `get` finding `()`, so the same `contains` everywhere means
 -- the same keys.
 def Set.present: (option: Option ()) → Bool
-  | Some u => True
+  | Some _ => True
   | None => False
 
 theorem Set.containsPresent ∀ [auto ord: Ord k] (key: k) (m: Map k ()):

@@ -32,20 +32,20 @@ def Float.Model.pow2When: (small: Bool) → (k: Nat) → Nat
 
 --| The number of binary digits of `n` (0 for 0), one halving at a time.
 def Float.Model.bitLengthSlow: (fuel: Nat) → (n: Nat) → Nat
-  | Zero, n => 0
+  | Zero, _ => 0
   | Succ fuel, n => if Nat.equal n 0 then 0 else Succ (Float.Model.bitLengthSlow fuel (Nat.divFuel n n 2))
 
 --| `p`, `p^2`, `p^4`, … (`k` of them), last first, onto `acc`.
 @[tailrec]
 def Float.Model.squaresFrom: (count: Nat) → (base: Nat) → (acc: List Nat) → List Nat
-  | Zero, p, acc => acc
+  | Zero, _, acc => acc
   | Succ k, p, acc => Float.Model.squaresFrom k (p * p) [p, ..acc]
 
 --| The number of binary digits of `n`, given `powers`, which are 2^width,
 --| 2^(width / 2), …, 2^1: at each, the top part of `n` is split off if it
 --| has one. For `n < 2^(2 × width)`, one step per power.
 def Float.Model.bitLengthBy: (powers: List Nat) → (width: Nat) → (n: Nat) → Nat
-  | [], width, n => Float.Model.bitLengthSlow n n
+  | [], _, n => Float.Model.bitLengthSlow n n
   | [p, ..rest], width, n =>
     let high: Nat := Nat.divFuel n n p
     if Nat.equal high 0 then Float.Model.bitLengthBy rest (Nat.divFuel width width 2) n
@@ -115,11 +115,11 @@ def Float.Model.roundCore (negative: Bool) (exponent q: Nat) (loc: Float.Model.L
 -- `2^shift`, both parts whole.
 def Float.Model.scaleUp (n: Nat): (shift: Int) → Nat
   | OfNat k => n * Float.Model.pow2 k
-  | NegSucc k => n
+  | NegSucc _ => n
 
 --| The denominator of `n / d` scaled by `2^shift`: `d`, or `d × 2^-shift` when the shift is negative.
 def Float.Model.scaleDown (d: Nat): (shift: Int) → Nat
-  | OfNat k => d
+  | OfNat _ => d
   | NegSucc k => d * Float.Model.pow2 (Succ k)
 
 --| The double nearest `n / den × 2^s` units, with sign `negative`, for `n`
@@ -285,7 +285,7 @@ def Float.Model.roundBits (a: Nat): Nat :=
 --| until it reaches the root, where the average stops falling. The fuel is
 --| far beyond the steps needed from `Float.Model.isqrt`'s starting point.
 def Float.Model.isqrtFrom: (fuel: Nat) → (n guess: Nat) → Nat
-  | Zero, n, guess => guess
+  | Zero, _, guess => guess
   | Succ fuel, n, guess =>
     let sum: Nat := guess + Nat.divFuel n n guess
     let next: Nat := Nat.divFuel sum sum 2

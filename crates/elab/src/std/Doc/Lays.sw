@@ -463,7 +463,7 @@ def Doc.Proofs.Closer (event: Event): Prop := event.start = None ∧ closesText 
 
 --| A tucked stretch is a trailing comment and closers on its line.
 def Doc.Proofs.Stretch.Fits: Stretch → Prop
-  | Kept event => True
+  | Kept _ => True
   | Tucked comment closers => comment.start = None ∧ IsComment comment.word ∧ List.All Closer closers
 
 --| The laid events of the stretches, in order.
@@ -486,20 +486,20 @@ def Doc.Proofs.Stretch.Starts: Stretch → Prop
 --| follows a comment on its line but the closers tucked before it.
 def Doc.Proofs.LineEnded: List Stretch → Prop
   | [] | [_] => True
-  | [Tucked comment closers, next, ..rest] => next.Starts ∧ LineEnded [next, ..rest]
-  | [Kept event, next, ..rest] => LineEnded [next, ..rest]
+  | [Tucked _ _, next, ..rest] => next.Starts ∧ LineEnded [next, ..rest]
+  | [Kept _, next, ..rest] => LineEnded [next, ..rest]
 
 --| Whether the stretch is a single kept event.
 def Doc.Proofs.Stretch.IsKept: Stretch → Prop
-  | Kept event => True
-  | Tucked comment closers => False
+  | Kept _ => True
+  | Tucked _ _ => False
 
 --| The last stretch is one event (or there is none): no comment has
 --| just been written.
 def Doc.Proofs.EndsKept: List Stretch → Prop
   | [] => True
   | [last] => last.IsKept
-  | [first, next, ..rest] => EndsKept [next, ..rest]
+  | [_, next, ..rest] => EndsKept [next, ..rest]
 
 --| `printed` is `laid` with each trailing comment after the closers that
 --| were written on its line.

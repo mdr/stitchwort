@@ -103,7 +103,7 @@ def Doc.Proofs.SoftJoins (edge: Edge) (next: Edge → Prop): Prop := match edge 
 --| A `LineStart` or `LineStartHere`: a line break unless a line starts
 --| here, where a comment may still wait from the line before.
 def Doc.Proofs.StartJoins (edge: Edge) (next: Edge → Prop): Prop := match edge with
-  | Plain touching => next (Plain None)
+  | Plain _ => next (Plain None)
   | Waiting touching => next (Waiting touching) ∧ next (Plain None)
 
 --| A `Displaced` element's contents, from where they start: where they

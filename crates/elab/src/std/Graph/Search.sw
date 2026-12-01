@@ -495,7 +495,7 @@ theorem Graph.Index.shift ∀ (start j: Nat): start + 1 + j = start + Succ j := 
 --| The state and cost of each cell with a cost, numbering the cells from
 --| `start`, in order.
 def Graph.Index.entries (index: Graph.Index s): (start: Nat) → (cells: List (Option Nat)) → List (s, Nat)
-  | start, [] => []
+  | _, [] => []
   | start, [None, ..rest] => index.entries (start + 1) rest
   | start, [Some cost, ..rest] =>
     match index.decode start with
@@ -969,7 +969,7 @@ theorem Graph.queuedLeast ∀ [auto ord: Ord s] (graph: Graph s) (sources: List 
 --| How many pairs the queue popped as `popped` held.
 def Graph.poppedSize [auto ord: Ord s] (popped: Option ((Nat, s), Set (Nat, s))): Nat := match popped with
   | None => 0
-  | Some (least, rest) => rest.size + 1
+  | Some (_, rest) => rest.size + 1
 
 --| Popping a queue tells of no more pairs than it holds.
 theorem Graph.poppedSizeAtMost ∀ [auto ord: Ord s] (queue: Set (Nat, s)): Graph.poppedSize queue.popMin ≤ queue.size :=
@@ -1414,7 +1414,7 @@ theorem Graph.distancesShortest ∀ [auto ord: Ord s] (graph: Graph s)
 def Graph.visitEdges [auto ord: Ord s] (depth: Nat):
     (edges: List (s, Nat)) → (settled: Map s Nat) → (next: List s) → (Map s Nat, List s)
   | [], settled, next => (settled, next)
-  | [(state, weight), ..rest], settled, next =>
+  | [(state, _), ..rest], settled, next =>
     if state ∈ settled then Graph.visitEdges depth rest settled next
     else Graph.visitEdges depth rest (settled.insert state depth) [state, ..next]
 
@@ -1590,7 +1590,7 @@ theorem Graph.visitFewer ∀ [auto ord: Ord s] (graph: Graph s) (depth: Nat) (fr
 def Graph.breadthFrom [auto ord: Ord s] (graph: Graph s) (depth: Nat) (settled: Map s Nat) (frontier: List s):
     (visited: (Map s Nat, List s)) → (found: graph.visitFrontier (depth + 1) frontier settled = visited) → Map s Nat
     decreasing Graph.unsettledIn graph.states settled
-  | (more, []), found => more
+  | (more, []), _ => more
   | (more, [first, ..rest]), found =>
     graph.breadthFrom
       (depth + 1)

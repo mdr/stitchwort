@@ -14,7 +14,7 @@ type List.Member (a: Type) (xs: List a) = { value: a, isIn: List.Mem value xs }
 --| says that what is in `rest` is in `whole`. One pass, structural.
 def List.attachFrom (whole: List a):
     (rest: List a) → (sub: ∀ (x: a) => x ∈ rest → x ∈ whole) → List (List.Member a whole)
-  | [], sub => []
+  | [], _ => []
   | [x, ..xs], sub => [{ value = x, isIn = sub x (Inl byComputing) }, ..List.attachFrom whole xs (y h => sub y (Inr h))]
 
 --| The elements of `xs`, in order, each with the proof that it's in `xs`.

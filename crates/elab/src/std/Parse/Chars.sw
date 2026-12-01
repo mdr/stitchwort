@@ -117,7 +117,7 @@ def Parse.blankLine(): {Parse Char} () := Parse.labelWhole "a blank line" (() =>
 --| order, so put a word before any that start it.
 def Parse.pick (choices: NonEmptyList (Text, a)): {Parse Char} a :=
   match choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }) with
-    | Some (word, value) => value
+    | Some (_, value) => value
     | None =>
       Parse.noteWords choices
       Empty.absurd Parse.stop()
@@ -215,7 +215,7 @@ def Parse.Failure.found (failure: Parse.Failure) (chars: List Char) (endOfInput 
   let rest := chars.drop failure.offset
   match rest with
     | [] => endOfInput
-    | [char, ..after] =>
+    | [char, .._] =>
       if char == '\n' ∨ char == '\r' then lineBreak
       else if failure.width > 1 then
         let head := rest.take failure.width |> .takeWhile (shownChar => shownChar ≠ '\n' ∧ shownChar ≠ '\r')

@@ -27,7 +27,7 @@ def Vec.tail: (xs: Vec a (Succ n)) → Vec a n
 --| vector of unknown length.
 def Vec.headOr: (xs: Vec a n) → (fallback: a) → a
   | VNil, fallback => fallback
-  | VCons x _, fallback => x
+  | VCons x _, _ => x
 
 --| `n` copies of `x`.
 def Vec.replicate: (n: Nat) → (x: a) → Vec a n
@@ -39,28 +39,28 @@ def Vec.replicate: (n: Nat) → (x: a) → Vec a n
 --| is a `Fin n`, as `Vec.get` takes, so `Vec.get (Vec.tabulate n f) i` is
 --| `f i`; `Fin.toNat` gives its number.
 def Vec.tabulate: (n: Nat) → (f: Fin n → a) → Vec a n
-  | Zero, f => VNil
+  | Zero, _ => VNil
   | Succ k, f => VCons (f FZero) (Vec.tabulate k (i => f (FSucc i)))
 
 --| `f` on each element, in order, keeping the length ([`Vec.toListMap`], [`Vec.getMap`]).
 def Vec.map: (xs: Vec a n) → (f: a → b) → Vec b n
-  | VNil, f => VNil
+  | VNil, _ => VNil
   | VCons x xs, f => VCons (f x) (Vec.map xs f)
 
 --| `f` of the elements of two vectors of the same length, position by position.
 def Vec.zipWith: (xs: Vec a n) → (ys: Vec b n) → (f: a → b → c) → Vec c n
-  | VNil, VNil, f => VNil
+  | VNil, VNil, _ => VNil
   | VCons x xs, VCons y ys, f => VCons (f x y) (Vec.zipWith xs ys f)
 
 --| `f` of the elements of three vectors of the same length, position by position.
 def Vec.zipWith3: (xs: Vec a n) → (ys: Vec b n) → (zs: Vec c n) → (f: a → b → c → d) → Vec d n
-  | VNil, VNil, VNil, f => VNil
+  | VNil, VNil, VNil, _ => VNil
   | VCons x xs, VCons y ys, VCons z zs, f => VCons (f x y z) (Vec.zipWith3 xs ys zs f)
 
 --| Left fold, tail-recursive: `Vec.foldLeft [x, y] initial f` is `f (f initial x) y`.
 @[tailrec]
 def Vec.foldLeft: (xs: Vec a n) → (initial: b) → (f: b → a → b) → b
-  | VNil, initial, f => initial
+  | VNil, initial, _ => initial
   | VCons x xs, initial, f => Vec.foldLeft xs (f initial x) f
 
 --| The sum of a vector of numbers.
@@ -86,7 +86,7 @@ def Vec.toList: (xs: Vec a n) → List a
 def Vec.fromListN: (n: Nat) → (xs: List a) → (lengthEq: List.length xs = n) → Vec a n
   | Zero, [], _ => VNil
   | Succ k, [x, ..xs], ok => VCons [n := k] x (Vec.fromListN k xs (Nat.succInjective ok))
-  | Zero, [x, ..xs], ok => Void.absurd (Nat.succNotZero (List.length xs) ok)
+  | Zero, [_, ..xs], ok => Void.absurd (Nat.succNotZero (List.length xs) ok)
   | Succ k, [], ok => Void.absurd (Nat.zeroNotSucc k ok)
 
 --| A list as a vector of its length.
@@ -137,7 +137,7 @@ def Vec.getOr (v: Vec a n) (i: Nat) (fallback: a): a := List.getOr (Vec.toList v
 --| Whether some element satisfies `p`.
 @[tailrec]
 def Vec.any: (xs: Vec a n) → (p: a → Bool) → Bool
-  | VNil, p => False
+  | VNil, _ => False
   | VCons x xs, p => p x ∨ Vec.any xs p
 
 -- Lemmas: `toList`.

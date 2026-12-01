@@ -243,8 +243,8 @@ theorem List.getMapExample ∀ (xs: List Nat) (k v: Nat) (h: List.get (List.map 
 def List.All2 (r: a → b → Prop): (xs: List a) → (ys: List b) → Prop
   | [], [] => Unit
   | [x, ..xs], [y, ..ys] => r x y ∧ List.All2 r xs ys
-  | [], [y, ..ys] => Void
-  | [x, ..xs], [] => Void
+  | [], [_, .._] => Void
+  | [_, .._], [] => Void
 
 theorem List.all2Weaken ∀ [r s: a → b → Prop] (implies: ∀ (x: a) (y: b) => r x y → s x y) (xs: List a) (ys: List b)
     (all: List.All2 r xs ys):

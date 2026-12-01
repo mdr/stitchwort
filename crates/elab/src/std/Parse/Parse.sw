@@ -109,7 +109,7 @@ def Parse.State.note (state: Parse.State t) (problem: Parse.Problem): Parse.Stat
     Parse.State.add { state | furthest = state.at.offset, expected = [], messages = [] } problem
   else if state.at.offset == state.furthest then
     match problem with
-      | Message text => Parse.State.add { state | expected = [] } problem
+      | Message _ => Parse.State.add { state | expected = [] } problem
       | _ => state.add problem
   else state
 

@@ -137,7 +137,7 @@ def Key.utf8Lead (lead: Nat) (rest: List Nat): Key.Decoded :=
 @[tailrec]
 def Key.utf8More (minimum code: Nat): (remaining: Nat) → (bytes: List Nat) → Key.Decoded
   | 0, rest => if code < minimum then Got Unknown rest else Got (Option.fold (Char.fromNat code) Unknown Printable) rest
-  | Succ count, [] => Incomplete
+  | Succ _, [] => Incomplete
   | Succ count, [byte, ..rest] =>
     if 128 ≤ byte ≤ 191 then Key.utf8More minimum (code * 64 + (byte - 128)) count rest else Got Unknown [byte, ..rest]
 
@@ -172,7 +172,7 @@ def Key.all (bytes: List Nat): List Key := Key.allWithin bytes.length bytes
 --| At most `limit` keys (each key takes at least one byte, so the length is
 --| enough).
 def Key.allWithin: (limit: Nat) → (bytes: List Nat) → List Key
-  | 0, bytes => []
+  | 0, _ => []
   | Succ limit, bytes =>
     match Key.next bytes with
       | Got key rest => [key, ..Key.allWithin limit rest]

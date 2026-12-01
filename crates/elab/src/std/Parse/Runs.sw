@@ -1057,12 +1057,12 @@ theorem Parse.runsFromMark ∀ (state: Parse.State t) (k: Parse.Mark t → {Pars
 --| What the steps of a repetition read, one after another.
 def Parse.joinReads: (steps: List (List t, a)) → List t
   | [] => []
-  | [(read, v), ..steps] => read ++ Parse.joinReads steps
+  | [(read, _), ..steps] => read ++ Parse.joinReads steps
 
 --| The values the steps of a repetition gave.
 def Parse.stepValues: (steps: List (List t, a)) → List a
   | [] => []
-  | [(read, v), ..steps] => [v, ..Parse.stepValues steps]
+  | [(_, v), ..steps] => [v, ..Parse.stepValues steps]
 
 --| The rounds of `many p`, one per step `(read, value)`: each reads something,
 --| and `p` succeeds with it when what follows is the later steps' text and then
@@ -1164,7 +1164,7 @@ theorem Parse.runsMany ∀ (p: () → {Parse t} a) (steps: List (List t, a)) (re
 --| last round read before saying stop.
 def Parse.loopReads (stopRead: List t): (steps: List (List t, a)) → List t
   | [] => stopRead
-  | [(read, v), ..steps] => read ++ Parse.loopReads stopRead steps
+  | [(read, _), ..steps] => read ++ Parse.loopReads stopRead steps
 
 --| The rounds of `loop step`, one per `(read, value)`: each reads something,
 --| and `step` gives `Some value` with it when what follows is the later
@@ -2409,7 +2409,7 @@ theorem Parse.declinesOperators ∀ (what: Text) (levels: List (Parse.Level t a)
 
 --| Every one of some parsers declines on `input`.
 def Parse.DeclinesAll: (parsers: List (() → {Parse t} a)) → (input: List t) → Prop
-  | [], input => True
+  | [], _ => True
   | [p, ..parsers], input => Parse.Declines p input ∧ Parse.DeclinesAll parsers input
 
 --| `oneOfFrom first rest` declines where `first` and every one of `rest` do.
@@ -2448,7 +2448,7 @@ theorem Parse.declinesRecursiveWith ∀ (body: (b → {Parse t} a) → b → {Pa
 --| `Runs` `p` for its text, seeing what follows it (the later rounds' text,
 --| then `rest`).
 def Parse.StepsRun (p: () → {Parse t} a): (steps: List (List t, a)) → (rest: List t) → Prop
-  | [], rest => True = True
+  | [], _ => True = True
   | [(read, v), ..steps], rest => Parse.Runs p read (Parse.joinReads steps ++ rest) v ∧ Parse.StepsRun p steps rest
 
 --| The rounds of a repetition that succeeds up to `extra` times and then stops:
@@ -2456,9 +2456,9 @@ def Parse.StepsRun (p: () → {Parse t} a): (steps: List (List t, a)) → (rest:
 --| rounds were read (then it stops without trying again). Unlike
 --| [`Parse.ManyRuns`], a round may read nothing: `repeat` does not check.
 def Parse.RepeatRuns (p: () → {Parse t} a): (extra: Nat) → (steps: List (List t, a)) → (rest: List t) → Prop
-  | Zero, [], rest => True = True
-  | Zero, [step, ..steps], rest => False = True
-  | Succ more, [], rest => Parse.Declines p rest
+  | Zero, [], _ => True = True
+  | Zero, [_, .._], _ => False = True
+  | Succ _, [], rest => Parse.Declines p rest
   | Succ more, [(read, v), ..steps], rest =>
     Parse.Runs p read (Parse.joinReads steps ++ rest) v ∧ Parse.RepeatRuns p more steps rest
 

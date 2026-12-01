@@ -29,14 +29,14 @@
 --| the same loop.
 -- (docs/proposals/errors.md §3.4)
 def List.map: (xs: List a) → (f: a → {e} b) → {e} List b
-  | [], f => []
+  | [], _ => []
   | [x, ..xs], f => [f x, ..List.map xs f]
 
 --| `f` on each element, in order, for what it performs: `rows.forEach (row =>
 --| Fail.ensure …)` checks every row, stopping at the first that fails.
 @[tailrec]
 def List.forEach: (xs: List a) → (f: a → {e} ()) → {e} ()
-  | [], f => ()
+  | [], _ => ()
   | [x, ..xs], f =>
     f x
     List.forEach xs f
@@ -55,7 +55,7 @@ def List.filterStep (x: a) (rest: List a): (keep: Bool) → List a
 --| each element once, in list order (the `let` runs it before the rest of the
 --| list is filtered), so a `Fail` reports the first bad element.
 def List.filter: (xs: List a) → (p: a → {e} Bool) → {e} List a
-  | [], p => []
+  | [], _ => []
   | [x, ..xs], p =>
     let keep := p x
     List.filterStep x (List.filter xs p) keep
@@ -64,7 +64,7 @@ def List.filter: (xs: List a) → (p: a → {e} Bool) → {e} List a
 --| `f` may perform abilities, which run in list order.
 @[tailrec]
 def List.foldLeft: (xs: List a) → (initial: b) → (f: b → a → {e} b) → {e} b
-  | [], initial, f => initial
+  | [], initial, _ => initial
   | [x, ..xs], initial, f => List.foldLeft xs (f initial x) f
 
 --| Right fold: `List.foldRight [x, y] initial f` is `f x (f y initial)`. Runs
@@ -99,29 +99,29 @@ def List.minimum [auto ord: Ord a]: (xs: List a) → Option a
 
 --| The elements of two lists paired up, up to the shorter list's length: `[1, 2, 3].zip ["a", "b"]` is `[(1, "a"), (2, "b")]`.
 def List.zip: (xs: List a) → (ys: List b) → List (Pair a b)
-  | [], ys => []
-  | [x, ..xs], [] => []
+  | [], _ => []
+  | [_, .._], [] => []
   | [x, ..xs], [y, ..ys] => [MkPair x y, ..List.zip xs ys]
 
 --| `f` of the elements of two lists, pair by pair, up to the shorter list's length ([`List.lengthZipWithLe`]).
 def List.zipWith: (xs: List a) → (ys: List b) → (f: a → b → c) → List c
-  | [], ys, f => []
-  | [x, ..xs], [], f => []
+  | [], _, _ => []
+  | [_, .._], [], _ => []
   | [x, ..xs], [y, ..ys], f => [f x y, ..List.zipWith xs ys f]
 
 --| Combines three lists up to the shortest list's length.
 def List.zipWith3: (xs: List a) → (ys: List b) → (zs: List c) → (f: a → b → c → d) → List d
-  | [], ys, zs, f => []
-  | [x, ..xs], [], zs, f => []
-  | [x, ..xs], [y, ..ys], [], f => []
+  | [], _, _, _ => []
+  | [_, .._], [], _, _ => []
+  | [_, .._], [_, .._], [], _ => []
   | [x, ..xs], [y, ..ys], [z, ..zs], f => [f x y z, ..List.zipWith3 xs ys zs f]
 
 --| Combines four lists up to the shortest list's length.
 def List.zipWith4: (xs: List a) → (ys: List b) → (zs: List c) → (ws: List d) → (f: a → b → c → d → e) → List e
-  | [], ys, zs, ws, f => []
-  | [x, ..xs], [], zs, ws, f => []
-  | [x, ..xs], [y, ..ys], [], ws, f => []
-  | [x, ..xs], [y, ..ys], [z, ..zs], [], f => []
+  | [], _, _, _, _ => []
+  | [_, .._], [], _, _, _ => []
+  | [_, .._], [_, .._], [], _, _ => []
+  | [_, .._], [_, .._], [_, .._], [], _ => []
   | [x, ..xs], [y, ..ys], [z, ..zs], [w, ..ws], f => [f x y z w, ..List.zipWith4 xs ys zs ws f]
 
 --| Each element paired with the next: `[1, 2, 3].zipWithNext` is
@@ -155,23 +155,23 @@ test "List.chain" :=
 
 --| The first `count` elements (all of them if there are fewer): `count` of them when the list is long enough ([`List.lengthTake`]).
 def List.take: (xs: List a) → (count: Nat) → List a
-  | xs, Zero => []
-  | [], Succ n => []
+  | _, Zero => []
+  | [], Succ _ => []
   | [x, ..xs], Succ n => [x, ..List.take xs n]
 
 --| All but the first `count` elements; after `List.take` of the same `count`, the whole list ([`List.appendTakeDrop`]).
 @[tailrec]
 def List.drop: (xs: List a) → (count: Nat) → List a
   | xs, Zero => xs
-  | [], Succ n => []
-  | [x, ..xs], Succ n => List.drop xs n
+  | [], Succ _ => []
+  | [_, ..xs], Succ n => List.drop xs n
 
 --| The element at `index`, counting from 0, or `None` past the end: unlike [`List.getOr`], `None` says the index was past the end, even when the fallback would equal an element.
 @[tailrec]
 def List.get: (xs: List a) → (index: Nat) → Option a
-  | [], i => None
-  | [x, ..xs], Zero => Some x
-  | [x, ..xs], Succ i => List.get xs i
+  | [], _ => None
+  | [x, .._], Zero => Some x
+  | [_, ..xs], Succ i => List.get xs i
 
 --| The list with the element at `index` replaced by `value`, counting from 0;
 --| past the end, and on the empty list, it is unchanged:
@@ -180,8 +180,8 @@ def List.get: (xs: List a) → (index: Nat) → Option a
 --| read the element first, use [`List.get`]; the properties are
 --| [`List.lengthSet`], [`List.getSet`] and [`List.getSetOther`].
 def List.set: (xs: List a) → (index: Nat) → (value: a) → List a
-  | [], index, value => []
-  | [x, ..xs], Zero, value => [value, ..xs]
+  | [], _, _ => []
+  | [_, ..xs], Zero, value => [value, ..xs]
   | [x, ..xs], Succ index, value => [x, ..List.set xs index value]
 
 test "List.set" := [1, 2, 3].set 1 9 == [1, 9, 3] ∧ ([]: List Nat).set 0 9 == []
@@ -191,14 +191,14 @@ test "List.set past the end leaves the list" := [1, 2, 3].set 3 9 == [1, 2, 3] �
 --| list order and isn't called after the first element that satisfies it.
 @[tailrec]
 def List.any: (xs: List a) → (p: a → {e} Bool) → {e} Bool
-  | [], p => False
+  | [], _ => False
   | [x, ..xs], p => if p x then True else List.any xs p
 
 --| Whether every element satisfies `p`. `p` may perform abilities: it runs in
 --| list order and isn't called after the first element that fails it.
 @[tailrec]
 def List.all: (xs: List a) → (p: a → {e} Bool) → {e} Bool
-  | [], p => True
+  | [], _ => True
   | [x, ..xs], p => if p x then List.all xs p else False
 
 --| `n`, plus one if `cond`: `List.count`'s step.
@@ -218,7 +218,7 @@ def List.count (xs: List a) (p: a → {e} Bool): {e} Nat := List.foldLeft xs 0 (
 --| element. For its position use [`List.findIndex`]; for a transformed result, [`List.findMap`].
 @[tailrec]
 def List.find: (xs: List a) → (p: a → {e} Bool) → {e} Option a
-  | [], p => None
+  | [], _ => None
   | [x, ..xs], p => if p x then Some x else List.find xs p
 
 --| The list with the option's value in front, if it has one.
@@ -233,7 +233,7 @@ def List.consSome: (item: Option b) → (rest: List b) → List b
 --| [`List.memFilterMap`] says what is kept. `f` may perform abilities, which run in
 --| list order (`f x` is the first argument, so it runs before the rest).
 def List.filterMap: (xs: List a) → (f: a → {e} Option b) → {e} List b
-  | [], f => []
+  | [], _ => []
   | [x, ..xs], f => List.consSome (f x) (List.filterMap xs f)
 
 --| The values of the `Some` elements, in order, dropping the `None`s:
@@ -252,7 +252,7 @@ def List.concat: (xss: List (List a)) → List a
 
 --| `count` copies of `x`: `List.replicate 3 'a'` is `['a', 'a', 'a']` ([`List.lengthReplicate`]).
 def List.replicate: (count: Nat) → (x: a) → List a
-  | Zero, x => []
+  | Zero, _ => []
   | Succ n, x => [x, ..List.replicate n x]
 
 --| `n` numbers counting up from `i`: `List.rangeFrom 3 5` is `[5, 6, 7]` ([`List.lengthRangeFrom`]).
@@ -279,13 +279,13 @@ def List.reverse (xs: List a): List a := List.reverseOnto xs []
 def List.last: (xs: List a) → Option a
   | [] => None
   | [x] => Some x
-  | [x, y, ..ys] => List.last [y, ..ys]
+  | [_, y, ..ys] => List.last [y, ..ys]
 
 --| The first element, or `None` for an empty list. O(1); [`List.headOr`] takes
 --| a fallback instead, which can't tell an empty list from that value.
 def List.head: (xs: List a) → Option a
   | [] => None
-  | [x, ..xs] => Some x
+  | [x, .._] => Some x
 
 --| All but the last element (`Nil` for an empty list or a one-element list),
 --| O(n); for all but the first `n`, use [`List.drop`].
@@ -296,7 +296,7 @@ def List.init: (xs: List a) → List a
 --| Membership, given a decision for equality (as `List.decEq` takes).
 @[tailrec]
 def List.elem: (xs: List a) → (target: a) → (decEq: (x: a) → (y: a) → Decidable (x = y)) → Bool
-  | [], target, decEq => False
+  | [], _, _ => False
   | [x, ..xs], target, decEq => if Decidable.holds (decEq target x) then True else List.elem xs target decEq
 
 --| Whether `x` is on the list, by its `DecEq` ([`List.memContains`] says it is
@@ -417,7 +417,7 @@ theorem List.containsReadsFalse ∀ [auto eq: DecEq a] (xs: List a) (x: a): (Lis
 --| [`List.IsNil`] is the same as a `Prop` ([`List.isEmptyEqNil`]).
 def List.isEmpty: (xs: List a) → Bool
   | [] => True
-  | [x, ..xs] => False
+  | [_, .._] => False
 
 --| `xs.length == 0` is `xs.isEmpty`, which is the `is-empty` lint's rewrite.
 theorem List.lengthEqZeroIsEmpty ∀ (xs: List a): (List.length xs == 0) = List.isEmpty xs := match xs with
@@ -434,8 +434,8 @@ theorem List.isEmptyReads ∀ (xs: List a): List.isEmpty xs ↔ xs = [] := match
 --| Whether `xs` begins with `prefix`. Every list starts with `[]`.
 @[tailrec]
 def List.startsWith [auto eq: DecEq a]: (xs: List a) → (prefix: List a) → Bool
-  | xs, [] => True
-  | [], [p, ..ps] => False
+  | _, [] => True
+  | [], [_, .._] => False
   | [x, ..xs], [p, ..ps] => x == p && List.startsWith xs ps
 
 --| The rest of `xs` after `prefix`, or `None` if `xs` doesn't start with it.
@@ -443,7 +443,7 @@ def List.startsWith [auto eq: DecEq a]: (xs: List a) → (prefix: List a) → Bo
 @[tailrec]
 def List.stripPrefix [auto eq: DecEq a]: (xs: List a) → (prefix: List a) → Option (List a)
   | xs, [] => Some xs
-  | [], [p, ..ps] => None
+  | [], [_, .._] => None
   | [x, ..xs], [p, ..ps] => if x == p then List.stripPrefix xs ps else None
 
 --| The rest of `xs` after `prefix`, or `None` if `xs` doesn't start with it,
@@ -454,7 +454,7 @@ def List.stripPrefix [auto eq: DecEq a]: (xs: List a) → (prefix: List a) → O
 @[tailrec]
 def List.stripPrefixBy (xs prefix: List a) (same: a → a → Bool): Option (List a) := match xs, prefix with
   | xs, [] => Some xs
-  | [], [p, ..ps] => None
+  | [], [_, .._] => None
   | [x, ..rest], [p, ..ps] => if same p x then List.stripPrefixBy rest ps same else None
 
 test "List.isEmpty" := List.isEmpty ([]: List Nat) ∧ ¬(List.isEmpty [3])
@@ -507,7 +507,7 @@ test "List.partition" :=
 --| O(n); to keep both values, group or filter the pairs instead.
 @[tailrec]
 def List.lookup [auto eq: DecEq k]: (entries: List (Pair k v)) → (key: k) → Option v
-  | [], key => None
+  | [], _ => None
   | [MkPair entryKey value, ..rest], key => if entryKey == key then Some value else rest.lookup key
 
 --| `List.padRight xs width x` is `xs` followed by enough copies of `x` to make it
@@ -531,7 +531,7 @@ theorem List.allSomeNone: List.allSome [Some 1, None] = None := byComputing
 --| is the i-th element of each row that has one.
 @[noReceiver]
 def List.transposeN: (count: Nat) → (rows: List (List a)) → List (List a)
-  | Zero, rows => []
+  | Zero, _ => []
   | Succ n, rows => [List.filterMap rows (.get 0), ..List.transposeN n (List.map rows (.drop 1))]
 
 --| Swaps rows and columns: the columns of a list of rows, as many as the first
@@ -555,7 +555,7 @@ def List.AllLength (n: Nat): (rows: List (List a)) → Prop
 --| How many elements satisfy `p` (as `List.count`, but recursing on the list,
 --| which suits proofs).
 def List.occurrences: (xs: List a) → (p: a → Bool) → Nat
-  | [], p => 0
+  | [], _ => 0
   | [x, ..xs], p => Bool.toNat (p x) + List.occurrences xs p
 
 --| `xs` and `ys` are permutations of each other: every test is passed by as
@@ -569,8 +569,8 @@ def List.Perm (xs ys: List a): Prop := ∀ (p: a → Bool) => List.occurrences x
 --| element of `s` is matched with an element of `xs`, or `xs`'s first element
 --| is skipped. So `s` is no longer than `xs` ([`List.subsequenceLength`]).
 def List.Subsequence: (xs: List a) → (ys: List a) → Prop
-  | [], ys => Unit
-  | [x, ..xs], [] => Void
+  | [], _ => Unit
+  | [_, .._], [] => Void
   | [x, ..xs], [y, ..ys] => ((x = y) ∧ (List.Subsequence xs ys)) ∨ (List.Subsequence [x, ..xs] ys)
 
 --| Congruence lemmas: given callbacks that agree on every argument, a function
@@ -959,8 +959,8 @@ def List.splitAt (xs: List a) (count: Nat): Pair (List a) (List a) := MkPair (Li
 --| Without the element at `index`, counting from 0 (the same list if there is
 --| none): `[1, 2, 3].removeAt 1` is `[1, 3]`.
 def List.removeAt: (xs: List a) → (index: Nat) → List a
-  | [], index => []
-  | [x, ..xs], Zero => xs
+  | [], _ => []
+  | [_, ..xs], Zero => xs
   | [x, ..xs], Succ index => [x, ..List.removeAt xs index]
 
 --| Without the last `count` elements (all of them if there are fewer).
@@ -991,7 +991,7 @@ def List.windows (xs: List a) (size: Nat): List (List a) := List.windowsCount si
 --| The first `count` windows of `size` elements of `xs`, one step apart.
 @[noReceiver]
 def List.windowsCount (size: Nat): (count: Nat) → (xs: List a) → List (List a)
-  | Zero, xs => []
+  | Zero, _ => []
   | Succ count, xs => [List.take xs size, ..List.windowsCount size count (List.drop xs 1)]
 
 test "List.windows" :=
@@ -1035,7 +1035,7 @@ def List.mapWithIndex (xs: List a) (f: Nat → a → {e} b): {e} List b := xs.wi
 -- it and `findMap` stays a loop.
 @[noReceiver]
 def List.findMapStep: (first: Option b) → (rest: () → {e} Option b) → {e} Option b
-  | Some y, rest => Some y
+  | Some y, _ => Some y
   | None, rest => rest ()
 
 --| The first `Some` that `f` gives (Lean's `findSome?`, Scala's `collectFirst`):
@@ -1052,7 +1052,7 @@ def List.findMap (xs: List a) (f: a → {e} Option b): {e} Option b := match xs 
 --| `concat (map …)` would make. Its length is the sum of the lengths
 --| ([`List.lengthFlatMap`]).
 def List.flatMap: (xs: List a) → (f: a → {e} List b) → {e} List b
-  | [], f => []
+  | [], _ => []
   | [x, ..rest], f =>
     let ys := f x
     List.append ys (List.flatMap rest f)
@@ -1152,8 +1152,8 @@ test "List.pairs count" := List.length (List.range 0 10).pairs == 45
 --| `size`, and every such subsequence is a choice ([`List.memCombinations`],
 --| [`List.combinationsMem`]).
 def List.combinations: (xs: List a) → (size: Nat) → List (List a)
-  | xs, Zero => [[]]
-  | [], Succ k => []
+  | _, Zero => [[]]
+  | [], Succ _ => []
   | [x, ..xs], Succ k =>
     List.append (List.map (List.combinations xs k) (ys => [x, ..ys])) (List.combinations xs (Succ k))
 

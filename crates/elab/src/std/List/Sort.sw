@@ -108,7 +108,7 @@ test "List.sortDescending pipes" := ([1, 3, 2] |> .sortDescending) == [3, 2, 1]
 @[noReceiver]
 def List.LeHead (le: a → a → Bool) (bound: a): (xs: List a) → Prop
   | [] => Unit
-  | [y, ..ys] => le bound y = True
+  | [y, .._] => le bound y = True
 
 --| Each element may come before the next. For a transitive `le`, such as
 --| `Nat.leq`, that orders every pair.
@@ -122,7 +122,7 @@ def List.Sorted (le: a → a → Bool): (xs: List a) → Prop
 @[noReceiver]
 def List.isLeHead (le: a → a → Bool) (bound: a): (xs: List a) → Bool
   | [] => True
-  | [y, ..ys] => le bound y
+  | [y, .._] => le bound y
 
 --| `List.isLeHead le bound xs` is `List.LeHead le bound xs` as a `Bool`.
 @[reading]
@@ -184,7 +184,7 @@ test "List.sort by Ord.reverse" := List.sort [ord := Ord.reverse] [1, 3, 2, 3] =
 --| (Haskell's `Data.List.delete`). With `x` in front it is a permutation of
 --| the list ([`List.permRemoveFirst`]).
 def List.removeFirst [auto eq: DecEq a]: (xs: List a) → (x: a) → List a
-  | [], x => []
+  | [], _ => []
   | [y, ..ys], x => if y == x then ys else [y, ..ys.removeFirst x]
 
 test "List.removeFirst" :=

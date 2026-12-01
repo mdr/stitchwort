@@ -67,7 +67,7 @@ theorem Float.Theory.bitLengthSlowSpec ∀ (fuel n: Nat)
 --| `powers` are 2^width, 2^(width / 2), …, as `bitLengthBy` needs them.
 @[tailrec]
 def Float.Theory.powersFit: (powers: List Nat) → (width: Nat) → Bool
-  | [], width => True
+  | [], _ => True
   | [p, ..rest], width => Nat.equal p (Float.Model.pow2 width) ∧ Float.Theory.powersFit rest (Nat.divFuel width width 2)
 
 theorem Float.Theory.bitLengthBySpec ∀ (powers: List Nat) (width n: Nat)
@@ -839,11 +839,11 @@ theorem Float.Theory.roundsToScale ∀ (t1 d1 t2 d2 r: Nat)
 --| The numerator of 2^k as a fraction `upPow k / downPow k` of whole numbers.
 def Float.Theory.upPow: (shift: Int) → Nat
   | OfNat k => Nat.pow 2 k
-  | NegSucc k => 1
+  | NegSucc _ => 1
 
 --| The denominator of 2^k as a fraction `upPow k / downPow k` of whole numbers.
 def Float.Theory.downPow: (shift: Int) → Nat
-  | OfNat k => 1
+  | OfNat _ => 1
   | NegSucc k => Nat.pow 2 (Succ k)
 
 theorem Float.Theory.scaleUpPow ∀ (n: Nat) (k: Int): Float.Model.scaleUp n k = n * Float.Theory.upPow k := match k with

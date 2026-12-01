@@ -83,7 +83,7 @@ def Map.Spec.adjust [auto ord: Ord k] (f: v → v) (key: k) (xs: List (k, v)): L
 --| `key` is below the list's first key (or the list is empty).
 def Map.Spec.BelowHead (ord: Ord k) (key: k): (entries: List (k, v)) → Prop
   | [] => Unit
-  | [(kk, vv), ..rest] => Ord.compare key kk = Less
+  | [(kk, _), .._] => Ord.compare key kk = Less
 
 -- One step of each, at a smaller, equal or larger first key.
 
@@ -429,17 +429,17 @@ theorem Map.Raw.toListAdjust ∀ [auto ord: Ord k] (f: v → v) (key: k) (m: Map
 
 --| Every key is above `bound`, each above the one before.
 def Map.Spec.Ascending (ord: Ord k): (bound: Option k) → (entries: List (k, v)) → Prop
-  | lo, [] => Unit
-  | lo, [(kk, vv), ..rest] => (Map.Tree.Above ord lo kk) ∧ (Map.Spec.Ascending ord (Some kk) rest)
+  | _, [] => Unit
+  | lo, [(kk, _), ..rest] => (Map.Tree.Above ord lo kk) ∧ (Map.Spec.Ascending ord (Some kk) rest)
 
 --| The keys are in ascending order by `ord`, each above the one before.
 def Map.Spec.Sorted (ord: Ord k) (xs: List (k, v)): Prop := Map.Spec.Ascending ord None xs
 
 --| The list can follow keys below `bound`: it's empty, or its first key isn't below `bound`.
 def Map.Spec.Fits (ord: Ord k): (bound: Option k) → (entries: List (k, v)) → Prop
-  | hi, [] => Unit
-  | None, [(kk, vv), ..rest] => Void
-  | Some h, [(kk, vv), ..rest] => Ord.compare kk h ≠ Less
+  | _, [] => Unit
+  | None, [(_, _), .._] => Void
+  | Some h, [(kk, _), .._] => Ord.compare kk h ≠ Less
 
 --| `x < y` and `y <= z` give `x < z`.
 theorem Map.Spec.lessOfLessLe ∀ (ord: Ord k) (x y z: k)
@@ -1686,7 +1686,7 @@ theorem Map.Tree.halfLe ∀ (m: Nat): m / 2 ≤ m :=
 --| The first key, if any.
 def Map.Spec.headKey: (entries: List (k, v)) → Option k
   | [] => None
-  | [(kk, vv), ..rest] => Some kk
+  | [(kk, _), .._] => Some kk
 
 --| A node from a left tree and the entries after it: the next entry is its
 --| key, and `buildRight` builds its right tree from the ones after that. If
@@ -1704,8 +1704,8 @@ def Map.Tree.joinBuilt (buildRight: List (k, v) → (Map.Tree k v, List (k, v)))
 -- `fuel` keeps the recursion structural; it is never less than `size`, so it
 -- never runs out.
 def Map.Tree.buildFuel: (fuel: Nat) → (size: Nat) → (entries: List (k, v)) → (Map.Tree k v, List (k, v))
-  | Zero, n, entries => (Tip, entries)
-  | Succ fuel, Zero, entries => (Tip, entries)
+  | Zero, _, entries => (Tip, entries)
+  | Succ _, Zero, entries => (Tip, entries)
   | Succ fuel, Succ m, entries =>
     Map.Tree.joinBuilt (rest => Map.Tree.buildFuel fuel (m - m / 2) rest) (Map.Tree.buildFuel fuel (m / 2) entries)
 
@@ -1833,7 +1833,7 @@ theorem Map.Tree.withinNoneHigh ∀ (ord: Ord k) (lo: Option k) (t: Map.Tree k v
 @[tailrec]
 def Map.Spec.countOnto: (count: Nat) → (entries: List (k, v)) → Nat
   | count, [] => count
-  | count, [entry, ..rest] => Map.Spec.countOnto (Succ count) rest
+  | count, [_, ..rest] => Map.Spec.countOnto (Succ count) rest
 
 --| The number of entries, counted in a loop.
 def Map.Spec.countEntries (xs: List (k, v)): Nat := Map.Spec.countOnto 0 xs
@@ -1880,9 +1880,9 @@ theorem Map.Raw.toListFromSorted ∀ [auto ord: Ord k] (xs: List (k, v))
 --| Whether the keys are ascending, each above `lo`: one pass, O(n).
 @[tailrec]
 def Map.Spec.isAscending [auto ord: Ord k]: (bound: Option k) → (entries: List (k, v)) → Bool
-  | lo, [] => True
-  | None, [(kk, vv), ..rest] => Map.Spec.isAscending (Some kk) rest
-  | Some lo, [(kk, vv), ..rest] => if Map.Spec.isLess lo kk then Map.Spec.isAscending (Some kk) rest else False
+  | _, [] => True
+  | None, [(kk, _), ..rest] => Map.Spec.isAscending (Some kk) rest
+  | Some lo, [(kk, _), ..rest] => if Map.Spec.isLess lo kk then Map.Spec.isAscending (Some kk) rest else False
 
 theorem Map.Spec.ascendingOfCheck ∀ [auto ord: Ord k] (lo: Option k) (xs: List (k, v))
     (h: Map.Spec.isAscending lo xs = True):
@@ -1921,7 +1921,7 @@ def Map.Raw.fromListFast [auto ord: Ord k] (xs: List (k, v)): Map.Raw k v :=
 def Map.Raw.fromListChecked [auto ord: Ord k] (xs: List (k, v)):
     (ascending: Bool) → (h: Map.Spec.isAscending None xs = ascending) → Map.Raw k v
   | True, h => Map.Raw.fromSorted xs (Map.Spec.ascendingOfCheck None xs h)
-  | False, h => Map.Raw.fromList xs
+  | False, _ => Map.Raw.fromList xs
 
 theorem Map.Raw.toListFromListFast ∀ [auto ord: Ord k] (xs: List (k, v)):
     Map.Raw.toList (Map.Raw.fromListFast xs) = Map.Spec.fromList xs :=

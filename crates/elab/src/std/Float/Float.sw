@@ -247,7 +247,7 @@ def Float.ofBits (n: Nat): Float := Float.ofBitsFrom n (Float.isValid n) byCompu
 --| `x + y`, exact then rounded (`Float.Model.addBits`). Stuck until both
 --| records are known, so `x + y` stays as written on unknowns.
 def Float.add: (x: Float) → (y: Float) → Float
-  | { bits = a, valid = p }, { bits = b, valid = q } => Float.ofBits (Float.Model.addBits a b)
+  | { bits = a, valid = _ }, { bits = b, valid = _ } => Float.ofBits (Float.Model.addBits a b)
 
 --| `x - y`: `x + (-y)`, rounded once.
 def Float.sub (x y: Float): Float := Float.add x (Float.neg y)
@@ -255,7 +255,7 @@ def Float.sub (x y: Float): Float := Float.add x (Float.neg y)
 --| `x * y`, exact then rounded (`Float.Model.mulBits`): `-0.0 * 1.0` is
 --| `-0.0`, and `Float.infinity * 0.0` the NaN.
 def Float.mul: (x: Float) → (y: Float) → Float
-  | { bits = a, valid = p }, { bits = b, valid = q } => Float.ofBits (Float.Model.mulBits a b)
+  | { bits = a, valid = _ }, { bits = b, valid = _ } => Float.ofBits (Float.Model.mulBits a b)
 
 --| The double nearest the integer, ties to even, or an infinity beyond the
 --| largest (JS's `Number(n)` of a `bigint`); `0.0` for 0.
@@ -267,32 +267,32 @@ def Float.ofNat (n: Nat): Float := Float.ofInt (OfNat n)
 --| `x / y`, exact then rounded (`Float.Model.divBits`): `1.0 / 0.0` is
 --| +infinity, `1.0 / -Float.infinity` is `-0.0`, and `0.0 / 0.0` the NaN.
 def Float.div: (x: Float) → (y: Float) → Float
-  | { bits = a, valid = p }, { bits = b, valid = q } => Float.ofBits (Float.Model.divBits a b)
+  | { bits = a, valid = _ }, { bits = b, valid = _ } => Float.ofBits (Float.Model.divBits a b)
 
 --| JS's `%`: the remainder of truncating division, with the sign of the
 --| dividend (`-5.5 % 2.0` is `-1.5`). Exact, like `floor`.
 def Float.rem: (x: Float) → (y: Float) → Float
-  | { bits = a, valid = p }, { bits = b, valid = q } => Float.ofBits (Float.Model.remBits a b)
+  | { bits = a, valid = _ }, { bits = b, valid = _ } => Float.ofBits (Float.Model.remBits a b)
 
 -- JS's `Math.floor`, `Math.ceil`, `Math.trunc` and `Math.round`: a whole
 -- double (NaN, the infinities and the zeros as they are).
 
 --| The largest whole double at most `x` (JS's `Math.floor`): `floor (-1.5)` is `-2.0`.
 def Float.floor: (x: Float) → Float
-  | { bits = a, valid = p } => Float.ofBits (Float.Model.floorBits a)
+  | { bits = a, valid = _ } => Float.ofBits (Float.Model.floorBits a)
 
 --| The smallest whole double at least `x` (JS's `Math.ceil`): `ceil 1.2` is `2.0`.
 def Float.ceil: (x: Float) → Float
-  | { bits = a, valid = p } => Float.ofBits (Float.Model.ceilBits a)
+  | { bits = a, valid = _ } => Float.ofBits (Float.Model.ceilBits a)
 
 --| `x` with its fraction dropped, towards zero (JS's `Math.trunc`): `trunc (-1.5)` is `-1.0`.
 def Float.trunc: (x: Float) → Float
-  | { bits = a, valid = p } => Float.ofBits (Float.Model.truncBits a)
+  | { bits = a, valid = _ } => Float.ofBits (Float.Model.truncBits a)
 
 --| The nearest whole double, a half going up towards +infinity (JS's `Math.round`).
 --| `round (-2.5)` is `-2.0`, and the sign of a zero result is kept (`round (-0.4)` is `-0.0`).
 def Float.round: (x: Float) → Float
-  | { bits = a, valid = p } => Float.ofBits (Float.Model.roundBits a)
+  | { bits = a, valid = _ } => Float.ofBits (Float.Model.roundBits a)
 
 --| The square root of `x`, correctly rounded as IEEE 754 requires (JS's
 --| `Math.sqrt`, which the standard makes exact too, so every runtime gives the
@@ -300,7 +300,7 @@ def Float.round: (x: Float) → Float
 --| negative `x` gives the NaN, as does the NaN, but `-0.0` stays `-0.0` and
 --| `+infinity` stays `+infinity` (`Float.Model.sqrtBits`).
 def Float.sqrt: (x: Float) → Float
-  | { bits = a, valid = p } => Float.ofBits (Float.Model.sqrtBits a)
+  | { bits = a, valid = _ } => Float.ofBits (Float.Model.sqrtBits a)
 
 --| JS's `String(x)`: `0.30000000000000004`, `1e+21`, `NaN`, `-Infinity`, and
 --| `0` for both zeros. The checker doesn't compute it (each runtime supplies
