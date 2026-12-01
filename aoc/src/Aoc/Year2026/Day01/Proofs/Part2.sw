@@ -13,9 +13,13 @@ theorem part2Correct ∀ (ids: List ContainerId) (answer: Nat)
     (solved: Fail.toResult (() => solvePart2 ids) = Ok answer):
     LeastCommonThree ids answer :=
   (leastCommonIsTop ids answer).backward
-    (firstThreeCorrect False ids (rankByCount ids) (rankByCountRanks ids) (rankByCountAscending ids) answer solved)
+    (firstThreeCorrect False ids _
+      (ranksOfPerm ids _ (List.sortOnPerm (idCounts ids) .snd))
+      (leastCommonFirst ids)
+      answer
+      solved)
 
 theorem part2Fails ∀ (ids: List ContainerId):
     (∃ (message: Text) => Fail.toResult (() => solvePart2 ids) = Err message)
       ↔ ¬(∃ (answer: Nat) => LeastCommonThree ids answer) :=
-  firstThreeFails False ids (rankByCount ids) (rankByCountRanks ids) (rankByCountAscending ids)
+  firstThreeFails False ids _ (ranksOfPerm ids _ (List.sortOnPerm (idCounts ids) .snd)) (leastCommonFirst ids)

@@ -12,18 +12,14 @@ import Std (Fail, List, Result)
 theorem part1Correct ∀ (ids: List ContainerId) (answer: Nat)
     (solved: Fail.toResult (() => solvePart1 ids) = Ok answer):
     MostCommonThree ids answer :=
-  let ranked := (rankByCount ids).reverse
   (mostCommonIsTop ids answer).backward
-    (firstThreeCorrect True ids ranked
-      (ranksReverse ids _ (rankByCountRanks ids))
-      (rankByCountDescending ids)
+    (firstThreeCorrect True ids _
+      (ranksOfPerm ids _ (List.sortOnDescendingPerm (idCounts ids) .snd))
+      (mostCommonFirst ids)
       answer
       solved)
 
 theorem part1Fails ∀ (ids: List ContainerId):
     (∃ (message: Text) => Fail.toResult (() => solvePart1 ids) = Err message)
       ↔ ¬(∃ (answer: Nat) => MostCommonThree ids answer) :=
-  firstThreeFails True ids
-    (rankByCount ids).reverse
-    (ranksReverse ids _ (rankByCountRanks ids))
-    (rankByCountDescending ids)
+  firstThreeFails True ids _ (ranksOfPerm ids _ (List.sortOnDescendingPerm (idCounts ids) .snd)) (mostCommonFirst ids)

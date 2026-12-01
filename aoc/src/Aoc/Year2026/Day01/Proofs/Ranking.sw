@@ -1,6 +1,7 @@
---| What both parts share: `rankByCount` lists each ID once with how often it
---| occurs, in order of that count (`Ranks`, `rankByCountAscending`), and
---| `productOfFirstThree` on any such ranking gives the only answer the
+--| What both parts share: `idCounts` lists each ID once with how often it
+--| occurs, and any reordering of it is a ranking (`Ranks`, `ranksOfPerm`);
+--| sorted by count, ascending or descending (`sortOnAscending`,
+--| `sortOnDescending`), `productOfFirstThree` on it gives the only answer the
 --| spec allows, failing exactly when there is none (`firstThreeCorrect`,
 --| `firstThreeFails`). Part 1 ranks most common first and part 2 least
 --| common first, so the shared statements take the direction as
@@ -9,7 +10,7 @@
 namespace Aoc.Year2026.Day01.Proofs
 import Aoc.Year2026.Day01 (..)
 import Aoc.Year2026.Day01.Spec (..)
-import Std (Bool, DecEq, Eq, Fail, List, Map, Nat, Pair, Result)
+import Std (Bool, DecEq, Eq, Fail, List, Map, Nat, Ord, Ordering, Pair, Result)
 
 -- Std candidates: facts about `List.Pairwise` -------------------------------
 
@@ -33,27 +34,6 @@ theorem pairwiseImplies ∀ (rel1 rel2: a → a → Prop) (weaker: ∀ (x y: a) 
     | [], _ => ()
     | [x, ..rest], (first, more) =>
       (List.allImplies _ _ (y => weaker x y) rest first, pairwiseImplies rel1 rel2 weaker rest more)
-
---| An element related from everything before it keeps a list pairwise when
---| added at the end.
-theorem pairwiseSnoc ∀ (rel: a → a → Prop) (xs: List a) (last: a)
-    (pairs: List.Pairwise rel xs)
-    (before: List.All (x => rel x last) xs):
-    List.Pairwise rel (xs ++ [last]) :=
-  match xs, pairs, before with
-    | [], _, _ => ((), ())
-    | [x, ..rest], (first, more), (toLast, restToLast) =>
-      (List.allAppend _ rest [last] first (toLast, ()), pairwiseSnoc rel rest last more restToLast)
-
---| Reversed, a pairwise list is pairwise in the flipped relation.
-theorem pairwiseReverse ∀ (rel: a → a → Prop) (xs: List a)
-    (pairs: List.Pairwise rel xs):
-    List.Pairwise (x y => rel y x) xs.reverse :=
-  match xs, pairs with
-    | [], _ => ()
-    | [x, ..rest], (first, more) =>
-      rewrite List.reverseCons x rest then
-        pairwiseSnoc _ rest.reverse x (pairwiseReverse rel rest more) (List.allReverse _ rest first)
 
 -- Directions ----------------------------------------------------------------
 
@@ -116,49 +96,49 @@ def Ranks (ids: List ContainerId) (ranked: List (ContainerId, Nat)): Prop :=
     ∧ (∀ (id: ContainerId) => id ∈ ids → (id, occurrences ids id) ∈ ranked)
     ∧ (ranked.map Pair.fst).Distinct
 
-theorem rankByCountRanks ∀ (ids: List ContainerId): Ranks ids (rankByCount ids) :=
+theorem idCountsRanks ∀ (ids: List ContainerId): Ranks ids (idCounts ids) :=
   let counts := Map.counts ids
-  let key := (((_, count)): (ContainerId, Nat)) => count
-  let sorted := List.sortOnPerm counts.toList key
   (
     (id count listed =>
-      let inMap := List.memPerm (counts.toList.sortOn key) counts.toList sorted (id, count) listed
-      let found := (Map.memToList counts id count).forward inMap
+      let found := (Map.memToList counts id count).forward listed
       let same := Map.countsGet ids id count found
       let positive := Map.countsPositive ids id count found
       (List.memOfCountPositive id ids (rewrite <- same then positive), same)),
     (id inIds =>
       let occurs := List.countPositive ids (== id) id inIds (DecEq.refl id)
       let found := Map.countsPresent ids id occurs
-      List.memPerm counts.toList
-        (counts.toList.sortOn key)
-        (List.permSym _ _ sorted)
-        (id, occurrences ids id)
-        ((Map.memToList counts id _).backward found)),
-    List.distinctMapPerm (counts.toList.sortOn key) Pair.fst counts.toList sorted (Map.keysDistinct counts)
+      (Map.memToList counts id _).backward found),
+    Map.keysDistinct counts
   )
 
-theorem ranksReverse ∀ (ids: List ContainerId) (ranked: List (ContainerId, Nat))
-    (ranks: Ranks ids ranked):
-    Ranks ids ranked.reverse :=
-  let (listed, every, distinct) := ranks
+--| Any reordering of `idCounts` is a ranking.
+theorem ranksOfPerm ∀ (ids: List ContainerId) (ranked: List (ContainerId, Nat))
+    (perm: List.Perm ranked (idCounts ids)):
+    Ranks ids ranked :=
+  let (listed, every, distinct) := idCountsRanks ids
   (
-    (id count inReverse => listed id count ((List.memReverse _ ranked).forward inReverse)),
-    (id inIds => (List.memReverse _ ranked).backward (every id inIds)),
-    List.distinctMapPerm ranked.reverse Pair.fst ranked (List.reversePerm ranked) distinct
+    (id count inRanked => listed id count (List.memPerm ranked (idCounts ids) perm (id, count) inRanked)),
+    (id inIds => List.memPerm (idCounts ids) ranked (List.permSym _ _ perm) (id, occurrences ids id) (every id inIds)),
+    List.distinctMapPerm ranked Pair.fst (idCounts ids) perm distinct
   )
 
---| `rankByCount` puts the least common first.
-theorem rankByCountAscending ∀ (ids: List ContainerId):
-    List.Pairwise (x y => Ahead False x.snd y.snd) (rankByCount ids) :=
-  let entries := (Map.counts ids).toList
+--| Sorted by count, `idCounts` puts the least common first.
+theorem leastCommonFirst ∀ (ids: List ContainerId):
+    List.Pairwise (x y => Ahead False x.snd y.snd) ((idCounts ids).sortOn .snd) :=
+  let entries := idCounts ids
   let key := (((_, count)): (ContainerId, Nat)) => count
   let counts: List.Pairwise (m n => Nat.leq m n = True) ((entries.sortOn key).map key) :=
     rewrite List.sortOnMap entries key then
       List.pairwiseOfSorted Nat.leq (x y z xy yz => arithmetic) _ (List.sortSortedNat (entries.map key))
   pairwiseImplies _ _ (((_, m)) ((_, n)) ordered => ordered) _ (pairwiseOfMap _ key _ counts)
 
---| Reversed, it puts the most common first.
-theorem rankByCountDescending ∀ (ids: List ContainerId):
-    List.Pairwise (x y => Ahead True x.snd y.snd) (rankByCount ids).reverse :=
-  pairwiseReverse _ (rankByCount ids) (rankByCountAscending ids)
+--| Sorted by count descending, `idCounts` puts the most common first.
+theorem mostCommonFirst ∀ (ids: List ContainerId):
+    List.Pairwise (x y => Ahead True x.snd y.snd) ((idCounts ids).sortOnDescending .snd) :=
+  let key := (((_, count)): (ContainerId, Nat)) => count
+  let pairs :=
+    List.pairwiseOfSorted
+      (x y => Ordering.isLessEq (Ord.compare (key y) (key x)))
+      (x y z xy yz => Ord.isLessEqTrans (key z) (key y) (key x) yz xy) _
+      (List.sortOnDescendingSorted (idCounts ids) key)
+  pairwiseImplies _ _ (((_, m)) ((_, n)) ordered => (rewrite <- Nat.compareLeq n m then ordered)) _ pairs
