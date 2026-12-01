@@ -1,5 +1,5 @@
 {
-  "next": 5438,
+  "next": 5439,
   "tickets": [
     {
       "id": 47,
@@ -34600,6 +34600,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5434 E1 (1 Dec 2026), Std.Key's Left vs Either.Left inside std.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5438,
+      "title": "Research: agentlanguages.dev and the languages it lists: where Stitchwort fits, ideas worth taking",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5438",
+      "labels": [
+        "kind:research",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 1 Dec 2026: 'have a dig through this site and the languages referenced ... can we steal any good ideas? Where do we fit into this framework? I think we're in the verification camp, probably.' Paper lane, Opus. Output docs/research/agent-languages.md.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
