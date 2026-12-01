@@ -34,6 +34,7 @@ def Stops (char: Char): Prop :=
     ∧ char.isAsciiDigit = False
     ∧ char ≠ '='
     ∧ char ≠ '>'
+    ∧ char ≠ '<'
     ∧ char ≠ '+'
     ∧ char ≠ '-'
     ∧ char ≠ '.'
@@ -49,7 +50,7 @@ theorem mayFollowStops ∀ (kind: Tok) (text: Text) (rest: List Char) (first: Ch
     (stops: Stops first):
     MayFollow kind text rest :=
   match stops with
-    | (word, digit, notEquals, notGreater, notPlus, notMinus, notDot, notE, notBigE) =>
+    | (word, digit, notEquals, notGreater, notLess, notPlus, notMinus, notDot, notE, notBigE) =>
       let noWord := List.takeWhileHeadFails isWordChar rest first head word
       let noDigit := List.takeWhileHeadFails Char.isAsciiDigit rest first head digit
       match kind with
@@ -57,8 +58,12 @@ theorem mayFollowStops ∀ (kind: Tok) (text: Text) (rest: List Char) (first: Ch
         | Equals => (List.headNeOfHead rest first '=' head notEquals, List.headNeOfHead rest first '>' head notGreater)
         | Plus => List.headNeOfHead rest first '+' head notPlus
         | Minus => (List.headNeOfHead rest first '-' head notMinus, List.headNeOfHead rest first '>' head notGreater)
-        | Lt => (List.headNeOfHead rest first '=' head notEquals, List.headNeOfHead rest first '-' head notMinus)
-        | Gt => List.headNeOfHead rest first '=' head notEquals
+        | Lt => (
+          List.headNeOfHead rest first '=' head notEquals,
+          List.headNeOfHead rest first '-' head notMinus,
+          List.headNeOfHead rest first '<' head notLess
+        )
+        | Gt => (List.headNeOfHead rest first '=' head notEquals, List.headNeOfHead rest first '>' head notGreater)
         | Bang => bang => (List.headNeOfHead rest first '=' head notEquals, (run => (rewrite noWord at run then cases)))
         | KwDef | Lower | Upper => (noWord, List.headNeOfHead rest first '.' head notDot)
         | Num => (
@@ -70,23 +75,83 @@ theorem mayFollowStops ∀ (kind: Tok) (text: Text) (rest: List Char) (first: Ch
         | Float => (noDigit, List.headNeOfHead rest first 'e' head notE, List.headNeOfHead rest first 'E' head notBigE)
         | other => byComputing
 
-theorem stopsSpace: Stops ' ' :=
-  (byComputing, byComputing, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision)
+theorem stopsSpace: Stops ' ' := (
+  byComputing,
+  byComputing,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision
+)
 
-theorem stopsParen: Stops ')' :=
-  (byComputing, byComputing, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision)
+theorem stopsParen: Stops ')' := (
+  byComputing,
+  byComputing,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision
+)
 
-theorem stopsSquare: Stops ']' :=
-  (byComputing, byComputing, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision)
+theorem stopsSquare: Stops ']' := (
+  byComputing,
+  byComputing,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision
+)
 
-theorem stopsBrace: Stops '}' :=
-  (byComputing, byComputing, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision)
+theorem stopsBrace: Stops '}' := (
+  byComputing,
+  byComputing,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision
+)
 
-theorem stopsComma: Stops ',' :=
-  (byComputing, byComputing, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision)
+theorem stopsComma: Stops ',' := (
+  byComputing,
+  byComputing,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision
+)
 
-theorem stopsColon: Stops ':' :=
-  (byComputing, byComputing, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision, byDecision)
+theorem stopsColon: Stops ':' := (
+  byComputing,
+  byComputing,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision,
+  byDecision
+)
 
 --| A token may be followed by a text that starts with a character no token goes on with.
 theorem followsStops ∀ (kinds: Text → Tok) (word next: Text) (first: Char)

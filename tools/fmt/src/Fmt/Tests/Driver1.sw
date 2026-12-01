@@ -30,6 +30,11 @@ test "slice 1's driver formats a type broken over lines" :=
 test "slice 1's driver refuses a token outside the slice, naming it" :=
   refuses1 "def d: A := a |> f\n" "outside slice 1: the token `|>` isn't one slice 1 has"
 
+test "slice 1's driver refuses composition: `∘`, `<<` and `>>` lex as tokens, and no slice has them (SW-5431)" :=
+  refuses1 "def d: A := g ∘ f\n" "outside slice 1: the token `∘` isn't one slice 1 has"
+    && refuses1 "def d: A := g << f\n" "outside slice 1: the token `<<` isn't one slice 1 has"
+    && refuses1 "def d: A := f >> g\n" "outside slice 1: the token `>>` isn't one slice 1 has"
+
 test "slice 1's driver refuses a `->` before a comma, naming what follows" :=
   refuses1 "def d: A -> , B := x\n" "outside slice 1: a token out of place: `->` before `,`, which may not follow it"
 

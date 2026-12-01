@@ -65,6 +65,8 @@ type Tok =
   | Le
   | Gt
   | Ge
+  | Compose
+  | ComposeForward
   | Bang
   | KwIn
   | NotIn
@@ -155,6 +157,8 @@ def Tok.name: Tok → Text
   | Le => "Le"
   | Gt => "Gt"
   | Ge => "Ge"
+  | Compose => "Compose"
+  | ComposeForward => "ComposeForward"
   | Bang => "Bang"
   | KwIn => "KwIn"
   | NotIn => "NotIn"
@@ -245,6 +249,7 @@ def Tok.unicodeAlias: Char → Option Tok
   | '≤' => Some Le
   | '≥' => Some Ge
   | '≠' => Some NotEq
+  | '∘' => Some Compose
   | '∃' => Some KwExists
   | '∀' => Some KwForall
   | _ => None

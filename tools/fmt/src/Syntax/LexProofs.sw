@@ -756,28 +756,32 @@ theorem itemReadsNotEq ∀ (rest: List Char): ItemReads ['!', '='] (TokenLexeme 
   itemReadsVia ['!', '='] rest (TokenLexeme NotEq) (self source state =>
     runsFromTokenList state NotEq 2 ['!', '='] rest byComputing)
 theorem itemReadsLt ∀ (rest: List Char)
-    (follow: rest.head ≠ Some '=' ∧ rest.head ≠ Some '-'):
+    (follow: rest.head ≠ Some '=' ∧ rest.head ≠ Some '-' ∧ rest.head ≠ Some '<'):
     ItemReads ['<'] (TokenLexeme Lt) rest :=
   match rest, follow with
-    | [], (Both first second) => itemReadsVia ['<'] rest (TokenLexeme Lt) (self source state =>
+    | [], (Both first (Both second third)) => itemReadsVia ['<'] rest (TokenLexeme Lt) (self source state =>
       runsFromTokenList state Lt 1 ['<'] rest byComputing)
-    | [next, ..more], (Both first second) =>
+    | [next, ..more], (Both first (Both second third)) =>
       match next with
         | '=' => (first byComputing).impossible
         | '-' => (second byComputing).impossible
+        | '<' => (third byComputing).impossible
         | other => itemReadsVia ['<'] rest (TokenLexeme Lt) (self source state =>
           runsFromTokenList state Lt 1 ['<'] rest byComputing)
 
 theorem itemReadsLe ∀ (rest: List Char): ItemReads ['<', '='] (TokenLexeme Le) rest :=
   itemReadsVia ['<', '='] rest (TokenLexeme Le) (self source state =>
     runsFromTokenList state Le 2 ['<', '='] rest byComputing)
-theorem itemReadsGt ∀ (rest: List Char) (follow: rest.head ≠ Some '='): ItemReads ['>'] (TokenLexeme Gt) rest :=
+theorem itemReadsGt ∀ (rest: List Char)
+    (follow: rest.head ≠ Some '=' ∧ rest.head ≠ Some '>'):
+    ItemReads ['>'] (TokenLexeme Gt) rest :=
   match rest, follow with
-    | [], follow => itemReadsVia ['>'] rest (TokenLexeme Gt) (self source state =>
+    | [], (Both first second) => itemReadsVia ['>'] rest (TokenLexeme Gt) (self source state =>
       runsFromTokenList state Gt 1 ['>'] rest byComputing)
-    | [next, ..more], follow =>
+    | [next, ..more], (Both first second) =>
       match next with
-        | '=' => (follow byComputing).impossible
+        | '=' => (first byComputing).impossible
+        | '>' => (second byComputing).impossible
         | other => itemReadsVia ['>'] rest (TokenLexeme Gt) (self source state =>
           runsFromTokenList state Gt 1 ['>'] rest byComputing)
 
@@ -2029,8 +2033,8 @@ def MayFollow (kind: Tok) (text: Text) (rest: List Char): Prop := match kind wit
   | Equals => rest.head ≠ Some '=' ∧ rest.head ≠ Some '>'
   | Plus => rest.head ≠ Some '+'
   | Minus => rest.head ≠ Some '-' ∧ rest.head ≠ Some '>'
-  | Lt => rest.head ≠ Some '=' ∧ rest.head ≠ Some '-'
-  | Gt => rest.head ≠ Some '='
+  | Lt => rest.head ≠ Some '=' ∧ rest.head ≠ Some '-' ∧ rest.head ≠ Some '<'
+  | Gt => rest.head ≠ Some '=' ∧ rest.head ≠ Some '>'
   | Bang => text = "!" → rest.head ≠ Some '=' ∧ rest.takeWhile isWordChar ≠ ['i', 'n']
   | KwDef | Lower | Upper => rest.takeWhile isWordChar = [] ∧ rest.head ≠ Some '.'
   | Num => rest.takeWhile Char.isAsciiDigit = [] ∧ rest.head ≠ Some '.' ∧ (rest.head ≠ Some 'e' ∧ rest.head ≠ Some 'E')
