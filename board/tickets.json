@@ -34795,7 +34795,7 @@
     {
       "id": 5446,
       "title": "L-UNUSED-ABILITY lint: a function declares an ability it never uses (idea 7; Sigil)",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5446",
       "labels": [
@@ -34803,10 +34803,14 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). \n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). \n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nModel result: DeepSeek, needed fixes (bare dot calls, t.toNatOrFail and |> .toNatOrFail, read as values: false hints; fixed on --continue), ~55 min over two runs (est. 20). L-UNUSED-ABILITY hint with fix (--fix=unused-ability, ProvedEqual so opt-in). Fires 0 in std, 2 in tools/fmt (ctorListEnd {Parse Item}, dropDeclBinders {Fail}: both genuine), 2 in aoc (Day20 arrange/assemble, from the first run). Orchestrator added its codes.txt line and explain entry. Verified: examples (lint-unused-ability, lint-allow-unknown, config-unknown-lint, lint-comprehension) 16; lint_fix::, guide quotes, hash_stability::examples 15; codes:: 5.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "d9886cf09",
+        "8ce26daed",
+        "eed8ece59"
+      ]
     },
     {
       "id": 5447,
