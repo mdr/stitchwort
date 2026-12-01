@@ -33816,7 +33816,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Stage 1 of docs/proposals/bounded-quantifiers.md (SW-5393). D3841 and D3842 decided by Matt, 1 Dec 2026. Expected 45 min.",
+      "body": "Stage 1 of docs/proposals/bounded-quantifiers.md (SW-5393). D3841 and D3842 decided by Matt, 1 Dec 2026. Expected 45 min.\n\nLane started 11:28 1 Dec (Opus, est. 45 min).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
