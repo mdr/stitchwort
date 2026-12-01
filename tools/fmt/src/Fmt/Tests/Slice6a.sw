@@ -62,3 +62,13 @@ test "a bounded `∀` or `∃` binder, plain or with the variable's type, is ref
 test "a list of plain values with a comment inside is never filled: a trailing comment before more items breaks it, one that ends it keeps it on its line" :=
   formats "theorem a: P := rewrite [1, -- c\n  2, 3] then rfl\ntheorem b: P := rewrite [1, 2, 3, -- c\n  ] then rfl\n"
       "theorem a: P :=\n  rewrite [\n        1, -- c\n        2,\n        3\n      ] then\n    rfl\ntheorem b: P := rewrite [1, 2, 3] -- c\n  then rfl\n"
+
+test "an expression `let`'s lambda or `if` value with a comment inside starts below `:=` and keeps its lines at that column, as the golden `let-value-internal-comment` has it (SW-5204, SW-5402)" :=
+  formats
+      "def a (b: Bool): Nat := (let y := if b then 1\n-- c\n else 2; y + 10)\ndef c (b: Bool): Nat := (let y := if b then 1 -- c\n else if b then 2 else 3; y + 10)\ndef d (p: Nat): Nat :=\n  (let size := x => -- c\n  p; size 1)\n"
+      "def a (b: Bool): Nat :=\n  (let y :=\n  if b then 1\n  -- c\n  else 2; y + 10)\ndef c (b: Bool): Nat :=\n  (let y :=\n  if b then 1 -- c\n  else if b then 2\n  else 3; y + 10)\ndef d (p: Nat): Nat :=\n  (let size :=\n  x => -- c\n  p; size 1)\n"
+
+test "a `calc` after an own-line comment before `:=` puts `:=` at 2 and its steps at 4, as the golden `calc-after-result-own-line-comment` has it (SW-5368, SW-5402)" :=
+  formats
+      "theorem a (x: Nat): x = x\n-- note\n:= calc x\n    _ = x\ntheorem b (x: Nat): x = x\n  -- one\n\n  -- two\n  := calc x\n    _ = x := rfl\n"
+      "theorem a ∀ (x: Nat): x = x\n  -- note\n  := calc x\n    _ = x\ntheorem b ∀ (x: Nat): x = x\n  -- one\n\n  -- two\n  := calc x\n    _ = x := rfl\n"
