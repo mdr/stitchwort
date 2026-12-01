@@ -1,5 +1,5 @@
 {
-  "next": 5382,
+  "next": 5383,
   "tickets": [
     {
       "id": 47,
@@ -33529,6 +33529,23 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5376's lane (1 Dec 2026): #aoc/2026/day01:Proofs/Part1.sw:15 opens Day01.sw with no message; lineHashFor writes the path from the project root. Accept a path relative to the day's folder, or say the file wasn't found.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5382,
+      "title": "task web:pkg doesn't rebuild the editor bundle (web/dist/editor.bundle.js) when web/editor/src changes: its sources list leaves web/editor out",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "editor-playground",
+      "body": "1 Dec 2026, verifying SW-5376: after editor-entry.js changed (10:11), web:pkg called the bundle current (built 10:05), so the browser tests ran the old editor and two tree tests failed with the pre-fix symptom. Add web/editor/src/** and web/editor/package-lock.json to web:pkg's sources (Taskfile.yml, around line 1134).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
