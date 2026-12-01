@@ -34037,7 +34037,7 @@
     {
       "id": 5407,
       "title": "A range with two non-negative numeral ends is always Nat: x in 0 ..< 3 with x: Int is a type mismatch; take the element type from what's expected",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5407",
       "labels": [
@@ -34045,7 +34045,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5401 (1 Dec 2026). Also from that lane: Int.toNatCases belongs in Int/Int.sw; the range lint (List.range a b → a ..< b) doesn't cover Int.range; a std file below Int/Range.sw can't write an Int range.",
+      "body": "From SW-5401 (1 Dec 2026). Also from that lane: Int.toNatCases belongs in Int/Int.sw; the range lint (List.range a b → a ..< b) doesn't cover Int.range; a std file below Int/Range.sw can't write an Int range.\n\nProgress: element type from expected (SW-5407): membership with an Int element, and a range checked against List Int, now give Int ranges (membership.rs int_range_of, check.rs). A for-generator source has nothing expected, so [for i in 0 ..< 3 => i] with a List Int result stays Nat (unchanged; would need the body's type). Test: examples/accept/int-range-numerals.sw. Model result: Sonnet, worked, ~50 min (est. 35).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
