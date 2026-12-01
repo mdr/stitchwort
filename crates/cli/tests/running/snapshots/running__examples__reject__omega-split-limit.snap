@@ -2,20 +2,26 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-ARITHMETIC] Error: `arithmetic` can't prove `a + b + c + d ≤ 4`
-   ╭─[ reject/omega-split-limit.sw:8:92 ]
-   │
- 8 │     (hc: (c == 0 || c == 1) = True) (hd: (d == 0 || d == 1) = True): a + b + c + d <= 4 := arithmetic
-   │                                                                                            ─────┬────  
-   │                                                                                                 ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
-   │ 
-   │ Note 1: facts: `a = 1` (case)
-   │ 
-   │ Note 2: atoms: `a`, `b`, `c`, `d`
-   │ 
-   │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): a = 1, b = 4, c = 0, d = 0
-   │ 
-   │ Note 4: `arithmetic` splits at most 8 disjunctions among the facts, and more are left (the one from hb); split some by `match` first
-   │ 
-   │ Note 5: in the case `a == 1` of the disjunction from ha
-───╯
+[E-ARITHMETIC] Error: `arithmetic` can't prove `a + b + c + d + e ≤ 5`
+    ╭─[ reject/omega-split-limit.sw:10:64 ]
+    │
+ 10 │     (he: (e == 0 || e == 1) = True): a + b + c + d + e <= 5 := arithmetic
+    │                                                                ─────┬────  
+    │                                                                     ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `a = 0` (case), `b = 1` (case), `c = 1` (case), `d = 0` (case)
+    │ 
+    │ Note 2: atoms: `a`, `b`, `c`, `d`, `e`
+    │ 
+    │ Note 3: an integer model of the arithmetic abstraction (it may not be a real counterexample): a = 0, b = 1, c = 1, d = 0, e = 4
+    │ 
+    │ Note 4: `arithmetic` splits at most 8 disjunctions among the facts, and more are left (the one from he); split some by `match` first
+    │ 
+    │ Note 5: in the case `d == 0` of the disjunction from hd
+    │ 
+    │ Note 6: in the case `c == 1` of the disjunction from hc
+    │ 
+    │ Note 7: in the case `b == 1` of the disjunction from hb
+    │ 
+    │ Note 8: in the case `a == 0` of the disjunction from ha
+────╯

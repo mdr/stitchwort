@@ -43,7 +43,10 @@
 //! that case's side as a fact, joined by `Or.elim` or `Bool.orElim`, within
 //! [`search::Limits::splits`]. A disjunction one of whose sides contradicts
 //! the facts at once is taken first and costs no split (unit propagation,
-//! [`split_first`]). A disjunctive goal is proved by cases
+//! [`split_first`]); so does one whose left case closes without a further
+//! split, a step along a chain such as a membership in a literal list,
+//! `x = a ∨ (x = b ∨ (… ∨ Void))`, whose `Void` reads as the fact `0 = 1`.
+//! A disjunctive goal is proved by cases
 //! (`Bool.inspect`) on the `Bool` deciding one side.
 //!
 //! **Quoting** mirrors the computed value's shape, so the tree's meaning
@@ -1878,6 +1881,27 @@ impl Reader<'_> {
                     self.read(cx, part, &ty, origin, depth + 1)?;
                 }
             }
+            // `Void`, such as the end of a membership in a literal list
+            // (`Any p [] = Void`): read as `0 = 1`, which no model satisfies,
+            // so a case or hypothesis that is `Void` closes like any other
+            // contradiction.
+            Value::Data(d, params) if *d == lib.void && params.is_empty() => {
+                let zero = Value::Nat(Rc::new(BigUint::from(0u32)));
+                let one = Value::Nat(Rc::new(BigUint::from(1u32)));
+                let nat = Value::Data(lib.nat, Vec::new().into());
+                let impossible = values_equal(&nat, &zero, &one);
+                let args = [both(cx, &impossible)?, (proof.clone(), prop.clone())];
+                let (proof, _) = lemma(cx, lib.exfalso, &args)?;
+                self.facts.push(Fact {
+                    kind: Kind::Eq,
+                    int: false,
+                    a: zero,
+                    b: one,
+                    proof,
+                    prop: impossible,
+                    origin: origin.to_string(),
+                });
+            }
             Value::Data(d, params) if *d == lib.or && params.len() == 2 => {
                 self.disjunctions.push(Disjunction {
                     proof: proof.clone(),
@@ -3256,6 +3280,7 @@ fn split_first(
             }
         }
     }
+    let mut charged = false;
     let (i, closed) = match unit {
         Some(unit) => unit,
         None => {
@@ -3269,13 +3294,14 @@ fn split_first(
                 )));
             }
             *splits -= 1;
+            charged = true;
             (0, None)
         }
     };
     let d = open.swap_remove(i);
     let mut split = split.to_vec();
     split.push((d.proof.clone(), cx.level()));
-    let mut prove_case = |cx: &mut Ctx, side: &Value| {
+    let mut prove_case = |cx: &mut Ctx, side: &Value, splits: &mut usize| {
         assuming(cx, "case", side, extra, |cx, extra| {
             case(cx, extra, &split, splits).map_err(|e| {
                 e.with_note(format!(
@@ -3287,9 +3313,38 @@ fn split_first(
         })
     };
     let (left, right) = match closed {
-        Some((closed, true)) => (closed, prove_case(cx, &d.right)?),
-        Some((closed, false)) => (prove_case(cx, &d.left)?, closed),
-        None => (prove_case(cx, &d.left)?, prove_case(cx, &d.right)?),
+        Some((closed, true)) => (closed, prove_case(cx, &d.right, splits)?),
+        Some((closed, false)) => (prove_case(cx, &d.left, splits)?, closed),
+        None => {
+            // A left case that closes with no split of its own makes the
+            // split a step along a chain (`p ∨ (q ∨ (r ∨ …))`, as a
+            // membership in a literal list unfolds), not a branching: it is
+            // given back, so a chain costs what its right end costs. The
+            // left case is tried first with no splits allowed, so splits
+            // given back can't nest inside one another and every branching
+            // is still counted. Only within `CHAIN` splits on one path: a
+            // side can unfold to a new disjunction without end (a recursive
+            // predicate), and the path's depth is what bounds the search
+            // then.
+            const CHAIN: usize = 64;
+            let mut step = None;
+            if charged && split.len() <= CHAIN {
+                let snapshot = crate::undo::Snapshot::take(cx);
+                match prove_case(cx, &d.left, &mut 0) {
+                    Ok(left) => step = Some(left),
+                    Err(e) if crate::undo::fatal(&e) => return Err(e),
+                    Err(_) => snapshot.restore(cx),
+                }
+            }
+            let left = match step {
+                Some(left) => {
+                    *splits += 1;
+                    left
+                }
+                None => prove_case(cx, &d.left, splits)?,
+            };
+            (left, prove_case(cx, &d.right, splits)?)
+        }
     };
     let goal_term = cx.quote_folded(expected)?;
     Ok(match &d.bools {

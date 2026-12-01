@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.one bb3ddcedb48a30a068e3605a7c73d2626e3c838981d7f5b803b80cdeb5e9a159
+Main.three 58011e7fc5c0a6189b312cde76ce2fae7f8b23c899effb39e88d05fff737c0fd
+Main.five fa86e13403fdb6bb0f5173dd6dcd623fcd8880da9f39bae904deef0b074e8595
+Main.bounded 58011e7fc5c0a6189b312cde76ce2fae7f8b23c899effb39e88d05fff737c0fd
+Main.empty 150caedf95b55a6c1bbf6470f4711178e08519a29df226d0b2f7dc21d8206744
+Main.twelve 8dac797cd5df394a5f0515d76af15f55ca0c00ec1dc7621c45e649abca28b07f
+Main.sum 161568536880f715866c85dbd88c9b4a1ed3352ec1a2ad8ee1dea1af021b33d7
+Main.appended 4288c85abef96db638431d44f58308584c504e549300f98ff4369f7f7c564f2e

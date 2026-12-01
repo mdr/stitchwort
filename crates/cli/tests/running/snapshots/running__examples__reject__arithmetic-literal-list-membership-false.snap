@@ -1,0 +1,28 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `n ≤ 2`
+   ╭─[ reject/arithmetic-literal-list-membership-false.sw:6:53 ]
+   │
+ 6 │ theorem below (n: Nat) (h: n ∈ [1, 2, 3]): n < 3 := arithmetic
+   │                                                     ─────┬────  
+   │                                                          ╰────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+   │ 
+   │ Note 1: this statement is false; a counterexample:
+   │           n = 3
+   │         `n ∈ [1, 2, 3]` holds
+   │         `n < 3` is false
+   │ 
+   │ Note 2: facts: `3 = n` (case)
+   │ 
+   │ Note 3: atoms: `n`
+   │ 
+   │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): n = 3
+   │ 
+   │ Note 5: in the case `3 = n` of the disjunction from case
+   │ 
+   │ Note 6: in the case `3 = n ∨ Void` of the disjunction from case
+   │ 
+   │ Note 7: in the case `2 = n ∨ 3 = n ∨ Void` of the disjunction from h
+───╯
