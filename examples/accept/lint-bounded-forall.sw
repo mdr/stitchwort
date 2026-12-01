@@ -4,8 +4,9 @@
 -- doesn't mention it, and the goal prints it that way. The lint
 -- `bounded-forall` (a hint) says so, and its fix writes it, as the same term.
 -- Where the written `T` is not what `c`'s elements have (an alias here), the
--- fix keeps it: `((x: T) ∈ c)`. Only the last binder of a `∀` can have its
--- premise after it.
+-- fix keeps it: `((x: T) ∈ c)`, as it does where `c`'s element type is still
+-- to be inferred (a bare `Set.empty`, which once panicked the checker,
+-- SW-5418). Only the last binder of a `∀` can have its premise after it.
 import Std (List, Nat, Set)
 
 def Id: Type := Nat
@@ -32,4 +33,10 @@ def inBody (xs: List Nat): Prop :=
 
 theorem inProof ∀ (xs: List Nat): xs = xs :=
   let every: ∀ (x: Nat) => x ∈ xs → x = x := x member => byComputing
+  byComputing
+
+def emptySet: Prop := ∀ (y: Nat) => y ∈ Set.empty → y = y
+
+theorem emptySetInProof ∀ (xs: List Nat): xs = xs :=
+  let nothing: ∀ (y: Nat) => y ∈ Set.empty → y ∈ [] := y contained => cases
   byComputing

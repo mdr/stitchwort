@@ -87,12 +87,14 @@ pub(crate) fn note_foldable(cx: &mut Ctx, name: &Name, ty: &Value, body: &Expr) 
 }
 
 /// Whether `ty` is, as a term, the element type of the list, set or map
-/// `container`; `None` if that can't be told.
+/// `container`; `None` if that can't be told. A container whose type still
+/// takes implicit parameters (a bare `Set.empty`) has no element type yet:
+/// [`without_implicits`]'s stand-ins for them can't be quoted.
 fn element_type(cx: &mut Ctx, container: &Expr, ty: &Value) -> Option<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let same = (|| {
         let (_, found) = infer(cx, container).ok()?;
-        let Value::Data(d, params) = without_implicits(cx, found).ok()? else {
+        let Value::Data(d, params) = force(&cx.g(), found).ok()? else {
             return None;
         };
         let g = cx.g();
