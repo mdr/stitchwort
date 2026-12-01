@@ -412,6 +412,19 @@
                 # "no binary, skipped" warning too.
                 verbose = true;
               };
+              # tools/fmt's GLOSSARY.md and PROOF-MAP.md cite source lines;
+              # an edit that moves a theorem breaks the quick tier's glossary
+              # check (twice on 1 Dec 2026). 0.1 s; runs the checkout's script.
+              fmt-glossary = {
+                enable = true;
+                name = "tools/fmt glossary lines";
+                entry = "${pkgs.writeShellScript "check-fmt-glossary" ''
+                  PATH=${pkgs.python3}/bin:$PATH exec ${pkgs.bash}/bin/bash tools/fmt/dev/check-glossary.sh
+                ''}";
+                files = "^tools/fmt/(src/.*\\.sw|GLOSSARY\\.md|PROOF-MAP\\.md)$";
+                pass_filenames = false;
+                language = "system";
+              };
             };
           };
           default = pkgs.mkShell {
