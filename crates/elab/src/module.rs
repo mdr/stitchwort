@@ -2140,8 +2140,8 @@ impl Elaborator {
                 });
             }
         }
-        // A program that writes a range and uses `arithmetic` (or `auto`)
-        // gets the `Int` range's lemmas, with which `arithmetic` reads
+        // A program that writes a range and reaches `arithmetic`'s library
+        // (`auto` uses it where reached) gets the `Int` range's lemmas, with which `arithmetic` reads
         // `x ∈ a ..< b` as its bounds; the range alone needs only
         // `Int/Range.sw`, kept light since every range loads it.
         if own.is_none()
@@ -2152,7 +2152,7 @@ impl Elaborator {
                 index.owner(INT_RANGE_LEMMAS),
             )
             && needs.files.contains(&range)
-            && needs.files.contains(&omega)
+            && index.closure(&needs.files, &|_| false).contains(&omega)
         {
             needs.files.insert(lemmas);
         }
