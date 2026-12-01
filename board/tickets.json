@@ -1,5 +1,5 @@
 {
-  "next": 5413,
+  "next": 5415,
   "tickets": [
     {
       "id": 47,
@@ -34120,7 +34120,7 @@
     {
       "id": 5412,
       "title": "Four lint_std tests (crates/cli/tests/tools/lint_fix.rs) read hints from the live std, which SW-5343's sweep removed: they fail on main; make each plant its own hint in a std copy",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5412",
       "labels": [
@@ -34129,7 +34129,42 @@
         "sev:major"
       ],
       "epic": "test-infra",
-      "body": "Broken by the SW-5343 part 2 merge (1 Dec 2026); the orchestrator's verifier for it didn't run lint_fix tests. Failing on main at 163526af9: lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing, lint_std_fix_writes_a_fix_that_keeps_every_hash, lint_std_old_terms_are_judged_by_conversion, lint_std_lists_a_hint_of_a_library_file. They expect L-UNUSED-PATTERN / L-METHOD-SECTION hints in Parse/Tokens.sw, Parse/ReadsChars.sw.",
+      "body": "Broken by the SW-5343 part 2 merge (1 Dec 2026); the orchestrator's verifier for it didn't run lint_fix tests. Failing on main at 163526af9: lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing, lint_std_fix_writes_a_fix_that_keeps_every_hash, lint_std_old_terms_are_judged_by_conversion, lint_std_lists_a_hint_of_a_library_file. They expect L-UNUSED-PATTERN / L-METHOD-SECTION hints in Parse/Tokens.sw, Parse/ReadsChars.sw.\n\nCauses: the SW-5343 sweep fixed the hints three tests listed; the fourth's .replace anchors moved, so it edited nothing. Tests now plant hints in a std copy via std_copy, which asserts each anchor. Verifier: lint_fix 9 of 9. Model result: Sonnet, worked, 6 min (est. 30).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": [
+        "81f3a7260",
+        "72f9a4ee2"
+      ]
+    },
+    {
+      "id": 5413,
+      "title": "clippy type_complexity in crates/cli/tests/tools/std_dir.rs:479 fails cargo clippy -p stitchwort-cli --test tools -D warnings",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5412 (1 Dec 2026). A type alias fixes it.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5414,
+      "title": "Sweep std's L-BOUNDED-FORALL hints with lint --std --fix=bounded-forall (126 at SW-5404)",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5414",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3843 (Matt, 1 Dec 2026): goals print the bounded form, with an L-BOUNDED-FORALL hint and a sweep. Std only; the AoC session's days are its own. Same-term fixes keep every hash.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
