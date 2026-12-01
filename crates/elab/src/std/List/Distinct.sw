@@ -369,3 +369,15 @@ theorem List.longOfApart ∀ (xs: List a) (x y: a) (hasX: x ∈ xs) (hasY: y ∈
     | [z], Inr no, _ => no.impossible
     | [z], Inl _, Inr no => no.impossible
     | [_, _, .._], _, _ => arithmetic
+
+--| Two lists without repeats that have the same elements have the same
+--| length: each is no longer than the other ([`List.distinctLength`]).
+theorem List.lengthEqOfDistinctSameMembers ∀ [auto eq: DecEq a] (xs ys: List a)
+    (distinctXs: List.Distinct xs)
+    (distinctYs: List.Distinct ys)
+    (same: ∀ (x: a) => (x ∈ xs) ↔ (x ∈ ys)):
+    List.length xs = List.length ys :=
+  arithmetic [
+    List.distinctLength xs ys distinctXs (x member => (same x).forward member),
+    List.distinctLength ys xs distinctYs (y member => (same y).backward member)
+  ]

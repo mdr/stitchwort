@@ -282,3 +282,27 @@ theorem NonEmptyList.joinToList ∀ (texts: NonEmptyList Text) (separator: Char)
 theorem NonEmptyList.joinWithToList ∀ (texts: NonEmptyList Text) (separator: Text):
     texts.joinWith separator = List.joinWith texts.toList separator :=
   byComputing
+
+--| The smallest key `xs.minimumOf f` is at most the key of every element.
+theorem NonEmptyList.minimumOfLe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b) (x: a)
+    (m: x ∈ xs.toList):
+    xs.minimumOf f <= f x :=
+  NonEmptyList.minimumLe (xs.map f) (f x) (NonEmptyList.mapMem xs f x m)
+
+--| The largest key `xs.maximumOf f` is at least the key of every element.
+theorem NonEmptyList.maximumOfGe ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b) (x: a)
+    (m: x ∈ xs.toList):
+    f x <= xs.maximumOf f :=
+  NonEmptyList.maximumLe (xs.map f) (f x) (NonEmptyList.mapMem xs f x m)
+
+--| The smallest key `xs.minimumOf f` is the key of some element.
+theorem NonEmptyList.minimumOfAttained ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b):
+    ∃ (x ∈ xs.toList) => f x = xs.minimumOf f :=
+  let (x, member, same) := List.memMapElim f (xs.minimumOf f) xs.toList (NonEmptyList.minimumMem (xs.map f))
+  (x, member, same)
+
+--| The largest key `xs.maximumOf f` is the key of some element.
+theorem NonEmptyList.maximumOfAttained ∀ [auto ord: Ord b] (xs: NonEmptyList a) (f: a → b):
+    ∃ (x ∈ xs.toList) => f x = xs.maximumOf f :=
+  let (x, member, same) := List.memMapElim f (xs.maximumOf f) xs.toList (NonEmptyList.maximumMem (xs.map f))
+  (x, member, same)

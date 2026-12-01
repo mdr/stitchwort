@@ -54,3 +54,12 @@ theorem Int.lengthRangeFrom ∀ (c: Nat) (s: Int): List.length (Int.rangeFrom c 
 
 --| `a ..< b` has `b - a` integers, or none when `b ≤ a`.
 theorem Int.lengthRange ∀ (a b: Int): List.length (Int.range a b) = (b - a).toNat := Int.lengthRangeFrom (b - a).toNat a
+
+--| The run `Int.rangeFrom c s` has no repeats: each integer is below the ones after it.
+theorem Int.distinctRangeFrom ∀ (c: Nat) (s: Int): List.Distinct (Int.rangeFrom c s) := match c with
+  | Zero => Trivial
+  | Succ c =>
+    Both (m => Void.impossible (arithmetic [Int.memRangeFrom s c (s + 1) m])) (Int.distinctRangeFrom c (s + 1))
+
+--| `a ..< b` has no repeats.
+theorem Int.distinctRange ∀ (a b: Int): List.Distinct (Int.range a b) := Int.distinctRangeFrom (b - a).toNat a

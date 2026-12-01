@@ -117,6 +117,8 @@ theorem List.existsOfCountPositive ∀ (xs: List a) (p: a → Bool)
             List.existsOfCountPositive rest p (arithmetic [List.countCons rest y p, passes, positive])
           (x, Inr member, ok)
 
+--| A positive count of `== c` puts `c` among the elements: the `== c` case
+--| of [`List.existsOfCountPositive`], giving the element itself.
 theorem List.memOfCountPositive ∀ [auto eq: DecEq a] (c: a) (xs: List a) (positive: 0 < List.count xs (== c)): c ∈ xs :=
   match xs with
     | [x, ..rest] =>
