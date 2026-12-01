@@ -34703,7 +34703,7 @@
     {
       "id": 5441,
       "title": "Ship an agent guide with the binary (stitchwort guide --agent or similar, matching the installed version) and llms.txt on the playground site (idea 2; Zero, Vow, Aver, ilo)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5441",
       "labels": [
@@ -34711,10 +34711,14 @@
         "impact:medium"
       ],
       "epic": "docs-tutorials",
-      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). \n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nLane: docs/agent-guide.md (284 lines), stitchwort agent-guide, new [--agent] (there was no new command: added), web/llms.txt copied by the playground build, tests in crates/cli/tests/tools/agent_guide.rs (4, pass). Commit ed6060e17.",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). \n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nLane: docs/agent-guide.md (284 lines), stitchwort agent-guide, new [--agent] (there was no new command: added), web/llms.txt copied by the playground build, tests in crates/cli/tests/tools/agent_guide.rs (4, pass). Commit ed6060e17.\n\nModel result: Sonnet, worked, 5 min (est. 40). docs/agent-guide.md (284 lines), stitchwort agent-guide (embedded, versioned first line), new NAME [--agent] (new command: none existed; AGENTS.md with --agent), web/llms.txt copied to the site root; flake source filter gains docs/agent-guide.md and docs/codes (the latter missing since SW-5442). Verified: agent_guide:: 4 + every_code_is_listed passed. Not done: agent guide on the site (one cp in flake.nix).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "8b04d5f5c",
+        "c7541d132",
+        "ed6060e17"
+      ]
     },
     {
       "id": 5442,
