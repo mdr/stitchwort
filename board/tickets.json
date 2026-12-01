@@ -1,5 +1,5 @@
 {
-  "next": 5375,
+  "next": 5376,
   "tickets": [
     {
       "id": 47,
@@ -33401,6 +33401,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 1 Dec 2026: 'the vertical split between editor and info should be draggable, and start with maybe 75% editor'. In the playground's wide layout, put a drag handle between the editor column and the Check/Tests/Evaluate/JavaScript/Run panel. It should start at 75% for the editor, keep both sides at a usable minimum, work with a keyboard (arrow keys on the focused handle), remember the position per viewer (localStorage, wrapped in try/catch), and stay as it is in the stacked phone layout. Include a browser test.\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5375,
+      "title": "Playground Tests tab: Run tests always available; '(cached)' after cached results, no other cache talk",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5373",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 1 Dec 2026 (screenshot of the Tests tab after a run, all six results \"cached\", no Run tests button): \"we should be able to always hit play on the tests. We don't need to go on about the cache, let people run tests when they want, and if it's cached, just show (cached) after each result.\"\n\nweb/index.html, view === \"tests\" (around line 2620-2680):\n- The Run tests button shows always, not only before the first run (today it's appended only when !run).\n- Drop the hint \"The tests run when you click Run tests; cached results show at once.\", the summary's \"(N from the cache)\" and the \"Forget cached results\" button. Results are keyed by content, so a rerun gives the same answer.\n- Each result taken from the cache gets \"(cached)\" after it. Results that ran show no label. Not-run tests keep their ○ mark.\n- Browser tests that use #run-tests, #forget-cache or the \"how\" labels need updating.\nD3835's lane (the same file) takes it on (orchestrator's call, D3835 covers playground fixes Matt raises this morning).\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
