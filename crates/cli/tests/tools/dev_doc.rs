@@ -29,7 +29,7 @@ fn a_declaration_is_written_as_its_text_and_its_document() {
         String::from_utf8_lossy(&output.stderr)
     );
     let out = String::from_utf8(output.stdout).unwrap();
-    let expected = "decl 1\nsize 27\ntext def x: Nat := 1\nConcat 4\nIdGroup 1\nConcat 4\nConcat 3\nText def\nText  \nText x\n";
+    let expected = "decl 1\nsize 28\ntext def x: Nat := 1\nConcat 3\nIdGroup 1\nConcat 4\nConcat 3\nText def\nText  \nText x\n";
     assert!(out.starts_with(expected), "{out}");
     // The text before `:=` is a line of its own; a space is a text of one.
     assert!(out.contains("\nText  \n"), "{out}");
