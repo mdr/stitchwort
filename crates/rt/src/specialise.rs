@@ -825,15 +825,22 @@ pub fn reachable(
     entries: &[&Term],
     opaque: impl Fn(DefId) -> bool,
 ) -> std::result::Result<Reach, Diagnostic> {
-    reachable_inlining(sp, roots, entries, opaque, |_, _| Inlined::No)
+    reachable_inlining(
+        sp,
+        roots.into_iter().map(|id| (id, false)),
+        entries,
+        opaque,
+        |_, _| Inlined::No,
+    )
 }
 
 /// [`reachable`], with `inline` saying which calls a backend replaces rather
 /// than calls (see [`Inlined`]). An inlined definition isn't used itself,
-/// though an [`Inlined::Body`] call still uses what its body uses.
+/// though an [`Inlined::Body`] call still uses what its body uses. Each root
+/// says whether it is used through its empty-row variant.
 pub fn reachable_inlining(
     sp: &Specialiser,
-    roots: impl IntoIterator<Item = DefId>,
+    roots: impl IntoIterator<Item = (DefId, bool)>,
     entries: &[&Term],
     opaque: impl Fn(DefId) -> bool,
     inline: impl Fn(DefId, &[&Term]) -> Inlined,
@@ -844,7 +851,7 @@ pub fn reachable_inlining(
         empty: vec![false; g.env.defs().len()],
     };
     // (definition, whether its variant)
-    let mut todo: Vec<(DefId, bool)> = roots.into_iter().map(|id| (id, false)).collect();
+    let mut todo: Vec<(DefId, bool)> = roots.into_iter().collect();
     let mut found = Vec::new();
     // Definitions whose bodies are being followed for an inlined call, so
     // that a self-call doesn't recurse.

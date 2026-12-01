@@ -20,6 +20,33 @@ pub fn generate_exports(
     options: Options,
     ids: &[DefId],
 ) -> Result<Output, Diagnostic> {
+    generate_inner(g, limits, options, ids, false)
+}
+
+/// Generates JavaScript for every `@[tailrec]` definition loaded, and for
+/// the empty-row variant of each that has one, as if the program called
+/// them all, and returns their paths. Generation fails with an internal
+/// error naming any that doesn't become a loop (see
+/// [`Gen::tailrec_not_looped`]). Nothing is written: this is the check
+/// behind `dev js-tailrec`.
+pub fn audit_tailrec(g: &View<'_>, limits: Limits) -> Result<Vec<String>, Diagnostic> {
+    generate_inner(g, limits, Options::default(), &[], true)?;
+    let mut paths: Vec<String> = (0..g.env.defs().len())
+        .map(DefId)
+        .filter(|id| g.def(*id).tailrec())
+        .map(|id| g.def(id).path().to_string())
+        .collect();
+    paths.sort();
+    Ok(paths)
+}
+
+fn generate_inner(
+    g: &View<'_>,
+    limits: Limits,
+    options: Options,
+    ids: &[DefId],
+    audit_tailrec: bool,
+) -> Result<Output, Diagnostic> {
     let _op = g.machine.budget.operation(Limits::stack_only(limits.stack));
     let exports = ids
         .iter()
@@ -87,7 +114,26 @@ pub fn generate_exports(
                 .map(|default| default.helper)
         }));
     let checks = checks.chain(map_defs.iter().copied());
-    let wanted = codegen.set_reach(exports.iter().map(|sig| sig.id).chain(checks), &[], true)?;
+    let tailrec: Vec<(DefId, bool)> = if audit_tailrec {
+        (0..g.env.defs().len())
+            .map(DefId)
+            .filter(|id| g.def(*id).tailrec() && g.def(*id).body().is_some())
+            .flat_map(|id| {
+                let variant = codegen.spec.empty_body(id).ok().flatten().is_some();
+                [(id, false)]
+                    .into_iter()
+                    .chain(variant.then_some((id, true)))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let roots = exports
+        .iter()
+        .map(|sig| (sig.id, false))
+        .chain(checks.map(|id| (id, false)))
+        .chain(tailrec);
+    let wanted = codegen.set_reach(roots, &[], true)?;
     let mut js = String::from(RUNTIME);
     js.push('\n');
     if codegen.float.is_some() {

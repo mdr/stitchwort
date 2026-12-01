@@ -334,7 +334,7 @@ impl<'g> Gen<'g> {
     /// partial computation is opaque, and isn't generated.
     pub(crate) fn set_reach(
         &self,
-        roots: impl IntoIterator<Item = DefId>,
+        roots: impl IntoIterator<Item = (DefId, bool)>,
         entries: &[&Term],
         delay: bool,
     ) -> Result<Vec<DefId>, Diagnostic> {
