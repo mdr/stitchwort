@@ -2351,3 +2351,57 @@ theorem List.sumByDistinctNonzero ∀ [auto eq: DecEq a] (f: a → Nat) (xs ys: 
                       (List.sumByDistinctNonzeroThere f x rest ys fresh there)
                       (List.sumByDistinctNonzeroBack f x rest ys absent back)))
                   (Eq.flipped (List.sumByRemoveFirst ys x found f)))
+
+--| What `takeRight` leaves is what `dropRight` takes away: the two join to the list.
+theorem List.appendDropRightTakeRight ∀ (xs: List a) (n: Nat):
+    List.append (List.dropRight xs n) (List.takeRight xs n) = xs :=
+  List.appendTakeDrop xs (List.length xs - n)
+
+--| Taking the last `0` elements gives nothing.
+theorem List.takeRightZero ∀ (xs: List a): List.takeRight xs 0 = [] := List.dropLength xs
+
+--| Taking at least the whole length gives the list back.
+theorem List.takeRightAll ∀ (xs: List a) (n: Nat) (h: List.length xs ≤ n): List.takeRight xs n = xs :=
+  rewrite Nat.subEqZero (List.length xs) n h
+
+--| The last `n` elements number `n`, or the whole list's length if that is less.
+theorem List.lengthTakeRight ∀ (xs: List a) (n: Nat): List.length (List.takeRight xs n) = Nat.min n (List.length xs) :=
+  match e: Nat.leq n (List.length xs) with
+    | True =>
+      let sum := List.lengthDrop xs (List.length xs - n) (Nat.subLe (List.length xs) n)
+      arithmetic [sum, e.read]
+    | False =>
+      let past: List.length xs ≤ n := Nat.lessLe (List.length xs) n e.read
+      Eq.cong List.length (List.takeRightAll xs n past)
+
+--| The last `n` elements are the first `n` of the reversed list, reversed:
+--| `xs.takeRight n = (xs.reverse.take n).reverse`.
+--| Proof idea: split `xs` at `length - n` and reverse, so the reversed list
+--| starts with the reversed tail, which is exactly `n` long (or all of it,
+--| when `n` is past the end).
+theorem List.takeRightReverse ∀ (xs: List a) (n: Nat):
+    List.takeRight xs n = List.reverse (List.take (List.reverse xs) n) :=
+  Bool.inspect
+    (Nat.leq n (List.length xs))
+    (c => List.takeRight xs n = List.reverse (List.take (List.reverse xs) n))
+    (e =>
+      let cut := List.length xs - n
+      let split: List.append (List.take xs cut) (List.drop xs cut) = xs := List.appendTakeDrop xs cut
+      let sum := List.lengthDrop xs cut (Nat.subLe (List.length xs) n)
+      let size: List.length (List.reverse (List.drop xs cut)) = n :=
+        Eq.trans (List.lengthReverse (List.drop xs cut)) (arithmetic [sum, e])
+      let reversed: List.reverse xs = List.append (List.reverse (List.drop xs cut)) (List.reverse (List.take xs cut)) :=
+        Eq.trans (Eq.cong List.reverse split.flipped) (List.reverseAppend (List.take xs cut) (List.drop xs cut))
+      let front: List.take (List.reverse xs) n = List.reverse (List.drop xs cut) :=
+        Eq.trans
+          (Eq.cong (l => List.take l n) reversed)
+          (List.takeAppendLength (List.reverse (List.drop xs cut)) (List.reverse (List.take xs cut)) n size)
+      Eq.trans (List.reverseReverse (List.drop xs cut)).flipped (Eq.cong List.reverse front.flipped))
+    (e =>
+      let past: List.length xs ≤ n := Nat.lessLe (List.length xs) n e.read
+      let size := List.lengthReverse xs
+      let whole: List.take (List.reverse xs) n = List.reverse xs :=
+        List.takeAll (List.reverse xs) n (arithmetic [size, past])
+      Eq.trans
+        (List.takeRightAll xs n past)
+        (Eq.trans (List.reverseReverse xs).flipped (Eq.cong List.reverse whole.flipped)))

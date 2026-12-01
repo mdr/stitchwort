@@ -217,6 +217,14 @@ def Map.groupMap [auto ord: Ord k] (xs: List a) (key: a → k) (value: a → v):
 def List.groupMap [auto ord: Ord k] (xs: List a) (key: a → k) (value: a → v): Map k (NonEmptyList v) :=
   Map.groupMap xs key value
 
+--| Each value of the map, with the keys that have it, in key order:
+--| `Map.fromList [(1, "a"), (2, "b"), (3, "a")].invert` is
+--| `Map.fromList [("a", [1, 3]), ("b", [2])]`. Every key of a group maps to
+--| the value ([`Map.memInvert`]), and the keys of a group ascend
+--| ([`Map.invertAscending`]).
+def Map.invert [auto ord: Ord v] (m: Map k v [ord := o]): Map v (NonEmptyList k) :=
+  Map.groupMap m.toList Pair.snd Pair.fst
+
 --| Each element under its key, the first where elements share a key ([`Map.getIndexBy`]).
 --| `Map.indexBy ["ab", "c", "de"] Text.length` is `Map.fromList [(1, "c"), (2, "ab")]`.
 --| A left fold (a loop), where the older value wins.
@@ -2314,6 +2322,10 @@ test "map: List.groupMap" :=
   Map.toList ([(1, "a"), (2, "b"), (1, "c")].groupMap Pair.fst Pair.snd)
     |> .map (entry => (entry.fst, entry.snd.toList))
     == [(1, ["a", "c"]), (2, ["b"])]
+test "map: invert groups the keys of each value" :=
+  Map.toList (Map.invert (Map.fromList [(1, "a"), (2, "b"), (3, "a")])) |> .map (entry => (entry.fst, entry.snd.toList))
+    == [("a", [1, 3]), ("b", [2])]
+test "map: invert of the empty map" := Map.isEmpty (Map.invert (Map.empty: Map Nat Text))
 test "map: groupMap empty" := Map.isEmpty (Map.groupMap ([]: List (Nat, Text)) Pair.fst Pair.snd)
 test "map: indexBy keeps the first" :=
   Map.toList (Map.indexBy ["ab", "c", "de", "f"] Text.length) == [(1, "c"), (2, "ab")]
@@ -2432,3 +2444,43 @@ def Map.byPosition (xs: List a): Map Nat a := xs.withIndex |> .toMap
 
 test "map: byPosition" :=
   Map.toList (Map.byPosition ["a", "b"]) == [(0, "a"), (1, "b")] ∧ Map.get (Map.byPosition ["a", "b"]) 2 == None
+
+--| What `invert` finds for `value` is the keys of the entries with that value.
+theorem Map.orEmptyGetInvert ∀ [auto ord: Ord k] [auto vOrd: Ord v] (m: Map k v) (value: v):
+    NonEmptyList.orEmpty (Map.get (Map.invert m) value)
+      = List.map (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd)) Pair.fst :=
+  Eq.trans
+    (Eq.cong NonEmptyList.orEmpty (Map.getGroupMap Pair.snd Pair.fst value (Map.toList m)))
+    (NonEmptyList.orEmptyNonEmpty (List.map (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd)) Pair.fst))
+
+--| A key is in the group of `value` exactly when the map sends it to `value`.
+theorem Map.memInvert ∀ [auto ord: Ord k] [auto vOrd: Ord v] (m: Map k v) (key: k) (value: v):
+    key ∈ NonEmptyList.orEmpty (Map.get (Map.invert m) value) ↔ Map.get m key = Some value :=
+  rewrite Map.orEmptyGetInvert m value then
+    {
+      forward = member =>
+        let ((found, other), kept, same) :=
+          List.memMapElim Pair.fst key (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd)) member
+        let Both inList passes := List.memFilter (Map.toList m) (e => Map.Spec.sameKey value e.snd) kept
+        let sameKey: found = key := same
+        let sameValue: value = other := Map.Spec.sameKeySound value other passes
+        rewrite <- sameKey, sameValue then (Map.memToList m found other).forward inList,
+      backward = found =>
+        List.memMap
+          (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd))
+          (key, value)
+          (List.memFilterIntro
+            (Map.toList m)
+            (e => Map.Spec.sameKey value e.snd)
+            ((Map.memToList m key value).backward found)
+            (Map.Spec.sameKeySelf value))
+          Pair.fst
+    }
+
+--| The keys of a group ascend, strictly, as the map's own keys do.
+theorem Map.invertAscending ∀ [auto ord: Ord k] [auto vOrd: Ord v] (m: Map k v) (value: v):
+    List.Pairwise (a b => Ord.compare a b = Less) (NonEmptyList.orEmpty (Map.get (Map.invert m) value)) :=
+  rewrite Map.orEmptyGetInvert m value then
+    Map.Spec.pairwiseKeys ord None
+      (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd))
+      (Map.Spec.filterAscending (key other => Map.Spec.sameKey value other) None (Map.toList m) (Map.toListSorted m))

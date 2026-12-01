@@ -967,6 +967,13 @@ def List.removeAt: (xs: List a) → (index: Nat) → List a
 --| `count = 0` gives the list itself; for the first `count`, use [`List.take`].
 def List.dropRight (xs: List a) (count: Nat): List a := List.take xs (List.length xs - count)
 
+--| The last `count` elements, in order (all of them if there are fewer):
+--| `[1, 2, 3, 4].takeRight 2` is `[3, 4]`. `count = 0` gives `[]`. It is what
+--| [`List.dropRight`] leaves out: the two join to the list
+--| ([`List.appendDropRightTakeRight`]). Lemmas: [`List.lengthTakeRight`],
+--| [`List.takeRightReverse`], [`List.takeRightAll`], [`List.takeRightZero`].
+def List.takeRight (xs: List a) (count: Nat): List a := List.drop xs (List.length xs - count)
+
 --| Every suffix, longest first, ending with the empty list:
 --| `[1, 2].tails` is `[[1, 2], [2], []]`: one more than the elements ([`List.lengthTails`]).
 def List.tails: (xs: List a) → List (List a)
@@ -1111,6 +1118,7 @@ test "List.span dot" := [1, 2, 5, 1].span (x => Nat.leq x 2) == MkPair [1, 2] [5
 test "List.splitAt" :=
   [1, 2, 3].splitAt 1 == MkPair [1] [2, 3] ∧ [1, 2].splitAt 5 == MkPair [1, 2] [] ∧ [1, 2].splitAt 0 == MkPair [] [1, 2]
 test "List.dropRight" := [1, 2, 3, 4].dropRight 1 == [1, 2, 3] ∧ [1, 2].dropRight 5 == [] ∧ [1, 2].dropRight 0 == [1, 2]
+test "List.takeRight" := [1, 2, 3, 4].takeRight 2 == [3, 4] ∧ [1, 2].takeRight 5 == [1, 2] ∧ [1, 2].takeRight 0 == []
 test "List.tails" := [1, 2].tails == [[1, 2], [2], []] ∧ ([]: List Nat).tails == [[]]
 test "List.findIndex" := [5, 6, 7].findIndex (x => Nat.leq 6 x) == Some 1 ∧ [5].findIndex (x => Nat.leq 10 x) == None
 test "List.withIndex" := ["a", "b"].withIndex == [MkPair 0 "a", MkPair 1 "b"] ∧ ([]: List Nat).withIndex == []
