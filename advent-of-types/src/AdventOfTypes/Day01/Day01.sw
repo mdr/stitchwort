@@ -1,10 +1,7 @@
 --| Advent of Types, day 1: a pair whose second half is one of two things
 --| is one of two pairs.
 namespace AdventOfTypes.Day01
-import Std (Eq, Quot, id)
-
---| One of two things: a `Left a` or a `Right b`.
-type Either (a b: Type) = | Left (value: a) | Right (value: b)
+import Std (Either, Eq, Quot, id)
 
 --| Pair the first half with whichever the second half holds.
 def distribute: (a, Either b c) → Either (a, b) (a, c)
