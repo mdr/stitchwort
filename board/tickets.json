@@ -32940,9 +32940,9 @@
     {
       "id": 5348,
       "title": "lint --std --fix refuses every convertible fix that moves a hash (the std trial compares hashes across processes and can't ask the kernel about convertibility); judge them properly, e.g. load old and new std in one process or record the old terms",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5348",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -32950,7 +32950,7 @@
       "epic": "diagnostics",
       "body": "From SW-5342 (30 Nov 2026). Blocks part of SW-5343 (e.g. match-some's whole-body fix for Parse.Tests.wordOf/numberOf).",
       "created": "2026-11-30",
-      "updated": "2026-11-30",
+      "updated": "2026-12-01",
       "commits": []
     },
     {
