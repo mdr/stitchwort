@@ -33984,7 +33984,7 @@
     {
       "id": 5404,
       "title": "Bounded quantifiers stage 4: L-BOUNDED-FORALL hint with quick fix, then a sweep of std and aoc for the single-variable shapes (D3843)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5404",
       "labels": [
@@ -33992,7 +33992,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Stage 4 of docs/proposals/bounded-quantifiers.md, after stage 3. Lint: Sonnet, 45 min. Sweep: DeepSeek, 60 min, by namespace; terms and proofs unchanged. AoC days: the AoC session adopts it itself (message it); the sweep leaves aoc/src/Aoc/Year2018 and current-year days to it.",
+      "body": "Stage 4 of docs/proposals/bounded-quantifiers.md, after stage 3. Lint: Sonnet, 45 min. Sweep: DeepSeek, 60 min, by namespace; terms and proofs unchanged. AoC days: the AoC session adopts it itself (message it); the sweep leaves aoc/src/Aoc/Year2018 and current-year days to it.\n\nLane (Sonnet): hint+fix built and committed (77133fe50). std count: 126 hints. Fix choice: one fix per binder (the last of its ∀/∃ run; a group's last name is split off). lint_fix::lint_std_* tests fail here with 0 std hints for L-UNUSED-PATTERN/L-METHOD-SECTION (std already swept; not this change).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []

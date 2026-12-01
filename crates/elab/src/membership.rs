@@ -63,6 +63,52 @@ pub(crate) fn note_bounded(cx: &Ctx, name: &Name, body: &Expr) {
     }
 }
 
+/// Records a bounded binder written the long way, `∀ (x: T) => x ∈ c → P`
+/// or `∃ (x: T) => x ∈ c ∧ P`, whose written type `ty` is exactly the
+/// element type of `c`: the short form `(x ∈ c)` then elaborates to the
+/// same term (`L-BOUNDED-FORALL`). `body` is under the binder `name`;
+/// `ty` is checked in the context outside it, where `c` is too.
+pub(crate) fn note_foldable(cx: &mut Ctx, name: &Name, ty: &Value, body: &Expr) {
+    if !cx.e.lints_record_facts() {
+        return;
+    }
+    let premise = match body {
+        Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _) => premise,
+        _ => return,
+    };
+    if let Expr::Binary(BinOp::In(_), elem, range) = &**premise
+        && let Expr::Var(var) = &**elem
+        && var.text == name.text
+        && var.span != name.span
+        && matches!(element_type(cx, range, ty), Some(true))
+    {
+        cx.e.note_lint_foldable(name.span);
+    }
+}
+
+/// Whether `ty` is, as a term, the element type of the list, set or map
+/// `container`; `None` if that can't be told.
+fn element_type(cx: &mut Ctx, container: &Expr, ty: &Value) -> Option<bool> {
+    let snapshot = crate::undo::Snapshot::take(cx);
+    let same = (|| {
+        let (_, found) = infer(cx, container).ok()?;
+        let Value::Data(d, params) = without_implicits(cx, found).ok()? else {
+            return None;
+        };
+        let g = cx.g();
+        let reg = g.env.registry();
+        let is_set = matches!(cx.e.named("Std.Set"), Some((Global::Data(set), _)) if *set == d);
+        if !(reg.is_data(Builtin::List, d) || reg.loaded_data(Builtin::Map) == Some(d) || is_set) {
+            return None;
+        }
+        let elem = cx.quote_folded(params.first()?).ok()?;
+        let written = cx.quote_folded(ty).ok()?;
+        Some(stitchwort_core::value::same_term(&elem, &written))
+    })();
+    snapshot.restore(cx);
+    same
+}
+
 /// `error`, from `x in c`, with a note saying what `c` is when the `in` is
 /// a bounded binder's and the error is about `c`'s type.
 fn range_note(cx: &Ctx, container: &Expr, error: Diagnostic) -> Diagnostic {

@@ -430,6 +430,7 @@ fn lint_edits(
             membership_edit(text, from, to).map(|e| vec![e])
         }
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
+        stitchwort_elab::lint::BOUNDED_FORALL => bounded_forall(text, from, to, data? == "typed"),
         _ => clause_lambda(text, code, from, to),
     }
 }
@@ -781,6 +782,112 @@ fn membership_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
             membership
         },
     })
+}
+
+/// The bounded binder for the `∀ (x: T) => x ∈ c → P` or `∃ (x: T) => x ∈ c
+/// ∧ P` at `from..to`: its last binder becomes `(x ∈ c)`, or `((x: T) ∈ c)`
+/// where `typed`, and the premise and its `→` or `∧` go. The same term, so
+/// the other binders and the body stay as written. `None` if the text there
+/// isn't one, or its binder is one of a group (`(x y: T)`), which has no
+/// single parenthesis of its own.
+fn bounded_forall(text: &str, from: usize, to: usize, typed: bool) -> Option<Vec<Edit>> {
+    use stitchwort_syntax::ast::Expr;
+    let written = text.get(from..to)?;
+    let mut sources = SourceMap::new();
+    let file = sources.add("fix", written.to_string());
+    let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
+    // The `∀` or `∃` of a chain of binders that holds the premise.
+    let mut at = &expr;
+    let fold = loop {
+        if let Some(fold) = stitchwort_elab::lint::bounded_fold(at) {
+            break fold;
+        }
+        at = match at {
+            Expr::Pi { cod, span, .. } if matches!(&**cod, Expr::Pi { span: s, .. } if s == span) => {
+                cod
+            }
+            Expr::App(_, lambda) => match &**lambda {
+                Expr::TypedLam(_, _, _, body, _) | Expr::Lam(_, body, _)
+                    if matches!(&**body, Expr::App(..)) =>
+                {
+                    body
+                }
+                _ => return None,
+            },
+            _ => return None,
+        };
+    };
+    let range_at = |e: &Expr| -> Option<(usize, usize)> {
+        bracket_range(written, e.span().start as usize, e.span().end as usize)
+    };
+    let (a, b) = range_at(fold.range)?;
+    let range = written.get(a..b)?;
+    let range = if loose_in_range(fold.range) {
+        format!("({range})")
+    } else {
+        range.to_string()
+    };
+    let name = (fold.name.span.start as usize, fold.name.span.end as usize);
+    // The text the binder replaces, and the type it leaves behind for the
+    // names of its group before it: `(n x: Nat)` is `(n: Nat) (x ∈ c)`.
+    let (open, close, group_type) = match fold.ty {
+        None => (name.0, name.1, None),
+        Some(ty) => {
+            let before = written.get(..name.0)?.trim_end();
+            let after = ty.span().end as usize;
+            let rest = written.get(after..)?;
+            let skipped = rest.len() - rest.trim_start().len();
+            rest[skipped..].starts_with(')').then_some(())?;
+            let close = after + skipped + 1;
+            if before.ends_with('(') {
+                (before.len() - 1, close, None)
+            } else {
+                let head = before.rfind('(')?;
+                let names = written.get(head + 1..before.len())?;
+                (!names.is_empty()
+                    && names
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || c == '_' || c == '\'' || c == ' '))
+                .then_some(())?;
+                let ty = written.get(ty.span().start as usize..ty.span().end as usize)?;
+                (before.len(), close, Some(ty))
+            }
+        }
+    };
+    let binder = match (fold.ty, typed) {
+        (Some(ty), true) => {
+            let ty = written.get(ty.span().start as usize..ty.span().end as usize)?;
+            format!("(({}: {ty}) ∈ {range})", fold.name.text)
+        }
+        // A type that is the element type is dropped; `_` has nothing to keep.
+        _ => format!("({} ∈ {range})", fold.name.text),
+    };
+    // Only `=>` between the binder and the premise: not a header's parameter.
+    let gap = written.get(close..fold.premise.span().start as usize)?;
+    (gap.trim() == "=>").then_some(())?;
+    let end = fold.premise.span().end as usize;
+    let joiner = written.get(end..fold.rest.span().start as usize)?;
+    ["→", "->", "∧", "&&"]
+        .contains(&joiner.trim())
+        .then_some(())?;
+    let binder = match group_type {
+        Some(ty) => format!(": {ty}) {binder}"),
+        None => binder,
+    };
+    Some(vec![
+        Edit {
+            range: span(text, from + open, from + close),
+            new_text: binder,
+        },
+        Edit {
+            range: span(
+                text,
+                from + fold.premise.span().start as usize,
+                from + fold.rest.span().start as usize,
+            ),
+            new_text: String::new(),
+        },
+    ])
 }
 
 /// The list literal `[x]` for the call `NonEmptyList.singleton x` at

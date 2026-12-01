@@ -1,0 +1,113 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:13:39 ]
+    │
+ 13 │ def everyList (xs: List Nat): Prop := ∀ (x: Nat) => x ∈ xs → x = x
+    │                                       ──────────────┬─────────────  
+    │                                                     ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:15:39 ]
+    │
+ 15 │ def everyBare (xs: List Nat): Prop := ∀ x => x ∈ xs → x = x
+    │                                       ──────────┬──────────  
+    │                                                 ╰──────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:17:36 ]
+    │
+ 17 │ def everySet (s: Set Nat): Prop := ∀ (x: Nat) => x ∈ s → x = x
+    │                                    ─────────────┬─────────────  
+    │                                                 ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:19:42 ]
+    │
+ 19 │ def afterAnother (xs: List Nat): Prop := ∀ (n x: Nat) => x ∈ xs → n = n
+    │                                          ───────────────┬──────────────  
+    │                                                         ╰──────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ ((x: T) ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:21:33 ]
+    │
+ 21 │ def kept (xs: List Id): Prop := ∀ (x: Nat) => x ∈ xs → x = x
+    │                                 ──────────────┬─────────────  
+    │                                               ╰─────────────── `((x: T) ∈ c)` says this shorter, keeping the binder's type
+    │ 
+    │ Note: the written type is not the element type `c` would give, so `((x: T) ∈ c)` keeps it: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∃ (x: T) => x ∈ c ∧ P` as `∃ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:23:38 ]
+    │
+ 23 │ def someList (xs: List Nat): Prop := ∃ (x: Nat) => x ∈ xs ∧ x = x
+    │                                      ──────────────┬─────────────  
+    │                                                    ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∃ (x ∈ c) => P` is `∃ (x: T) => x ∈ c ∧ P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∃ (x: T) => x ∈ c ∧ P` as `∃ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:25:38 ]
+    │
+ 25 │ def hasLarge (xs: List Nat): Prop := ∃ (x: Nat) => x ∈ xs ∧ x > 10
+    │                                      ──────────────┬──────────────  
+    │                                                    ╰──────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∃ (x ∈ c) => P` is `∃ (x: T) => x ∈ c ∧ P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:27:39 ]
+    │
+ 27 │ def nested (xs ys: List Nat): Prop := ∀ (x: Nat) => x ∈ xs → ∀ (y: Nat) => y ∈ ys → x = y
+    │                                       ─────────────────────────┬─────────────────────────  
+    │                                                                ╰─────────────────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:27:62 ]
+    │
+ 27 │ def nested (xs ys: List Nat): Prop := ∀ (x: Nat) => x ∈ xs → ∀ (y: Nat) => y ∈ ys → x = y
+    │                                                              ──────────────┬─────────────  
+    │                                                                            ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:30:14 ]
+    │
+ 30 │   let all := ∀ (x: Nat) => x ∈ xs → x = x
+    │              ──────────────┬─────────────  
+    │                            ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ accept/lint-bounded-forall.sw:34:14 ]
+    │
+ 34 │   let every: ∀ (x: Nat) => x ∈ xs → x = x := x member => byComputing
+    │              ──────────────┬─────────────  
+    │                            ╰─────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)

@@ -3361,6 +3361,9 @@ fn infer_pi(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
     };
     let dom_end = dom.span().end;
     let (dom, s1) = check_type(cx, dom)?;
+    if let Ok(written) = cx.eval(&dom) {
+        crate::membership::note_foldable(cx, name, &written, cod);
+    }
     let mark = cx.mark();
     for (k, name) in names.iter().enumerate() {
         let shifted = Rc::new(dom.shift(&cx.g(), k, 0)?);
@@ -6575,6 +6578,7 @@ fn typed_lambda(
     let g = cx.g();
     let (written, _) = check_type(cx, ann)?;
     let written = cx.eval(&written)?;
+    crate::membership::note_foldable(cx, name, &written, body);
     // Equal now, or once the queue settles what both still wait on (a
     // number literal in each, `Cons 1 ys` against `Cons 1 ys`, SW-1055).
     if !cx.unify(&written, dom)?
