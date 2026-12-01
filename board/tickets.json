@@ -34957,7 +34957,7 @@
     {
       "id": 5455,
       "title": "Pair eta follow-ups from the Fable review: a direct conv test for MkSpan p.fst p.snd against p: Pair in both evaluators; by-shape (data) cases in a_recursive_type_has_no_eta and a_record_of_proofs_only_has_no_eta; docs/core.md: Float.sqrt missing from the held natives, rule 2's paragraph still says 'record' (and value.rs:4040); the 'stuck on t … a match on t splits it' note misleads for eta types (Text: stuck on t.chars)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5455",
       "labels": [
