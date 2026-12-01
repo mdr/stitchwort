@@ -34783,9 +34783,9 @@
     {
       "id": 5446,
       "title": "L-UNUSED-ABILITY lint: a function declares an ability it never uses (idea 7; Sigil)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5446",
       "labels": [
         "kind:feature",
         "impact:low"
@@ -34799,9 +34799,9 @@
     {
       "id": 5447,
       "title": "audit --coverage: per definition, proved, only tested, or untouched (idea 8; Thermite)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5447",
       "labels": [
         "kind:feature",
         "impact:low"
@@ -34915,9 +34915,9 @@
     {
       "id": 5454,
       "title": "After pair eta (SW-1851): an implicit fixed only by a call that eta now opens is no longer inferred (tools/fmt followsListItemsEnd needed [self := self] [selfTwin := selfTwin]: listItemsEnd ?self … pair computes through the unknown pair). A program that elaborated before needs an annotation: restore inference (try solving the implicit before opening the call, or postpone)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5454",
       "labels": [
         "kind:bug",
         "impact:medium",
