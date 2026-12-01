@@ -252,8 +252,10 @@ class Page {
   /** Clicks Run tests (once it's there), and waits for the results: a summary and no button. */
   async runTests(ms = 30000) {
     await this.until(`document.getElementById("run-tests")`, ms, "the Run tests button");
+    // The button stays after a run: the results are in once a new one is drawn.
+    await this.ev(`document.getElementById("run-tests").dataset.old = "1"`);
     await this.click("#run-tests");
-    await this.until(`document.querySelector(".summary") && !document.getElementById("run-tests")`, ms, "the tests' results");
+    await this.until(`document.querySelector(".summary") && document.getElementById("run-tests") && !document.getElementById("run-tests").dataset.old`, ms, "the tests' results");
   }
   click(selector) { return this.ev(`document.querySelector(${JSON.stringify(selector)}).click()`); }
   runResult() { return this.ev(`document.querySelector(".run-result")?.innerText ?? ""`); }
@@ -643,10 +645,10 @@ test("every example checks, and passes its tests but the failing one", async (pa
       (document.querySelector(".summary")?.textContent ||
        document.getElementById("output").textContent.match(/No tests yet/)?.[0])`, 30000, `${id}'s tests`);
     if (id === "ex-tests") {
-      assert.match(summary, /^4 tests: 3 passed, 1 failed( \(4 from the cache\))?$/, `${id}: ${summary} / ${await page.output()} / ${await page.ev("window.editor.value.slice(0,80)")} / ${ids}`);
+      assert.match(summary, /^4 tests: 3 passed, 1 failed$/, `${id}: ${summary} / ${await page.output()} / ${await page.ev("window.editor.value.slice(0,80)")} / ${ids}`);
       assert.match(await page.output(), /✗\s*this one fails \(evaluated to False\)/);
     } else if (summary !== "No tests yet") {
-      assert.match(summary, /^(\d+) tests: \1 passed, 0 failed( \(\d+ from the cache\))?$/, id);
+      assert.match(summary, /^(\d+) tests: \1 passed, 0 failed$/, id);
     }
     await assertAligned(page, id);
   }
@@ -666,20 +668,21 @@ test("the Tests tab runs nothing until Run tests is clicked, and shows cached re
   const listed = await rows();
   assert.equal(listed.rows.length, 4);
   assert.ok(listed.rows.every((row) => row.endsWith("not run")), listed.rows.join("\n"));
-  assert.ok(!listed.rows.some((row) => /ran$|cached$/.test(row)), "no test ran");
-  assert.match(await page.output(), /click Run tests/);
+  assert.ok(!listed.rows.some((row) => /\(cached\)$/.test(row)), "no test ran");
+  assert.equal(await page.ev(`!!document.getElementById("run-tests")`), true, "Run tests is always there");
   await page.runTests();
   const ran = await rows();
-  assert.ok(ran.rows.every((row) => row.endsWith("ran")), ran.rows.join("\n"));
+  assert.ok(ran.rows.every((row) => !row.endsWith("(cached)") && !row.endsWith("not run")), ran.rows.join("\n"));
+  assert.equal(await page.ev(`!!document.getElementById("run-tests")`), true, "Run tests stays after a run");
   // Leaving the tab and returning lists them again, now with their cached results.
   await page.tab("check");
   await page.untilChecked();
   await page.tab("tests");
   const back = await rows();
-  assert.ok(back.rows.every((row) => row.endsWith("cached")), back.rows.join("\n"));
+  assert.ok(back.rows.every((row) => row.endsWith("(cached)")), back.rows.join("\n"));
 });
 
-test("test results are cached, and can be forgotten", async (page) => {
+test("test results are cached and marked (cached), and Run tests runs them again", async (page) => {
   await page.open();
   await page.untilChecked();
   await page.pick("ex-tests");
@@ -702,8 +705,7 @@ test("test results are cached, and can be forgotten", async (page) => {
   await page.runTests();
   const first = await results();
   assert.equal(first.rows.length, 4);
-  assert.ok(first.rows.every((row) => row.endsWith("ran")), first.rows.join("\n"));
-  assert.doesNotMatch(first.summary, /from the cache/);
+  assert.ok(first.rows.every((row) => !row.endsWith("(cached)") && !row.endsWith("not run")), first.rows.join("\n"));
   assert.match(first.summary, /^4 tests: 3 passed, 1 failed$/);
 
   // A harmless edit: the tests' results are still valid, so they're cached,
@@ -712,24 +714,21 @@ test("test results are cached, and can be forgotten", async (page) => {
   await page.setSource(source + "\n-- edit\n");
   await page.untilChecked();
   const second = await results();
-  assert.ok(second.rows.every((row) => row.endsWith("cached")), second.rows.join("\n"));
-  assert.match(second.summary, /^4 tests: 3 passed, 1 failed \(4 from the cache\)$/);
+  assert.ok(second.rows.every((row) => row.endsWith("(cached)")), second.rows.join("\n"));
+  assert.match(second.summary, /^4 tests: 3 passed, 1 failed$/);
 
   // Leaving the tab and coming back shows them cached too, without a click.
   await page.tab("check");
   await page.untilChecked();
   await page.tab("tests");
   const back = await results();
-  assert.ok(back.rows.every((row) => row.endsWith("cached")), back.rows.join("\n"));
+  assert.ok(back.rows.every((row) => row.endsWith("(cached)")), back.rows.join("\n"));
 
-  // Forgetting them returns to the listing; running again computes them.
-  await page.click("#forget-cache");
-  const forgotten = await results();
-  assert.ok(forgotten.rows.every((row) => row.endsWith("not run")), forgotten.rows.join("\n"));
+  // Run tests is there with every result cached; running again gives the same answer, still marked.
   await page.runTests();
   const third = await results();
-  assert.ok(third.rows.every((row) => row.endsWith("ran")), third.rows.join("\n"));
-  assert.doesNotMatch(third.summary, /from the cache/);
+  assert.ok(third.rows.every((row) => row.endsWith("(cached)")), third.rows.join("\n"));
+  assert.equal(third.summary, "4 tests: 3 passed, 1 failed");
 });
 
 test("a failed comparison test shows both sides in the Tests tab", async (page) => {
@@ -1845,7 +1844,7 @@ for (const [how, patch] of [
     await page.pick("ex-tests");
     await page.tab("tests");
     await page.runTests();
-    await page.until(`/^4 tests: 3 passed, 1 failed( \\(4 from the cache\\))?$/.test(document.querySelector(".summary")?.textContent ?? "")`);
+    await page.until(`/^4 tests: 3 passed, 1 failed$/.test(document.querySelector(".summary")?.textContent ?? "")`);
     await page.pick("ex-main");
     await page.run();
     assert.equal(await page.printed(), MAIN_OUTPUT);
@@ -2160,7 +2159,7 @@ async function openEntry(page, index, day, year) {
 /** The text the closed picker shows. */
 const pickerLabel = (page) => page.ev(`document.getElementById("example").selectedOptions[0].textContent`);
 /** Opens a day of 2025. */
-const openDay = (page, day) => openEntry(page, day - 1, day);
+const openDay = (page, day) => openEntry(page, day, day);
 const openTab = (page, label) => page.ev(`[...document.querySelectorAll("#filetabs button")].find((b) => b.firstChild.textContent === ${JSON.stringify(label)}).click()`);
 const sourceText = (page) => page.ev(`window.editor.value`);
 /** The bundled text of a file, fetched as the page does. */
@@ -2200,7 +2199,7 @@ test("the AoC days are listed, and a day opens its program with its files as tab
     10000, "the AoC groups");
   assert.deepEqual(years, bundledAocGroups());
   // The closed picker and the status name the year.
-  await openEntry(page, 9, 1, 2024);
+  await openEntry(page, 10, 1, 2024);
   assert.equal(await pickerLabel(page), "2024 / Day 1");
   assert.equal(await page.status(), "2024 / Day 1 and its proofs checked by the kernel");
   await shots(page, "year-label-2024");
@@ -2213,7 +2212,8 @@ test("the AoC days are listed, and a day opens its program with its files as tab
   assert.deepEqual(tabs.slice(0, DAY2_OWN_TABS.length), DAY2_OWN_TABS);
   for (const used of ["Common/Range.sw", "Common/Proofs/Range.sw", "Spec/Spec.sw"]) assert.ok(tabs.includes(used), `${used} in ${tabs}`);
   assert.equal(await sourceText(page), await bundled(page, DAY2));
-  assert.match(await page.output(), /Every definition type-checks/);
+  await page.tab("check");
+  await page.until(`document.getElementById("output").innerText.includes("Every definition type-checks")`, 30000, "the Check tab");
   await assertAligned(page, "day 2");
   // Switching tabs shows another file of the day.
   await openTab(page, "Proofs/Part1.sw");
@@ -2272,7 +2272,7 @@ test("the AoC tests are grouped by namespace, and cached on the next visit", asy
   await page.until(`document.getElementById("status").textContent === ${JSON.stringify(dayStatus(3))}`, 60000);
   // Cached results show on the next visit without a click.
   const second = await results();
-  assert.ok(second.rows.every((r) => r.endsWith("cached")), second.rows.join("\n"));
+  assert.ok(second.rows.every((r) => r.endsWith("(cached)")), second.rows.join("\n"));
 }, { ms: 120000 });
 
 test("the real-input tests of AoC days 8 and 9 finish well within the compiler limit (D1138)", async (page) => {
@@ -2306,6 +2306,8 @@ test("an error in a shared file shows in the Check tab, marks its tab, and links
   const range = await sourceText(page);
   await edit(page, range + "\ndef broken: Nat := byComputing\n");
   await page.untilStatus("1 error", 60000);
+  await page.tab("check");
+  await page.until(`document.querySelector("#output pre.errors")`, 30000, "the errors");
   const shown = await page.ev(`({
     errors: [...document.querySelectorAll("#output pre.errors")].map((p) => p.textContent),
     marked: [...document.querySelectorAll("#filetabs button[data-errors]")].map((b) => b.firstChild.textContent),
@@ -3301,6 +3303,27 @@ test("the split between the source and the results starts at 75%, can be dragged
   await page.send("Emulation.setDeviceMetricsOverride", { width: 700, height: 900, deviceScaleFactor: 1, mobile: false });
   await sleep(300);
   assert.equal(await page.ev(`getComputedStyle(document.getElementById("splitter")).display`), "none", "no handle when stacked");
+});
+
+test("the playground opens on Tests when the entry has tests and on Check when it has none, and a picked tab wins", async (page) => {
+  const selected = () => page.ev(`document.querySelector('.tabs [aria-selected="true"]').dataset.view`);
+  await page.open();
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "check"`, 30000, "Check open for the default example");
+  await page.pick("ex-tests");
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "tests" && document.getElementById("run-tests")`, 30000, "Tests open");
+  await page.pick("ex-lists");
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "check"`, 30000, "Check open for an entry with no tests");
+  await page.pick("ex-tests");
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "tests"`, 30000, "Tests open again");
+  await page.tab("eval");
+  await page.pick("ex-lists");
+  await page.untilChecked();
+  await sleep(300);
+  assert.equal(await selected(), "eval", "a tab the viewer picked stays");
 });
 
 // Running them -------------------------------------------------------------------
