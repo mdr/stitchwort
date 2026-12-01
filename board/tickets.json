@@ -14095,7 +14095,7 @@
     {
       "id": 3061,
       "title": "[Sonnet] Playground: ship AoC's project check-cache entries in a lazily fetched bundle so the first project check drops from ~129 s to ~25-35 s (est.; +10-14 MB gzipped); after SW-2919's in-memory store, judged on its measured replay cost (docs/reviews/SW-2919-plan.md option B)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -14103,9 +14103,9 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: 'sounds good, we want this to be nippy for people landing on it'. Next after SW-5425. First measure today's first project check in the browser (the 129 s is from mid-November; SW-5396 and later changes may have moved it), then build option B.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-01",
       "commits": []
     },
     {
