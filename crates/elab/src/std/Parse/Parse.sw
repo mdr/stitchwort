@@ -166,7 +166,7 @@ def Parse.uniqueTexts (kept: List Text): (texts: List Text) → List Text
 def Parse.Problem.widest (problems: List Parse.Problem): Nat := problems.foldLeft 0 (width problem =>
   match problem with
     | Literal text => Nat.max width text.length
-    | Literals texts => texts.foldLeft width (width text => Nat.max width text.length)
+    | Literals texts => texts.foldLeft width (total text => Nat.max total text.length)
     | _ => width)
 
 --| The furthest point and its problems.
@@ -580,7 +580,7 @@ def Parse.operatorsFrom (fuel depth: Nat) (what: Text) (levels: List (Parse.Leve
       match Parse.operatorFrom item 0 levels with
         | Some (level, associativity, combine) if lowest <= level && level <= highest =>
           let right := Parse.optional (() =>
-            let operator := Parse.next (item => True)
+            let operator := Parse.next (_ => True)
             Parse.operandsFrom depth what levels count operand (Parse.nextLowest associativity level))
           Parse.operatorsAfter more depth what levels count operand lowest level combine left right
         | _ =>

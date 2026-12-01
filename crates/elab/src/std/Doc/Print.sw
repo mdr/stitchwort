@@ -140,8 +140,8 @@ def Doc.Printer.run (printer: Printer) (total fuel: Nat) (stack: List Cmd): Prin
   | 0, _ => printer
   | _, [] => printer
   | Succ more, [cmd, ..rest] =>
-    let (next, stack) := printer.step total cmd rest
-    next.run total more stack
+    let (next, work) := printer.step total cmd rest
+    next.run total more work
 
 --| One step of the printer: the first command on the work list, and what it
 --| leaves of the list.

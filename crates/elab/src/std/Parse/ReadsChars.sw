@@ -116,7 +116,7 @@ theorem Parse.readsToken ∀ [inv: Parse.Invariant Char] (p: () → {Parse Char}
           reads
           (v =>
             Parse.readsWeaken (Parse.readsMap Parse.spaces (u => v) _ Parse.readsSpaces) (read w h =>
-              match h with | Witness u (Both all same) => Both all same))))
+              match h with | Witness _ (Both all same) => Both all same))))
     (read value h =>
       match h with
         | Witness before (Witness rest (Witness u (Both split (Both spaced inner)))) =>
@@ -271,7 +271,8 @@ theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: NonEmptyList (
         | Witness firstRead
             (Witness nextRead (Witness found (Both split (Both picked (Both none (Witness word same)))))) =>
           match (rewrite same at picked then picked: Parse.Picked choices.toList firstRead (word, value)) with
-            | Both member read => Witness word (Both member (rewrite split, none, List.appendNil firstRead, read)))
+            | Both member wordRead =>
+              Witness word (Both member (rewrite split, none, List.appendNil firstRead, wordRead)))
 
 --| `lines p`: one value per line, line breaks between.
 theorem Parse.readsLines ∀ [inv: Parse.Invariant Char] (p: () → {Parse Char} a) (spec: List Char → a → Prop)
@@ -737,7 +738,7 @@ theorem Parse.readsSections ∀ [inv: Parse.Invariant Char] (p: () → {Parse Ch
 --| blank line.
 def Parse.Section (spec: List Char → a → Prop) (read: List Char) (values: NonEmptyList a): Prop :=
   ∃ (linesRead: List Char) => ∃ (blankRead: List Char) => read = linesRead ++ blankRead
-    ∧ Parse.SepBy spec (read u => Parse.LineBreak read) linesRead values
+    ∧ Parse.SepBy spec (part _ => Parse.LineBreak part) linesRead values
     ∧ Parse.BlankLine blankRead
 
 theorem Parse.readsSection ∀ [inv: Parse.Invariant Char] (p: () → {Parse Char} a) (spec: List Char → a → Prop)
