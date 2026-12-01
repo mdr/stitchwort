@@ -1882,10 +1882,10 @@ mod tests {
                 Tok::Lower("b".into()),
             ])
         );
-        // `>>` is two `>` tokens: the parser rejects them, and a later
-        // composition operator can claim them.
+        // Two `>` with a space between stay two comparisons; written
+        // together they are forward composition (`composition_tokens`).
         assert_eq!(
-            tokens("a >> b"),
+            tokens("a > > b"),
             Ok(vec![
                 Tok::Lower("a".into()),
                 Tok::Gt,

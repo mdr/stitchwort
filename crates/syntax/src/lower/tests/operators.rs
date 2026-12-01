@@ -374,8 +374,9 @@ fn greater_than_is_less_than_flipped() {
     }
     // They chain, as `<` does.
     assert_eq!(shape_of("a > b > c"), "(And (Lt b a) (Lt c b))");
-    // `>>` is not a token (yet).
-    assert!(rhs_of("def g : Nat := a >> b\n").is_err());
+    // `a > > b` is two comparisons with nothing between them; `a >> b` is
+    // composition (`composition_binds_tighter_than_arithmetic_and_looser_than_application`).
+    assert!(rhs_of("def g : Nat := a > > b\n").is_err());
 }
 
 /// An expression the parser writes with its parts out of order, or with
@@ -392,6 +393,9 @@ fn spans_of_expanded_operators_cover_what_was_written() {
         "1 <= f x < 20",
         "1 <= f x < g y <= 30",
         "20 > f x > 3",
+        "g ∘ f x",
+        "f x >> g y",
+        "f >> g >> h",
     ];
     for text in cases {
         let span = expr(text).span();
