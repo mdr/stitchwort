@@ -34703,9 +34703,9 @@
     {
       "id": 5441,
       "title": "Ship an agent guide with the binary (stitchwort guide --agent or similar, matching the installed version) and llms.txt on the playground site (idea 2; Zero, Vow, Aver, ilo)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5441",
       "labels": [
         "kind:feature",
         "impact:medium"
