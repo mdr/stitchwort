@@ -34303,7 +34303,7 @@
     {
       "id": 5422,
       "title": "Std lemmas from AoC 2018 day 6 part 2: (map f).sum = sumBy f, a lower (and upper) bound on sumBy from a bound on each element, and n < d * (n / d + 1)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5422",
       "labels": [
