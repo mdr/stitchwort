@@ -8,9 +8,9 @@
 //! application with arguments is [`Expr::Bracketed`], and so is a list's
 //! only item `(a ..< b)`. Everywhere else brackets leave no trace.
 
-use super::sections::{fill_receiver, leads_with_section, ne_form, section_dot};
+use super::sections::{compose, fill_receiver, leads_with_section, ne_form, section_dot};
 use crate::Span;
-use crate::ast::{BinOp, Bracket, CHAIN, Expr, Name, NegForm, NodeId, SECTION};
+use crate::ast::{BinOp, Bracket, CHAIN, Expr, Name, NegForm, NodeId, SECTION, is_composition};
 use crate::lexer::Tok;
 use crate::negation::{argument_minus, negative_numeral};
 use crate::tree::{Element, Leaf, Node, NodeKind};
@@ -338,7 +338,14 @@ impl<'f> Lower<'f> {
             Element::Leaf(_) => false,
         };
         let mut parts = parts.peekable();
-        if bracketed && matches!(expr, Expr::App(..)) && parts.peek().is_some() {
+        // A composition has no defaults to fill, and its call written
+        // flat, `compose g f x`, is the one whose effects the elaborator
+        // reads through.
+        if bracketed
+            && matches!(expr, Expr::App(..))
+            && !is_composition(&expr)
+            && parts.peek().is_some()
+        {
             let span = whole_element(head)?;
             expr = Expr::Bracketed(Box::new(expr), span);
         }
@@ -483,6 +490,15 @@ impl<'f> Lower<'f> {
             Tok::Le => (BinOp::Le, false),
             Tok::Gt => (BinOp::Lt, true),
             Tok::Ge => (BinOp::Le, true),
+            Tok::Compose | Tok::ComposeForward => {
+                let rhs = self.part_or_missing(rhs, node, "its right operand")?;
+                let lhs = self.expr(lhs)?;
+                return Ok(if op.tok() == &Tok::Compose {
+                    compose(op.span(), lhs, rhs)
+                } else {
+                    compose(op.span(), rhs, lhs)
+                });
+            }
             _ => return Err(Unsupported::Missing(NodeKind::Binary, "its operator")),
         };
         let rhs = self.part_or_missing(rhs, node, "its right operand")?;
@@ -550,11 +566,15 @@ impl<'f> Lower<'f> {
         Ok(Expr::Binary(op, Box::new(self.expr(lhs)?), Box::new(rhs)))
     }
 
-    /// `x |> f` ([`piped`]).
+    /// `x |> f` ([`piped`]); `x |> g ∘ f` is `(g ∘ f) x`, the composite
+    /// applied to `x`, not `x` made the composition's first argument.
     #[inline(never)]
     fn pipe(&self, node: Node<'f>) -> Lowering<Expr> {
         let (lhs, _, rhs) = operation(node)?;
         let rhs = self.part_or_missing(rhs, node, "its right operand")?;
+        if is_composition(&rhs) {
+            return Ok(Expr::App(Box::new(rhs), Box::new(self.expr(lhs)?)));
+        }
         Ok(piped(self.expr(lhs)?, rhs))
     }
 

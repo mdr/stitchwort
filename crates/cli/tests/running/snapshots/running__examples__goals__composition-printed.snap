@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `shown`
+    ╭─[ goals/composition-printed.sw:14:3 ]
+    │
+ 14 │   ?
+    │   ┬  
+    │   ╰── x: Nat
+    │       h1: (double ∘ succ) x = 8
+    │       h2: succ ∘ double = succ ∘ double
+    │       h3: (double ∘ succ ∘ double) x = x
+    │       ⊢ (double ∘ succ) x = 8
+────╯

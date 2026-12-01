@@ -30,6 +30,7 @@ fn recover_to_restores_the_modes() {
             let_value: Some(0),
             recover: true,
             section_head: Some(1),
+            section_closed: Some(1),
         };
         parser.pos = 3;
         parser.record(2, NodeKind::App);

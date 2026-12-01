@@ -397,6 +397,8 @@ builtins! {
     IfThenElse = "Bool.ifThenElse": Def => "[a] cond ifTrue ifFalse",
     // `not`, by identity, so `not p` on a proposition can mean `Not p`
     BoolNot = "Bool.not": Def,
+    // Printed as `g ∘ f`, the operator that writes it.
+    Compose = "Function.compose": Def,
     Decidable = "Decidable": Data,
     Holds = "Decidable.holds": Def => "[p] r",
     // A test fact on a decision that doesn't compute reads as its
