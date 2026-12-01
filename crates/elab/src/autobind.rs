@@ -9,6 +9,9 @@
 //! - an argument of a data type (or a definition whose result is a type)
 //!   whose parameter is a type (`List a`, `Or p q`);
 //!
+//! - an argument of an unknown capitalised name (`NonEmptyList a`, not
+//!   imported), so the signature's error is that name's;
+//!
 //! or is the whole argument of a data type, or of a definition whose result
 //! is a type, for a parameter that's a value (Idris's way): `Dial highest`,
 //! for `type Dial (highest : Nat) = …`, binds `[highest : Nat]`.
@@ -340,6 +343,23 @@ fn walk_at(
             }
             args.reverse();
             let params = type_former(e, head, bound);
+            // An unknown capitalised head (`NonEmptyList a`, not imported)
+            // is most likely a type: its arguments count as types, so the
+            // signature's error is the head's unknown name, not one at a
+            // variable that only failed to bind because of it. The
+            // signature is rejected either way, so no misspelling becomes
+            // a parameter unnoticed.
+            if params.is_none()
+                && let Expr::Var(name) = head
+                && name.text.starts_with(|c: char| c.is_ascii_uppercase())
+                && !bound.contains(&name.text)
+                && matches!(e.resolve(&name.text), Resolved::Missing)
+            {
+                for arg in args {
+                    walk_at(e, arg, bound, Position::Type, uses)?;
+                }
+                return Ok(());
+            }
             if params.is_none() {
                 walk(e, head, bound, false, uses)?;
             }

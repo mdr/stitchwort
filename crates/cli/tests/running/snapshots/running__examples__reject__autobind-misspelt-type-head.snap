@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `Lsit`
+   ╭─[ reject/autobind-misspelt-type-head.sw:6:25 ]
+   │
+ 6 │ def first (xs: List a): Lsit a := xs
+   │                         ──┬─  
+   │                           ╰─── not in scope
+   │ 
+   │ Note: did you mean `List`?
+───╯

@@ -1,0 +1,14 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-NAME] Error: unknown name `NonEmptyList`
+   ╭─[ reject/autobind-unknown-type-head.sw:8:24 ]
+   │
+ 8 │ def wrap (xs: List a): NonEmptyList a := xs
+   │                        ──────┬─────  
+   │                              ╰─────── not in scope
+   │ 
+   │ Note: `NonEmptyList` is `Std.NonEmptyList`, which isn't in the prelude; add `import Std (NonEmptyList)`, or write `Std.NonEmptyList`
+───╯
+try: add `import Std (NonEmptyList)`
