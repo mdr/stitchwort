@@ -252,8 +252,10 @@ class Page {
   /** Clicks Run tests (once it's there), and waits for the results: a summary and no button. */
   async runTests(ms = 30000) {
     await this.until(`document.getElementById("run-tests")`, ms, "the Run tests button");
+    // The button stays after a run: the results are in once a new one is drawn.
+    await this.ev(`document.getElementById("run-tests").dataset.old = "1"`);
     await this.click("#run-tests");
-    await this.until(`document.querySelector(".summary") && !document.getElementById("run-tests")`, ms, "the tests' results");
+    await this.until(`document.querySelector(".summary") && document.getElementById("run-tests") && !document.getElementById("run-tests").dataset.old`, ms, "the tests' results");
   }
   click(selector) { return this.ev(`document.querySelector(${JSON.stringify(selector)}).click()`); }
   runResult() { return this.ev(`document.querySelector(".run-result")?.innerText ?? ""`); }
@@ -643,10 +645,10 @@ test("every example checks, and passes its tests but the failing one", async (pa
       (document.querySelector(".summary")?.textContent ||
        document.getElementById("output").textContent.match(/No tests yet/)?.[0])`, 30000, `${id}'s tests`);
     if (id === "ex-tests") {
-      assert.match(summary, /^4 tests: 3 passed, 1 failed( \(4 from the cache\))?$/, `${id}: ${summary} / ${await page.output()} / ${await page.ev("window.editor.value.slice(0,80)")} / ${ids}`);
+      assert.match(summary, /^4 tests: 3 passed, 1 failed$/, `${id}: ${summary} / ${await page.output()} / ${await page.ev("window.editor.value.slice(0,80)")} / ${ids}`);
       assert.match(await page.output(), /✗\s*this one fails \(evaluated to False\)/);
     } else if (summary !== "No tests yet") {
-      assert.match(summary, /^(\d+) tests: \1 passed, 0 failed( \(\d+ from the cache\))?$/, id);
+      assert.match(summary, /^(\d+) tests: \1 passed, 0 failed$/, id);
     }
     await assertAligned(page, id);
   }
@@ -666,20 +668,21 @@ test("the Tests tab runs nothing until Run tests is clicked, and shows cached re
   const listed = await rows();
   assert.equal(listed.rows.length, 4);
   assert.ok(listed.rows.every((row) => row.endsWith("not run")), listed.rows.join("\n"));
-  assert.ok(!listed.rows.some((row) => /ran$|cached$/.test(row)), "no test ran");
-  assert.match(await page.output(), /click Run tests/);
+  assert.ok(!listed.rows.some((row) => /\(cached\)$/.test(row)), "no test ran");
+  assert.equal(await page.ev(`!!document.getElementById("run-tests")`), true, "Run tests is always there");
   await page.runTests();
   const ran = await rows();
-  assert.ok(ran.rows.every((row) => row.endsWith("ran")), ran.rows.join("\n"));
+  assert.ok(ran.rows.every((row) => !row.endsWith("(cached)") && !row.endsWith("not run")), ran.rows.join("\n"));
+  assert.equal(await page.ev(`!!document.getElementById("run-tests")`), true, "Run tests stays after a run");
   // Leaving the tab and returning lists them again, now with their cached results.
   await page.tab("check");
   await page.untilChecked();
   await page.tab("tests");
   const back = await rows();
-  assert.ok(back.rows.every((row) => row.endsWith("cached")), back.rows.join("\n"));
+  assert.ok(back.rows.every((row) => row.endsWith("(cached)")), back.rows.join("\n"));
 });
 
-test("test results are cached, and can be forgotten", async (page) => {
+test("test results are cached and marked (cached), and Run tests runs them again", async (page) => {
   await page.open();
   await page.untilChecked();
   await page.pick("ex-tests");
@@ -702,8 +705,7 @@ test("test results are cached, and can be forgotten", async (page) => {
   await page.runTests();
   const first = await results();
   assert.equal(first.rows.length, 4);
-  assert.ok(first.rows.every((row) => row.endsWith("ran")), first.rows.join("\n"));
-  assert.doesNotMatch(first.summary, /from the cache/);
+  assert.ok(first.rows.every((row) => !row.endsWith("(cached)") && !row.endsWith("not run")), first.rows.join("\n"));
   assert.match(first.summary, /^4 tests: 3 passed, 1 failed$/);
 
   // A harmless edit: the tests' results are still valid, so they're cached,
@@ -712,24 +714,21 @@ test("test results are cached, and can be forgotten", async (page) => {
   await page.setSource(source + "\n-- edit\n");
   await page.untilChecked();
   const second = await results();
-  assert.ok(second.rows.every((row) => row.endsWith("cached")), second.rows.join("\n"));
-  assert.match(second.summary, /^4 tests: 3 passed, 1 failed \(4 from the cache\)$/);
+  assert.ok(second.rows.every((row) => row.endsWith("(cached)")), second.rows.join("\n"));
+  assert.match(second.summary, /^4 tests: 3 passed, 1 failed$/);
 
   // Leaving the tab and coming back shows them cached too, without a click.
   await page.tab("check");
   await page.untilChecked();
   await page.tab("tests");
   const back = await results();
-  assert.ok(back.rows.every((row) => row.endsWith("cached")), back.rows.join("\n"));
+  assert.ok(back.rows.every((row) => row.endsWith("(cached)")), back.rows.join("\n"));
 
-  // Forgetting them returns to the listing; running again computes them.
-  await page.click("#forget-cache");
-  const forgotten = await results();
-  assert.ok(forgotten.rows.every((row) => row.endsWith("not run")), forgotten.rows.join("\n"));
+  // Run tests is there with every result cached; running again gives the same answer, still marked.
   await page.runTests();
   const third = await results();
-  assert.ok(third.rows.every((row) => row.endsWith("ran")), third.rows.join("\n"));
-  assert.doesNotMatch(third.summary, /from the cache/);
+  assert.ok(third.rows.every((row) => row.endsWith("(cached)")), third.rows.join("\n"));
+  assert.equal(third.summary, "4 tests: 3 passed, 1 failed");
 });
 
 test("a failed comparison test shows both sides in the Tests tab", async (page) => {
@@ -1845,7 +1844,7 @@ for (const [how, patch] of [
     await page.pick("ex-tests");
     await page.tab("tests");
     await page.runTests();
-    await page.until(`/^4 tests: 3 passed, 1 failed( \\(4 from the cache\\))?$/.test(document.querySelector(".summary")?.textContent ?? "")`);
+    await page.until(`/^4 tests: 3 passed, 1 failed$/.test(document.querySelector(".summary")?.textContent ?? "")`);
     await page.pick("ex-main");
     await page.run();
     assert.equal(await page.printed(), MAIN_OUTPUT);
@@ -2160,7 +2159,7 @@ async function openEntry(page, index, day, year) {
 /** The text the closed picker shows. */
 const pickerLabel = (page) => page.ev(`document.getElementById("example").selectedOptions[0].textContent`);
 /** Opens a day of 2025. */
-const openDay = (page, day) => openEntry(page, day - 1, day);
+const openDay = (page, day) => openEntry(page, day, day);
 const openTab = (page, label) => page.ev(`[...document.querySelectorAll("#filetabs button")].find((b) => b.firstChild.textContent === ${JSON.stringify(label)}).click()`);
 const sourceText = (page) => page.ev(`window.editor.value`);
 /** The bundled text of a file, fetched as the page does. */
@@ -2200,7 +2199,7 @@ test("the AoC days are listed, and a day opens its program with its files as tab
     10000, "the AoC groups");
   assert.deepEqual(years, bundledAocGroups());
   // The closed picker and the status name the year.
-  await openEntry(page, 9, 1, 2024);
+  await openEntry(page, 10, 1, 2024);
   assert.equal(await pickerLabel(page), "2024 / Day 1");
   assert.equal(await page.status(), "2024 / Day 1 and its proofs checked by the kernel");
   await shots(page, "year-label-2024");
@@ -2213,7 +2212,8 @@ test("the AoC days are listed, and a day opens its program with its files as tab
   assert.deepEqual(tabs.slice(0, DAY2_OWN_TABS.length), DAY2_OWN_TABS);
   for (const used of ["Common/Range.sw", "Common/Proofs/Range.sw", "Spec/Spec.sw"]) assert.ok(tabs.includes(used), `${used} in ${tabs}`);
   assert.equal(await sourceText(page), await bundled(page, DAY2));
-  assert.match(await page.output(), /Every definition type-checks/);
+  await page.tab("check");
+  await page.until(`document.getElementById("output").innerText.includes("Every definition type-checks")`, 30000, "the Check tab");
   await assertAligned(page, "day 2");
   // Switching tabs shows another file of the day.
   await openTab(page, "Proofs/Part1.sw");
@@ -2272,7 +2272,7 @@ test("the AoC tests are grouped by namespace, and cached on the next visit", asy
   await page.until(`document.getElementById("status").textContent === ${JSON.stringify(dayStatus(3))}`, 60000);
   // Cached results show on the next visit without a click.
   const second = await results();
-  assert.ok(second.rows.every((r) => r.endsWith("cached")), second.rows.join("\n"));
+  assert.ok(second.rows.every((r) => r.endsWith("(cached)")), second.rows.join("\n"));
 }, { ms: 120000 });
 
 test("the real-input tests of AoC days 8 and 9 finish well within the compiler limit (D1138)", async (page) => {
@@ -2306,6 +2306,8 @@ test("an error in a shared file shows in the Check tab, marks its tab, and links
   const range = await sourceText(page);
   await edit(page, range + "\ndef broken: Nat := byComputing\n");
   await page.untilStatus("1 error", 60000);
+  await page.tab("check");
+  await page.until(`document.querySelector("#output pre.errors")`, 30000, "the errors");
   const shown = await page.ev(`({
     errors: [...document.querySelectorAll("#output pre.errors")].map((p) => p.textContent),
     marked: [...document.querySelectorAll("#filetabs button[data-errors]")].map((b) => b.firstChild.textContent),
@@ -3242,6 +3244,87 @@ test("without COOP/COEP headers, the service worker isolates the page, and the s
   await page.until(`!!document.querySelector("#editor .cm-lintRange-error")`, 60000, "the error underlined");
   await page.ev(`navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))`);
 }, { ms: 120000 });
+
+/** Where the editor's gutter and its first line's text are, and how far its scroller is scrolled sideways. */
+const editorLayout = (page) => page.ev(`(() => {
+  const v = window.editor.view, g = v.dom.querySelector(".cm-gutters").getBoundingClientRect();
+  const line = v.dom.querySelector(".cm-content .cm-line");
+  const r = document.createRange(); r.setStart(line.firstChild, 0); r.setEnd(line.firstChild, 1);
+  return { gutterLeft: g.left, gutterRight: g.right, textLeft: r.getBoundingClientRect().left,
+           contentLeft: v.contentDOM.getBoundingClientRect().left, scrollLeft: v.scrollDOM.scrollLeft };
+})()`);
+
+for (const width of [2000, 700]) {
+  test(`the line numbers sit left of the code, not over it (window ${width} px wide)`, async (page) => {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await page.open({ hash: "#aoc/2026/day01" });
+    await page.until(`document.getElementById("status").textContent.endsWith("checked by the kernel")`, 60000, "the day checked");
+    await sleep(500);
+    const l = await editorLayout(page);
+    assert.equal(l.scrollLeft, 0, `the editor starts unscrolled: ${JSON.stringify(l)}`);
+    assert.ok(l.textLeft >= l.gutterRight - 0.5, `the first character is right of the gutter: ${JSON.stringify(l)}`);
+  }, { ms: 120000 });
+}
+
+test("the split between the source and the results starts at 75%, can be dragged or moved by keys, and is remembered", async (page) => {
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.open();
+  await page.untilChecked();
+  const share = () => page.ev(`(() => {
+    const a = document.querySelector('section[aria-label="Source"]').getBoundingClientRect();
+    const b = document.querySelector('section[aria-label="Results"]').getBoundingClientRect();
+    return { share: 100 * a.width / (a.width + b.width), now: Number(document.getElementById("splitter").getAttribute("aria-valuenow")),
+             editor: document.querySelector("#editor .cm-editor").getBoundingClientRect().width, source: a.width };
+  })()`);
+  const start = await share();
+  assert.ok(Math.abs(start.share - 75) < 1.5, `starts at about 75%: ${JSON.stringify(start)}`);
+  assert.equal(start.now, 75);
+  const at = await page.ev(`(() => { const r = document.getElementById("splitter").getBoundingClientRect(); return [r.left + r.width / 2, r.top + 100]; })()`);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at[0], y: at[1] });
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: at[0], y: at[1], button: "left", clickCount: 1 });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: at[1], button: "left", buttons: 1 });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 700, y: at[1], button: "left", clickCount: 1 });
+  const dragged = await share();
+  assert.ok(dragged.share < 60 && dragged.share > 40, `dragging moves it to about half: ${JSON.stringify(dragged)}`);
+  assert.ok(Math.abs(dragged.editor - dragged.source) < 4, `the editor fills its side: ${JSON.stringify(dragged)}`);
+  await page.reload();
+  await page.untilChecked();
+  const kept = await share();
+  assert.ok(Math.abs(kept.share - dragged.share) < 1, `a reload keeps it: ${JSON.stringify([dragged, kept])}`);
+  await page.ev(`document.getElementById("splitter").focus()`);
+  await page.key("ArrowRight", "ArrowRight", 39);
+  const moved = await share();
+  assert.ok(moved.share > kept.share + 1, `the right arrow moves it right: ${JSON.stringify([kept, moved])}`);
+  assert.equal(moved.now, Math.round(moved.share));
+  await page.ev(`localStorage.clear()`);
+  await page.key("Home", "Home", 36);
+  const least = await share();
+  assert.ok(least.share < 40 && least.share > 15, `Home stops at the source's minimum: ${JSON.stringify(least)}`);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 700, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+  assert.equal(await page.ev(`getComputedStyle(document.getElementById("splitter")).display`), "none", "no handle when stacked");
+});
+
+test("the playground opens on Tests when the entry has tests and on Check when it has none, and a picked tab wins", async (page) => {
+  const selected = () => page.ev(`document.querySelector('.tabs [aria-selected="true"]').dataset.view`);
+  await page.open();
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "check"`, 30000, "Check open for the default example");
+  await page.pick("ex-tests");
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "tests" && document.getElementById("run-tests")`, 30000, "Tests open");
+  await page.pick("ex-lists");
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "check"`, 30000, "Check open for an entry with no tests");
+  await page.pick("ex-tests");
+  await page.untilChecked();
+  await page.until(`document.querySelector('.tabs [aria-selected="true"]')?.dataset.view === "tests"`, 30000, "Tests open again");
+  await page.tab("eval");
+  await page.pick("ex-lists");
+  await page.untilChecked();
+  await sleep(300);
+  assert.equal(await selected(), "eval", "a tab the viewer picked stays");
+});
 
 // Running them -------------------------------------------------------------------
 
