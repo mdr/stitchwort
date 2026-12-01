@@ -1,5 +1,5 @@
 {
-  "next": 5469,
+  "next": 5470,
   "tickets": [
     {
       "id": 47,
@@ -35038,20 +35038,21 @@
     {
       "id": 5459,
       "title": "stitchwort explain: write entries for the remaining ~177 codes (docs/codes/CODE.md: title, 2-3 sentences, sw broken + sw fixed blocks checked by codes::entry_examples_check; examples/reject/*.sw has minimal files for many), and examples for the 26 text-only entries; confirm E-IMPORT and E-MISMATCH (only in tests) aren't real codes",
-      "status": "doing",
-      "agent": "DeepSeek",
-      "where": ".claude/worktrees/scratch-sw-5459",
+      "status": "next",
+      "agent": "",
+      "where": "",
       "labels": [
         "kind:docs",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Follow-up to SW-5442 (1 Dec 2026). Mechanical: DeepSeek, in batches of ~40 codes; run codes::entry_examples_check and codes::every_code_is_listed by name. See docs/codes/README.md.\n\nBatch 1 merged (869f15424): 40 E- codes, 30 with checked examples, 10 text only (internal, cache, run-time E-FAIL, CLI-only goal --at, project-only E-FILE-MODE/E-EXTENSION-CLASH). 102 of 239 explained. Model result (batch 1): DeepSeek, worked, ~35 min (est. 30). codes:: 5 passed; entry_examples_check now 73 s (82 examples, prelude loaded uncached each): make it reuse a cache before more batches. Left: ~137 codes.\n\nBatch 2 merged (85cb4dab5): 45 E- codes (text only where no single file can raise them: I/O, run-only, project-level, internal; E-NO-INPUT is emitted only by a renderer test, entry says so); explain_prints_entry_and_unexplained now uses E-RUNTIME. ~147 of 239 explained. Model result (batch 2): DeepSeek, worked, ~40 min (est. 30). entry_examples_check 85 s.",
+      "body": "Follow-up to SW-5442 (1 Dec 2026). Mechanical: DeepSeek, in batches of ~40 codes; run codes::entry_examples_check and codes::every_code_is_listed by name. See docs/codes/README.md.\n\nBatch 1 merged (869f15424): 40 E- codes, 30 with checked examples, 10 text only (internal, cache, run-time E-FAIL, CLI-only goal --at, project-only E-FILE-MODE/E-EXTENSION-CLASH). 102 of 239 explained. Model result (batch 1): DeepSeek, worked, ~35 min (est. 30). codes:: 5 passed; entry_examples_check now 73 s (82 examples, prelude loaded uncached each): make it reuse a cache before more batches. Left: ~137 codes.\n\nBatch 2 merged (85cb4dab5): 45 E- codes (text only where no single file can raise them: I/O, run-only, project-level, internal; E-NO-INPUT is emitted only by a renderer test, entry says so); explain_prints_entry_and_unexplained now uses E-RUNTIME. ~147 of 239 explained. Model result (batch 2): DeepSeek, worked, ~40 min (est. 30). entry_examples_check 85 s.\n\nBatch 3 merged (8d22ef18d): 48 codes (26 with examples, 22 text only: lints can't carry examples yet, run-only, project-only, unreachable); tests now pick the first unexplained code dynamically. ~195 of 239. Model result (batch 3): DeepSeek, worked, ~45 min (est. 30). entry_examples_check 147 s: speeding it up is part of SW-5469 or its own ticket before the last batch. Follow-up SW-5469.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": [
         "869f15424",
-        "85cb4dab5"
+        "85cb4dab5",
+        "8d22ef18d"
       ]
     },
     {
@@ -35225,6 +35226,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5466's report, 1 Dec 2026. Opus or Sonnet.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5469,
+      "title": "explain entries: codes::entry_examples_check treats every non-W- code's broken example as 'check must fail', so L- lint entries can't carry examples (a lint checks clean and shows only under lint); make L- examples run 'stitchwort lint FILE' and expect the code, then add examples to the L- entries written text-only; also E-PROPAGATE, E-TAIL and E-NO-INPUT appear only at emit sites nothing reaches or in a renderer test: confirm and remove dead codes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5459 batch 3, 1 Dec 2026. DeepSeek.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
