@@ -14,6 +14,7 @@ pub mod completion;
 pub mod comprehension_hover;
 pub mod counterexample;
 pub mod declhash;
+pub mod def_coverage;
 pub mod doc;
 pub mod driver;
 pub mod fingerprint;

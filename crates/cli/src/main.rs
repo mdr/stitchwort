@@ -821,7 +821,8 @@ enum Command {
     /// allowed ones or is unfinished (it, or something it uses, has a `?`),
     /// and warns if no input the counterexample search made satisfied its
     /// hypotheses (it may be vacuous). Exits with status 1 if any theorem
-    /// fails, or with --strict if any warns
+    /// fails, or with --strict if any warns. With --coverage it
+    /// reports which definitions have theorems about them instead
     Audit {
         /// Files, or namespaces (each with every namespace under it) or full
         /// theorem names of the project (all of its theorems if none are
@@ -850,6 +851,20 @@ enum Command {
         /// Print a line for every theorem, not only those with findings
         #[arg(long)]
         verbose: bool,
+        /// Report proof coverage instead of auditing: each written
+        /// definition (not a theorem, type, instance or test) of the named
+        /// namespaces (the project's, outside the library, if none; `Std`
+        /// for the library) is `proved` if a theorem's statement mentions
+        /// it, `tested` if only a test's body or the statement of an
+        /// `…Example` theorem does, `untouched` otherwise. Mentions in a
+        /// proof or in another definition's body don't count, and only the
+        /// named namespaces (with those under them and what they import) are
+        /// searched for mentions: name a namespace of theorems or tests to
+        /// have it count. In the library, its tests count. Lists untouched
+        /// first, with the counts per namespace; with --json, one object
+        /// (`namespaces`, `total`, `definitions`). Always exits with status 0
+        #[arg(long)]
+        coverage: bool,
         /// The project folder, if not the folder you're in or the nearest
         /// one above it
         #[arg(long)]
@@ -2061,6 +2076,7 @@ fn run(cli: Cli) -> ExitCode {
             no_search,
             counterexample_budget,
             verbose,
+            coverage,
             project,
             cache,
         } => audit(
@@ -2072,6 +2088,7 @@ fn run(cli: Cli) -> ExitCode {
                 no_search,
                 counterexample_budget,
                 verbose,
+                coverage,
             },
             project.as_deref(),
             &cache,
@@ -5798,6 +5815,7 @@ struct AuditArgs {
     no_search: bool,
     counterexample_budget: Option<u64>,
     verbose: bool,
+    coverage: bool,
 }
 
 /// Whether `target` names the standard library or a namespace of it.
@@ -5878,6 +5896,9 @@ fn audit(
             // import) is still an error.
             errors += session.errors().has.len().max(usize::from(!loaded));
             session.elab.leave_namespace();
+            if args.coverage {
+                return print_coverage(&session, &[], args);
+            }
             match audit_loaded(&mut session, &[], &names, true, &options) {
                 Ok(found) => audits.extend(found),
                 Err(code) => return code,
@@ -5886,12 +5907,18 @@ fn audit(
         }
         return print_audit(&audits, &options.allowed, errors, args);
     }
-    let mut session = new_session(false);
+    let std_only = !targets.is_empty() && targets.iter().all(|t| is_std_target(t));
+    // The library's own tests count towards its coverage.
+    let mut session = if args.coverage && std_only {
+        Session::with_library_tests()
+    } else {
+        new_session(false)
+    };
     // Which theorems: those under the `roots`, and those `named`.
     let mut roots: Vec<String> = Vec::new();
     let mut named: Vec<String> = Vec::new();
     let mut loaded = true;
-    if !targets.is_empty() && targets.iter().all(|t| is_std_target(t)) {
+    if std_only {
         // The standard library is loaded with every session.
         roots = targets.to_vec();
     } else {
@@ -5983,6 +6010,11 @@ fn audit(
         allowed: allowed_or_default(allowed),
         search,
     };
+    if args.coverage {
+        let code = print_coverage(&session, &roots, args);
+        discard(session);
+        return code;
+    }
     let audits = match audit_loaded(&mut session, &roots, &named, false, &options) {
         Ok(audits) => audits,
         Err(code) => return code,
@@ -5990,6 +6022,29 @@ fn audit(
     let errors = session.errors().has.len().max(usize::from(!loaded));
     discard(session);
     print_audit(&audits, &options.allowed, errors, args)
+}
+
+/// `audit --coverage` (SW-5447): prints which definitions under `roots` are
+/// proved, tested or untouched, as text or JSON.
+fn print_coverage(session: &Session, roots: &[String], args: &AuditArgs) -> ExitCode {
+    let report = session.def_coverage(roots);
+    if args.json {
+        println!("{}", serde_json::json!(report));
+        return ExitCode::SUCCESS;
+    }
+    for d in &report.definitions {
+        println!("{:<9} {} ({}:{})", d.level.name(), d.name, d.file, d.line);
+    }
+    if !report.definitions.is_empty() {
+        println!();
+    }
+    for c in report.namespaces.iter().chain([&report.total]) {
+        println!(
+            "{}: {} proved, {} tested, {} untouched",
+            c.namespace, c.proved, c.tested, c.untouched
+        );
+    }
+    ExitCode::SUCCESS
 }
 
 /// The allowlist given, or the default.
