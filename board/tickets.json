@@ -32940,7 +32940,7 @@
     {
       "id": 5348,
       "title": "lint --std --fix refuses every convertible fix that moves a hash (the std trial compares hashes across processes and can't ask the kernel about convertibility); judge them properly, e.g. load old and new std in one process or record the old terms",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5348",
       "labels": [
@@ -32948,7 +32948,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5342 (30 Nov 2026). Blocks part of SW-5343 (e.g. match-some's whole-body fix for Parse.Tests.wordOf/numberOf).",
+      "body": "From SW-5342 (30 Nov 2026). Blocks part of SW-5343 (e.g. match-some's whole-body fix for Parse.Tests.wordOf/numberOf).\n\nLane (Sonnet, 1 Dec 2026): done in 452965f48. Design: a child reading the library as the last kept round left it writes the old terms of the moved declarations (lint --std --json --terms-of); a child reading the edited copy asks the kernel (term_diff::convertible, same_data) whether each is convertible (--old-terms). Two libraries in one process is impossible (the library index is a process-wide static). Tests: lint_std_fix_accepts_a_convertible_fix_that_moves_a_hash_and_writes_nothing, lint_std_old_terms_are_judged_by_conversion. Real run: nonempty-brackets on Map, 12 fixes accepted (refused before).",
       "created": "2026-11-30",
       "updated": "2026-12-01",
       "commits": []
