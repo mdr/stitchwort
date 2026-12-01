@@ -245,23 +245,20 @@ theorem List.windowsTails ∀ (xs: List a) (size: Nat):
       if h: size ≤ List.length [x, ..rest] then
         calc List.windows [x, ..rest] size
           _ = [List.take [x, ..rest] size, ..List.windows rest size] := List.windowsCons x rest size h
-          _ = [
-              List.take [x, ..rest] size,
-              ..List.filter (List.map (List.tails rest) (.take size)) (window => window.length == size)
-            ] := Eq.cong (Cons (List.take [x, ..rest] size)) (List.windowsTails rest size)
-          _ = List.filter (List.map (List.tails [x, ..rest]) (.take size)) (window => window.length == size) :=
+          _ = [List.take [x, ..rest] size, ..List.filter (List.map (List.tails rest) (.take size)) (.length == size)] :=
+            Eq.cong (Cons (List.take [x, ..rest] size)) (List.windowsTails rest size)
+          _ = List.filter (List.map (List.tails [x, ..rest]) (.take size)) (.length == size) :=
             Eq.flipped (List.filterKeep _ _ _ (rewrite List.lengthTake [x, ..rest] size h then DecEq.refl size))
       else
         calc List.windows [x, ..rest] size
           _ = [] := List.windowsShort [x, ..rest] size (arithmetic [h])
           _ = List.windows rest size := Eq.flipped (List.windowsShort rest size (arithmetic [h]))
-          _ = List.filter (List.map (List.tails rest) (.take size)) (window => window.length == size) :=
-            List.windowsTails rest size
-          _ = List.filter (List.map (List.tails [x, ..rest]) (.take size)) (window => window.length == size) :=
+          _ = List.filter (List.map (List.tails rest) (.take size)) (.length == size) := List.windowsTails rest size
+          _ = List.filter (List.map (List.tails [x, ..rest]) (.take size)) (.length == size) :=
             Eq.flipped
               (List.filterSkip
                 (List.map (List.tails rest) (.take size))
-                (window => window.length == size)
+                (.length == size)
                 (List.take [x, ..rest] size)
                 (rewrite List.takeAll [x, ..rest] size (arithmetic [h]) then
                   Decidable.toBoolOfNot _ (same => arithmetic [same, h])))

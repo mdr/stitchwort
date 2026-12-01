@@ -44,7 +44,7 @@ theorem Parse.readsTakeWhile1 [inv: Parse.Invariant Char] [what: Text] [passes: 
   Parse.readsSpanNonEmpty passes what Text.fromList
 
 --| The value of decimal digits.
-def Parse.digitsValue (digits: List Char): Nat := digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+def Parse.digitsValue (digits: List Char): Nat := digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
 
 --| `nat` reads one or more digits, and gives their value.
 theorem Parse.readsNat [inv: Parse.Invariant Char]:
@@ -62,11 +62,7 @@ theorem Text.toNatDigits ∀ (chars: List Char):
   match chars with
     | [] => byComputing
     | [char, ..rest] =>
-      rewrite List.allCong
-            [char, ..rest]
-            Parse.isDigit
-            (char => char.digitValue.isSome)
-            Char.isAsciiDigitDigitValue then
+      rewrite List.allCong [char, ..rest] Parse.isDigit (.digitValue.isSome) Char.isAsciiDigitDigitValue then
         Text.readDigitsValue 0 [char, ..rest]
 
 --| `digit` reads one digit and gives its value.
@@ -565,10 +561,7 @@ theorem Parse.readsInt [inv: Parse.Invariant Char]: Parse.ReadsIn inv Parse.int 
       (match
         | True =>
           Parse.readsWeaken
-            (Parse.readsMap
-              (() => Parse.nat().toInt)
-              (i => -i) _
-              (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat))
+            (Parse.readsMap (() => Parse.nat().toInt) (i => -i) _ (Parse.readsMap Parse.nat (.toInt) _ Parse.readsNat))
             (read n h =>
               match h with
                 | Witness i (Both (Witness m (Both (Both some (Both all value)) made)) negated) =>
@@ -586,11 +579,11 @@ theorem Parse.readsInt [inv: Parse.Invariant Char]: Parse.ReadsIn inv Parse.int 
                   ∧ n = (Parse.digitsValue digits).toInt)
               (Parse.readsLiteral { items = ['+'], same = Text.sameChar } Parse.sameCharExact)
               (match
-                | True => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
+                | True => Parse.readsWeaken (Parse.readsMap Parse.nat (.toInt) _ Parse.readsNat) (read n h =>
                   match h with
                     | Witness m (Both (Both some (Both all value)) made) =>
                       Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))
-                | False => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
+                | False => Parse.readsWeaken (Parse.readsMap Parse.nat (.toInt) _ Parse.readsNat) (read n h =>
                   match h with
                     | Witness m (Both (Both some (Both all value)) made) =>
                       Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))))
@@ -953,8 +946,7 @@ theorem Parse.readsNatDigits ∀ [inv: Parse.Invariant Char] (atLeast atMost: Na
           (() => Parse.span Parse.isDigit)
           (digits =>
             let count := digits.length
-            if 0 < count ∧ atLeast ≤ count ≤ atMost then
-              digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+            if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
             else
               Parse.reset start
               let fewest := if atLeast == 0 then 1 else atLeast

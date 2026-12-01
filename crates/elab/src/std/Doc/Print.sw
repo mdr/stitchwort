@@ -104,14 +104,13 @@ def Doc.Carry.mark (carry: Carry) (key at: Nat): Carry :=
 --| Where a `CloserLine` with this key in a construct indented `indent`
 --| starts its line: at `indent`, unless a line since its mark is at or
 --| left of that; then at the marked line's indentation, if less.
-def Doc.Carry.closerAt (carry: Carry) (key indent: Nat): Nat := match carry.marks.find (mark => mark.key == key) with
+def Doc.Carry.closerAt (carry: Carry) (key indent: Nat): Nat := match carry.marks.find (.key == key) with
   | Some { marked, least = Some least, .. } => if least <= indent then Nat.min marked indent else indent
   | _ => indent
 
 --| The carry before a `CloserLine`'s line break: its mark closed, and no
 --| comment floor.
-def Doc.Carry.close (carry: Carry) (key: Nat): Carry :=
-  { floor = None, marks = carry.marks.filter (mark => mark.key != key) }
+def Doc.Carry.close (carry: Carry) (key: Nat): Carry := { floor = None, marks = carry.marks.filter (.key != key) }
 
 --| `doc` printed in `width` columns.
 def Doc.print (doc: Doc) (width: Nat): Text :=

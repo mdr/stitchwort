@@ -596,8 +596,7 @@ test "List.zipWith lemmas" :=
     ∧ List.length (List.zipWith [1, 2, 3] [4, 5] (x y => x + y)) == 2
 
 --| Equal non-empty lists have equal tails; [`List.consInjectiveHead`] gives the heads.
-theorem List.consTailEq ∀ (x y: a) (xs ys: List a) (same: [x, ..xs] = [y, ..ys]): xs = ys :=
-  Eq.cong (list => list.drop 1) same
+theorem List.consTailEq ∀ (x y: a) (xs ys: List a) (same: [x, ..xs] = [y, ..ys]): xs = ys := Eq.cong (.drop 1) same
 
 --| Consing equal heads onto equal tails gives equal lists.
 theorem List.consEqOfEq ∀ (x y: a) (xs ys: List a) (head: x = y) (tail: xs = ys): [x, ..xs] = [y, ..ys] :=
@@ -610,9 +609,8 @@ theorem List.appendCancel ∀ (a c b d: List x) (joined: a ++ b = c ++ d) (lengt
     | [], [q, ..qs] => Void.impossible (Nat.zeroNotSucc qs.length lengths)
     | [p, ..ps], [] => Void.impossible (Nat.succNotZero ps.length lengths)
     | [p, ..ps], [q, ..qs] =>
-      let headSame: p = q := Eq.cong (all => all.headOr p) joined
-      let (restSame, tailSame) :=
-        List.appendCancel ps qs b d (Eq.cong (all => all.drop 1) joined) (Eq.cong (n => n - 1) lengths)
+      let headSame: p = q := Eq.cong (.headOr p) joined
+      let (restSame, tailSame) := List.appendCancel ps qs b d (Eq.cong (.drop 1) joined) (Eq.cong (n => n - 1) lengths)
       (List.consEqOfEq p q ps qs headSame restSame, tailSame)
 
 --| The head of a join with a non-empty front is the front's head.

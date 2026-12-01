@@ -828,7 +828,7 @@ theorem Parse.readsAtMark ∀ (k: Parse.Mark t → {Parse t} a) (spec: List t �
 --| the rest of the input at `start`.
 theorem Parse.readsAtLeft ∀ (start: Parse.Mark t):
     Parse.ReadsAt start (() => Parse.mark().rest) (read value => read = [] ∧ value = start.rest) :=
-  Parse.readsAtMark (here => here.rest) _ start (Parse.readsAtDone start start.rest (byComputing, byComputing))
+  Parse.readsAtMark (.rest) _ start (Parse.readsAtDone start start.rest (byComputing, byComputing))
 
 --| [`Parse.readsWeaken`] from one mark.
 @[walk.weaken]

@@ -38,7 +38,7 @@ type Graph (s: Type) = {
 def Graph.fromEdges [auto ord: Ord s] (edges: s → List (s, Nat)) (states: List s): Graph s :=
   let known := states.toSet
   {
-    edges = state => (edges state).filter (edge => edge.fst ∈ known),
+    edges = state => (edges state).filter (.fst ∈ known),
     states,
     listed = state next weight edge => (Set.containsFromListIff states next).forward (List.memFilter _ _ edge).right
   }

@@ -128,8 +128,7 @@ instance Int.instArgsValue: Args.Value Int := {
   metavar = "N"
 }
 
-instance Path.instArgsValue: Args.Value Path :=
-  { read = text => Ok text.toPath, show = path => path.show, metavar = "PATH" }
+instance Path.instArgsValue: Args.Value Path := { read = text => Ok text.toPath, show = .show, metavar = "PATH" }
 
 --| The `Args.Value` of a type with a finite list of values, read as the
 --| text each shows as: `instance Colour.instArgsValue: Args.Value Colour :=
@@ -291,7 +290,7 @@ type Args.Scan = | Scanned (found: Args.Found) | HelpAsked
 def Args.record (items: List Args.Info) (found: Args.Found) (info: Args.Info) (value: Option Text):
     Result Args.Found Args.Error :=
   let name := "--${info.long}"
-  let seen := found.flags.contains info.long || found.values.any (entry => entry.fst == info.long)
+  let seen := found.flags.contains info.long || found.values.any (.fst == info.long)
   match info.kind, value with
     | Flag, Some given => Err (TakesNoValue name given)
     | Flag, None => if seen then Err (Repeated name) else Ok { found | flags = found.flags ++ [info.long] }

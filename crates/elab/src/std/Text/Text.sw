@@ -270,7 +270,7 @@ theorem Text.endLinePlain ∀ (middle: List Char)
     | [char, ..chars] =>
       let member: char ∈ List.reverseOnto middle [] := rewrite e then Inl byComputing
       let inMiddle: char ∈ middle :=
-        Or.elim ((List.memReverseOnto char middle []).forward member) (found => found) (found => found.impossible)
+        Or.elim ((List.memReverseOnto char middle []).forward member) (found => found) .impossible
       match List.allMem _ char middle plain inMiddle with
         | Both notFeed notReturn =>
           rewrite notReturn then
@@ -422,7 +422,7 @@ def Text.stripPrefix (text prefix: Text): Option Text :=
 --| The text without its ending `suffix`, or `None` if it doesn't end with it
 --| ([`Text.stripSuffixSome`]).
 def Text.stripSuffix (text suffix: Text): Option Text :=
-  Text.stripPrefixChars suffix.toList.reverse text.toList.reverse |> .map (chars => chars.reverse |> Text.fromList)
+  Text.stripPrefixChars suffix.toList.reverse text.toList.reverse |> .map (.reverse |> Text.fromList)
 
 --| Whether `text` starts with `prefix` ([`Text.startsWithAppend`]).
 def Text.startsWith (text prefix: Text): Bool := Text.startsWithChars prefix.toList text.toList

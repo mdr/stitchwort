@@ -1275,7 +1275,7 @@ theorem List.memMaxAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
   match found: List.maxBy xs f with
     | None =>
       let empty: xs = [] := List.maxByNone xs f found
-      rewrite empty then { forward = m => m.impossible, backward = h => h.left.impossible }
+      rewrite empty then { forward = .impossible, backward = .left.impossible }
     | Some best =>
       let (Both bestIn bestMax) := List.maxBySome xs f best found
       {
@@ -1338,7 +1338,7 @@ theorem List.memMinAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
   match found: List.minBy xs f with
     | None =>
       let empty: xs = [] := List.minByNone xs f found
-      rewrite empty then { forward = m => m.impossible, backward = h => h.left.impossible }
+      rewrite empty then { forward = .impossible, backward = .left.impossible }
     | Some best =>
       let (Both bestIn bestMin) := List.minBySome xs f best found
       {

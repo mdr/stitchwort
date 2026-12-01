@@ -45,7 +45,7 @@ theorem List.sumByAttachFrom ∀ [auto add: Add b] (whole rest: List a) (f: a �
     (sub: ∀ (x: a) => x ∈ rest → x ∈ whole):
     List.sumBy (List.attachFrom whole rest sub) (e => f e.value) = List.sumBy rest f :=
   Eq.trans
-    (Eq.flipped (List.sumByMap (List.attachFrom whole rest sub) f (e => e.value)))
+    (Eq.flipped (List.sumByMap (List.attachFrom whole rest sub) f .value))
     (Eq.cong (.sumBy f) (List.attachFromValues whole rest sub))
 
 --| Summing over `List.attach xs` sums over `xs`: the proofs change nothing.
@@ -55,4 +55,4 @@ theorem List.sumByAttach ∀ [auto add: Add b] (xs: List a) (f: a → b):
 
 --| Mapping over `List.attach xs` maps over `xs`: the proofs change nothing.
 theorem List.mapAttach ∀ (xs: List a) (f: a → b): List.map (List.attach xs) (e => f e.value) = List.map xs f :=
-  Eq.trans (Eq.flipped (List.mapMap (List.attach xs) f (e => e.value))) (Eq.cong (.map f) (List.attachValues xs))
+  Eq.trans (Eq.flipped (List.mapMap (List.attach xs) f .value)) (Eq.cong (.map f) (List.attachValues xs))

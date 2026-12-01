@@ -367,10 +367,9 @@ theorem List.transposeNTwice ∀ (w h: Nat) (rows: List (List a))
   match w with
     | Zero => Eq.trans (List.transposeNNil h) (List.allLengthZero rows h hl hr).flipped
     | Succ k =>
-      calc List.transposeN h [rows.filterMap (x => x.get 0), ..List.transposeN k (rows.map (x => x.drop 1))]
-        _ = (rows.filterMap (x => x.get 0)).zipWith
-            (List.transposeN h (List.transposeN k (rows.map (x => x.drop 1))))
-            (head tail => [head, ..tail]) :=
+      calc List.transposeN h [rows.filterMap (.get 0), ..List.transposeN k (rows.map (.drop 1))]
+        _ = (rows.filterMap (.get 0)).zipWith (List.transposeN h (List.transposeN k (rows.map (.drop 1)))) (head tail =>
+            [head, ..tail]) :=
           List.transposeNCons
             (List.filterMap rows (.get 0))
             h
@@ -381,7 +380,7 @@ theorem List.transposeNTwice ∀ (w h: Nat) (rows: List (List a))
               h
               (Eq.trans (List.lengthMap rows (.drop 1)) hl)
               (List.tailsAllLength rows k hr))
-        _ = (rows.filterMap (x => x.get 0)).zipWith (rows.map (x => x.drop 1)) (head tail => [head, ..tail]) :=
+        _ = (rows.filterMap (.get 0)).zipWith (rows.map (.drop 1)) (head tail => [head, ..tail]) :=
           Eq.cong
             (tails => List.zipWith (List.filterMap rows (.get 0)) tails Cons)
             (List.transposeNTwice k h

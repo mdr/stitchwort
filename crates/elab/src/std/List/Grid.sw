@@ -51,8 +51,8 @@ theorem List.memGridCells ∀ (rows: List (List a)) (row column: Nat) (cell: a):
                 (entry inColumns same =>
                   match entry with
                     | (c, x) =>
-                      let rowSame: r = row := Eq.cong (e => e.fst.fst) same
-                      let columnSame: c = column := Eq.cong (e => e.fst.snd) same
+                      let rowSame: r = row := Eq.cong (.fst.fst) same
+                      let columnSame: c = column := Eq.cong (.fst.snd) same
                       let cellSame: x = cell := Eq.cong Pair.snd same
                       Witness cells
                         (Both
@@ -90,7 +90,7 @@ theorem List.maxLengthCons ∀ (rows: List (List a)) (row: List a):
 --| (`List.transpose` stops at the first row's length instead.)
 def List.transposeFill (rows: List (List a)) (fill: a): List (List a) :=
   let width := rows.maxLength
-  rows.map (row => row.padRight width fill) |> List.transpose
+  rows.map (.padRight width fill) |> List.transpose
 
 -- Lemmas.
 
@@ -147,7 +147,7 @@ theorem List.transposeFillColumns ∀ (rows: List (List a)) (fill: a):
 theorem List.lengthTransposeFill ∀ (rows: List (List a)) (fill: a):
     List.length (List.transposeFill rows fill) = List.maxLength rows :=
   calc (rows.transposeFill fill).length
-    _ = ((0 ..< rows.maxLength).map (c => rows.map (row => row.getOr c fill))).length :=
+    _ = ((0 ..< rows.maxLength).map (c => rows.map (.getOr c fill))).length :=
       Eq.cong List.length (List.transposeFillColumns rows fill)
     _ = (0 ..< rows.maxLength).length :=
       List.lengthMap (0 ..< List.maxLength rows) (c => List.map rows (row => List.getOr row c fill))

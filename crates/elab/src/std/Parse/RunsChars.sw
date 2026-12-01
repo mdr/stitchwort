@@ -266,7 +266,7 @@ theorem Parse.runsPickOf ∀ (choices: NonEmptyList (Text, a)) (before: List (Te
 --| `noteWords` reads nothing.
 theorem Parse.runsNoteWords ∀ (rest: List Char) (words: NonEmptyList (Text, a)):
     Parse.Runs (() => Parse.noteWords words) [] rest () :=
-  Parse.runsNote (Literals (words.toList.map (choice => choice.fst))) rest
+  Parse.runsNote (Literals (words.toList.map .fst)) rest
 
 --| The search `pick` makes, when none of the words comes next, finds none.
 theorem Parse.runsFindNone ∀ (rest: List Char) (choices: List (Text, a))
@@ -499,8 +499,7 @@ theorem Parse.runsNatDigits ∀ (atLeast atMost: Nat) (digits rest: List Char)
       (start =>
         let digits2 := Parse.span Parse.isDigit
         let count := digits2.length
-        if 0 < count ∧ atLeast ≤ count ≤ atMost then
-          digits2.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+        if 0 < count ∧ atLeast ≤ count ≤ atMost then digits2.map (.digitValue.getOrElse 0) |> Nat.fromDigits
         else
           Parse.reset start
           let fewest := if atLeast == 0 then 1 else atLeast
@@ -513,8 +512,7 @@ theorem Parse.runsNatDigits ∀ (atLeast atMost: Nat) (digits rest: List Char)
         (() => Parse.span Parse.isDigit)
         (digits2 =>
           let count := digits2.length
-          if 0 < count ∧ atLeast ≤ count ≤ atMost then
-            digits2.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+          if 0 < count ∧ atLeast ≤ count ≤ atMost then digits2.map (.digitValue.getOrElse 0) |> Nat.fromDigits
           else
             Parse.reset state.at
             let fewest := if atLeast == 0 then 1 else atLeast
@@ -580,7 +578,7 @@ theorem Parse.runsIntNegative ∀ (digits rest: List Char)
       rest
       (Parse.digitsValue digits).toInt
       (Parse.runsMap Parse.nat
-        (m => m.toInt)
+        (.toInt)
         digits
         rest
         (Parse.digitsValue digits)
@@ -618,7 +616,7 @@ theorem Parse.runsIntPositive ∀ (digits rest: List Char)
       byComputing
       (Parse.runsLiteral { items = ['+'], same = Text.sameChar } Text.sameCharRefl (digits ++ rest))
       (Parse.runsMap Parse.nat
-        (m => m.toInt)
+        (.toInt)
         digits
         rest
         (Parse.digitsValue digits)
@@ -666,7 +664,7 @@ theorem Parse.runsIntUnsigned ∀ (digits rest: List Char)
           (Parse.stripPrefixBySameChar (digits ++ rest) ['+'])
           (Parse.digitsNotSign '+' digits rest some all byComputing)))
       (Parse.runsMap Parse.nat
-        (m => m.toInt)
+        (.toInt)
         digits
         rest
         (Parse.digitsValue digits)

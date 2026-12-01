@@ -76,18 +76,18 @@ def SafeInt.toInt (n: SafeInt): Int := n.value
 --| `==` on numbers: equal exactly when their values are.
 instance SafeNat.instDecEq: DecEq SafeNat := {
   decide = i j =>
-    if h: i.value = j.value then Decidable.yes (SafeNat.ext i j h) else Decidable.no (e => h (Eq.cong (k => k.value) e))
+    if h: i.value = j.value then Decidable.yes (SafeNat.ext i j h) else Decidable.no (e => h (Eq.cong (.value) e))
 }
 
 instance SafeInt.instDecEq: DecEq SafeInt := {
   decide = i j =>
-    if h: i.value = j.value then Decidable.yes (SafeInt.ext i j h) else Decidable.no (e => h (Eq.cong (k => k.value) e))
+    if h: i.value = j.value then Decidable.yes (SafeInt.ext i j h) else Decidable.no (e => h (Eq.cong (.value) e))
 }
 
 --| In order of their values.
-instance SafeNat.instOrd: Ord SafeNat := Ord.byKey (i => i.value) SafeNat.ext
+instance SafeNat.instOrd: Ord SafeNat := Ord.byKey (.value) SafeNat.ext
 
-instance SafeInt.instOrd: Ord SafeInt := Ord.byKey (i => i.value) SafeInt.ext
+instance SafeInt.instOrd: Ord SafeInt := Ord.byKey (.value) SafeInt.ext
 
 --| The number itself: `"${n}"` is `5`.
 instance SafeNat.instShow: Show SafeNat := Show.fromText (i => Nat.toText i.value)
