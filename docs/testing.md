@@ -352,6 +352,25 @@ Two read-only tools show whether a change kept the keys, without reading entry f
 
 `E-RESOURCE` points at the whole declaration, so it doesn't say which elaborator pass gave up. Build the release CLI (`nix develop -c cargo build --release --bin stitchwort`) and run the check with `STITCHWORT_TRACE_RESOURCE=1` (`STITCHWORT_TRACE_RESOURCE=1 target/release/stitchwort check FILE`): at the point the resource error becomes the diagnostic, it prints a one-line header naming the kind of limit (`steps`, `depth`, `nesting (pass)`, `size`, `deadline` or `cancelled`) and then a `std::backtrace::Backtrace::force_capture()` on stderr. The variable is read once (through a `OnceLock`), so it costs nothing when unset, and `RUST_BACKTRACE` isn't needed: the backtrace is captured whether or not it is set. For a backtrace you can trust, run `task trace:resource -- FILE.sw` (from `nix develop`): it builds the `trace` profile (release with `debug = "line-tables-only"`, in `Cargo.toml`) into `target/trace`, so `target/release` and the kache cache are untouched, with LLVM's function merging off (`-Zmerge-functions=disabled`, via `RUSTC_BOOTSTRAP=1`) and, on macOS, the linker's `-no_deduplicate`, then checks FILE with the variable set. The first run is a full build (5-8 minutes); the frames then read like `at crates/core/src/budget.rs:123:13`. The plain release trace can get three things wrong (SW-4338): a normal release build has no line tables, so its frames are only function names; inlining hides the real site, so the outermost frame shown may be an inlined caller; and LLVM merges functions with identical code into one symbol, so a frame can name `quote_internal` where `quote_unfolded` ran. Use the plain trace to see roughly where, and the task before acting on a frame.
 
+### Debugging inference
+
+Two switches print what inference decided, to stderr, so a lane needn't add an `eprintln!` and rebuild (SW-5462). Both are read once (`crates/elab/src/trace.rs`); with them unset, a hook is a load of a cached flag and nothing is formatted.
+
+- `STITCHWORT_TRACE_UNIFY=1` prints each comparison the unifier makes (`a ≟ b`, the two sides printed as `pretty::value` does, with the variables in scope named `x0`, `x1`, … by level), how it was resolved (`=> equal`, `=> equal if their parts are`, `=> different`, a pair put aside), and each unknown it solves (`solved ?7 := …`, printed under the pair that solved it). A pair's parts are indented one level below it, and a comparison nested inside another (a call's arguments tried on their own) too, so the tree of comparisons reads as a tree.
+- `STITCHWORT_TRACE_ROWS=1` prints the effect-row decisions, as `[rows] …` lines: an argument held back (`postponed`, or `open_rows` for a pure function passed where the row is unknown), what `pure_fits_unknown_row` answered, a held pure argument checked once the other arguments have had their say, a row settled empty or from an argument's abilities, and a row comparison postponed.
+- **The filter.** A value other than `1`, `true`, `yes` or `all` is a name: `STITCHWORT_TRACE_UNIFY=twice` traces only while a declaration whose full name contains `twice` is checked, and the same for rows. A whole file, and with it the standard library loaded on the way, traces far too much, so name the declaration (a project's; the library's own declarations aren't labelled for the filter). `0`, `false` and the empty string are off.
+
+```
+$ STITCHWORT_TRACE_UNIFY=useIt stitchwort check --no-cache Probe.Main
+[unify] _ ≟ Nat
+[unify]    solved ?0 := Nat
+[unify] => equal
+[unify] Nat ≟ Nat
+[unify] => equal
+```
+
+Use `--no-cache` (a cached namespace isn't elaborated, so nothing prints). Printing reads each side back, so a traced run is slower and spends some of the declaration's budget. Test: `kernel_dump::traces_unification_and_rows_only_when_asked`.
+
 ### The formatter twin harness
 
 `task fmt:twin STAGE=text INPUTS=goldens` compares the Stitchwort formatter (`tools/fmt`, built natively) with the Rust one (docs/proposals/self-hosted-fmt.md §6, SW-3772). It builds the executable, runs it over the inputs in batches as `EXE --stage STAGE --batch LIST` (a file of paths, one per line), and prints `N of M identical` per input group, with the first difference (the first differing line, or the exit status or message). A batch is split into `--jobs` chunks run in parallel; if one crashes, the harness says which file it was on and answers that file and the rest of the chunk one process a file. `-- --no-batch` runs every file as `EXE --stage STAGE FILE`, the old path. The script is `dev/fmt-twin` (`--help`); options go after `--`, e.g. `task fmt:twin STAGE=text INPUTS=fuzz -- --fuzz-seed 7 --fuzz-cases 100`.

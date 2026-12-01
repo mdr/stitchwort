@@ -214,6 +214,7 @@ fn unify_in(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool>
 /// on a pending unknown in it fails it, as it always has; the comparison
 /// around it decides whether the whole pair waits ([`unify_waiting`]).
 fn nested<T>(g: &Unifier<'_>, f: impl FnOnce() -> Result<T>) -> Result<T> {
+    let _traced = crate::trace::Nested::enter();
     let _waiting = Scoped::set(&g.attempt.waiting, None);
     f()
 }
@@ -472,22 +473,49 @@ fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
     // Only with the proof counters on: pairs of proofs whose tasks aren't
     // done (`close_proof_pairs`).
     let mut proof_pairs: Vec<(usize, usize)> = Vec::new();
+    // Only with `STITCHWORT_TRACE_UNIFY` on: how deep each task on the list
+    // is, so the trace reads as the tree of comparisons.
+    let traced = crate::trace::unify_on();
+    let base = if traced {
+        crate::trace::base_depth()
+    } else {
+        0
+    };
+    let mut depths: Vec<usize> = Vec::new();
     loop {
         if !proof_pairs.is_empty() {
             close_proof_pairs(g, &mut proof_pairs, work.len());
         }
         let Some(task) = work.pop() else { break };
+        let depth = if traced {
+            depths.resize(work.len() + 1, base);
+            depths.pop().unwrap_or(base)
+        } else {
+            0
+        };
         // A pair of calls compared to the end without failing.
         if let Task::Open(..) = task {
             continue;
         }
         g.machine.budget.step()?;
+        if traced {
+            crate::trace::set_here(depth);
+            if let Task::Values(level, a, b) = &task {
+                crate::trace::compare(g, depth, *level, a, b);
+            }
+        }
         // The pairs of values are the common task, and the one through
         // which a comparison recurses (calls compared by their arguments):
         // the rest are out of line, so that this frame stays small.
         let same = match task {
             Task::Values(level, a, b) => {
                 if !open_calls(g, level, (&a, &b), &mut work)? {
+                    if traced {
+                        crate::trace::resolved(
+                            depth,
+                            "different (known from an earlier comparison)",
+                        );
+                    }
                     record_different(g, &work);
                     return Ok(false);
                 }
@@ -495,8 +523,27 @@ fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
                 if proofs && !flexible_head(g, &a) && !flexible_head(g, &b) {
                     proof_pairs.push((work.len(), g.store.meta_trail.borrow().len()));
                 }
-                let same = unify_step(g, level, &a, &b, &mut work)?
-                    || values_differ(g, level, a, b, &mut work)?;
+                let before = work.len();
+                let shown = traced.then(|| (a.clone(), b.clone()));
+                let stepped = unify_step(g, level, &a, &b, &mut work)?;
+                let same = stepped || values_differ(g, level, a, b, &mut work)?;
+                if let Some((a, b)) = shown {
+                    let how = if !same {
+                        "different"
+                    } else if stepped && work.len() > before {
+                        "equal if their parts are"
+                    } else if stepped {
+                        "equal"
+                    } else if work.len() > before {
+                        "stuck: compared again or put aside"
+                    } else {
+                        "equal (set aside)"
+                    };
+                    crate::trace::resolved(depth, how);
+                    if !stepped && same && work.len() > before {
+                        crate::trace::put_aside(g, depth, level, &a, &b);
+                    }
+                }
                 if proofs && !same {
                     proof_counts::record(g, proof_counts::Kind::UnifyDifferentProofs, 1);
                 }
@@ -504,6 +551,9 @@ fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
             }
             task => other_task(g, task, &mut work)?,
         };
+        if traced {
+            depths.resize(work.len(), depth + 1);
+        }
         if !same {
             record_different(g, &work);
             return Ok(false);
@@ -1069,13 +1119,20 @@ fn row_rule(
         return Ok(None);
     };
     // Pushed last-first, so the row is solved first.
-    let solve_with = |work: &mut Vec<Task>, row_value: Value, result_ty: Value, other_ty: Value| {
-        work.push(Task::Values(level, result_ty, other_ty));
-        work.push(Task::Values(level, row.clone(), row_value));
-    };
+    let solve_with =
+        |work: &mut Vec<Task>, how: &str, row_value: Value, result_ty: Value, other_ty: Value| {
+            if crate::trace::rows_on() {
+                crate::trace::row_value(g, level, how, &row_value);
+            }
+            work.push(Task::Values(level, result_ty, other_ty));
+            work.push(Task::Values(level, row.clone(), row_value));
+        };
     let blocked = |a: &Value, b: &Value| -> bool {
         match g.attempt.postponed.borrow_mut().as_mut() {
             Some(list) => {
+                if crate::trace::rows_on() {
+                    crate::trace::row_values(g, level, "row comparison postponed", a, b);
+                }
                 list.push(RowConstraint {
                     level,
                     a: a.clone(),
@@ -1093,7 +1150,13 @@ fn row_rule(
                 Value::Data(p, _) if p == plus => {
                     match crate::rows::ops_row(&g.ev, args[0].clone(), args[1].clone()) {
                         Ok(value) => {
-                            solve_with(work, value, result, args[2].clone());
+                            solve_with(
+                                work,
+                                "row settled from an argument's abilities",
+                                value,
+                                result,
+                                args[2].clone(),
+                            );
                             true
                         }
                         Err(crate::rows::RowFault::Resource(e)) => return Err(e),
@@ -1103,7 +1166,7 @@ fn row_rule(
                 }
                 // `Comp NoOp NoRes A`: data.
                 Value::Data(n, _) if n == no_op => {
-                    solve_with(work, empty_row, result, other.clone());
+                    solve_with(work, "row settled empty", empty_row, result, other.clone());
                     true
                 }
                 _ => blocked(a, b),
@@ -1133,7 +1196,7 @@ fn row_rule(
         },
     };
     if apart {
-        solve_with(work, empty_row, result, other.clone());
+        solve_with(work, "row settled empty", empty_row, result, other.clone());
         return Ok(Some(true));
     }
     Ok(Some(blocked(a, b)))
@@ -1405,7 +1468,11 @@ fn plus_rule_with(
             };
             solution = Term::Lam("x".into(), *icit, Rc::new(solution), ProofMark::Unknown);
         }
-        g.store.solve_meta(sum.m, eval(g, &[], &solution)?);
+        let value = eval(g, &[], &solution)?;
+        if crate::trace::unify_on() {
+            crate::trace::solved(g, level, sum.m, &value);
+        }
+        g.store.solve_meta(sum.m, value);
         Ok(())
     };
     let (k, rest) = native::view(g, other)?;
@@ -3542,6 +3609,9 @@ fn solve(g: &Unifier<'_>, level: usize, m: usize, spine: &[Elim], rhs: &Value) -
         solution = Term::Lam("x".into(), icit, Rc::new(solution), ProofMark::Unknown);
     }
     let value = eval(g, &[], &solution)?;
+    if crate::trace::unify_on() {
+        crate::trace::solved(g, level, m, &value);
+    }
     g.store.solve_meta(m, value);
     Ok(true)
 }
