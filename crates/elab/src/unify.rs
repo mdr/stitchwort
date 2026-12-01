@@ -564,6 +564,7 @@ fn other_task(g: &Unifier<'_>, task: Task, work: &mut Vec<Task>) -> Result<bool>
     Ok(match task {
         Task::Open(..) | Task::Values(..) => unreachable!("taken by `run`"),
         Task::Proof(level, a, b) => proof_position(g, level, &a, &b)?,
+        Task::Fill(level, s1, s2, watched) => fill_arguments(g, level, (&s1, &s2), &watched)?,
         // Put aside, and nothing solved since: they differ, unless the
         // comparison may wait on them.
         Task::Later(level, a, b, trail) if g.store.meta_trail.borrow().len() <= trail => {
@@ -1490,6 +1491,11 @@ enum Task {
     /// compared: if the comparison fails while this is on the list, so did
     /// that pair ([`CallMemo`]).
     Open(ShapeKey<CallKey>, Value, Value),
+    /// Below the parts of two calls compared by their unfoldings: their
+    /// arguments, and the unknowns that unifying those solved when it was
+    /// tried, to give fallbacks ([`fill_arguments`]; "Filling arguments"
+    /// below).
+    Fill(usize, Spine, Spine, Rc<[usize]>),
 }
 
 // Two calls of one definition are compared by their arguments first, then
@@ -1776,16 +1782,171 @@ fn unify_step(
     }
     if let (Value::Call(i1, _, _), Value::Call(i2, _, _)) = (a, b)
         && i1 == i2
-        && let Some(answer) = same_calls(g, level, a, b)?
+        && let Some(answer) = same_calls(g, level, a, b, work)?
     {
         return Ok(answer);
     }
     if let Some((a, b)) = solved_calls(g, a, b)?
-        && let Some(answer) = same_calls(g, level, &a, &b)?
+        && let Some(answer) = same_calls(g, level, &a, &b, work)?
     {
         return Ok(answer);
     }
+    fill_after_meeting(g, level, a, b, work)?;
     unify_step_rest(g, level, a, b, work)
+}
+
+// Filling arguments the unfoldings leave unknown (SW-5454).
+//
+// An unknown argument that a call's unfolding never reads is solved by
+// nothing in the unfolding: `listItemsEnd ?self inner open pair` against
+// `listItemsEnd self inner open pair`, where the body takes `pair` apart and
+// never uses `self`. While a `match` on an unknown pair stayed stuck, the
+// two stuck calls were compared by their arguments ([`same_heads`]), and
+// that solved `?self`. Record eta by shape (rule 2, SW-1851) opens the
+// `match` on any pair, so the calls compute, `?self` is gone from both
+// sides, and only a written implicit got it through.
+//
+// So when two calls are compared by their unfoldings although their
+// arguments would unify by solving unknowns, a [`Task::Fill`] goes under
+// the unfoldings' tasks. Once they have all succeeded, each of those
+// unknowns (not a proof) still unsolved gets the arguments' solution as
+// its fallback ([`fill_arguments`]), which it takes only if it is still
+// unsolved when its term is finished (`Elaborator::zonk_reporting`),
+// instead of being reported as "can't work out". The fallback is sound
+// for this comparison: the unfoldings met with the unknown unsolved, so
+// they meet whatever it is, and the arguments' solution is the one
+// written. It is only a fallback because the unfolding may still read the
+// unknown in part, and a later comparison fix it otherwise:
+// `Expr.framed e ?a doc` against `Expr.framed e { a | hoisted = True }
+// doc`, where `framed` sets `hoisted` itself, is met by both `a` and the
+// argument, and the goal says `a`. So nothing that elaborated before
+// changes. A proof is left to `auto` (`Nat.div m d ?ok`, whose unfolding
+// never reads `?ok`). Inside the try of the arguments, two calls of one
+// definition keep what their own arguments solve
+// ([`same_arguments_solving_nothing`]), so an unknown deep in an argument
+// is found too. Two calls of one definition are found where [`same_calls`]
+// tries their arguments; a call of another definition that unfolds a step
+// at a time to a call of the first, as in [`meeting`], and a solved
+// unknown whose solution is a call, in [`fill_after_meeting`].
+
+/// The unknowns solved in the solution trail since it was `trail` long.
+fn solved_since(g: &Unifier<'_>, trail: usize) -> Rc<[usize]> {
+    g.store.meta_trail.borrow()[trail..]
+        .iter()
+        .map(|(m, _)| *m)
+        .collect()
+}
+
+/// A [`Task::Fill`] for `a` against `b` (see "Filling arguments" above),
+/// before they're compared by their unfoldings, where they aren't two
+/// calls of one definition that [`same_calls`] has seen: a call against a
+/// solved unknown whose solution is a call (`?j pair`, with `?j` solved as
+/// `x => listItemsEnd self inner open x`), or calls of two definitions, one
+/// with an unknown argument, where the other unfolds a step at a time to a
+/// call of the first.
+#[inline(never)]
+fn fill_after_meeting(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<()> {
+    if !g.machine.glue.get() {
+        return Ok(());
+    }
+    let solved =
+        |v: &Value| matches!(v, Value::Neutral(Head::Meta(m), _) if g.meta_solution(*m).is_some());
+    let (a, b) = match (a, b) {
+        (Value::Call(i1, _, _), Value::Call(i2, _, _)) if i1 != i2 => (a.clone(), b.clone()),
+        (Value::Call(..), other) if solved(other) => (a.clone(), force_solved(g, other.clone())?),
+        (other, Value::Call(..)) if solved(other) => (force_solved(g, other.clone())?, b.clone()),
+        _ => return Ok(()),
+    };
+    let (Value::Call(i1, s1, _), Value::Call(i2, s2, _)) = (&a, &b) else {
+        return Ok(());
+    };
+    if is_call_field(s1) || is_call_field(s2) {
+        return Ok(());
+    }
+    let (u1, u2) = (unknown_argument(g, s1)?, unknown_argument(g, s2)?);
+    let (spine, args) = match (u1, u2) {
+        _ if i1 == i2 && (u1 || u2) => (s1.clone(), s2.clone()),
+        (true, false) => match unfold_to(g, *i1, b.clone(), UNFOLD_STEPS)? {
+            Some(args) => (s1.clone(), args),
+            None => return Ok(()),
+        },
+        (false, true) => match unfold_to(g, *i2, a.clone(), UNFOLD_STEPS)? {
+            Some(args) => (args, s2.clone()),
+            None => return Ok(()),
+        },
+        _ => return Ok(()),
+    };
+    let trail = g.store.meta_trail.borrow().len();
+    let same = {
+        let _open = ScopedCell::set(
+            &g.attempt.argument_checks,
+            g.attempt.argument_checks.get() + 1,
+        );
+        same_arguments(g, level, &spine, &args)?
+    };
+    let watched = solved_since(g, trail);
+    undo_since(g, trail);
+    if same && !watched.is_empty() {
+        work.push(Task::Fill(level, spine, args, watched));
+    }
+    Ok(())
+}
+
+/// [`Task::Fill`]: two calls' arguments, `s1` and `s2`, whose unfoldings
+/// unified (every task above this one succeeded), and the unknowns that
+/// unifying the arguments solved when it was tried. If some of those, not
+/// proofs, are still unsolved, the arguments are unified again and what
+/// that solves them with (if it mentions no unknown) is kept as their
+/// fallbacks, the solutions taken back. The calls are equal either way,
+/// since their unfoldings are. See "Filling arguments" above.
+#[inline(never)]
+fn fill_arguments(
+    g: &Unifier<'_>,
+    level: usize,
+    (s1, s2): (&Spine, &Spine),
+    watched: &[usize],
+) -> Result<bool> {
+    let mut open = Vec::new();
+    for &m in watched {
+        if g.meta_solution(m).is_none() && !frozen(g, m) && !meta_mark(g, m)?.is_proof() {
+            open.push(m);
+        }
+    }
+    if open.is_empty() {
+        return Ok(true);
+    }
+    // As when it was tried, so that calls of one definition inside keep
+    // what their arguments solve.
+    let trail = g.store.meta_trail.borrow().len();
+    let same = {
+        let _open = ScopedCell::set(
+            &g.attempt.argument_checks,
+            g.attempt.argument_checks.get() + 1,
+        );
+        same_arguments(g, level, s1, s2)?
+    };
+    let mut found = Vec::new();
+    if same {
+        for &m in &open {
+            if let Some(solution) = g.meta_solution(m)
+                && !mentions_unknown(g, 0, &solution)?
+            {
+                found.push((m, solution));
+            }
+        }
+    }
+    undo_since(g, trail);
+    let mut metas = g.store.metas.borrow_mut();
+    for (m, solution) in found {
+        metas[m].fallback = Some(solution);
+    }
+    Ok(true)
 }
 
 /// `a` and `b` with a solved unknown at either head replaced by its
@@ -1817,15 +1978,25 @@ fn solved_calls(g: &Unifier<'_>, a: &Value, b: &Value) -> Result<Option<(Value, 
 /// [`unify_step`]'s rules for two calls `a` and `b` of the same definition:
 /// the answer, or `None` to go on to the other rules.
 #[inline(never)]
-fn same_calls(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<Option<bool>> {
+fn same_calls(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<Option<bool>> {
     let (Value::Call(_, s1, _), Value::Call(_, s2, _)) = (a, b) else {
         unreachable!("two calls of one definition");
     };
     // Two calls of the same definition (`Value::Call`): their arguments
-    // first, as for dictionaries below; otherwise their unfoldings.
-    if same_arguments_solving_nothing(g, level, s1, s2)? {
-        return Ok(Some(true));
-    }
+    // first, as for dictionaries below; otherwise their unfoldings, and if
+    // the arguments would unify by solving unknowns, a `Task::Fill` under
+    // those ("Filling arguments" above).
+    let watched = match same_arguments_solving_nothing(g, level, s1, s2)? {
+        Arguments::Same => return Ok(Some(true)),
+        Arguments::Solving(watched) => Some(watched),
+        Arguments::Different => None,
+    };
     // Calls of one definition, one written with an unknown for each
     // argument (`f _ _`) and its unfolding stuck on them: the most general
     // instance is the other's arguments. `List.range ?a ?b` unfolds to
@@ -1860,6 +2031,9 @@ fn same_calls(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<Opt
     // record of pairs found different ([`CallMemo`]) keeps it linear.
     if g.attempt.argument_checks.get() > 0 && !g.attempt.solving_arguments.get() {
         return Ok(Some(false));
+    }
+    if let Some(watched) = watched {
+        work.push(Task::Fill(level, s1.clone(), s2.clone(), watched));
     }
     Ok(None)
 }
@@ -2577,7 +2751,7 @@ fn meeting(
     if i1 == i2 || !g.machine.glue.get() || is_call_field(s1) || is_call_field(s2) {
         return Ok(None);
     }
-    let (head, spine, mut other) = match (unknown_argument(g, s1)?, unknown_argument(g, s2)?) {
+    let (head, spine, other) = match (unknown_argument(g, s1)?, unknown_argument(g, s2)?) {
         (true, false) => (*i1, s1, b.clone()),
         (false, true) => (*i2, s2, a.clone()),
         _ => return Ok(None),
@@ -2589,6 +2763,18 @@ fn meeting(
     } else {
         return Ok(None);
     };
+    Ok(unfold_to(g, head, other, steps)?.map(|args| (head, spine.clone(), args)))
+}
+
+/// The arguments of a call of `head` that call `other` reaches by
+/// unfolding a step at a time, at most `steps` times, its own calls still
+/// folded; `None` if it doesn't reach one.
+fn unfold_to(
+    g: &Unifier<'_>,
+    head: DefId,
+    mut other: Value,
+    steps: usize,
+) -> Result<Option<Spine>> {
     for _ in 0..steps {
         let Value::Call(id, args, _) = &other else {
             return Ok(None);
@@ -2598,7 +2784,7 @@ fn meeting(
             && *id == head
             && !is_call_field(args)
         {
-            return Ok(Some((head, spine.clone(), args.clone())));
+            return Ok(Some(args.clone()));
         }
     }
     Ok(None)
@@ -2704,12 +2890,13 @@ fn same_arguments(g: &Unifier<'_>, level: usize, s1: &[Elim], s2: &[Elim]) -> Re
 /// where `Nat.div`'s unfolding doesn't mention the proof and leaves `?ok`
 /// to `auto`), which would change elaborated terms; gluing doesn't change
 /// them until folded read-back (docs/proposals/folded-calls.md §7, stage 2).
+/// What the arguments would have solved is kept for a [`Task::Fill`].
 fn same_arguments_solving_nothing(
     g: &Unifier<'_>,
     level: usize,
     s1: &[Elim],
     s2: &[Elim],
-) -> Result<bool> {
+) -> Result<Arguments> {
     let trail = g.store.meta_trail.borrow().len();
     let open = g.attempt.argument_checks.get();
     let same = {
@@ -2717,13 +2904,28 @@ fn same_arguments_solving_nothing(
         same_arguments(g, level, s1, s2)?
     };
     if !same {
-        return Ok(false);
+        return Ok(Arguments::Different);
     }
-    if g.store.meta_trail.borrow().len() > trail && !g.attempt.solving_arguments.get() {
+    // Inside another such comparison (`open > 0`), whose caller takes back
+    // whatever it solves, the solutions stay, so that they are among those
+    // the outer one found its arguments to need (`items ?k p` in the
+    // arguments of `Parse.runFrom`, whose unfolding forces it).
+    if g.store.meta_trail.borrow().len() > trail && !g.attempt.solving_arguments.get() && open == 0
+    {
+        let solved = solved_since(g, trail);
         undo_since(g, trail);
-        return Ok(false);
+        return Ok(Arguments::Solving(solved));
     }
-    Ok(true)
+    Ok(Arguments::Same)
+}
+
+/// What [`same_arguments_solving_nothing`] found.
+enum Arguments {
+    /// They unify, solving nothing.
+    Same,
+    /// They unify only by solving these unknowns, which was taken back.
+    Solving(Rc<[usize]>),
+    Different,
 }
 
 /// Undoes the metavariable solutions made since the trail was `len` long.
@@ -2782,7 +2984,7 @@ fn unify_pair(g: &Unifier<'_>, pair: Task) -> Result<bool> {
     match pair {
         Task::Values(l, x, y) => unify_in(g, l, &x, &y),
         Task::Proof(l, x, y) => proof_position(g, l, &x, &y),
-        Task::Codomains(..) | Task::Later(..) | Task::Open(..) => {
+        Task::Codomains(..) | Task::Later(..) | Task::Open(..) | Task::Fill(..) => {
             unreachable!("not from spine_pairs")
         }
     }

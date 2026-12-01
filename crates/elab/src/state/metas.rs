@@ -54,6 +54,10 @@ pub struct Meta {
     /// `meta_epoch` and the solution trail's length then
     /// (`unify::meta_mark`).
     pub mark: std::cell::Cell<Option<(u64, usize, stitchwort_core::ProofMark)>>,
+    /// A solution to take if nothing else solves it, rather than report it
+    /// unsolved: the argument of a call that its unfolding never read
+    /// (`unify::fill_arguments`). Mentions no metavariable.
+    pub fallback: Option<Value>,
 }
 
 /// A [`MetaStore::lifted_calls`] entry: how many variables the call is a
@@ -155,6 +159,7 @@ impl MetaStore {
             context: None,
             instance: None,
             mark: std::cell::Cell::new(None),
+            fallback: None,
         });
         metas.len() - 1
     }

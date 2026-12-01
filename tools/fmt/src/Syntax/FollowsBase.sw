@@ -556,8 +556,7 @@ theorem followsListItems ∀ [self selfTwin: Goal → {Parse Item} Expr]
             []
             []
             Trivial)
-          (pair pairTwin pairs =>
-            followsListItemsEnd [self := self] [selfTwin := selfTwin] inner open openTwin opens pair pairTwin pairs)))
+          (pair pairTwin pairs => followsListItemsEnd inner open openTwin opens pair pairTwin pairs)))
 
 theorem followsListAfter ∀ [self selfTwin: Goal → {Parse Item} Expr]
     (knot: SelfFollows self selfTwin)

@@ -2068,7 +2068,23 @@ impl Elaborator {
         keep: &dyn Fn(usize) -> bool,
         lets: &[unify::Around],
     ) -> Result<Term> {
-        unify::zonk_in(&self.unifier(), level, term, keep, lets).map_err(|e| match e {
+        let mut zonked = unify::zonk_in(&self.unifier(), level, term, keep, lets);
+        // An unknown left unsolved that an argument of a call fixed, where
+        // the call's unfolding never read it (`unify::fill_arguments`):
+        // its fallback, rather than an error.
+        while let Err(unify::ZonkError::Unsolved(m)) = &zonked {
+            let fallback = {
+                let metas = self.attempt.store.metas.borrow();
+                match &metas[*m] {
+                    meta if meta.solution.is_none() => meta.fallback.clone(),
+                    _ => None,
+                }
+            };
+            let Some(fallback) = fallback else { break };
+            self.attempt.store.solve_meta(*m, fallback);
+            zonked = unify::zonk_in(&self.unifier(), level, term, keep, lets);
+        }
+        zonked.map_err(|e| match e {
             unify::ZonkError::Resource(e) => e.into(),
             // An unknown that a syntax error's gap left unsolved: no error
             // of the program's (`goals::error_hole`).
