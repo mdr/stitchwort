@@ -1,0 +1,124 @@
+//! `stitchwort check --fix` (SW-5443): applies the `Certain` fixes of
+//! errors and checks again, never a `Check` one, and `--dry-run` writes
+//! nothing.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+use serde_json::Value;
+
+fn stitchwort(dir: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(args)
+        .current_dir(dir)
+        .env("STITCHWORT_JOBS", "1")
+        .stdin(Stdio::null())
+        .output()
+        .expect("run stitchwort")
+}
+
+fn project(name: &str, source: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!(
+        "stitchwort-check-fix-test-{}-{name}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    std::fs::write(dir.join("src/a.sw"), source).unwrap();
+    dir
+}
+
+fn read(dir: &Path) -> String {
+    std::fs::read_to_string(dir.join("src/a.sw")).unwrap()
+}
+
+/// An unknown `Map` (an import to add) and a `match` missing two arms.
+const TWO_FIXES: &str = "\
+namespace A
+
+type Op = | Add | Mul | Sub
+
+def m (k: Nat): Map Nat Nat := Map.empty
+
+def g (o: Op): Nat :=
+  match o with
+    | Add => 1
+";
+
+#[test]
+fn two_certain_fixes_are_made_in_one_run() {
+    let dir = project("two", TWO_FIXES);
+    let out = stitchwort(&dir, &["check", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("fixed src/a.sw:2: E-UNKNOWN-NAME: Add `import Std (Map)`"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("E-NONEXHAUSTIVE: Add the missing arms"),
+        "{stdout}"
+    );
+    let fixed = read(&dir);
+    assert!(fixed.contains("import Std (Map)"), "{fixed}");
+    assert!(
+        fixed.contains("    | Mul => ?\n    | Sub => ?"),
+        "one arm each, not the or-pattern: {fixed}"
+    );
+    // The arms' `?` bodies are open goals, warnings: the check passes.
+    assert_eq!(out.status.code(), Some(0), "{stdout}");
+    // Nothing is left to fix.
+    let again = stitchwort(&dir, &["check", "--fix"]);
+    assert!(
+        String::from_utf8_lossy(&again.stdout).contains("0 fixes in 0 files"),
+        "{}",
+        String::from_utf8_lossy(&again.stdout)
+    );
+    assert_eq!(read(&dir), fixed);
+}
+
+#[test]
+fn a_check_fix_is_left_alone() {
+    let source = "namespace A\n\ndef n (xs: List Nat): Nat := xs.lenght\n";
+    let dir = project("guess", source);
+    let out = stitchwort(&dir, &["check", "--fix"]);
+    assert_eq!(read(&dir), source);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("0 fixes in 0 files"), "{stdout}");
+    // The error is still reported, and the exit status is check's.
+    assert_eq!(out.status.code(), Some(1), "{stdout}");
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("E-UNKNOWN-FIELD")
+            || stdout.contains("E-UNKNOWN-FIELD"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn dry_run_prints_the_diff_and_writes_nothing() {
+    let dir = project("dry", TWO_FIXES);
+    let out = stitchwort(&dir, &["check", "--fix", "--dry-run"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("+import Std (Map)"), "{stdout}");
+    assert!(stdout.contains("+    | Mul => ?"), "{stdout}");
+    assert!(stdout.contains("not written (--dry-run)"), "{stdout}");
+    assert_eq!(read(&dir), TWO_FIXES);
+}
+
+#[test]
+fn json_reports_what_was_applied_and_what_remains() {
+    let dir = project("json", TWO_FIXES);
+    let out = stitchwort(&dir, &["check", "--fix", "--json"]);
+    let v: Value = serde_json::from_slice(&out.stdout).expect("JSON");
+    assert_eq!(v["version"], 1);
+    assert_eq!(v["status"], "written");
+    let codes: Vec<&str> = v["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["code"].as_str().unwrap())
+        .collect();
+    assert_eq!(codes, ["E-UNKNOWN-NAME", "E-NONEXHAUSTIVE"]);
+    assert_eq!(v["files"][0]["file"], "src/a.sw");
+    assert_eq!(v["exit"], 0);
+}
