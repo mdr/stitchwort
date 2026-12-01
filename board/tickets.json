@@ -1,5 +1,5 @@
 {
-  "next": 5431,
+  "next": 5432,
   "tickets": [
     {
       "id": 47,
@@ -34469,6 +34469,22 @@
       ],
       "epic": "editor-playground",
       "body": "SW-3114 design finding F2 (docs/proposals/incremental-recheck.md), 1 Dec 2026: a one-line fix worth doing before stage 1. Find how VS Code's client sets it and pick the playground's value with a measurement in the browser test (web/ tests, window.editor.stats.phases from SW-3113).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5431,
+      "title": "Function composition in std with an operator (g ∘ f): design note first (name, operator and ASCII spelling, precedence beside |> and sections, forward composition, lemmas incl. a funext helper), then implementation",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5431",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's: 'we should definitely have the ability to compose functions ... perhaps a Unicode operator as well would be quite nice.' Case: proving factor ∘ distribute = id today needs ((p: (a, Either b c)) => factor (distribute p)) = id := Quot.funext _ _ _ _ factorDistribute. Design: name/namespace; ∘ plus ASCII spelling (>> isn't an operator today, docs/syntax.md); precedence/associativity beside |> and method sections; forward composition or not; lemmas ((g ∘ f) x = g (f x) ideally by computing, associativity, id laws via Quot.funext, a helper so g ∘ f = id follows from a pointwise proof); guide, syntax doc, both formatters (tools/fmt per its slices), tour page. Decisions to Matt one at a time.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
