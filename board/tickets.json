@@ -1,5 +1,5 @@
 {
-  "next": 5396,
+  "next": 5397,
   "tickets": [
     {
       "id": 47,
@@ -33785,6 +33785,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5393's note (1 Dec 2026).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5396,
+      "title": "Playground first load fetches std.cache.gz three times and std.bundle twice (a second worker loads std again while the first check runs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:performance",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5389's lane (1 Dec 2026), measured with a test server that sends no caching headers; the live site sends cache-control: max-age=600, so the browser cache may absorb the repeats. Reproduce against the published site in a fresh profile first (count requests), then share one download between workers or let the second wait for the first. Also: first check of #aoc/2026/day01 takes 4.7 s after everything has loaded.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
