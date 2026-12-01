@@ -120,7 +120,6 @@ theorem List.maxAllByCount ∀ [auto ord: Ord b] [auto eq: DecEq a] (xs: List a)
     (kept: x ∈ List.maxAllBy xs f):
     List.count (List.maxAllBy xs f) (== x) = List.count xs (== x) :=
   match found: List.maxBy xs f with
-    | None => kept.impossible
     | Some best =>
       let (_, keepX) := List.memFilter xs (z => List.maxAllByKeep f best z) kept
       List.countFilter xs (== x) (z => List.maxAllByKeep f best z) (z same => rewrite DecEq.sound same then keepX)
@@ -211,7 +210,6 @@ theorem List.minAllByCount ∀ [auto ord: Ord b] [auto eq: DecEq a] (xs: List a)
     (kept: x ∈ List.minAllBy xs f):
     List.count (List.minAllBy xs f) (== x) = List.count xs (== x) :=
   match found: List.minBy xs f with
-    | None => kept.impossible
     | Some best =>
       let (_, keepX) := List.memFilter xs (z => List.minAllByKeep f best z) kept
       List.countFilter xs (== x) (z => List.minAllByKeep f best z) (z same => rewrite DecEq.sound same then keepX)
