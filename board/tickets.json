@@ -34799,7 +34799,7 @@
     {
       "id": 5447,
       "title": "audit --coverage: per definition, proved, only tested, or untouched (idea 8; Thermite)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5447",
       "labels": [
@@ -34807,10 +34807,14 @@
         "impact:low"
       ],
       "epic": "proof-automation",
-      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). \n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nLane note (1 Dec): done on lane/SW-5447: def_coverage module in driver, audit --coverage in the CLI, docs/syntax.md, two CLI tests (audit::coverage_*). Std.List: 166 proved, 6 tested, 12 untouched; Aoc.Year2020.Day01: 8 proved, 3 tested, 3 untouched.\n",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). \n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\nLane note (1 Dec): done on lane/SW-5447: def_coverage module in driver, audit --coverage in the CLI, docs/syntax.md, two CLI tests (audit::coverage_*). Std.List: 166 proved, 6 tested, 12 untouched; Aoc.Year2020.Day01: 8 proved, 3 tested, 3 untouched.\n\nModel result: Sonnet, worked, 11 min (est. 45). audit --coverage: proved (a non-Example theorem's statement mentions it), tested, untouched; text and --json; std's own tests count. Counts: Std.List 166/6/12, Aoc.Year2020.Day01 8/3/3. Verified: audit:: 26 passed. Possible follow-up: a transitive 'supported by' level (a def used only via a def with theorems counts as untouched).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "37f60c8a0",
+        "46cf7dd11",
+        "137284906"
+      ]
     },
     {
       "id": 5448,
