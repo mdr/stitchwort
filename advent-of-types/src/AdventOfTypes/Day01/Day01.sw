@@ -1,7 +1,7 @@
 --| Advent of Types, day 1: a pair whose second half is one of two things
 --| is one of two pairs.
 namespace AdventOfTypes.Day01
-import Std (Either, Eq, Quot, id)
+import Std (Either, Eq, Function, id)
 
 --| Pair the first half with whichever the second half holds.
 def distribute: (a, Either b c) → Either (a, b) (a, c)
@@ -20,12 +20,11 @@ theorem factorDistribute ∀ (p: (a, Either b c)): factor (distribute p) = p := 
 
 --| Distributing after factoring gives back the choice.
 theorem distributeFactor ∀ (e: Either (a, b) (a, c)): distribute (factor e) = e := match e with
-  | Left (_, _) => byComputing
-  | Right (_, _) => byComputing
+  | Left _ => byComputing
+  | Right _ => byComputing
 
 --| Factoring after distributing is the identity function.
-theorem factorAfterDistribute: factor ∘ distribute = (id: (a, Either b c) → _) := Quot.funext _ _ _ _ factorDistribute
+theorem factorAfterDistribute: factor ∘ distribute = (id: (a, Either b c) → _) := Function.ext factorDistribute
 
 --| Distributing after factoring is the identity function.
-theorem distributeAfterFactor: distribute ∘ factor = (id: Either (a, b) (a, c) → _) :=
-  Quot.funext _ _ _ _ distributeFactor
+theorem distributeAfterFactor: distribute ∘ factor = (id: Either (a, b) (a, c) → _) := Function.ext distributeFactor
