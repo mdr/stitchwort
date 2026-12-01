@@ -1,5 +1,5 @@
 {
-  "next": 5380,
+  "next": 5382,
   "tickets": [
     {
       "id": 47,
@@ -33432,7 +33432,7 @@
     {
       "id": 5376,
       "title": "Playground: file tree plus tabs for open files (VS Code style), replacing the file tab strip and Other files; fix tabs that don't switch and the stray second editor",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5376",
       "labels": [
@@ -33440,11 +33440,12 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026 (screenshot of the file bar at AoC 2026 day 1: tabs Day01.sw, Tests/Examples.sw, Proofs/FirstThree.sw, … Spec/Spec.sw; an \"Other files…\" dropdown; Reset this file and Reset the project): \"the file tabs don't really make sense to me, it doesn't seem to switch the editor, and sometimes there's a weird second editor below the first. This is just confusing. Maybe a more traditional tree + multi tab editor would be sensible (think - vscode)\".\n\nTwo bugs, to reproduce first in headless Chrome on the published playground's code (unconfirmed; the lane measures):\n1. Clicking a file tab doesn't seem to switch the editor (tab click → openFile(path), web/index.html renderTabs, around line 1785).\n2. Sometimes a second editor appears below the first. The cause is unknown.\n\nThe redesign (pending D3836): a VS Code-style layout. On the left, a file tree of the project (folders collapsible, the day's own folder expanded, other days and inputs reachable; it replaces the tab strip's fixed list and the Other files dropdown). Above the editor, tabs for the files you've opened (click to switch, × to close, a dot for edited, ! for errors). Reset this file and Reset the project move to a menu or the tree. Phone width: the tree collapses behind a button. Existing direct links (#aoc/2026/day01:Proofs/Part1.sw:15) keep working. Browser tests for opening from the tree, switching tabs, closing, and the two bugs.\n\nD3836 (Matt, 1 Dec 2026): yes. One Sonnet lane after the SW-5373 lane merges (same file). Expected: 60 min.\n\nLane (Sonnet): cause of both bugs found: CodeMirror's 'display: flex !important' beat the inline display:none, so every opened file's editor stayed on view below the first (measured: 4 editors at 420 px each after 3 tab clicks; the tab click did switch the editor, but the new one was off below). Fixed with the hidden attribute; file tree and open-file tabs built; browser tests added. Commit 37b17a1e5.",
+      "body": "Matt, 1 Dec 2026 (screenshot of the file bar at AoC 2026 day 1: tabs Day01.sw, Tests/Examples.sw, Proofs/FirstThree.sw, … Spec/Spec.sw; an \"Other files…\" dropdown; Reset this file and Reset the project): \"the file tabs don't really make sense to me, it doesn't seem to switch the editor, and sometimes there's a weird second editor below the first. This is just confusing. Maybe a more traditional tree + multi tab editor would be sensible (think - vscode)\".\n\nTwo bugs, to reproduce first in headless Chrome on the published playground's code (unconfirmed; the lane measures):\n1. Clicking a file tab doesn't seem to switch the editor (tab click → openFile(path), web/index.html renderTabs, around line 1785).\n2. Sometimes a second editor appears below the first. The cause is unknown.\n\nThe redesign (pending D3836): a VS Code-style layout. On the left, a file tree of the project (folders collapsible, the day's own folder expanded, other days and inputs reachable; it replaces the tab strip's fixed list and the Other files dropdown). Above the editor, tabs for the files you've opened (click to switch, × to close, a dot for edited, ! for errors). Reset this file and Reset the project move to a menu or the tree. Phone width: the tree collapses behind a button. Existing direct links (#aoc/2026/day01:Proofs/Part1.sw:15) keep working. Browser tests for opening from the tree, switching tabs, closing, and the two bugs.\n\nD3836 (Matt, 1 Dec 2026): yes. One Sonnet lane after the SW-5373 lane merges (same file). Expected: 60 min.\n\nLane (Sonnet): cause of both bugs found: CodeMirror's 'display: flex !important' beat the inline display:none, so every opened file's editor stayed on view below the first (measured: 4 editors at 420 px each after 3 tab clicks; the tab click did switch the editor, but the new one was off below). Fixed with the hidden attribute; file tree and open-file tabs built; browser tests added. Commit 37b17a1e5.\n\nCause of both bugs: CodeMirror's .cm-editor { display: flex !important } beat the inline display: none that hid the other files' editors, so every opened file's editor stayed on view, stacked below (tab clicks did switch, below the fold). Fixed with the hidden attribute. Not done: tabs persisting across reloads, folder marks for edited or errored files, keyboard navigation in the tree, inputs in the tree. Model result: Sonnet, worked, 21 min (est. 60).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": [
-        "37b17a1e5"
+        "37b17a1e5",
+        "6150b8905"
       ]
     },
     {
@@ -33495,6 +33496,39 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5373's lane (1 Dec 2026): adding AoC 2026 day 1 at the top of the picker shifted openDay's index and the 2024 day 1 test's (9 → 10), breaking four browser tests; fixed by hand in c8a31dc2b. Look days up by year and day (the manifest or the option text) in web/tests/browser.mjs.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5380,
+      "title": "Playground file tree follow-ups: open tabs persist across reloads, folders mark edited or errored files inside, arrow-key navigation in the tree",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Left out of SW-5376 (1 Dec 2026).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5381,
+      "title": "Playground line links take the full path (src/Aoc/Year2026/Day01/Proofs/Part1.sw); a short path not in the manifest silently opens the day's main file instead of saying so or resolving it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5376's lane (1 Dec 2026): #aoc/2026/day01:Proofs/Part1.sw:15 opens Day01.sw with no message; lineHashFor writes the path from the project root. Accept a path relative to the day's folder, or say the file wasn't found.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
