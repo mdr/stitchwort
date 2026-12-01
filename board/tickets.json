@@ -34120,7 +34120,7 @@
     {
       "id": 5412,
       "title": "Four lint_std tests (crates/cli/tests/tools/lint_fix.rs) read hints from the live std, which SW-5343's sweep removed: they fail on main; make each plant its own hint in a std copy",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5412",
       "labels": [
