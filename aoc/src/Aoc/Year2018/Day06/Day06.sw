@@ -33,10 +33,10 @@ def nearest (coordinates: List Location) (location: Location): Nearest :=
 
 --| The smallest box holding every coordinate, `None` if there are none.
 def boundingBox (coordinates: List Location): Option (Box YDown) :=
-  let left <- coordinates.map .x |> .minimum
-  let right <- coordinates.map .x |> .maximum
-  let top <- coordinates.map .y |> .minimum
-  let bottom <- coordinates.map .y |> .maximum
+  let left <- coordinates.minimumOf .x
+  let right <- coordinates.maximumOf .x
+  let top <- coordinates.minimumOf .y
+  let bottom <- coordinates.maximumOf .y
   Some { low = { x = left, y = top }, high = { x = right, y = bottom } }
 
 --| Every location in the box, edges included.
