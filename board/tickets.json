@@ -1,5 +1,5 @@
 {
-  "next": 5464,
+  "next": 5465,
   "tickets": [
     {
       "id": 47,
@@ -35095,7 +35095,7 @@
     {
       "id": 5463,
       "title": "Pair eta and the backends: SW-5461 found the JS backend compiled a Text field read to (x).chars on a plain JS string (undefined at run time). Audit every type SW-1851 newly gave eta that a backend represents natively (Text, Char, Pair, the ability types Abort/Fail/Emit, Effect.SigMap/Rec, Omega/Ring envs) in the JS backend, native codegen and the interpreter: a Proj on each must compile to what matching its constructor does; add a run test per type (Proj compiled and run) in both backends",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5463",
       "labels": [
@@ -35104,7 +35104,28 @@
         "sev:major"
       ],
       "epic": "record-eta",
-      "body": "From SW-5461, 1 Dec 2026: microtypes_cross_as_their_field failed with a TypeError before the fix. Sonnet.\n\nAudit done (Sonnet). Only Text was wrong, fixed in SW-5461. rt/native lower Term::Proj via proj_as_match (a match, correct by construction); JS: Pair, Char (object with .code), Rec, SigMap, Ring/Omega Env are plain objects and read right; ability types Fail/Abort/Emit can't be read in source (E-ABILITY). Tests: extract::proof_fields_read_the_fields_of_native_types (fails without SW-5461's fix: TypeError, passes with); examples/extract/proj-eta.sw (-- run: JS vs reference), examples/accept/proj-eta-backends.sw (run_reference and run_js examples_print_the_same_both_ways, native default). Model result: sonnet, worked, ~60 min (est. 35).",
+      "body": "From SW-5461, 1 Dec 2026: microtypes_cross_as_their_field failed with a TypeError before the fix. Sonnet.\n\nAudit done (Sonnet). Only Text was wrong, fixed in SW-5461. rt/native lower Term::Proj via proj_as_match (a match, correct by construction); JS: Pair, Char (object with .code), Rec, SigMap, Ring/Omega Env are plain objects and read right; ability types Fail/Abort/Emit can't be read in source (E-ABILITY). Tests: extract::proof_fields_read_the_fields_of_native_types (fails without SW-5461's fix: TypeError, passes with); examples/extract/proj-eta.sw (-- run: JS vs reference), examples/accept/proj-eta-backends.sw (run_reference and run_js examples_print_the_same_both_ways, native default). Model result: sonnet, worked, ~60 min (est. 35).\n\nModel result: Sonnet, worked, 15 min (est. 35). Audit: only Text was wrong (SW-5461). Native/machine lower Proj to a match; JS objects for Pair/Char/Effect.Rec/SigMap/Ring.Env/Omega.Env read right; ability types have no readable field. Added examples/extract/proj-eta.sw, examples/accept/proj-eta-backends.sw, extract::proof_fields_read_the_fields_of_native_types (fails with SW-5461 reverted). Verified: extraction 72 + proj-eta-backends examples/run_js/run_reference passed; unrelated run_js stack-safety red filed separately.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": [
+        "749467deb",
+        "b5922cd49",
+        "6f20313b2"
+      ]
+    },
+    {
+      "id": 5464,
+      "title": "Red on main: run_js::std_traversals_over_a_million_elements_are_stack_safe: 'Std.Result.traverseLoop is marked @[tailrec], but the JavaScript backend could not make a loop of it' (E-INTERNAL from build --js). Passed at 77b75e504 (Overmind's merge tests); fails at 5249f4e3a+. Candidates merged since: SW-5454 (unifier fallback), SW-5461 (crates/js/src/expr.rs Text field read), SW-5460 (Expr::span), SW-5446 (lint), SW-5443/5442/5441/5447 (CLI only)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5464",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "effects-native",
+      "body": "Found by the SW-5463 verifier, 1 Dec 2026.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
