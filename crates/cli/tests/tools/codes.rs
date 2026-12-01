@@ -219,9 +219,9 @@ fn explain_prints_entry_and_unexplained() {
     assert_eq!(status, Some(0));
     assert!(out.starts_with("# E-TYPE-MISMATCH: "), "{out}");
     assert!(out.contains("```sw broken"), "{out}");
-    let (status, out, _) = stitchwort(&["explain", "E-IO"], &cwd);
+    let (status, out, _) = stitchwort(&["explain", "E-RUNTIME"], &cwd);
     assert_eq!(status, Some(0));
-    assert_eq!(out.trim(), "E-IO: no explanation yet");
+    assert_eq!(out.trim(), "E-RUNTIME: no explanation yet");
 }
 
 #[test]
@@ -242,7 +242,7 @@ fn explain_list_json() {
     let find = |code: &str| codes.iter().find(|c| c["code"] == code).expect(code);
     assert_eq!(find("E-PARSE")["explained"], true);
     assert_eq!(find("E-PARSE")["title"], "Syntax error");
-    assert_eq!(find("E-IO")["explained"], false);
-    assert!(find("E-IO")["title"].is_null());
+    assert_eq!(find("E-RUNTIME")["explained"], false);
+    assert!(find("E-RUNTIME")["title"].is_null());
     assert_eq!(codes.len(), registry().len());
 }
