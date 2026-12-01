@@ -33788,7 +33788,7 @@
     {
       "id": 5395,
       "title": "docs/syntax.md:1273 quotes List.memMaxAllBy in Lean's spelling (∀ y ∈ xs, …), which isn't Stitchwort syntax",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -33797,10 +33797,12 @@
         "sev:cosmetic"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5393's note (1 Dec 2026).",
+      "body": "From SW-5393's note (1 Dec 2026).\n\nFixed by SW-5397 (813fd3529), which rewrote the line in the new bounded spelling.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "813fd3529"
+      ]
     },
     {
       "id": 5396,
