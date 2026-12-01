@@ -346,6 +346,20 @@
   button.status.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
   button.status.warn:hover { border-color: var(--warn); }
   .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  /* First load: the pill names the stage, and a bar under the pane's header measures it. */
+  .status.loading { color: var(--goal); }
+  .status.loading::before { box-sizing: border-box; width: 11px; height: 11px; background: none; border: 2px solid currentColor; border-right-color: transparent; }
+  .load-bar { position: absolute; left: 0; right: 0; bottom: -6px; height: 4px; border-radius: 2px; background: var(--leaf-soft); overflow: hidden; }
+  .load-bar[hidden] { display: none; }
+  .load-bar span { display: block; height: 100%; width: 0; background: var(--goal); }
+  .load-bar.unknown span { width: 30%; position: relative; }
+  @media (prefers-reduced-motion: no-preference) {
+    .status.loading::before { animation: load-spin 0.9s linear infinite; }
+    .load-bar span { transition: width 150ms linear; }
+    .load-bar.unknown span { animation: load-slide 1.2s ease-in-out infinite alternate; }
+  }
+  @keyframes load-spin { to { transform: rotate(360deg); } }
+  @keyframes load-slide { from { left: 0; } to { left: 70%; } }
 
   .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
   .tabs button {
@@ -632,7 +646,8 @@
 <main>
   <section class="pane" aria-label="Source">
     <div class="pane-head">
-      <span id="status" class="status idle">Loading the compiler…</span>
+      <div id="load-bar" class="load-bar unknown" role="progressbar" aria-label="Loading the compiler"><span></span></div>
+      <span id="status" class="status loading">Loading the compiler…</span>
       <span id="link-notice" class="status idle" role="status" hidden></span>
       <button id="warning-count" class="status warn" type="button" title="Show the warnings" hidden></button>
       <button id="settings-button" type="button" aria-label="Editor settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="Editor settings">⚙</button>
@@ -1018,10 +1033,75 @@ export def area: Shape -> Nat
       }
     })
     .catch(() => {});
+  /**
+   * The first load's progress: the pill names the stage that is furthest
+   * from done and the bar under the header measures it (by bytes or files,
+   * else it just moves). Stages overlap, so the earliest unfinished one in
+   * `STAGE_ORDER` is on show. Any status ends it (the first check's, or an
+   * error's), as does `end()`.
+   */
+  const loading = (() => {
+    const STAGE_ORDER = ["compiler", "compile", "library", "project", "check"];
+    const bar = document.getElementById("load-bar");
+    const stages = new Map();
+    let over = false;
+    const mb = (n) => (n / 1e6).toFixed(1);
+    function show() {
+      if (over) return;
+      const key = STAGE_ORDER.find((k) => stages.has(k));
+      const { label, done, total, unit } = stages.get(key);
+      const sized = total > 0;
+      status.textContent = !sized ? label : unit === "bytes" ? `${label}: ${mb(done)} of ${mb(total)} MB` : `${label}: ${done} of ${total} files`;
+      bar.classList.toggle("unknown", !sized);
+      bar.firstElementChild.style.width = sized ? `${Math.min(100, (100 * done) / total)}%` : "";
+      bar.setAttribute("aria-label", status.textContent);
+      if (sized) bar.setAttribute("aria-valuenow", String(Math.round((100 * done) / total))); else bar.removeAttribute("aria-valuenow");
+    }
+    return {
+      set(key, label, done = 0, total = 0, unit = "bytes") { stages.set(key, { label, done, total, unit }); show(); },
+      done(key) { stages.delete(key); show(); },
+      get over() { return over; },
+      end() { over = true; bar.hidden = true; },
+    };
+  })();
+  loading.set("compiler", "Downloading the compiler");
+  loading.set("check", "Checking…");
+
+  /**
+   * The bytes of `url`, reporting how many have arrived of the length the
+   * server gave (none: `total` is 0). A compressed response's length is of
+   * the compressed bytes, so it isn't used.
+   */
+  async function fetchBytes(url, onProgress) {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const total = r.headers.has("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0;
+    if (!r.body) return new Uint8Array(await r.arrayBuffer());
+    const chunks = [];
+    let done = 0;
+    for (const reader = r.body.getReader(); ;) {
+      const { value, done: finished } = await reader.read();
+      if (finished) break;
+      chunks.push(value);
+      done += value.length;
+      onProgress(done, total);
+    }
+    const bytes = new Uint8Array(done);
+    let at = 0;
+    for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
+    return bytes;
+  }
+
   const wasm = versionReady
-    .then(() => fetch(new URL(`pkg/stitchwort_web_bg.wasm${LOAD}`, import.meta.url)))
-    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
-    .then((bytes) => WebAssembly.compile(bytes));
+    .then(() => fetchBytes(new URL(`pkg/stitchwort_web_bg.wasm${LOAD}`, import.meta.url),
+      (done, total) => loading.set("compiler", "Downloading the compiler", done, total)))
+    .then((bytes) => {
+      loading.done("compiler");
+      loading.set("compile", "Compiling the compiler…");
+      return WebAssembly.compile(bytes);
+    })
+    .finally(() => loading.done("compile"));
+  loading.set("library", "Loading the standard library…");
 
   /** A worker that has answered: workers can run here. */
   let workersWork = false;
@@ -1832,6 +1912,8 @@ export def area: Shape -> Nat
     let running = 0;
     const slot = () => new Promise((go) => { if (running < 16) { running++; go(); } else waiting.push(go); });
     const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
+    const files = manifest.files.length + (manifest.data?.length ?? 0);
+    let fetched = 0;
     const get = async (path) => {
       await slot();
       try {
@@ -1839,7 +1921,10 @@ export def area: Shape -> Nat
           try {
             const r = await fetch(projectUrl(path, name));
             if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-            return await r.text();
+            const text = await r.text();
+            if (++fetched === files) loading.done("project");
+            else loading.set("project", "Loading the project", fetched, files, "files");
+            return text;
           } catch (e) {
             if (!(e instanceof TypeError) || attempt === 3) throw e;
           }
@@ -2586,6 +2671,7 @@ export def area: Shape -> Nat
   }
 
   function setStatus(text, kind) {
+    loading.end();
     status.textContent = text;
     status.className = "status " + (kind || "");
   }
@@ -3164,6 +3250,11 @@ export def area: Shape -> Nat
     worker: new URL(`lsp-worker.js${LOAD}`, import.meta.url),
     module: await wasm.catch(() => null),
     load: LOAD,
+    onProgress: ({ phase, done, total }) => {
+      if (phase === "download") loading.set("library", "Downloading the standard library", done, total);
+      else if (phase === "load") loading.set("library", "Loading the standard library…");
+      else loading.done("library");
+    },
     onInput: () => { leaveShared(); refresh(); },
     onGoal: showGoal,
     // The address bar follows the caret's line in a project's file.

@@ -44,10 +44,33 @@ const ready = (async () => {
   const t0 = performance.now();
   await init({ module_or_path: module });
   applyStackGuard({ set_stack_guard });
+  // The library's two downloads, reported to the page as one count of bytes.
+  const sizes = { cache: [0, 0], bundle: [0, 0] };
+  let lastReport = 0;
+  const report = (which, done, total) => {
+    sizes[which] = [done, total];
+    const now = performance.now();
+    if (now - lastReport < 100) return;
+    lastReport = now;
+    const all = Object.values(sizes);
+    const known = all.every(([, t]) => t > 0);
+    postMessage({ progress: { phase: "download", done: all.reduce((n, [d]) => n + d, 0), total: known ? all.reduce((n, [, t]) => n + t, 0) : 0 } });
+  };
+  /** The response's body, counted as it arrives (before any decompression). */
+  const counted = (which, r) => {
+    const total = r.headers.has("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0;
+    let done = 0;
+    sizes[which] = [0, total];
+    return r.body.pipeThrough(new TransformStream({
+      transform(chunk, out) { done += chunk.length; report(which, done, total); out.enqueue(chunk); },
+    }));
+  };
   const cache = fetch(new URL(`./pkg/${libraryCacheFile()}${load}`, import.meta.url))
-    .then((r) => (r.ok ? new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : null))
+    .then((r) => (r.ok ? new Response(counted("cache", r).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : null))
     .catch(() => null);
-  bundle = new Uint8Array(await fetch(new URL(`./pkg/std.bundle${load}`, import.meta.url)).then((r) => r.arrayBuffer()));
+  bundle = new Uint8Array(await fetch(new URL(`./pkg/std.bundle${load}`, import.meta.url))
+    .then((r) => new Response(counted("bundle", r)).arrayBuffer()));
+  postMessage({ progress: { phase: "load" } });
   load_std(bundle);
   server = new LanguageServer();
   // The library checked when the page was built (web/bundle-std-cache.mjs),
@@ -57,6 +80,7 @@ const ready = (async () => {
   libraryCache = cache.then((bytes) => {
     const read = bytes !== null && server.load_library_cache(new Uint8Array(bytes));
     postMessage({ libraryCache: read, after: performance.now() - t0 });
+    postMessage({ progress: { phase: "end" } });
     return read;
   });
   postMessage({ ready: performance.now() - t0 });

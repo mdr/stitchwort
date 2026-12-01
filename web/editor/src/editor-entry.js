@@ -125,6 +125,7 @@ export class Editor {
    *   colour(text, mark)          the page's tokenizer
    *   worker                      URL of lsp-worker.js
    *   module, load                the compiled WebAssembly, and the query string for files it fetches
+   *   onProgress({phase, done, total})  the worker's first load: "download" (bytes of the library), "load", or "end"
    *   onInput()                   the text changed (by typing, a format, a code action; not by `value =`)
    *   onCaret(uri, offset)        the caret moved or the text changed (for the page's line link)
    *   lineLink(uri, line)         the URL for a line of a project's file, or null
@@ -257,6 +258,8 @@ export class Editor {
         stats.idle = false;
       } else if (data.ready !== undefined) {
         stats.ready = now;
+      } else if (data.progress !== undefined) {
+        options.onProgress?.(data.progress);
       } else if (data.libraryCache !== undefined) {
         stats.libraryCache = data.libraryCache;
         stats.libraryCacheMs = data.after;
