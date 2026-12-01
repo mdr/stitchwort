@@ -1,5 +1,5 @@
 {
-  "next": 5428,
+  "next": 5429,
   "tickets": [
     {
       "id": 47,
@@ -33274,7 +33274,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-web tests::the_playground_examples_check_and_pass_their_tests: ex-abilities gives warnings: [L-UNUSED-PATTERN] at playground.sw:15:14 (| MkPair x y => x, y unused). Fix the example (use _) and check the other playground examples for hints; decide whether the playground should show hints at all (it shows them as warnings today).\n\nModel result: DeepSeek, worked, 12 min (est. 30).\n\nFixed ex-abilities and ex-main. Not decided: whether the playground shows hints at all (today as warnings).",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-web tests::the_playground_examples_check_and_pass_their_tests: ex-abilities gives warnings: [L-UNUSED-PATTERN] at playground.sw:15:14 (| MkPair x y => x, y unused). Fix the example (use _) and check the other playground examples for hints; decide whether the playground should show hints at all (it shows them as warnings today).\n\nModel result: DeepSeek, worked, 12 min (est. 30).\n\nFixed ex-abilities and ex-main. Not decided: whether the playground shows hints at all (today as warnings).\n\nMatt, 1 Dec 2026: yes, the playground shows lint hints.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": [
@@ -34418,6 +34418,22 @@
       ],
       "epic": "diagnostics",
       "body": "Seen in examples/reject/termination-wrapper-function-field.sw (1 Dec 2026): an application's span ends at its last argument's span, which ends inside the brackets written around it. SW-5415 fixed the same shape for ∀ (element_span); applications may want the same.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5428,
+      "title": "Playground: show lint hints as hints (their own severity and look, not warnings) with their quick fixes, as the editor does; the example programs stay hint-free (a test checks it)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 1 Dec 2026 (SW-5365): yes, the playground shows lint hints. Today they arrive as warnings. Check how the language server marks them (DiagnosticSeverity::Hint / Information) and do the same in web/editor; offer the lint's quick fix as a code action where the editor offers one; keep the_playground_examples_check_and_pass_their_tests failing on any hint in an example.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
