@@ -198,7 +198,7 @@ def Graph.unsettledIn [auto ord: Ord s] (universe: List s) (settled: Map s Nat):
 --| Settling more, including a state of `universe` not settled before,
 --| leaves fewer unsettled.
 theorem Graph.unsettledFewer ∀ [auto ord: Ord s] (universe: List s) (settled more: Map s Nat)
-    (grows: ∀ (state: s) => state ∈ settled → state ∈ more) (state: s)
+    (grows: ∀ (state ∈ settled) => state ∈ more) (state: s)
     (member: state ∈ universe)
     (fresh: settled.contains state = False)
     (now: state ∈ more):
@@ -396,7 +396,7 @@ theorem Graph.IndexTable.setNumbered ∀ (index: Graph.Index s) (cells: Array (O
 --| Putting a state without a number in the map keeps the map to such
 --| states.
 theorem Graph.IndexTable.insertUnnumbered ∀ [auto ord: Ord s] (index: Graph.Index s) (rest: Map s Nat)
-    (kept: ∀ (state: s) => state ∈ rest → index.number state = None)
+    (kept: ∀ (state ∈ rest) => index.number state = None)
     (state: s) (cost: Nat)
     (unnumbered: index.number state = None) (other: s)
     (there: other ∈ rest.insert state cost):
@@ -1095,7 +1095,7 @@ def Graph.SearchState [auto ord: Ord s] (graph: Graph s) (costs: Graph.Costs s t
 --| more than the popped cost.
 theorem Graph.pendingKept ∀ [auto ord: Ord s] (costs: Graph.Costs s t) (queue newQueue: Set (Nat, s))
     (settled newSettled: t) (poppedCost: Nat) (poppedState: s) (poppedFound: Nat)
-    (kept: ∀ (entry: (Nat, s)) => entry ∈ queue → entry ≠ (poppedCost, poppedState) → entry ∈ newQueue)
+    (kept: ∀ (entry ∈ queue) => entry ≠ (poppedCost, poppedState) → entry ∈ newQueue)
     (stays: ∀ (state: s) (found: Nat) => costs.get settled state = Some found → costs.get newSettled state = Some found)
     (popped: costs.get newSettled poppedState = Some poppedFound)
     (cheaper: poppedFound ≤ poppedCost)
@@ -1640,7 +1640,7 @@ def Graph.BreadthState [auto ord: Ord s] (graph: Graph s) (sources: List s) (rea
       ∧ ((∀ (state: s) (cost: Nat) => settled.get state = Some cost
         → cost < depth
         → ∀ (next: s) (weight: Nat) => (next, weight) ∈ graph.edges state → Graph.Bound settled (cost + 1) next)
-        ∧ (∀ (source: s) => source ∈ sources → Graph.Bound settled 0 source)))
+        ∧ (∀ (source ∈ sources) => Graph.Bound settled 0 source)))
 
 --| A bound survives visiting.
 theorem Graph.visitBound ∀ [auto ord: Ord s] (depth: Nat) (edges: List (s, Nat)) (settled: Map s Nat) (next: List s)
@@ -1822,7 +1822,7 @@ theorem Graph.breadthFromCorrect ∀ [auto ord: Ord s] (graph: Graph s) (sources
 --| cost, for any `reach` that holds at each source for 0 and one more along
 --| each edge.
 theorem Graph.breadthFirstSteps ∀ [auto ord: Ord s] (graph: Graph s) (sources: List s) (reach: s → Nat → Prop)
-    (sourcesReach: ∀ (source: s) => source ∈ sources → reach source 0)
+    (sourcesReach: ∀ (source ∈ sources) => reach source 0)
     (edgesReach: ∀ (state: s) (cost: Nat) => reach state cost
       → ∀ (next: s) (weight: Nat) => (next, weight) ∈ graph.edges state → reach next (cost + 1)):
     Graph.StepResult graph (sources.map (source => (source, 0))) reach (graph.breadthFirst sources) :=
@@ -1870,7 +1870,7 @@ theorem Graph.breadthFirstSteps ∀ [auto ord: Ord s] (graph: Graph s) (sources:
 --| edges each cost 1 and any `reach` that holds at each source for 0 and
 --| along each edge.
 theorem Graph.breadthFirstCorrect ∀ [auto ord: Ord s] (graph: Graph s) (sources: List s) (reach: s → Nat → Prop)
-    (sourcesReach: ∀ (source: s) => source ∈ sources → reach source 0)
+    (sourcesReach: ∀ (source ∈ sources) => reach source 0)
     (edgesReach: ∀ (state: s) (cost: Nat) => reach state cost
       → ∀ (next: s) (weight: Nat) => (next, weight) ∈ graph.edges state → reach next (cost + weight))
     (unit: ∀ (state next: s) (weight: Nat) => (next, weight) ∈ graph.edges state → weight = 1):

@@ -107,7 +107,7 @@ theorem List.countPositive ∀ (xs: List a) (p: a → Bool) (x: a)
 --| [`List.countPositive`], for any test.
 theorem List.existsOfCountPositive ∀ (xs: List a) (p: a → Bool)
     (positive: 0 < List.count xs p):
-    ∃ (x: a) => x ∈ xs ∧ p x = True :=
+    ∃ (x ∈ xs) => p x = True :=
   match xs with
     | [y, ..rest] =>
       match passes: p y with
@@ -153,7 +153,7 @@ theorem List.countFilterAnd ∀ (xs: List a) (q p: a → Bool):
           | False => rewrite List.countFilterAnd rest q p then arithmetic
 
 --| A count where no element passes is 0.
-theorem List.countNone ∀ (xs: List a) (p: a → Bool) (none: ∀ (x: a) => x ∈ xs → p x = False): List.count xs p = 0 :=
+theorem List.countNone ∀ (xs: List a) (p: a → Bool) (none: ∀ (x ∈ xs) => p x = False): List.count xs p = 0 :=
   match xs with
     | [] => byComputing
     | [x, ..rest] =>
@@ -175,7 +175,7 @@ theorem List.lengthFlatMap ∀ (f: a → List b) (xs: List a):
 --| If every list a `flatMap` joins has length `n`, the result has `xs.length * n` elements: a `height` by `width`
 --| grid of positions has `height * width`.
 theorem List.lengthFlatMapConst ∀ (xs: List a) (f: a → List b) (n: Nat)
-    (h: ∀ (x: a) => x ∈ xs → List.length (f x) = n):
+    (h: ∀ (x ∈ xs) => List.length (f x) = n):
     List.length (List.flatMap xs f) = List.length xs * n :=
   match xs with
     | [] => byComputing

@@ -421,7 +421,7 @@ theorem Args.syntaxContainsLong ∀ (info: Args.Info)
 --| first line starts with that text, padded to the column.
 theorem Args.helpRowContains ∀ (column: Nat) (left description needle: Text)
     (h: Text.contains left needle = True):
-    ∃ (line: Text) => line ∈ Args.helpRow column left description ∧ Text.contains line needle = True :=
+    ∃ (line ∈ Args.helpRow column left description) => Text.contains line needle = True :=
   match Args.wrap (if column + 4 + 20 < 80 then 80 - (column + 4) else 20) description with
     | [] => Witness "  ${left}" (Both (Inl byComputing) (Text.containsAppendRight "  " left needle h))
     | [first, ..rest] =>

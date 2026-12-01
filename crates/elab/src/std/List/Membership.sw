@@ -32,7 +32,7 @@ theorem List.memMapInjective ∀ (f: a → b)
     | [z, ..zs], Inr h => Inr (List.memMapInjective f inj x zs h)
 
 --| If `x` is in `xs`, `f x` is in `List.map xs f`.
-theorem List.memMap: ∀ (xs: List a) (x: a) => x ∈ xs → ∀ (f: a → b) => f x ∈ List.map xs f
+theorem List.memMap: ∀ (xs: List a) (x ∈ xs) => ∀ (f: a → b) => f x ∈ List.map xs f
   | [], x, h, f => h
   | [z, ..zs], x, Inl h, f => Inl (Eq.cong f h)
   | [z, ..zs], x, Inr h, f => Inr (List.memMap zs x h f)
@@ -40,7 +40,7 @@ theorem List.memMap: ∀ (xs: List a) (x: a) => x ∈ xs → ∀ (f: a → b) =>
 --| Use "some element satisfies `p`": take that element, know it is in the
 --| list, and carry on to the goal. (The library has no `Exists`.)
 theorem List.anyElim ∀ (p: a → Prop) (goal: Prop):
-    ∀ (xs: List a) => List.Any p xs → ∀ (cont: ∀ (x: a) => x ∈ xs → p x → goal) => goal
+    ∀ (xs: List a) => List.Any p xs → ∀ (cont: ∀ (x ∈ xs) => p x → goal) => goal
   | [], h, k => h.impossible
   | [z, ..zs], Inl h, k => k z (Inl byComputing) h
   | [z, ..zs], Inr h, k => List.anyElim p goal zs h (x inZs px => k x (Inr inZs) px)
@@ -103,13 +103,13 @@ theorem List.memFilterIntro ∀ (xs: List a) (p: a → Bool) [v: a] (h1: v ∈ x
         | False => List.memFilterIntro xs p m h
 
 --| A `filter` that keeps nothing of the list is empty.
-theorem List.filterNone ∀ (p: a → Bool) (xs: List a) (h: ∀ (x: a) => x ∈ xs → p x = False): List.filter xs p = [] :=
+theorem List.filterNone ∀ (p: a → Bool) (xs: List a) (h: ∀ (x ∈ xs) => p x = False): List.filter xs p = [] :=
   match xs with
     | [] => byComputing
     | [x, ..xs] => rewrite h x (Inl byComputing) then List.filterNone p xs (y m => h y (Inr m))
 
 --| A `filter` that keeps all of the list is the list.
-theorem List.filterAll ∀ (p: a → Bool) (xs: List a) (h: ∀ (x: a) => x ∈ xs → p x = True): List.filter xs p = xs :=
+theorem List.filterAll ∀ (p: a → Bool) (xs: List a) (h: ∀ (x ∈ xs) => p x = True): List.filter xs p = xs :=
   match xs with
     | [] => byComputing
     | [x, ..xs] => rewrite h x (Inl byComputing) then Eq.cong (Cons x) (List.filterAll p xs (y m => h y (Inr m)))
@@ -170,7 +170,7 @@ theorem List.memFlatMapElim ∀ (f: a → List b) (y: b) (xs: List a)
 --| What is in a `flatMap` is in `f x` for some `x` of the list, and back:
 --| [`List.memFlatMapIntro`] and [`List.memFlatMapElim`] as one statement, to
 --| rewrite with.
-theorem List.memFlatMap ∀ (f: a → List b) (y: b) (xs: List a): (y ∈ xs.flatMap f) ↔ (∃ (x: a) => x ∈ xs ∧ y ∈ f x) := {
+theorem List.memFlatMap ∀ (f: a → List b) (y: b) (xs: List a): (y ∈ xs.flatMap f) ↔ (∃ (x ∈ xs) => y ∈ f x) := {
   forward = h => List.anyMember (x => y ∈ f x) xs (List.memFlatMapElim f y xs h),
   backward = found => Exists.elim found (x both => List.memFlatMapIntro f x y xs both.left both.right)
 }
@@ -254,8 +254,7 @@ theorem List.distinctAppendRight ∀ (xs ys: List a) (h: List.Distinct (List.app
     | [], d => d
     | [x, ..rest], Both out d => List.distinctAppendRight rest ys d
 
-theorem List.distinctAppendApart: ∀ (xs ys: List a) => List.Distinct (List.append xs ys)
-      → ∀ (z: a) => z ∈ xs → z ∈ ys → Void
+theorem List.distinctAppendApart: ∀ (xs ys: List a) => List.Distinct (List.append xs ys) → ∀ (z ∈ xs) => z ∈ ys → Void
   | [], ys, d, z, inXs, inYs => inXs
   | [x, ..rest], ys, Both out d, z, Inl e, inYs => out (List.memAppendRight x rest ys (rewrite e then inYs))
   | [x, ..rest], ys, Both out d, z, Inr inRest, inYs => List.distinctAppendApart rest ys d z inRest inYs
@@ -312,7 +311,7 @@ theorem List.distinctRangeFrom ∀ (c s: Nat): List.Distinct (List.rangeFrom c s
 theorem List.distinctRange ∀ (a b: Nat): List.Distinct (List.range a b) := List.distinctRangeFrom (b - a) a
 
 --| Every element of the list passes, given that each element that is in it does.
-theorem List.allOfMem ∀ (p: a → Prop) (xs: List a) (h: ∀ (x: a) => x ∈ xs → p x): List.All p xs := match xs with
+theorem List.allOfMem ∀ (p: a → Prop) (xs: List a) (h: ∀ (x ∈ xs) => p x): List.All p xs := match xs with
   | [] => Trivial
   | [z, ..zs] => Both (h z (Inl byComputing)) (List.allOfMem p zs (x inZs => h x (Inr inZs)))
 
@@ -321,7 +320,7 @@ theorem List.allOfMem ∀ (p: a → Prop) (xs: List a) (h: ∀ (x: a) => x ∈ x
 theorem List.distinctFlatMap ∀ (f: a → List b) (key: b → a) (xs: List a)
     (d: List.Distinct xs)
     (distinctEach: ∀ (x: a) => x ∈ xs → List.Distinct (f x))
-    (keyed: ∀ (x: a) => x ∈ xs → ∀ (y: b) => y ∈ f x → key y = x):
+    (keyed: ∀ (x ∈ xs) => ∀ (y ∈ f x) => key y = x):
     List.Distinct (List.flatMap xs f) :=
   match xs, d with
     | [], d => Trivial
@@ -342,7 +341,7 @@ theorem List.distinctFlatMap ∀ (f: a → List b) (key: b → a) (xs: List a)
 theorem List.distinctConcatMap ∀ (f: a → List b) (key: b → a) (xs: List a)
     (distinct: List.Distinct xs)
     (distinctEach: ∀ (x: a) => x ∈ xs → List.Distinct (f x))
-    (keyed: ∀ (x: a) => x ∈ xs → ∀ (y: b) => y ∈ f x → key y = x):
+    (keyed: ∀ (x ∈ xs) => ∀ (y ∈ f x) => key y = x):
     List.Distinct (List.concat (List.map xs f)) :=
   rewrite <- List.flatMapEqConcatMap f xs then List.distinctFlatMap f key xs distinct distinctEach keyed
 
@@ -363,14 +362,14 @@ theorem List.memSplit ∀ (x: a) (xs: List a)
 --| [`List.pigeonhole`].
 theorem List.distinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
     (h: List.Distinct xs)
-    (drawn: ∀ (x: a) => x ∈ xs → x ∈ ys):
+    (drawn: ∀ (x ∈ xs) => x ∈ ys):
     List.length xs ≤ List.length ys :=
   match xs, h with
     | [], d => Nat.zeroLe (List.length ys)
     | [x, ..rest], Both out d =>
       let others := ys.filter (y => Bool.not (y == x))
       let dropped: Bool.not (x == x) = False := rewrite DecEq.refl x
-      let drawnOthers: ∀ (y: a) => y ∈ rest → y ∈ others := y inRest =>
+      let drawnOthers: ∀ (y ∈ rest) => y ∈ others := y inRest =>
         List.memFilterIntro ys
           (y => Bool.not (y == x))
           (drawn y (Inr inRest))
@@ -394,7 +393,7 @@ theorem List.distinctLength ∀ [auto eq: DecEq a] (xs ys: List a)
 --| example ([`List.pigeonholeExample`]), `[1, 2, 1]` is drawn from `[1, 2]`
 --| and longer, so it repeats.
 theorem List.pigeonhole ∀ [auto eq: DecEq a] (xs ys: List a)
-    (drawn: ∀ (x: a) => x ∈ xs → x ∈ ys)
+    (drawn: ∀ (x ∈ xs) => x ∈ ys)
     (shorter: List.length ys < List.length xs):
     ¬List.Distinct xs :=
   d => arithmetic [List.distinctLength xs ys d drawn]
@@ -501,7 +500,7 @@ theorem List.memFlatMapExample: 20 ∈ List.flatMap [1, 2] (x => [x, x * 10]) :=
   List.memFlatMapIntro (x => [x, x * 10]) 2 20 [1, 2] (Inr (Inl byComputing)) (Inr (Inl byComputing))
 
 theorem List.memFlatMapExample2: 20 ∈ List.flatMap [1, 2] (x => [x, x * 10])
-      ↔ (∃ (x: Nat) => x ∈ [1, 2] ∧ 20 ∈ [x, x * 10]) :=
+      ↔ (∃ ((x: Nat) ∈ [1, 2]) => 20 ∈ [x, x * 10]) :=
   List.memFlatMap (x => [x, x * 10]) 20 [1, 2]
 
 theorem List.distinctAppendExample: List.Distinct (List.append [1] [2]) :=
@@ -592,9 +591,7 @@ theorem List.findNoneWithIndexFrom ∀ (p: a → Bool) (i: Nat) (xs: List a)
 
 --| `List.find` finds nothing when no element passes ([`List.findNoneNotMem`]
 --| the other way).
-theorem List.findNoneOfMem ∀ (p: a → Bool) (xs: List a)
-    (fails: ∀ (x: a) => x ∈ xs → p x = False):
-    List.find xs p = None :=
+theorem List.findNoneOfMem ∀ (p: a → Bool) (xs: List a) (fails: ∀ (x ∈ xs) => p x = False): List.find xs p = None :=
   match xs with
     | [] => byComputing
     | [x, ..rest] => rewrite fails x (Inl byComputing) then List.findNoneOfMem p rest (y member => fails y (Inr member))
@@ -698,7 +695,7 @@ theorem List.findIndexFromSome ∀ (p: a → Bool) (start: Nat) (xs: List a) (in
 
 --| What `findIndexFrom` does not find: no member passes.
 theorem List.findIndexFromNone ∀ (p: a → Bool):
-    ∀ (start: Nat) (xs: List a) => List.findIndexFrom start p xs = None → ∀ (x: a) => x ∈ xs → p x = False
+    ∀ (start: Nat) (xs: List a) => List.findIndexFrom start p xs = None → ∀ (x ∈ xs) => p x = False
   | start, [], h, x, member => member.impossible
   | start, [z, ..rest], h, x, member =>
     match e: p z with
@@ -793,7 +790,7 @@ test "List.findIndexSome" :=
 
 --| Folding `Ord.min` from `least` over elements that are all `least`.
 theorem List.foldMinAll ∀ [auto ord: Ord a] (least: a) (xs: List a)
-    (all: ∀ (x: a) => x ∈ xs → x = least):
+    (all: ∀ (x ∈ xs) => x = least):
     List.foldLeft xs least Ord.min = least :=
   match xs with
     | [] => byComputing
@@ -803,13 +800,13 @@ theorem List.foldMinAll ∀ [auto ord: Ord a] (least: a) (xs: List a)
 
 theorem List.minimumAllEqual ∀ [auto ord: Ord a] (least: a) (xs: List a)
     (member: least ∈ xs)
-    (all: ∀ (x: a) => x ∈ xs → x = least):
+    (all: ∀ (x ∈ xs) => x = least):
     List.minimum xs = Some least :=
   match xs with
     | [x, ..rest] =>
       rewrite all x (Inl byComputing) then Eq.cong Some (List.foldMinAll least rest (y member => all y (Inr member)))
 
-theorem List.minimumEmpty ∀ [auto ord: Ord a] (xs: List a) (none: ∀ (x: a) => x ∈ xs → Void): List.minimum xs = None :=
+theorem List.minimumEmpty ∀ [auto ord: Ord a] (xs: List a) (none: ∀ (x ∈ xs) => Void): List.minimum xs = None :=
   match xs with
     | [] => byComputing
     | [x, ..rest] => Void.impossible (none x (Inl byComputing))
@@ -857,7 +854,7 @@ theorem List.foldMinMember ∀ [auto ord: Ord a] (xs: List a) (start: a):
 --| The least element is in the list and at most every element.
 theorem List.minimumSome ∀ [auto ord: Ord a] (xs: List a) (least: a)
     (found: List.minimum xs = Some least):
-    (least ∈ xs) ∧ (∀ (x: a) => x ∈ xs → least <= x) :=
+    (least ∈ xs) ∧ (∀ (x ∈ xs) => least <= x) :=
   match xs with
     | [y, ..ys] =>
       let same := Option.someInjective found
@@ -886,8 +883,8 @@ theorem List.minimumNone ∀ [auto ord: Ord a] (xs: List a)
 
 --| Lists with the same members have the same least member.
 theorem List.minimumSameMembers ∀ [auto ord: Ord a] (xs ys: List a)
-    (into: ∀ (v: a) => v ∈ xs → v ∈ ys)
-    (back: ∀ (v: a) => v ∈ ys → v ∈ xs):
+    (into: ∀ (v ∈ xs) => v ∈ ys)
+    (back: ∀ (v ∈ ys) => v ∈ xs):
     List.minimum xs = List.minimum ys :=
   match mx: List.minimum xs with
     | None =>
@@ -974,10 +971,10 @@ theorem List.foldMinByFirstKeep ∀ [auto ord: Ord b] (f: a → b) (ys: List a) 
     (kept: f start <= f y)
     (split: ∃ (before: List a) => ∃ (after: List a) => ([start, ..ys]
       = before ++ [List.foldLeft ys start (List.minByStep f), ..after])
-      ∧ (∀ (z: a) => z ∈ before → f (List.foldLeft ys start (List.minByStep f)) < f z)):
+      ∧ (∀ (z ∈ before) => f (List.foldLeft ys start (List.minByStep f)) < f z)):
     ∃ (before: List a) => ∃ (after: List a) => ([start, y, ..ys]
       = before ++ [List.foldLeft ys start (List.minByStep f), ..after])
-      ∧ (∀ (z: a) => z ∈ before → f (List.foldLeft ys start (List.minByStep f)) < f z) :=
+      ∧ (∀ (z ∈ before) => f (List.foldLeft ys start (List.minByStep f)) < f z) :=
   match split with
     | Witness [] (Witness after (Both same earlier)) =>
       let isStart: start = List.foldLeft ys start (List.minByStep f) := List.consInjectiveHead same
@@ -1004,7 +1001,7 @@ theorem List.foldMinByFirstKeep ∀ [auto ord: Ord b] (f: a → b) (ys: List a) 
 theorem List.foldMinByFirst ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (start: a):
     ∃ (before: List a) => ∃ (after: List a) => ([start, ..xs]
       = before ++ [List.foldLeft xs start (List.minByStep f), ..after])
-      ∧ (∀ (y: a) => y ∈ before → f (List.foldLeft xs start (List.minByStep f)) < f y) :=
+      ∧ (∀ (y ∈ before) => f (List.foldLeft xs start (List.minByStep f)) < f y) :=
   match xs with
     | [] => Witness [] (Witness [] (Both byComputing (y member => member.impossible)))
     | [y, ..ys] =>
@@ -1017,18 +1014,17 @@ theorem List.foldMinByFirst ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (sta
               -- Bound here, not written inline: the inline lambda is checked inside
               -- three constructor arguments, which a debug build's stack budget
               -- doesn't allow.
-              let below: ∀ (z: a) => z ∈ [start, ..before] → f (List.foldLeft ys y (List.minByStep f)) < f z :=
-                z member =>
-                  match member with
-                    | Inl same =>
-                      rewrite <- same then
-                        Ord.leLessTrans
-                          (f (List.foldLeft ys y (List.minByStep f)))
-                          (f y)
-                          (f start)
-                          (List.foldMinByLeStart f ys y)
-                          startAbove
-                    | Inr inBefore => earlier z inBefore
+              let below: ∀ (z ∈ [start, ..before]) => f (List.foldLeft ys y (List.minByStep f)) < f z := z member =>
+                match member with
+                  | Inl same =>
+                    rewrite <- same then
+                      Ord.leLessTrans
+                        (f (List.foldLeft ys y (List.minByStep f)))
+                        (f y)
+                        (f start)
+                        (List.foldMinByLeStart f ys y)
+                        startAbove
+                  | Inr inBefore => earlier z inBefore
               Witness [start, ..before] (Witness after (Both (rewrite split) below))
         | Less =>
           List.foldMinByFirstKeep f ys start y
@@ -1042,7 +1038,7 @@ theorem List.foldMinByFirst ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (sta
 --| `List.minBy` finds a member, and its key is at most every member's.
 theorem List.minBySome ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (least: a)
     (found: List.minBy xs f = Some least):
-    (least ∈ xs) ∧ (∀ (x: a) => x ∈ xs → f least <= f x) :=
+    (least ∈ xs) ∧ (∀ (x ∈ xs) => f least <= f x) :=
   match xs with
     | [y, ..ys] =>
       let same := Option.someInjective found
@@ -1065,8 +1061,7 @@ theorem List.minByNone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (found: L
 --| larger key.
 theorem List.minByFirst ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (least: a)
     (found: List.minBy xs f = Some least):
-    ∃ (before: List a) => ∃ (after: List a) => (xs = before ++ [least, ..after])
-      ∧ (∀ (x: a) => x ∈ before → f least < f x) :=
+    ∃ (before: List a) => ∃ (after: List a) => (xs = before ++ [least, ..after]) ∧ (∀ (x ∈ before) => f least < f x) :=
   match xs with | [y, ..ys] => rewrite <- Option.someInjective found then List.foldMinByFirst f ys y
 
 -- `List.maxBy`, as for `List.minBy` above: the result is a member, its key is
@@ -1209,7 +1204,7 @@ theorem List.foldMaxByFirst ∀ [auto ord: Ord b] (f: a → b) (xs: List a) (sta
 --| `List.maxBy` finds a member, and its key is at least every member's.
 theorem List.maxBySome ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
     (found: List.maxBy xs f = Some best):
-    (best ∈ xs) ∧ (∀ (x: a) => x ∈ xs → f x <= f best) :=
+    (best ∈ xs) ∧ (∀ (x ∈ xs) => f x <= f best) :=
   match xs with
     | [y, ..ys] =>
       let same := Option.someInjective found
@@ -1240,8 +1235,7 @@ theorem List.minByNotNone ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (y: a)
 --| smaller key.
 theorem List.maxByFirst ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (best: a)
     (found: List.maxBy xs f = Some best):
-    ∃ (before: List a) => ∃ (after: List a) => (xs = before ++ [best, ..after])
-      ∧ (∀ (x: a) => x ∈ before → f x < f best) :=
+    ∃ (before: List a) => ∃ (after: List a) => (xs = before ++ [best, ..after]) ∧ (∀ (x ∈ before) => f x < f best) :=
   match xs with | [y, ..ys] => rewrite <- Option.someInjective found then List.foldMaxByFirst f ys y
 
 --| An element whose key `best`'s doesn't beat is kept by `List.maxAllBy`.
@@ -1271,7 +1265,7 @@ theorem List.maxAllByKeepNot ∀ [auto ord: Ord b] (f: a → b) (best x: a)
 --| An element is in `List.maxAllBy xs f` just when it is a member of `xs`
 --| and no member's key is larger than its own.
 theorem List.memMaxAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
-    (x ∈ List.maxAllBy xs f) ↔ ((x ∈ xs) ∧ ∀ (y: a) => y ∈ xs → f y <= f x) :=
+    (x ∈ List.maxAllBy xs f) ↔ ((x ∈ xs) ∧ ∀ (y ∈ xs) => f y <= f x) :=
   match found: List.maxBy xs f with
     | None =>
       let empty: xs = [] := List.maxByNone xs f found
@@ -1334,7 +1328,7 @@ theorem List.minAllByKeepNot ∀ [auto ord: Ord b] (f: a → b) (best x: a)
 --| An element is in `List.minAllBy xs f` just when it is a member of `xs`
 --| and no member's key is smaller than its own.
 theorem List.memMinAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x: a):
-    (x ∈ List.minAllBy xs f) ↔ ((x ∈ xs) ∧ ∀ (y: a) => y ∈ xs → f x <= f y) :=
+    (x ∈ List.minAllBy xs f) ↔ ((x ∈ xs) ∧ ∀ (y ∈ xs) => f x <= f y) :=
   match found: List.minBy xs f with
     | None =>
       let empty: xs = [] := List.minByNone xs f found
@@ -1397,7 +1391,7 @@ theorem List.foldMinUniqueByFst ∀ [auto ord: Ord b] (f: a → b) (ys: List a) 
 --| The invariant of `List.minUniqueByStep`'s fold over the elements `pre` seen so far.
 def List.MinUniqueByInv [auto ord: Ord b] (pre: List a) (f: a → b) (state: Pair a Bool): Prop :=
   (state.fst ∈ pre)
-    ∧ (∀ (z: a) => z ∈ pre → f state.fst <= f z)
+    ∧ (∀ (z ∈ pre) => f state.fst <= f z)
     ∧ ((state.snd = True) ↔ (List.filter pre (z => List.minAllByKeep f state.fst z) = [state.fst]))
 
 --| One more element keeps the invariant of `List.minUniqueByStep`'s fold.
@@ -1409,7 +1403,7 @@ theorem List.minUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
     | Greater =>
       let flipped: Ord.compare (f y) (f state.fst) = Less := rewrite order at ord.flip (f state.fst) (f y)
       let below: f y < f state.fst := ord.lessThanOf (f y) (f state.fst) flipped
-      let belowAll: ∀ (z: a) => z ∈ pre → f y < f z := z member =>
+      let belowAll: ∀ (z ∈ pre) => f y < f z := z member =>
         Ord.lessLeTrans (f y) (f state.fst) (f z) below (least z member)
       let dropped: List.filter pre (z => List.minAllByKeep f y z) = [] :=
         List.filterNone (z => List.minAllByKeep f y z) pre (z member => List.minAllByKeepNot f y z (belowAll z member))
@@ -1558,7 +1552,7 @@ theorem List.foldMaxUniqueByFst ∀ [auto ord: Ord b] (f: a → b) (ys: List a) 
 --| The invariant of `List.maxUniqueByStep`'s fold over the elements `pre` seen so far.
 def List.MaxUniqueByInv [auto ord: Ord b] (pre: List a) (f: a → b) (state: Pair a Bool): Prop :=
   (state.fst ∈ pre)
-    ∧ (∀ (z: a) => z ∈ pre → f z <= f state.fst)
+    ∧ (∀ (z ∈ pre) => f z <= f state.fst)
     ∧ ((state.snd = True) ↔ (List.filter pre (z => List.maxAllByKeep f state.fst z) = [state.fst]))
 
 --| One more element keeps the invariant of `List.maxUniqueByStep`'s fold.
@@ -1569,7 +1563,7 @@ theorem List.maxUniqueByStepInv ∀ [auto ord: Ord b] (f: a → b) (pre: List a)
   match order: Ord.compare (f state.fst) (f y) with
     | Less =>
       let above: f state.fst < f y := ord.lessThanOf (f state.fst) (f y) order
-      let belowAll: ∀ (z: a) => z ∈ pre → f z < f y := z member =>
+      let belowAll: ∀ (z ∈ pre) => f z < f y := z member =>
         Ord.leLessTrans (f z) (f state.fst) (f y) (least z member) above
       let dropped: List.filter pre (z => List.maxAllByKeep f y z) = [] :=
         List.filterNone (z => List.maxAllByKeep f y z) pre (z member => List.maxAllByKeepNot f y z (belowAll z member))
@@ -1710,7 +1704,7 @@ theorem List.maxUniqueByAllBy ∀ [auto ord: Ord b] (xs: List a) (f: a → b) (x
 theorem List.eqSingletonOfAll ∀ (xs: List a) (only: a)
     (distinct: List.Distinct xs)
     (member: only ∈ xs)
-    (all: ∀ (y: a) => y ∈ xs → y = only):
+    (all: ∀ (y ∈ xs) => y = only):
     xs = [only] :=
   match xs with
     | [x, ..rest] =>
@@ -1729,7 +1723,7 @@ theorem List.eqSingletonOfAll ∀ (xs: List a) (only: a)
 
 --| Folding `Ord.max` from `most` over elements that are all `most`.
 theorem List.foldMaxAll ∀ [auto ord: Ord a] (most: a) (xs: List a)
-    (all: ∀ (x: a) => x ∈ xs → x = most):
+    (all: ∀ (x ∈ xs) => x = most):
     List.foldLeft xs most Ord.max = most :=
   match xs with
     | [] => byComputing
@@ -1738,13 +1732,13 @@ theorem List.foldMaxAll ∀ [auto ord: Ord a] (most: a) (xs: List a)
 
 theorem List.maximumAllEqual ∀ [auto ord: Ord a] (most: a) (xs: List a)
     (member: most ∈ xs)
-    (all: ∀ (x: a) => x ∈ xs → x = most):
+    (all: ∀ (x ∈ xs) => x = most):
     List.maximum xs = Some most :=
   match xs with
     | [x, ..rest] =>
       rewrite all x (Inl byComputing) then Eq.cong Some (List.foldMaxAll most rest (y member => all y (Inr member)))
 
-theorem List.maximumEmpty ∀ [auto ord: Ord a] (xs: List a) (none: ∀ (x: a) => x ∈ xs → Void): List.maximum xs = None :=
+theorem List.maximumEmpty ∀ [auto ord: Ord a] (xs: List a) (none: ∀ (x ∈ xs) => Void): List.maximum xs = None :=
   match xs with
     | [] => byComputing
     | [x, ..rest] => Void.impossible (none x (Inl byComputing))
@@ -1790,7 +1784,7 @@ theorem List.foldMaxMember ∀ [auto ord: Ord a] (xs: List a) (start: a):
 --| The greatest element is in the list and at least every element.
 theorem List.maximumSome ∀ [auto ord: Ord a] (xs: List a) (most: a)
     (found: List.maximum xs = Some most):
-    (most ∈ xs) ∧ (∀ (x: a) => x ∈ xs → x <= most) :=
+    (most ∈ xs) ∧ (∀ (x ∈ xs) => x <= most) :=
   match xs with
     | [y, ..ys] =>
       let same := Option.someInjective found
@@ -1818,8 +1812,8 @@ theorem List.maximumNone ∀ [auto ord: Ord a] (xs: List a)
 
 --| Lists with the same members have the same greatest member.
 theorem List.maximumSameMembers ∀ [auto ord: Ord a] (xs ys: List a)
-    (into: ∀ (v: a) => v ∈ xs → v ∈ ys)
-    (back: ∀ (v: a) => v ∈ ys → v ∈ xs):
+    (into: ∀ (v ∈ xs) => v ∈ ys)
+    (back: ∀ (v ∈ ys) => v ∈ xs):
     List.maximum xs = List.maximum ys :=
   match mx: List.maximum xs with
     | None =>

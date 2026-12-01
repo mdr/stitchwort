@@ -256,8 +256,7 @@ theorem List.all2Weaken ∀ [r s: a → b → Prop] (implies: ∀ (x: a) (y: b) 
 --| [`List.all2Weaken`] where the implication may use that the second element
 --| is in `ys`: a fact about all of `ys` (a grid's rows are all as long as its
 --| width) joins the relation.
-theorem List.all2WeakenMem ∀ [r s: a → b → Prop] (xs: List a)
-    (ys: List b) (implies: ∀ (x: a) (y: b) => y ∈ ys → r x y → s x y)
+theorem List.all2WeakenMem ∀ [r s: a → b → Prop] (xs: List a) (ys: List b) (implies: ∀ (x: a) (y ∈ ys) => r x y → s x y)
     (all: List.All2 r xs ys):
     List.All2 s xs ys :=
   match xs, ys with
@@ -450,7 +449,7 @@ theorem List.all2Refl ∀ (r: a → a → Prop) (refl: ∀ (x: a) => r x x) (xs:
 --| Against a list of `n` copies of `y`, every element of `xs` is related to
 --| `y`. The converse is [`List.all2ReplicateOf`].
 theorem List.all2Replicate ∀ [r: a → b → Prop] (y: b):
-    ∀ (xs: List a) (n: Nat) => List.All2 r xs (List.replicate n y) → ∀ (x: a) => x ∈ xs → r x y
+    ∀ (xs: List a) (n: Nat) => List.All2 r xs (List.replicate n y) → ∀ (x ∈ xs) => r x y
   | [], n, all, x, member => member.impossible
   | [z, ..zs], Zero, all, x, member => all.impossible
   | [z, ..zs], Succ n, all, x, Inl same => rewrite <- same then And.left all
@@ -459,7 +458,7 @@ theorem List.all2Replicate ∀ [r: a → b → Prop] (y: b):
 --| A list of `n` elements, each related to `y`, is related place by place to
 --| `n` copies of `y`. The converse is [`List.all2Replicate`].
 theorem List.all2ReplicateOf ∀ [r: a → b → Prop] (y: b) (xs: List a) (n: Nat)
-    (same: xs.length = n) (related: ∀ (x: a) => x ∈ xs → r x y):
+    (same: xs.length = n) (related: ∀ (x ∈ xs) => r x y):
     List.All2 r xs (List.replicate n y) :=
   match xs, n with
     | [], Zero => Trivial

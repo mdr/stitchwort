@@ -1107,9 +1107,7 @@ theorem Map.Spec.lastBelowFrom ∀ [auto ord: Ord k] (key: k) (found: Option (k,
 theorem Map.Spec.lastBelowGreatest ∀ [auto ord: Ord k] (key: k):
     ∀ (lo: Option k) (found: Option (k, v)) (xs: List (k, v)) => Map.Spec.Ascending ord lo xs
       → ∀ (entry: (k, v)) => Map.Spec.lastBelow key found xs = Some entry
-        → ∀ (other: k) => other ∈ List.map xs Pair.fst
-          → Ord.compare other key = Less
-          → Ord.compare entry.fst other ≠ Less
+        → ∀ (other ∈ List.map xs Pair.fst) => Ord.compare other key = Less → Ord.compare entry.fst other ≠ Less
   | lo, found, [], asc, entry, h, other, m, less, wrong => m.impossible
   | lo, found, [(kk, vv), ..rest], Both above arest, entry, h, other, Inl isHead, less, wrong =>
     match d: Ord.compare kk key with
@@ -1133,7 +1131,7 @@ theorem Map.Spec.lastBelowGreatest ∀ [auto ord: Ord k] (key: k):
 --| Finding nothing, `lastBelow` passed no key below `key`.
 theorem Map.Spec.lastBelowNone ∀ [auto ord: Ord k] (key: k):
     ∀ (found: Option (k, v)) (xs: List (k, v)) => Map.Spec.lastBelow key found xs = None
-      → ∀ (other: k) => other ∈ List.map xs Pair.fst → Ord.compare other key ≠ Less
+      → ∀ (other ∈ List.map xs Pair.fst) => Ord.compare other key ≠ Less
   | found, [], h, other, m, less => m.impossible
   | found, [(kk, vv), ..rest], h, other, Inl isHead, less =>
     match d: Ord.compare kk key with
@@ -1149,9 +1147,7 @@ theorem Map.Spec.lastBelowNone ∀ [auto ord: Ord k] (key: k):
 theorem Map.Spec.findAboveLeast ∀ [auto ord: Ord k] (key: k):
     ∀ (lo: Option k) (xs: List (k, v)) => Map.Spec.Ascending ord lo xs
       → ∀ (entry: (k, v)) => List.find xs (e => Map.Spec.isLess key e.fst) = Some entry
-        → ∀ (other: k) => other ∈ List.map xs Pair.fst
-          → Ord.compare key other = Less
-          → Ord.compare other entry.fst ≠ Less
+        → ∀ (other ∈ List.map xs Pair.fst) => Ord.compare key other = Less → Ord.compare other entry.fst ≠ Less
   | lo, [], asc, entry, h, other, m, more, wrong => m.impossible
   | lo, [(kk, vv), ..rest], Both above arest, entry, h, other, Inl isHead, more, wrong =>
     match d: Ord.compare key kk with

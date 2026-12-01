@@ -180,7 +180,7 @@ theorem List.anyConsEqFalse ∀ [auto eq: DecEq a] (x y: a) (seen: List a)
 
 theorem List.uniqueFromKeep ∀ [auto eq: DecEq a] (seen xs: List a)
     (h: List.Distinct xs)
-    (fresh: ∀ (z: a) => z ∈ xs → List.any seen (== z) = False):
+    (fresh: ∀ (z ∈ xs) => List.any seen (== z) = False):
     List.uniqueFrom seen xs = xs :=
   match xs, h with
     | [], d => byComputing
@@ -192,7 +192,7 @@ theorem List.uniqueFromKeep ∀ [auto eq: DecEq a] (seen xs: List a)
             List.anyConsEqFalse y z seen (e => notMem (rewrite e then m)) (fresh z (Inr m))))
 
 theorem List.uniqueFromSeen ∀ [auto eq: DecEq a] (seen ys: List a)
-    (h: ∀ (y: a) => y ∈ ys → List.any seen (== y) = True):
+    (h: ∀ (y ∈ ys) => List.any seen (== y) = True):
     List.uniqueFrom seen ys = [] :=
   match ys with
     | [] => byComputing
@@ -250,7 +250,7 @@ theorem List.uniqueUnique ∀ [auto ord: Ord a] (xs: List a): List.unique (List.
 
 --| Appending elements the list has already doesn't change its `unique`.
 theorem List.uniqueAppendSeen ∀ [auto ord: Ord a] (xs ys: List a)
-    (sub: ∀ (y: a) => y ∈ ys → y ∈ xs):
+    (sub: ∀ (y ∈ ys) => y ∈ xs):
     List.unique (List.append xs ys) = List.unique xs :=
   rewrite List.uniqueUniqueDecEq (List.append xs ys), List.uniqueUniqueDecEq xs then
     List.uniqueFromAppendSeen [eq := ord.eq] [] xs ys (y m => Inr (sub y m))
@@ -314,7 +314,7 @@ theorem List.isDistinctFromSound ∀ [auto ord: Ord a] (seen: Set a) (xs: List a
 --| No repeats, and nothing seen already, passes.
 theorem List.isDistinctFromComplete ∀ [auto ord: Ord a] (seen: Set a) (xs: List a)
     (distinct: List.Distinct xs)
-    (unseen: ∀ (x: a) => x ∈ xs → Set.contains seen x = False):
+    (unseen: ∀ (x ∈ xs) => Set.contains seen x = False):
     List.isDistinctFrom seen xs = True :=
   match xs with
     | [] => byComputing

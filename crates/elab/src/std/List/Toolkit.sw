@@ -328,33 +328,32 @@ theorem List.anyTrueElim: ∀ (xs: List a) (p: a → Bool) (goal: Prop) => List.
 
 --| `xs.any p` is true exactly when some element passes.
 @[reading]
-theorem List.anyReads ∀ (xs: List a) (p: a → Bool): xs.any p ↔ ∃ (x: a) => x ∈ xs ∧ p x := {
-  forward = h => List.anyTrueElim xs p (∃ (x: a) => x ∈ xs ∧ p x = True) h (x m px => Witness x (Both m px)),
+theorem List.anyReads ∀ (xs: List a) (p: a → Bool): xs.any p ↔ ∃ (x ∈ xs) => p x := {
+  forward = h => List.anyTrueElim xs p (∃ (x ∈ xs) => p x = True) h (x m px => Witness x (Both m px)),
   backward = h => Exists.elim h (x found => List.anyOfMem xs p x found.right found.left)
 }
 
 --| `xs.any p` is false exactly when no element passes.
 @[reading]
-theorem List.anyReadsFalse ∀ (xs: List a) (p: a → Bool): xs.any p = False ↔ ∀ (x: a) => x ∈ xs → p x = False :=
-  match xs with
-    | [] => { forward = h x m => m.impossible, backward = h => byComputing }
-    | [y, ..ys] =>
-      match c: p y with
-        | True => {
-          forward = h => (Bool.falseNotTrue h.flipped).impossible,
-          backward = h => Void.impossible (Bool.falseNotTrue (Eq.flipped (Eq.trans c.flipped (h y (Inl byComputing)))))
-        }
-        | False => {
-          forward = h x m =>
-            match m with
-              | Inl e => J (z q => p z = False) c e
-              | Inr m => (List.anyReadsFalse ys p).forward h x m,
-          backward = h => (List.anyReadsFalse ys p).backward (x m => h x (Inr m))
-        }
+theorem List.anyReadsFalse ∀ (xs: List a) (p: a → Bool): xs.any p = False ↔ ∀ (x ∈ xs) => p x = False := match xs with
+  | [] => { forward = h x m => m.impossible, backward = h => byComputing }
+  | [y, ..ys] =>
+    match c: p y with
+      | True => {
+        forward = h => (Bool.falseNotTrue h.flipped).impossible,
+        backward = h => Void.impossible (Bool.falseNotTrue (Eq.flipped (Eq.trans c.flipped (h y (Inl byComputing)))))
+      }
+      | False => {
+        forward = h x m =>
+          match m with
+            | Inl e => J (z q => p z = False) c e
+            | Inr m => (List.anyReadsFalse ys p).forward h x m,
+        backward = h => (List.anyReadsFalse ys p).backward (x m => h x (Inr m))
+      }
 
 --| `xs.all p` is true exactly when every element passes.
 @[reading]
-theorem List.allReads ∀ (xs: List a) (p: a → Bool): xs.all p ↔ ∀ (x: a) => x ∈ xs → p x := match xs with
+theorem List.allReads ∀ (xs: List a) (p: a → Bool): xs.all p ↔ ∀ (x ∈ xs) => p x := match xs with
   | [] => { forward = h x m => m.impossible, backward = h => byComputing }
   | [y, ..ys] =>
     match c: p y with
@@ -372,24 +371,22 @@ theorem List.allReads ∀ (xs: List a) (p: a → Bool): xs.all p ↔ ∀ (x: a) 
 
 --| `xs.all p` is false exactly when some element fails.
 @[reading]
-theorem List.allReadsFalse ∀ (xs: List a) (p: a → Bool): xs.all p = False ↔ ∃ (x: a) => x ∈ xs ∧ p x = False :=
-  match xs with
-    | [] => {
-      forward = h => (Bool.falseNotTrue h.flipped).impossible,
-      backward = h => Exists.elim h (x found => found.left.impossible)
-    }
-    | [y, ..ys] =>
-      match c: p y with
-        | True => {
-          forward = h =>
-            Exists.elim ((List.allReadsFalse ys p).forward h) (x found =>
-              Witness x (Both (Inr found.left) found.right)),
-          backward = match
-            | Witness x (Both (Inl e) px) =>
-              Void.impossible (Bool.falseNotTrue (Eq.trans (Eq.flipped (J (z q => p z = False) px e.flipped)) c))
-            | Witness x (Both (Inr m) px) => (List.allReadsFalse ys p).backward (Witness x (Both m px))
-        }
-        | False => { forward = h => Witness y (Both (Inl byComputing) c), backward = h => byComputing }
+theorem List.allReadsFalse ∀ (xs: List a) (p: a → Bool): xs.all p = False ↔ ∃ (x ∈ xs) => p x = False := match xs with
+  | [] => {
+    forward = h => (Bool.falseNotTrue h.flipped).impossible,
+    backward = h => Exists.elim h (x found => found.left.impossible)
+  }
+  | [y, ..ys] =>
+    match c: p y with
+      | True => {
+        forward = h =>
+          Exists.elim ((List.allReadsFalse ys p).forward h) (x found => Witness x (Both (Inr found.left) found.right)),
+        backward = match
+          | Witness x (Both (Inl e) px) =>
+            Void.impossible (Bool.falseNotTrue (Eq.trans (Eq.flipped (J (z q => p z = False) px e.flipped)) c))
+          | Witness x (Both (Inr m) px) => (List.allReadsFalse ys p).backward (Witness x (Both m px))
+      }
+      | False => { forward = h => Witness y (Both (Inl byComputing) c), backward = h => byComputing }
 
 --| `List.contains xs x` is `True` exactly when `x` is in `xs`: the reading
 --| of `contains`, so a fact `xs.contains x = True` is taken apart as `x ∈ xs`
@@ -1397,7 +1394,7 @@ theorem List.sumByCongRangeFrom ∀ [auto add: Add c] (f g: Nat → c) (c s: Nat
 
 --| Sums agree when their terms agree on the list's elements.
 theorem List.sumByCongMem ∀ [auto add: Add b] (xs: List a) (f g: a → b)
-    (agree: ∀ (x: a) => x ∈ xs → f x = g x):
+    (agree: ∀ (x ∈ xs) => f x = g x):
     List.sumBy xs f = List.sumBy xs g :=
   List.foldLeftCongMem xs Add.zero (acc x => acc + f x) (acc x => acc + g x) (acc x m =>
     Eq.cong (t => acc + t) (agree x m))
