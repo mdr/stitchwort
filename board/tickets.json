@@ -35038,19 +35038,20 @@
     {
       "id": 5459,
       "title": "stitchwort explain: write entries for the remaining ~177 codes (docs/codes/CODE.md: title, 2-3 sentences, sw broken + sw fixed blocks checked by codes::entry_examples_check; examples/reject/*.sw has minimal files for many), and examples for the 26 text-only entries; confirm E-IMPORT and E-MISMATCH (only in tests) aren't real codes",
-      "status": "doing",
-      "agent": "DeepSeek",
-      "where": ".claude/worktrees/scratch-sw-5459",
+      "status": "next",
+      "agent": "",
+      "where": "",
       "labels": [
         "kind:docs",
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "Follow-up to SW-5442 (1 Dec 2026). Mechanical: DeepSeek, in batches of ~40 codes; run codes::entry_examples_check and codes::every_code_is_listed by name. See docs/codes/README.md.\n\nBatch 1 merged (869f15424): 40 E- codes, 30 with checked examples, 10 text only (internal, cache, run-time E-FAIL, CLI-only goal --at, project-only E-FILE-MODE/E-EXTENSION-CLASH). 102 of 239 explained. Model result (batch 1): DeepSeek, worked, ~35 min (est. 30). codes:: 5 passed; entry_examples_check now 73 s (82 examples, prelude loaded uncached each): make it reuse a cache before more batches. Left: ~137 codes.",
+      "body": "Follow-up to SW-5442 (1 Dec 2026). Mechanical: DeepSeek, in batches of ~40 codes; run codes::entry_examples_check and codes::every_code_is_listed by name. See docs/codes/README.md.\n\nBatch 1 merged (869f15424): 40 E- codes, 30 with checked examples, 10 text only (internal, cache, run-time E-FAIL, CLI-only goal --at, project-only E-FILE-MODE/E-EXTENSION-CLASH). 102 of 239 explained. Model result (batch 1): DeepSeek, worked, ~35 min (est. 30). codes:: 5 passed; entry_examples_check now 73 s (82 examples, prelude loaded uncached each): make it reuse a cache before more batches. Left: ~137 codes.\n\nBatch 2 merged (85cb4dab5): 45 E- codes (text only where no single file can raise them: I/O, run-only, project-level, internal; E-NO-INPUT is emitted only by a renderer test, entry says so); explain_prints_entry_and_unexplained now uses E-RUNTIME. ~147 of 239 explained. Model result (batch 2): DeepSeek, worked, ~40 min (est. 30). entry_examples_check 85 s.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": [
-        "869f15424"
+        "869f15424",
+        "85cb4dab5"
       ]
     },
     {
