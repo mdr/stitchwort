@@ -1,5 +1,5 @@
 {
-  "next": 5437,
+  "next": 5438,
   "tickets": [
     {
       "id": 47,
@@ -34538,10 +34538,20 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's: 'we have like a result type which is isomorphic but has a semantic implication for humans reading it ... either is maybe more neutral.' Std's only data sum is Result (Ok/Err, orFail, failure wording); the propositional Or (Inl/Inr) exists. Cases: Advent of Types distribute: (a, Either b c) → Either (a, b) (a, c) (AoC declared its own Either); a choice between two instruction kinds; splitting a list two ways. Clash: Left/Right are constructors in programs (Aoc.Common Direction, AoC 2025 day 1 and 7 Turn, 2020 day 12 Side). Options: Either with Left/Right outside the prelude (import Std (Either)), or Inl/Inr-style names, maybe a ⊕ type operator (Lean's Sum). Plus List.partitionMap (xs: List a) (f: a → Either b c): (List b, List c); map/mapLeft/mapRight, elim/fold, swap, Result conversions, lemmas. Coordinate with SW-5431 (composition) for operator precedence if ⊕ is chosen.\n\nDesign note merged (docs/proposals/sum-type.md, Opus, 6 min, est. 30). Decisions on Matt's page: D3850 names (rec Either/Left/Right), D3851 prelude or import (rec import), D3852 ⊕ type operator (rec none for now). Stages: E1 Sonnet 30-40 min (type, API, partitionMap, instances, 17 lemmas), E2 docs 15 min.\n\nD3850-D3852 (Matt, 1 Dec 2026, accepted on the decisions page): D3850 Either / Left / Right; D3851 imported (import Std (Either)), not prelude; D3852 no ⊕ for now. Next: stage E1 (Sonnet, type, API, partitionMap, instances, lemmas; est. 35 min), then E2 docs.\n\nE1 done on lane/SW-5434: std/Either/Either.sw (type, API, 17 lemmas + 3 helper lemmas, List.partitionMap), DecEq/Ord/Show derived (work as-is), Key.sw now writes Key.Left/Key.Right (std-namespace clash with Either's), two accept examples + hash snapshots, prelude snapshot additions only.",
+      "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's: 'we have like a result type which is isomorphic but has a semantic implication for humans reading it ... either is maybe more neutral.' Std's only data sum is Result (Ok/Err, orFail, failure wording); the propositional Or (Inl/Inr) exists. Cases: Advent of Types distribute: (a, Either b c) → Either (a, b) (a, c) (AoC declared its own Either); a choice between two instruction kinds; splitting a list two ways. Clash: Left/Right are constructors in programs (Aoc.Common Direction, AoC 2025 day 1 and 7 Turn, 2020 day 12 Side). Options: Either with Left/Right outside the prelude (import Std (Either)), or Inl/Inr-style names, maybe a ⊕ type operator (Lean's Sum). Plus List.partitionMap (xs: List a) (f: a → Either b c): (List b, List c); map/mapLeft/mapRight, elim/fold, swap, Result conversions, lemmas. Coordinate with SW-5431 (composition) for operator precedence if ⊕ is chosen.\n\nDesign note merged (docs/proposals/sum-type.md, Opus, 6 min, est. 30). Decisions on Matt's page: D3850 names (rec Either/Left/Right), D3851 prelude or import (rec import), D3852 ⊕ type operator (rec none for now). Stages: E1 Sonnet 30-40 min (type, API, partitionMap, instances, 17 lemmas), E2 docs 15 min.\n\nD3850-D3852 (Matt, 1 Dec 2026, accepted on the decisions page): D3850 Either / Left / Right; D3851 imported (import Std (Either)), not prelude; D3852 no ⊕ for now. Next: stage E1 (Sonnet, type, API, partitionMap, instances, lemmas; est. 35 min), then E2 docs.\n\nE1 done on lane/SW-5434: std/Either/Either.sw (type, API, 17 lemmas + 3 helper lemmas, List.partitionMap), DecEq/Ord/Show derived (work as-is), Key.sw now writes Key.Left/Key.Right (std-namespace clash with Either's), two accept examples + hash snapshots, prelude snapshot additions only.\n\nE1 merged. Model result: Sonnet, worked, 10 min (est. 35). 17 lemma statements checked against the note: unchanged, none weakened; instances automatic. Std.Key's Left/Right clash on the short name inside std: Key.sw now writes Key.Left/Key.Right. Findings: check --std misses an ambiguous constructor in a text interpolation that test --std reports (SW-5437). Verified: hash_stability prelude/examples, pinned hashes, unreachable arms, lint_fix, bound_to_the_prelude, either examples: all pass. Next: E2 docs (DeepSeek).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "51b0d98fb",
+        "4e1bc98be",
+        "4a91d94da",
+        "a82f63fd7",
+        "66699c53a",
+        "2cfecc88b",
+        "4054e2113",
+        "5b974fa99",
+        "bc7bccc15"
+      ]
     },
     {
       "id": 5435,
@@ -34573,6 +34583,23 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5434's probes (1 Dec 2026), F1-F3 in its report.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5437,
+      "title": "check --std passes a std file whose \"${(Left 3 …)}\" interpolation has an ambiguous constructor (E-AMBIGUOUS); only test --std reports it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5434 E1 (1 Dec 2026), Std.Key's Left vs Either.Left inside std.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
