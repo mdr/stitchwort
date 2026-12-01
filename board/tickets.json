@@ -34885,9 +34885,9 @@
     {
       "id": 5451,
       "title": "Higher-order inference gaps found writing composition: an untyped lambda applied in place can't take its parameter types from its body ((g f => x => g (f x)) double succ 3, so (∘) double succ and [succ].map ((∘) double)); [double, succ].foldRight id (∘) 1 leaves the result's row unsettled ('applied to an argument, but its type is {_} (Nat → Nat)'); (f a) b through brackets counted as pure (see SW-5448)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5451",
       "labels": [
         "kind:bug",
         "impact:medium",
