@@ -100,3 +100,14 @@ test "points and coordinates" :=
 test "offsets and coordinates" := (by 2 (-3)).toCoords == down (-3) 2 ∧ (down (-3) 2).toOffset == by 2 (-3)
 test "a heading's step with y down is the grid step" :=
   headings.all (heading => (heading.toCoords: Coords YDown) == heading.toDirection.offset.toCoords)
+def clampedToTen (v: Int): Int := clampInt v (low := 0) (high := 10)
+
+test "an integer clamped into a range" :=
+  clampedToTen 5 == 5 ∧ clampedToTen (-3) == 0 ∧ clampedToTen 12 == 10 ∧ clampedToTen 0 == 0 ∧ clampedToTen 10 == 10
+test "a place clamped into a box is the nearest place in it" :=
+  let box: Box YDown := { low = down (-1) 5, high = down 3 8 }
+  box.clamp (down 1 6) == down 1 6
+    ∧ box.clamp (down 9 6) == down 3 6
+    ∧ box.clamp (down (-4) 20) == down (-1) 8
+    ∧ box.clamp (down 2 0) == down 2 5
+    ∧ box.onEdge (box.clamp (down 9 6))

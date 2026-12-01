@@ -185,6 +185,16 @@ def Box.onEdge (box: Box f) (coords: Coords f): Bool :=
 --| The places on the box's sides, in the order of `locations`.
 def Box.edge (box: Box f): List (Coords f) := box.locations.filter box.onEdge
 
+--| `v` clamped into `low ..= high`.
+def clampInt (v low high: Int): Int :=
+  if v < low then low
+  else if high < v then high
+  else v
+
+--| The nearest place in the box: each coordinate clamped into the box's range.
+def Box.clamp (box: Box f) (coords: Coords f): Coords f :=
+  { x = clampInt coords.x box.low.x box.high.x, y = clampInt coords.y box.low.y box.high.y }
+
 --| The smallest `x`, the left edge.
 def Box.left (box: Box f): Int := box.low.x
 

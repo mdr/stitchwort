@@ -1,6 +1,6 @@
 --| Part 1 is correct: `solvePart1`'s answer is the size of the largest
 --| finite area (`part1Correct`), and it has none exactly when every area is
---| infinite or empty (`part1None`).
+--| infinite (`part1None`).
 --|
 --| A coordinate that owns a location on the box's edge owns the locations
 --| straight out from it too, as far as you like, so its area is infinite
@@ -11,7 +11,17 @@
 
 namespace Aoc.Year2018.Day06.Proofs
 import Aoc.Common (..)
-import Aoc.Common.Proofs (boxAroundContains, boxContains, boxLocationsDistinct, boxMemEdge, boxMemLocations, boxOnEdge)
+import Aoc.Common.Proofs (
+  boxAroundContains,
+  boxContains,
+  boxLocationsDistinct,
+  boxMemEdge,
+  boxMemLocations,
+  boxOnEdge,
+  boxClampOnEdge,
+  boxClampThrough,
+  boxOutward
+)
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
 import Std (Bool, DecEq, Eq, List, Map, Nat, NonEmptyList, Option, Set, Void, byDecision)
@@ -53,9 +63,44 @@ def finiteKeep (infinite: Set Location): (Location, NearestCoordinate) → Optio
 def finiteOwners (coordinates: NonEmptyList Location): List Location :=
   owners coordinates |> .filterMap (finiteKeep (edgeOwners coordinates))
 
+--| The coordinates that own nothing on the box's edge: the finite areas.
+def finiteCoordinates (coordinates: NonEmptyList Location): List Location :=
+  coordinates.toList.filter (coordinate => coordinate ∉ edgeOwners coordinates)
+
+--| How many of the box's locations a coordinate with nothing on the edge
+--| owns, from the map of counts; 0 for a coordinate that owns none.
+def finiteCount (coordinates: NonEmptyList Location) (coordinate: Location): Nat :=
+  (Map.counts (finiteOwners coordinates)).getOr coordinate 0
+
 theorem solvePart1Steps ∀ (coordinates: NonEmptyList Location):
-    solvePart1 coordinates = (Map.counts (finiteOwners coordinates)).values.maximum :=
+    solvePart1 coordinates = (finiteCoordinates coordinates).maximumOf (finiteCount coordinates) :=
   byComputing
+
+--| `finiteCoordinates` lists the coordinates with nothing on the edge.
+theorem memFiniteCoordinates ∀ (coordinates: NonEmptyList Location) (coordinate: Location):
+    coordinate ∈ finiteCoordinates coordinates
+      ↔ coordinate ∈ coordinates.toList ∧ coordinate ∉ edgeOwners coordinates :=
+  {
+    forward = listed =>
+      let (member, kept) := List.memFilter coordinates.toList _ listed
+      (member, there => Bool.falseNotTrue (rewrite there at kept then kept)),
+    backward = (member, finite) =>
+      let absent: (edgeOwners coordinates).contains coordinate = False :=
+        match found: (edgeOwners coordinates).contains coordinate with
+          | True => (finite found).impossible
+          | False => byComputing
+      List.memFilterIntro coordinates.toList _ member (rewrite absent)
+  }
+
+--| A coordinate with nothing on the edge has its area's size for its count.
+theorem finiteCountArea ∀ (coordinates: NonEmptyList Location) (coordinate: Location)
+    (finite: coordinate ∉ edgeOwners coordinates):
+    AreaOf coordinates.toList coordinate (finiteCount coordinates coordinate) :=
+  let area := finiteArea coordinates coordinate finite
+  let same: finiteCount coordinates coordinate
+    = (Box.around coordinates).locations.count (ownerIs coordinates.toList coordinate) :=
+    rewrite Map.getOrCounts coordinate (finiteOwners coordinates) then countFiniteOwners coordinates coordinate finite
+  rewrite same then area
 
 theorem edgeKeepSome ∀ (box: Box YDown) (location owner: Location) (nearest: NearestCoordinate)
     (kept: edgeKeep box (location, nearest) = Some owner):
@@ -107,7 +152,7 @@ theorem edgeOwnerInfinite ∀ (coordinates: NonEmptyList Location)
     InfiniteArea coordinates.toList owner :=
   locations =>
     let steps := 1 + locations.sumBy (location => edge.distance location)
-    let (far, between, away) := outward (Box.around coordinates) edge onEdge steps
+    let (far, between, away) := boxOutward (Box.around coordinates) edge onEdge steps
     let farOwned :=
       (ownsThrough coordinates.toList owner far edge (c member =>
             between c (boxAroundContains coordinates c member))).backward owns
@@ -136,9 +181,9 @@ theorem ownedInBox ∀ (coordinates: NonEmptyList Location) (owner location: Loc
   match inside: box.contains location with
     | True => byComputing
     | False =>
-      let (onEdge, _) := clampOnEdge box location (aroundNonempty coordinates) inside
+      let (onEdge, _) := boxClampOnEdge box location (aroundNonempty coordinates) inside
       let between := (c: Location) (member: c ∈ coordinates.toList) =>
-        clampThrough box location c (boxAroundContains coordinates c member)
+        boxClampThrough box location c (boxAroundContains coordinates c member)
       let ownsEdge := (ownsThrough coordinates.toList owner location (box.clamp location) between).forward owns
       (finite ((memEdgeOwners coordinates owner).backward (box.clamp location, onEdge, ownsEdge))).impossible
 
@@ -262,84 +307,79 @@ theorem memFiniteOwnersExample: ({ x = 3, y = 4 }: Location) ∈ exampleCoordina
       ∧ ({ x = 3, y = 4 }: Location) ∉ edgeOwners exampleCoordinates :=
   memFiniteOwners exampleCoordinates { x = 3, y = 4 } byDecision
 
---| `solvePart1`'s answer is a finite area, not 0, and no finite area is larger.
+--| `solvePart1`'s answer is the largest finite area.
 --|
---| The answer is the largest count in the map of counts, and an owner's count
---| is its area when it has nothing on the edge (`countFiniteOwners`,
---| `finiteArea`); an owner of something on the edge has an infinite area
---| (`edgeOwnerInfinite`), and an empty area is no larger.
+--| The answer is the largest of the counts of the coordinates with nothing
+--| on the edge, and such a coordinate's count is its area
+--| (`finiteCountArea`); an owner of something on the edge has an infinite
+--| area (`edgeOwnerInfinite`), so isn't a finite area.
 theorem part1Some ∀ (coordinates: NonEmptyList Location) (size: Nat)
     (solved: solvePart1 coordinates = Some size):
-    LargestFiniteArea coordinates.toList size ∧ size ≠ 0 :=
-  let counts := Map.counts (finiteOwners coordinates)
-  let (most, atMost) := List.maximumSome counts.values size (rewrite solvePart1Steps coordinates at solved then solved)
-  let (owner, found) := (Map.memValues counts size).forward most
-  let positive := Map.countsPositive (finiteOwners coordinates) owner size found
-  let counted := Map.countsGet (finiteOwners coordinates) owner size found
-  let (member, finite) := memFiniteOwners coordinates owner (memOfCount _ owner (arithmetic))
-  let area := finiteArea coordinates owner finite
-  let same: (Box.around coordinates).locations.count (ownerIs coordinates.toList owner) = size :=
-    arithmetic [countFiniteOwners coordinates owner finite]
+    LargestFiniteArea coordinates.toList size :=
+  let (most, atMost) :=
+    List.maximumSome
+      ((finiteCoordinates coordinates).map (finiteCount coordinates))
+      size
+      (rewrite solvePart1Steps coordinates at solved then solved)
+  let (owner, listed, counted) := List.memMapElim _ size _ most
+  let (member, finite) := (memFiniteCoordinates coordinates owner).forward listed
   (
-    (
-      (owner, member, rewrite same at area then area),
-      other otherSize otherIn otherArea =>
-        if infinite: other ∈ edgeOwners coordinates then
-          let (edge, onEdge, owns) := (memEdgeOwners coordinates other).forward infinite
-          (areaNotInfinite _ other otherSize otherArea
-            (edgeOwnerInfinite coordinates other edge onEdge owns)).impossible
-        else
-          let otherSame := areaUnique _ other _ _ otherArea (finiteArea coordinates other infinite)
-          let otherCount := countFiniteOwners coordinates other infinite
-          if zero: otherSize = 0 then arithmetic
-          else
-            atMost otherSize
-              ((Map.memCountsValues (finiteOwners coordinates) otherSize zero).backward (other, arithmetic))
-    ),
-    arithmetic
+    (owner, member, rewrite counted at finiteCountArea coordinates owner finite),
+    other otherSize otherIn otherArea =>
+      if infinite: other ∈ edgeOwners coordinates then
+        let (edge, onEdge, owns) := (memEdgeOwners coordinates other).forward infinite
+        (areaNotInfinite _ other otherSize otherArea (edgeOwnerInfinite coordinates other edge onEdge owns)).impossible
+      else
+        let otherSame := areaUnique _ other _ _ otherArea (finiteCountArea coordinates other infinite)
+        let otherListed := (memFiniteCoordinates coordinates other).backward (otherIn, infinite)
+        let bound :=
+          atMost
+            (finiteCount coordinates other)
+            (List.memMap (finiteCoordinates coordinates) other otherListed (finiteCount coordinates))
+        arithmetic
   )
 
 --| Part 1's answer is the size of the largest finite area.
 theorem part1Correct ∀ (coordinates: NonEmptyList Location) (size: Nat)
     (solved: solvePart1 coordinates = Some size):
     LargestFiniteArea coordinates.toList size :=
-  (part1Some coordinates size solved).left
+  part1Some coordinates size solved
 
---| Part 1 has no answer exactly when every area is infinite or empty. An
---| area is empty only when two coordinates are at the same place; it counts
---| as finite, of size 0, and `solvePart1` gives no answer there rather than 0.
+--| Part 1 has no answer exactly when every area is infinite. An empty area
+--| (two coordinates at the same place) is finite, of size 0, so it gives
+--| the answer 0.
 --|
---| An owner of something on the edge has an infinite area; any other's count
---| in the map is its area, so with no counts every such area is empty, and
---| an answer would be a nonzero finite area (`part1Some`).
+--| An owner of something on the edge has an infinite area; any other
+--| coordinate is in the list `solvePart1` takes the largest count of.
 theorem part1None ∀ (coordinates: NonEmptyList Location):
     solvePart1 coordinates = None
-      ↔ ∀ (coordinate: Location) => coordinate ∈ coordinates.toList
-        → InfiniteArea coordinates.toList coordinate ∨ AreaOf coordinates.toList coordinate 0 :=
+      ↔ ∀ (coordinate: Location) => coordinate ∈ coordinates.toList → InfiniteArea coordinates.toList coordinate :=
   {
     forward = none =>
       coordinate member =>
         if infinite: coordinate ∈ edgeOwners coordinates then
           let (edge, onEdge, owns) := (memEdgeOwners coordinates coordinate).forward infinite
-          Inl (edgeOwnerInfinite coordinates coordinate edge onEdge owns)
+          edgeOwnerInfinite coordinates coordinate edge onEdge owns
         else
-          let area := finiteArea coordinates coordinate infinite
-          let counted := countFiniteOwners coordinates coordinate infinite
-          let size := (Box.around coordinates).locations.count (ownerIs coordinates.toList coordinate)
-          if zero: size = 0 then Inr (rewrite zero at area then area)
-          else
-            (List.maximumNone
-              (Map.counts (finiteOwners coordinates)).values
-              (rewrite solvePart1Steps coordinates at none then none)
-              size
-              ((Map.memCountsValues (finiteOwners coordinates) size zero).backward (coordinate, counted))).impossible,
+          (List.maximumNone
+            ((finiteCoordinates coordinates).map (finiteCount coordinates))
+            (rewrite solvePart1Steps coordinates at none then none)
+            (finiteCount coordinates coordinate)
+            (List.memMap
+              (finiteCoordinates coordinates)
+              coordinate
+              ((memFiniteCoordinates coordinates coordinate).backward (member, infinite))
+              (finiteCount coordinates))).impossible,
     backward = all =>
       match found: solvePart1 coordinates with
         | None => byComputing
         | Some size =>
-          let (largest, nonzero) := part1Some coordinates size found
-          let (coordinate, member, area) := largest.left
-          match all coordinate member with
-            | Inl infinite => (areaNotInfinite _ coordinate size area infinite).impossible
-            | Inr empty => (nonzero (areaUnique _ coordinate size 0 area empty)).impossible
+          let (most, _) :=
+            List.maximumSome
+              ((finiteCoordinates coordinates).map (finiteCount coordinates))
+              size
+              (rewrite solvePart1Steps coordinates at found then found)
+          let (owner, listed, counted) := List.memMapElim _ size _ most
+          let (member, finite) := (memFiniteCoordinates coordinates owner).forward listed
+          (areaNotInfinite _ owner _ (finiteCountArea coordinates owner finite) (all owner member)).impossible
   }

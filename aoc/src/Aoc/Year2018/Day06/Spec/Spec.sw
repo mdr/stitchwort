@@ -11,9 +11,9 @@
 --| doesn't say whether that can happen; the spec allows it.
 --|
 --| The proofs (Proofs/) show that `solvePart1`'s answer is the largest
---| finite area, that it gives none exactly when every area is infinite or
---| empty, and that `solvePart2`'s answer, when it doesn't fail, is the size
---| of the region, failing exactly when its check of the box's edge does.
+--| finite area, that it gives none exactly when every area is infinite, and
+--| that `solvePart2`'s answer, when it doesn't fail, is the size of the
+--| region, failing exactly when its check of the box's edge does.
 
 namespace Aoc.Year2018.Day06.Spec
 import Aoc.Year2018.Day06 (..)

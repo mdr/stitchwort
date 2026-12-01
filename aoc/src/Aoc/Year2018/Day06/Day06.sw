@@ -37,13 +37,16 @@ def findNearestCoordinate (coordinates: List Location) (location: Location): Nea
 --| The size of the largest finite area. A coordinate closest to a location
 --| on the box's edge has an infinite area: from there, every step outwards
 --| adds 1 to the distance to every coordinate, so it stays closest forever.
---| Every other coordinate's area lies inside the box. `None` if every area
---| is infinite.
+--| Every other coordinate's area lies inside the box, so it is the number
+--| of the box's locations it owns, which is 0 for a coordinate listed twice
+--| (the two tie everywhere). `None` if every area is infinite.
 def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let box := Box.around coordinates
   let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Unique owner) if box.onEdge location => owner) |> .toSet
-  owners.filterMap (match some | (_, Unique owner) if owner ∉ infinite => owner) |> Map.counts |> .values |> .maximum
+  let counts := owners.filterMap (match some | (_, Unique owner) if owner ∉ infinite => owner) |> Map.counts
+  coordinates.toList.filter (coordinate => coordinate ∉ infinite)
+    |> .maximumOf (coordinate => counts.getOr coordinate 0)
 
 --| The sum of the distances from `location` to every coordinate.
 def totalDistance (coordinates: NonEmptyList Location) (location: Location): Nat :=
