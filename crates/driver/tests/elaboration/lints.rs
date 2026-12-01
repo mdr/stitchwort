@@ -74,6 +74,7 @@ fn clause_lambda_fixes_keep_every_hash() {
         "lint-named-arguments.sw",
         "lint-range.sw",
         "lint-membership.sw",
+        "lint-bounded-forall.sw",
     ] {
         let (path, text) = example(name);
         let before = checked(&path, &text);
@@ -230,6 +231,20 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
             .as_slice(),
         ),
         (
+            "lint-bounded-forall.sw",
+            [
+                "Prop := ∀ (x ∈ xs) => x = x\n",
+                "Prop := ∀ (x ∈ s) => x = x\n",
+                "∀ (n: Nat) (x ∈ xs) => n = n",
+                "Prop := ∀ ((x: Nat) ∈ xs) => x = x\n",
+                "Prop := ∃ (x ∈ xs) => x = x\n",
+                "Prop := ∃ (x ∈ xs) => x > 10\n",
+                "∀ (x ∈ xs) => ∀ (y ∈ ys) => x = y",
+                "let all := ∀ (x ∈ xs) => x = x",
+            ]
+            .as_slice(),
+        ),
+        (
             "lint-nonempty-brackets.sw",
             [
                 "NonEmptyList Nat := [n]\n",
@@ -277,6 +292,7 @@ fn range_and_nonempty_brackets_stay_quiet_where_the_call_is_not_theirs() {
         "lint-nonempty-brackets-not-firing.sw",
         "lint-shadow-not-firing.sw",
         "lint-membership-not-firing.sw",
+        "lint-bounded-forall-not-firing.sw",
     ] {
         let (path, text) = example(name);
         let session = checked(&path, &text);

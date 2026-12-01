@@ -16,7 +16,7 @@
 //! fixes are.
 
 use stitchwort_core::registry::Builtin;
-use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Pattern};
+use stitchwort_syntax::ast::{BinOp, Expr, MatchKind, Mode, Pattern};
 use stitchwort_syntax::{Diagnostic, Severity, Span};
 
 use crate::module::{Ref, free_names_of};
@@ -169,6 +169,7 @@ pub const NONEMPTY_BRACKETS: &str = "L-NONEMPTY-BRACKETS";
 pub const MEMBERSHIP: &str = "L-MEMBERSHIP";
 pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
+pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -475,6 +476,18 @@ pub const LINTS: &[Lint] = &[
         doc: "a name a pattern binds (a match arm's, a lambda's, a `let`'s, a record's, or inside \
               a parameter's tuple) that nothing uses is written `_`",
     },
+    Lint {
+        name: "bounded-forall",
+        code: BOUNDED_FORALL,
+        level: Level::Hint,
+        class: FixClass::SameTerm,
+        looks: "`∀` and `∃` expressions: statements, definitions' and theorems' bodies, and tests",
+        fix: Some("Write ∀ (x ∈ c)"),
+        doc: "`∀ (x: T) => x ∈ c → P` is `∀ (x ∈ c) => P`, and `∃ (x: T) => x ∈ c ∧ P` is `∃ (x ∈ c) \
+              => P`, where the premise follows its variable, `c` doesn't mention it, and the \
+              proof of the premise isn't used; `((x: T) ∈ c)` where `T` is not what `c`'s \
+              elements have",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -707,6 +720,9 @@ pub(crate) struct LintFacts {
     /// The membership shapes (`xs.contains x`, `!xs.contains x`, `s.contains x
     /// = True`) checked where a `Bool` is expected.
     bool_membership: stitchwort_core::collections::HashSet<Span>,
+    /// The binders (their names' spans) of a `∀ (x: T) => x ∈ c → P` or an
+    /// `∃` written the long way whose `T` is `c`'s element type.
+    foldable: stitchwort_core::collections::HashSet<Span>,
 }
 
 impl Elaborator {
@@ -882,6 +898,18 @@ impl Elaborator {
     pub(crate) fn note_lint_bool_membership(&self, span: Span) {
         if self.recording_facts() {
             (self.goals.borrow_mut().lint_facts.bool_membership).insert(span);
+        }
+    }
+
+    /// Whether facts for lints are being recorded here.
+    pub(crate) fn lints_record_facts(&self) -> bool {
+        self.recording_facts()
+    }
+
+    /// The binder named at `name` has the type `c`'s elements have.
+    pub(crate) fn note_lint_foldable(&self, name: Span) {
+        if self.recording_facts() {
+            (self.goals.borrow_mut().lint_facts.foldable).insert(name);
         }
     }
 
@@ -1083,6 +1111,53 @@ impl Elaborator {
         }
     }
 
+    /// The bounded-quantifier hint at `expr`, a `∀` or an `∃` written with
+    /// its membership premise after its variable.
+    fn bounded_forall_at(&self, expr: &Expr) -> Option<Diagnostic> {
+        let fold = bounded_fold(expr)?;
+        let plain = fold.ty.is_none()
+            || self
+                .goals
+                .borrow()
+                .lint_facts
+                .foldable
+                .contains(&fold.name.span);
+        let (quantifier, joiner) = match expr {
+            Expr::Pi { .. } => ("∀", "→"),
+            _ => ("∃", "∧"),
+        };
+        let (short, label) = if plain {
+            ("(x ∈ c)", "`(x ∈ c)` says this shorter")
+        } else {
+            (
+                "((x: T) ∈ c)",
+                "`((x: T) ∈ c)` says this shorter, keeping the binder's type",
+            )
+        };
+        let note = if plain {
+            format!(
+                "the same term: `{quantifier} (x ∈ c) => P` is `{quantifier} (x: T) => x ∈ c {joiner} P`, \
+                 and the goal prints it that way too (docs/syntax.md, \"Logic notation\"); the \
+                 quick fix \"Write ∀ (x ∈ c)\" does it"
+            )
+        } else {
+            "the written type is not the element type `c` would give, so `((x: T) ∈ c)` keeps it: \
+             the same term (docs/syntax.md, \"Logic notation\"); the quick fix \"Write ∀ (x ∈ c)\" \
+             does it"
+                .to_string()
+        };
+        Some(
+            Diagnostic::hint(
+                BOUNDED_FORALL,
+                format!(
+                    "write `{quantifier} (x: T) => x ∈ c {joiner} P` as `{quantifier} {short} => P`"
+                ),
+            )
+            .with_label(fold.span, label)
+            .with_note(note),
+        )
+    }
+
     /// The membership lints in a declaration's statement, which the other
     /// lints don't read.
     fn signature_membership(
@@ -1095,6 +1170,7 @@ impl Elaborator {
         let mut children = Vec::new();
         while let Some(expr) = stack.pop() {
             self.membership_at(expr, seen, &mut found);
+            found.extend(self.bounded_forall_at(expr));
             children.clear();
             sub_expressions(expr, &mut children);
             stack.extend(children.iter().copied());
@@ -1405,6 +1481,7 @@ impl Elaborator {
                 }
             }
             self.membership_at(expr, &mut seen_members, &mut found);
+            found.extend(self.bounded_forall_at(expr));
             if site.theorem {
                 found.extend(take_apart(expr, &mut inner_calls));
             } else if let Expr::App(f, _) = expr {
@@ -1952,6 +2029,18 @@ pub fn fix_data(d: &Diagnostic) -> Option<String> {
 
 /// [`fix_data`] from the diagnostic's code and its labels' messages.
 pub fn fix_data_of<'a>(code: &str, mut labels: impl Iterator<Item = &'a str>) -> Option<String> {
+    if code == BOUNDED_FORALL {
+        // Whether the binder keeps its written type: the label says so.
+        let first = labels.next()?;
+        return Some(
+            if first.starts_with("`((") {
+                "typed"
+            } else {
+                "plain"
+            }
+            .to_string(),
+        );
+    }
     if code == UNUSED_PATTERN {
         // The text written in the name's place: `_`, or `name = _` for a
         // record field written by its name alone.
@@ -2213,6 +2302,110 @@ pub fn membership_parts(expr: &Expr) -> Option<Membership<'_>> {
         head,
         dotted,
         inner,
+    })
+}
+
+/// A `∀ (x: T) => x ∈ c → P` or `∃ (x: T) => x ∈ c ∧ P` that `∀ (x ∈ c) =>
+/// P` writes shorter (docs/proposals/bounded-quantifiers.md §8): found in
+/// the syntax alone.
+pub struct BoundedFold<'a> {
+    pub name: &'a stitchwort_syntax::ast::Name,
+    /// The binder's written type; `None` for a bare name.
+    pub ty: Option<&'a Expr>,
+    pub premise: &'a Expr,
+    pub range: &'a Expr,
+    /// What follows the premise and its `→` or `∧`.
+    pub rest: &'a Expr,
+    /// The whole `∀` or `∃`, from its keyword.
+    pub span: Span,
+}
+
+/// Whether `expr` mentions a variable written `name`, or a field of it.
+fn mentions_variable(expr: &Expr, name: &str) -> bool {
+    let mut stack = vec![expr];
+    let mut children = Vec::new();
+    while let Some(e) = stack.pop() {
+        if let Expr::Var(v) = e
+            && (v.text == name
+                || v.text
+                    .strip_prefix(name)
+                    .is_some_and(|r| r.starts_with('.')))
+        {
+            return true;
+        }
+        children.clear();
+        sub_expressions(e, &mut children);
+        stack.extend(children.iter().copied());
+    }
+    false
+}
+
+/// `expr`, a `∀` or an `∃`, as the long form of a bounded binder, if its
+/// last binder is followed by its own membership. A function type's
+/// binder that starts one byte after its span starts is a header's
+/// parameter, `(x: T): x ∈ c → P`, which no `∀` can fold.
+pub fn bounded_fold(expr: &Expr) -> Option<BoundedFold<'_>> {
+    let (name, ty, premise, rest, span) = match expr {
+        Expr::Pi {
+            name,
+            implicit: false,
+            auto: false,
+            dom,
+            cod,
+            span,
+        } => {
+            let Expr::Arrow(premise, rest) = &**cod else {
+                return None;
+            };
+            if name.span.start == span.start + 1 {
+                return None;
+            }
+            let ty = (!matches!(&**dom, Expr::Hole(h) if *h == name.span)).then_some(&**dom);
+            (name, ty, &**premise, &**rest, *span)
+        }
+        Expr::App(f, lambda) => {
+            let Expr::App(exists, _) = &**f else {
+                return None;
+            };
+            let Expr::Var(keyword) = &**exists else {
+                return None;
+            };
+            if keyword.text != "Std.Exists" {
+                return None;
+            }
+            let (name, ty, body, lam) = match &**lambda {
+                Expr::TypedLam(name, Mode::Explicit, ty, body, span) => {
+                    (name, Some(&**ty), &**body, *span)
+                }
+                Expr::Lam(names, body, span) if names.len() == 1 => {
+                    (&names[0], None, &**body, *span)
+                }
+                _ => return None,
+            };
+            let Expr::Binary(BinOp::And, premise, rest) = body else {
+                return None;
+            };
+            (name, ty, &**premise, &**rest, keyword.span.to(lam))
+        }
+        _ => return None,
+    };
+    let Expr::Binary(BinOp::In(_), elem, range) = premise else {
+        return None;
+    };
+    let Expr::Var(var) = &**elem else {
+        return None;
+    };
+    // A short form's premise is built with the binder's own name.
+    if var.text != name.text || var.span == name.span || mentions_variable(range, &name.text) {
+        return None;
+    }
+    Some(BoundedFold {
+        name,
+        ty,
+        premise,
+        range,
+        rest,
+        span,
     })
 }
 
