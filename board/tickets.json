@@ -33230,9 +33230,9 @@
     {
       "id": 5364,
       "title": "dev_doc test expects the old document shape for def x: Nat := 1 (size 27, Concat 4; now 28, Concat 3)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5364",
       "labels": [
         "kind:test",
         "impact:low"
@@ -33246,9 +33246,9 @@
     {
       "id": 5365,
       "title": "Playground example ex-abilities now reports an L-UNUSED-PATTERN hint (playground test expects ok:true with no warnings)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5364",
       "labels": [
         "kind:test",
         "impact:low"
@@ -33262,9 +33262,9 @@
     {
       "id": 5366,
       "title": "indexed_families test takes the first diagnostic and gets the L-MATCHES hint instead of E-NONEXHAUSTIVE",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5364",
       "labels": [
         "kind:test",
         "impact:low"
