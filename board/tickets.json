@@ -34098,7 +34098,7 @@
     {
       "id": 5411,
       "title": "Std: List.minUniqueBy / maxUniqueBy (the strictly smallest/largest by key, None on empty or tie) and a one-pass NonEmptyList.minMaxOf, with lemmas (AoC request)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5411",
       "labels": [
@@ -34106,10 +34106,12 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "AoC session for Matt, 1 Dec 2026, from the day 6 community survey (docs/comparisons/aoc-2018-day06-community.md): (1) List.minUniqueBy / List.maxUniqueBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a, the element with the strictly smallest (largest) key, None when empty or two tie; Day 6 needs 'the unique nearest coordinate, or a tie' and today writes minAllBy then matches [only] (two passes, builds a list); Scala's sim642 calls it minStrict; lemma xs.minUniqueBy f = Some x ↔ xs.minAllBy f = [x]. (2) one-pass NonEmptyList.minMaxOf (xs: NonEmptyList a) (f: a → b): (b, b) with lemmas that its parts are minimumOf and maximumOf; a bounding box takes four passes today. Names: orchestrator's call, following minAllBy/maximumOf. Don't edit AoC days; message the AoC session when it lands.",
+      "body": "AoC session for Matt, 1 Dec 2026, from the day 6 community survey (docs/comparisons/aoc-2018-day06-community.md): (1) List.minUniqueBy / List.maxUniqueBy [auto ord: Ord b] (xs: List a) (f: a → b): Option a, the element with the strictly smallest (largest) key, None when empty or two tie; Day 6 needs 'the unique nearest coordinate, or a tie' and today writes minAllBy then matches [only] (two passes, builds a list); Scala's sim642 calls it minStrict; lemma xs.minUniqueBy f = Some x ↔ xs.minAllBy f = [x]. (2) one-pass NonEmptyList.minMaxOf (xs: NonEmptyList a) (f: a → b): (b, b) with lemmas that its parts are minimumOf and maximumOf; a bounding box takes four passes today. Names: orchestrator's call, following minAllBy/maximumOf. Don't edit AoC days; message the AoC session when it lands.\n\nStatements checked by orchestrator: minUniqueByAllBy/maxUniqueByAllBy are the requested iff; minMaxOfFst/Snd equal minimumOf/maximumOf. Verifier: pins + prelude hashes 6, pass. Model result: Sonnet, worked, 13 min (est. 40).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "a973ad1dc"
+      ]
     }
   ]
 }
