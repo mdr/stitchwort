@@ -34735,7 +34735,7 @@
     {
       "id": 5443,
       "title": "check --fix: apply the Certain fixes that check --index already reports, in bulk (idea 4; Lom, X07, Zero)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5443",
       "labels": [
@@ -34743,7 +34743,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). crates/driver/src/fixes.rs rates fixes Certain or Check.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). crates/driver/src/fixes.rs rates fixes Certain or Check.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\ncheck --fix implemented (crates/cli/src/check_fix.rs): child 'check --index' rounds, applies first certain non-lint fix per error diagnostic, cap 5 rounds, --dry-run (first round only), --json. Tests: crates/cli/tests/tools/check_fix.rs (4 pass). Not done: --std (no index there); fix corpus beyond these tests.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
