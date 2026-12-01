@@ -185,7 +185,7 @@ def NonEmptyList.sortBy (xs: NonEmptyList a) (cmp: a → a → Ordering): NonEmp
 def NonEmptyList.sort [auto ord: Ord a] (xs: NonEmptyList a): NonEmptyList a := NonEmptyList.sortBy xs Ord.compare
 
 --| Whether `x` is one of the elements, by its `DecEq` ([`NonEmptyList.containsToList`]).
-def NonEmptyList.contains [auto eq: DecEq a] (xs: NonEmptyList a) (x: a): Bool := List.contains xs.toList x
+def NonEmptyList.contains [auto eq: DecEq a] (xs: NonEmptyList a) (x: a): Bool := x ∈ xs.toList
 
 --| Whether `p` holds for some element ([`NonEmptyList.anyToList`]).
 def NonEmptyList.any (xs: NonEmptyList a) (p: a → {e} Bool): {e} Bool := List.any xs.toList p

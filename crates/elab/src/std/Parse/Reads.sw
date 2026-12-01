@@ -828,7 +828,7 @@ theorem Parse.readsAtMark ∀ (k: Parse.Mark t → {Parse t} a) (spec: List t �
 --| the rest of the input at `start`.
 theorem Parse.readsAtLeft ∀ (start: Parse.Mark t):
     Parse.ReadsAt start (() => Parse.mark().rest) (read value => read = [] ∧ value = start.rest) :=
-  Parse.readsAtMark (here => here.rest) _ start (Parse.readsAtDone start start.rest (byComputing, byComputing))
+  Parse.readsAtMark (.rest) _ start (Parse.readsAtDone start start.rest (byComputing, byComputing))
 
 --| [`Parse.readsWeaken`] from one mark.
 @[walk.weaken]
@@ -2171,7 +2171,7 @@ theorem Parse.readsAttempt ∀ [inv: Parse.Invariant t] (p: () → {Parse t} a) 
 --| in order and not overlapping, with anything before, between and after
 --| the parts.
 def Parse.Scattered (spec: List t → a → Prop): (text: List t) → (values: List a) → Prop
-  | read, [] => Unit
+  | _, [] => Unit
   | read, [value, ..values] =>
     ∃ (skipped: List t) => ∃ (first: List t) => ∃ (rest: List t) => read = skipped ++ (first ++ rest)
       ∧ spec first value

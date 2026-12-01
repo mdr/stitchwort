@@ -22,7 +22,7 @@ theorem Set.sizeToList ∀ (s: Set k [ord := o]): Set.size s = List.length (Set.
 -- `contains` is `get` finding `()`, so the same `contains` everywhere means
 -- the same keys.
 def Set.present: (option: Option ()) → Bool
-  | Some u => True
+  | Some _ => True
   | None => False
 
 theorem Set.containsPresent ∀ [auto ord: Ord k] (key: k) (m: Map k ()):
@@ -555,7 +555,7 @@ theorem Set.containsFilterIff ∀ [auto ord: Ord k] (s: Set k) (key: k) (p: k �
 theorem Set.containsFoldRemove ∀ [auto ord: Ord k] (keys: List k) (s: Set k) (key: k):
     (key ∈ List.foldLeft keys s Set.remove) ↔ ((key ∈ s) ∧ (key ∉ keys)) :=
   match keys with
-    | [] => { forward = held => Both held (none => none), backward = held => held.left }
+    | [] => { forward = held => Both held (none => none), backward = .left }
     | [first, ..rest] =>
       let later := Set.containsFoldRemove rest (Set.remove s first) key
       {

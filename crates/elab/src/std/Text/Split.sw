@@ -38,8 +38,8 @@ theorem Text.joinSplit ∀ (t: Text) (s: Char): Text.join (Text.split t s).toLis
 @[tailrec]
 def Text.splitOnLoop (sep: List Char) (n: Nat) (cur: List Char) (acc: List Text):
     (chars: List Char) → (skip: Nat) → NonEmptyList Text
-  | [], skip => NonEmptyList.reverse { head = MkText (List.reverseOnto cur []), tail = acc }
-  | [char, ..chars], Succ skip => Text.splitOnLoop sep n cur acc chars skip
+  | [], _ => NonEmptyList.reverse { head = MkText (List.reverseOnto cur []), tail = acc }
+  | [_, ..chars], Succ skip => Text.splitOnLoop sep n cur acc chars skip
   | [char, ..chars], Zero =>
     let hit := Text.startsWithChars sep [char, ..chars]
     Text.splitOnLoop sep n

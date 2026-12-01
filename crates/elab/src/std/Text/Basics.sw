@@ -10,7 +10,7 @@ def Text.length (text: Text): Nat := text.toList.length
 --| Whether the text has no characters.
 def Text.isEmpty: (text: Text) → Bool
   | MkText [] => True
-  | MkText [char, ..chars] => False
+  | MkText [_, .._] => False
 
 --| `text.isEmpty` reads as `text.toList = []`.
 @[reading]
@@ -189,7 +189,7 @@ def Text.splitList (text: Text) (separator: Char): List Text := Text.splitChars 
 
 --| The texts with `separator` between them: `Text.join (Text.split text separator).toList separator = text` ([`Text.joinSplit`]).
 def Text.join: (texts: List Text) → (separator: Char) → Text
-  | [], separator => MkText []
+  | [], _ => MkText []
   | [text, ..texts], separator => MkText (Text.joinChars separator (Text.toList text) (Text.charListsOf texts))
 
 --| The fields joined into one list of characters, the characters of `separator` between each two.
@@ -202,7 +202,7 @@ def Text.joinTextChars (separator field: List Char): (fields: List (List Char)) 
 --| It is written like `Text.join`, with the list first; `List.joinWith` pipes.
 @[noReceiver]
 def Text.joinWith: (texts: List Text) → (separator: Text) → Text
-  | [], separator => MkText []
+  | [], _ => MkText []
   | [text, ..texts], separator =>
     MkText (Text.joinTextChars (Text.toList separator) (Text.toList text) (Text.charListsOf texts))
 
@@ -279,8 +279,8 @@ def Text.sameChar (a b: Char): Bool := Nat.equal (Char.toNat a) (Char.toNat b)
 --| Whether the second list of characters starts with the first.
 @[tailrec]
 def Text.startsWithChars: (prefix: List Char) → (chars: List Char) → Bool
-  | [], ys => True
-  | [p, ..ps], [] => False
+  | [], _ => True
+  | [_, .._], [] => False
   | [p, ..ps], [y, ..ys] => if Text.sameChar p y then Text.startsWithChars ps ys else False
 
 --| Whether `needle` occurs in the list of characters.

@@ -32,16 +32,16 @@ type Ring.Env: Type = | MkEnv (nats: List Nat) (ints: List Int)
 --| The `i`th entry, or 0 past the end.
 @[tailrec]
 def Ring.natAt: (xs: List Nat) → (i: Nat) → Nat
-  | [], i => 0
-  | [x, ..xs], Zero => x
-  | [x, ..xs], Succ i => Ring.natAt xs i
+  | [], _ => 0
+  | [x, .._], Zero => x
+  | [_, ..xs], Succ i => Ring.natAt xs i
 
 --| The `i`th entry of a list of integers, or 0 past the end.
 @[tailrec]
 def Ring.intAt: (xs: List Int) → (i: Nat) → Int
-  | [], i => OfNat 0
-  | [x, ..xs], Zero => x
-  | [x, ..xs], Succ i => Ring.intAt xs i
+  | [], _ => OfNat 0
+  | [x, .._], Zero => x
+  | [_, ..xs], Succ i => Ring.intAt xs i
 
 --| A quoted `Nat` side of an equation, as `algebra` reads it. Each node means what the surface syntax computes to,
 --| so a quoted side converts with the side it quotes: `NSucc` is `Succ`,
@@ -101,22 +101,22 @@ def Ring.ZExpr.allHold (env: Ring.Env): (pairs: List (Pair Ring.ZExpr Ring.ZExpr
 --| The hypotheses' left sides added up.
 def Ring.NExpr.lefts: (pairs: List (Pair Ring.NExpr Ring.NExpr)) → Ring.NExpr
   | [] => NNum 0
-  | [MkPair l r, ..hs] => NAdd l (Ring.NExpr.lefts hs)
+  | [MkPair l _, ..hs] => NAdd l (Ring.NExpr.lefts hs)
 
 --| The hypotheses' right sides added up.
 def Ring.NExpr.rights: (pairs: List (Pair Ring.NExpr Ring.NExpr)) → Ring.NExpr
   | [] => NNum 0
-  | [MkPair l r, ..hs] => NAdd r (Ring.NExpr.rights hs)
+  | [MkPair _ r, ..hs] => NAdd r (Ring.NExpr.rights hs)
 
 --| The `Int` hypotheses' left sides added up.
 def Ring.ZExpr.lefts: (pairs: List (Pair Ring.ZExpr Ring.ZExpr)) → Ring.ZExpr
   | [] => ZNum (OfNat 0)
-  | [MkPair l r, ..hs] => ZAdd l (Ring.ZExpr.lefts hs)
+  | [MkPair l _, ..hs] => ZAdd l (Ring.ZExpr.lefts hs)
 
 --| The `Int` hypotheses' right sides added up.
 def Ring.ZExpr.rights: (pairs: List (Pair Ring.ZExpr Ring.ZExpr)) → Ring.ZExpr
   | [] => ZNum (OfNat 0)
-  | [MkPair l r, ..hs] => ZAdd r (Ring.ZExpr.rights hs)
+  | [MkPair _ r, ..hs] => ZAdd r (Ring.ZExpr.rights hs)
 
 -- Variables
 
@@ -128,18 +128,18 @@ def Ring.twice: (n: Nat) → Nat
 --| The list without its first entry (empty for an empty list).
 def Ring.natTail: (xs: List Nat) → List Nat
   | [] => []
-  | [x, ..xs] => xs
+  | [_, ..xs] => xs
 
 --| The list without its first entry (empty for an empty list).
 def Ring.intTail: (xs: List Int) → List Int
   | [] => []
-  | [x, ..xs] => xs
+  | [_, ..xs] => xs
 
 --| The value of variable `v`: `Nat` atom `v / 2` for an even `v`, `Int` atom `v / 2` for an odd one.
 @[tailrec]
 def Ring.lookup: (naturals: List Nat) → (integers: List Int) → (v: Nat) → Int
-  | ns, is, Zero => OfNat (Ring.natAt ns 0)
-  | ns, is, Succ Zero => Ring.intAt is 0
+  | ns, _, Zero => OfNat (Ring.natAt ns 0)
+  | _, is, Succ Zero => Ring.intAt is 0
   | ns, is, Succ (Succ v) => Ring.lookup (Ring.natTail ns) (Ring.intTail is) v
 
 --| The value of variable `v` in `env`.
@@ -169,8 +169,8 @@ def Ring.Poly.eval (env: Ring.Env): (poly: List Ring.Mono) → Int
 @[tailrec]
 def Ring.cmp: (xs: List Nat) → (ys: List Nat) → Ordering
   | [], [] => Equal
-  | [], [w, ..ws] => Less
-  | [v, ..vs], [] => Greater
+  | [], [_, .._] => Less
+  | [_, .._], [] => Greater
   | [v, ..vs], [w, ..ws] => if Nat.equal v w then Ring.cmp vs ws else (if Nat.leq v w then Less else Greater)
 
 --| A variable into a sorted list of variables.
@@ -185,7 +185,7 @@ def Ring.mulVars: (xs: List Nat) → (ys: List Nat) → List Nat
 
 --| `c * vs` in front of `rest`, unless `c` is 0.
 def Ring.cons: (c: Int) → (vs: List Nat) → (rest: List Ring.Mono) → List Ring.Mono
-  | OfNat Zero, vs, p => p
+  | OfNat Zero, _, p => p
   | OfNat (Succ n), vs, p => [MkMono (OfNat (Succ n)) vs, ..p]
   | NegSucc n, vs, p => [MkMono (NegSucc n) vs, ..p]
 
@@ -211,7 +211,7 @@ def Ring.scale (c: Int) (vs: List Nat): (poly: List Ring.Mono) → List Ring.Mon
 
 --| The product of two polynomials in normal form, in normal form.
 def Ring.mul: (poly: List Ring.Mono) → (other: List Ring.Mono) → List Ring.Mono
-  | [], q => []
+  | [], _ => []
   | [MkMono c vs, ..p], q => Ring.add (Ring.scale c vs q) (Ring.mul p q)
 
 --| A polynomial negated: `-p`.

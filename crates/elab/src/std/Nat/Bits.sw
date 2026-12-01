@@ -26,7 +26,7 @@ theorem Nat.halfDivPow ∀ (n k: Nat): n / 2 / Nat.pow 2 k = n / Nat.pow 2 (Succ
 --| in at most one step per bit of `n`.
 @[tailrec]
 def Nat.shiftRight: (n: Nat) → (count: Nat) → Nat
-  | Zero, count => 0
+  | Zero, _ => 0
   | Succ n, Zero => Succ n
   | Succ n, Succ count => Nat.shiftRight (Succ n / 2) count
 

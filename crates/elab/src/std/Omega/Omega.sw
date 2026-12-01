@@ -37,16 +37,16 @@ type Omega.Env: Type = | MkEnv (nats: List Nat) (ints: List Int)
 --| The `i`th entry, or 0 past the end.
 @[tailrec]
 def Omega.natAt: (i: Nat) → (xs: List Nat) → Nat
-  | i, [] => 0
-  | Zero, [x, ..xs] => x
-  | Succ i, [x, ..xs] => Omega.natAt i xs
+  | _, [] => 0
+  | Zero, [x, .._] => x
+  | Succ i, [_, ..xs] => Omega.natAt i xs
 
 --| The `i`th entry of a list of integers, or 0 past the end.
 @[tailrec]
 def Omega.intAt: (i: Nat) → (xs: List Int) → Int
-  | i, [] => OfNat 0
-  | Zero, [x, ..xs] => x
-  | Succ i, [x, ..xs] => Omega.intAt i xs
+  | _, [] => OfNat 0
+  | Zero, [x, .._] => x
+  | Succ i, [_, ..xs] => Omega.intAt i xs
 
 --| A quoted `Nat` term, as the checker reads it. Each node means what the surface syntax computes to,
 --| so a quoted term converts with the term it quotes: `MulLeft 3 (NV 0)` is
@@ -185,8 +185,8 @@ type Omega.Row: Type = | MkRow (c: Int) (nats: List Int) (ints: List Int)
 
 --| `Σ a_i * v_i`, stopping at the shorter list.
 def Omega.dot: (xs: List Int) → (ys: List Int) → Int
-  | [], vs => OfNat 0
-  | [a, ..as], [] => OfNat 0
+  | [], _ => OfNat 0
+  | [_, .._], [] => OfNat 0
   | [a, ..as], [v, ..vs] => a * v + Omega.dot as vs
 
 --| Each number as an `Int`.
@@ -282,20 +282,18 @@ def Omega.Fact.rows: (fact: Omega.Fact) → List Omega.Row
   | FSub t a b => [Omega.leRow t a, Omega.leRow a (NAdd t b)]
   | FMax t a b => [Omega.leRow a t, Omega.leRow b t]
   | FMin t a b => [Omega.leRow t a, Omega.leRow t b]
-  | FNe a b => []
+  | FNe _ _ => []
   | FILe a b => [Omega.ileRow a b]
   | FINotLe a b => [Omega.ileRow (Omega.ITerm.succ b) a]
   | FILt a b => [Omega.ileRow (Omega.ITerm.succ a) b]
   | FINotLt a b => [Omega.ileRow b a]
   | FIEq a b => [Omega.ileRow a b, Omega.ileRow b a]
-  | FINe a b => []
+  | FINe _ _ => []
 
 --| Whether a fact has cases, and what each case adds, as facts.
 --| `a - b` is `t` with `t + b = a` when `b <= a`, and 0 when `a < b`; `max`
 --| and `min` are one side or the other; `a != b` is `a < b` or `b < a`.
-def Omega.Fact.splits: (fact: Omega.Fact) → Bool
-  | FSub _ _ _ | FMax _ _ _ | FMin _ _ _ | FNe _ _ | FINe _ _ => True
-  | f => False
+def Omega.Fact.splits: (fact: Omega.Fact) → Bool := matches | FSub _ _ _ | FMax _ _ _ | FMin _ _ _ | FNe _ _ | FINe _ _
 
 --| The facts a split fact's first case adds: `b <= a` and `t + b = a` for `t = a - b`, say.
 def Omega.Fact.left: (fact: Omega.Fact) → List Omega.Fact
@@ -304,7 +302,7 @@ def Omega.Fact.left: (fact: Omega.Fact) → List Omega.Fact
   | FMin t a b => [FLe a b, FEq t a]
   | FNe a b => [FLt a b]
   | FINe a b => [FILt a b]
-  | f => []
+  | _ => []
 
 --| The facts a split fact's second case adds: `a < b` and `t = 0` for `t = a - b`, say.
 def Omega.Fact.right: (fact: Omega.Fact) → List Omega.Fact
@@ -313,7 +311,7 @@ def Omega.Fact.right: (fact: Omega.Fact) → List Omega.Fact
   | FMin t a b => [FLt b a, FEq t b]
   | FNe a b => [FLt b a]
   | FINe a b => [FILt b a]
-  | f => []
+  | _ => []
 
 --| The input rows: each fact's rows, in order (an equation gives two).
 def Omega.Facts.rows: (facts: List Omega.Fact) → List Omega.Row
@@ -362,16 +360,16 @@ type Omega.Cert: Type =
 --| Fact `i`, or `0 <= 0` (which has no cases) if there is none.
 @[tailrec]
 def Omega.getFact: (facts: List Omega.Fact) → (i: Nat) → Omega.Fact
-  | [], i => FLe (NLit 0) (NLit 0)
-  | [f, ..fs], Zero => f
-  | [f, ..fs], Succ i => Omega.getFact fs i
+  | [], _ => FLe (NLit 0) (NLit 0)
+  | [f, .._], Zero => f
+  | [_, ..fs], Succ i => Omega.getFact fs i
 
 --| Row `i`, or the zero row (`0 <= 0`) if there is none.
 @[tailrec]
 def Omega.getRow: (rows: List Omega.Row) → (i: Nat) → Omega.Row
-  | [], i => Omega.Row.zero
-  | [r, ..rs], Zero => r
-  | [r, ..rs], Succ i => Omega.getRow rs i
+  | [], _ => Omega.Row.zero
+  | [r, .._], Zero => r
+  | [_, ..rs], Succ i => Omega.getRow rs i
 
 --| Whether there is a row `i`.
 def Omega.hasRow (rows: List Omega.Row) (i: Nat): Bool := Nat.leq (Succ i) (List.length rows)
@@ -390,7 +388,7 @@ def Omega.combine (ctx: List Omega.Row): (refs: List (Pair Nat Nat)) → Omega.R
 @[tailrec]
 def Omega.allRefs (ctx: List Omega.Row): (refs: List (Pair Nat Nat)) → Bool
   | [] => True
-  | [MkPair k r, ..ts] => Omega.hasRow ctx r ∧ Omega.allRefs ctx ts
+  | [MkPair _ r, ..ts] => Omega.hasRow ctx r ∧ Omega.allRefs ctx ts
 
 --| Whether an integer is 0.
 def Omega.isZero: (x: Int) → Bool
@@ -417,8 +415,8 @@ def Omega.divC (d: Nat): (xs: List Int) → List Int
 --| Whether the number is positive and divides every coefficient of the row (not the constant).
 @[noReceiver]
 def Omega.Row.divisible: (divisor: Nat) → (row: Omega.Row) → Bool
-  | Zero, r => False
-  | Succ d, MkRow c ns is => Omega.allDiv d ns ∧ Omega.allDiv d is
+  | Zero, _ => False
+  | Succ d, MkRow _ ns is => Omega.allDiv d ns ∧ Omega.allDiv d is
 
 --| `/` by a positive number rounds down.
 @[noReceiver]
@@ -440,7 +438,7 @@ def Omega.Row.splitOther (l: Omega.Row): Omega.Row := Omega.Row.sub (MkRow (NegS
 def Omega.Step.valid (facts: List Omega.Row) (neg: Option Omega.Row) (ctx: List Omega.Row): (step: Omega.Step) → Bool
   | Input i => Omega.hasRow facts i
   | NegGoal => Option.isSome neg
-  | NatNonneg i => True
+  | NatNonneg _ => True
   | Combine ts => Omega.allRefs ctx ts
   | Divide r d => Omega.hasRow ctx r ∧ Omega.Row.divisible d (Omega.getRow ctx r)
 

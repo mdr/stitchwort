@@ -103,7 +103,7 @@ def Doc.Proofs.SoftJoins (edge: Edge) (next: Edge → Prop): Prop := match edge 
 --| A `LineStart` or `LineStartHere`: a line break unless a line starts
 --| here, where a comment may still wait from the line before.
 def Doc.Proofs.StartJoins (edge: Edge) (next: Edge → Prop): Prop := match edge with
-  | Plain touching => next (Plain None)
+  | Plain _ => next (Plain None)
   | Waiting touching => next (Waiting touching) ∧ next (Plain None)
 
 --| A `Displaced` element's contents, from where they start: where they
@@ -451,7 +451,6 @@ def Doc.Proofs.HeadReady (follows: Text → Text → Prop): List Text → Prop
 --| At most one trailing comment waits; it has at least one character and
 --| may be written, after a space, at the end of the line once the spaces
 --| there are dropped.
-@[allow "matches"] -- a Prop whose conditions aren't decidable, which `matches` needs
 def Doc.Proofs.WaitsParts (follows: Text → Text → Prop) (suffixes out: List Text): Prop := match suffixes with
   | [] => True
   | [only] => only.isEmpty = False ∧ HeadReady follows (trimSpaces out)

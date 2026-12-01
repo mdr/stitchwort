@@ -195,7 +195,7 @@ def Map.fromListWith [auto ord: Ord k] (xs: List (k, v)) (f: v → v → v): Map
 --| `Map.groupBy [1, 2, 3] (n => n % 2)` is `Map.fromList [(0, [2]), (1, [1, 3])]`
 --| ([`Map.getGroupBy`]).
 def Map.groupBy [auto ord: Ord k] (xs: List a) (key: a → k): Map k (NonEmptyList a) :=
-  List.foldRight xs Map.empty (x m => Map.insertWith m (key x) (NonEmptyList.singleton x) NonEmptyList.append)
+  List.foldRight xs Map.empty (x m => Map.insertWith m (key x) [x] NonEmptyList.append)
 
 --| `Map.groupBy` with the list first, so `[1, 2, 3].groupBy (n => n % 2)` reads
 --| as a method: it is `Map.fromList [(0, [2]), (1, [1, 3])]`, each group in
@@ -208,7 +208,7 @@ def List.groupBy [auto ord: Ord k] (xs: List a) (key: a → k): Map k (NonEmptyL
 --| empty list gives `Map.empty`; each insert is O(log n), so O(n log n) for
 --| `n` elements ([`Map.groupBy`], [`Map.getGroupMap`]).
 def Map.groupMap [auto ord: Ord k] (xs: List a) (key: a → k) (value: a → v): Map k (NonEmptyList v) :=
-  List.foldRight xs Map.empty (x m => Map.insertWith m (key x) (NonEmptyList.singleton (value x)) NonEmptyList.append)
+  List.foldRight xs Map.empty (x m => Map.insertWith m (key x) [value x] NonEmptyList.append)
 
 --| `Map.groupMap` with the list first, so `[("a", 1), ("b", 2)].groupMap
 --| Pair.fst Pair.snd` reads as a method: each key with the values of the
@@ -1673,7 +1673,7 @@ theorem Map.orEmptyCombineAppend ∀ (x: a) (found: Option (NonEmptyList a)):
       = NonEmptyList.orEmpty found ++ [x] :=
   match found with
     | None => byComputing
-    | Some old => NonEmptyList.appendToList old (NonEmptyList.singleton x)
+    | Some old => NonEmptyList.appendToList old [x]
 
 --| `lookupWithOnto`, filing one element's singleton groups under its keys by
 --| `earlier.append later`, adds the element once for each time `key` is
@@ -1687,7 +1687,7 @@ theorem Map.lookupWithOntoGroupOne ∀ [auto ord: Ord k] (key: k) (found: Option
       match e: Ord.compare key kk with
         | Equal =>
           rewrite Map.lookupWithOntoGroupOne key
-                (Some (Map.Tree.combine (later earlier => earlier.append later) (NonEmptyList.singleton x) found))
+                (Some (Map.Tree.combine (later earlier => earlier.append later) [x] found))
                 x
                 rest,
               Map.orEmptyCombineAppend x found,
@@ -1715,12 +1715,12 @@ theorem Map.lookupWithOntoGroupAll ∀ [auto ord: Ord k] (key: k) (found: Option
         (later earlier => earlier.append later)
         key
         found
-        [for y in [x, ..rest], kk in keys y => (kk, NonEmptyList.singleton y)]
+        [for y in [x, ..rest], kk in keys y => (kk, [y])]
         = List.nonEmpty
           (NonEmptyList.orEmpty
             (List.nonEmpty (NonEmptyList.orEmpty found ++ [for kk in keys x, if Map.Spec.sameKey key kk => x]))
             ++ [for y in rest, kk in keys y, if Map.Spec.sameKey key kk => y]) :=
-        rewrite Map.lookupWithOntoAppend _ key found ((keys x).map (kk => (kk, NonEmptyList.singleton x))) _,
+        rewrite Map.lookupWithOntoAppend _ key found ((keys x).map (kk => (kk, [x]))) _,
             Map.lookupWithOntoGroupAll key _ rest keys,
             Map.lookupWithOntoGroupOne key found x (keys x)
       rewrite firstThenRest,
@@ -1904,7 +1904,7 @@ theorem Map.getGroupBy ∀ [auto ord: Ord k] (key: a → k) (kk: k) (xs: List a)
         match e: Ord.compare kk (key x) with
           | Equal =>
             rewrite ord.equal kk (key x) e,
-                Map.getInsertWith (Map.groupBy rest key) (key x) (NonEmptyList.singleton x) NonEmptyList.append,
+                Map.getInsertWith (Map.groupBy rest key) (key x) [x] NonEmptyList.append,
                 Map.getGroupBy key (key x) rest then
               match c: List.filter rest (y => Map.Spec.sameKey (key x) (key y)) with
                 | [] | [_, .._] => byComputing
@@ -1912,7 +1912,7 @@ theorem Map.getGroupBy ∀ [auto ord: Ord k] (key: a → k) (kk: k) (xs: List a)
             rewrite Map.getInsertWithOther
                   (Map.groupBy rest key)
                   (key x)
-                  (NonEmptyList.singleton x)
+                  [x]
                   kk
                   (Map.Spec.notEqualOfCompare kk (key x) (z => Ordering.lessNotEqual (Eq.trans e.flipped z)))
                   NonEmptyList.append then
@@ -1921,7 +1921,7 @@ theorem Map.getGroupBy ∀ [auto ord: Ord k] (key: a → k) (kk: k) (xs: List a)
             rewrite Map.getInsertWithOther
                   (Map.groupBy rest key)
                   (key x)
-                  (NonEmptyList.singleton x)
+                  [x]
                   kk
                   (Map.Spec.notEqualOfCompare kk (key x) (z => Ordering.greaterNotEqual (Eq.trans e.flipped z)))
                   NonEmptyList.append then
@@ -1940,11 +1940,7 @@ theorem Map.getGroupMap ∀ [auto ord: Ord k] (key: a → k) (value: a → v) (k
         match e: Ord.compare kk (key x) with
           | Equal =>
             rewrite ord.equal kk (key x) e,
-                Map.getInsertWith
-                  (Map.groupMap rest key value)
-                  (key x)
-                  (NonEmptyList.singleton (value x))
-                  NonEmptyList.append,
+                Map.getInsertWith (Map.groupMap rest key value) (key x) [value x] NonEmptyList.append,
                 Map.getGroupMap key value (key x) rest then
               match c: List.filter rest (y => Map.Spec.sameKey (key x) (key y)) with
                 | [] | [_, .._] => byComputing
@@ -1952,7 +1948,7 @@ theorem Map.getGroupMap ∀ [auto ord: Ord k] (key: a → k) (value: a → v) (k
             rewrite Map.getInsertWithOther
                   (Map.groupMap rest key value)
                   (key x)
-                  (NonEmptyList.singleton (value x))
+                  [value x]
                   kk
                   (Map.Spec.notEqualOfCompare kk (key x) (z => Ordering.lessNotEqual (Eq.trans e.flipped z)))
                   NonEmptyList.append then
@@ -1961,7 +1957,7 @@ theorem Map.getGroupMap ∀ [auto ord: Ord k] (key: a → k) (value: a → v) (k
             rewrite Map.getInsertWithOther
                   (Map.groupMap rest key value)
                   (key x)
-                  (NonEmptyList.singleton (value x))
+                  [value x]
                   kk
                   (Map.Spec.notEqualOfCompare kk (key x) (z => Ordering.greaterNotEqual (Eq.trans e.flipped z)))
                   NonEmptyList.append then

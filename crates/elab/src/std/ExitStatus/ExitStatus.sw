@@ -26,9 +26,7 @@ type ExitStatus = { code: Fin 256 }
 def ExitStatus.of (code: Nat) [auto ok: code < 256]: ExitStatus := { code = Fin.ofNatLt 256 code ok }
 
 --| The status for `code`, if it is below 256: `None` otherwise.
-def ExitStatus.ofNatCheck (code: Nat): Option ExitStatus := match Fin.ofNatCheck 256 code with
-  | Some c => Some { code = c }
-  | None => None
+def ExitStatus.ofNatCheck (code: Nat): Option ExitStatus := (Fin.ofNatCheck 256 code).flatMap (c => Some { code = c })
 
 --| The number itself, as the shell sees it.
 def ExitStatus.toNat (status: ExitStatus): Nat := Fin.toNat status.code

@@ -140,7 +140,7 @@ def Map.Tree.minValue (value: v): (tree: Map.Tree k v) → v
 
 --| The node `l key value r` without its smallest key.
 def Map.Tree.deleteMin: (l: Map.Tree k v) → (key: k) → (value: v) → (r: Map.Tree k v) → Map.Tree k v
-  | Tip, key, value, r => r
+  | Tip, _, _, r => r
   | Bin _ ll lk lv lr, key, value, r => Map.Tree.balance (Map.Tree.deleteMin ll lk lv lr) key value r
 
 --| The node `l key value r`'s smallest entry and the node without it, in one
@@ -167,7 +167,7 @@ def Map.Tree.glue: (l: Map.Tree k v) → (r: Map.Tree k v) → Map.Tree k v
 @[noReceiver]
 def Map.Tree.remove [auto ord: Ord k] (key: k): (tree: Map.Tree k v) → Map.Tree k v
   | Tip => Tip
-  | Bin s l kk vv r =>
+  | Bin _ l kk vv r =>
     match Ord.compare key kk with
       | Less => Map.Tree.balance (Map.Tree.remove key l) kk vv r
       | Equal => Map.Tree.glue l r
@@ -203,13 +203,13 @@ def Map.Tree.mapWithKey (f: k → v → w): (tree: Map.Tree k v) → Map.Tree k 
 @[tailrec]
 def Map.Tree.minFrom (foundKey: k) (foundValue: v): (tree: Map.Tree k v) → (k, v)
   | Tip => (foundKey, foundValue)
-  | Bin _ l kk vv r => Map.Tree.minFrom kk vv l
+  | Bin _ l kk vv _ => Map.Tree.minFrom kk vv l
 
 --| The entry with the smallest key of the tree, or `found` for an empty tree.
 @[noReceiver]
 def Map.Tree.minOr (found: Option (k, v)): (tree: Map.Tree k v) → Option (k, v)
   | Tip => found
-  | Bin _ l kk vv r => Some (Map.Tree.minFrom kk vv l)
+  | Bin _ l kk vv _ => Some (Map.Tree.minFrom kk vv l)
 
 --| The entry with the largest key of the tree, given the entry `(foundKey, foundValue)`
 --| to answer if the tree is empty (see `minFrom`).
@@ -217,13 +217,13 @@ def Map.Tree.minOr (found: Option (k, v)): (tree: Map.Tree k v) → Option (k, v
 @[tailrec]
 def Map.Tree.maxFrom (foundKey: k) (foundValue: v): (tree: Map.Tree k v) → (k, v)
   | Tip => (foundKey, foundValue)
-  | Bin _ l kk vv r => Map.Tree.maxFrom kk vv r
+  | Bin _ _ kk vv r => Map.Tree.maxFrom kk vv r
 
 --| The entry with the largest key of the tree, or `found` for an empty tree.
 @[noReceiver]
 def Map.Tree.maxOr (found: Option (k, v)): (tree: Map.Tree k v) → Option (k, v)
   | Tip => found
-  | Bin _ l kk vv r => Some (Map.Tree.maxFrom kk vv r)
+  | Bin _ _ kk vv r => Some (Map.Tree.maxFrom kk vv r)
 
 --| The entry with the largest key below `key` in the tree, or `found` if there is none.
 @[noReceiver]
@@ -249,7 +249,7 @@ def Map.Tree.nearestAbove [auto ord: Ord k] (key: k) (found: Option (k, v)): (tr
 
 --| `x` is above the lower bound: `lo < x`, where no bound is below everything.
 def Map.Tree.Above (ord: Ord k): (bound: Option k) → (x: k) → Prop
-  | None, x => Unit
+  | None, _ => Unit
   | Some lo, x => Ord.compare lo x = Less
 
 --| `x` is below the upper bound: `x < hi`, where no bound is above everything.
@@ -260,7 +260,7 @@ def Map.Tree.Below (ord: Ord k) (x: k): (bound: Option k) → Prop
 --| Every key is strictly between the bounds, and in order: a binary search tree.
 @[noReceiver]
 def Map.Tree.Within (ord: Ord k): (low: Option k) → (high: Option k) → (tree: Map.Tree k v) → Prop
-  | lo, hi, Tip => Unit
+  | _, _, Tip => Unit
   | lo, hi, Bin _ l kk _ r =>
     ((Map.Tree.Above ord lo kk) ∧ (Map.Tree.Below ord kk hi))
       ∧ ((Map.Tree.Within ord lo (Some kk) l) ∧ (Map.Tree.Within ord (Some kk) hi r))
@@ -764,7 +764,7 @@ def Map.Tree.lookupList [auto ord: Ord k] (key: k): (entries: List (k, v)) → O
 
 --| The first option if it has a value, otherwise the second.
 def Map.Tree.orElse: (first: Option v) → (second: Option v) → Option v
-  | Some x, m => Some x
+  | Some x, _ => Some x
   | None, m => m
 
 theorem Map.Tree.orElseNone ∀ (m: Option v): Map.Tree.orElse m None = m := match m with | Some _ | None => byComputing
@@ -1044,7 +1044,7 @@ def Map.Raw.max (m: Map.Raw k v [ord := o]): Option (k, v) := Map.Tree.maxOr Non
 --| `popMin` given the tree's `popMin` and its equation.
 def Map.Raw.popMinFrom (m: Map.Raw k v [ord := o]):
     (popped: Option ((k, v), Map.Tree k v)) → Map.Tree.popMin m.tree = popped → Option ((k, v), Map.Raw k v [ord := o])
-  | None, found => None
+  | None, _ => None
   | Some (smallest, rest), found => Some (
     smallest,
     {

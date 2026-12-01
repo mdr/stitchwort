@@ -35,7 +35,7 @@ def Parse.isSpace (char: Char): Bool := char == ' ' ∨ char == '\t'
 --| A whole number written in decimal digits, else "expected a number".
 def Parse.nat(): {Parse Char} Nat := match Parse.span Parse.isDigit with
   | [] => Parse.expected "a number"
-  | digits => digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+  | digits => digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
 
 --| A whole number of `atLeast` to `atMost` decimal digits (at least one).
 --| Otherwise it fails with "expected a number of 1 to 3 digits", or "expected
@@ -45,7 +45,7 @@ def Parse.natDigits (atLeast atMost: Nat): {Parse Char} Nat :=
   let start := Parse.mark()
   let digits := Parse.span Parse.isDigit
   let count := digits.length
-  if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+  if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
   else
     Parse.reset start
     let fewest := if atLeast == 0 then 1 else atLeast
@@ -117,14 +117,13 @@ def Parse.blankLine(): {Parse Char} () := Parse.labelWhole "a blank line" (() =>
 --| order, so put a word before any that start it.
 def Parse.pick (choices: NonEmptyList (Text, a)): {Parse Char} a :=
   match choices.toList.find (choice => Parse.literal { items = choice.fst.toList, same = Text.sameChar }) with
-    | Some (word, value) => value
+    | Some (_, value) => value
     | None =>
       Parse.noteWords choices
       Empty.absurd Parse.stop()
 
 --| Notes each word of `pick`'s choices as expected here, in one operation.
-def Parse.noteWords (words: NonEmptyList (Text, a)): {Parse Char} () :=
-  Parse.note (Literals (words.toList.map (choice => choice.fst)))
+def Parse.noteWords (words: NonEmptyList (Text, a)): {Parse Char} () := Parse.note (Literals (words.toList.map .fst))
 
 --| One `parser` per line, at least one (a `NonEmptyList`). The line break after
 --| the last is left for what comes next.
@@ -215,7 +214,7 @@ def Parse.Failure.found (failure: Parse.Failure) (chars: List Char) (endOfInput 
   let rest := chars.drop failure.offset
   match rest with
     | [] => endOfInput
-    | [char, ..after] =>
+    | [char, .._] =>
       if char == '\n' ∨ char == '\r' then lineBreak
       else if failure.width > 1 then
         let head := rest.take failure.width |> .takeWhile (shownChar => shownChar ≠ '\n' ∧ shownChar ≠ '\r')

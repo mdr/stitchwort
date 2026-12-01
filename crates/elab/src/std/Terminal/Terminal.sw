@@ -127,7 +127,7 @@ def Terminal.keysOfReads (inputIsTerminal: Bool) (reads: List (List Nat)): List 
 --| At most `limit` keys (every key but the last uses up a byte or a read).
 def Terminal.keysWithin (inputIsTerminal: Bool):
     (limit: Nat) → (pending: List Nat) → (reads: List (List Nat)) → List Key
-  | 0, pending, reads => []
+  | 0, _, _ => []
   | Succ limit, pending, reads =>
     let next := Terminal.nextKey inputIsTerminal Terminal.readFromList pending reads
     match next.key with

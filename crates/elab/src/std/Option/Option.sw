@@ -7,13 +7,13 @@
 --| `f` of the value, which may itself be missing, or `None` if there is no value:
 --| `(Some 4).flatMap (n => if n > 2 then Some (n * 2) else None)` is `Some 8`.
 def Option.flatMap: (option: Option a) → (f: a → {e} Option b) → {e} Option b
-  | None, f => None
+  | None, _ => None
   | Some x, f => f x
 
 --| `f` of the value, if there is one: `(Some 3).map (n => n + 1)` is `Some 4`, and `None` stays `None`
 --| ([`Option.mapEqNone`]).
 def Option.map: (option: Option a) → (f: a → {e} b) → {e} Option b
-  | None, f => None
+  | None, _ => None
   | Some x, f => Some (f x)
 
 --| Mapping with functions that agree everywhere gives the same result.
@@ -30,7 +30,7 @@ theorem Option.mapCong ∀ (x: Option a) (f1 f2: a → b)
 --| Whether there is a value: `(Some 3).isSome` is `True`.
 def Option.isSome: (option: Option a) → Bool
   | None => False
-  | Some x => True
+  | Some _ => True
 
 --| `o.isSome` reads as "`o` is a `Some`", and `= False` as `o = None`.
 @[reading]
@@ -52,7 +52,7 @@ theorem Option.isSomeReadsFalse ∀ (o: Option a): Option.isSome o = False ↔ o
 --| Whether there is none: `None.isNone` is `True`.
 def Option.isNone: (option: Option a) → Bool
   | None => True
-  | Some x => False
+  | Some _ => False
 
 --| `o.isNone` reads as `o = None`, and `= False` as "`o` is a `Some`".
 @[reading]
@@ -71,7 +71,7 @@ theorem Option.isNoneReadsFalse ∀ (o: Option a): Option.isNone o = False ↔ �
 
 --| The first option if it is a `Some`, else the second: `x.orElse y` ([`Option.orElseEqSome`]).
 def Option.orElse: (option: Option a) → (other: Option a) → Option a
-  | Some x, y => Some x
+  | Some x, _ => Some x
   | None, y => y
 
 --| The value, or `fallback` if there isn't one: `(Some 3).getOr 0` is `3`,
@@ -80,16 +80,16 @@ def Option.orElse: (option: Option a) → (other: Option a) → Option a
 --| [`Option.getOrSome`] and [`Option.getOrNone`] say what it computes.
 def Option.getOr: (option: Option a) → (fallback: a) → a
   | None, fallback => fallback
-  | Some x, fallback => x
+  | Some x, _ => x
 
 --| Combines two options of one type: a lone value stays, two values go through
 --| `both`. `x.merge y (a b => a + b)` adds the values that are there, and is
 --| `None` only when both are.
 def Option.merge: (option: Option a) → (other: Option a) → (both: a → a → {e} a) → {e} Option a
   | Some x, Some y, both => Some (both x y)
-  | Some x, None, both => Some x
-  | None, Some y, both => Some y
-  | None, None, both => None
+  | Some x, None, _ => Some x
+  | None, Some y, _ => Some y
+  | None, None, _ => None
 
 --| `merge` for two types: `left` and `right` turn a lone value into the result,
 --| `both` combines two. `x.alignWith y f g h` is `None` only when both are.
@@ -99,10 +99,10 @@ def Option.alignWith: (option: Option a)
       → (right: b → {e} c)
       → (both: a → b → {e} c)
       → {e} Option c
-  | Some x, Some y, left, right, both => Some (both x y)
-  | Some x, None, left, right, both => Some (left x)
-  | None, Some y, left, right, both => Some (right y)
-  | None, None, left, right, both => None
+  | Some x, Some y, _, _, both => Some (both x y)
+  | Some x, None, left, _, _ => Some (left x)
+  | None, Some y, _, right, _ => Some (right y)
+  | None, None, _, _, _ => None
 
 --| `f` of the values when both are there, else `None`.
 @[noReceiver]
@@ -129,22 +129,22 @@ def Option.map4 (f: a → b → c → d → {e} r):
 --| `x.fold (Fail.fail message) (v => v)` always fails, where
 --| `Fail.need x message` fails only for `None`.
 def Option.fold: (option: Option a) → (none: b) → (some: a → {e} b) → {e} b
-  | None, none, some => none
-  | Some x, none, some => some x
+  | None, none, _ => none
+  | Some x, _, some => some x
 
 --| Whether there is a value and `p` holds for it (`None` is `False`).
 def Option.any: (option: Option a) → (p: a → {e} Bool) → {e} Bool
-  | None, p => False
+  | None, _ => False
   | Some x, p => p x
 
 --| Whether `p` holds for the value, if any (`None` is `True`).
 def Option.all: (option: Option a) → (p: a → {e} Bool) → {e} Bool
-  | None, p => True
+  | None, _ => True
   | Some x, p => p x
 
 --| Keeps the value only when `p` holds for it: `x |> .filter (v => v > 2)`.
 def Option.filter: (option: Option a) → (p: a → {e} Bool) → {e} Option a
-  | None, p => None
+  | None, _ => None
   | Some x, p => if p x then Some x else None
 
 --| The value as a one-element list, or the empty list.

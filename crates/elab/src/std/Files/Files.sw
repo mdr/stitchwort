@@ -104,15 +104,13 @@ def Path.parent (path: Path): Option Path := match path.parts with
 --| What follows the last `.` of the name, if the name has one that isn't its
 --| first character and something follows it: `txt` for `today.txt` and for
 --| `a.b.txt`, `None` for `README`, `.profile`, `notes.` and `..`.
-def Path.extension (path: Path): Option Text := match path.name with
-  | None => None
-  | Some name =>
-    match name.split '.' with
-      | [_] | ["", _] => None
-      | pieces =>
-        match pieces.last with
-          | "" => None
-          | last => Some last
+def Path.extension (path: Path): Option Text := path.name.flatMap (name =>
+  match name.split '.' with
+    | [_] | ["", _] => None
+    | pieces =>
+      match pieces.last with
+        | "" => None
+        | last => Some last)
 
 -- What the operations give
 
@@ -223,7 +221,7 @@ def Disk.isFile (disk: Disk) (place: Path): Bool := place ∈ disk.files
 def Disk.blocked (disk: Disk) (place: Path): Bool := Disk.foldersAbove place |> .any (folder => disk.isFile folder)
 
 --| Whether `path` goes up a folder somewhere: the pretend disk refuses it.
-def Disk.climbs (path: Path): Bool := path.normal.parts.contains ".."
+def Disk.climbs (path: Path): Bool := ".." ∈ path.normal.parts
 
 --| The error for a path with `..`, which the pretend disk has no folder above
 --| for.

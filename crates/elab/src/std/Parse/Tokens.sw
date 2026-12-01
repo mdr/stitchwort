@@ -62,7 +62,7 @@ def Parse.locatedToEnd (lexeme: List Char → {Parse Char} a): {Parse Char} List
 --| Where a failure at token `index` is, in the source: the start of that
 --| token, or the end of the last one when `index` is past them all.
 def Parse.tokenPosition (tokens: List (Parse.Located token)) (index: Nat): Nat := match tokens.drop index with
-  | [token, ..more] => token.offset
+  | [token, .._] => token.offset
   | [] =>
     match tokens.last with
       | Some token => token.offset + token.length
@@ -74,7 +74,7 @@ def Parse.tokenPosition (tokens: List (Parse.Located token)) (index: Nat): Nat :
 def Parse.tokenFound (chars: List Char) (tokens: List (Parse.Located token)) (index: Nat): Text :=
   match tokens.drop index with
     | [] => "the end of the input"
-    | [token, ..more] =>
+    | [token, .._] =>
       let written := chars.drop token.offset |> .take token.length |> Text.fromList
       if written == "\n" ∨ written == "\r\n" then "a line break" else "'${written}'"
 

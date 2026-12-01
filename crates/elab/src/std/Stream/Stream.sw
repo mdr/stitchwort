@@ -97,7 +97,7 @@ theorem Stream.Front.stepAt ∀ (at: Nat → a) (fr: Stream.Front a at) (n: Nat)
 --| `4n` steps in all.
 def Stream.tail (s: Stream a): Stream a :=
   Quot.lift
-    (fr => fr.step)
+    (.step)
     (x y same =>
       Stream.ext x.step y.step (n =>
         (Stream.Front.stepAt s.base.at x n).trans (Stream.Front.stepAt s.base.at y n).flipped))
@@ -206,7 +206,7 @@ theorem Stream.consAtSucc ∀ (x: a) (s: Stream a) (n: Nat): (Stream.cons x s).a
 
 --| The first `n` values are the walk's cells, read as a list of the values at positions 0, 1, ….
 theorem Stream.takeCells ∀ (s: Stream a) (n: Nat): s.take n = (Stream.Cells.fromAt s.at 0 n).toList :=
-  Eq.cong (c => c.toList) (s.base.agrees n)
+  Eq.cong (.toList) (s.base.agrees n)
 
 --| No values taken is the empty list.
 theorem Stream.takeZero ∀ (s: Stream a): s.take 0 = [] := Stream.takeCells s 0
@@ -237,16 +237,15 @@ theorem Stream.iterateAtSucc ∀ (f: a → a) (x: a) (n: Nat):
 
 --| `take n` has `n` values.
 theorem Stream.takeLength ∀ (s: Stream a) (n: Nat): (s.take n).length = n := match n with
-  | Zero => Eq.cong (xs => xs.length) (Stream.takeZero s)
-  | Succ k =>
-    (Eq.cong (xs => xs.length) (Stream.takeSucc s k)).trans (Eq.cong (m => Succ m) (Stream.takeLength s.tail k))
+  | Zero => Eq.cong (.length) (Stream.takeZero s)
+  | Succ k => (Eq.cong (.length) (Stream.takeSucc s k)).trans (Eq.cong (m => Succ m) (Stream.takeLength s.tail k))
 
 --| The value at index `k` of the first `n` values, for `k < n`, is the value at position `k`.
 theorem Stream.takeGet ∀ (s: Stream a) (n k: Nat) (h: k < n): (s.take n).get k = Some (s.at k) := match n, k with
-  | Succ m, Zero => (Eq.cong (xs => xs.get 0) (Stream.takeSucc s m)).trans (Eq.cong (x => Some x) (Stream.headIs s))
+  | Succ m, Zero => (Eq.cong (.get 0) (Stream.takeSucc s m)).trans (Eq.cong (x => Some x) (Stream.headIs s))
   | Succ m, Succ j =>
     calc (s.take (Succ m)).get (Succ j)
-      _ = (s.tail.take m).get j := Eq.cong (xs => xs.get (Succ j)) (Stream.takeSucc s m)
+      _ = (s.tail.take m).get j := Eq.cong (.get (Succ j)) (Stream.takeSucc s m)
       _ = Some (s.tail.at j) := Stream.takeGet s.tail m j arithmetic
       _ = Some (s.at (Succ j)) := Eq.cong (x => Some x) (Stream.tailAt s j)
 
@@ -266,7 +265,7 @@ theorem Stream.iterateDrop ∀ (f: a → a) (x: a) (n: Nat):
     | Succ m =>
       calc (Stream.iterate f x).drop (Succ m)
         _ = (Stream.iterate f x).tail.drop m := Stream.dropSucc (Stream.iterate f x) m
-        _ = (Stream.iterate f (f x)).drop m := Eq.cong (t => t.drop m) (Stream.iterateTail f x)
+        _ = (Stream.iterate f (f x)).drop m := Eq.cong (.drop m) (Stream.iterateTail f x)
         _ = Stream.iterate f (Nat.iterate m f (f x)) := Stream.iterateDrop f (f x) m
         _ = Stream.iterate f (Nat.iterate (Succ m) f x) := byComputing
 
@@ -338,7 +337,7 @@ theorem Stream.cycleDropFrom ∀ (xs: NonEmptyList a) (rest: List a):
         _ = (Stream.unfold (Stream.cycleStep xs) [y, ..ys]).tail.drop ys.length :=
           Stream.dropSucc (Stream.unfold (Stream.cycleStep xs) [y, ..ys]) ys.length
         _ = (Stream.unfold (Stream.cycleStep xs) ys).drop ys.length :=
-          Eq.cong (t => t.drop ys.length) (Stream.unfoldTail _ _ _)
+          Eq.cong (.drop ys.length) (Stream.unfoldTail _ _ _)
         _ = Stream.cycle xs := Stream.cycleDropFrom xs ys
 
 --| Dropping one lap of a cycle, as many values as the list has, leaves the cycle.
@@ -346,7 +345,7 @@ theorem Stream.cycleDrop ∀ (xs: NonEmptyList a): (Stream.cycle xs).drop xs.len
   calc (Stream.cycle xs).drop (Succ xs.tail.length)
     _ = (Stream.cycle xs).tail.drop xs.tail.length := Stream.dropSucc (Stream.cycle xs) xs.tail.length
     _ = (Stream.unfold (Stream.cycleStep xs) xs.tail).drop xs.tail.length :=
-      Eq.cong (t => t.drop xs.tail.length) (Stream.cycleTail xs)
+      Eq.cong (.drop xs.tail.length) (Stream.cycleTail xs)
     _ = Stream.cycle xs := Stream.cycleDropFrom xs xs.tail
 
 --| A lap on, a cycle has the same value: `at (xs.length + n)` is `at n`.
@@ -354,7 +353,7 @@ theorem Stream.cycleAtLap ∀ (xs: NonEmptyList a) (n: Nat):
     (Stream.cycle xs).at (xs.length + n) = (Stream.cycle xs).at n :=
   calc (Stream.cycle xs).at (xs.length + n)
     _ = ((Stream.cycle xs).drop xs.length).at n := (Stream.dropAt (Stream.cycle xs) xs.length n).flipped
-    _ = (Stream.cycle xs).at n := Eq.cong (s => s.at n) (Stream.cycleDrop xs)
+    _ = (Stream.cycle xs).at n := Eq.cong (.at n) (Stream.cycleDrop xs)
 
 --| `q` laps on, a cycle has the same value. By induction on `q`, a lap at a time.
 theorem Stream.cycleAtLaps ∀ (xs: NonEmptyList a) (q r: Nat):
@@ -476,14 +475,14 @@ theorem Stream.foldAgrees ∀ (s: Stream a) (n: Nat) (init: b) (f: b → a → b
 
 --| Folding no values is the initial value.
 theorem Stream.foldZero ∀ (s: Stream a) (init: b) (f: b → a → b): s.fold 0 init f = init :=
-  (Stream.foldTake s 0 init f).trans (Eq.cong (xs => xs.foldLeft init f) (Stream.takeZero s))
+  (Stream.foldTake s 0 init f).trans (Eq.cong (.foldLeft init f) (Stream.takeZero s))
 
 --| One more value folded is the head folded in, then the tail's values.
 theorem Stream.foldSucc ∀ (s: Stream a) (n: Nat) (init: b) (f: b → a → b):
     s.fold (Succ n) init f = s.tail.fold n (f init s.head) f :=
   calc s.fold (Succ n) init f
     _ = (s.take (Succ n)).foldLeft init f := Stream.foldTake s (Succ n) init f
-    _ = [s.head, ..s.tail.take n].foldLeft init f := Eq.cong (xs => xs.foldLeft init f) (Stream.takeSucc s n)
+    _ = [s.head, ..s.tail.take n].foldLeft init f := Eq.cong (.foldLeft init f) (Stream.takeSucc s n)
     _ = (s.tail.take n).foldLeft (f init s.head) f := byComputing
     _ = s.tail.fold n (f init s.head) f := (Stream.foldTake s.tail n (f init s.head) f).flipped
 
@@ -591,7 +590,7 @@ theorem Stream.zipWithAt ∀ (s: Stream a) (t: Stream b) (f: a → b → c) (n: 
     | Succ m =>
       calc (s.zipWith t f).at (Succ m)
         _ = (s.zipWith t f).tail.at m := (Stream.tailAt (s.zipWith t f) m).flipped
-        _ = (s.tail.zipWith t.tail f).at m := Eq.cong (r => r.at m) (Stream.zipWithTail s t f)
+        _ = (s.tail.zipWith t.tail f).at m := Eq.cong (.at m) (Stream.zipWithTail s t f)
         _ = f (s.tail.at m) (t.tail.at m) := Stream.zipWithAt s.tail t.tail f m
         _ = f (s.at (Succ m)) (t.at (Succ m)) := Eq.cong2 f (Stream.tailAt s m) (Stream.tailAt t m)
 
@@ -620,9 +619,7 @@ theorem Stream.interleaveAtEven ∀ (s t: Stream a) (n: Nat): (Stream.interleave
         ((Stream.tailAt (Stream.interleave s t).tail (2 * m)).trans
           (Stream.tailAt (Stream.interleave s t) (Succ (2 * m)))).flipped
       _ = (Stream.interleave s.tail t.tail).at (2 * m) :=
-        Eq.cong
-          (r => r.at (2 * m))
-          ((Eq.cong (r => r.tail) (Stream.interleaveTail s t)).trans (Stream.interleaveTail t s.tail))
+        Eq.cong (.at (2 * m)) ((Eq.cong (.tail) (Stream.interleaveTail s t)).trans (Stream.interleaveTail t s.tail))
       _ = s.tail.at m := Stream.interleaveAtEven s.tail t.tail m
       _ = s.at (Succ m) := Stream.tailAt s m
 
@@ -630,7 +627,7 @@ theorem Stream.interleaveAtEven ∀ (s t: Stream a) (n: Nat): (Stream.interleave
 theorem Stream.interleaveAtOdd ∀ (s t: Stream a) (n: Nat): (Stream.interleave s t).at (2 * n + 1) = t.at n :=
   calc (Stream.interleave s t).at (2 * n + 1)
     _ = (Stream.interleave s t).tail.at (2 * n) := (Stream.tailAt (Stream.interleave s t) (2 * n)).flipped
-    _ = (Stream.interleave t s.tail).at (2 * n) := Eq.cong (r => r.at (2 * n)) (Stream.interleaveTail s t)
+    _ = (Stream.interleave t s.tail).at (2 * n) := Eq.cong (.at (2 * n)) (Stream.interleaveTail s t)
     _ = t.at n := Stream.interleaveAtEven t s.tail n
 
 --| The running folds of `s`, the initial value first: `(Stream.iterate (+ 1) 1).scan 0 (+)` is 0, 1, 3, 6, 10, ….
@@ -652,7 +649,7 @@ theorem Stream.scanAt ∀ (s: Stream a) (init: b) (f: b → a → b) (n: Nat): (
     | Succ m =>
       calc (s.scan init f).at (Succ m)
         _ = (s.scan init f).tail.at m := (Stream.tailAt (s.scan init f) m).flipped
-        _ = (s.tail.scan (f init s.head) f).at m := Eq.cong (r => r.at m) (Stream.scanTail s init f)
+        _ = (s.tail.scan (f init s.head) f).at m := Eq.cong (.at m) (Stream.scanTail s init f)
         _ = s.tail.fold m (f init s.head) f := Stream.scanAt s.tail (f init s.head) f m
         _ = s.fold (Succ m) init f := (Stream.foldSucc s m init f).flipped
 
@@ -668,12 +665,11 @@ theorem Stream.bisimOn ∀ (u v: x → Stream a)
       Exists.elim related (z e =>
         Both
           (calc s.head
-            _ = (u z).head := Eq.cong (r => r.head) e.left
+            _ = (u z).head := Eq.cong (.head) e.left
             _ = (v z).head := heads z
-            _ = t.head := Eq.cong (r => r.head) e.right.flipped)
+            _ = t.head := Eq.cong (.head) e.right.flipped)
           (Exists.elim (tails z) (later g =>
-            Witness later
-              (Both ((Eq.cong (r => r.tail) e.left).trans g.left) ((Eq.cong (r => r.tail) e.right).trans g.right))))))
+            Witness later (Both ((Eq.cong (.tail) e.left).trans g.left) ((Eq.cong (.tail) e.right).trans g.right))))))
     (u seed)
     (v seed)
     (Witness seed (Both byComputing byComputing))

@@ -17,8 +17,8 @@ theorem Fin.toNatLt ∀ (i: Fin n): Fin.toNat i < n := match i with
 
 --| `i` as a position below n, from a proof that it is one.
 def Fin.ofNatLt: (n: Nat) → (i: Nat) → (lt: i < n) → Fin n
-  | Zero, i, h => Void.absurd (Bool.falseNotTrue h)
-  | Succ n, Zero, h => FZero
+  | Zero, _, h => Void.absurd (Bool.falseNotTrue h)
+  | Succ _, Zero, _ => FZero
   | Succ n, Succ i, h => FSucc (Fin.ofNatLt n i h)
 
 --| `Fin.ofNat i` when `i < n` is decided for closed numbers: `(Fin.ofNat 2: Fin 5)`.
@@ -120,7 +120,7 @@ test "char to digit" :=
 --| `Fin n`, so it comes with its bound ([`Fin.toNatLt`]).
 @[tailrec]
 def Fin.any: (n: Nat) → (p: Fin n → Bool) → Bool
-  | Zero, p => False
+  | Zero, _ => False
   | Succ n, p => if p FZero then True else Fin.any n (i => p (FSucc i))
 
 --| A position that passes makes `Fin.any` true.

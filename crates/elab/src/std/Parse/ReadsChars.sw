@@ -44,7 +44,7 @@ theorem Parse.readsTakeWhile1 [inv: Parse.Invariant Char] [what: Text] [passes: 
   Parse.readsSpanNonEmpty passes what Text.fromList
 
 --| The value of decimal digits.
-def Parse.digitsValue (digits: List Char): Nat := digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+def Parse.digitsValue (digits: List Char): Nat := digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
 
 --| `nat` reads one or more digits, and gives their value.
 theorem Parse.readsNat [inv: Parse.Invariant Char]:
@@ -62,11 +62,7 @@ theorem Text.toNatDigits ∀ (chars: List Char):
   match chars with
     | [] => byComputing
     | [char, ..rest] =>
-      rewrite List.allCong
-            [char, ..rest]
-            Parse.isDigit
-            (char => char.digitValue.isSome)
-            Char.isAsciiDigitDigitValue then
+      rewrite List.allCong [char, ..rest] Parse.isDigit (.digitValue.isSome) Char.isAsciiDigitDigitValue then
         Text.readDigitsValue 0 [char, ..rest]
 
 --| `digit` reads one digit and gives its value.
@@ -120,7 +116,7 @@ theorem Parse.readsToken ∀ [inv: Parse.Invariant Char] (p: () → {Parse Char}
           reads
           (v =>
             Parse.readsWeaken (Parse.readsMap Parse.spaces (u => v) _ Parse.readsSpaces) (read w h =>
-              match h with | Witness u (Both all same) => Both all same))))
+              match h with | Witness _ (Both all same) => Both all same))))
     (read value h =>
       match h with
         | Witness before (Witness rest (Witness u (Both split (Both spaced inner)))) =>
@@ -275,7 +271,8 @@ theorem Parse.readsPick ∀ [inv: Parse.Invariant Char] (choices: NonEmptyList (
         | Witness firstRead
             (Witness nextRead (Witness found (Both split (Both picked (Both none (Witness word same)))))) =>
           match (rewrite same at picked then picked: Parse.Picked choices.toList firstRead (word, value)) with
-            | Both member read => Witness word (Both member (rewrite split, none, List.appendNil firstRead, read)))
+            | Both member wordRead =>
+              Witness word (Both member (rewrite split, none, List.appendNil firstRead, wordRead)))
 
 --| `lines p`: one value per line, line breaks between.
 theorem Parse.readsLines ∀ [inv: Parse.Invariant Char] (p: () → {Parse Char} a) (spec: List Char → a → Prop)
@@ -565,10 +562,7 @@ theorem Parse.readsInt [inv: Parse.Invariant Char]: Parse.ReadsIn inv Parse.int 
       (match
         | True =>
           Parse.readsWeaken
-            (Parse.readsMap
-              (() => Parse.nat().toInt)
-              (i => -i) _
-              (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat))
+            (Parse.readsMap (() => Parse.nat().toInt) (i => -i) _ (Parse.readsMap Parse.nat (.toInt) _ Parse.readsNat))
             (read n h =>
               match h with
                 | Witness i (Both (Witness m (Both (Both some (Both all value)) made)) negated) =>
@@ -586,11 +580,11 @@ theorem Parse.readsInt [inv: Parse.Invariant Char]: Parse.ReadsIn inv Parse.int 
                   ∧ n = (Parse.digitsValue digits).toInt)
               (Parse.readsLiteral { items = ['+'], same = Text.sameChar } Parse.sameCharExact)
               (match
-                | True => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
+                | True => Parse.readsWeaken (Parse.readsMap Parse.nat (.toInt) _ Parse.readsNat) (read n h =>
                   match h with
                     | Witness m (Both (Both some (Both all value)) made) =>
                       Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))
-                | False => Parse.readsWeaken (Parse.readsMap Parse.nat (m => m.toInt) _ Parse.readsNat) (read n h =>
+                | False => Parse.readsWeaken (Parse.readsMap Parse.nat (.toInt) _ Parse.readsNat) (read n h =>
                   match h with
                     | Witness m (Both (Both some (Both all value)) made) =>
                       Witness read (Both some (Both all (Both byComputing (rewrite made, value)))))))
@@ -744,7 +738,7 @@ theorem Parse.readsSections ∀ [inv: Parse.Invariant Char] (p: () → {Parse Ch
 --| blank line.
 def Parse.Section (spec: List Char → a → Prop) (read: List Char) (values: NonEmptyList a): Prop :=
   ∃ (linesRead: List Char) => ∃ (blankRead: List Char) => read = linesRead ++ blankRead
-    ∧ Parse.SepBy spec (read u => Parse.LineBreak read) linesRead values
+    ∧ Parse.SepBy spec (part _ => Parse.LineBreak part) linesRead values
     ∧ Parse.BlankLine blankRead
 
 theorem Parse.readsSection ∀ [inv: Parse.Invariant Char] (p: () → {Parse Char} a) (spec: List Char → a → Prop)
@@ -953,8 +947,7 @@ theorem Parse.readsNatDigits ∀ [inv: Parse.Invariant Char] (atLeast atMost: Na
           (() => Parse.span Parse.isDigit)
           (digits =>
             let count := digits.length
-            if 0 < count ∧ atLeast ≤ count ≤ atMost then
-              digits.map (digit => digit.digitValue.getOrElse 0) |> Nat.fromDigits
+            if 0 < count ∧ atLeast ≤ count ≤ atMost then digits.map (.digitValue.getOrElse 0) |> Nat.fromDigits
             else
               Parse.reset start
               let fewest := if atLeast == 0 then 1 else atLeast
