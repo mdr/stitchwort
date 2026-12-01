@@ -13,7 +13,7 @@ import Std (Fail, IO, List, Map, Nat, Parse, Text)
 def main(): {IO, Fail} () :=
   let claims := parseClaims IO.readAll()
   IO.print "Part 1: ${solvePart1 claims}"
-  IO.print "Part 2: ${solvePart2 claims}"
+  IO.print "Part 2: ${solvePart2 claims |> .orFail "every claim overlaps another"}"
 
 --| An Elf's claim: `#123 @ 3,2: 5x4` is claim 123, a rectangle whose top-left
 --| corner is 3 inches from the fabric's left edge and 2 from its top, 5 inches
