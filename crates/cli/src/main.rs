@@ -276,6 +276,12 @@ struct OracleArgs {
 
 #[derive(Subcommand)]
 enum DevCommand {
+    /// Load the whole standard library, generate JavaScript for every
+    /// `@[tailrec]` definition in it (and for the empty-row variant of each
+    /// that has one), and print their paths, one per line. Exit status 1,
+    /// with the internal error, if the JavaScript backend can't make a loop
+    /// of one (the test that every std `@[tailrec]` definition loops)
+    JsTailrec,
     /// Build the lossless syntax tree of every `.sw` file under the paths
     /// and check that each reads back as the file, byte for byte. Prints
     /// the files that don't, and totals: declarations, ones that didn't
@@ -2286,6 +2292,7 @@ fn run(cli: Cli) -> ExitCode {
             cache: &cache,
         }),
         Command::Dev(DevCommand::FmtTree { paths, print }) => fmt_tree_command(&paths, print),
+        Command::Dev(DevCommand::JsTailrec) => js_tailrec_command(),
         Command::Dev(DevCommand::Tokens { paths }) => tokens_command(&paths),
         Command::Dev(DevCommand::Passes { paths }) => passes_command(&paths),
         Command::Dev(DevCommand::Doc { paths }) => doc_command(&paths),
@@ -7396,6 +7403,29 @@ fn build(
         project: None,
     });
     write_output(out, &stem, output, map)
+}
+
+/// `dev js-tailrec`: [`Session::audit_tailrec`] on the whole library.
+fn js_tailrec_command() -> ExitCode {
+    let session = match Session::try_eager_library_for_stack(STACK) {
+        Ok(session) => session,
+        Err(report) => {
+            eprintln!("{report}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match session.audit_tailrec() {
+        Ok(paths) => {
+            for path in paths {
+                println!("{path}");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(diagnostic) => {
+            report(&session.sources, &[diagnostic]);
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `build --js NAMESPACE`: the exports of one namespace of the project, in

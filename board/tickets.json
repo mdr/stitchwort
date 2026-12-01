@@ -35140,7 +35140,7 @@
     {
       "id": 5465,
       "title": "A test that every std @[tailrec] definition becomes a loop in each backend: build --js (and native) a program that calls each of std's ~96 @[tailrec] defs, with pure and effectful callbacks where the def is effect-polymorphic, so a codegen change that stops one looping fails a test (SW-5464's regression in Result.traverseLoop's empty-row variant went unnoticed since about 30 Nov)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5465",
       "labels": [
@@ -35148,7 +35148,7 @@
         "impact:medium"
       ],
       "epic": "effects-native",
-      "body": "From SW-5464's report, 1 Dec 2026. Sonnet or DeepSeek.",
+      "body": "From SW-5464's report, 1 Dec 2026. Sonnet or DeepSeek.\n\nProgress: new hidden 'stitchwort dev js-tailrec' loads the whole library eagerly and generates JS for every @[tailrec] def plus its empty-row variant (all 97 loop today); test every_std_tailrec_definition_loops_in_javascript (run_js.rs) compares its list with the @[tailrec] lines in std source; fails with SW-5464's fix reverted (Result.traverseLoop). Native has no equivalent check (no 'tailrec' in crates/native, rt, driver).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []

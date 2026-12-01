@@ -1646,6 +1646,13 @@ impl Session {
         stitchwort_js::generate(&self.elab.backend(), self.elab.options.limits)
     }
 
+    /// [`stitchwort_js::audit_tailrec`] on what is loaded: the paths of the
+    /// `@[tailrec]` definitions that each became a loop.
+    pub fn audit_tailrec(&self) -> Result<Vec<String>, Diagnostic> {
+        let _stops = self.register_goal_messages();
+        stitchwort_js::audit_tailrec(&self.elab.backend(), self.elab.options.limits)
+    }
+
     /// An error if any of the exports among `ids` is unfinished (it, or
     /// something it uses, has an open goal, `?`): it has no body to
     /// generate, and only checked code is built (D636).

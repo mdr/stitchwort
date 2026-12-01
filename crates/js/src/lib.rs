@@ -73,7 +73,7 @@ pub(crate) use expr::*;
 pub(crate) use names::*;
 pub(crate) use prelude::*;
 
-pub use emit::{generate, generate_exports, generate_with};
+pub use emit::{audit_tailrec, generate, generate_exports, generate_with};
 pub use exports::{
     Boundary, Check, ExportSig, Options, Output, exportable, exports_fit_together,
     exports_fit_together_among, field_boundaries,

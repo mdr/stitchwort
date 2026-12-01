@@ -1030,6 +1030,80 @@ fn std_flat_map_over_a_million_elements_is_stack_safe() {
     stack_safe_everywhere_at(&source_file("flat-map.sw", &source), &names, 1_000_000);
 }
 
+/// The last segment of the name of each definition marked `@[tailrec]` in
+/// the `.sw` files under `dir`: the first line after it that isn't another
+/// attribute starts with `def` (or `private def`) and the name.
+fn tailrec_names_in(dir: &Path, names: &mut Vec<String>) {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+        .expect("read std folder")
+        .map(|entry| entry.expect("read std folder").path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            tailrec_names_in(&path, names);
+        } else if path.extension().is_some_and(|ext| ext == "sw") {
+            let source = std::fs::read_to_string(&path).expect("read std file");
+            let mut lines = source.lines();
+            while let Some(line) = lines.next() {
+                if line.trim() != "@[tailrec]" {
+                    continue;
+                }
+                let declaration = lines
+                    .by_ref()
+                    .find(|line| !line.trim_start().starts_with("@["))
+                    .unwrap_or_default();
+                let name = declaration
+                    .trim_start_matches("private ")
+                    .strip_prefix("def ")
+                    .and_then(|rest| rest.split([' ', ':']).next())
+                    .unwrap_or_else(|| {
+                        panic!("{}: `@[tailrec]` before `{declaration}`", path.display())
+                    });
+                names.push(name.rsplit('.').next().unwrap().to_string());
+            }
+        }
+    }
+}
+
+/// Every `@[tailrec]` definition in std becomes a loop in JavaScript, in
+/// its empty-row variant too where it has one (SW-5465: SW-5464's
+/// `Result.traverseLoop` variant went unlooped for a day, unnoticed). The
+/// backend's own check refuses with an internal error when it can't loop a
+/// marked definition, so `dev js-tailrec`, which generates JavaScript for
+/// each of them as if the program called it, succeeding is the test. The
+/// list comes from the library, and it is compared with the `@[tailrec]`
+/// lines in std's source, so a definition the command skipped (erased, or
+/// not loaded) fails here, and a new one is covered without an edit.
+///
+/// Native code has no equivalent check: nothing in `crates/native` or
+/// `crates/rt` reads `tailrec`.
+#[test]
+fn every_std_tailrec_definition_loops_in_javascript() {
+    let output = Command::new(env!("CARGO_BIN_EXE_stitchwort"))
+        .args(["dev", "js-tailrec"])
+        .output()
+        .expect("run stitchwort dev js-tailrec");
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    let mut compiled: Vec<String> = text(&output.stdout)
+        .lines()
+        .map(|path| path.rsplit('.').next().unwrap().to_string())
+        .collect();
+    let mut in_source = Vec::new();
+    tailrec_names_in(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../elab/src/std"),
+        &mut in_source,
+    );
+    assert!(
+        in_source.len() > 90,
+        "found only {} in source",
+        in_source.len()
+    );
+    compiled.sort();
+    in_source.sort();
+    assert_eq!(compiled, in_source);
+}
+
 /// `IO.randomSeed` gives a fresh 64-bit number each run under Node.
 #[test]
 fn the_random_seed_is_fresh_each_run() {
