@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -16,7 +16,7 @@ expression: output
    │           right: "ab"
    │           first difference at [0]: 'b' vs 'a'
    │ 
-   │ Note 2: computing the left side gives `MkText (t.toList.reverseOnto [])`
+   │ Note 2: computing the left side gives `MkText (t.chars.reverseOnto [])`
    │ 
    │ Note 3: `byComputing` proves `a = b` only when both sides compute to the same value
 ───╯
@@ -25,7 +25,7 @@ expression: output
    │
  9 │ theorem asciiOnly (c: Char): Char.toNat c < 128 := byComputing
    │                                                    ─────┬─────  
-   │                                                         ╰─────── `c.toNat <= 127` and `True` aren't equal
+   │                                                         ╰─────── `c.code <= 127` and `True` aren't equal
    │ 
    │ Note 1: this statement is false; a counterexample:
    │           c = '\u{80}'

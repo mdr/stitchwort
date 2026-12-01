@@ -2,6 +2,15 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
+[L-UNUSED-ABILITY] Hint: `Parse` is declared but never performed
+   ╭─[ reject/walk-path-cap.sw:9:20 ]
+   │
+ 9 │ def s1 (a: Bool): {Parse Nat} Nat := if a then 1 else 0
+   │                    ────┬────  
+   │                        ╰────── nothing here performs `Parse`
+   │ 
+   │ Note: the body calls no operation of this ability and no call it makes needs it; the quick fix "Drop the ability from the row" removes it
+───╯
 [E-WALK] Error: the walk stops: it would follow more than 64 paths
     ╭─[ reject/walk-path-cap.sw:18:3 ]
     │

@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-REFL] Error: `byComputing` can't prove this
@@ -9,7 +9,7 @@ expression: output
     │                          ─────┬─────  
     │                               ╰─────── `width slot.field 3` and `4` aren't equal
     │ 
-    │ Note 1: the left side is stuck on `slot`: it can't compute further until `slot` is known; a `match` on `slot` (or `cases slot`) splits it
+    │ Note 1: the left side is stuck on `slot.field`: it can't compute further until the field `slot.field` is known; its type has eta, so a `match` on the value it is read from changes nothing
     │ 
     │ Note 2: `byComputing` proves `a = b` only when both sides compute to the same value
 ────╯
@@ -31,7 +31,7 @@ expression: output
     │                          ─────┬─────  
     │                               ╰─────── `width slot.field 3` and `4` aren't equal
     │ 
-    │ Note 1: the left side is stuck on `slot`: it can't compute further until `slot` is known; a `match` on `slot` (or `cases slot`) splits it
+    │ Note 1: the left side is stuck on `slot.field`: it can't compute further until the field `slot.field` is known; its type has eta, so a `match` on the value it is read from changes nothing
     │ 
     │ Note 2: (see the note above: "`byComputing` proves `a =…")
 ────╯
