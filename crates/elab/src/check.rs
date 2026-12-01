@@ -4709,7 +4709,9 @@ fn lambda_arg<'a>(
             (Err(e), Some(snapshot)) if e.code == "E-CANNOT-INFER" && !crate::undo::fatal(&e) => {
                 snapshot.restore(cx);
                 let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-                held.postponed.push((value, dom, placeholder, id));
+                held.deferred()
+                    .postponed
+                    .push((value, dom, placeholder, id));
                 return Ok((term, ty));
             }
             (Err(e), _) => return Err(e),
@@ -4936,7 +4938,9 @@ fn explicit_arg_ready<'a>(
         && crate::interfaces::has_unsolved(cx, &dom)?
     {
         let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-        held.postponed.push((value, dom, placeholder, id));
+        held.deferred()
+            .postponed
+            .push((value, dom, placeholder, id));
         return Ok(Ready::Held((term, ty)));
     }
     // A pure function where a function into a row still unknown is
@@ -4956,7 +4960,9 @@ fn explicit_arg_ready<'a>(
         && pure_into_unknown_row(cx, value, &dom)?
     {
         let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
-        held.open_rows.push((value, dom, placeholder, id));
+        held.deferred()
+            .open_rows
+            .push((value, dom, placeholder, id));
         return Ok(Ready::Held((term, ty)));
     }
     let next_is_unit = matches!(later.first(), Some(Arg::Explicit(Expr::Unit(_))));
@@ -5272,15 +5278,29 @@ struct Position<'a, 'b> {
     named_head: bool,
 }
 
+/// The arguments held to the end of the application, each checked there
+/// once the arguments after it have had their say.
+///
+/// Boxed in [`Held`] and made at the first hold: `Held` sits in the frame of
+/// every application on the way down, so a field's bytes are paid at every
+/// level of nesting (SW-5453).
+#[derive(Default)]
+struct Deferred<'a> {
+    /// Those whose type a later argument may fix: a lambda whose parameter
+    /// is a proposition still unknown (proof-tuples.md §4.2), a list whose
+    /// element type is (D303).
+    postponed: Vec<(&'a Expr, Value, Value, usize)>,
+    /// Pure functions passed where the row is still unknown, checked once
+    /// the other arguments have had their say on it (SW-5435).
+    open_rows: Vec<(&'a Expr, Value, Value, usize)>,
+}
+
 /// The arguments [`apply_args_postponing`] held back, and where the
 /// application began.
 struct Held<'a> {
-    postponed: Vec<(&'a Expr, Value, Value, usize)>,
     searches: Vec<(&'a Expr, Value, Value, usize)>,
     after_expected: Vec<(&'a Expr, Value, Value, usize)>,
-    /// Pure functions passed where the row is still unknown, checked once
-    /// the other arguments have had their say on it.
-    open_rows: Vec<(&'a Expr, Value, Value, usize)>,
+    deferred: Option<Box<Deferred<'a>>>,
     expecting: Option<Value>,
     /// `expecting` before it was forced.
     expecting_named: Option<Value>,
@@ -5324,12 +5344,11 @@ impl<'a> Held<'a> {
                 .iter()
                 .any(|a| matches!(a, Arg::Explicit(e) if std::ptr::from_ref(*e) as usize == again));
         Held {
-            postponed: Vec::new(),
             // Proof searches, checked once the rest of the call has said
             // what their goals are (rule 1 of stage 7).
             searches: Vec::new(),
             after_expected: Vec::new(),
-            open_rows: Vec::new(),
+            deferred: None,
             expecting,
             expecting_named,
             hold_lambdas,
@@ -5337,6 +5356,12 @@ impl<'a> Held<'a> {
             queued_from,
             metas_from,
         }
+    }
+
+    /// The arguments held to this application's end, listed when the first
+    /// one is.
+    fn deferred(&mut self) -> &mut Deferred<'a> {
+        self.deferred.get_or_insert_with(Default::default)
     }
 }
 
@@ -5353,16 +5378,19 @@ fn finish_application(
     first_error: &mut FirstError,
 ) -> Result<(Term, Value)> {
     let Held {
-        postponed,
         searches,
         after_expected,
-        open_rows,
+        deferred,
         expecting,
         expecting_named,
         queued_from,
         metas_from,
         ..
     } = held;
+    let Deferred {
+        postponed,
+        open_rows,
+    } = deferred.map_or_else(Deferred::default, |deferred| *deferred);
     for (value, dom, placeholder, id) in postponed {
         let checked = match check(cx, value, &dom) {
             Ok(checked) => checked,
