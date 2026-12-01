@@ -2291,7 +2291,7 @@
     {
       "id": 1382,
       "title": "LSP: each edit re-checks a whole file (1.46 s natively on a 226-line AoC day, 2.15 s in wasm); check only what the edit can change",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -2301,9 +2301,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole",
+      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.",
       "created": "2026-11-05",
-      "updated": "2026-11-29",
+      "updated": "2026-12-01",
       "commits": []
     },
     {
@@ -2414,7 +2414,7 @@
     {
       "id": 1404,
       "title": "Playground: open AoC days as project files, not lone files (an edit re-checks 0.31 s as part of the project vs 2.2 s alone)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -2424,9 +2424,9 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open",
+      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.",
       "created": "2026-11-05",
-      "updated": "2026-11-29",
+      "updated": "2026-12-01",
       "commits": []
     },
     {
@@ -14558,17 +14558,17 @@
     {
       "id": 3114,
       "title": "[Opus] Playground re-check design: don't replay namespaces an edit can't affect (non-linear session; replay is ~32% natively) and make the nav index incremental (answers rebuilds it twice, ~21%) (docs/reviews/SW-3071-profile.md options 2-3)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-3114",
       "labels": [
         "kind:perf",
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground re-check design (needs design). Size L. Evidence: docs/reviews/SW-3071-profile.md options 2-3; still open",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground re-check design (needs design). Size L. Evidence: docs/reviews/SW-3071-profile.md options 2-3; still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.",
       "created": "2026-11-13",
-      "updated": "2026-11-29",
+      "updated": "2026-12-01",
       "commits": []
     },
     {
