@@ -34065,9 +34065,9 @@
     {
       "id": 5409,
       "title": "Say in Twin.sw and --stage text's help that this path (Fmt.Later.formatWithin, slices 2-6a) has no theorem, so it isn't read as the proved formatter",
-      "status": "doing",
-      "agent": "Sonnet",
-      "where": ".claude/worktrees/SW-5409",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
       "labels": [
         "kind:docs",
         "impact:low"
@@ -34081,7 +34081,7 @@
     {
       "id": 5410,
       "title": "Main checkout's incremental release build (CARGO_PROFILE_RELEASE_INCREMENTAL=true, flake.nix:465) fails to link stitchwort-cli: ld64.lld undefined symbols <stitchwort_syntax::ast::X as ConvertVec>::to_vec (.llvm.N) referenced from stitchwort_elab; non-incremental links",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -34090,7 +34090,7 @@
         "sev:major"
       ],
       "epic": "dev-loop-speed",
-      "body": "1 Dec 2026, at main d10b93bc8 (after SW-5401/5402/5403 merges), rustc 1.99, lld 21. Persists after cargo clean -p stitchwort-syntax and after deleting target/release/incremental (22 GB). The same commit builds in the SW-5404 lane worktree through kache (which strips the incremental flag), and with CARGO_PROFILE_RELEASE_INCREMENTAL=false in main. Matt's own clone uses the same dev shell, so his release builds (VS Code's language server) would hit it after pulling. Find what triggers it (bisect over today's merges with incremental on, in a scratch target dir), whether it's a known rustc issue (search rust-lang/rust for incremental + lld + .llvm. undefined symbol, cite), and the smallest fix: a code change, a profile setting (codegen-units), or turning incremental off for release (the cost: SW-1729's 20 s vs 130 s rebuilds). Verifiers meanwhile build with CARGO_PROFILE_RELEASE_INCREMENTAL=false.",
+      "body": "1 Dec 2026, at main d10b93bc8 (after SW-5401/5402/5403 merges), rustc 1.99, lld 21. Persists after cargo clean -p stitchwort-syntax and after deleting target/release/incremental (22 GB). The same commit builds in the SW-5404 lane worktree through kache (which strips the incremental flag), and with CARGO_PROFILE_RELEASE_INCREMENTAL=false in main. Matt's own clone uses the same dev shell, so his release builds (VS Code's language server) would hit it after pulling. Find what triggers it (bisect over today's merges with incremental on, in a scratch target dir), whether it's a known rustc issue (search rust-lang/rust for incremental + lld + .llvm. undefined symbol, cite), and the smallest fix: a code change, a profile setting (codegen-units), or turning incremental off for release (the cost: SW-1729's 20 s vs 130 s rebuilds). Verifiers meanwhile build with CARGO_PROFILE_RELEASE_INCREMENTAL=false.\n\nDiagnosed (Sonnet lane, 14 min, est. 45; brief named SW-5409 by mistake): no source change causes it. Main's libstitchwort_elab-3c6c6ec0ffd5b176.rlib (built 13:41) was internally inconsistent: 90 .llvm.N symbols referenced and defined nowhere; cargo treated it as fresh, so cleaning syntax or target/release/incremental couldn't help. cargo clean --release -p stitchwort-elab, then an incremental rebuild, links (78 s). Not reproduced from scratch, from 3a455204e forward, or with a build killed mid-elab. Likely two overlapping cargo runs in main's target (the orchestrator ran an rt test build and a cli build at once around 13:41), as in rust-lang/rust#81280. Keep incremental on (one-line elab edit: 19 s). Recovery: cargo clean --release -p stitchwort-elab. Lesson: never run two cargo builds at once in main's target.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
