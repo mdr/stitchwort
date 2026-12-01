@@ -1,5 +1,5 @@
 {
-  "next": 5433,
+  "next": 5434,
   "tickets": [
     {
       "id": 47,
@@ -14103,7 +14103,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: 'sounds good, we want this to be nippy for people landing on it'. Next after SW-5425. First measure today's first project check in the browser (the 129 s is from mid-November; SW-5396 and later changes may have moved it), then build option B.\n\nFrom SW-5396 (1 Dec): the first check of #aoc/2026/day01 spends ~3 s of 4.7 s in one tick checking Day01 and Aoc.Common, which the shipped std cache doesn't cover. Ship Aoc.Common's entries (and per-day ones, depending on D3845) first.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Ship AoC check-cache bundle: first project check 129 s to ~30 s (estimated). Size L. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: 'sounds good, we want this to be nippy for people landing on it'. Next after SW-5425. First measure today's first project check in the browser (the 129 s is from mid-November; SW-5396 and later changes may have moved it), then build option B.\n\nFrom SW-5396 (1 Dec): the first check of #aoc/2026/day01 spends ~3 s of 4.7 s in one tick checking Day01 and Aoc.Common, which the shipped std cache doesn't cover. Ship Aoc.Common's entries (and per-day ones, depending on D3845) first.\n\nD3845 (Matt, 1 Dec 2026): yes. The playground checks only the open files and what they import, with a 'check whole project' button; VS Code keeps its full background check. (Matt: 'Yeah, I think that's reasonable.') SW-3061 can fetch Aoc.Common's and the opened day's cache entries, not the whole project's.",
       "created": "2026-11-13",
       "updated": "2026-12-01",
       "commits": []
@@ -14566,7 +14566,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground re-check design (needs design). Size L. Evidence: docs/reviews/SW-3071-profile.md options 2-3; still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nDesign: docs/proposals/incremental-recheck.md (a3f8181ac). Stages 0-5 (re-measure; edited day on top; nav per step; library files stay loaded = SW-1382; declarations kept before the change; in-memory replay + differential test; playground scope). Two decisions for Matt: background whole-project check in the playground (rec: open files and what they touch, full check on a button), and kernel re-check of replayed declarations (rec: yes). Findings: live.rs:5-13 doc stale (stage 1); playground sets no sweepQuietMs (one-line, now); SW-1404 may be partly done.",
+      "body": "\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground re-check design (needs design). Size L. Evidence: docs/reviews/SW-3071-profile.md options 2-3; still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nDesign: docs/proposals/incremental-recheck.md (a3f8181ac). Stages 0-5 (re-measure; edited day on top; nav per step; library files stay loaded = SW-1382; declarations kept before the change; in-memory replay + differential test; playground scope). Two decisions for Matt: background whole-project check in the playground (rec: open files and what they touch, full check on a button), and kernel re-check of replayed declarations (rec: yes). Findings: live.rs:5-13 doc stale (stage 1); playground sets no sweepQuietMs (one-line, now); SW-1404 may be partly done.\n\nD3845 (Matt, 1 Dec 2026): yes. The playground checks only the open files and what they import, with a 'check whole project' button; VS Code keeps its full background check. (Matt: 'Yeah, I think that's reasonable.') SW-3061 can fetch Aoc.Common's and the opened day's cache entries, not the whole project's.",
       "created": "2026-11-13",
       "updated": "2026-12-01",
       "commits": []
@@ -34502,6 +34502,22 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5396 (1 Dec 2026).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5433,
+      "title": "Playground: check only the open files and what they import (D3845), with a 'check whole project' button; stage 5 of docs/proposals/incremental-recheck.md",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "D3845 (Matt, 1 Dec 2026): yes. Errors in unopened files show when opened or on the button. VS Code unchanged. Measure first-load CPU before and after (browser test phases).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
