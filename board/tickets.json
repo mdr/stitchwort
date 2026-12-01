@@ -33278,9 +33278,9 @@
     {
       "id": 5367,
       "title": "Formatter fuzz: a comment after `=>` in a bracketed `(let …; …)` makes fmt print code that doesn't parse; file left unchanged (Overmind batch 137, SEED=0x26112689 case 599841)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5367",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -33295,9 +33295,9 @@
     {
       "id": 5368,
       "title": "Formatter fuzz: a comment on its own line before `:= calc` still makes fmt print code that doesn't parse; SW-5334's fix covers only an end-of-line comment (Overmind batch 140, SEED=0x2611268c case 259533)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5367",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -33312,9 +33312,9 @@
     {
       "id": 5369,
       "title": "Formatter fuzz: a comment before `|` in a shorthand record update (`{ p -- c | column }`) fails fmt's comment check ('the comment moved'); file left unchanged (Overmind batch 143, SEED=0x2611268f case 594909)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5367",
       "labels": [
         "kind:bug",
         "impact:low",
