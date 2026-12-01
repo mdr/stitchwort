@@ -1,13 +1,14 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 957
 expression: output
 ---
 [E-TERMINATION] Error: can't show that `shiftedInW` terminates
     ╭─[ reject/termination-wrapper-function-field.sw:11:23 ]
     │
  11 │   | MkW (Sup kids) => shiftedInW (MkW (Sup (n => kids (n + 1))))
-    │                       ───────────────────┬──────────────────  
-    │                                          ╰──────────────────── this recursive call might not terminate: the 1st argument, `MkW (Sup (n => kids (n + 1)))`, isn't seen as smaller
+    │                       ───────────────────┬───────────────────  
+    │                                          ╰───────────────────── this recursive call might not terminate: the 1st argument, `MkW (Sup (n => kids (n + 1)))`, isn't seen as smaller
     │ 
     │ Note 1: however the recursive calls are repeated, some argument must get smaller (a part of a pattern-matched constructor); an argument passed on unchanged, or rebuilt from its own pattern, is no smaller
     │ 
@@ -17,8 +18,8 @@ expression: output
     ╭─[ reject/termination-wrapper-function-field.sw:15:17 ]
     │
  15 │   | Sup kids => shifted (Sup (n => kids (n + 1)))
-    │                 ───────────────┬──────────────  
-    │                                ╰──────────────── this recursive call might not terminate: the 1st argument, `Sup (n => kids (n + 1))`, isn't seen as smaller
+    │                 ───────────────┬───────────────  
+    │                                ╰───────────────── this recursive call might not terminate: the 1st argument, `Sup (n => kids (n + 1))`, isn't seen as smaller
     │ 
     │ Note 1: (see the note above: "however the recursive calls…")
     │ 

@@ -1,7 +1,18 @@
 ---
 source: crates/cli/tests/running/examples.rs
+assertion_line: 957
 expression: output
 ---
+[L-BOUNDED-FORALL] Hint: write `∀ (x: T) => x ∈ c → P` as `∀ (x ∈ c) => P`
+    ╭─[ reject/implicit-record-from-field-of-unknown-differs.sw:12:51 ]
+    │
+ 12 │ def Within (image: Image) (other: Image): Prop := ∀ (x: Nat) => x ∈ other.pixelRows → x ∈ image.pixelRows
+    │                                                   ───────────────────────────┬───────────────────────────  
+    │                                                                              ╰───────────────────────────── `(x ∈ c)` says this shorter
+    │ 
+    │ Note: the same term: `∀ (x ∈ c) => P` is `∀ (x: T) => x ∈ c → P`, and the goal prints it that way too (docs/syntax.md, "Logic notation"); the quick fix "Write ∀ (x ∈ c)" does it
+────╯
+try: write ∀ (x ∈ c)
 [E-TYPE-MISMATCH] Error: `image.flip` here, but `image.rotate` is expected
     ╭─[ reject/implicit-record-from-field-of-unknown-differs.sw:19:20 ]
     │
