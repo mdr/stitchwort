@@ -33745,7 +33745,7 @@
     {
       "id": 5391,
       "title": "membership.rs: without_implicits hands out a value that panics if printed; open the container's type with fresh metavariables inside container_kind's snapshot instead",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5391",
       "labels": [
