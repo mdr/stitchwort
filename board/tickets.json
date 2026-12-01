@@ -33796,8 +33796,8 @@
       "agent": "",
       "where": "",
       "labels": [
-        "kind:performance",
-        "impact:medium"
+        "impact:medium",
+        "kind:perf"
       ],
       "epic": "editor-playground",
       "body": "From SW-5389's lane (1 Dec 2026), measured with a test server that sends no caching headers; the live site sends cache-control: max-age=600, so the browser cache may absorb the repeats. Reproduce against the published site in a fresh profile first (count requests), then share one download between workers or let the second wait for the first. Also: first check of #aoc/2026/day01 takes 4.7 s after everything has loaded.",
