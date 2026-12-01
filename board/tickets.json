@@ -1,5 +1,5 @@
 {
-  "next": 5418,
+  "next": 5419,
   "tickets": [
     {
       "id": 47,
@@ -34220,6 +34220,23 @@
       ],
       "epic": "editor-playground",
       "body": "Relayed by the AoC 2018 session, 1 Dec 2026, as Matt's view: 'from a user's point of view, they don't give a shit about hashes ... That's an internal implementation detail ... So the rename should still go ahead ... The system should just sort that out.' Case: a Sonnet agent ran stitchwort rename on lemmas in aoc/src/Aoc/Common/Proofs/Plane.sw (clampOnEdge → boxClampOnEdge); rename first checks the whole aoc/ project and refused over hash notes on std lemmas (e.g. Std.List.countRangeEq) in an unrelated Day09 namespace, probably stale after today's std changes. Nothing written; the agent fell back to sed. Exact output not captured: reproduce first (in a scratch copy of aoc/, never editing aoc/ itself). Want: (1) a rename never blocked by hash notes or any failure unrelated to the declaration renamed; it renames, sorts hashes out itself (refresh the notes it moves, leave others), and at most mentions them. (2) its check limited to the namespaces that can reach the declaration, so it fits lanes' load rule (today agents either break the rule or avoid the tool). Lane: Opus or Sonnet; any change to what rename refuses on purpose (e.g. real errors in the renamed declaration's dependents) is described in the report.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5418,
+      "title": "Checker panics on AoC 2020 day 1's proofs at main ~20174ed60: value.rs:5545 'variable at level 5 read back with 5 in scope' in Aoc.Year2020.Day01.Proofs; lint --fix on any aoc namespace dies on it",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5418",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:severe"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Reported by the AoC 2018 session for Matt, 1 Dec 2026. Repro, from aoc/ with a release build of main at ~20174ed60: STITCHWORT_JOBS=2 ../target/release/stitchwort check Aoc.Year2020.Day01 → thread panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 5 read back with 5 in scope: the caller is quoting outside the context the value was made in; [E-INTERNAL] the checker panicked while checking namespace Aoc.Year2020.Day01.Proofs. Suspects: today's merges (SW-5397 bounded lowering, SW-5401 Int ranges/membership, SW-5403 printer folding, SW-5404 lint, SW-5414 std sweep, SW-5416 lemmas). Second point: lint --fix on one namespace checks the whole project, so one panic anywhere blocks it (same family as SW-5417).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
