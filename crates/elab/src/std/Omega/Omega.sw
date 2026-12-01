@@ -293,9 +293,7 @@ def Omega.Fact.rows: (fact: Omega.Fact) → List Omega.Row
 --| Whether a fact has cases, and what each case adds, as facts.
 --| `a - b` is `t` with `t + b = a` when `b <= a`, and 0 when `a < b`; `max`
 --| and `min` are one side or the other; `a != b` is `a < b` or `b < a`.
-def Omega.Fact.splits: (fact: Omega.Fact) → Bool
-  | FSub _ _ _ | FMax _ _ _ | FMin _ _ _ | FNe _ _ | FINe _ _ => True
-  | _ => False
+def Omega.Fact.splits: (fact: Omega.Fact) → Bool := matches | FSub _ _ _ | FMax _ _ _ | FMin _ _ _ | FNe _ _ | FINe _ _
 
 --| The facts a split fact's first case adds: `b <= a` and `t + b = a` for `t = a - b`, say.
 def Omega.Fact.left: (fact: Omega.Fact) → List Omega.Fact
