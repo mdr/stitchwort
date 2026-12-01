@@ -33840,7 +33840,7 @@
     {
       "id": 5398,
       "title": "Bounded quantifiers stage 2: tools/fmt refuses the bounded binder (must-refuse test)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5398",
       "labels": [
@@ -33848,10 +33848,13 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Stage 2 of docs/proposals/bounded-quantifiers.md; after SW-5397. Sonnet, 20 min. Moving the construct into a slice is Matt's (D3688).\n\nSelf-hosted fmt already refuses bounded binders: its parser errors ([E-PARSE] expected a parameter after ∀, found '('). Added a must-refuse test in Fmt/Tests/Slice6a.sw (fails: ∀, ∃, typed form, theorem header). No Bounded Param added; no slice change.",
+      "body": "Stage 2 of docs/proposals/bounded-quantifiers.md; after SW-5397. Sonnet, 20 min. Moving the construct into a slice is Matt's (D3688).\n\nSelf-hosted fmt already refuses bounded binders: its parser errors ([E-PARSE] expected a parameter after ∀, found '('). Added a must-refuse test in Fmt/Tests/Slice6a.sw (fails: ∀, ∃, typed form, theorem header). No Bounded Param added; no slice change.\n\ntools/fmt already refused every bounded form at parse (E-PARSE: expected a parameter after ∀); test only. Test uses fails, not pinned to E-PARSE. Model result: Sonnet, worked, 7 min (est. 20).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "19a023c27",
+        "9b502143a"
+      ]
     },
     {
       "id": 5399,
