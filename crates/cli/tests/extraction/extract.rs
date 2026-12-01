@@ -1930,6 +1930,32 @@ console.log("ok");
     run_script("microtypes", &[("micro.mjs", session)], script);
 }
 
+/// Eta gave `Pair`, `Char` and `Text` a field read in the kernel (SW-1851), and
+/// a proof field's check reads such a field of its value: a `Text` is a JS
+/// string, so its `chars` is `charsOfText`, not a property (SW-5461,
+/// SW-5463). A `Char` and a `Pair` are objects with the field as a property.
+#[test]
+fn proof_fields_read_the_fields_of_native_types() {
+    let examples = examples();
+    let session = example(&examples, "proj-eta.sw");
+    let script = r#"
+import * as m from "./proj.mjs";
+import assert from "node:assert/strict";
+
+assert.equal(m.short({ t: "ab" }), 2n);
+assert.throws(() => m.short({ t: "abcdef" }), /proof field `ok` \(`isShort t`\) doesn't hold/);
+assert.equal(m.ascii({ c: "a" }), 97n);
+assert.throws(() => m.ascii({ c: "\u{1F600}" }), /proof field `ok` \(`isAscii c`\) doesn't hold/);
+assert.equal(m.ordered({ p: { $tag: "MkPair", fst: 1n, snd: 2n } }), 2n);
+assert.throws(
+  () => m.ordered({ p: { $tag: "MkPair", fst: 2n, snd: 1n } }),
+  /proof field `ok` \(`isOrdered p`\) doesn't hold/,
+);
+console.log("ok");
+"#;
+    run_script("proj-eta", &[("proj.mjs", session)], script);
+}
+
 /// A microtype's derived `==` and order compile to its field's own, called
 /// directly (SW-590): `Text.decEq` (`===`) and `Text.compare` for an id over
 /// `Text`, `Nat.decEq` and `Nat.compare` over `Nat`, not a `Decidable.elim`
