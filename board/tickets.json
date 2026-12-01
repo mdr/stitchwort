@@ -1,5 +1,5 @@
 {
-  "next": 5419,
+  "next": 5421,
   "tickets": [
     {
       "id": 47,
@@ -33890,7 +33890,7 @@
     {
       "id": 5399,
       "title": "arithmetic can't prove ∀ (n: Nat) => n ∈ [1, 2, 3] → n < 5: its case split on the membership stops at 3 = n ∨ Void and reports n = 5",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5399",
       "labels": [
@@ -33899,10 +33899,13 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From SW-5397's lane (1 Dec 2026). The written-out form fails the same way; not caused by the bounded sugar. Reproduce first.\n\nLane (Opus, 1 Dec 2026, ~25 min): reproduced (the split skipped `3 = n ∨ Void`: Void read as nothing). Fix in omega.rs: a Void hypothesis or case reads as the fact 0 = 1; a split whose left case closes with no split of its own is given back (chain steps free, at most 64 per path), so long literal lists fit the 8-split limit. Tests: examples/accept/arithmetic-literal-list-membership.sw, reject/arithmetic-literal-list-membership-false.sw; reject/omega-split-limit.sw now needs five disjunctions. Not done: a range tail after ++ (`n ∈ [1, 2] ++ (0 ..< b)`) isn't read as bounds in the split case.",
+      "body": "From SW-5397's lane (1 Dec 2026). The written-out form fails the same way; not caused by the bounded sugar. Reproduce first.\n\nLane (Opus, 1 Dec 2026, ~25 min): reproduced (the split skipped `3 = n ∨ Void`: Void read as nothing). Fix in omega.rs: a Void hypothesis or case reads as the fact 0 = 1; a split whose left case closes with no split of its own is given back (chain steps free, at most 64 per path), so long literal lists fit the 8-split limit. Tests: examples/accept/arithmetic-literal-list-membership.sw, reject/arithmetic-literal-list-membership-false.sw; reject/omega-split-limit.sw now needs five disjunctions. Not done: a range tail after ++ (`n ∈ [1, 2] ++ (0 ..< b)`) isn't read as bounds in the split case.\n\nVoid reads as 0 = 1; a split whose left case closes with no split is given back (chain step), at most 64 per path, so literal lists of any length work; omega-split-limit reject example given a fifth disjunction to keep showing the limit (orchestrator's call: reversible, accepts more, kernel checks every proof). Verifier: arithmetic/omega/range/membership examples 7, hash examples, guide, pass. Model result: Opus, worked, 25 min (est. 40).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "ab1c4c5d6",
+        "44c4e758d"
+      ]
     },
     {
       "id": 5400,
@@ -34037,7 +34040,7 @@
     {
       "id": 5407,
       "title": "A range with two non-negative numeral ends is always Nat: x in 0 ..< 3 with x: Int is a type mismatch; take the element type from what's expected",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5407",
       "labels": [
@@ -34045,10 +34048,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5401 (1 Dec 2026). Also from that lane: Int.toNatCases belongs in Int/Int.sw; the range lint (List.range a b → a ..< b) doesn't cover Int.range; a std file below Int/Range.sw can't write an Int range.\n\nProgress: element type from expected (SW-5407): membership with an Int element, and a range checked against List Int, now give Int ranges (membership.rs int_range_of, check.rs). A for-generator source has nothing expected, so [for i in 0 ..< 3 => i] with a List Int result stays Nat (unchanged; would need the body's type). Test: examples/accept/int-range-numerals.sw. Model result: Sonnet, worked, ~50 min (est. 35).",
+      "body": "From SW-5401 (1 Dec 2026). Also from that lane: Int.toNatCases belongs in Int/Int.sw; the range lint (List.range a b → a ..< b) doesn't cover Int.range; a std file below Int/Range.sw can't write an Int range.\n\nProgress: element type from expected (SW-5407): membership with an Int element, and a range checked against List Int, now give Int ranges (membership.rs int_range_of, check.rs). A for-generator source has nothing expected, so [for i in 0 ..< 3 => i] with a List Int result stays Nat (unchanged; would need the body's type). Test: examples/accept/int-range-numerals.sw. Model result: Sonnet, worked, ~50 min (est. 35).\n\nx ∈ 0 ..< 3 and x in 0 ..< 3 with x: Int, and a range checked against List Int, build Int ranges; Nat unchanged, hashes unchanged. Verifier: range examples 7, hash_stability examples+prelude, guide quotes, pass (after recording SW-5404's two missing example hash snapshots). Model result: Sonnet, worked, 22 min (est. 35).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "b556fa6e4",
+        "b6033e7aa"
+      ]
     },
     {
       "id": 5408,
@@ -34237,6 +34243,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Reported by the AoC 2018 session for Matt, 1 Dec 2026. Repro, from aoc/ with a release build of main at ~20174ed60: STITCHWORT_JOBS=2 ../target/release/stitchwort check Aoc.Year2020.Day01 → thread panicked at crates/core/src/value.rs:5545:21: internal error: variable at level 5 read back with 5 in scope: the caller is quoting outside the context the value was made in; [E-INTERNAL] the checker panicked while checking namespace Aoc.Year2020.Day01.Proofs. Suspects: today's merges (SW-5397 bounded lowering, SW-5401 Int ranges/membership, SW-5403 printer folding, SW-5404 lint, SW-5414 std sweep, SW-5416 lemmas). Second point: lint --fix on one namespace checks the whole project, so one panic anywhere blocks it (same family as SW-5417).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5419,
+      "title": "A for generator's range takes no expected type: [for i in 0 ..< 3 => i] with a List Int result stays Nat",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5407 (1 Dec 2026).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5420,
+      "title": "arithmetic: n ∈ [1, 2] ++ (0 ..< b) splits to n ∈ 0 ..< b but doesn't read that case as its bounds; and a deep chain's failure lists 70+ 'in the case' notes (keep first and last few)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-5399 (1 Dec 2026). Written as n = 1 ∨ n ∈ 5 ..< b it works; probably Any's shape after List.append reduces (RangeLib::parts), crates/elab/src/omega.rs.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
