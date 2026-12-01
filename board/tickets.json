@@ -33671,9 +33671,9 @@
     {
       "id": 5389,
       "title": "Playground: a real progress indicator on first load (download bar by bytes, then named stages), instead of the subtle 'Loading the compiler…' pill",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5389",
       "labels": [
         "kind:improvement",
         "impact:high"
