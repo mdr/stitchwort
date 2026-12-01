@@ -5028,7 +5028,7 @@
     {
       "id": 1851,
       "title": "[Opus, Opus review] Record eta stage 3: eta by shape (Pair, and Text, Char, Omega.Env/Row, Ring.Env/Mono, Effect.SigMap), measured first; stop at +10% instructions, a namespace twice as slow, or more than five broken proofs; whole-AoC and rogue --no-cache with eta on and off (6 min cap each)",
-      "status": "backlog",
+      "status": "next",
       "agent": "",
       "where": "",
       "labels": [
@@ -5037,9 +5037,9 @@
         "impact:medium"
       ],
       "epic": "record-eta",
-      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 180 min. After SW-1829 and bounded readback 0c (SW-1830), preferably after 4c (SW-1835). D2632, D2633 [rec: yes]; report accessor openings per type (D2566).\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-1914, SW-1998 (merged 8482b8cf0) were its conditions; check SW-1914 and SW-1999 before starting. Absorbs SW-1644.\n\nTriage (D3799, 2026-11-29): Record eta stage 3 (eta by shape, absorbs SW-1644); check SW-1914 and SW-1999 (design notes merged) before starting. Size L. Evidence: git log: 43c102e68 stuck-field-calls, f4ce91f37 match-call-field notes only",
+      "body": "Brief in docs/proposals/record-eta-remaining.md §5. 180 min. After SW-1829 and bounded readback 0c (SW-1830), preferably after 4c (SW-1835). D2632, D2633 [rec: yes]; report accessor openings per type (D2566).\n\nAudit note (22 Nov): Audit 22 Nov: still open; SW-1914, SW-1998 (merged 8482b8cf0) were its conditions; check SW-1914 and SW-1999 before starting. Absorbs SW-1644.\n\nTriage (D3799, 2026-11-29): Record eta stage 3 (eta by shape, absorbs SW-1644); check SW-1914 and SW-1999 (design notes merged) before starting. Size L. Evidence: git log: 43c102e68 stuck-field-calls, f4ce91f37 match-call-field notes only\n\nD3846 (Matt, 1 Dec 2026): yes, schedule eta for Pair and other one-constructor types (this ticket), after the current playground push. Includes D2633's measuring run (whole AoC and rogue check --no-cache with eta on and off, 6 min cap each). Asked by the AoC 2018 session from an Advent of Types exercise (distribute (factor e) = e stuck on value✝ until the pair is split by hand).",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-01",
       "commits": []
     },
     {
