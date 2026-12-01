@@ -34973,7 +34973,7 @@
     {
       "id": 5456,
       "title": "Record eta stage 4b: the pair sweep (Sonnet, 45 min): remove pair matches in proofs that exist only to compute (record-eta-remaining.md §3.1 grep 5, §3.2 list), the AoC 2020 notes' 'pairs have no eta' lines get a dated mark; also 78 pre-existing W-UNREACHABLE warnings in tools/fmt",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5456",
       "labels": [
@@ -34981,10 +34981,14 @@
         "impact:low"
       ],
       "epic": "record-eta",
-      "body": "After SW-1851. Plan: docs/proposals/record-eta-remaining.md §5 item 4b.\n\nDone: 77 lines deleted for the 78 W-UNREACHABLE warnings in tools/fmt (22 files; SourcePlainProofs:374 holds two), 0 left; one pair split removed (FollowsFormsPatterns.sw:167); GLOSSARY lines shifted. Other pair splits in std/rogue/fmt/guide/examples all bind names the result uses (And/pair rebuilds), kept.",
+      "body": "After SW-1851. Plan: docs/proposals/record-eta-remaining.md §5 item 4b.\n\nDone: 77 lines deleted for the 78 W-UNREACHABLE warnings in tools/fmt (22 files; SourcePlainProofs:374 holds two), 0 left; one pair split removed (FollowsFormsPatterns.sw:167); GLOSSARY lines shifted. Other pair splits in std/rogue/fmt/guide/examples all bind names the result uses (And/pair rebuilds), kept.\n\nModel result: Sonnet, worked, 8 min (est. 40). tools/fmt: 78 W-UNREACHABLE arms removed (77 lines, 22 files; 0 left), one pair split removed (FollowsFormsPatterns.sw:167), GLOSSARY.md renumbered. Every other split outside aoc/ binds names the proof uses; kept (readability). aoc/ not edited: 20 split sites listed in the report (Year2025 Day08, 2024 Day06/09/16/17, 2021 Day09/11, Common GridAround/GridCells, 2018 Day01/03/06, 2020 Day07/20); notes aoc/NOTES-2020.md:205/487 and games/rogue/PROOFS.md:240 still say no eta. Verified: glossary check; tools/fmt check --no-cache --project: 150 namespaces, exit 0.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "0a990eb21",
+        "0b44063f7",
+        "2b691b8fd"
+      ]
     },
     {
       "id": 5457,
