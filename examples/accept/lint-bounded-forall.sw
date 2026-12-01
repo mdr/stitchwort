@@ -48,3 +48,5 @@ def g (n: Nat): Nat := n
 def h (n: Nat): Nat := n
 
 def nestedBrackets (xs: List Nat): Prop := ∀ (x: Nat) => x ∈ xs → f (g (h x))
+
+def emptyList: Prop := ∀ (y: Nat) => y ∈ [] → y = y

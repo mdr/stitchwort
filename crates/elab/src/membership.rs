@@ -88,13 +88,13 @@ pub(crate) fn note_foldable(cx: &mut Ctx, name: &Name, ty: &Value, body: &Expr) 
 
 /// Whether `ty` is, as a term, the element type of the list, set or map
 /// `container`; `None` if that can't be told. A container whose type still
-/// takes implicit parameters (a bare `Set.empty`) has no element type yet:
-/// [`without_implicits`]'s stand-ins for them can't be quoted.
+/// takes implicit parameters (a bare `Set.empty`) has an unsolved element
+/// type, which is never the written one.
 fn element_type(cx: &mut Ctx, container: &Expr, ty: &Value) -> Option<bool> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let same = (|| {
         let (_, found) = infer(cx, container).ok()?;
-        let Value::Data(d, params) = force(&cx.g(), found).ok()? else {
+        let Value::Data(d, params) = without_implicits(cx, found).ok()? else {
             return None;
         };
         let g = cx.g();
@@ -193,9 +193,21 @@ pub(crate) fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {
 fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
     let snapshot = crate::undo::Snapshot::take(cx);
     let found = infer(cx, container);
-    // The error names `found`, the type as inferred: `ty` can't be quoted.
+    // The error names `found`, the type as inferred.
     let (found, ty) = match found {
-        Ok((_, ty)) => (ty.clone(), without_implicits(cx, ty)),
+        Ok((_, ty)) => {
+            // Only an unknown type as inferred makes a list a guess; one
+            // that appears from filling implicit parameters (`byDecision`'s
+            // `p`) is no collection.
+            let unknown = matches!(
+                force(&cx.g(), ty.clone())?,
+                Value::Neutral(Head::Meta(_), _)
+            );
+            (
+                ty.clone(),
+                without_implicits(cx, ty).map(|ty| (ty, unknown)),
+            )
+        }
         Err(e) if crate::undo::fatal(&e) => return Err(e),
         // Its own error is reported when it's elaborated as part of the
         // proposition.
@@ -203,6 +215,10 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
             snapshot.restore(cx);
             return Ok(Container::List);
         }
+    };
+    let (ty, unknown) = match ty {
+        Ok((ty, unknown)) => (Ok(ty), unknown),
+        Err(e) => (Err(e), false),
     };
     let kind = match &ty {
         Ok(Value::Data(d, _)) => {
@@ -234,7 +250,7 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
                 None
             }
         }
-        Ok(Value::Neutral(Head::Meta(_), _)) => Some(Container::List),
+        Ok(Value::Neutral(Head::Meta(_), _)) if unknown => Some(Container::List),
         _ => None,
     };
     let shown = match kind {
@@ -264,16 +280,15 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
 
 /// `ty` forced, past the implicit and auto parameters it takes first: a
 /// bare `Set.empty` is a `Set k` for `k` not yet known, and the elaboration
-/// of the proposition solves them. The variables standing for those
-/// parameters are bound in no context, so the result is for looking at its
-/// head, never for quoting (`Ctx::show` on it panics).
+/// of the proposition solves them. Each is filled with a fresh unknown, so
+/// the result is safe to quote; the unknowns belong to the caller's
+/// snapshot, which forgets them.
 fn without_implicits(cx: &Ctx, ty: Value) -> Result<Value> {
     let g = cx.g();
     let mut ty = force(&g, ty)?;
-    let mut level = cx.level();
-    while let Value::Pi(_, Icit::Implicit | Icit::Auto, _, cod, _) = ty {
-        ty = force(&g, cod.apply(&g, Value::var(level))?)?;
-        level += 1;
+    while let Value::Pi(_, Icit::Implicit | Icit::Auto, dom, cod, _) = ty {
+        let meta = cx.eval(&cx.fresh_meta_of(&dom))?;
+        ty = force(&g, cod.apply(&g, meta)?)?;
     }
     Ok(ty)
 }
