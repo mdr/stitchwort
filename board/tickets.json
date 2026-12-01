@@ -1,5 +1,5 @@
 {
-  "next": 5427,
+  "next": 5428,
   "tickets": [
     {
       "id": 47,
@@ -33910,7 +33910,7 @@
     {
       "id": 5400,
       "title": "Parser::spelled shows ∉ as `!in`: it tells the spellings apart by byte length, and ∉ and !in are both 3 bytes",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5400",
       "labels": [
@@ -33919,10 +33919,14 @@
         "sev:cosmetic"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5397's lane (1 Dec 2026): crates/syntax/src/parser.rs. Messages that use spelled with ∉ print the wrong spelling. Fix by the token's text, with a test.",
+      "body": "From SW-5397's lane (1 Dec 2026): crates/syntax/src/parser.rs. Messages that use spelled with ∉ print the wrong spelling. Fix by the token's text, with a test.\n\nspelled reads the operator's source text (get(), falling back to describe()); fixes ↔/<-> too. Verifier: parser tests + rejected/goal examples 36, after accepting two snapshots from earlier merges (SW-5404 hint, SW-5415 span). Model result: DeepSeek, needed fixes (unchecked slice could panic), 12 min (est. 15).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "49e348ab3",
+        "303464f1a",
+        "dac1a36f1"
+      ]
     },
     {
       "id": 5401,
@@ -34397,6 +34401,23 @@
       ],
       "epic": "test-infra",
       "body": "Overmind's merge tests, 1 Dec 2026 (last green 96345c362): (1) stitchwort-core::it recursion::self_recursion_is_guarded_or_stated: crates/driver/src/live/term_diff.rs wire_term, unwire_term (SW-5348) need the stack guard or a stated bound. (2) stitchwort-driver::library std_library::the_library_has_no_unreachable_arms: std/List/Filter.sw:123, :214 (today's sweeps/lemmas; SW-5415 touched Filter.sw after). (5) stitchwort-cli::running examples::accepted_examples_check: accept__cases-readings gains an L-BOUNDED-FORALL hint at cases-readings.sw:17 (SW-5404): rewrite the example to the bounded form or re-record, whichever the example is about. (6) stitchwort-cli::extraction extract::generated_code_is_stable: float-order.js, same 1501 lines reordered (36 diff lines): find why the order changed (nondeterminism vs a real change from today's std). (7) stitchwort-cli::server search::what_closes_a_goal: a 'line' value 803 → 811 (live std moved; make it robust if it reads std line numbers, else re-record). Stale .snap.new files in crates/cli/tests/server/snapshots from 01:27 belong to (7).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5427,
+      "title": "E-TERMINATION's underline of a recursive call stops before the call's own closing brackets: shiftedInW (MkW (Sup (n => kids (n + 1)))) underlines up to (n + 1) and misses ')))'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:cosmetic"
+      ],
+      "epic": "diagnostics",
+      "body": "Seen in examples/reject/termination-wrapper-function-field.sw (1 Dec 2026): an application's span ends at its last argument's span, which ends inside the brackets written around it. SW-5415 fixed the same shape for ∀ (element_span); applications may want the same.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
