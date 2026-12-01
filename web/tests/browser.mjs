@@ -3243,6 +3243,66 @@ test("without COOP/COEP headers, the service worker isolates the page, and the s
   await page.ev(`navigator.serviceWorker.getRegistrations().then((rs) => Promise.all(rs.map((r) => r.unregister())))`);
 }, { ms: 120000 });
 
+/** Where the editor's gutter and its first line's text are, and how far its scroller is scrolled sideways. */
+const editorLayout = (page) => page.ev(`(() => {
+  const v = window.editor.view, g = v.dom.querySelector(".cm-gutters").getBoundingClientRect();
+  const line = v.dom.querySelector(".cm-content .cm-line");
+  const r = document.createRange(); r.setStart(line.firstChild, 0); r.setEnd(line.firstChild, 1);
+  return { gutterLeft: g.left, gutterRight: g.right, textLeft: r.getBoundingClientRect().left,
+           contentLeft: v.contentDOM.getBoundingClientRect().left, scrollLeft: v.scrollDOM.scrollLeft };
+})()`);
+
+for (const width of [2000, 700]) {
+  test(`the line numbers sit left of the code, not over it (window ${width} px wide)`, async (page) => {
+    await page.send("Emulation.setDeviceMetricsOverride", { width, height: 900, deviceScaleFactor: 1, mobile: false });
+    await page.open({ hash: "#aoc/2026/day01" });
+    await page.until(`document.getElementById("status").textContent.endsWith("checked by the kernel")`, 60000, "the day checked");
+    await sleep(500);
+    const l = await editorLayout(page);
+    assert.equal(l.scrollLeft, 0, `the editor starts unscrolled: ${JSON.stringify(l)}`);
+    assert.ok(l.textLeft >= l.gutterRight - 0.5, `the first character is right of the gutter: ${JSON.stringify(l)}`);
+  }, { ms: 120000 });
+}
+
+test("the split between the source and the results starts at 75%, can be dragged or moved by keys, and is remembered", async (page) => {
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
+  await page.open();
+  await page.untilChecked();
+  const share = () => page.ev(`(() => {
+    const a = document.querySelector('section[aria-label="Source"]').getBoundingClientRect();
+    const b = document.querySelector('section[aria-label="Results"]').getBoundingClientRect();
+    return { share: 100 * a.width / (a.width + b.width), now: Number(document.getElementById("splitter").getAttribute("aria-valuenow")),
+             editor: document.querySelector("#editor .cm-editor").getBoundingClientRect().width, source: a.width };
+  })()`);
+  const start = await share();
+  assert.ok(Math.abs(start.share - 75) < 1.5, `starts at about 75%: ${JSON.stringify(start)}`);
+  assert.equal(start.now, 75);
+  const at = await page.ev(`(() => { const r = document.getElementById("splitter").getBoundingClientRect(); return [r.left + r.width / 2, r.top + 100]; })()`);
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: at[0], y: at[1] });
+  await page.send("Input.dispatchMouseEvent", { type: "mousePressed", x: at[0], y: at[1], button: "left", clickCount: 1 });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 700, y: at[1], button: "left", buttons: 1 });
+  await page.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: 700, y: at[1], button: "left", clickCount: 1 });
+  const dragged = await share();
+  assert.ok(dragged.share < 60 && dragged.share > 40, `dragging moves it to about half: ${JSON.stringify(dragged)}`);
+  assert.ok(Math.abs(dragged.editor - dragged.source) < 4, `the editor fills its side: ${JSON.stringify(dragged)}`);
+  await page.reload();
+  await page.untilChecked();
+  const kept = await share();
+  assert.ok(Math.abs(kept.share - dragged.share) < 1, `a reload keeps it: ${JSON.stringify([dragged, kept])}`);
+  await page.ev(`document.getElementById("splitter").focus()`);
+  await page.key("ArrowRight", "ArrowRight", 39);
+  const moved = await share();
+  assert.ok(moved.share > kept.share + 1, `the right arrow moves it right: ${JSON.stringify([kept, moved])}`);
+  assert.equal(moved.now, Math.round(moved.share));
+  await page.ev(`localStorage.clear()`);
+  await page.key("Home", "Home", 36);
+  const least = await share();
+  assert.ok(least.share < 40 && least.share > 15, `Home stops at the source's minimum: ${JSON.stringify(least)}`);
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 700, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+  assert.equal(await page.ev(`getComputedStyle(document.getElementById("splitter")).display`), "none", "no handle when stacked");
+});
+
 // Running them -------------------------------------------------------------------
 
 async function main() {
