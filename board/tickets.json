@@ -1,5 +1,5 @@
 {
-  "next": 5376,
+  "next": 5377,
   "tickets": [
     {
       "id": 47,
@@ -33417,6 +33417,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 1 Dec 2026 (screenshot of the Tests tab after a run, all six results \"cached\", no Run tests button): \"we should be able to always hit play on the tests. We don't need to go on about the cache, let people run tests when they want, and if it's cached, just show (cached) after each result.\"\n\nweb/index.html, view === \"tests\" (around line 2620-2680):\n- The Run tests button shows always, not only before the first run (today it's appended only when !run).\n- Drop the hint \"The tests run when you click Run tests; cached results show at once.\", the summary's \"(N from the cache)\" and the \"Forget cached results\" button. Results are keyed by content, so a rerun gives the same answer.\n- Each result taken from the cache gets \"(cached)\" after it. Results that ran show no label. Not-run tests keep their ○ mark.\n- Browser tests that use #run-tests, #forget-cache or the \"how\" labels need updating.\nD3835's lane (the same file) takes it on (orchestrator's call, D3835 covers playground fixes Matt raises this morning).\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5376,
+      "title": "Playground: file tree plus tabs for open files (VS Code style), replacing the file tab strip and Other files; fix tabs that don't switch and the stray second editor",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:high"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 1 Dec 2026 (screenshot of the file bar at AoC 2026 day 1: tabs Day01.sw, Tests/Examples.sw, Proofs/FirstThree.sw, … Spec/Spec.sw; an \"Other files…\" dropdown; Reset this file and Reset the project): \"the file tabs don't really make sense to me, it doesn't seem to switch the editor, and sometimes there's a weird second editor below the first. This is just confusing. Maybe a more traditional tree + multi tab editor would be sensible (think - vscode)\".\n\nTwo bugs, to reproduce first in headless Chrome on the published playground's code (unconfirmed; the lane measures):\n1. Clicking a file tab doesn't seem to switch the editor (tab click → openFile(path), web/index.html renderTabs, around line 1785).\n2. Sometimes a second editor appears below the first. The cause is unknown.\n\nThe redesign (pending D3836): a VS Code-style layout. On the left, a file tree of the project (folders collapsible, the day's own folder expanded, other days and inputs reachable; it replaces the tab strip's fixed list and the Other files dropdown). Above the editor, tabs for the files you've opened (click to switch, × to close, a dot for edited, ! for errors). Reset this file and Reset the project move to a menu or the tree. Phone width: the tree collapses behind a button. Existing direct links (#aoc/2026/day01:Proofs/Part1.sw:15) keep working. Browser tests for opening from the tree, switching tabs, closing, and the two bugs.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
