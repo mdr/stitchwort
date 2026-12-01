@@ -33176,7 +33176,7 @@
     {
       "id": 5361,
       "title": "Formatter fuzz: output parses to a different tree (Match{ becomes Seq() on a record literal in a lambda's body (example from SW-5215)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -33184,7 +33184,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-fmt::it fuzz::the_formatter_never_panics_and_is_idempotent: case 49347 (seed 0x9e3779b97f4a7c15, rng state 0x56a90eb3703d5177): internal error (tree: the output parses to a different tree: the original has Match{ where the output has Seq(); input begins with the comment of the SW-5215 example (a record literal in a lambda's body, passed before the argument that says its type, from AoC 2018 day 3's proofs). Reproduce with the seed, minimise, fix the Rust formatter; check tools/fmt agrees (D3704).\n\nPossibly the same cause as SW-5370 (let value 'a; b' on the next line becomes Seq); check together.",
+      "body": "From test:all at 70ff888e1 (1 Dec 2026, D3834), log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. stitchwort-fmt::it fuzz::the_formatter_never_panics_and_is_idempotent: case 49347 (seed 0x9e3779b97f4a7c15, rng state 0x56a90eb3703d5177): internal error (tree: the output parses to a different tree: the original has Match{ where the output has Seq(); input begins with the comment of the SW-5215 example (a record literal in a lambda's body, passed before the argument that says its type, from AoC 2018 day 3's proofs). Reproduce with the seed, minimise, fix the Rust formatter; check tools/fmt agrees (D3704).\n\nPossibly the same cause as SW-5370 (let value 'a; b' on the next line becomes Seq); check together.\n\nFixed on lane/SW-5370 (d0f0a5cb8): fmt body_after put a Seq value on the := line, so its ; read as the let's body. Seq now goes below like Block. Goldens let-value-sequence(-comment); fuzz case 49347 fixed (same cause).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
@@ -33323,7 +33323,7 @@
     {
       "id": 5370,
       "title": "Formatter fuzz: a block let whose value `a; b` is on the next line formats to a different tree (Let{ becomes Seq(); file left unchanged (Overmind batch 146, SEED=0x26112692 case 591941)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -33332,7 +33332,7 @@
         "sev:minor"
       ],
       "epic": "syntax-language",
-      "body": "Reproducer (stitchwort check accepts it; no comments involved):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  let x :=\n    1; 2\n  x + p\n\nfmt: \"formatter bug … tree: the output parses to a different tree: the original has `Let{` where the output has `Seq(` (file left unchanged)\". Also fails with a type (`let x: Nat :=`) and patterns `let () :=` / `let (a, b) :=` (those report `Match{` for `Let{`). `let x := (1; 2)` is fine. Overmind's inference (output not seen): fmt joins the value onto the `:=` line without brackets, where a `;` after a let's value ends the value (docs/syntax.md); the value needs brackets or must stay on its own line.\n\nNot new: fails at 7eb638d6c and 59dd93503 too. Found by Overmind fuzz:fmt batch 146, SEED=0x26112692 CASES=1000000, case 591941, at 96345c362.\n\nPossibly the same cause as SW-5361 (test:all fuzz: Match{ becomes Seq(); orchestrator's guess, unchecked). Bug fix carries a golden test; check tools/fmt behaves the same.\n\nCorrection (Overmind): the pattern forms let () := and let (a, b) := report 'the original has Match{ where the output has Seq(' — the same message as SW-5361, which makes a shared cause likelier. let x := / let x: Nat := report Let{ → Seq(.",
+      "body": "Reproducer (stitchwort check accepts it; no comments involved):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  let x :=\n    1; 2\n  x + p\n\nfmt: \"formatter bug … tree: the output parses to a different tree: the original has `Let{` where the output has `Seq(` (file left unchanged)\". Also fails with a type (`let x: Nat :=`) and patterns `let () :=` / `let (a, b) :=` (those report `Match{` for `Let{`). `let x := (1; 2)` is fine. Overmind's inference (output not seen): fmt joins the value onto the `:=` line without brackets, where a `;` after a let's value ends the value (docs/syntax.md); the value needs brackets or must stay on its own line.\n\nNot new: fails at 7eb638d6c and 59dd93503 too. Found by Overmind fuzz:fmt batch 146, SEED=0x26112692 CASES=1000000, case 591941, at 96345c362.\n\nPossibly the same cause as SW-5361 (test:all fuzz: Match{ becomes Seq(); orchestrator's guess, unchecked). Bug fix carries a golden test; check tools/fmt behaves the same.\n\nCorrection (Overmind): the pattern forms let () := and let (a, b) := report 'the original has Match{ where the output has Seq(' — the same message as SW-5361, which makes a shared cause likelier. let x := / let x: Nat := report Let{ → Seq(.\n\nFixed on lane/SW-5370 (d0f0a5cb8): fmt body_after put a Seq value on the := line, so its ; read as the let's body. Seq now goes below like Block. Goldens let-value-sequence(-comment); fuzz case 49347 fixed (same cause).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
