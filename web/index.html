@@ -675,6 +675,7 @@
         <div id="filebar" class="filebar" hidden>
           <button id="tree-toggle" class="hint" type="button" aria-expanded="false" aria-controls="filetree">Files</button>
           <div id="filetabs" class="filetabs" role="tablist" aria-label="Open files"></div>
+          <button id="check-project" class="hint" type="button" title="Check every file of the project, not only the open ones and what they use">Check whole project</button>
           <details id="file-menu" class="filemenu">
             <summary title="Reset a file or the project" aria-label="File menu">⋯</summary>
             <div class="menu-body">
@@ -1870,6 +1871,7 @@ export def area: Shape -> Nat
   const fileTree = document.getElementById("filetree");
   const workbench = document.getElementById("workbench");
   const treeToggle = document.getElementById("tree-toggle");
+  const checkProjectButton = document.getElementById("check-project");
   const fileMenu = document.getElementById("file-menu");
   const resetFile = document.getElementById("reset-file");
   const resetProject = document.getElementById("reset-project");
@@ -2096,6 +2098,12 @@ export def area: Shape -> Nat
     renderTree();
   }
 
+  // The server checks the open files and what they use; this asks for every file of the project (SW-5433).
+  checkProjectButton.addEventListener("click", () => {
+    checkProjectButton.disabled = true;
+    checkProjectButton.textContent = "Checking the project…";
+    source.checkProject();
+  });
   treeToggle.addEventListener("click", () => {
     const open = workbench.classList.toggle("tree-open");
     treeToggle.setAttribute("aria-expanded", String(open));
@@ -3285,9 +3293,15 @@ export def area: Shape -> Nat
       source.format();
       return true;
     },
+    // `?check=all` in the link: the whole project from the start, as before the button (SW-5433).
+    openScope: new URLSearchParams(location.search).get("check") !== "all",
     settings: serverSettings(),
   });
   window.editor = source;
+  source.onProjectProgress = ({ checked, total, done }) => {
+    checkProjectButton.disabled = true;
+    checkProjectButton.textContent = done ? `Whole project checked (${total} namespaces)` : `Checking the project: ${checked} of ${total}`;
+  };
   document.documentElement.style.setProperty("--editor-size", `${settings.fontSize}px`);
 
   const settingsButton = document.getElementById("settings-button");

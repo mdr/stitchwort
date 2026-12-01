@@ -330,7 +330,7 @@ in its ticket.
 | 3 | The library layer (§3.3), for `LiveFile` and focus steps | Sonnet, 30 min | A program on its own (examples, shared links) re-checks faster: toward the 0.31 s a day takes in a project, from 1.46 s [estimated] | stage 0's library share |
 | 4a | Declaration level, the prefix part (§3.4 items 1-3 without replay): keep the components before the first change | Opus, 60 min | An edit near the end of a long file re-checks only the end | stage 0's per-component times |
 | 4b | The in-memory capture, replay with remapped spans, and the differential test (§3.5) | Opus, 90 min, then an Opus review (it generates kernel admissions) | A proof edit in a long proof namespace costs that proof plus a replay: Day02 Proofs about 0.95 s to 0.1-0.3 s [estimated] | 4a's numbers in use |
-| 5 | Playground scope, if decision 1 is yes: an `Inline` option to check only the open files' cones | Sonnet, 30 min | Landing on a day checks the day, not 290 namespaces; much less CPU and download | SW-3061's first-check number |
+| 5 | **Done (SW-5433, D3845 yes):** Playground scope: an LSP option (`openScope`) to check only the open files' cones, and a "Check whole project" button | Sonnet, 30 min | Landing on a day checks the day, not 290 namespaces; much less CPU and download | SW-3061's first-check number |
 
 Order: 0, then 1 and 3 in parallel (they touch different code), then 2,
 then 4a and 4b. SW-1404 (§2.4) goes before stage 5, and its first step is

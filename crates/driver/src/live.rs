@@ -1075,6 +1075,12 @@ impl LiveProject {
         self.steps.last().map(|s| s.name.as_str())
     }
 
+    /// How many namespaces are checked, and how many there are to check
+    /// in all: those checked and those planned.
+    pub fn progress(&self) -> (usize, usize) {
+        (self.steps.len(), self.steps.len() + self.plan.len())
+    }
+
     /// The namespaces in the order they're checked: those checked, then
     /// those still to check.
     pub fn order(&self) -> Vec<String> {
