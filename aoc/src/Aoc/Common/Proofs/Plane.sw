@@ -436,7 +436,7 @@ theorem boxAroundContains ∀ (points: NonEmptyList (Coords f)) (p: Coords f):
 --| Minimality: a box that holds every point holds the corners of the box around them, so the box around
 --| them is inside any other that holds them.
 theorem boxAroundMinimal ∀ (points: NonEmptyList (Coords f)) (box: Box f)
-    (all: ∀ (p: Coords f) => p ∈ points.toList → box.contains p = True):
+    (all: ∀ (p ∈ points.toList) => box.contains p = True):
     box.contains (Box.around points).low = True ∧ box.contains (Box.around points).high = True :=
   let (a, aMem, aSame) := NonEmptyList.minimumOfAttained points (.x)
   let (b, bMem, bSame) := NonEmptyList.minimumOfAttained points (.y)

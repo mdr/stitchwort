@@ -207,12 +207,12 @@ theorem settledIn ∀ [auto eq: DecEq a] (pick: a) (other: List a) (slots: List 
 --| settled nowhere, and none of `outside`.
 theorem freshOf ∀ [auto eq: DecEq a] (outside other: List a) (slots: List (Slot a))
     (h: Agrees other slots) (h1: other.Distinct)
-    (apart: ∀ (pick: a) => pick ∈ outside → pick ∉ other):
+    (apart: ∀ (pick ∈ outside) => pick ∉ other):
     List.All2 (item slot => slot.choice = None → item ∉ outside ++ chosen slots) other slots :=
   match other, slots, h, h1 with
     | [], [], agrees, distinct => Trivial
     | [item, ..other], [slot, ..slots], Both (Both candidate settledHere) agrees, Both fresh distinct =>
-      let restApart: ∀ (pick: a) => pick ∈ outside ++ chosen [slot] → pick ∉ other := pick member =>
+      let restApart: ∀ (pick ∈ outside ++ chosen [slot]) => pick ∉ other := pick member =>
         match List.memAppend pick outside (chosen [slot]) member with
           | Inl outer => inOther => apart pick outer (Inr inOther)
           | Inr here =>

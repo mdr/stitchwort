@@ -84,7 +84,7 @@ theorem ownsToNearest ∀ (coordinates: List Location) (coordinate location: Loc
       member,
       y yIn => if same: y = coordinate then (rewrite same then arithmetic) else arithmetic [nearer y yIn same]
     )
-  let onlyIt: ∀ (z: Location) => z ∈ List.minAllBy coordinates (.distance location) → z = coordinate := z zIn =>
+  let onlyIt: ∀ (z ∈ List.minAllBy coordinates (.distance location)) => z = coordinate := z zIn =>
     let (zMember, zLeast) := (List.memMinAllBy coordinates (.distance location) z).forward zIn
     if same: z = coordinate then same
     else (arithmetic [nearer z zMember same, zLeast coordinate member]: Void).impossible
@@ -113,7 +113,7 @@ theorem nearestOwns ∀ (coordinates: List Location) (coordinate location: Locat
 
 --| A location has the same owner as a place every coordinate is `extra` nearer to.
 theorem ownsShift ∀ (coordinates: List Location) (coordinate far near: Location) (extra: Nat)
-    (shift: ∀ (c: Location) => c ∈ coordinates → c.distance far = c.distance near + extra):
+    (shift: ∀ (c ∈ coordinates) => c.distance far = c.distance near + extra):
     Owns coordinates coordinate far ↔ Owns coordinates coordinate near :=
   {
     forward = owns =>
@@ -138,6 +138,6 @@ theorem distanceFrom ∀ (c far near: Coords f)
 
 --| A location has the same owner as a place on a shortest path from it to every coordinate.
 theorem ownsThrough ∀ (coordinates: List Location) (coordinate far near: Location)
-    (between: ∀ (c: Location) => c ∈ coordinates → CoordsBetween far near c):
+    (between: ∀ (c ∈ coordinates) => CoordsBetween far near c):
     Owns coordinates coordinate far ↔ Owns coordinates coordinate near :=
   ownsShift coordinates coordinate far near (near.distance far) (c member => distanceFrom c far near (between c member))

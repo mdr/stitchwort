@@ -331,8 +331,7 @@ theorem part1Correct ∀ (coordinates: NonEmptyList Location) (size: Nat)
 --| An owner of something on the edge has an infinite area; any other
 --| coordinate is in the list `solvePart1` takes the largest count of.
 theorem part1None ∀ (coordinates: NonEmptyList Location):
-    solvePart1 coordinates = None
-      ↔ ∀ (coordinate: Location) => coordinate ∈ coordinates.toList → InfiniteArea coordinates.toList coordinate :=
+    solvePart1 coordinates = None ↔ ∀ (coordinate ∈ coordinates.toList) => InfiniteArea coordinates.toList coordinate :=
   {
     forward = none =>
       coordinate member =>

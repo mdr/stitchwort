@@ -27,7 +27,7 @@ import Std (Bool, Eq, Fail, List, Nat, NonEmptyList, Result, Text, Void)
 --| A location `extra` farther from every coordinate than another has a
 --| total that many times the number of coordinates larger.
 theorem totalShift ∀ (coordinates: List Location) (far near: Location) (extra: Nat)
-    (shift: ∀ (c: Location) => c ∈ coordinates → c.distance far = c.distance near + extra):
+    (shift: ∀ (c ∈ coordinates) => c.distance far = c.distance near + extra):
     totalDistanceTo coordinates far = totalDistanceTo coordinates near + coordinates.length * extra :=
   match coordinates with
     | [] => byComputing
@@ -53,8 +53,8 @@ theorem lengthSame ∀ (coordinates: NonEmptyList Location): coordinates.length 
 --| outside is some steps out from the edge location it clamps to, and each
 --| step adds one to its distance to every coordinate.
 theorem regionInBox ∀ (coordinates: NonEmptyList Location) (limit: Nat)
-    (edgeFar: ∀ (edge: Location) => edge ∈ (Box.around coordinates).edge
-      → (totalDistance coordinates edge + coordinates.length < limit) = False) (location: Location)
+    (edgeFar: ∀ (edge ∈ (Box.around coordinates).edge) => (totalDistance coordinates edge + coordinates.length < limit)
+      = False) (location: Location)
     (under: totalDistanceTo coordinates.toList location < limit):
     (Box.around coordinates).contains location :=
   let box := Box.around coordinates
