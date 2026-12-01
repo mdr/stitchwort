@@ -33899,7 +33899,7 @@
     {
       "id": 5401,
       "title": "Ranges over Int: a ..< b and a ..= b with Int ends give a List Int (empty when the start is past the end), with membership and length lemmas (AoC request, Matt)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5401",
       "labels": [
@@ -33907,7 +33907,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Requested by the AoC session for Matt, 1 Dec 2026: 'a ..= b and a ..< b only take Nat. With a b: Int, a ..= b gives E-TYPE-MISMATCH ... AoC 2018 day 6 (Day06.sw, locationsIn) ... should read [for y in box.low.y ..= box.high.y, x in box.low.x ..= box.high.x => { x, y }]. Any Int-coordinate grid puzzle hits this (Aoc.Common's Coords and Box are both Int).' Design already sketched in docs/proposals/ranges.md §7 (Int second): Int.range a b := (0 ..< (b - a).toNat).map (i => a + i.toInt), its own membership and length lemmas, the elaborator choosing by the operands' type as for new types (D3833). Also: arithmetic/auto reading x ∈ a ..< b as bounds, Bool x in a ..< b as comparisons, goals printing it back, docs/syntax.md Ranges, guide. Don't edit AoC days: the AoC session switches day 6 over itself; message it when this lands.",
+      "body": "Requested by the AoC session for Matt, 1 Dec 2026: 'a ..= b and a ..< b only take Nat. With a b: Int, a ..= b gives E-TYPE-MISMATCH ... AoC 2018 day 6 (Day06.sw, locationsIn) ... should read [for y in box.low.y ..= box.high.y, x in box.low.x ..= box.high.x => { x, y }]. Any Int-coordinate grid puzzle hits this (Aoc.Common's Coords and Box are both Int).' Design already sketched in docs/proposals/ranges.md §7 (Int second): Int.range a b := (0 ..< (b - a).toNat).map (i => a + i.toInt), its own membership and length lemmas, the elaborator choosing by the operands' type as for new types (D3833). Also: arithmetic/auto reading x ∈ a ..< b as bounds, Bool x in a ..< b as comparisons, goals printing it back, docs/syntax.md Ranges, guide. Don't edit AoC days: the AoC session switches day 6 over itself; message it when this lands.\n\nProgress (lane, 1 Dec): built. Int.range in std/Int/Range.sw (recursive Int.rangeFrom, not the proposal's map, to keep the file every range loads light: the map version cost ~1.1 s more on a cold check of a Nat range), lemmas in std/Int/RangeLemmas.sw (memRange, memRangeBounds/Of, lengthRange, inRangeIff), loaded with arithmetic's library. Elaborator dispatch by the ends' type, goals print a ..< b / a ..= b, arithmetic reads and proves memberships, Bool x in a ..< b is Int.inRange, mixed ends E-TYPE-MISMATCH naming .toInt. examples/accept/int-range.sw, examples/reject/int-range-mixed.sw; prelude hashes: 16 lines added, none moved.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
