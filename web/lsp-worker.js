@@ -31,6 +31,7 @@ import init, { checking_namespace, load_std, stack_reached, std_source, set_stac
 let server = null;
 let module = null;
 let load = "";
+let sizes = {};
 let bundle = null;
 const projects = [];
 let begin;
@@ -40,27 +41,27 @@ let libraryCache = null;
 const started = new Promise((ok) => { begin = ok; });
 const ready = (async () => {
   const first = await started;
-  ({ module, load } = first);
+  ({ module, load, sizes = {} } = first);
   const t0 = performance.now();
   await init({ module_or_path: module });
   applyStackGuard({ set_stack_guard });
   // The library's two downloads, reported to the page as one count of bytes.
-  const sizes = { cache: [0, 0], bundle: [0, 0] };
+  const counts = { cache: [0, 0], bundle: [0, 0] };
   let lastReport = 0;
   const report = (which, done, total) => {
-    sizes[which] = [done, total];
+    counts[which] = [done, total];
     const now = performance.now();
     if (now - lastReport < 100) return;
     lastReport = now;
-    const all = Object.values(sizes);
+    const all = Object.values(counts);
     const known = all.every(([, t]) => t > 0);
     postMessage({ progress: { phase: "download", done: all.reduce((n, [d]) => n + d, 0), total: known ? all.reduce((n, [, t]) => n + t, 0) : 0 } });
   };
   /** The response's body, counted as it arrives (before any decompression). */
-  const counted = (which, r) => {
-    const total = r.headers.has("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0;
+  const counted = (which, r, built = 0) => {
+    const total = r.headers.has("content-encoding") ? built : Number(r.headers.get("content-length")) || built;
     let done = 0;
-    sizes[which] = [0, total];
+    counts[which] = [0, total];
     return r.body.pipeThrough(new TransformStream({
       transform(chunk, out) { done += chunk.length; report(which, done, total); out.enqueue(chunk); },
     }));
@@ -69,7 +70,7 @@ const ready = (async () => {
     .then((r) => (r.ok ? new Response(counted("cache", r).pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : null))
     .catch(() => null);
   bundle = new Uint8Array(await fetch(new URL(`./pkg/std.bundle${load}`, import.meta.url))
-    .then((r) => new Response(counted("bundle", r)).arrayBuffer()));
+    .then((r) => new Response(counted("bundle", r, sizes["std.bundle"])).arrayBuffer()));
   postMessage({ progress: { phase: "load" } });
   load_std(bundle);
   server = new LanguageServer();

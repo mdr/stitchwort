@@ -1024,12 +1024,15 @@ export def area: Shape -> Nat
   // bundle. If it can't be read, each page load asks afresh (`?v=<time>`).
   let LOAD = `?v=${Date.now()}`;
   let PROJECT_LOAD = LOAD;
+  /** The files' sizes as built (version.json), for a download whose length is of the compressed bytes. */
+  let SIZES = {};
   const versionReady = fetch(new URL("pkg/version.json", import.meta.url), { cache: "no-cache" })
     .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
     .then((v) => {
       if (/^[0-9a-f]+$/.test(v.compiler) && /^[0-9a-f]+$/.test(v.projects)) {
         LOAD = `?v=${v.compiler}`;
         PROJECT_LOAD = `?v=${v.projects}`;
+        SIZES = v.sizes ?? {};
       }
     })
     .catch(() => {});
@@ -1068,14 +1071,15 @@ export def area: Shape -> Nat
   loading.set("check", "Checking…");
 
   /**
-   * The bytes of `url`, reporting how many have arrived of the length the
-   * server gave (none: `total` is 0). A compressed response's length is of
-   * the compressed bytes, so it isn't used.
+   * The bytes of `url`, reporting how many have arrived of the file's size
+   * (none known: `total` is 0). The body arrives decompressed, so a
+   * compressed response's length can't be the total: the size recorded at
+   * build time is.
    */
-  async function fetchBytes(url, onProgress) {
+  async function fetchBytes(url, onProgress, built = 0) {
     const r = await fetch(url);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const total = r.headers.has("content-encoding") ? 0 : Number(r.headers.get("content-length")) || 0;
+    const total = r.headers.has("content-encoding") ? built : Number(r.headers.get("content-length")) || built;
     if (!r.body) return new Uint8Array(await r.arrayBuffer());
     const chunks = [];
     let done = 0;
@@ -1094,7 +1098,7 @@ export def area: Shape -> Nat
 
   const wasm = versionReady
     .then(() => fetchBytes(new URL(`pkg/stitchwort_web_bg.wasm${LOAD}`, import.meta.url),
-      (done, total) => loading.set("compiler", "Downloading the compiler", done, total)))
+      (done, total) => loading.set("compiler", "Downloading the compiler", done, total), SIZES["stitchwort_web_bg.wasm"]))
     .then((bytes) => {
       loading.done("compiler");
       loading.set("compile", "Compiling the compiler…");
@@ -3250,6 +3254,7 @@ export def area: Shape -> Nat
     worker: new URL(`lsp-worker.js${LOAD}`, import.meta.url),
     module: await wasm.catch(() => null),
     load: LOAD,
+    sizes: SIZES,
     onProgress: ({ phase, done, total }) => {
       if (phase === "download") loading.set("library", "Downloading the standard library", done, total);
       else if (phase === "load") loading.set("library", "Loading the standard library…");

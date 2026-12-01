@@ -6,7 +6,10 @@
 # in the `playground` package). The file is {"compiler": H, "projects": H}:
 # a short hash of the compiler's files (the WebAssembly, the bindings, the
 # standard library bundle and its check caches, the workers, stack-guard.js and the editor's bundle) and one of the bundled projects. The page fetches it with
-# `cache: "no-cache"` and asks for the other files as `?v=H`.
+# `cache: "no-cache"` and asks for the other files as `?v=H`. It also has
+# "sizes": the WebAssembly's and the bundle's sizes as files, for the page's
+# progress bar when a host sends them compressed (the length it gives is then
+# not what the page counts).
 set -euo pipefail
 export LC_ALL=C
 cd "$1"
@@ -24,5 +27,7 @@ projects=$(
     printf '%s %s\n' "$(digest <"$f")" "$f"
   done | digest | cut -c1-16
 )
-printf '{"compiler": "%s", "projects": "%s"}\n' "$compiler" "$projects" >pkg/version.json
+size() { wc -c <"$1" | tr -d ' '; }
+printf '{"compiler": "%s", "projects": "%s", "sizes": {"stitchwort_web_bg.wasm": %s, "std.bundle": %s}}\n' \
+  "$compiler" "$projects" "$(size pkg/stitchwort_web_bg.wasm)" "$(size pkg/std.bundle)" >pkg/version.json
 echo "version: compiler $compiler, projects $projects"

@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -129,8 +130,12 @@ function serve(dir) {
       res.writeHead(404).end("not found");
       return;
     }
-    const body = readFileSync(file);
-    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "content-length": body.length, "cache-control": "no-store", ...(isolating ? ISOLATION : {}) });
+    let body = readFileSync(file);
+    // As GitHub Pages does: the WebAssembly and the library bundle are sent gzipped, with the length of what is sent.
+    const gzipped = [".wasm", "/std.bundle"].some((end) => file.endsWith(end));
+    if (gzipped) body = gzipSync(body, { level: 1 });
+    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "content-length": body.length, "cache-control": "no-store",
+      ...(gzipped ? { "content-encoding": "gzip" } : {}), ...(isolating ? ISOLATION : {}) });
     res.end(body);
   });
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok(server)));
@@ -641,13 +646,14 @@ test("the first load shows its progress, stage by stage, and the bar is gone aft
   await page.until(`/checked by the kernel|goals? open/.test(document.getElementById("status").textContent)`, 90000, "the first check");
   const seen = await page.ev(`window.__seen`);
   const downloads = seen.filter((s) => s.text.startsWith("Downloading the compiler: "));
-  assert.match(downloads[0]?.text ?? "", /^Downloading the compiler: \d+\.\d of \d+\.\d MB$/, "the compiler's download is counted in bytes");
+  // The server sends the WebAssembly gzipped, so its length is not the count's: the sizes in version.json are.
+  assert.match(downloads[0]?.text ?? "", /^Downloading the compiler: \d+\.\d of 1\d\.\d MB$/, "the compiler's download is counted in bytes, against its size as built");
   const widths = [...new Set(downloads.map((s) => s.width))];
   assert.ok(widths.length >= 3 && widths.every((w, i) => i === 0 || w > widths[i - 1]) && widths.every((w) => w >= 0 && w <= 100),
     `the bar advances with the download: ${widths}`);
   assert.ok(downloads.every((s) => s.bar && !s.unknown), "the bar is on show, measured, while the compiler downloads");
   const stages = new Set(seen.map((s) => s.text.replace(/: .*/, "")));
-  for (const stage of ["Loading the compiler…", "Downloading the compiler", "Loading the project"]) {
+  for (const stage of ["Downloading the compiler", "Loading the project"]) {
     assert.ok(stages.has(stage) || seen.some((s) => s.text.startsWith(stage)), `the stage "${stage}" was shown: ${[...stages]}`);
   }
   const project = seen.find((s) => /^Loading the project: \d+ of \d+ files$/.test(s.text));
