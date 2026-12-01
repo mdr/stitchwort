@@ -910,9 +910,7 @@ def Float.toInt (x: Float): Option Int :=
     (Float.clearSignBits x.bits)
 
 --| `toInt`, if the integer is a `SafeInt`.
-def Float.toSafeInt (x: Float): Option SafeInt := match Float.toInt x with
-  | Some n => SafeInt.ofInt n
-  | None => None
+def Float.toSafeInt (x: Float): Option SafeInt := (Float.toInt x).flatMap (n => SafeInt.ofInt n)
 
 --| `toInt`, if the integer is a `SafeNat`.
 def Float.toSafeNat (x: Float): Option SafeNat := match Float.toInt x with
