@@ -35137,9 +35137,9 @@
     {
       "id": 5465,
       "title": "A test that every std @[tailrec] definition becomes a loop in each backend: build --js (and native) a program that calls each of std's ~96 @[tailrec] defs, with pure and effectful callbacks where the def is effect-polymorphic, so a codegen change that stops one looping fails a test (SW-5464's regression in Result.traverseLoop's empty-row variant went unnoticed since about 30 Nov)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5465",
       "labels": [
         "kind:test",
         "impact:medium"
