@@ -627,6 +627,11 @@ fn what_closes_a_goal() {
     let mut report = report;
     report["budget"]["candidates"] = "(the library's size)".into();
     report["budget"]["checks"] = "(varies)".into();
+    for list in ["results", "rewrites"] {
+        for hit in report[list].as_array_mut().unwrap() {
+            hit["line"] = "(the library's line)".into();
+        }
+    }
     insta::assert_snapshot!(serde_json::to_string_pretty(&report).unwrap());
     // Nothing closes a false goal: 1. No goal there, or a query too: 2.
     let (code, report) = json(&dir, &["--at", "goals.sw:7", "--time", AT_TIME]);
