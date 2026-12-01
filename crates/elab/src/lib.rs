@@ -116,6 +116,7 @@ pub mod shown;
 mod state;
 mod term_util;
 pub mod timings;
+pub mod trace;
 pub use kernel::{
     Rejection, RejectionLocation, record_rejections as record_kernel_rejections,
     take_rejections as take_kernel_rejections,

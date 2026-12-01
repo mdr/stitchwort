@@ -5031,6 +5031,14 @@ fn explicit_arg_ready<'a>(
         && crate::interfaces::has_unsolved(cx, &dom)?
     {
         let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        if crate::trace::rows_on() {
+            crate::trace::row_value(
+                &cx.g(),
+                cx.level(),
+                "argument held (postponed): its type has unknowns a later argument may fix; expected",
+                &dom,
+            );
+        }
         held.deferred()
             .postponed
             .push((value, dom, placeholder, id));
@@ -5053,6 +5061,14 @@ fn explicit_arg_ready<'a>(
         && pure_into_unknown_row(cx, value, &dom)?
     {
         let (placeholder, id) = hold_argument(cx, &mut term, &mut ty, &dom, &cod)?;
+        if crate::trace::rows_on() {
+            crate::trace::row_value(
+                &cx.g(),
+                cx.level(),
+                "argument held (open_rows): a pure function where the row is unknown; expected",
+                &dom,
+            );
+        }
         held.deferred()
             .open_rows
             .push((value, dom, placeholder, id));
@@ -5097,7 +5113,20 @@ fn pure_into_unknown_row(cx: &mut Ctx, value: &Expr, dom: &Value) -> Result<bool
             Ok(effects::pure_fits_unknown_row(cx, &found, dom)?.then_some(()))
         })
     })?;
-    Ok(matches!(fits, Some(Some(()))))
+    let fits = matches!(fits, Some(Some(())));
+    if crate::trace::rows_on() {
+        crate::trace::row_value(
+            &cx.g(),
+            cx.level(),
+            if fits {
+                "pure_fits_unknown_row: yes, fits whatever the row turns out to be; expected"
+            } else {
+                "pure_fits_unknown_row: no; expected"
+            },
+            dom,
+        );
+    }
+    Ok(fits)
 }
 
 /// Whether an argument among `later` may settle a row a pure function
@@ -5519,6 +5548,14 @@ fn finish_application(
     // other arguments settled (made to fit it by `compare`), or, if none
     // did, settling it as the empty one.
     for (value, dom, placeholder, id) in open_rows {
+        if crate::trace::rows_on() {
+            crate::trace::row_value(
+                &cx.g(),
+                cx.level(),
+                "held pure argument checked now, against its row as settled (the empty row if nothing did)",
+                &dom,
+            );
+        }
         let head = head_before_placeholder(&term, id).unwrap_or_else(|| term.clone());
         let checked = check_arg(cx, &head, value, &dom)?;
         let evaluated = cx.eval(&checked)?;

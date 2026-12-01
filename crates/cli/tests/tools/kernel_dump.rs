@@ -270,3 +270,49 @@ fn prints_each_kernel_refusal_under_kernel_debug() {
     assert!(!run(&bad, Some("0")).contains("kernel refused"));
     assert!(!run(&good, Some("1")).contains("kernel refused"));
 }
+
+/// `STITCHWORT_TRACE_UNIFY` prints the unifier's comparisons and the
+/// unknowns it solves, only while a declaration matching the filter is
+/// checked, and nothing without it (SW-5462). `STITCHWORT_TRACE_ROWS`
+/// prints the effect-row decisions the same way.
+#[test]
+fn traces_unification_and_rows_only_when_asked() {
+    let dir = std::env::temp_dir().join(format!("stitchwort-trace-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let path = dir.join("trace.sw");
+    std::fs::write(
+        &path,
+        "import Std (Function)\n\ndef idf [a: Type] (x: a): a := x\n\ndef traced: Nat := idf 3\n\n\
+         def double (n: Nat): Nat := n + n\n\ndef succ (n: Nat): Nat := n + 1\n\n\
+         def rowed: Nat := Function.compose double succ 3\n",
+    )
+    .expect("write source");
+    let run = |var: &str, value: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_stitchwort"));
+        command.args(["check", "--no-cache"]).arg(&path);
+        if let Some(value) = value {
+            command.env(var, value);
+        }
+        let out = command.output().expect("run stitchwort");
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "check failed:\n{stderr}");
+        stderr
+    };
+
+    let on = run("STITCHWORT_TRACE_UNIFY", Some("traced"));
+    assert!(on.contains("[unify] "), "{on}");
+    assert!(on.contains("solved ?"), "no solved unknown:\n{on}");
+    assert!(on.contains("≟"), "{on}");
+
+    let other = run("STITCHWORT_TRACE_UNIFY", Some("NoSuchDeclaration"));
+    assert!(!other.contains("[unify]"), "{other}");
+    assert!(!run("STITCHWORT_TRACE_UNIFY", None).contains("[unify]"));
+    assert!(!run("STITCHWORT_TRACE_UNIFY", Some("0")).contains("[unify]"));
+
+    let rows = run("STITCHWORT_TRACE_ROWS", Some("rowed"));
+    assert!(rows.contains("[rows] "), "{rows}");
+    assert!(rows.contains("row settled"), "{rows}");
+    assert!(rows.contains("open_rows"), "{rows}");
+    assert!(!run("STITCHWORT_TRACE_ROWS", Some("traced")).contains("[rows]"));
+    assert!(!run("STITCHWORT_TRACE_ROWS", None).contains("[rows]"));
+}

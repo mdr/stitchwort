@@ -35100,7 +35100,7 @@
     {
       "id": 5462,
       "title": "Unifier trace switch (STITCHWORT_TRACE_UNIFY): print each comparison the unifier makes and how it resolves, so a lane debugging inference needn't add and remove a hand trace (SW-5454 lost ~15 min and three rebuilds to it); a line in docs/testing.md on debugging unification",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5462",
       "labels": [
@@ -35108,7 +35108,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5454's report, 1 Dec 2026.\n\nSeconded by SW-5451 (~20 min of rebuild-per-eprintln) and SW-5466 (built a temporary env-gated trace printing each comparison with pretty::term and each solution; not committed). Three lanes in a day.",
+      "body": "From SW-5454's report, 1 Dec 2026.\n\nSeconded by SW-5451 (~20 min of rebuild-per-eprintln) and SW-5466 (built a temporary env-gated trace printing each comparison with pretty::term and each solution; not committed). Three lanes in a day.\n\nDone on lane/SW-5462 (bbf7113b7): STITCHWORT_TRACE_UNIFY / STITCHWORT_TRACE_ROWS (value 1 or a declaration-name filter), crates/elab/src/trace.rs, documented in docs/testing.md 'Debugging inference'. Test kernel_dump::traces_unification_and_rows_only_when_asked passes. Cost when off: +0.03% instructions on Fmt.HangProofs check --no-cache (152.13G vs 152.17G), wall indistinguishable. Model result: Sonnet, worked, ~25 min (est. 35).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []

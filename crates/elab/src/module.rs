@@ -544,8 +544,9 @@ impl Elaborator {
             let timed = crate::timings::enabled();
             // Computed before the check, so `STITCHWORT_BIG_READBACK` can
             // report which declaration a read-back was in.
-            let current = stitchwort_core::budget::report_big_readbacks()
-                .then(|| self.component_label(&items, &component));
+            let current = (stitchwort_core::budget::report_big_readbacks()
+                || crate::trace::wanted())
+            .then(|| self.component_label(&items, &component));
             let frame = timed.then(|| crate::timings::decl_begin(&self.ev()));
             let previous = current
                 .as_ref()
