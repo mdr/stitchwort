@@ -1,5 +1,5 @@
 {
-  "next": 5371,
+  "next": 5372,
   "tickets": [
     {
       "id": 47,
@@ -33333,6 +33333,22 @@
       ],
       "epic": "syntax-language",
       "body": "Reproducer (stitchwort check accepts it; no comments involved):\n\nimport Std (Nat)\ndef f (p: Nat): Nat :=\n  let x :=\n    1; 2\n  x + p\n\nfmt: \"formatter bug … tree: the output parses to a different tree: the original has `Let{` where the output has `Seq(` (file left unchanged)\". Also fails with a type (`let x: Nat :=`) and patterns `let () :=` / `let (a, b) :=` (those report `Match{` for `Let{`). `let x := (1; 2)` is fine. Overmind's inference (output not seen): fmt joins the value onto the `:=` line without brackets, where a `;` after a let's value ends the value (docs/syntax.md); the value needs brackets or must stay on its own line.\n\nNot new: fails at 7eb638d6c and 59dd93503 too. Found by Overmind fuzz:fmt batch 146, SEED=0x26112692 CASES=1000000, case 591941, at 96345c362.\n\nPossibly the same cause as SW-5361 (test:all fuzz: Match{ becomes Seq(); orchestrator's guess, unchecked). Bug fix carries a golden test; check tools/fmt behaves the same.\n\nCorrection (Overmind): the pattern forms let () := and let (a, b) := report 'the original has Match{ where the output has Seq(' — the same message as SW-5361, which makes a shared cause likelier. let x := / let x: Nat := report Let{ → Seq(.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5371,
+      "title": "Std: four List.Pairwise lemmas from AoC 2026 day 1 (map, implies, snoc, reverse)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From AoC 2026 day 1 (the AoC agent, pushed as 152d1c514), proved in aoc/src/Aoc/Year2026/Day01/Proofs/Ranking.sw under \"Std candidates\". Move into std next to List.Pairwise's lemmas (crates/elab/src/std/List/SortLemmas.sw, or a List/Pairwise.sw if it reads better), with API docs; then message the AoC agent so day 1 switches over (it adopts them itself, memory aoc2018-adopts-own-requests).\n\n- pairwiseOfMap (Ranking.sw:18): Pairwise rel (xs.map f) → Pairwise (x y => rel (f x) (f y)) xs. Add the converse too if cheap (an iff).\n- pairwiseImplies (Ranking.sw:29): (∀ x y, rel1 x y → rel2 x y) → Pairwise rel1 xs → Pairwise rel2 xs.\n- pairwiseSnoc (Ranking.sw:39): Pairwise rel xs → All (x => rel x last) xs → Pairwise rel (xs ++ [last]).\n- pairwiseReverse (Ranking.sw:49): Pairwise rel xs → Pairwise (x y => rel y x) xs.reverse.\n\nChecked 1 Dec: std has pairwiseOfSorted(On), pairwiseAppendLeft, pairwiseAppendAcross, pairwiseRunsMerge; none of these four. Orchestrator's call: FirstThree.sw:14 notMemFrontAnd (x ∉ front ++ back → last ∈ back → x ∉ front ++ [last]) stays in the day, too specific for std.\n\nRoutine proof lane (Sonnet). Check the statements match the names.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
