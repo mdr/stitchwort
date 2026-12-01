@@ -1,5 +1,5 @@
 {
-  "next": 5386,
+  "next": 5387,
   "tickets": [
     {
       "id": 47,
@@ -33597,6 +33597,22 @@
       ],
       "epic": "std-library",
       "body": "Matt via the AoC agent (1 Dec 2026): a standard way to sort descending, pleasant to reach for. Day 1 writes `Map.counts ids |> .toList |> .sortOn .snd |> .reverse`. Std has Ord.reverse (Ord/Ord.sw:11), used as `List.sort [ord := Ord.reverse] xs`, which few will find.\n\nElsewhere (from the AoC agent's survey, to verify against docs before the design is final): Haskell sortOn (Down . snd); Kotlin sortedByDescending; Roc sort_by_reversed; Elixir sort_by(f, :desc); Clojure negating the key.\n\nWaiting on D3838 (naming and shape, user-visible).\n",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5386,
+      "title": "Std: Map.invert, each value with the non-empty list of keys that have it, with its membership lemma",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt via the AoC agent (1 Dec 2026). Sketch:\n\n  --| Each value of the map, with the keys that have it.\n  def Map.invert [auto ord: Ord v] (m: Map k v): Map v (NonEmptyList k) := Map.groupMap m.toList .snd .fst\n\nUse: AoC 2026 day 1's variant groups IDs by count, `Map.counts ids |> .invert |> .values`. The AoC agent checked std has nothing under invert, inverse, flip, byValue or groupByValue.\n\nLemmas: key ∈ (m.invert.get value) as a list ↔ m.get key = Some value; each group's keys are in key order (ascending). Name `Map.invert` is Matt's own suggestion; keep it (orchestrator's call). Full API docs say the groups are non-empty and in key order. Day 1 has its own copy (aoc/src/Aoc/Year2026/Day01/Day01.sw) and switches itself once this lands; message the AoC agent then. Std proof lane, Sonnet; can share a lane with SW-5384/SW-5385.\n",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
