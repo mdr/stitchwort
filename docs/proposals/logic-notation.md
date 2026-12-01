@@ -657,7 +657,9 @@ A **bounded** form, `∀ x ∈ xs, P x` in Lean, is tempting given S2.
 argument is a proof of `e in xs` for an `e` already in scope, and both
 readings would be valid. Something like `(e: T) -> e in xs -> e in ys` is
 already short under (b), and `List.All (e => e in ys) xs` exists. Not now
-(D1206).
+(D1206; replaced by D3841: the binder `∀ (e ∈ xs) => P` after a
+quantifier, where `(e ∈ xs)` was no binder, so has no other reading; see
+[bounded-quantifiers.md](bounded-quantifiers.md)).
 
 ### 6.2 Sets
 
@@ -736,6 +738,10 @@ examples after rule E lands. `And`, `Or`, `Not`, `Iff`, `Exists` and
 
 **D1206. No bounded quantifier syntax** (`∀ x ∈ xs`) for now; write
 `(x: T) -> x in xs -> P x` or `List.All`. *Recommended: yes (not now).*
+Replaced by D3841 and D3842 (1 Dec 2026,
+[bounded-quantifiers.md](bounded-quantifiers.md)): `∀ (x ∈ c) => P` is
+`∀ (x: _) => x ∈ c → P`, `∃ (x ∈ c) => P` is `∃ (x: _) => x ∈ c ∧ P`, and
+the written type goes inside, `∀ ((x: T) ∈ c) => P`.
 
 **D1207. No set operators** (`∪ ∩ ⊆`), and **no user-definable notation**.
 *Recommended: yes.*

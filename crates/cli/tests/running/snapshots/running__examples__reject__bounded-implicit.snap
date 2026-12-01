@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: expected a parameter after `∀`, but found `[`
+   ╭─[ reject/bounded-implicit.sw:4:39 ]
+   │
+ 4 │ def AllZero (xs: List Nat): Prop := ∀ [x ∈ xs] => x = 0
+   │                                       ┬  
+   │                                       ╰── here
+   │ 
+   │ Note: "for all" is written `forall (x: T) => P` or `∀ (x: T) => P`: its parameters are names or bracketed groups, `(x y: T)` or `[a: Type]`, then `=>`
+───╯

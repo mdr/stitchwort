@@ -1120,6 +1120,19 @@ theorem swapSum ∀ (comm: ∀ (a b: Nat) => a + b = b + a): 2 + 5 = 5 + 2 := co
 
 `forall (n: Nat) => P` (`∀ (n: Nat) => P`) says `P` holds for every `n`. It's another way to write the function type `(n: Nat) -> P`, so a proof of it is a function from each `n` to a proof of `P`, and using one is a call: `all 1` is a proof of `p 1`. Several parameters go together, as in `∀ (a b: Nat) => …`, and like `exists` the statement runs to the end, so `∀ (n: Nat) => n > 0 -> P n` says `P n` for every positive `n`.
 
+A quantifier is often about the elements of a collection, and can say so in its binder: `∀ (x ∈ xs) => P` is "for every `x` in `xs`, `P`", and `∃ (x ∈ xs) => P` is "some `x` in `xs` makes `P` true":
+
+<!-- snippet: proofs.sw#bounded -->
+```stitchwort
+def Highest (adapters: List Nat) (highest: Nat): Prop := highest ∈ adapters ∧ (∀ (x ∈ adapters) => x ≤ highest)
+
+theorem belowTop ∀ (n: Nat): ∀ (i ∈ 0 ..< n) => i < n := i inRange => arithmetic
+
+theorem bigOne: ∃ (n ∈ [4, 9]) => n ≥ 5 := (9, Inr (Inl byComputing), arithmetic)
+```
+
+They are shorthand: `∀ (x ∈ xs) => P` is `∀ (x: _) => x ∈ xs → P`, and `∃ (x ∈ xs) => P` is `∃ (x: _) => x ∈ xs ∧ P`, the same statements with the same hashes. So a proof of the `∀` takes the element and then the proof that it is in the collection (`i inRange => …`), and a proof of the `∃` is a tuple of the element, its membership and the rest. The variable's type is the collection's element type; where nothing fixes it, write it inside: `∀ ((n: Int) ∈ [1, 2, 3]) => …`. The collection may be a list, a range, a set or a map (its keys), as for `x ∈ c`. Several binders nest left to right, so a later one can range over an earlier one, `∀ (row ∈ grid) (cell ∈ row) => cell < 10`, and `(a b ∈ xs)` is `(a ∈ xs) (b ∈ xs)`.
+
 Write `∀` for a hypothesis that is about every value, as `all` and `comm` are. A theorem's own variables go before the colon, either in brackets (`theorem zeroPlus (n: Nat): 0 + n = n`) or after `∀` (`theorem zeroPlusAll ∀ (n: Nat): 0 + n = n`); the two state the same thing. A `∀` after the colon gets the warning `L-THEOREM-BINDERS`, and the editor's quick fix moves its variables before the colon. Goals and messages show a function type whose result is plainly a statement with `∀`, however it was written ([the syntax reference](../syntax.md#logic-notation-in--and-exists) says when).
 
 ### Building and opening `∃` and `∧`: tuples

@@ -106,6 +106,11 @@ pub(crate) struct Attempt {
     /// parameters, with the parameters' names, for messages. Cleared with
     /// the metavariables.
     pub(crate) parameter_metas: RefCell<HashMap<usize, String>>,
+    /// The bounded binders met (`∀ (x ∈ c)`, D3841), as the variable's span,
+    /// the range's and the variable's name, for the notes on their errors
+    /// ([`crate::membership::note_bounded`]). Only spans, so an entry left
+    /// by an undone attempt is still true; cleared with the metavariables.
+    pub(crate) bounded_binders: RefCell<Vec<(Span, Span, String)>>,
     /// The instance steps each obligation tree has taken so far (§5.5 step
     /// 7), by its first metavariable. Not restored when an attempt is
     /// undone: steps spent aren't refunded. Emptied with the metavariables
@@ -258,6 +263,7 @@ impl Attempt {
             local_defaults: _,
             proof_holes: _,
             parameter_metas: _,
+            bounded_binders: _,
             // Cut at the trail's mark.
             lossy: _,
             // Not restored (see the fields).
@@ -315,6 +321,7 @@ impl Attempt {
             local_defaults,
             proof_holes,
             parameter_metas,
+            bounded_binders: _,
             lossy,
             // As in `mark`.
             rigid_divergence: _,
@@ -380,6 +387,7 @@ impl Attempt {
             local_defaults,
             proof_holes,
             parameter_metas,
+            bounded_binders,
             lossy,
             instance_steps,
             // Each emptied by the code that uses it, as the field says.
@@ -401,6 +409,7 @@ impl Attempt {
         store.clear_metas();
         proof_holes.borrow_mut().clear();
         parameter_metas.borrow_mut().clear();
+        bounded_binders.borrow_mut().clear();
         drafts.borrow_mut().clear();
         local_metas.borrow_mut().clear();
         meta_names.borrow_mut().clear();
@@ -442,6 +451,7 @@ impl Attempt {
             local_defaults,
             proof_holes,
             parameter_metas,
+            bounded_binders,
             instance_steps,
             // Left as they are, as when they were thread-locals: see the
             // fields.
@@ -478,6 +488,7 @@ impl Attempt {
         local_defaults.get_mut().clear();
         proof_holes.get_mut().clear();
         parameter_metas.get_mut().clear();
+        bounded_binders.get_mut().clear();
         instance_steps.get_mut().clear();
     }
 

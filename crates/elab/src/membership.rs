@@ -37,6 +37,53 @@ enum Container {
     Keys,
 }
 
+/// Records a bounded binder (`∀ (x ∈ c)`, `∃ (x ∈ c)`, D3841) for the
+/// notes on its errors, when `body`, under a binder `name`, is one's
+/// lowering: `x ∈ c → P` (a function type's codomain) or `x ∈ c ∧ P` (an
+/// `∃`'s lambda body), whose `x` has the binder's own span, which a
+/// written `x` can't share.
+pub(crate) fn note_bounded(cx: &Ctx, name: &Name, body: &Expr) {
+    let premise = match body {
+        Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _) => premise,
+        _ => return,
+    };
+    if let Expr::Binary(BinOp::In(_), elem, range) = &**premise
+        && let Expr::Var(var) = &**elem
+        && var.span == name.span
+        && var.text == name.text
+    {
+        let mut seen = cx.e.attempt.bounded_binders.borrow_mut();
+        if !seen.iter().any(|(at, _, _)| *at == name.span) {
+            seen.push((name.span, range.span(), name.text.clone()));
+        }
+    }
+}
+
+/// `error`, from `x in c`, with a note saying what `c` is when the `in` is
+/// a bounded binder's and the error is about `c`'s type.
+fn range_note(cx: &Ctx, container: &Expr, error: Diagnostic) -> Diagnostic {
+    let range = container.span();
+    let bounded = error.code == "E-TYPE-MISMATCH"
+        && error
+            .labels
+            .first()
+            .is_some_and(|label| label.span == range)
+        && cx
+            .e
+            .attempt
+            .bounded_binders
+            .borrow()
+            .iter()
+            .any(|(_, r, _)| *r == range);
+    if bounded {
+        error.with_note(
+            "in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a set or a map",
+        )
+    } else {
+        error
+    }
+}
+
 /// `x in c` with nothing expected: the proposition.
 pub(crate) fn infer_member(
     cx: &mut Ctx,
@@ -44,11 +91,12 @@ pub(crate) fn infer_member(
     elem: &Expr,
     container: &Expr,
 ) -> Result<(Term, Value)> {
-    let prop = match container_kind(cx, container)? {
+    let kind = container_kind(cx, container).map_err(|e| range_note(cx, container, e))?;
+    let prop = match kind {
         Container::List | Container::NewList => list_mem(op, elem, container),
         Container::Keys => keys_prop(op, elem, container),
     };
-    infer(cx, &prop)
+    infer(cx, &prop).map_err(|e| range_note(cx, container, e))
 }
 
 /// `x in c` against `expected`: on a set or a map where a `Bool` is
@@ -61,7 +109,8 @@ pub(crate) fn check_member(
     container: &Expr,
     expected: &Value,
 ) -> Result<Term> {
-    let expr = match container_kind(cx, container)? {
+    let kind = container_kind(cx, container).map_err(|e| range_note(cx, container, e))?;
+    let expr = match kind {
         // A written range, tested by two comparisons, not a walk of the
         // list (docs/proposals/ranges.md §9.2).
         Container::List if is_bool(cx, expected)? => match written_range(container) {
@@ -72,7 +121,7 @@ pub(crate) fn check_member(
         Container::Keys if is_bool(cx, expected)? => contains(op, elem, container),
         Container::Keys => keys_prop(op, elem, container),
     };
-    check(cx, &expr, expected)
+    check(cx, &expr, expected).map_err(|e| range_note(cx, container, e))
 }
 
 pub(crate) fn is_bool(cx: &Ctx, ty: &Value) -> Result<bool> {

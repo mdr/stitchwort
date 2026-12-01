@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-PARSE] Error: a variable after a quantifier is bounded with `∈`, and only `∈`
+   ╭─[ reject/bounded-other-relation.sw:4:29 ]
+   │
+ 4 │ def SomeSmall: Prop := ∃ (n < 10) => n * n = 49
+   │                             ┬  
+   │                             ╰── only `∈` can bound a variable here
+   │ 
+   │ Note: `∃ (x ∈ xs) => P` is `∃ (x: _) => x ∈ xs ∧ P`; write any other condition out, as in `∃ (n: Nat) => n < 10 ∧ P`
+───╯

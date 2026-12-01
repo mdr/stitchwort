@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNSOLVED] Error: can't work out an implicit argument
+   ╭─[ reject/bounded-type-unknown.sw:4:27 ]
+   │
+ 4 │ def Vacuous: Prop := ∀ (x ∈ []) => True
+   │                           ──┬─  
+   │                             ╰─── the compiler couldn't work out what goes here
+   │ 
+   │ Note: a bounded binder's variable has the type of its range's elements, and nothing here fixes it: write the type, `((x: T) ∈ …)`
+───╯

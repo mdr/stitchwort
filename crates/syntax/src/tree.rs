@@ -275,6 +275,9 @@ pub enum NodeKind {
     /// `(x y: A)`, `[t: Type]`. A bare name is a token, and a pattern
     /// (`(a, b)`, `((a, b): P)`) is its pattern's node.
     LambdaParam,
+    /// A bounded binder of a `∀` or `∃`: `(x y ∈ c)`, or `((x y: T) ∈ c)`
+    /// with its typed group a `LambdaParam`; then the `∈` and the range.
+    BoundedParam,
     /// `if c then a else b`, `if h: c then …`; an `else if` is an `If` in
     /// the else branch.
     If,
@@ -1810,6 +1813,22 @@ def h: Nat := 2
             (
                 "exists (n: Nat) => n = 1",
                 "Exists[exists LambdaParam[( n : Nat )] => Binary[n = 1]]",
+            ),
+            // Bounded binders (D3841, D3842).
+            (
+                "forall (x y ∈ xs) ((n: Nat) in ys x) k => P",
+                "Forall[forall BoundedParam[( x y ∈ xs )] \
+                 BoundedParam[( LambdaParam[( n : Nat )] in App[ys x] )] k => P]",
+            ),
+            (
+                "exists (a ∈ xs) (b: Nat) => a = b",
+                "Exists[exists BoundedParam[( a ∈ xs )] LambdaParam[( b : Nat )] => \
+                 Binary[a = b]]",
+            ),
+            // `(h: x ∈ xs)` binds a proof, as before.
+            (
+                "forall (h: x ∈ xs) => P",
+                "Forall[forall LambdaParam[( h : Membership[x ∈ xs] )] => P]",
             ),
             (
                 "p && forall n => q n",
