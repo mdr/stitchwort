@@ -1,0 +1,100 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[GOAL] Goal: in `listBounded`
+   ╭─[ goals/bounded-quantifiers.sw:7:62 ]
+   │
+ 7 │ theorem listBounded ∀ (xs: List Nat): ∀ (x ∈ xs) => x ≤ x := ?
+   │                                                              ┬  
+   │                                                              ╰── xs: List Nat
+   │                                                                  ⊢ ∀ (x ∈ xs) => x ≤ x
+───╯
+[GOAL] Goal: in `listLong`
+   ╭─[ goals/bounded-quantifiers.sw:9:68 ]
+   │
+ 9 │ theorem listLong ∀ (xs: List Nat): ∀ (x: Nat) => x ∈ xs → x ≤ x := ?
+   │                                                                    ┬  
+   │                                                                    ╰── xs: List Nat
+   │                                                                        ⊢ ∀ (x ∈ xs) => x ≤ x
+───╯
+[GOAL] Goal: in `setBounded`
+    ╭─[ goals/bounded-quantifiers.sw:12:58 ]
+    │
+ 12 │ theorem setBounded ∀ (s: Set Nat): ∀ (x ∈ s) => x ≤ x := ?
+    │                                                          ┬  
+    │                                                          ╰── s: Set Nat [ord := Std.Nat.instOrd]
+    │                                                              ⊢ ∀ (x ∈ s) => x ≤ x
+────╯
+[GOAL] Goal: in `setLong`
+    ╭─[ goals/bounded-quantifiers.sw:14:64 ]
+    │
+ 14 │ theorem setLong ∀ (s: Set Nat): ∀ (x: Nat) => x ∈ s → x ≤ x := ?
+    │                                                                ┬  
+    │                                                                ╰── s: Set Nat [ord := Std.Nat.instOrd]
+    │                                                                    ⊢ ∀ (x ∈ s) => x ≤ x
+────╯
+[GOAL] Goal: in `mapBounded`
+    ╭─[ goals/bounded-quantifiers.sw:16:63 ]
+    │
+ 16 │ theorem mapBounded ∀ (m: Map Nat Text): ∀ (k ∈ m) => k ≤ k := ?
+    │                                                               ┬  
+    │                                                               ╰── m: Map Nat Text [ord := Std.Nat.instOrd]
+    │                                                                   ⊢ ∀ (k ∈ m) => k ≤ k
+────╯
+[GOAL] Goal: in `mapLong`
+    ╭─[ goals/bounded-quantifiers.sw:18:69 ]
+    │
+ 18 │ theorem mapLong ∀ (m: Map Nat Text): ∀ (k: Nat) => k ∈ m → k ≤ k := ?
+    │                                                                     ┬  
+    │                                                                     ╰── m: Map Nat Text [ord := Std.Nat.instOrd]
+    │                                                                         ⊢ ∀ (k ∈ m) => k ≤ k
+────╯
+[GOAL] Goal: in `existsBounded`
+    ╭─[ goals/bounded-quantifiers.sw:21:64 ]
+    │
+ 21 │ theorem existsBounded ∀ (xs: List Nat): ∃ (x ∈ xs) => x ≤ x := ?
+    │                                                                ┬  
+    │                                                                ╰── xs: List Nat
+    │                                                                    ⊢ ∃ (x ∈ xs) => x ≤ x
+────╯
+[GOAL] Goal: in `existsLong`
+    ╭─[ goals/bounded-quantifiers.sw:23:70 ]
+    │
+ 23 │ theorem existsLong ∀ (xs: List Nat): ∃ (x: Nat) => x ∈ xs ∧ x ≤ x := ?
+    │                                                                      ┬  
+    │                                                                      ╰── xs: List Nat
+    │                                                                          ⊢ ∃ (x ∈ xs) => x ≤ x
+────╯
+[GOAL] Goal: in `nested`
+    ╭─[ goals/bounded-quantifiers.sw:26:89 ]
+    │
+ 26 │ theorem nested ∀ (grid: List (List Nat)): ∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell := ?
+    │                                                                                         ┬  
+    │                                                                                         ╰── grid: List (List Nat)
+    │                                                                                             ⊢ ∀ (row ∈ grid) (cell ∈ row) => cell ≤ cell
+────╯
+[GOAL] Goal: in `grouped`
+    ╭─[ goals/bounded-quantifiers.sw:28:68 ]
+    │
+ 28 │ theorem grouped ∀ (xs: List Nat): ∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a := ?
+    │                                                                    ┬  
+    │                                                                    ╰── xs: List Nat
+    │                                                                        ⊢ ∀ (a b ∈ xs) => a ≤ b ∨ b ≤ a
+────╯
+[GOAL] Goal: in `mixed`
+    ╭─[ goals/bounded-quantifiers.sw:31:69 ]
+    │
+ 31 │ theorem mixed ∀ (xs: List Nat): ∀ (n: Nat) (x ∈ xs) => x + n ≥ n := ?
+    │                                                                     ┬  
+    │                                                                     ╰── xs: List Nat
+    │                                                                         ⊢ ∀ (n: Nat) (x ∈ xs) => n ≤ x + n
+────╯
+[GOAL] Goal: in `named`
+    ╭─[ goals/bounded-quantifiers.sw:34:68 ]
+    │
+ 34 │ theorem named ∀ (xs: List Nat): ∀ (x: Nat) (h: x ∈ xs) => h = h := ?
+    │                                                                    ┬  
+    │                                                                    ╰── xs: List Nat
+    │                                                                        ⊢ ∀ (x: Nat) (h: x ∈ xs) => h = h
+────╯

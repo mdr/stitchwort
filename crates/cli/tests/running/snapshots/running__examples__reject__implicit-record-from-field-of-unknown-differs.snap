@@ -9,8 +9,8 @@ expression: output
     │                    ──┬──  
     │                      ╰──── this has the `found` type below
     │ 
-    │ Note 1: expected: ∀ (x: Nat) => x ∈ image.flip.rotate.rows → x ∈ image.rotate.rows
+    │ Note 1: expected: ∀ (x ∈ image.flip.rotate.pixelRows) => x ∈ image.rotate.pixelRows
     │            found: Within image.flip image.flip.rotate
     │ 
-    │ Note 2: `Within image.flip image.flip.rotate` is `∀ (x: Nat) => x ∈ (image.rows.map (row => row + 1)).reverseOnto [] → x ∈ image.rows.map (row => row + 1)`
+    │ Note 2: `Within image.flip image.flip.rotate` is `∀ (x ∈ (image.pixelRows.map (row => row + 1)).reverseOnto []) => x ∈ image.pixelRows.map (row => row + 1)`
 ────╯

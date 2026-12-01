@@ -33956,7 +33956,7 @@
     {
       "id": 5403,
       "title": "Bounded quantifiers stage 3: goals, hover and messages print ∀ (x: T) => x ∈ c → P as ∀ (x ∈ c) => P, and ∃ likewise (D3843)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5403",
       "labels": [
@@ -33964,7 +33964,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Stage 3 of docs/proposals/bounded-quantifiers.md. D3843 (Matt, 1 Dec 2026): yes. Lists, sets and map keys (sets/maps print as x ∈ s since SW-5394). Printer::forall and the ∃ case in crates/core/src/pretty.rs; fold only when the premise follows its variable directly and its proof is unused; not under show_hidden. Sonnet, 40 min.",
+      "body": "Stage 3 of docs/proposals/bounded-quantifiers.md. D3843 (Matt, 1 Dec 2026): yes. Lists, sets and map keys (sets/maps print as x ∈ s since SW-5394). Printer::forall and the ∃ case in crates/core/src/pretty.rs; fold only when the premise follows its variable directly and its proof is unused; not under show_hidden. Sonnet, 40 min.\n\nLane: printer folds bounded ∀/∃ binders (pretty.rs), example examples/goals/bounded-quantifiers.sw, 2 snapshots re-recorded, syntax.md updated. Hash snapshots untouched (printing only).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []

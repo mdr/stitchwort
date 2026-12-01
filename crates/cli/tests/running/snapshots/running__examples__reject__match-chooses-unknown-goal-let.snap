@@ -53,7 +53,7 @@ expression: output
     │            ──────────┬─────────  
     │                      ╰─────────── looked for `boxes.find (x1 => x1.holds x)`
     │ 
-    │ Note 1: in the goal `∃ (box: Box) => box ∈ boxes ∧ box.holds x`
+    │ Note 1: in the goal `∃ (box ∈ boxes) => box.holds x`
     │ 
     │ Note 2: the search compares what terms compute to: write the expression as the goal shows it (or `rewrite` the goal to the form you want, or bind it with a `let` before the `match`)
 ────╯
