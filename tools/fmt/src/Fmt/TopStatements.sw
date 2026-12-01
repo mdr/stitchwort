@@ -92,7 +92,6 @@ theorem declUncommaSame ∀ (decl: Decl)
             decreasingClause = None,
             unfoldingClause = None
           } => rewrite uncommaSame result (Bool.andLeft free), uncommaSame value (Bool.andRight free)
-        | _ => cases
 
 theorem declsUncommaSame ∀ (decls: List Decl)
     (within: decls.all Decl.within1 = True)

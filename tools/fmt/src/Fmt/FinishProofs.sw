@@ -123,7 +123,6 @@ theorem dropFinishes ∀ (docs: List Doc) (count: Nat)
     | [only], Succ more, _ =>
       match more, differs with
         | Zero, never => cases
-        | Succ less, _ => Void.impossible (arithmetic)
     | [doc, next, ..rest], Zero, ends => ends
     | [doc, next, ..rest], Succ more, ends => dropFinishes [next, ..rest] more ends (arithmetic) differs
 
@@ -345,7 +344,6 @@ theorem linkDocsFinish ∀ (kinds: Text → Tok) (level: Option Nat) (first: Boo
           match inChain: (Infix InfixArrow left operator right).inChain level with
             | True => chainLinksFinish level first left operator around (Bool.andLeft (Bool.andRight within)) rightJoins
             | False => element
-        | _ => cases
 
 --| An operator chain finishes with its last operand.
 theorem chainFinishes ∀ (kinds: Text → Tok) (level: Option Nat) (left: Expr) (operator: Word)
@@ -426,7 +424,6 @@ theorem elFinishes ∀ (kinds: Text → Tok) (expr: Expr)
               inside
               (Bool.andLeft (Bool.andRight within))
               rightJoins)
-        | _ => cases
     | Prefix operator operand, (joins, operandJoins, glue) =>
       framedFinishes
         (Prefix operator operand).firstWord

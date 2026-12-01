@@ -191,7 +191,6 @@ theorem exprChecks ∀ (expr: Expr) (within: expr.within1 = True): runExpr check
     let sides: left.within1 = True ∧ right.within1 = True := match kind with
       | InfixBinary => (Bool.andLeft within, Bool.andLeft (Bool.andRight within))
       | InfixArrow => (Bool.andLeft within, Bool.andLeft (Bool.andRight within))
-      | _ => cases
     rewrite Fail.toResultSeq2Then (exprChecks left sides.left) (exprChecks right sides.right)
   | Prefix operator operand => rewrite Fail.toResultSeq1Then (exprChecks operand (Bool.andLeft within))
 theorem exprsChecks ∀ (items: List Expr) (within: allWithin1 items = True): runExprs checkSteps items = Ok items :=
@@ -274,7 +273,6 @@ theorem declLowers ∀ (decl: Decl) (within: decl.within1 = True): decl.lowering
               byComputing
               headerRuns
               bodyRuns
-      | _ => cases
 
 -- The file's first token, and its groups one at a time.
 

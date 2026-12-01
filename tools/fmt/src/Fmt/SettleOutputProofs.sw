@@ -1031,7 +1031,6 @@ theorem exprEndsQuiet ∀ (expr: Expr)
             [operator, ..right.words]
             (endsQuietCons operator right.words
               (exprEndsQuiet right (Bool.andLeft (Bool.andRight within)) (Bool.andRight (Bool.andRight lexical))))
-        | _ => cases
     | Prefix operator operand =>
       endsQuietCons operator operand.words (exprEndsQuiet operand (Bool.andLeft within) (Bool.andRight lexical))
 
@@ -1471,16 +1470,10 @@ theorem endBack ∀ (file: SourceFile)
                       rewrite textSame, restSame
             | [first, ..rest] =>
               match first with
-                | Namespace _ _ => rewrite laidNotesFalse above, notesBack above plain texts
-                | Import _ _ _ _ _ => rewrite laidNotesFalse above, notesBack above plain texts
                 | Definition attributes header (Assigned colonEq value) =>
                   rewrite laidNotesFalse above, notesBack above plain texts
                 | Definition attributes header Primitive => rewrite laidNotesFalse above, notesBack above plain texts
                 | Definition attributes header (Arms arms) => rewrite laidNotesFalse above, notesBack above plain texts
-                | Data _ _ _ _ _ _ _ => rewrite laidNotesFalse above, notesBack above plain texts
-                | Ability _ _ _ _ _ => rewrite laidNotesFalse above, notesBack above plain texts
-                | Test _ _ _ _ => rewrite laidNotesFalse above, notesBack above plain texts
-                | RuleSetDecl _ _ _ _ => rewrite laidNotesFalse above, notesBack above plain texts
         | Some other => Void.impossible (Bool.falseNotTrue (Bool.andRight (Bool.andRight settled)))
 
 --| A note the file loop prints reads back as it is.

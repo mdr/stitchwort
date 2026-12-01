@@ -35,7 +35,7 @@ driver accept more, never the grammar smaller (D3687).
 **Driver (`formatWithin1`).** The formatter's entry point for slice 1: lex the source, refuse it if a test
 fails, parse, refuse a tree outside `within1`, tidy, print. **Defined:** `formatWithin1` (Fmt/Driver1.sw:98),
 with the tests in `leavesWithin1` (Fmt/Driver1.sw:30).
-Example: `formatWithin1 witnessSource = Ok witnessOut` is `witnessFormats` (Fmt/TopStatements.sw:551).
+Example: `formatWithin1 witnessSource = Ok witnessOut` is `witnessFormats` (Fmt/TopStatements.sw:550).
 
 **Alphabet (`alphabet1`) and `within1`.** `alphabet1` says every token of the source is one of slice 1's token
 kinds. `within1` says the tree built from them has only slice 1's forms and spellings; it is the driver's gate
@@ -45,7 +45,7 @@ and is a little stronger than the grammar (`grammar1`). **Defined:** `alphabet1`
 **Tidy passes (P1 to P4).** Four rewrites of the tree, run after parsing, as in the Rust formatter: P1 puts a
 `∀` after a theorem's name, P2 drops a comma before a closer, P3 drops redundant round brackets, P4 merges
 adjacent parameters of one type. In slice 1 only P2 changes anything. **Defined:** `SourceFile.tidy1`
-(Fmt/Driver1.sw:22), the passes in Fmt/Passes.sw; `tidyIs1` (Fmt/TopStatements.sw:147) says P1, P3 and P4 are the
+(Fmt/Driver1.sw:22), the passes in Fmt/Passes.sw; `tidyIs1` (Fmt/TopStatements.sw:146) says P1, P3 and P4 are the
 identity there.
 
 **Printer, rules, document.** The *rules* (Fmt/Rules.sw) turn a tidied declaration into a layout *document*
@@ -62,9 +62,9 @@ facts* (see [The parser, run twice](#the-parser-run-twice)).
 **Top theorems.** `formatAccepts1` (every source of the grammar is formatted), `formatKeepsProgram1` (the
 output parses to the same program), `formatIdempotent1` (formatting the output changes nothing), and
 `slice1Formats`, which joins the three in one statement about the language's own lexer and parser.
-**Defined:** `formatAccepts1` (Fmt/Accepts1.sw:26), `formatKeepsProgram1` (Fmt/TopStatements.sw:379),
-`formatIdempotent1` (Fmt/TopStatements.sw:409), `slice1Formats` (Fmt/TopStatements.sw:483). `slice1KeepsComments`
-(Fmt/CommentsKeptProof.sw:603) is a fourth statement beside them: no comment is lost or moved to where it
+**Defined:** `formatAccepts1` (Fmt/Accepts1.sw:26), `formatKeepsProgram1` (Fmt/TopStatements.sw:378),
+`formatIdempotent1` (Fmt/TopStatements.sw:408), `slice1Formats` (Fmt/TopStatements.sw:482). `slice1KeepsComments`
+(Fmt/CommentsKeptProof.sw:601) is a fourth statement beside them: no comment is lost or moved to where it
 doesn't belong.
 
 **Twin (the harness).** The comparison harness `fmt-twin` (`task fmt:twin`), which runs this formatter and the Rust one on
@@ -173,7 +173,7 @@ blank-line flag, a trailing comment on the word's leaf or *owed* on to a closer 
 line, none misplaced. It is what comment placement reads on the output. `stood` is the words as printed (`calm`'s,
 minus the first `def`'s own-line comments). **Defined:** `stands` (Fmt/TriviaStatements.sw:37), `Decl.stands`
 (Fmt/TriviaStatements.sw:72), `Decl.stood` (Fmt/TriviaStatements.sw:67); proved of slice 1 by `printedStands1`
-(Fmt/StandsProofs.sw:1468).
+(Fmt/StandsProofs.sw:1467).
 
 **Owed.** In `stands`, a trailing comment of a word already passed, which the lexer hasn't yet seen because
 closers and commas follow the word on its line. `tucked` (Fmt/TriviaStatements.sw:16) says a comma or closer can
@@ -191,7 +191,7 @@ there. **Defined:** `Expr.autoPlaced` (Syntax/AutoPlaced.sw:30).
 
 **Comments kept.** The formatter keeps every comment's text and the place it belongs, up to the blank lines the
 printer sets by rule. **Defined:** `CommentsKept` (Fmt/Meaning.sw:299), proved for slice 1 by
-`slice1KeepsComments` (Fmt/CommentsKeptProof.sw:603).
+`slice1KeepsComments` (Fmt/CommentsKeptProof.sw:601).
 
 ## Layout and the line rule
 
@@ -244,7 +244,7 @@ a second form, the hug. **Defined:** `Applied = { doc, hug }` (Fmt/Rules.sw:655)
 ## Properties of a tree
 
 These are the facts a printed tree is shown to have before the layout proofs start. The bundle is `TreeFacts`
-(Fmt/TopStatements.sw:193): `within1`, `shaped`, `settled`, `lexical`, `commaFree`.
+(Fmt/TopStatements.sw:192): `within1`, `shaped`, `settled`, `lexical`, `commaFree`.
 
 **Shaped.** The tree is one the parser can give: a call's head is an atom, a bracket or a negative numeral; its
 arguments atoms, brackets or signs on them; operands of an infix sit at their ladder levels (a right operand of
@@ -263,7 +263,7 @@ write it). **Defined:** `Word.sound` (Fmt/SpellProofs.sw:212).
 an item or below comments that aren't a closer's, and cleared otherwise. `calm` changes flags only, so the
 printed text and the `meaning` are unchanged. **Defined:** `Expr.calm` (Fmt/Predicates.sw:89),
 `Comments.kept` (Fmt/Predicates.sw:81), `SourceFile.calm` (Fmt/Predicates.sw:129); `calmPrints`
-(Fmt/CalmProofs.sw) and `calmTopMeans` (Fmt/CalmTopProofs.sw:242), `calmTopPrints` (Fmt/CalmTopProofs.sw:292).
+(Fmt/CalmProofs.sw) and `calmTopMeans` (Fmt/CalmTopProofs.sw:240), `calmTopPrints` (Fmt/CalmTopProofs.sw:290).
 
 **Alike.** Two words are alike when they have the same text, same trailing comment and same own-line comment
 texts; they may differ in blank-line flags. Used to say `calm` changes nothing the rules read. **Defined:**
@@ -298,13 +298,13 @@ satisfying `pre`, the document may print and leave a position satisfying `post`.
 closers and trailing comments are of the kinds the rules write (`Marked`), and its words are the texts.
 `Expr.spelt`/`Decl.spelt` are the texts the rules print for a tree. **Defined:** `Spells` (Fmt/SpellProofs.sw:27),
 `Expr.spelt` (Fmt/SpellProofs.sw:374); Std's `Uniform` and `Marked` in crates/elab/src/std/Doc/Words.sw (lines
-306 and 757). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1595).
+306 and 757). Proved of slice 1 by `printedSpells` (Fmt/SpellProofs.sw:1590).
 
 **Joins, Follows.** `Joins` says what the printer puts next to what: each printed piece may stand after the one
 before. `Follows kinds word next` is the caller's relation: `word` still lexes as itself before `next`. A
 `Passes` triple takes an edge satisfying `pre` to one satisfying `post`. **Defined:** `Doc.Proofs.Joins`
 (crates/elab/src/std/Doc/Joins.sw:125), `Follows` (Fmt/PrintLexProofs.sw:45), `Passes` (Fmt/JoinProofs.sw:200);
-proved by `printLexes1` (Fmt/JoinProofs.sw:2294).
+proved by `printLexes1` (Fmt/JoinProofs.sw:2292).
 
 **Touches, Seam.** Which printed words touch the piece before them (no space or break between). A *seam* is
 where the printer is: at a line start, after pieces on the line, or with a trailing comment waiting.
@@ -355,8 +355,8 @@ Not the same as `Spells` (a document's words).
 **Formats1, Printed1, TreeFacts.** The bundles of facts the top theorems pass between steps: `Formats1` is what
 `formatWithin1 source = Ok out` tells (lexes, leaves pass, parses, within, `out` is the tidied tree printed);
 `TreeFacts` the five tree properties; `Printed1` those facts on the tree the driver prints, plus that the
-output lexes and parses. **Defined:** `Formats1` (Fmt/TopStatements.sw:121), `TreeFacts` (Fmt/TopStatements.sw:193), `Printed1`
-(Fmt/TopStatements.sw:348).
+output lexes and parses. **Defined:** `Formats1` (Fmt/TopStatements.sw:120), `TreeFacts` (Fmt/TopStatements.sw:192), `Printed1`
+(Fmt/TopStatements.sw:347).
 
 ## The parser, run twice
 

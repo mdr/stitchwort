@@ -97,7 +97,6 @@ theorem exprUnreturned ∀ (expr: Expr)
             (Bool.andIntro
               (Bool.andLeft rest)
               (exprUnreturned right (Bool.andLeft (Bool.andRight within)) (Bool.andRight rest)))
-        | _ => cases
     | Prefix operator operand =>
       Bool.andIntro (Bool.andLeft words) (exprUnreturned operand (Bool.andLeft within) (Bool.andRight words))
 
@@ -151,7 +150,6 @@ theorem declUnreturned ∀ (decl: Decl)
                   (Bool.andIntro
                     (Bool.andLeft rest)
                     (exprUnreturned value (Bool.andRight within) (Bool.andRight rest))))))
-        | _ => cases
 
 theorem declsUnreturned ∀ (decls: List Decl)
     (within: decls.all Decl.within1 = True)

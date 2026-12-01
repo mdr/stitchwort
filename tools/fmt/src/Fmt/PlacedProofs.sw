@@ -119,7 +119,6 @@ theorem declPlacedUncomma ∀ (decl: Decl) (within: decl.within1 = True): decl.u
             decreasingClause = None,
             unfoldingClause = None
           } => rewrite autoPlacedUncomma result True, autoPlacedUncomma value True
-        | _ => cases
 
 theorem declsPlacedUncomma ∀ (decls: List Decl)
     (within: decls.all Decl.within1 = True)

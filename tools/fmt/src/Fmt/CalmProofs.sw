@@ -198,7 +198,6 @@ theorem wordsCalm ∀ (expr: Expr) (item: Bool)
             [operator.kept False False, ..(right.calm False).words]
             (wordsCalm left item (Bool.andLeft within))
             ((keptAlike operator False False, wordsCalm right False (Bool.andLeft (Bool.andRight within))))
-        | _ => cases
     | Prefix operator operand => ((keptAlike operator item False, wordsCalm operand False (Bool.andLeft within)))
 
 -- What the rules read of a token's flags.
@@ -330,7 +329,6 @@ theorem wordsFirst ∀ (expr: Expr) (item: Bool)
             (rewrite leftWords),
             (rewrite calmWords)
           )
-        | _ => cases
     | Prefix operator operand => (operator, operand.words, (operand.calm False).words, byComputing, byComputing)
 
 theorem firstCalm ∀ (expr: Expr) (item: Bool)
@@ -366,7 +364,6 @@ theorem plainItemCalm ∀ (expr: Expr) (item: Bool)
       match kind with
         | InfixBinary => byComputing
         | InfixArrow => byComputing
-        | _ => cases
     | Prefix operator operand => byComputing
 
 theorem calmAllEmpty ∀ (items: List Expr) (item: Bool): (calmAll item items).isEmpty = items.isEmpty := match items with
@@ -428,7 +425,6 @@ theorem inChainCalm ∀ (expr: Expr) (item: Bool) (level: Option Nat)
       match kind with
         | InfixBinary => byComputing
         | InfixArrow => byComputing
-        | _ => cases
     | Prefix operator operand => byComputing
 
 --| `calm` keeps whether a chain's first operand is a `match`.
@@ -447,7 +443,6 @@ theorem opensArmsCalm ∀ (expr: Expr) (item: Bool) (level: Option Nat)
         | InfixArrow =>
           rewrite inChainCalm (Infix InfixArrow left operator right) item level within,
               opensArmsCalm left item level (Bool.andLeft within)
-        | _ => cases
     | Prefix operator operand => byComputing
 
 --| A node's first token's own-line comments print the same for the calm token.
@@ -1131,7 +1126,6 @@ theorem linkDocsKept ∀ (level: Option Nat) (first: Bool) (expr: Expr) (around:
                 (arrowGoodLeft left operator right good)
                 (arrowGoodRight left operator right good)
             | False => Eq.cong (doc => [doc]) (elCalm (Infix InfixArrow left operator right) around good)
-        | _ => cases
     | Match _ _ _ _ => cases
     | _ => Eq.cong (doc => [doc]) (elCalm expr around good)
 
@@ -1228,7 +1222,6 @@ theorem elCalm ∀ (expr: Expr) (around: Around)
               { around | hoisted = True }
               (arrowGoodLeft left operator right good)
               (arrowGoodRight left operator right good))
-        | _ => cases
     | Tuple open items comma close =>
       framedCalm
         (Tuple open items comma close)
@@ -1412,7 +1405,6 @@ theorem opensCalm ∀ (value: Expr) (item: Bool)
       match kind with
         | InfixBinary => byComputing
         | InfixArrow => byComputing
-        | _ => cases
     | Prefix operator operand => byComputing
 
 theorem isBlockCalm ∀ (value: Expr) (item: Bool)
@@ -1424,7 +1416,6 @@ theorem isBlockCalm ∀ (value: Expr) (item: Bool)
       match kind with
         | InfixBinary => byComputing
         | InfixArrow => byComputing
-        | _ => cases
     | Prefix operator operand => byComputing
 
 theorem callHugKept ∀ (value: Expr) (inside: Around)
@@ -1490,7 +1481,6 @@ theorem layoutBodyFalse ∀ (value: Expr) (within: value.within1 = True): value.
     match kind with
       | InfixBinary => byComputing
       | InfixArrow => byComputing
-      | _ => cases
   | Prefix operator operand => byComputing
 
 theorem layoutBodyCalm ∀ (value: Expr) (item: Bool)
@@ -1502,7 +1492,6 @@ theorem layoutBodyCalm ∀ (value: Expr) (item: Bool)
       match kind with
         | InfixBinary => byComputing
         | InfixArrow => byComputing
-        | _ => cases
     | Prefix operator operand => byComputing
 
 --| `defDoc` of a header with no parameters, written out.
@@ -1770,7 +1759,6 @@ theorem withinCalm ∀ (expr: Expr) (item: Bool) (within: expr.within1 = True): 
             (Bool.andIntro
               (withinCalm right False (Bool.andLeft (Bool.andRight within)))
               (Bool.andRight (Bool.andRight within)))
-        | _ => cases
     | Prefix operator operand => Bool.andIntro (withinCalm operand False (Bool.andLeft within)) (Bool.andRight within)
 
 theorem parenCloser ∀ (text: Text) (is: (text == ")") = True): isCloserText text = True := rewrite is
