@@ -1,5 +1,5 @@
 {
-  "next": 5465,
+  "next": 5466,
   "tickets": [
     {
       "id": 47,
@@ -35116,7 +35116,7 @@
     {
       "id": 5464,
       "title": "Red on main: run_js::std_traversals_over_a_million_elements_are_stack_safe: 'Std.Result.traverseLoop is marked @[tailrec], but the JavaScript backend could not make a loop of it' (E-INTERNAL from build --js). Passed at 77b75e504 (Overmind's merge tests); fails at 5249f4e3a+. Candidates merged since: SW-5454 (unifier fallback), SW-5461 (crates/js/src/expr.rs Text field read), SW-5460 (Expr::span), SW-5446 (lint), SW-5443/5442/5441/5447 (CLI only)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5464",
       "labels": [
@@ -35125,7 +35125,27 @@
         "sev:major"
       ],
       "epic": "effects-native",
-      "body": "Found by the SW-5463 verifier, 1 Dec 2026.\n\nCause: not SW-5454/5461 (a 77b75e504 build fails too on the same program). The empty-row variant of Result.traverseLoop calls its lifted %match1 as a variant, and Gen::inlines_member refused all members when the loop is a variant's, so no loop. Fix: allow it when the member call is a variant too. Tests: run_js traversals, unique, flat_map, folds, list_functions pass.",
+      "body": "Found by the SW-5463 verifier, 1 Dec 2026.\n\nCause: not SW-5454/5461 (a 77b75e504 build fails too on the same program). The empty-row variant of Result.traverseLoop calls its lifted %match1 as a variant, and Gen::inlines_member refused all members when the loop is a variant's, so no loop. Fix: allow it when the member call is a variant too. Tests: run_js traversals, unique, flat_map, folds, list_functions pass.\n\nModel result: Sonnet, worked, 19 min (est. 30). Cause: not a recent merge (77b75e504 fails too; the orchestrator's 'passed at 77b75e504' was an unchecked inference). A pure callback makes Result.traverse call traverseLoop's empty-row variant, whose %match1 call is itself a variant; Gen::inlines_member refused every member in a variant's loop, so it never became a continue. Now refuses only a member called as the generic version. Likely since SW-5323 (30 Nov), unconfirmed. Verified: run_js:: + extraction: 98 passed. Follow-up SW-5465.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": [
+        "c1bd8af38",
+        "74bba0f73",
+        "f6893acee"
+      ]
+    },
+    {
+      "id": 5465,
+      "title": "A test that every std @[tailrec] definition becomes a loop in each backend: build --js (and native) a program that calls each of std's ~96 @[tailrec] defs, with pure and effectful callbacks where the def is effect-polymorphic, so a codegen change that stops one looping fails a test (SW-5464's regression in Result.traverseLoop's empty-row variant went unnoticed since about 30 Nov)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-5464's report, 1 Dec 2026. Sonnet or DeepSeek.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
