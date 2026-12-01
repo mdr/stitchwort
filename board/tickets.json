@@ -1,5 +1,5 @@
 {
-  "next": 5448,
+  "next": 5450,
   "tickets": [
     {
       "id": 47,
@@ -34556,7 +34556,7 @@
     {
       "id": 5435,
       "title": "Row-polymorphic higher-order call fixes its effect row from the first argument: compose double parse (double: Nat → Nat, parse: Text → {Fail} Nat) fails E-TYPE-MISMATCH; eta-expanding the first argument works. Also (x => double (parse x)) t in a {Fail} function: 'expected Nat, but this has type {Fail} Nat'",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5435",
       "labels": [
@@ -34565,10 +34565,16 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5431's probes (1 Dec 2026), scratchpad lane-5431/probe. Blocks composition stage 1 (∘ over effectful functions).\n\nLane (Opus, 1 Dec): fixed both symptoms in the elaborator, no kernel change (3c094052f). (1) A pure named function passed where a later parameter shares a still-unknown bare row is held to the application's end (check.rs explicit_arg_ready / finish_application, effects::pure_fits_unknown_row), so compose double parse is Text → {Fail} Nat; not held when a later lambda performs nothing (its term would change). (2) Separate cause: may_perform didn't look into a lambda at a call's head; (x => double (parse x)) t now runs the body (effects::lambda_body_reached). Examples: accept/pure-function-in-open-row.sw, reject/effectful-function-as-pure-in-row.sw, reject/effectful-composition-in-pure-function.sw. Prelude and row examples' hashes unchanged.",
+      "body": "From SW-5431's probes (1 Dec 2026), scratchpad lane-5431/probe. Blocks composition stage 1 (∘ over effectful functions).\n\nLane (Opus, 1 Dec): fixed both symptoms in the elaborator, no kernel change (3c094052f). (1) A pure named function passed where a later parameter shares a still-unknown bare row is held to the application's end (check.rs explicit_arg_ready / finish_application, effects::pure_fits_unknown_row), so compose double parse is Text → {Fail} Nat; not held when a later lambda performs nothing (its term would change). (2) Separate cause: may_perform didn't look into a lambda at a call's head; (x => double (parse x)) t now runs the body (effects::lambda_body_reached). Examples: accept/pure-function-in-open-row.sw, reject/effectful-function-as-pure-in-row.sw, reject/effectful-composition-in-pure-function.sw. Prelude and row examples' hashes unchanged.\n\nModel result: Opus, worked, 44 min (est. 45); review follow-up 4 min (the lint-comprehension underline was SW-5415's, not this). Pure named function held to the end of a call when the row is unknown and a later argument shares it; a lambda called in place counts its body's abilities. No hash moved. Verified: hash_stability, pinned hashes, accepted/rejected/goals examples (one SW-5415 snapshot), tools/fmt check --no-cache. Gaps filed in SW-5448.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "16f08bd58",
+        "0274ea304",
+        "3c094052f",
+        "a82f63fd7",
+        "e966edccc"
+      ]
     },
     {
       "id": 5436,
@@ -34761,6 +34767,40 @@
       ],
       "epic": "proof-automation",
       "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). ",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5448,
+      "title": "Effect rows, follow-ups to SW-5435: a later lambda that performs nothing still settles the row from a pure first argument (compose double (x => x + 1)), so a further argument needing a non-empty row would fail; a lambda called in place through extra brackets ((a b => …) t) t is still treated as pure",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "effects-native",
+      "body": "From SW-5435's report, 1 Dec 2026.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5449,
+      "title": "L-COMPREHENSION hint underline ends one character before the call's final ')' (lint-comprehension, lint-comprehension-spread); SW-5415's lambda span change moved it from two short to one short",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:cosmetic"
+      ],
+      "epic": "diagnostics",
+      "body": "Found re-recording after SW-5435's merge, 1 Dec 2026.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
