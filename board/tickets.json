@@ -1,5 +1,5 @@
 {
-  "next": 5383,
+  "next": 5384,
   "tickets": [
     {
       "id": 47,
@@ -33470,7 +33470,7 @@
     {
       "id": 5378,
       "title": "Playground: the first visit in a fresh browser shows 'The project didn't load' (NetworkError); a reload works",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5378",
       "labels": [
@@ -33479,10 +33479,13 @@
         "sev:major"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 1 Dec 2026, local serve of the SW-5373 lane (web/serve.sh, port 8000), Firefox with a clean profile, opening #aoc/2026/day01: the first load showed \"The project didn't load\" and \"The bundled project couldn't be fetched: NetworkError when attempting to fetch resource.\", with the example dropdown on \"Proofs about lists\". A reload worked.\n\nServer log: every request in the first load returned 200 (782 aoc files, the manifests, the wasm) except /favicon.ico (404). So the failure was in the browser.\n\nSuspected cause (unconfirmed): web/coi-serviceworker.js (vendored coi-serviceworker 0.1.7) registers on a first visit and then calls window.location.reload() to get cross-origin isolation (lines 129-136). The app has already started fetching the project's ~780 files by then; the reload aborts those fetches, which reject with NetworkError, and the error is rendered. The published site uses the same worker (GitHub Pages can't send COOP/COEP), so every first-time visitor probably sees this.\n\nFix: reproduce first, in a fresh browser profile (headless Chrome with a new user-data-dir, and Firefox if available). Then don't start loading, or don't report a failure, until the page is cross-origin isolated or the worker's reload has been ruled out. For example, skip the app's start when coi-serviceworker is about to reload, or treat an aborted fetch during unload as no error. Add a browser test with a fresh profile.\n\nLane: reproduced in headless Firefox (fresh profile): a few of ~800 simultaneous project fetches fail with NetworkError through the service worker, on the reloaded, controlled page, not from the reload's abort (the first page reloads at ~100 ms, before it fetches). Fix: 16 at a time + retry; commit 9c0a2983b. Not reproducible in Chrome.",
+      "body": "Matt, 1 Dec 2026, local serve of the SW-5373 lane (web/serve.sh, port 8000), Firefox with a clean profile, opening #aoc/2026/day01: the first load showed \"The project didn't load\" and \"The bundled project couldn't be fetched: NetworkError when attempting to fetch resource.\", with the example dropdown on \"Proofs about lists\". A reload worked.\n\nServer log: every request in the first load returned 200 (782 aoc files, the manifests, the wasm) except /favicon.ico (404). So the failure was in the browser.\n\nSuspected cause (unconfirmed): web/coi-serviceworker.js (vendored coi-serviceworker 0.1.7) registers on a first visit and then calls window.location.reload() to get cross-origin isolation (lines 129-136). The app has already started fetching the project's ~780 files by then; the reload aborts those fetches, which reject with NetworkError, and the error is rendered. The published site uses the same worker (GitHub Pages can't send COOP/COEP), so every first-time visitor probably sees this.\n\nFix: reproduce first, in a fresh browser profile (headless Chrome with a new user-data-dir, and Firefox if available). Then don't start loading, or don't report a failure, until the page is cross-origin isolated or the worker's reload has been ruled out. For example, skip the app's start when coi-serviceworker is about to reload, or treat an aborted fetch during unload as no error. Add a browser test with a fresh profile.\n\nLane: reproduced in headless Firefox (fresh profile): a few of ~800 simultaneous project fetches fail with NetworkError through the service worker, on the reloaded, controlled page, not from the reload's abort (the first page reloads at ~100 ms, before it fetches). Fix: 16 at a time + retry; commit 9c0a2983b. Not reproducible in Chrome.\n\nCause (measured in real headless Firefox 159, fresh profile, ~3 runs in 4): not the worker's reload, which happens before any fetch. The reloaded page, controlled by coi-serviceworker, fetches ~780 files at once and Firefox fails 1-3 of them with NetworkError through the worker; one failure fails Promise.all. Fix: 16 at a time, retry a TypeError up to 3 attempts. 5 Firefox runs after the fix: no failure (one retried and recovered). Root cause inside Firefox's worker not found. Model result: Sonnet, worked (ticket's guessed cause was wrong; lane found the real one), 27 min (est. 30).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "9c0a2983b",
+        "777679cec"
+      ]
     },
     {
       "id": 5379,
@@ -33546,6 +33549,22 @@
       ],
       "epic": "editor-playground",
       "body": "1 Dec 2026, verifying SW-5376: after editor-entry.js changed (10:11), web:pkg called the bundle current (built 10:05), so the browser tests ran the old editor and two tree tests failed with the pre-fix symptom. Add web/editor/src/** and web/editor/package-lock.json to web:pkg's sources (Taskfile.yml, around line 1134).",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5383,
+      "title": "Playground's 'without COOP/COEP headers, the service worker isolates the page' browser test timed out once waiting for isolation, then passed 5 times: flaky",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5378's lane (1 Dec 2026).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
