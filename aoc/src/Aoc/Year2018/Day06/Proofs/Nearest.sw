@@ -4,7 +4,7 @@
 
 namespace Aoc.Year2018.Day06.Proofs
 import Aoc.Common (..)
-import Aoc.Common.Proofs (distanceSymm)
+import Aoc.Common.Proofs (CoordsBetween, distanceSymm, distanceThrough)
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
 import Std (Bool, DecEq, Eq, List, Nat, Void)
@@ -152,12 +152,12 @@ theorem ownsShift ∀ (coordinates: List Location) (coordinate far near: Locatio
 
 --| Seen from a coordinate, a place on its way to `far` is that much nearer.
 theorem distanceFrom ∀ (c far near: Coords f)
-    (between: Between far near c):
+    (between: CoordsBetween far near c):
     c.distance far = c.distance near + near.distance far :=
   arithmetic [distanceThrough far near c between, distanceSymm c far, distanceSymm c near, distanceSymm near far]
 
 --| A location has the same owner as a place on a shortest path from it to every coordinate.
 theorem ownsThrough ∀ (coordinates: List Location) (coordinate far near: Location)
-    (between: ∀ (c: Location) => c ∈ coordinates → Between far near c):
+    (between: ∀ (c: Location) => c ∈ coordinates → CoordsBetween far near c):
     Owns coordinates coordinate far ↔ Owns coordinates coordinate near :=
   ownsShift coordinates coordinate far near (near.distance far) (c member => distanceFrom c far near (between c member))

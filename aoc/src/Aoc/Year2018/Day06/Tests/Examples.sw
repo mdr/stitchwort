@@ -12,6 +12,10 @@ def trySolve1 (input: Text): Result (Option Nat) Text := Fail.toResult (() => pa
 
 test "part 1, the example" := trySolve1 example == Ok (Some 17)
 
+--| A coordinate listed twice ties with itself everywhere and owns nothing:
+--| a finite area of 0, which is the largest when every other area is infinite.
+test "part 1 is 0 when the only finite area is empty" := trySolve1 "0, 0\n0, 0\n" == Ok (Some 0)
+
 def trySolve2 (input: Text) (limit: Nat): Result Nat Text :=
   Fail.toResult (() => parseCoordinates input |> solvePart2 (limit := limit))
 

@@ -11,7 +11,15 @@
 
 namespace Aoc.Year2018.Day06.Proofs
 import Aoc.Common (..)
-import Aoc.Common.Proofs (boxAroundContains, boxLocationsDistinct, boxMemEdge, boxMemLocations, distanceSymm)
+import Aoc.Common.Proofs (
+  boxAroundContains,
+  boxLocationsDistinct,
+  boxMemEdge,
+  boxMemLocations,
+  boxClampOnEdge,
+  boxClampThrough,
+  distanceSymm
+)
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
 import Std (Bool, Eq, Fail, List, Nat, NonEmptyList, Result, Text, Void)
@@ -54,9 +62,9 @@ theorem regionInBox ∀ (coordinates: NonEmptyList Location) (limit: Nat)
     | True => byComputing
     | False =>
       let near := box.clamp location
-      let (onEdge, away) := clampOnEdge box location (aroundNonempty coordinates) outside
+      let (onEdge, away) := boxClampOnEdge box location (aroundNonempty coordinates) outside
       let shifted := totalShift coordinates.toList location near (near.distance location) (c member =>
-        distanceFrom c location near (clampThrough box location c (boxAroundContains coordinates c member)))
+        distanceFrom c location near (boxClampThrough box location c (boxAroundContains coordinates c member)))
       let atEdge := edgeFar near ((boxMemEdge box near).backward onEdge)
       let grows :=
         Nat.leMulPos coordinates.toList.length (near.distance location) (arithmetic [distanceSymm location near])
