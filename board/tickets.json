@@ -35099,9 +35099,9 @@
     {
       "id": 5462,
       "title": "Unifier trace switch (STITCHWORT_TRACE_UNIFY): print each comparison the unifier makes and how it resolves, so a lane debugging inference needn't add and remove a hand trace (SW-5454 lost ~15 min and three rebuilds to it); a line in docs/testing.md on debugging unification",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5462",
       "labels": [
         "kind:improvement",
         "impact:low"
