@@ -377,7 +377,7 @@ is the relation on items (equal once stripped of trivia). In a two-run lemma the
 **Deaf.** A parser function is deaf to comments when it gives the same answer on items and on the same items
 with their comments stripped. `deafOfStripped` turns such a fact into one about two runs. The look-aheads and
 the lowering's checks are deaf, so they agree on both runs. **Defined:** `Leaf.stripped`
-(Syntax/DeafProofs.sw:11), `deafOfStripped` (Syntax/DeafProofs.sw:1022), `stopsDeaf`, `loweringDeaf` and the rest
+(Syntax/DeafProofs.sw:11), `deafOfStripped` (Syntax/DeafProofs.sw:1017), `stopsDeaf`, `loweringDeaf` and the rest
 of that file.
 
 **Blanks.** Blanking a tree's comments (`walk blankPure`) commutes with a traversal step: the step fails the same
