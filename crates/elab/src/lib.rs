@@ -60,6 +60,7 @@ mod lift;
 pub mod lint;
 pub mod lint_comprehension;
 mod lint_shadow;
+mod lint_unused_ability;
 mod lint_unused_pattern;
 mod literal_facts;
 mod local;
@@ -3913,6 +3914,11 @@ impl Elaborator {
             self.unit.module.item = Some(*index);
             let site = lint::Site {
                 theorem: matches!(decl, Decl::Signature { theorem: true, .. }),
+                instance: matches!(decl, Decl::Signature { instance: true, .. }),
+                name: match decl {
+                    Decl::Signature { name, .. } => Some(name.text.as_str()),
+                    _ => None,
+                },
                 signature: match decl {
                     Decl::Signature { ty, .. } => Some(ty),
                     _ => None,

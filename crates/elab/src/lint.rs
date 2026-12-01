@@ -170,6 +170,7 @@ pub const MEMBERSHIP: &str = "L-MEMBERSHIP";
 pub const MEMBERSHIP_LIST: &str = "L-MEMBERSHIP-LIST";
 pub const UNUSED_PATTERN: &str = "L-UNUSED-PATTERN";
 pub const BOUNDED_FORALL: &str = "L-BOUNDED-FORALL";
+pub const UNUSED_ABILITY: &str = "L-UNUSED-ABILITY";
 
 /// Every lint.
 pub const LINTS: &[Lint] = &[
@@ -488,6 +489,18 @@ pub const LINTS: &[Lint] = &[
               proof of the premise isn't used; `((x: T) ∈ c)` where `T` is not what `c`'s \
               elements have",
     },
+    Lint {
+        name: "unused-ability",
+        code: UNUSED_ABILITY,
+        level: Level::Hint,
+        class: FixClass::ProvedEqual,
+        looks: "definitions' signatures",
+        fix: Some("Drop the ability from the row (check the result)"),
+        doc: "an ability a function's row declares that its body never performs: nothing it \
+              runs calls one of the ability's operations, and no call it makes needs it; not a \
+              row with a variable tail, `main`, an instance, or a call of a parameter whose \
+              written type has a row variable",
+    },
 ];
 
 /// The levels the standard library and the core give lints that differ
@@ -516,6 +529,7 @@ impl Lint {
                 | FACTS_UNUSED
                 | WALK_UNUSED
                 | REWRITE_UNUSED
+                | UNUSED_ABILITY
         )
     }
 }
@@ -726,6 +740,12 @@ pub(crate) struct LintFacts {
 }
 
 impl Elaborator {
+    /// The definition a dot call's field name written at `field` found, by the
+    /// type of what is before it.
+    pub(crate) fn lint_dot(&self, field: Span) -> Option<stitchwort_core::DefId> {
+        self.goals.borrow().lint_facts.dots.get(&field).copied()
+    }
+
     /// Whether `name`, written here, is the built-in constructor `b`.
     pub(crate) fn names_builtin_ctor(&self, name: &str, b: Builtin) -> bool {
         let Some(want) = self.kernel.env.registry().ctor(b) else {
@@ -1429,6 +1449,7 @@ impl Elaborator {
         let mut bind_rests: stitchwort_core::collections::HashSet<*const Expr> = Default::default();
         found.extend(self.statement_lints(site));
         found.extend(self.signature_membership(site, &mut seen_members));
+        found.extend(self.unused_abilities(site, bodies));
         while let Some(expr) = stack.pop() {
             // Whether `L-RANGE` fired on this call: `a ..< b` has no
             // positional literals, so the named-arguments hint is moot.
@@ -1561,6 +1582,10 @@ pub(crate) struct Site<'a> {
     /// Whether it is a theorem: its body is a proof, which `named-arguments`
     /// leaves alone, and which `conjunction-record` reads for take-aparts.
     pub theorem: bool,
+    /// Whether it's an `instance`, whose type the interface's field gives.
+    pub instance: bool,
+    /// The name it is declared with, as written.
+    pub name: Option<&'a str>,
     /// Its signature's type, parameters and result.
     pub signature: Option<&'a Expr>,
 }

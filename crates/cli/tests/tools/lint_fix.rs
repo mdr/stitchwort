@@ -489,6 +489,68 @@ def flags (ops: List Op): List Bool := ops.map (h =>
     );
 }
 
+/// SW-5446: `unused-ability`'s fix drops the ability a body never performs,
+/// and the row's braces when it was the last one. It is a hint of a proved
+/// equal class, so only `--fix=unused-ability` applies it.
+#[test]
+fn an_unused_ability_is_dropped_from_the_row() {
+    let dir = scratch("unused-ability");
+    std::fs::write(dir.join("stitchwort.yaml"), "sources: [src]\n").unwrap();
+    let source = "\
+namespace Fixes
+
+import Std (Fail, Nat, Text)
+
+ability Log where
+  say: Nat → {Log} ()
+
+def pure (n: Nat): {Fail} Nat := n + 1
+
+def firstOfTwo (n: Nat): {Fail, Log} Nat := n + 1
+
+def used (t: Text): {Fail} Nat := Text.toNatOrFail t
+";
+    std::fs::write(dir.join("src/fixes.sw"), source).unwrap();
+    // A hint, and proved equal: a plain `--fix` leaves it alone.
+    let out = stitchwort(&dir, &["lint", "--fix"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(stdout.contains("nothing to write"), "{stdout}");
+    assert_eq!(read(&dir, "src/fixes.sw"), source);
+
+    let out = stitchwort(&dir, &["lint", "--fix=unused-ability"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let fixed = read(&dir, "src/fixes.sw");
+    assert!(fixed.contains("def pure (n: Nat): Nat := n + 1"), "{fixed}");
+    // Both of its abilities go, the second now the row's only one.
+    assert!(
+        fixed.contains("def firstOfTwo (n: Nat): Nat := n + 1"),
+        "{fixed}"
+    );
+    assert!(
+        fixed.contains("def used (t: Text): {Fail} Nat := Text.toNatOrFail t"),
+        "{fixed}"
+    );
+    // The fixed file checks, and the lint finds nothing more.
+    let out = stitchwort(&dir, &["lint", "Fixes"]);
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(!stdout.contains("L-UNUSED-ABILITY"), "{stdout}");
+}
+
 /// A text edit of a library file: the file, the text to find, its replacement.
 type Edit = (&'static str, &'static str, &'static str);
 

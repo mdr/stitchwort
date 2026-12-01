@@ -431,8 +431,47 @@ fn lint_edits(
         }
         stitchwort_elab::lint::UNUSED_PATTERN => unused_pattern(text, from, to, data?),
         stitchwort_elab::lint::BOUNDED_FORALL => bounded_forall(text, from, to, data? == "typed"),
+        stitchwort_elab::lint::UNUSED_ABILITY => unused_ability(text, from, to),
         _ => clause_lambda(text, code, from, to),
     }
+}
+
+/// The edit for `L-UNUSED-ABILITY` on the ability at `from..to`: the ability
+/// and one of its commas, or, when it is the row's only ability, the row's
+/// braces too (the empty row is the plain type).
+fn unused_ability(text: &str, from: usize, to: usize) -> Option<Vec<Edit>> {
+    let before = text.get(..from)?;
+    let after = text.get(to..)?;
+    let rest = after.trim_start();
+    let gap = after.len() - rest.len();
+    // Not the last of the row: its comma goes, and the space after it.
+    if let Some(rest) = rest.strip_prefix(',') {
+        let spaces = rest.len() - rest.trim_start().len();
+        return Some(vec![Edit {
+            range: span(text, from, to + gap + 1 + spaces),
+            new_text: String::new(),
+        }]);
+    }
+    let trimmed = before.trim_end();
+    let start = trimmed.len();
+    if trimmed.ends_with('{') && rest.starts_with('}') {
+        // The row's only ability: the braces go, with the space after them.
+        let mut end = to + gap + 1;
+        let tail = text.get(end..)?;
+        end += tail.len() - tail.trim_start_matches([' ', '\t']).len();
+        return Some(vec![Edit {
+            range: span(text, start - 1, end),
+            new_text: String::new(),
+        }]);
+    }
+    // The last of several: the comma before it goes.
+    if trimmed.ends_with(',') {
+        return Some(vec![Edit {
+            range: span(text, start - 1, to),
+            new_text: String::new(),
+        }]);
+    }
+    None
 }
 
 /// `data` (`_`, or `name = _` for a record field written by its name alone)
