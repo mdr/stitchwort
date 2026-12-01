@@ -56,7 +56,6 @@ theorem unledLeading ∀ (word: Word) (around: Around) (key: Nat)
             | False, _, _ => byComputing
             | True, False, _ => byComputing
             | True, True, never => (Bool.falseNotTrue never).impossible
-        | False, [note, ..rest] => (Bool.falseNotTrue plain).impossible
 
 --| A token not an item that writes something before itself stands where it writes its own-line comments, and has some.
 theorem ledWord ∀ (word: Word) (around: Around)
@@ -66,8 +65,6 @@ theorem ledWord ∀ (word: Word) (around: Around)
   match word, around, single with
     | { text, comments = { above, after, blankBefore } }, { before, hoisted, item = False, at, inArm }, _ =>
       match hoisted, above with
-        | True, _ => (Bool.falseNotTrue led).impossible
-        | False, [] => (Bool.falseNotTrue led).impossible
         | False, [note, ..rest] => (byComputing, note, rest, byComputing)
 
 --| An expression whose first token has own-line comments above it is `noted`.

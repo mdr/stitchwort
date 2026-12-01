@@ -31,7 +31,6 @@ theorem walkMap ∀ (p: Pure) (expr: Expr) (within: expr.within1 = True): expr.w
       match kind with
         | InfixBinary | InfixArrow =>
           rewrite walkMap p left (Bool.andLeft within), walkMap p right (Bool.andLeft (Bool.andRight within))
-        | _ => cases
     | Prefix operator operand => rewrite walkMap p operand (Bool.andLeft within)
 
 theorem walksMap ∀ (p: Pure) (items: List Expr)
@@ -65,7 +64,6 @@ theorem mapSame ∀ (f: Expr → Expr)
           rewrite mapSame f fixes left (Bool.andLeft within),
               mapSame f fixes right (Bool.andLeft (Bool.andRight within)),
               fixes (Infix InfixArrow left operator right) within
-        | _ => cases
     | Prefix operator operand =>
       rewrite mapSame f fixes operand (Bool.andLeft within), fixes (Prefix operator operand) within
 
@@ -103,7 +101,6 @@ theorem declMap ∀ (p: Pure) (decl: Decl) (within: decl.within1 = True): decl.w
           decreasingClause = None,
           unfoldingClause = None
         } => rewrite walkMap p result (Bool.andRight (Bool.andLeft within)), walkMap p value (Bool.andRight within)
-      | _ => cases
 
 --| The steps leave slice 1's nodes as they are.
 type Fixes (p: Pure) = {
@@ -147,7 +144,6 @@ theorem declSame ∀ (p: Pure) (fixes: Fixes p) (decl: Decl) (within: decl.withi
                 }
                 (Bool.andLeft within),
               fixes.decl (Definition [] header (Assigned colonEq value)) within
-        | _ => cases
 
 theorem declsMap ∀ (p: Pure) (decls: List Decl)
     (within: decls.all Decl.within1 = True):
@@ -207,7 +203,6 @@ theorem spineSame ∀ (expr: Expr) (within: expr.within1 = True): spineBinders e
     match kind with
       | InfixBinary | InfixArrow =>
         rewrite spineSame left (Bool.andLeft within), spineSame right (Bool.andLeft (Bool.andRight within))
-      | _ => cases
   | Prefix operator operand => rewrite spineSame operand (Bool.andLeft within)
 
 theorem spinesSame ∀ (items: List Expr) (within: allWithin1 items = True): spineAll items = items := match items with
@@ -321,7 +316,6 @@ theorem mapWithin ∀ (f: Expr → Expr)
               (Bool.andIntro
                 (mapWithin f keeps right (Bool.andLeft (Bool.andRight within)))
                 (Bool.andRight (Bool.andRight within))))
-        | _ => cases
     | Prefix operator operand =>
       keeps
         (Prefix operator (operand.mapIn f))
@@ -359,7 +353,6 @@ theorem declUncommaWithin ∀ (decl: Decl) (within: decl.within1 = True): decl.u
             (Bool.andLeft (Bool.andLeft within))
             (mapWithin withoutCommaExpr commaExprWithin result (Bool.andRight (Bool.andLeft within))))
           (mapWithin withoutCommaExpr commaExprWithin value (Bool.andRight within))
-      | _ => cases
 
 theorem declsUncommaWithin ∀ (decls: List Decl)
     (within: decls.all Decl.within1 = True):

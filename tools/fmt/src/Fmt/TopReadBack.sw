@@ -120,7 +120,6 @@ theorem calmAtWithin ∀ (decl: Decl) (top: Bool) (within: decl.within1 = True):
               (withinCalm value False (Bool.andRight within))
           match top with
             | True | False => both
-        | _ => cases
 
 --| The first of a list.
 def firstOr (fallback: a): List a → a

@@ -579,7 +579,6 @@ theorem withinOperators ∀ (expr: Expr) (within: expr.within1 = True): expr.ope
         operatorSpellsOf operator.text (arrowListed operator.text (Bool.andRight (Bool.andRight within))),
         withinOperators right (Bool.andLeft (Bool.andRight within))
       )
-      | _ => cases
   | Prefix operator operand, within =>
     (prefixSpellsOf operator.text (Bool.andRight within), withinOperators operand (Bool.andLeft within))
 
@@ -605,7 +604,6 @@ theorem declOperators ∀ (decl: Decl) (within: decl.within1 = True): decl.opera
           unfoldingClause = None
         } =>
         (withinOperators result (Bool.andRight (Bool.andLeft within)), withinOperators value (Bool.andRight within))
-      | _ => cases
 
 theorem wordQuiet ∀ (kind: Tok) (word: kind.wordWithin1 = True): QuietKind kind := match kind, word with
   | Lower | Upper | Num | Float, _ => byDecision
@@ -649,7 +647,6 @@ theorem leadsOf ∀ (expr: Expr)
       match kind with
         | InfixBinary => leadsOf left (Bool.andLeft within) (Bool.andLeft lexical) leftSpells
         | InfixArrow => leadsOf left (Bool.andLeft within) (Bool.andLeft lexical) leftSpells
-        | _ => cases
     | Prefix operator operand, (Inl same, _) => Inr (Inr (Inl same))
     | Prefix operator operand, (Inr (Inl same), _) => Inr (Inr (Inr (Inl same)))
     | Prefix operator operand, (Inr (Inr same), _) => Inr (Inr (Inr (Inr (Inl same))))
@@ -1048,7 +1045,6 @@ theorem declJoins ∀ (decl: Decl)
               (Bool.andRight (Bool.andRight lexical))
               valueSpelled
           )
-        | _ => cases
 
 --| The tokens of a declaration, with their comments, are pieces the lexer proofs can read.
 theorem declPrintable ∀ (decl: Decl)
@@ -1113,7 +1109,6 @@ theorem declPrintable ∀ (decl: Decl)
                 (Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight sound)))))
                 (Bool.andRight (Bool.andRight lexical))
                 valueSpelled))
-        | _ => cases
 
 --| `printLexes1Tree`: the text the rules print for a slice 1 declaration, at any width, lexes to the leaves of the
 --| printed pieces' layout, from the declaration's tree facts: that it is within slice 1, sound, shaped as the parser
@@ -1306,4 +1301,3 @@ theorem declReal ∀ (decl: Decl)
               (Bool.andIntro
                 (wordReal assignWord ColonEq byComputing)
                 (exprReal value (Bool.andRight within) (Bool.andRight (Bool.andRight lexical)) valueSpelled)))
-        | _ => cases

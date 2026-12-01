@@ -252,7 +252,6 @@ theorem shapeLead ∀ (expr: Expr) (item: Bool)
       match kind with
         | InfixBinary => rewrite shapeLead left item (Bool.andLeft within), List.appendAssoc _ _ _
         | InfixArrow => rewrite shapeLead left item (Bool.andLeft within), List.appendAssoc _ _ _
-        | _ => cases
     | Prefix operator operand => rewrite shapeKLead operator item, List.appendAssoc _ _ _
 --| A node's frame tells its first token's own-line comments, then the node's document, which tells the rest.
 theorem framedShape ∀ (expr: Expr) (around: Around) [doc: Doc]
@@ -1286,7 +1285,6 @@ theorem linkDocsShape ∀ (level: Option Nat) (first: Bool) (expr: Expr) (around
                 (Bool.andRight (Bool.andRight nonCloser))
                 homed
             | False => isLast (elShape (Infix InfixArrow left operator right) around prior within sound nonCloser homed)
-        | _ => cases
     | Match _ _ _ _ => cases
     | _ => isLast (elShape expr around prior within sound nonCloser homed)
 
@@ -1449,7 +1447,6 @@ theorem elShape ∀ (expr: Expr) (around: Around) (prior: List Word)
                 (Bool.notTrue _ (Bool.andLeft (Bool.andRight nonCloser)))
                 (Bool.andRight (Bool.andRight nonCloser))
                 homed))
-        | _ => cases
 
 -- The body after `:=`.
 
@@ -1825,7 +1822,6 @@ theorem doc1Shape ∀ (decl: Decl) [doc: Doc]
                 (Bool.andLeft (Bool.andRight nonCloser))
                 (Bool.andRight (Bool.andRight nonCloser))
                 homed)
-        | _ => cases
 
 --| `printedTold`'s first half: the printer's document for a declaration tells the declaration's shape from a line start.
 theorem doc1Told ∀ (decl: Decl) (doc: Doc)
@@ -2065,7 +2061,6 @@ theorem shapeStood ∀ (expr: Expr) (item: Bool)
                 (Bool.andRight (Bool.andRight spelled)),
               wordStood False (Bool.notTrue _ (Bool.andLeft (Bool.andRight nonCloser))),
               wordsShapeAppend (left.calm item).words [operator.kept False False, ..(right.calm False).words]
-        | _ => cases
     | Prefix operator operand =>
       rewrite dropAppend (operator.shapeK item False) (operand.shape False False),
           shapeKBare operator item (Bool.notTrue _ (Bool.andLeft spelled)),
@@ -2218,7 +2213,6 @@ theorem declStood ∀ (decl: Decl)
                 fixedWord ":=" (colonEq.kept False False),
                 ..(value.calm False).words
               ]
-        | _ => cases
 
 --| `printedTold` (F3 of SW-4042): the printer's document for a slice 1 declaration, told from a line start, tells
 --| exactly what `decl.stood` has: the words with their own-line comments, blank-line flags and trailing comments, a

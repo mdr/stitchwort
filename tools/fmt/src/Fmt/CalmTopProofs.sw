@@ -163,7 +163,6 @@ theorem calmTopWithin ∀ (file: SourceFile) (within: file.within1 = True): file
               (Definition [] header (Assigned colonEq value)).calm
               (Eq.trans (declCalmWithinEq (Definition [] header (Assigned colonEq value))) (Bool.andLeft within)))
             (Eq.trans (declsCalmWithin rest) (Bool.andRight within))
-      | _ => cases
 
 -- `calm` keeps a tree free of last commas: it clears flags and keeps the commas.
 
@@ -220,7 +219,6 @@ theorem calmTopCommaFree ∀ (file: SourceFile)
             _ = True := Bool.andLeft commaFree
           rewrite calmTopDefinition [] header (Assigned colonEq value) rest end then
             Bool.andIntro firstFree (Eq.trans (declsCalmCommaFree rest) (Bool.andRight commaFree))
-        | _ => cases
 
 --| `calmTopWalk`: `calmTop` walks to what `calm` walks to: `meaning`'s walk blanks the keyword's comments first.
 theorem calmTopWalk ∀ (file: SourceFile):
@@ -322,4 +320,3 @@ theorem calmTopPrints ∀ (file: SourceFile)
             _ = finishFile (printDecls Decl.printed1 output [declaration, ..rest]) end.above :=
               finishCong _ _ _ _ (printDeclsCalm output [declaration, ..rest] within lexical) byComputing
             _ = ({ decls = [declaration, ..rest], end }: SourceFile).printed1 := (printedFinish _).flipped
-        | _ => cases

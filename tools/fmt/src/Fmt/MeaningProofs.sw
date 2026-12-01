@@ -44,7 +44,6 @@ theorem levelAtomic ∀ (expr: Expr) (high: 22 <= expr.level): expr.atomic = Tru
       | Record open base fields comma close =>
         match base with
           | None => cases
-          | Some pair => cases
       | other => cases
   | other => cases
 

@@ -694,7 +694,6 @@ theorem declRuns ∀ (decl: Decl)
                       valueRun,
                     quietValue
                   )
-        | _ => cases
 
 -- From the texts to the leaves.
 
@@ -1257,7 +1256,6 @@ theorem declStartsDef ∀ (decl: Decl) (within: decl.within1 = True): defFirst (
             decreasingClause = None,
             unfoldingClause = None
           } => byComputing
-        | _ => cases
 
 theorem leavesStartDef ∀ (leaves: List Leaf) (texts: List Text)
     (kinded: leaves.all Leaf.kinded = True)

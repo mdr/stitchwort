@@ -406,7 +406,6 @@ theorem wordsLead ∀ (expr: Expr)
         | InfixArrow =>
           let (rest, leftWords) := wordsLead left (Bool.andLeft within)
           (rest ++ [operator, ..right.words], rewrite leftWords)
-        | _ => cases
     | Prefix operator operand => (operand.words, byComputing)
 
 theorem firstWordLead ∀ (expr: Expr) (within: expr.within1 = True): expr.firstWord = expr.lead :=
@@ -448,7 +447,6 @@ theorem speltLead ∀ (expr: Expr) (hoisted: Bool)
                 (left.lead.notesAt hoisted)
                 (left.spelt True)
                 (operator.spelledAt False ++ right.spelt False)
-        | _ => cases
     | Prefix operator operand =>
       rewrite spelledAtLead operator hoisted,
           List.appendAssoc (operator.notesAt hoisted) (operator.spelledAt True) (operand.spelt False)
@@ -685,7 +683,6 @@ theorem linkDocsSpells ∀ (level: Option Nat) (first: Bool) (expr: Expr) (aroun
                 (Bool.andLeft (Bool.andRight sound))
                 (Bool.andRight (Bool.andRight sound))
             | False => spellsLast (elSpells (Infix InfixArrow left operator right) around within sound)
-        | _ => cases
     | Match _ _ _ _ => cases
     | _ => spellsLast (elSpells expr around within sound)
 
@@ -1238,7 +1235,6 @@ theorem elSpells ∀ (expr: Expr) (around: Around)
                 (Bool.andLeft sound)
                 (Bool.andLeft (Bool.andRight sound))
                 (Bool.andRight (Bool.andRight sound))))
-        | _ => cases
     | Tuple open items comma close =>
       framedExprSpells
         (Tuple open items comma close)
@@ -1563,7 +1559,6 @@ theorem doc1Spells ∀ (decl: Decl) (doc: Doc)
                 (Bool.andLeft (Bool.andRight (Bool.andRight (Bool.andRight sound))))
                 (Bool.andLeft (Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight sound)))))
                 (Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight (Bool.andRight sound))))))
-        | _ => cases
 
 -- What the printer writes.
 
@@ -1708,7 +1703,6 @@ theorem soundOfAll ∀ (expr: Expr)
           Bool.andIntro
             (soundOfAll left (Bool.andLeft within) leftOk)
             (Bool.andIntro operatorOk (soundOfAll right (Bool.andLeft (Bool.andRight within)) rightOk))
-        | _ => cases
     | Prefix operator operand =>
       let (operatorOk, operandOk) := allConsBool operator operand.words Word.sound all
       Bool.andIntro operatorOk (soundOfAll operand (Bool.andLeft within) operandOk)

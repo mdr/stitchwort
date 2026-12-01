@@ -164,7 +164,7 @@ theorem patternLinksBlank ∀ (links twins: List (Word, Pattern))
   blankedListAlike
     [key := link => (link.fst.blank, link.snd.walk blankPure)]
     prepend
-    (link rest => match link with | (bar, alternative) => byComputing)
+    (link rest => byComputing)
     (x y same => rewrite same.left, same.right)
     links
     twins

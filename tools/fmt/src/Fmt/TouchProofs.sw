@@ -525,7 +525,6 @@ theorem spacingFree ∀ (expr: Expr)
         | InfixBinary | InfixArrow =>
           let (rest, left) := spacingFree left (Bool.andLeft within)
           (rest ++ [Free, ..spacedFirst Apart (right.spacing False)], rewrite left)
-        | _ => cases
     | Prefix operator operand =>
       match operandSpacing False operator operand with
         | Some spacing => (spacedFirst spacing (operand.spacing False), byComputing)

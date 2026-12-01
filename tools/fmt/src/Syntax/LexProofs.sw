@@ -2420,7 +2420,6 @@ theorem notJustI ∀ (piece: Piece) (rest: List Char) (spells: piece.Spells) (fo
   match piece, spells, follows with
     | Gap count, _, _ =>
       match count with
-        | Zero => cases
         | Succ more => cases
     | Break, _, _ => cases
     | Remark text, Witness others (Both split _), _ =>

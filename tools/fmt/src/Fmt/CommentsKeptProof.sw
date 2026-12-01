@@ -325,7 +325,6 @@ theorem wordsCalmKeep ∀ (expr: Expr) (item: Bool)
               keptKeeps operator False False byComputing,
               wordsCalmKeep right False (Bool.andLeft (Bool.andRight within)) (Bool.andRight closed)
             )
-        | _ => cases
     | Prefix operator operand =>
       (keptKeeps operator item False byComputing, wordsCalmKeep operand False (Bool.andLeft within) closed)
 
@@ -460,7 +459,6 @@ theorem calmTopKeeps ∀ (file: SourceFile)
             _ = fileHolders file.calm := holders
             _ = fileHolders file := calmHolders
           (viewsHere, holdersHere)
-        | _ => cases
 
 -- The two sides.
 

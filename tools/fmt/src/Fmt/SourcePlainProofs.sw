@@ -365,25 +365,18 @@ theorem headerResult1 ∀ (header: Header) (grammar: header.grammar1 = True): he
         unfoldingClause
       } =>
       match exportKeyword with
-        | Some _ => (Bool.falseNotTrue grammar).impossible
         | None =>
           match opaqueKeyword with
-            | Some _ => (Bool.falseNotTrue grammar).impossible
             | None =>
               match kind with
-                | DefTheorem | DefInstance => (Bool.falseNotTrue grammar).impossible
                 | DefPlain =>
                   match forallKeyword with
-                    | Some _ => (Bool.falseNotTrue grammar).impossible
                     | None =>
                       match params with
-                        | [_, .._] => (Bool.falseNotTrue grammar).impossible
                         | [] =>
                           match decreasingClause with
-                            | Some _ => (Bool.falseNotTrue grammar).impossible
                             | None =>
                               match unfoldingClause with
-                                | Some _ => (Bool.falseNotTrue grammar).impossible
                                 | None => Bool.andRight grammar
 
 theorem declSeg1 ∀ (decl: Decl) (grammar: decl.grammar1 = True): Seg decl.shapes := match decl with

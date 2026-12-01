@@ -1885,7 +1885,6 @@ theorem linkDocsPasses ∀ (kinds: Text → Tok) (level: Option Nat) (first: Boo
                 operatorJoins
                 rightJoins
             | False => element
-        | _ => cases
 
 --| An operator chain's element.
 theorem chainPasses ∀ (kinds: Text → Tok) (level: Option Nat) (left: Expr) (operator: Word)
@@ -1965,7 +1964,6 @@ theorem elPasses ∀ (kinds: Text → Tok) (expr: Expr)
               leftJoins
               operatorJoins
               rightJoins)
-        | _ => cases
     | Prefix operator operand, (joins, operandJoins, glue) =>
       framedExprPasses kinds
         (Prefix operator operand)

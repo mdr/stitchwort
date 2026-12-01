@@ -1344,7 +1344,6 @@ theorem declBits ∀ (decl: Decl)
                 )
             )
           )
-        | _ => (Bool.falseNotTrue within).impossible
 
 -- The engine end.
 
