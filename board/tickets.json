@@ -1,5 +1,5 @@
 {
-  "next": 5458,
+  "next": 5459,
   "tickets": [
     {
       "id": 47,
@@ -34735,7 +34735,7 @@
     {
       "id": 5443,
       "title": "check --fix: apply the Certain fixes that check --index already reports, in bulk (idea 4; Lom, X07, Zero)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5443",
       "labels": [
@@ -34743,10 +34743,14 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). crates/driver/src/fixes.rs rates fixes Certain or Check.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\ncheck --fix implemented (crates/cli/src/check_fix.rs): child 'check --index' rounds, applies first certain non-lint fix per error diagnostic, cap 5 rounds, --dry-run (first round only), --json. Tests: crates/cli/tests/tools/check_fix.rs (4 pass). Not done: --std (no index there); fix corpus beyond these tests.",
+      "body": "From docs/research/agent-languages.md (SW-5438, 1 Dec 2026). crates/driver/src/fixes.rs rates fixes Certain or Check.\n\nMatt, 1 Dec 2026, picked this among the agent-languages ideas as most interesting (with 5441, 5442, 5443, 5446, 5447). Scheduled after SW-5454.\n\ncheck --fix implemented (crates/cli/src/check_fix.rs): child 'check --index' rounds, applies first certain non-lint fix per error diagnostic, cap 5 rounds, --dry-run (first round only), --json. Tests: crates/cli/tests/tools/check_fix.rs (4 pass). Not done: --std (no index there); fix corpus beyond these tests.\n\nModel result: Sonnet, worked, 6 min (est. 40). check --fix: rounds of check --index in a child, applying Certain fixes (E-UNKNOWN-NAME import, E-NONEXHAUSTIVE arms, E-FOR-REFUTABLE some), cap 5; --dry-run (first round), --json. Lint fixes not included (lint --fix trials them). Verified: check_fix:: and lint_fix:: 15 passed. Follow-ups SW-5458.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
-      "commits": []
+      "commits": [
+        "bd060b318",
+        "21150772c",
+        "f30c69306"
+      ]
     },
     {
       "id": 5444,
@@ -34980,6 +34984,22 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5433's report, 1 Dec 2026.",
+      "created": "2026-12-01",
+      "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5458,
+      "title": "check --fix follow-ups (SW-5443): support --std (check --std has no index, needs the loop in-process); add_import puts 'import Std (X)' straight under 'namespace A' with no blank line (formatter disagrees); say in check --fix's output when added arms leave open goals (exit 0 under D3817 hides that the file is unfinished); a fix corpus (broken file -> expected file) for the Certain fixes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5443's report, 1 Dec 2026.",
       "created": "2026-12-01",
       "updated": "2026-12-01",
       "commits": []
