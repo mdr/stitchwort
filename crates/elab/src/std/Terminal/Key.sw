@@ -102,8 +102,8 @@ def Key.ofCsi (parameters: List Nat) (final: Nat): Key := match parameters with
 def Key.ofFinal (final: Nat): Key :=
   if final == 65 then Up
   else if final == 66 then Down
-  else if final == 67 then Right
-  else if final == 68 then Left
+  else if final == 67 then Key.Right
+  else if final == 68 then Key.Left
   else if final == 72 then Home
   else if final == 70 then End
   else Unknown
@@ -154,8 +154,8 @@ def Key.bytes: (key: Key) → List Nat
   | Delete => [27, 91, 51, 126]
   | Up => [27, 91, 65]
   | Down => [27, 91, 66]
-  | Right => [27, 91, 67]
-  | Left => [27, 91, 68]
+  | Key.Right => [27, 91, 67]
+  | Key.Left => [27, 91, 68]
   | Home => [27, 91, 72]
   | End => [27, 91, 70]
   | PageUp => [27, 91, 53, 126]
@@ -190,7 +190,7 @@ theorem Key.nextBytes ∀ (rest: List Nat) (key: Key)
     (h: Key.isNamed key = True):
     Key.next (List.append (Key.bytes key) rest) = Got key rest :=
   match key with
-    | Enter | Tab | Backspace | Delete | Up | Down | Left | Right | Home | End | PageUp | PageDown | Unknown =>
+    | Enter | Tab | Backspace | Delete | Up | Down | Key.Left | Key.Right | Home | End | PageUp | PageDown | Unknown =>
       byComputing
 
 --| `Escape` comes back when the next byte isn't `[` or `O`; a lone `ESC` at
@@ -213,9 +213,11 @@ test "Key: control bytes" :=
     == [Enter, Enter, Tab, Backspace, Backspace, Ctrl 'z', Unknown, Unknown, Unknown]
 test "Key: piped CR LF is two Enters" := Key.all [13, 10] == [Enter, Enter]
 test "Key: the CSI arrows, Home and End" :=
-  Key.all [27, 91, 65, 27, 91, 66, 27, 91, 67, 27, 91, 68, 27, 91, 72, 27, 91, 70] == [Up, Down, Right, Left, Home, End]
+  Key.all [27, 91, 65, 27, 91, 66, 27, 91, 67, 27, 91, 68, 27, 91, 72, 27, 91, 70]
+    == [Up, Down, Key.Right, Key.Left, Home, End]
 test "Key: the SS3 arrows, Home and End" :=
-  Key.all [27, 79, 65, 27, 79, 66, 27, 79, 67, 27, 79, 68, 27, 79, 72, 27, 79, 70] == [Up, Down, Right, Left, Home, End]
+  Key.all [27, 79, 65, 27, 79, 66, 27, 79, 67, 27, 79, 68, 27, 79, 72, 27, 79, 70]
+    == [Up, Down, Key.Right, Key.Left, Home, End]
 test "Key: the tilde keys" :=
   Key.all [27, 91, 51, 126, 27, 91, 53, 126, 27, 91, 54, 126, 27, 91, 49, 126, 27, 91, 52, 126, 27, 91, 55, 126, 27, 91,
     56, 126]
@@ -237,7 +239,7 @@ test "Key: bad UTF-8 bytes are Unknown" :=
   Key.all [255, 128, 192, 175, 195, 120, 237, 160, 128, 244, 144, 128, 128, 224, 128, 128]
     == [Unknown, Unknown, Unknown, Unknown, Unknown, Printable 'x', Unknown, Unknown, Unknown]
 test "Key: bytes of every named key decode back" :=
-  List.all [Enter, Tab, Backspace, Delete, Up, Down, Left, Right, Home, End, PageUp, PageDown, Unknown] (key =>
+  List.all [Enter, Tab, Backspace, Delete, Up, Down, Key.Left, Key.Right, Home, End, PageUp, PageDown, Unknown] (key =>
     Key.all (Key.bytes key) == [key])
 test "Key: bytes of characters and Ctrl decode back" :=
   List.all [Printable 'a', Printable 'é', Printable '€', Printable '😀', Ctrl 'a', Ctrl 'c', Ctrl 'z'] (key =>
