@@ -1149,6 +1149,7 @@ tasks:
       - web/bundle-projects.sh
       - web/bundle-std.sh
       - web/bundle-std-cache.mjs
+      - web/bundle-aoc-cache.mjs
       - web/write-version.sh
       - web/playground-worker.js
       - web/stack-guard.js
@@ -1170,10 +1171,17 @@ tasks:
       - web/pkg/std.cache.webkit.gz
       - web/pkg/version.json
       - web/pkg/projects/aoc/manifest.json
+      - web/pkg/projects/aoc.cache/index.json
       - web/pkg/projects/rogue/manifest.json
       - web/pkg/projects/sf/manifest.json
     cmds:
       - ./web/build.sh
+
+  web:aoc-cache:
+    desc: Rewrite web/pkg/projects/aoc.cache/ (the AoC project's check-cache entries) from the built web/pkg (SW-3061; a few minutes)
+    cmds:
+      - node --stack-size=3500 web/bundle-aoc-cache.mjs web/pkg
+      - ./web/write-version.sh web
 
   web:serve:
     desc: 'Build the playground, then serve web/ at http://127.0.0.1:8000 (PORT=…; -- --no-build to skip the build)'

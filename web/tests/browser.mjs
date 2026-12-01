@@ -663,6 +663,95 @@ test("the first load shows its progress, stage by stage, and the bar is gone aft
   assert.ok(!(await page.ev(`document.getElementById("status").classList.contains("loading")`)), "the pill no longer says it is loading");
 });
 
+/**
+ * Opens `hash` and measures its first check, in ms from the navigation: the compiler ready, the
+ * library's cache read, the first diagnostics, the status settling (`settled`), and, with `wholeProject`,
+ * the server's background check of the rest of the project ending (`idle`); and the AoC check-cache
+ * files fetched with their gzipped sizes (SW-3061).
+ */
+async function firstCheck(page, hash, { wholeProject = false } = {}) {
+  const began = Date.now();
+  await page.open({ hash });
+  await page.until(`/checked by the kernel|goals? open/.test(document.getElementById("status").textContent)`, 240000, "the first check");
+  const settled = Date.now() - began;
+  let idle = null;
+  if (wholeProject) {
+    await page.until(`window.editor.stats.idle`, 240000, "the server's background check to end");
+    idle = Date.now() - began;
+  }
+  return {
+    settled, idle,
+    ...(await page.ev(`(() => {
+      const s = window.editor.stats;
+      return { ready: Math.round(s.ready), libraryCacheMs: Math.round(s.libraryCacheMs), firstDiagnostics: Math.round(s.firstDiagnostics),
+        longestTick: Math.round(s.longestTick), restored: s.restored ?? 0, written: (s.written ?? []).length,
+        shipped: s.shipped ?? [] };
+    })()`)),
+  };
+}
+
+// Measuring a first check by hand (SW-3061): FIRST_CHECK='#aoc/2026/day01,#aoc/2020/day20' (with
+// WHOLE=1 to wait for the server's check of the rest of the project too). The served worker also sends the
+// server's per-phase times after each of its first ticks, so the first check's time can be split.
+for (const hash of (process.env.FIRST_CHECK ?? "").split(",").filter(Boolean)) {
+  test(`SW-3061 measure ${hash}`, async (page) => {
+    const worker = readFileSync(join(root, "lsp-worker.js"), "utf8");
+    const tick = "postMessage({ tick: ms,";
+    assert.ok(worker.includes(tick));
+    overrides.set("/lsp-worker.js", worker.replace(tick, `if ((globalThis.__ticks = (globalThis.__ticks ?? 0) + 1) <= 3) postMessage({ phases: { ...JSON.parse(server.phases()), tickMs: ms } });\n  ${tick}`));
+    if (process.env.NOSHIP) {
+      // As before the shipped entries: every file of theirs is unreadable, so the day is checked in full.
+      const day = hash.replace(/^#aoc\//, "").replace("/day", "-day");
+      for (const dir of ["aoc.cache", "aoc.cache.webkit"]) for (const f of ["common", day]) overrides.set(`/pkg/projects/${dir}/${f}.cache.gz`, "none");
+    }
+    console.log(`    ${hash}: ${JSON.stringify(await firstCheck(page, hash, { wholeProject: !!process.env.WHOLE }))}`);
+    if (process.env.DAY_FOLDER) {
+      // When the server last published for the day's own files (its tests and proofs follow its program).
+      await new Promise((r) => setTimeout(r, 25000));
+      const last = await page.ev(`Object.entries(window.editor.stats.published.filter((p) => p.uri.includes(${JSON.stringify(process.env.DAY_FOLDER)})).reduce((m, p) => ({ ...m, [p.uri.split("/").slice(-2).join("/")]: Math.round(p.t) }), {}))`);
+      console.log(`    last publish for the day's files (ms): ${JSON.stringify(last)}`);
+    }
+    const phases = await page.ev(`(window.editor.stats.phaseLog ?? []).slice(0, 3).map((p) => ({ tickMs: Math.round(p.tickMs), steps: p.steps, stepsMs: Math.round(p.stepsMs), totals: Object.fromEntries(Object.entries(p.totals).map(([k, [n, ms]]) => [k, Math.round(ms)])) }))`);
+    console.log(`    phases of the first ticks: ${JSON.stringify(phases)}`);
+  }, { ms: 600000 });
+}
+
+/** The namespaces the server's check cache wrote (elaborated, not replayed) so far, by name. */
+const writtenNamespaces = (page) => page.ev(`(window.editor.stats.written ?? []).map((u) => u.replace(/^ns\\.|\\+.*$/g, ""))`);
+
+// SW-3061: the AoC check-cache entries shipped with the page (pkg/projects/aoc.cache/, made by
+// web/bundle-aoc-cache.mjs) are fetched for the day that is opened, and its first check replays
+// them: Aoc.Common and the day's own namespaces are not elaborated again.
+test("an AoC day's first check replays the entries shipped with the page, not checking Aoc.Common again", async (page) => {
+  const m = await firstCheck(page, "#aoc/2026/day01");
+  console.log(`    first check of 2026 day 1: ${JSON.stringify(m)}`);
+  assert.deepEqual(m.shipped.map(([file]) => file).sort(), ["2026-day01.cache.gz", "common.cache.gz"], "the day's file and the common one were fetched");
+  assert.ok(m.restored >= 4, `the server was given the entries: ${m.restored}`);
+  const written = await writtenNamespaces(page);
+  const own = written.filter((n) => n === "Aoc.Common" || n.startsWith("Aoc.Common.") || n.startsWith("Aoc.Year2026.Day01"));
+  assert.deepEqual(own, [], `Aoc.Common and the day's namespaces were replayed, not checked: written ${written}`);
+  // Another day opened later, in the project the server has loaded already: its file is fetched (Aoc.Common's
+  // is not again) and its namespaces are replayed too.
+  await openDay(page, 2);
+  const shipped = await page.ev(`window.editor.stats.shipped.map(([file]) => file)`);
+  assert.deepEqual([...shipped].sort(), ["2025-day02.cache.gz", "2026-day01.cache.gz", "common.cache.gz"], `the second day's file was fetched, and Aoc.Common's not again: ${shipped}`);
+  const second = (await writtenNamespaces(page)).filter((n) => n.startsWith("Aoc.Year2025.Day02"));
+  assert.deepEqual(second, [], `the second day's namespaces were replayed, not checked: ${second}`);
+});
+
+test("a damaged AoC check-cache file is left out, and the day is checked as without it", async (page) => {
+  overrides.set("/pkg/projects/aoc.cache/common.cache.gz", "not gzip");
+  overrides.set("/pkg/projects/aoc.cache.webkit/common.cache.gz", "not gzip");
+  const m = await firstCheck(page, "#aoc/2026/day01");
+  assert.deepEqual(m.shipped.find(([file]) => file === "common.cache.gz"), ["common.cache.gz", -1], "the damaged common file was asked for and refused");
+  // The server goes on to the rest of the project, in order, once the day's own files are done.
+  await page.until(`(window.editor.stats.written ?? []).some((u) => u.startsWith("ns.Aoc.Common+"))`, 60000, "Aoc.Common to be checked and written");
+  const written = await writtenNamespaces(page);
+  assert.ok(written.includes("Aoc.Common"), `Aoc.Common was checked: written ${written}`);
+  assert.ok(!written.includes("Aoc.Year2026.Day01"), "the day's own entry was replayed");
+  assert.match(await page.status(), /checked by the kernel/);
+});
+
 test("every example checks, and passes its tests but the failing one", async (page) => {
   await page.open();
   await page.untilChecked();

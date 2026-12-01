@@ -252,6 +252,7 @@ export class Editor {
         p.gapMs += data.gap ?? 0;
         stats.idle = !data.more;
       } else if (data.cacheEntry !== undefined) {
+        (stats.written ??= []).push(data.cacheEntry.unit);
         this.keepCacheEntry(data.cacheEntry);
       } else if (data.phases !== undefined) {
         (stats.phaseLog ??= []).push(data.phases);
@@ -287,6 +288,20 @@ export class Editor {
     this.edits = globalThis.crossOriginIsolated ? new Int32Array(new SharedArrayBuffer(4)) : null;
     if (this.edits) worker.postMessage({ edits: this.edits });
     stats.isolated = !!this.edits;
+  }
+
+  /**
+   * Gives the server entries for its projects' check caches that were made when the page was built
+   * (`{root, unit, key, entry}` each; web/bundle-aoc-cache.mjs, SW-3061), before the namespaces they
+   * are for are checked. Kept like the ones the server wrote, so that a restarted worker has them too.
+   * An entry that doesn't fit the texts it is used with is found by no key, and the namespace is
+   * checked as without it.
+   */
+  restoreEntries(entries) {
+    if (!entries.length) return;
+    for (const e of entries) this.keepCacheEntry(e);
+    this.stats.restored = (this.stats.restored ?? 0) + entries.length;
+    this.worker.postMessage({ cacheEntries: entries });
   }
 
   /** Keeps a namespace entry the worker's cache wrote (`cacheEntries`). */

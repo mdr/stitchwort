@@ -328,6 +328,7 @@
                 bash ${./web/bundle-std.sh} ${stdBundleRoot} $out/pkg
                 node ${./web/bundle-std-cache.mjs} $out/pkg
                 bash ${./web/bundle-projects.sh} ${aocBundle} $out/pkg
+                node --stack-size=3500 ${./web/bundle-aoc-cache.mjs} $out/pkg
                 cp -r --no-preserve=mode ${editor} $out/dist
                 bash ${./web/write-version.sh} $out
               '';

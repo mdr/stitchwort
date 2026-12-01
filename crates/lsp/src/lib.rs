@@ -138,7 +138,8 @@ pub struct Options {
     /// restart doesn't check the project again (SW-4871).
     pub entry_sink: Option<EntrySink>,
     /// Entries for the projects' in-memory check caches, by project folder
-    /// (unit, key, entry), put in a project's cache when it is first loaded.
+    /// (unit, key, entry), put in a project's cache when it is first loaded, or
+    /// at the next tick if it is loaded already.
     pub restored: Arc<Mutex<RestoredEntries>>,
     /// For tests: every namespace entry a project's in-memory check cache
     /// (the one used with `library`) is asked for, and whether it had it.
@@ -3821,6 +3822,21 @@ impl ProjectCaches {
         stores.insert(root.to_path_buf(), (loaded, store.clone()));
         store
     }
+
+    /// Moves the entries the host handed over ([`Options::restored`]) since
+    /// the last call into the stores of projects already loaded: the
+    /// playground fetches a day's shipped entries when the day is opened,
+    /// which may be after its project's first check began (SW-3061). Entries
+    /// for a project not loaded yet stay until its store is made.
+    fn restore_pending(&self, options: &Options) {
+        let stores = self.stores.borrow();
+        let mut pending = options.restored.lock().unwrap_or_else(|e| e.into_inner());
+        for (root, (_, store)) in stores.iter() {
+            for (unit, key, entry) in pending.remove(root).into_iter().flatten() {
+                store.restore(&unit, &key, &entry);
+            }
+        }
+    }
 }
 
 enum Work {
@@ -4530,6 +4546,7 @@ impl Checker {
         while let Ok(edit) = edits.try_recv() {
             self.apply(edit);
         }
+        self.caches.restore_pending(&self.options);
         if let Some(key) = self.next_key()
             && self.sweep_wait().is_none()
         {

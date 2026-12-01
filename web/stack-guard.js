@@ -32,6 +32,12 @@ export function libraryCacheFile(userAgent) {
   return isWebKit(userAgent) ? "std.cache.webkit.gz" : "std.cache.gz";
 }
 
+// The folder of the AoC project's check-cache entries made for that guard
+// (web/bundle-aoc-cache.mjs, under pkg/projects/).
+export function shippedCacheDir(userAgent) {
+  return isWebKit(userAgent) ? "aoc.cache.webkit" : "aoc.cache";
+}
+
 // Sets the guard on the initialised WebAssembly module's bindings `wasm`.
 export function applyStackGuard(wasm, userAgent) {
   const guard = stackGuard(userAgent);
