@@ -4,7 +4,7 @@
 
 namespace Aoc.Common.Tests
 import Aoc.Common (..)
-import Std (Int, List, Option)
+import Std (Int, List, NonEmptyList, Option)
 
 def up (x y: Int): Coords YUp := { x, y }
 
@@ -60,6 +60,30 @@ test "a box's locations, edges included" :=
 test "an empty box has no locations" :=
   let box: Box YDown := { low = down 3 0, high = down 2 9 }
   box.locations == []
+test "the box around points reaches their extremes" :=
+  let points: NonEmptyList (Coords YDown) := { head = down 3 (-2), tail = [down (-4) 5, down 0 0, down 7 1] }
+  Box.around points == { low = down (-4) (-2), high = down 7 5 }
+test "the box around one point is that point" :=
+  Box.around { head = down (-3) 2, tail = [] } == ({ low = down (-3) 2, high = down (-3) 2 }: Box YDown)
+test "a place on a box's corner or side is on its edge, one inside or outside is not" :=
+  let box: Box YDown := { low = down (-1) 5, high = down 3 8 }
+  box.onEdge (down (-1) 5)
+    ∧ box.onEdge (down 3 8)
+    ∧ box.onEdge (down 1 5)
+    ∧ box.onEdge (down 3 7)
+    ∧ !box.onEdge (down 1 6)
+    ∧ !box.onEdge (down 4 6)
+    ∧ !box.onEdge (down (-1) 9)
+    ∧ !box.onEdge (down 4 5)
+test "the edge of a 3 by 3 box is its 8 outer places" :=
+  let box: Box YDown := { low = down 0 0, high = down 2 2 }
+  box.edge == [down 0 0, down 1 0, down 2 0, down 0 1, down 2 1, down 0 2, down 1 2, down 2 2]
+test "the edge of a 1 by 1 box is its one place" :=
+  let box: Box YDown := { low = down 4 (-4), high = down 4 (-4) }
+  box.edge == [down 4 (-4)]
+test "an empty box has no edge" :=
+  let box: Box YDown := { low = down 3 0, high = down 2 9 }
+  box.edge == []
 test "a box's top and bottom depend on the frame" :=
   let high: Box YUp := { low = up 20 (-10), high = up 30 (-5) }
   let low: Box YDown := { low = down 20 (-10), high = down 30 (-5) }

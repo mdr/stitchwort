@@ -21,7 +21,7 @@
 --| (Proofs/Plane.sw), the tests in `Aoc.Common.Tests` (Tests/Plane.sw).
 
 namespace Aoc.Common
-import Std (Bool, Int, List, Nat, Option)
+import Std (Bool, Int, List, Nat, NonEmptyList, Option)
 
 --| What a frame of reference says about the plane: which way `y` grows,
 --| as `1` (up the page) or `-1` (down it). Its law is all the turning
@@ -169,9 +169,21 @@ def Box.contains (box: Box f) (coords: Coords f): Bool :=
 --| Every place in the box, edges included, a row of `x` at a time from
 --| the lowest `y`; none if the box is empty.
 def Box.locations (box: Box f): List (Coords f) :=
-  [ for down in 0 ..< (box.high.y - box.low.y + 1).toNat,
-        across in 0 ..< (box.high.x - box.low.x + 1).toNat =>
-    { x = box.low.x + across.toInt, y = box.low.y + down.toInt } ]
+  [for y in box.low.y ..= box.high.y, x in box.low.x ..= box.high.x => { x, y }]
+
+--| The smallest box holding every one of the points.
+def Box.around (points: NonEmptyList (Coords f)): Box f := {
+  low = { x = points.minimumOf .x, y = points.minimumOf .y },
+  high = { x = points.maximumOf .x, y = points.maximumOf .y }
+}
+
+--| Whether the place is in the box and on one of its four sides.
+def Box.onEdge (box: Box f) (coords: Coords f): Bool :=
+  box.contains coords
+    ∧ (coords.x == box.low.x ∨ coords.x == box.high.x ∨ coords.y == box.low.y ∨ coords.y == box.high.y)
+
+--| The places on the box's sides, in the order of `locations`.
+def Box.edge (box: Box f): List (Coords f) := box.locations.filter box.onEdge
 
 --| The smallest `x`, the left edge.
 def Box.left (box: Box f): Int := box.low.x

@@ -8,7 +8,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (And, Bool, Eq, Int, List, Nat, Option, Or, Void)
+import Std (And, Bool, Eq, Int, List, Nat, NonEmptyList, Option, Or, Void)
 
 -- Iterating a step that has a period
 
@@ -324,46 +324,30 @@ theorem sizeContains ∀ (size: Size) (position: Position):
 --| `locations` as the nested ranges it is written as.
 theorem boxLocationsFlat ∀ (box: Box f):
     box.locations
-      = (0 ..< (box.high.y - box.low.y + 1).toNat).flatMap (down =>
-        (0 ..< (box.high.x - box.low.x + 1).toNat).map (across =>
-          { x = box.low.x + across.toInt, y = box.low.y + down.toInt })) :=
+      = (box.low.y ..= box.high.y).flatMap (y => (box.low.x ..= box.high.x).map (x => ({ x, y }: Coords f))) :=
   byComputing
 
 --| The places listed are exactly the box's.
---|
---| Proof idea: membership in the `flatMap` of the two ranges is a row `down`
---| and a column `across` below their sizes; going back, the row and column
---| of a place in the box are its offsets from `low`.
 theorem boxMemLocations ∀ (box: Box f) (coords: Coords f): coords ∈ box.locations ↔ box.contains coords = True :=
   rewrite boxLocationsFlat box then
     {
       forward = mem =>
-        let (down, downMem, inRow) := (List.memFlatMap _ coords _).forward mem
-        let (across, acrossMem, same) := List.memMapElim _ coords _ inRow
-        let downLt := (memRangeToNat down _).forward downMem
-        let acrossLt := (memRangeToNat across _).forward acrossMem
-        rewrite <- same then arithmetic,
+        let (y, x, yMem, xMem, same) :=
+          (List.memFlatMapMap
+                (box.low.y ..= box.high.y)
+                (y => box.low.x ..= box.high.x)
+                (y x => ({ x, y }: Coords f))
+                coords).forward mem
+        rewrite same then arithmetic,
       backward = holds =>
         match coords with
           | { x, y } =>
-            let inBox := (boxContains box { x, y }).forward holds
-            let down := (y - box.low.y).toNat
-            let across := (x - box.low.x).toNat
-            let downInt: down.toInt = y - box.low.y := Int.toIntToNat _ arithmetic
-            let acrossInt: across.toInt = x - box.low.x := Int.toIntToNat _ arithmetic
-            let downMem := (memRangeToNat down (box.high.y - box.low.y + 1)).backward arithmetic
-            let acrossMem := (memRangeToNat across (box.high.x - box.low.x + 1)).backward arithmetic
-            let acrossAt: box.low.x + across.toInt = x := arithmetic
-            let downAt: box.low.y + down.toInt = y := arithmetic
-            let placed := List.memMap _ across acrossMem (across =>
-              ({ x = box.low.x + across.toInt, y = box.low.y + down.toInt }: Coords f))
-            (List.memFlatMap
-              (down =>
-                (0 ..< (box.high.x - box.low.x + 1).toNat).map (across =>
-                  ({ x = box.low.x + across.toInt, y = box.low.y + down.toInt }: Coords f)))
-              { x, y }
-              (0 ..< (box.high.y - box.low.y + 1).toNat)).backward
-              (down, downMem, rewrite downAt then (rewrite acrossAt, downAt at placed then placed))
+            (List.memFlatMapMap
+              (box.low.y ..= box.high.y)
+              (y => box.low.x ..= box.high.x)
+              (y x => ({ x, y }: Coords f))
+              { x, y }).backward
+              (y, x, arithmetic, arithmetic, byComputing)
     }
 
 --| No place is listed twice: the rows are distinct, since each place's `y`
@@ -371,16 +355,12 @@ theorem boxMemLocations ∀ (box: Box f) (coords: Coords f): coords ∈ box.loca
 theorem boxLocationsDistinct ∀ (box: Box f): box.locations.Distinct :=
   rewrite boxLocationsFlat box then
     List.distinctFlatMap _
-      (place => (place.y - box.low.y).toNat) _
-      (List.distinctRange _ _)
-      (down mem =>
-        List.distinctMap _ (List.distinctRange _ _) _ (a b same =>
-          let sameX: box.low.x + a.toInt = box.low.x + b.toInt := Eq.cong (.x) same
-          arithmetic))
-      (down mem place placeMem =>
-        let (across, acrossMem, placed) := List.memMapElim _ place _ placeMem
-        let rowOffset: box.low.y + down.toInt - box.low.y = down.toInt := arithmetic
-        rewrite <- placed then (rewrite rowOffset then Int.toNatToInt down))
+      (.y) _
+      (intDistinctRange _ _)
+      (y mem => List.distinctMap _ (intDistinctRange _ _) _ (a b same => Eq.cong (.x) same))
+      (y mem place placeMem =>
+        let (x, xMem, placed) := List.memMapElim _ place _ placeMem
+        rewrite <- placed)
 
 --| There are as many places as the height times the width.
 theorem boxLengthLocations ∀ (box: Box f):
@@ -388,17 +368,72 @@ theorem boxLengthLocations ∀ (box: Box f):
   rewrite boxLocationsFlat box then
     let rows :=
       List.lengthFlatMapConst
-        (0 ..< (box.high.y - box.low.y + 1).toNat)
-        (down =>
-          (0 ..< (box.high.x - box.low.x + 1).toNat).map (across =>
-            ({ x = box.low.x + across.toInt, y = box.low.y + down.toInt }: Coords f)))
+        (box.low.y ..= box.high.y)
+        (y => (box.low.x ..= box.high.x).map (x => ({ x, y }: Coords f)))
         (box.high.x - box.low.x + 1).toNat
-        (down mem => rewrite List.lengthMap _ _, List.lengthRange 0 (box.high.x - box.low.x + 1).toNat then arithmetic)
-    rewrite List.lengthRange 0 (box.high.y - box.low.y + 1).toNat at rows then rewrite rows then arithmetic
+        (y mem =>
+          let same: box.high.x + 1 - box.low.x = box.high.x - box.low.x + 1 := arithmetic
+          rewrite List.lengthMap _ _, Int.lengthRange box.low.x (box.high.x + 1), same)
+    let same: box.high.y + 1 - box.low.y = box.high.y - box.low.y + 1 := arithmetic
+    rewrite rows, Int.lengthRange box.low.y (box.high.y + 1), same
+
+-- Box edges and bounds
+
+--| `onEdge` as what it checks: in the box, and on a side.
+theorem boxOnEdge ∀ (box: Box f) (coords: Coords f):
+    box.onEdge coords = True
+      ↔ box.contains coords = True
+        ∧ (coords.x = box.low.x ∨ coords.x = box.high.x ∨ coords.y = box.low.y ∨ coords.y = box.high.y) :=
+  { forward = holds => arithmetic, backward = holds => arithmetic }
+
+--| The places listed as the box's edge are those on a side.
+theorem boxMemEdge ∀ (box: Box f) (coords: Coords f): coords ∈ box.edge ↔ box.onEdge coords = True := {
+  forward = mem => (List.memFilter box.locations box.onEdge mem).right,
+  backward = holds =>
+    List.memFilterIntro box.locations box.onEdge
+      ((boxMemLocations box coords).backward ((boxOnEdge box coords).forward holds).left)
+      holds
+}
+
+--| The box around some points holds each of them.
+theorem boxAroundContains ∀ (points: NonEmptyList (Coords f)) (p: Coords f):
+    p ∈ points.toList → (Box.around points).contains p = True :=
+  mem =>
+    let lowX := NonEmptyList.minimumLe (points.map (.x)) p.x (NonEmptyList.mapMem points (.x) p mem)
+    let lowY := NonEmptyList.minimumLe (points.map (.y)) p.y (NonEmptyList.mapMem points (.y) p mem)
+    let highX := NonEmptyList.maximumLe (points.map (.x)) p.x (NonEmptyList.mapMem points (.x) p mem)
+    let highY := NonEmptyList.maximumLe (points.map (.y)) p.y (NonEmptyList.mapMem points (.y) p mem)
+    arithmetic
+
+--| A point of the list has the least `x` (and likewise for each of the four extremes).
+theorem pointsExtreme ∀ (points: NonEmptyList (Coords f)) (key: Coords f → Int) (value: Int)
+    (mem: NonEmptyList.Mem value (points.map key)):
+    ∃ (p: Coords f) => p ∈ points.toList ∧ key p = value :=
+  let (p, pMem, same) := List.memMapElim key value points.toList mem
+  (p, pMem, same)
+
+--| Minimality: a box that holds every point holds the corners of the box around them, so the box around
+--| them is inside any other that holds them.
+theorem boxAroundMinimal ∀ (points: NonEmptyList (Coords f)) (box: Box f)
+    (all: ∀ (p: Coords f) => p ∈ points.toList → box.contains p = True):
+    box.contains (Box.around points).low = True ∧ box.contains (Box.around points).high = True :=
+  let (a, aMem, aSame) := pointsExtreme points (.x) _ (NonEmptyList.minimumMem (points.map (.x)))
+  let (b, bMem, bSame) := pointsExtreme points (.y) _ (NonEmptyList.minimumMem (points.map (.y)))
+  let (c, cMem, cSame) := pointsExtreme points (.x) _ (NonEmptyList.maximumMem (points.map (.x)))
+  let (d, dMem, dSame) := pointsExtreme points (.y) _ (NonEmptyList.maximumMem (points.map (.y)))
+  let inA := all a aMem
+  let inB := all b bMem
+  let inC := all c cMem
+  let inD := all d dMem
+  let ordered := boxAroundContains points
+  (arithmetic, arithmetic)
 
 -- Std candidates
 
---| A number is in the range up to an `Int`'s `toNat` when it is below the `Int`.
-theorem memRangeToNat ∀ (n: Nat) (z: Int): n ∈ List.range 0 z.toNat ↔ n.toInt < z := match z with
-  | OfNat k => { forward = mem => arithmetic, backward = lt => arithmetic }
-  | NegSucc k => { forward = mem => arithmetic, backward = lt => arithmetic }
+--| A run of integers has no repeats.
+theorem intDistinctRangeFrom ∀ (c: Nat) (s: Int): List.Distinct (Int.rangeFrom c s) := match c with
+  | Zero => Trivial
+  | Succ c => Both (m => Void.impossible (arithmetic [Int.memRangeFrom s c (s + 1) m])) (intDistinctRangeFrom c (s + 1))
+
+--| A range of integers has no repeats.
+theorem intDistinctRange ∀ (a b: Int): List.Distinct (Int.range a b) := intDistinctRangeFrom (b - a).toNat a
