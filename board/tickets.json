@@ -36092,7 +36092,7 @@
     {
       "id": 5514,
       "title": "Overmind (NixOS, musl): the release binary is target/x86_64-unknown-linux-musl/release/stitchwort, so the pre-commit hook skips the .sw format check; new worktrees' first build was cold (16.5 min) despite kache; no /bin/sleep",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5514",
       "labels": [
@@ -36100,10 +36100,14 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From the first Overmind lane (SW-5505), 2 Dec 2026. Make the hook find the binary via cargo's target dir (or a STITCHWORT_BIN), and check kache's config/cache path on Linux.",
+      "body": "From the first Overmind lane (SW-5505), 2 Dec 2026. Make the hook find the binary via cargo's target dir (or a STITCHWORT_BIN), and check kache's config/cache path on Linux.\n\nMerged (Overmind's fourth D3866 lane, 7 min): hook's find_bin tries target/release, then target/$CARGO_BUILD_TARGET/release, then target/*/release; fmt-twin, fmt-meaning-oracle, warm-each and cache:compare too. Kache works on Linux (55% hits on day one); slow first builds are edited crates, not a fault; second checkout of identical code 37.6 s. No /bin/sleep in the repo. Left: /usr/bin/time -l in dev/measure-state and warm-each (macOS-only). Verified on Speedwell: hook refuses an unformatted .sw (exit 1). Model result: Sonnet (Overmind), worked, 7 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "500ce7ef7",
+        "e046b2c6d",
+        "195e25b21"
+      ]
     },
     {
       "id": 5515,
