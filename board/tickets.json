@@ -1,5 +1,5 @@
 {
-  "next": 5488,
+  "next": 5489,
   "tickets": [
     {
       "id": 47,
@@ -35577,6 +35577,22 @@
         "81fb8ee33",
         "f5010c1cf"
       ]
+    },
+    {
+      "id": 5488,
+      "title": "JS extraction emits std definitions in load order, so extract::generated_code_is_stable's float-order.js snapshot flips (pure reorder) whenever std's load order changes (ac25fe9e4, and again after SW-5476's f49fb36d6): emit definitions in a fixed order (dependency order with ties by name), re-record once",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "effects-native",
+      "body": "From Overmind's red at 2c5041912, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
     }
   ]
 }
