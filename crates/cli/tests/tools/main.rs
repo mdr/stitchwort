@@ -14,6 +14,7 @@ mod check_fix;
 mod codes;
 mod dev_cache;
 mod dev_doc;
+mod dev_term;
 mod dev_tree;
 mod doc;
 mod doc_equations;
