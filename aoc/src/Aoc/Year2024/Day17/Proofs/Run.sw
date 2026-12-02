@@ -17,7 +17,7 @@ theorem faultedNotFinished ∀ (same: Faulted = Finished): Void := Bool.falseNot
 theorem outOfFuelNotFinished ∀ (same: OutOfFuel = Finished): Void := Bool.falseNotTrue (Eq.cong isFinished same)
 
 --| A pair is its two parts.
-theorem pairParts ∀ (p: Pair (List Nat) Outcome): p = (p.fst, p.snd) := match p with | (items, ending) => byComputing
+theorem pairParts ∀ (p: Pair (List Nat) Outcome): p = (p.fst, p.snd) := byComputing
 
 --| A finished run that emits `value` and then runs `rest` has output `value`
 --| followed by `rest`'s, and `rest` finishes too.

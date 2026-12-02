@@ -202,8 +202,8 @@ search for something summing to a fixed target will keep hitting this.
   `findTripleNoneCons`, `match pair: findPair … with | Some found =>` leaves
   the hypothesis stuck at `(match …) target x rest (Some found) = None`,
   because `findTriple`'s `match` has the arm `Some (b, c)`; writing `| Some
-  (p, q) =>` computes it. Fair (pairs have no eta), and the message shows
-  the stuck `(match …)`, but it took a moment to see why.
+  (p, q) =>` computed it. No longer needed: since SW-1851 pairs have eta by
+  shape, so the stuck `(match …)` computes without splitting the pair.
 - **Proofs restate the program's condition.** `match c: (x <= target &&
   Set.contains seen (target - x))` copies the program's `if`, so changing
   the condition (`x <= target + 1`) breaks the proofs with type mismatches
@@ -484,7 +484,8 @@ proof), about 6 minutes by the clock including the CLI build, written from
 `_` for every continuation, which unifies against `line` (no restating of the
 body, unlike `readsBind`, ranked item 1 below); `runsLine` (9) unpacks `Written`
 and puts the entry back together; `entryEta` (4) and `runsAs` (4) exist
-because records have no eta (`{ low = e.low, … } = e` needs a `match`);
+because records had no eta then (`{ low = e.low, … } = e` needed a `match`;
+since SW-1851 one-constructor types have eta by shape and it does not);
 `parseComplete` is one line through `Parse.runsEachLine` and `List.all2Weaken`,
 and `writtenUnique` (two entries written by one line are equal) one line from
 `Parse.runsRun`. The side conditions cost almost nothing here: each
