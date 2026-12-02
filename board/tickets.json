@@ -35287,7 +35287,7 @@
     {
       "id": 5472,
       "title": "stitchwort fmt fails on a comment inside an empty lambda parameter list in a let in type position: (let size := (-- c\\n) => Nat; size ())",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5472",
       "labels": [
@@ -35296,10 +35296,14 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n\nVariant (Overmind, 2 Dec ~04:00, seeds 0x261201aa/0x261201b0 COMMENTS=0.3): non-empty parameter list, shrinks to def annotated(p:Nat):Nat(let size:=(r:-- c\\n P)=>x;p) (parses, doesn't check); same message. Overmind stops reporting this family.\n\nSpeedwell fuzz:fmt hit it too: case 1081179, seed 0x12032 COMMENTS=0.5, 2 Dec 05:23 (stops the formatter fuzzer at ~1M cases, so fixing it matters for long runs).\n\nCause: the printer put an expression let's value below its := when a comment sat inside its lambda. In a declaration's type or decreasing measure no block holds the let, so that line opened a block and swallowed the let's ;. Fix: in_header flag keeps the value on the := line there (crates/fmt rules.rs). Test a_comment_in_a_lambdas_parameters_in_a_let_in_a_type_keeps_the_let_whole; fuzz:fmt SEED=0x12032 COMMENTS=0.5 1.2M cases passes. tools/fmt: lambdas are outside slice 1 (it refuses), so not affected. Not fixed: a comment after => in such a let (body starts a line) is unverified. Model result: Sonnet, worked, 35 min (est. 40).",
+      "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n\nVariant (Overmind, 2 Dec ~04:00, seeds 0x261201aa/0x261201b0 COMMENTS=0.3): non-empty parameter list, shrinks to def annotated(p:Nat):Nat(let size:=(r:-- c\\n P)=>x;p) (parses, doesn't check); same message. Overmind stops reporting this family.\n\nSpeedwell fuzz:fmt hit it too: case 1081179, seed 0x12032 COMMENTS=0.5, 2 Dec 05:23 (stops the formatter fuzzer at ~1M cases, so fixing it matters for long runs).\n\nCause: the printer put an expression let's value below its := when a comment sat inside its lambda. In a declaration's type or decreasing measure no block holds the let, so that line opened a block and swallowed the let's ;. Fix: in_header flag keeps the value on the := line there (crates/fmt rules.rs). Test a_comment_in_a_lambdas_parameters_in_a_let_in_a_type_keeps_the_let_whole; fuzz:fmt SEED=0x12032 COMMENTS=0.5 1.2M cases passes. tools/fmt: lambdas are outside slice 1 (it refuses), so not affected. Not fixed: a comment after => in such a let (body starts a line) is unverified. Model result: Sonnet, worked, 35 min (est. 40).\n\nModel result: Sonnet, worked, 19 min (est. 40). Cause: in a declaration header or decreasing measure no block holds an expression let, so a value put on its own deeper line (comment inside its lambda) opened a block that took the let's ;. Fix: crates/fmt printer rules in_header flag keeps the value on the := line there. Test a_comment_in_a_lambdas_parameters_in_a_let_in_a_type_keeps_the_let_whole (4 forms incl. decreasing); fuzz:fmt CASES=1200000 SEED=0x12032 COMMENTS=0.5 clean (379 s). tools/fmt unaffected (lambdas outside slice 1). Verified on main: stitchwort-fmt minus fuzz + cli fmt::: 169. Untested: a comment after => in such a let (safe_let_value path).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "edebd1286",
+        "1c0b746f7",
+        "ca0354c07"
+      ]
     },
     {
       "id": 5473,
@@ -35480,10 +35484,14 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reproduce: task fuzz:elab CASES=19000 SEED=0x12031 (aborted at ~1123 s, last progress line case 17970). Found overnight 2 Dec 2026 at 54e14d3d1. Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-2.log. A stack overflow aborts the whole fuzzer, so the harness can't name the case: bisect CASES, or run the cases on a thread with a bigger stack and report the case.\n\nNot reproduced (lane, 2 Dec): cases 17960-19000 at 2 and 4 threads, 17000-19000 at 4 threads, case 17970 alone, and 17960-19000 with SW-5474's unifier change reverted all pass (corpus unchanged since 54e14d3d1). The overflow is state- or timing-dependent (shared library cache warmed from case 0, HashMap order, or load). Harness now names its threads (e92aad009), so the next abort says 'fuzz check of case N'. Next: rerun fuzz:elab CASES=19000 SEED=0x12031 once from 0 (Overmind/Speedwell) with this commit.",
+      "body": "Reproduce: task fuzz:elab CASES=19000 SEED=0x12031 (aborted at ~1123 s, last progress line case 17970). Found overnight 2 Dec 2026 at 54e14d3d1. Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-2.log. A stack overflow aborts the whole fuzzer, so the harness can't name the case: bisect CASES, or run the cases on a thread with a bigger stack and report the case.\n\nNot reproduced (lane, 2 Dec): cases 17960-19000 at 2 and 4 threads, 17000-19000 at 4 threads, case 17970 alone, and 17960-19000 with SW-5474's unifier change reverted all pass (corpus unchanged since 54e14d3d1). The overflow is state- or timing-dependent (shared library cache warmed from case 0, HashMap order, or load). Harness now names its threads (e92aad009), so the next abort says 'fuzz check of case N'. Next: rerun fuzz:elab CASES=19000 SEED=0x12031 once from 0 (Overmind/Speedwell) with this commit.\n\nModel result: Sonnet, partial, 13 min (est. 45): not reproduced from case 17000-19000 at 2 and 4 threads, with and without SW-5474 (state-dependent: library cache, ordering or load). Harness change merged: check threads named 'fuzz check of case N', workers on the 16 MB check stack. Rerun from 0 (fuzz:elab CASES=19000 SEED=0x12031) running on Speedwell after merge.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "5f883d4f8",
+        "c83db1512",
+        "e92aad009"
+      ]
     },
     {
       "id": 5483,
