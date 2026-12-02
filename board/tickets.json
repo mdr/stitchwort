@@ -36113,7 +36113,7 @@
     {
       "id": 5516,
       "title": "Replace Map.counts with xs.toBag everywhere (Bag step 2, D3864)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5516",
       "labels": [
@@ -36121,10 +36121,14 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Step 2 of D3864 (Matt, 2 Dec 2026): replace Map.counts and its 8 lemmas with xs.toBag everywhere. Uses listed by SW-5501 in the scratchpad (lane-5501/counts-uses.txt; copy it into the brief): std Map/Map.sw (definition, lemmas, helpers; keep or move Map.weightInsertWith, which Bag.sw and 2021 day 14 use), List/Sort.sw:297 doc; aoc Common/Life.sw; 2018 days 2, 3, 4, 6; 2021 day 5; 2024 days 1, 11; 2025 day 8; 2026 days 1, 2, with their proofs and tests; examples/accept/map-set.sw, web/guide/14-map-set.sw; Rust strings in run_js.rs, marks.rs, eta_fields.rs. Proofs move to bag.positive, Bag.countFromList etc. History docs stay. Coordinate aoc/ with the AoC session; whole-aoc check is the verifier's/Overmind's.\n\nLane done (Sonnet, ~75 min): Map.counts and its 8 lemmas removed; all AoC/std/example/tour/Rust uses moved to xs.toBag; added Bag.sumByCounts, Bag.weightAddCount, Bag.weightFoldAdd, Bag.memCountsValuesFromList. Prelude and map-set hash snapshots re-recorded.",
+      "body": "Step 2 of D3864 (Matt, 2 Dec 2026): replace Map.counts and its 8 lemmas with xs.toBag everywhere. Uses listed by SW-5501 in the scratchpad (lane-5501/counts-uses.txt; copy it into the brief): std Map/Map.sw (definition, lemmas, helpers; keep or move Map.weightInsertWith, which Bag.sw and 2021 day 14 use), List/Sort.sw:297 doc; aoc Common/Life.sw; 2018 days 2, 3, 4, 6; 2021 day 5; 2024 days 1, 11; 2025 day 8; 2026 days 1, 2, with their proofs and tests; examples/accept/map-set.sw, web/guide/14-map-set.sw; Rust strings in run_js.rs, marks.rs, eta_fields.rs. Proofs move to bag.positive, Bag.countFromList etc. History docs stay. Coordinate aoc/ with the AoC session; whole-aoc check is the verifier's/Overmind's.\n\nLane done (Sonnet, ~75 min): Map.counts and its 8 lemmas removed; all AoC/std/example/tour/Rust uses moved to xs.toBag; added Bag.sumByCounts, Bag.weightAddCount, Bag.weightFoldAdd, Bag.memCountsValuesFromList. Prelude and map-set hash snapshots re-recorded.\n\nMerged: Map.counts and 11 lemmas removed; Bag gains weightAddCount, weightFoldAdd, sumByCounts, memCountsValuesFromList (statements checked by the orchestrator). AoC Common Life, 2018 days 2, 3, 4, 6, 2021 day 5, 2024 days 1, 11, 2025 day 8, 2026 day 1 moved (2026 day 2 no longer counts). Some programs keep a Map result via xs.toBag.counts where proofs walk the map. Verified on main: reject + accepted sweeps, hash_stability, std_library, import_cost, run_js stack safety, eta_fields: 51; check --std Map Bag Sort; the 10 AoC namespaces. Model result: Sonnet, worked, ~12 min (est. 50).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "1b5894ae3",
+        "ca168997c",
+        "8191f9a26"
+      ]
     },
     {
       "id": 5517,
