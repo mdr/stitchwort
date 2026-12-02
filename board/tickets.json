@@ -36043,9 +36043,9 @@
     {
       "id": 5512,
       "title": "W-UNREACHABLE for arms ruled out by an equation of numbers (Succ k = 0), and a sweep deleting the arms it flags (std core Compare.sw Ordering.indexInjective, Ord.sw Bool.toNatInjective, ~93 zeroNotSucc/succNotZero arms across std, aoc/, tools/fmt, examples)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5512",
       "labels": [
         "kind:cleanup",
         "impact:medium"
@@ -36107,9 +36107,9 @@
     {
       "id": 5516,
       "title": "Replace Map.counts with xs.toBag everywhere (Bag step 2, D3864)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5516",
       "labels": [
         "kind:cleanup",
         "impact:medium"
