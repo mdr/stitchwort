@@ -1842,6 +1842,12 @@ theorem Map.Spec.countOntoLength ∀ (count: Nat) (xs: List (k, v)):
 theorem Map.Spec.countEntriesLength ∀ (xs: List (k, v)): Map.Spec.countEntries xs = List.length xs :=
   Eq.trans (Map.Spec.countOntoLength 0 xs) (Nat.addZero (List.length xs))
 
+--| The entries counted are no more than the list has. A theorem of its own, so
+--| that `List.length`, which its statement names, isn't a term of a run-time
+--| definition that uses it as a proof.
+theorem Map.Spec.countEntriesLe ∀ (xs: List (k, v)): Map.Spec.countEntries xs ≤ List.length xs :=
+  Nat.leOfEq (Map.Spec.countEntries xs) (List.length xs) (Map.Spec.countEntriesLength xs)
+
 theorem Map.Spec.dropCountEntries ∀ (xs: List (k, v)): List.drop xs (Map.Spec.countEntries xs) = [] :=
   rewrite Map.Spec.countEntriesLength xs then List.dropLength xs
 
@@ -1859,7 +1865,6 @@ theorem Map.Tree.joinBuiltBalanced ∀ (buildRight: List (k, v) → (Map.Tree k 
     Map.Tree.Balanced (Map.Tree.joinBuilt buildRight left).fst
       ∧ Map.Tree.size (Map.Tree.joinBuilt buildRight left).fst = Succ (a + b) :=
   match left with
-    | (l, []) => Void.impossible (arithmetic: Void)
     | (l, [(key, value), ..rest]) =>
       let right := h rest (arithmetic: b ≤ List.length rest)
       Both
@@ -1909,7 +1914,7 @@ def Map.Raw.fromSorted [auto ord: Ord k] (xs: List (k, v)) (sorted: Map.Spec.Sor
     (Map.Spec.countEntries xs)
     xs
     (Nat.leRefl (Map.Spec.countEntries xs))
-    (rewrite Map.Spec.countEntriesLength xs then Nat.leRefl (List.length xs))).left
+    (Map.Spec.countEntriesLe xs)).left
 }
 
 theorem Map.Raw.toListFromSorted ∀ [auto ord: Ord k] (xs: List (k, v))
