@@ -36325,7 +36325,7 @@
     {
       "id": 5525,
       "title": "W-UNREACHABLE refuter: peel Succ (Succ a = Succ b gives a = b) so length-guarded or-pattern alternatives like [_] | [_, _] in a length-3 match are refuted too, and the three AoC sites (2020 day 1 :241, 2024 day 23 :131, 2025 day 3 :274) can drop them",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5525",
       "labels": [
@@ -36336,7 +36336,9 @@
       "body": "From SW-5519 (DeepSeek), 2 Dec 2026.\n\nOpus review (2 Dec 2026): don't merge yet. (1) High: peel goes into a field whose type depends on an earlier field (Dyn = MkDyn (tag: Tag) (value: tag.carrier)); the motive's case is ill-typed → false W-UNREACHABLE and a newly refused program (main fills from v: Void): skip fields whose declared type mentions an earlier field. (2) High: peel is bounded by depth, not work: h: full 28 = full 28 (a shared binary tree) hangs >90 s vs 0.85 s on main; and it forces folded calls: budget the nodes visited or memoise visited pairs. (3) Low: Depth comments off by one (257 frames). Clean: field indexing, Unit/Void motive, literals and Succ chains, other callers of ctor_side, the 5 std deletions (Compare 2, Zip 2, Int/Lemmas 1) and 2 AoC. Fix lane next (Sonnet, from origin/lane/SW-5525), with both probes as accepted examples.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "4bdffb4cd c942f4943 a0fb1aa97 9403b416b 88ca08c55 23f112473"
+      ]
     },
     {
       "id": 5526,
@@ -36742,7 +36744,7 @@
     {
       "id": 5549,
       "title": "Colour rewrite's contextual words as keywords in VS Code and the playground: 'at' (and 'repeatedly') after a rewrite's rules are white today, read as a variable; mark them through the language server's semantic tokens (they're names elsewhere), and the TextMate grammar where it can tell from context",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5549",
       "labels": [
@@ -36750,10 +36752,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026, on a screenshot of 'rewrite … missing at found then byFacts': 'Is \"at\" a keyword?' It is contextual: parser.rs rewrite_target reads a lower-case 'at' after the rules; elsewhere 'at' is an ordinary name. SW-5548 (tactic hover) should explain 'at' too.",
+      "body": "Matt, 2 Dec 2026, on a screenshot of 'rewrite … missing at found then byFacts': 'Is \"at\" a keyword?' It is contextual: parser.rs rewrite_target reads a lower-case 'at' after the rules; elsewhere 'at' is an ordinary name. SW-5548 (tactic hover) should explain 'at' too.\n\nModel result: Sonnet (Overmind), worked, 13 min (est. 30). Its pkill -f on a target path killed Overmind's rolling build (→ SW-5567).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "910e3b2df c4191f6b2 bdb225f41"
+      ]
     },
     {
       "id": 5550,
@@ -36905,7 +36909,7 @@
     {
       "id": 5559,
       "title": "Hover on a declaration in its own file still prints qualified names: in AoC 2026 day 2, hovering solvePart2 at its def shows 'Aoc.Year2026.Day02.Program → Nat' and 'def Aoc.Year2026.Day02.solvePart2' (VS Code and the playground, 2 Dec 2026), though SW-5132/5140/5335 made hovers print names as short as the file's scope allows. Program is a type synonym (type Program = List Color): check synonyms, and the header line's own name",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5559",
       "labels": [
@@ -36913,10 +36917,12 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026, with screenshots: 'Weren't we working on these definition hovers in VS Code in the playground to make them avoid using like fully qualified names if they don't have to?' Earlier work: SW-5132 (hover and inlay types short), SW-5140 (declaration hovers, signature help, completion), SW-5335 (new types).\n\n\nLane note (Sonnet): cause was not synonyms. A project's nav index is built after leave_namespace, when no imports or namespace are in scope, so every printed type and name came out qualified (single-file hovers were fine). Fix: Elaborator::record_symbol_texts prints each declaration's type, signature, header and written name when the namespace is left, in its file's scope. Tests: projects hover_scope, elaboration at.rs (two). Commit 5fb55f465.\n",
+      "body": "Matt, 2 Dec 2026, with screenshots: 'Weren't we working on these definition hovers in VS Code in the playground to make them avoid using like fully qualified names if they don't have to?' Earlier work: SW-5132 (hover and inlay types short), SW-5140 (declaration hovers, signature help, completion), SW-5335 (new types).\n\n\nLane note (Sonnet): cause was not synonyms. A project's nav index is built after leave_namespace, when no imports or namespace are in scope, so every printed type and name came out qualified (single-file hovers were fine). Fix: Elaborator::record_symbol_texts prints each declaration's type, signature, header and written name when the namespace is left, in its file's scope. Tests: projects hover_scope, elaboration at.rs (two). Commit 5fb55f465.\n\nModel result: Sonnet, worked, 55 min (est. 35). Merge with SW-1382 needed two fixups (nav.rs conflict, a missing field); the pair breaks two rewind tests → SW-5574.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "8e65bbfde 80e03e0e3 55eda57f8 695b85051 5fb55f465"
+      ]
     },
     {
       "id": 5560,
