@@ -37961,7 +37961,7 @@
     {
       "id": 5620,
       "title": "recursion::self_recursion_is_guarded_or_stated fails on main: new unguarded self-recursion in cost_bounds.rs is_projection, time.rs known_dictionary / pure_glue_rows / with_codomain_after (and any from SW-5605), type_arguments.rs plainly_proposition: add a guard or a // Depth: reason each",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5620",
       "labels": [
@@ -37969,7 +37969,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind's rolling check of c60b8e56a, 2 Dec 2026 18:46. Last passing: 9d3d3fece.",
+      "body": "Overmind's rolling check of c60b8e56a, 2 Dec 2026 18:46. Last passing: 9d3d3fece.\n\nFixed: is_projection, with_codomain_after, plainly_proposition now loops; known_dictionary, failing_ops, all_leaves_empty take nesting guard; pure_glue_rows method has a Depth note. recursion::self_recursion passes.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
