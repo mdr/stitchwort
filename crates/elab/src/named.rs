@@ -799,7 +799,7 @@ fn apply_shifted(cx: &mut Ctx, head: Typed, args: &[Arg], base: usize) -> Result
                 term: p.term.shift(&g, depth, 0)?,
                 ty: p.ty.clone(),
                 span: p.span,
-                dot: p.dot,
+                origin: p.origin,
             });
         }
     }

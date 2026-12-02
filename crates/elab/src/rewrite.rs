@@ -62,7 +62,9 @@ use stitchwort_syntax::ast::{Expr, Name as AstName, RewriteRule};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::calc::lemma;
-use crate::check::{Ctx, NE_AS_PROP_NOTE, Piped, Result, check, infer, insert, ne_read_as_prop};
+use crate::check::{
+    Ctx, NE_AS_PROP_NOTE, PipeOrigin, Piped, Result, check, infer, insert, ne_read_as_prop,
+};
 use crate::lift::replace_with;
 use crate::matching::same;
 use crate::undo::{Snapshot, fatal};
@@ -821,27 +823,38 @@ impl Equation {
     }
 }
 
-/// What went wrong flipping the rule's proof for a rewrite of the goal. The
-/// flip is the compiler's own call, never written in the source, so the
-/// pipe's message would blame a `|>` that isn't there. It fails when the
-/// proof's type has an unknown applied to arguments (a function the lemma
-/// takes, as `Map.getAlter`'s `f`) that nothing in the rule fixes.
-fn flip_failed(rule: &RewriteRule, error: Diagnostic) -> Diagnostic {
-    if error.code != "E-TYPE-MISMATCH" || !error.message.starts_with("the value piped in") {
-        return error;
+/// The mismatch flipping the rule's proof for a rewrite of the goal (the
+/// parameter `dom` is `EqFlipped`'s proof argument). The flip is the
+/// compiler's own call, never written in the source. It fails to fit when
+/// the proof's type has an unknown applied to arguments (a function the
+/// lemma takes, as `Map.getAlter`'s `f`) that nothing in the rule fixes.
+pub(super) fn flip_mismatch(cx: &Ctx, proof: &Piped, dom: &Value) -> Diagnostic {
+    let unknown_function = |v: &Value| {
+        cx.quote_folded(v).is_ok_and(|t| {
+            t.subterms()
+                .any(|(t, _)| matches!(t, Term::App(..)) && matches!(t.spine().0, Term::Meta(_)))
+        })
+    };
+    if unknown_function(&proof.ty) || unknown_function(dom) {
+        return Diagnostic::error(
+            "E-TYPE-MISMATCH",
+            "`rewrite` couldn't work out a function this rule takes",
+        )
+        .with_label(
+            proof.span,
+            "this rule's equation has a function argument that is left to be inferred, and the \
+             goal doesn't determine it",
+        )
+        .with_note(
+            "write that argument out: in a proof about a program's lambda, write the program's \
+             lambda again (docs/syntax.md, \"Clause lambdas\")",
+        );
     }
-    Diagnostic::error(
-        "E-TYPE-MISMATCH",
-        "`rewrite` couldn't work out a function this rule takes",
-    )
-    .with_label(
-        rule.proof.span(),
-        "this rule's equation has a function argument that is left to be inferred, and the goal \
-         doesn't determine it",
-    )
-    .with_note(
-        "write that argument out: in a proof about a program's lambda, write the program's lambda \
-         again (docs/syntax.md, \"Clause lambdas\")",
+    crate::check::made_mismatch(
+        cx,
+        proof,
+        dom,
+        "`rewrite` turning the rule's equation around",
     )
 }
 
@@ -929,9 +942,9 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
             term: proof,
             ty: ty.clone(),
             span: rule.proof.span(),
-            dot: false,
+            origin: PipeOrigin::Made(flip_mismatch),
         };
-        lemma(cx, Builtin::EqFlipped, &[piped]).map_err(|error| flip_failed(rule, error))?
+        lemma(cx, Builtin::EqFlipped, &[piped])?
     };
     Ok(Equation {
         carrier,

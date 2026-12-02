@@ -1967,7 +1967,7 @@ fn call(
                 term: rterm,
                 ty: rty,
                 span: recv.span(),
-                dot: true,
+                origin: crate::check::PipeOrigin::Dot,
             };
             let slots: Vec<Slot> = (slots.into_iter())
                 .map(|s| match s {

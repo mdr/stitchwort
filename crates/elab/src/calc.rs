@@ -25,7 +25,8 @@ use stitchwort_syntax::ast::{BinOp, CalcStep, Expr};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{
-    Arg, Ctx, Piped, Result, apply_args, builtin_ctor, builtin_def, check, infer, insert, nat,
+    Arg, Ctx, PipeOrigin, Piped, Result, apply_args, builtin_ctor, builtin_def, check, infer,
+    insert, nat,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -413,7 +414,9 @@ fn combine(cx: &mut Ctx, start: &Term, ty_term: &Rc<Term>, acc: Link, step: Step
             term,
             ty: ty.clone(),
             span: step.span,
-            dot: false,
+            origin: PipeOrigin::Made(|cx, piped, dom| {
+                crate::check::made_mismatch(cx, piped, dom, "a `calc` step's combining lemma")
+            }),
         });
     };
     let mut args: Vec<Piped> = Vec::new();
