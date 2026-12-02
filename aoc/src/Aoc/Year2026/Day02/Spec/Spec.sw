@@ -16,17 +16,10 @@ def waypoints: Stream Color := Stream.cycle { head = Red, tail = [Orange, Yellow
 --| a colour has the same ones after it.
 def waypointsAfter (here: Color): Stream Color := waypoints.drop (here.position + 1)
 
---| Every colour is among the six waypoints after any waypoint. Each case
---| computes the search to `Some`, which the `()` shows can't be `None`; the
---| checker fills in the targets left out.
+--| Every colour is among the six waypoints after any waypoint: in each of
+--| the 36 cases the search computes to `Some`, which contradicts `missing`.
 theorem alwaysFound ∀ (here target: Color) (missing: (waypointsAfter here).findIndex 6 (== target) = None): Void :=
-  match here, target, missing with
-    | Red, Red, ()
-    | Orange, Red, ()
-    | Yellow, Red, ()
-    | Green, Red, ()
-    | Blue, Red, ()
-    | Violet, Red, ()
+  cases here, target
 
 --| How far the robot walks from a waypoint of one colour to the next
 --| waypoint of the target colour, searching the waypoints ahead.
