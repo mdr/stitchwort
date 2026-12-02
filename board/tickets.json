@@ -37035,7 +37035,7 @@
     {
       "id": 5565,
       "title": "Cost bounds stage 3: function and dictionary parameters (gTime), time lemmas for List.map/filter/foldl; the O library and syntax (f.time ∈ O(g) where n := …, sums, products, composition, inclusion) and its display in hover and stitchwort doc (D3876)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5565",
       "labels": [
@@ -37043,10 +37043,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nLane done 17:08 (62 min, est. 90); independent Opus review started (docs/reviews/SW-5565-cost-stage3-review.md). Questions for Matt after the review: O(n) spacing, * for products, tools/fmt scope of 'where' after a statement.\n\nOpus review (docs/reviews/SW-5565-cost-stage3-review.md): merge after fixes; P1 hover hides fixed where-parameters, P2 lowerIn wrongly free, P3 row_glue_cost checks too little; resumed for fixes. Orchestrator's call on the lane's questions: O (n * n) spacing as house style, * for products, 'where' stays outside tools/fmt slices.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nLane done 17:08 (62 min, est. 90); independent Opus review started (docs/reviews/SW-5565-cost-stage3-review.md). Questions for Matt after the review: O(n) spacing, * for products, tools/fmt scope of 'where' after a statement.\n\nOpus review (docs/reviews/SW-5565-cost-stage3-review.md): merge after fixes; P1 hover hides fixed where-parameters, P2 lowerIn wrongly free, P3 row_glue_cost checks too little; resumed for fixes. Orchestrator's call on the lane's questions: O (n * n) spacing as house style, * for products, 'where' stays outside tools/fmt slices.\n\nModel result: Opus, needed fixes (review P1-P6, then SW-5586's Expr::Binary change), 62 + 25 + 10 min (est. 90). Not done: dictionary parameters (SW-5596, now L1 of the AoC bounds chain).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "cd0f9de1e 9b51fecf2 38bdf2756 43fbf608f f1533efb0 9b7333f27 3e86324b8 6ef8d461b 5e138109f"
+      ]
     },
     {
       "id": 5566,
