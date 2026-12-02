@@ -395,12 +395,20 @@ fn hover_beside_an_operator_is_the_operand_s() {
 
 const TACTICS_SOURCE: &str = "namespace Demo
 
+import Std (List, Nat)
+
 theorem swapped ∀ (a b: Nat): (a + b) * 1 = b + a := rewrite Nat.mulOne (a + b), Nat.addComm a b
 
 theorem back ∀ (a b: Nat): a + b = b + a := rewrite <- Nat.addComm b a
 
 theorem fromFact ∀ (xs ys: List Nat) (h: (xs ++ []) ++ ys = [1]): xs ++ ys = [1] :=
   rewrite repeatedly [List.appendNil] at h then h
+
+theorem atOnly ∀ (a b c: Nat) (h: a + b = c): b + a = c := rewrite Nat.addComm a b at h then h
+
+theorem several ∀ (xs: List Nat): (xs ++ []) ++ [] = xs := rewrite repeatedly [List.appendNil]
+
+theorem plain ∀ (a b: Nat): a + b = b + a := rewrite Nat.addComm a b
 
 theorem small ∀ (x: Nat) (before: x < 5): x + 1 ≤ 5 := arithmetic
 
@@ -436,6 +444,38 @@ fn hover_on_a_tactic_keyword_says_what_it_does() {
     let hover = tactic_hover("then h", 5);
     assert!(hover.contains("local `h`"), "{hover}");
     assert!(!hover.contains("Rewrites the goal"), "{hover}");
+}
+
+/// A lemma named in a rewrite, in each form the rule list takes, is a
+/// reference: it hovers with its statement and go-to-definition finds it,
+/// and so does the hypothesis after `at` (SW-5557).
+#[test]
+fn a_lemma_in_a_rewrite_is_a_reference() {
+    let file = answers(TACTICS_SOURCE);
+    let place = Place::Program("demo.sw".into());
+    assert!(file.diagnostics.is_empty(), "{:?}", file.diagnostics);
+    for (needle, shift, name) in [
+        ("rewrite Nat.mulOne", 10, "Nat.mulOne"),
+        ("Nat.addComm a b", 3, "Nat.addComm"),
+        ("<- Nat.addComm", 6, "Nat.addComm"),
+        ("[List.appendNil]", 3, "List.appendNil"),
+        ("Nat.addComm a b at h", 3, "Nat.addComm"),
+        ("repeatedly [List.appendNil]", 14, "List.appendNil"),
+        ("rewrite Nat.addComm a b\n", 10, "Nat.addComm"),
+    ] {
+        let (line, col) = at_text(TACTICS_SOURCE, needle, shift);
+        let r = at::reference_at(&file, &place, line, col)
+            .unwrap_or_else(|| panic!("no reference at `{needle}`"));
+        assert!(r.name.ends_with(name), "{name}: {}", r.name);
+        assert!(r.ty.is_some() || r.header.is_some(), "{name}: no type");
+        let hover = at::hover_at(&file, &place, Some(TACTICS_SOURCE), line, col, None)
+            .map(|h| h.markdown)
+            .unwrap_or_default();
+        assert!(hover.contains(name.rsplit('.').next().unwrap()), "{hover}");
+    }
+    let (line, col) = at_text(TACTICS_SOURCE, "at h then", 3);
+    let r = at::reference_at(&file, &place, line, col).expect("a reference to h");
+    assert_eq!(r.kind, "local");
 }
 
 /// `repeatedly`, `<-` and `at` have a line each inside a `rewrite`; a

@@ -75,3 +75,35 @@ fn hover_in_a_project_writes_names_short_where_the_file_can() {
         assert!(!from_use.contains("Demo.Day.Program"), "{from_use}");
     })
 }
+
+/// The lemmas a `rewrite` names hover as any other use of them (SW-5557).
+const RULES: &str = "namespace Demo.Rules
+
+import Std (Nat)
+
+theorem mine ∀ (a: Nat): a + 0 = a := Nat.addZero a
+
+theorem viaStd ∀ (a b: Nat): (a + b) * 1 = b + a := rewrite Nat.mulOne (a + b), Nat.addComm a b
+
+theorem viaMine ∀ (a: Nat): (a + 0) + 0 = a := rewrite repeatedly [mine]
+";
+
+#[test]
+fn hover_on_a_lemma_in_a_rewrite_in_a_project() {
+    with_stack(STACK, || {
+        let mut session = Session::navigable_for_stack(STACK);
+        session.use_test_std_cache();
+        let files = BTreeMap::from([("src/Demo/Rules/Rules.sw".to_string(), RULES.to_string())]);
+        let mut live = LiveProject::new(session, "rules", Some("{}".to_string()), files);
+        while let Progress::Checked { .. } = live.step().expect("not cancelled") {}
+        let path = "src/Demo/Rules/Rules.sw";
+        for (needle, shift, shows) in [
+            ("Nat.mulOne", 6, "theorem Nat.mulOne"),
+            ("Nat.addComm a b", 6, "theorem Nat.addComm"),
+            ("[mine]", 2, "theorem mine"),
+        ] {
+            let text = hover(&mut live, path, RULES, needle, shift);
+            assert!(text.contains(shows), "{needle}: {text}");
+        }
+    })
+}
