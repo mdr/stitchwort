@@ -37384,7 +37384,7 @@
     {
       "id": 5586,
       "title": "Record the operator token's span in Expr::Binary at parse time instead of re-lexing to find it (SW-5531 item 4): ~80 match/construct sites in ~30 files, mechanical; BinOp::In(Span) is a model; formatters use the concrete tree, so no formatter sync; hashes must not change",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5586",
       "labels": [

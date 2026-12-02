@@ -258,7 +258,7 @@ fn walk_index(
     e.kernel.machine.budget.nesting(crate::check::PASS)?;
     match expr {
         Expr::Var(_) => walk_at(e, expr, bound, Position::Index, uses),
-        Expr::App(a, b) | Expr::Binary(_, a, b) => {
+        Expr::App(a, b) | Expr::Binary(_, a, b, _) => {
             walk_index(e, a, bound, uses)?;
             walk_index(e, b, bound, uses)
         }
@@ -429,7 +429,7 @@ fn walk_at(
             walk(e, body, bound, false, uses)?;
             bound.truncate(before);
         }
-        Expr::Binary(_, a, b) => {
+        Expr::Binary(_, a, b, _) => {
             walk(e, a, bound, false, uses)?;
             walk(e, b, bound, false, uses)?;
         }

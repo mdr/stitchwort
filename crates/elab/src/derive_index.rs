@@ -171,7 +171,7 @@ impl Elaborator {
         let option = || s.app(s.var("Std.Option"), vec![this()]);
         let some = |x: Expr| s.app(s.var("Std.Option.Some"), vec![x]);
         let none = || s.var("Std.Option.None");
-        let lt = |a: Expr, b: Expr| Expr::Binary(BinOp::Lt, Box::new(a), Box::new(b));
+        let lt = |a: Expr, b: Expr| Expr::Binary(BinOp::Lt, Box::new(a), Box::new(b), s.span);
         let index = |x: Expr| s.app(s.var(&name("index")), vec![x]);
         let count = || s.var(&name("count"));
         let from_index = |x: Expr| s.app(s.var(&name("fromIndex")), vec![x]);
@@ -322,6 +322,7 @@ impl Elaborator {
                     BinOp::Ne(NeForm::Unicode),
                     Box::new(from_index(s.var("i"))),
                     Box::new(none()),
+                    s.span,
                 ),
             ),
         );
@@ -493,9 +494,9 @@ impl Elaborator {
                 s.var("c"),
             ),
         ));
-        let add = |a: Expr, b: Expr| Expr::Binary(BinOp::Add, Box::new(a), Box::new(b));
-        let sub = |a: Expr, b: Expr| Expr::Binary(BinOp::Sub, Box::new(a), Box::new(b));
-        let modulo = |a: Expr, b: Expr| Expr::Binary(BinOp::Mod, Box::new(a), Box::new(b));
+        let add = |a: Expr, b: Expr| Expr::Binary(BinOp::Add, Box::new(a), Box::new(b), s.span);
+        let sub = |a: Expr, b: Expr| Expr::Binary(BinOp::Sub, Box::new(a), Box::new(b), s.span);
+        let modulo = |a: Expr, b: Expr| Expr::Binary(BinOp::Mod, Box::new(a), Box::new(b), s.span);
         let after = |c: Expr, k: Expr| s.app(s.var(&name("after")), vec![c, k]);
         let before = |c: Expr, k: Expr| s.app(s.var(&name("before")), vec![c, k]);
         let (c, j, k) = (|| s.var("c"), || s.var("j"), || s.var("k"));

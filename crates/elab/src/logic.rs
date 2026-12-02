@@ -55,8 +55,8 @@ impl Logic<'_> {
 /// that happens to be called `not`).
 pub(crate) fn classify<'a>(cx: &Ctx, expr: &'a Expr) -> Option<Logic<'a>> {
     match expr {
-        Expr::Binary(BinOp::And, a, b) => Some(Logic::And(a, b)),
-        Expr::Binary(BinOp::Or, a, b) => Some(Logic::Or(a, b)),
+        Expr::Binary(BinOp::And, a, b, _) => Some(Logic::And(a, b)),
+        Expr::Binary(BinOp::Or, a, b, _) => Some(Logic::Or(a, b)),
         Expr::App(f, a) if !matches!(**a, Expr::NamedArg(..)) => {
             let Expr::Var(name) = &**f else {
                 return None;
@@ -225,7 +225,7 @@ pub(crate) fn true_prop(cx: &Ctx, c: Term) -> Result<Term> {
 /// The address of `a` in a condition `a && b`.
 fn conjunction_lhs(cond: &Expr) -> Option<usize> {
     match cond {
-        Expr::Binary(BinOp::And, a, _) => Some(std::ptr::from_ref(&**a) as usize),
+        Expr::Binary(BinOp::And, a, _, _) => Some(std::ptr::from_ref(&**a) as usize),
         Expr::Bracketed(inner, _) => conjunction_lhs(inner),
         _ => None,
     }

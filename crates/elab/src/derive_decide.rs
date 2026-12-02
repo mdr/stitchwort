@@ -272,7 +272,7 @@ impl Elaborator {
         let lam = |names: &[&str], body: Expr| {
             Expr::Lam(names.iter().map(|x| n(x)).collect(), Box::new(body), span)
         };
-        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b));
+        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b), span);
         let record = |fields: Vec<(&str, Expr)>| Expr::Record {
             base: None,
             fields: fields.into_iter().map(|(f, e)| (n(f), e)).collect(),
@@ -394,7 +394,7 @@ impl Elaborator {
         } else {
             let mut tests = holds_of(count - 1);
             for k in (0..count - 1).rev() {
-                tests = Expr::Binary(BinOp::And, Box::new(holds_of(k)), Box::new(tests));
+                tests = Expr::Binary(BinOp::And, Box::new(holds_of(k)), Box::new(tests), span);
             }
             tests
         };

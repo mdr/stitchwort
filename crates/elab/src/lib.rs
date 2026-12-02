@@ -8369,7 +8369,7 @@ pub(crate) fn mentions_ability(expr: &ast::Expr, name: &str) -> bool {
             }
             Expr::App(a, b)
             | Expr::Arrow(a, b)
-            | Expr::Binary(_, a, b)
+            | Expr::Binary(_, a, b, _)
             | Expr::Pipe(a, b)
             | Expr::Seq(a, b) => {
                 pending.extend([&**a, &**b]);

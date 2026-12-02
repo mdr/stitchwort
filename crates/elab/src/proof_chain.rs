@@ -117,7 +117,7 @@ pub(crate) fn sub_expressions<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
         | Expr::Arrow(a, b)
         | Expr::Pipe(a, b)
         | Expr::Seq(a, b)
-        | Expr::Binary(_, a, b)
+        | Expr::Binary(_, a, b, _)
         | Expr::Ann(a, b, _)
         | Expr::Tuple(a, b, _) => out.extend([&**a, &**b]),
         Expr::Bracketed(a, _)

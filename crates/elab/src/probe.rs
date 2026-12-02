@@ -49,7 +49,7 @@ fn arm_bodies_in(
     }
     match expr {
         Expr::Let { body, .. } => arm_bodies_in(body, found, depth),
-        Expr::Binary(BinOp::And, a, b) => {
+        Expr::Binary(BinOp::And, a, b, _) => {
             arm_bodies_in(a, found, depth + 1);
             arm_bodies_in(b, found, depth + 1);
         }
@@ -79,7 +79,7 @@ fn walk(expr: &Expr, found: &mut stitchwort_core::collections::HashSet<Span>, de
     found.insert(expr.span());
     match expr {
         Expr::Let { body, .. } => walk(body, found, depth),
-        Expr::Binary(BinOp::And, a, b) => {
+        Expr::Binary(BinOp::And, a, b, _) => {
             walk(a, found, depth + 1);
             walk(b, found, depth + 1);
         }
@@ -112,7 +112,9 @@ fn close(cx: &Ctx, term: &Term) -> Option<Term> {
 /// into `b < a`: the operands are then in the opposite order in the
 /// source).
 pub(crate) fn record_sides(cx: &Ctx, expr: &Expr, op: BinOp, a: &Term, b: &Term) {
-    let Expr::Binary(_, x, y) = expr else { return };
+    let Expr::Binary(_, x, y, _) = expr else {
+        return;
+    };
     let (wanted, arm) = {
         let capture = cx.e.decl.sides_capture.borrow();
         (
@@ -202,7 +204,7 @@ fn probe(e: &Elaborator, capture: &SidesCapture, expr: &Expr, depth: usize) -> P
             inner.truth = inner.truth.or(truth);
             return inner;
         }
-        Expr::Binary(BinOp::And, a, b) if depth < DEPTH => ProbeKind::And(
+        Expr::Binary(BinOp::And, a, b, _) if depth < DEPTH => ProbeKind::And(
             Box::new(probe(e, capture, a, depth + 1)),
             Box::new(probe(e, capture, b, depth + 1)),
         ),

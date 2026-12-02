@@ -1865,7 +1865,7 @@ impl Elaborator {
             args.into_iter()
                 .fold(head, |f, a| Expr::App(Box::new(f), Box::new(a)))
         };
-        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b));
+        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b), span);
         let lam = |names: &[&str], body: Expr| {
             Expr::Lam(names.iter().map(|x| n(x)).collect(), Box::new(body), span)
         };
@@ -2041,7 +2041,7 @@ impl Elaborator {
                         return var("Std.Bool.True");
                     };
                     fields.fold(test(k, y), |rest, &k| {
-                        Expr::Binary(BinOp::And, Box::new(test(k, y)), Box::new(rest))
+                        Expr::Binary(BinOp::And, Box::new(test(k, y)), Box::new(rest), span)
                     })
                 };
                 // The decision that `C %a… = C %b…`, with `b` the names of
@@ -2206,6 +2206,7 @@ impl Elaborator {
                         BinOp::And,
                         Box::new(tags_equal),
                         Box::new(tests(&projected)),
+                        span,
                     )
                 };
                 let second = || Pattern::Var(n("%s"));
@@ -2373,6 +2374,7 @@ impl Elaborator {
                         BinOp::Ne(NeForm::Unicode),
                         Box::new(var("%r")),
                         Box::new(var("%s")),
+                        span,
                     ),
                 )),
                 record(vec![
@@ -2489,7 +2491,7 @@ pub(crate) fn fields_equal(
         args.into_iter()
             .fold(head, |f, a| Expr::App(Box::new(f), Box::new(a)))
     };
-    let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b));
+    let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b), span);
     let lam = |names: &[&str], body: Expr| {
         Expr::Lam(names.iter().map(|x| n(x)).collect(), Box::new(body), span)
     };

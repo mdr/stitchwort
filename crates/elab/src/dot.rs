@@ -2202,7 +2202,7 @@ fn receiver_type(cx: &Ctx, recv: &Expr, depth: usize) -> Result<Option<Ty>> {
             ..,
         ) => return Ok(data(crate::check::builtin_data(cx, Builtin::List)?)),
         Expr::Bracketed(inner, _) if depth > 0 => return receiver_type(cx, inner, depth - 1),
-        Expr::Binary(stitchwort_syntax::ast::BinOp::Append, a, b) if depth > 0 => {
+        Expr::Binary(stitchwort_syntax::ast::BinOp::Append, a, b, _) if depth > 0 => {
             return match receiver_type(cx, a, depth - 1)? {
                 Some(ty) => Ok(Some(ty)),
                 None => receiver_type(cx, b, depth - 1),

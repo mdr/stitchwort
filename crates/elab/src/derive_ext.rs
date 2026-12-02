@@ -107,7 +107,7 @@ impl Elaborator {
             span,
         };
         let var = |text: &str| Expr::Var(n(text));
-        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b));
+        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b), span);
         let pi = |x: &str, implicit: bool, dom: Expr, cod: Expr| Expr::Pi {
             name: n(x),
             implicit,

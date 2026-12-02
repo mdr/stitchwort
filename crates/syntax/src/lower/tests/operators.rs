@@ -49,7 +49,7 @@ fn equality_binds_looser_than_addition_and_tighter_than_arrows() {
     let Expr::Arrow(lhs, _) = cod.as_ref() else {
         panic!("expected an arrow, got {cod:?}");
     };
-    let Expr::Binary(BinOp::Eq, sum, _) = lhs.as_ref() else {
+    let Expr::Binary(BinOp::Eq, sum, _, _) = lhs.as_ref() else {
         panic!("expected an equation, got {lhs:?}");
     };
     assert!(matches!(sum.as_ref(), Expr::Binary(BinOp::Add, ..)));
@@ -57,7 +57,7 @@ fn equality_binds_looser_than_addition_and_tighter_than_arrows() {
 
 #[test]
 fn or_binds_looser_than_and() {
-    let Expr::Binary(BinOp::Or, a, rhs) = &expr("a || b && c") else {
+    let Expr::Binary(BinOp::Or, a, rhs, _) = &expr("a || b && c") else {
         panic!("expected an or");
     };
     assert!(matches!(a.as_ref(), Expr::Var(..)));
@@ -66,7 +66,7 @@ fn or_binds_looser_than_and() {
 
 #[test]
 fn and_associates_right() {
-    let Expr::Binary(BinOp::And, a, rhs) = &expr("a && b && c") else {
+    let Expr::Binary(BinOp::And, a, rhs, _) = &expr("a && b && c") else {
         panic!("expected an and");
     };
     assert!(matches!(a.as_ref(), Expr::Var(..)));
@@ -75,7 +75,7 @@ fn and_associates_right() {
 
 #[test]
 fn and_then_or_groups_the_and_first() {
-    let Expr::Binary(BinOp::Or, lhs, c) = &expr("a && b || c") else {
+    let Expr::Binary(BinOp::Or, lhs, c, _) = &expr("a && b || c") else {
         panic!("expected an or");
     };
     assert!(matches!(lhs.as_ref(), Expr::Binary(BinOp::And, ..)));
@@ -84,7 +84,7 @@ fn and_then_or_groups_the_and_first() {
 
 #[test]
 fn comparisons_bind_tighter_than_and() {
-    let Expr::Binary(BinOp::And, l, r) = &expr("x < y && y < z") else {
+    let Expr::Binary(BinOp::And, l, r, _) = &expr("x < y && y < z") else {
         panic!("expected an and");
     };
     assert!(matches!(l.as_ref(), Expr::Binary(BinOp::Lt, ..)));
@@ -101,11 +101,11 @@ fn and_binds_tighter_than_arrow() {
 
 #[test]
 fn multiplication_binds_tighter_than_addition_and_both_associate_left() {
-    let Expr::Binary(BinOp::Sub, lhs, rhs) = &expr("a + b * c - d") else {
+    let Expr::Binary(BinOp::Sub, lhs, rhs, _) = &expr("a + b * c - d") else {
         panic!("expected `(a + b * c) - d`");
     };
     assert!(matches!(**rhs, Expr::Var(_)));
-    let Expr::Binary(BinOp::Add, _, product) = &**lhs else {
+    let Expr::Binary(BinOp::Add, _, product, _) = &**lhs else {
         panic!("expected `a + (b * c)`");
     };
     assert!(matches!(**product, Expr::Binary(BinOp::Mul, ..)));
@@ -333,10 +333,10 @@ fn a_block_line_starting_with_a_bang_is_a_new_statement() {
 fn x_not_in_xs_is_not_an_argument_bang() {
     let e = rhs_of("def g (x : Nat) (xs : List Nat) : Bool := x !in xs\n").unwrap();
     assert!(matches!(e, Expr::App(..)), "{e:?}");
-    assert!(format!("{e:?}").contains("In("), "{e:?}");
+    assert!(format!("{e:?}").contains("In"), "{e:?}");
     let e =
         rhs_of("def g (f : Nat -> Bool) (x : Nat) (xs : List Nat) : Bool := f x !in xs\n").unwrap();
-    assert!(format!("{e:?}").contains("In("), "{e:?}");
+    assert!(format!("{e:?}").contains("In"), "{e:?}");
     // `!` after an operand with a space on both sides, or none before it.
     assert!(rhs_of("def g (f : Bool -> Bool) (a : Bool) : Bool := f ! a\n").is_err());
     assert!(rhs_of("def g (f : Bool -> Bool) (a : Bool) : Bool := f!a\n").is_err());
@@ -501,18 +501,18 @@ fn pipe_is_tighter_than_comparisons_and_looser_than_append() {
 #[test]
 fn membership_sits_with_the_comparisons() {
     // `x in xs && y !in ys`: no brackets needed.
-    let Expr::Binary(BinOp::And, l, r) = &expr("x in xs && y !in ys") else {
+    let Expr::Binary(BinOp::And, l, r, _) = &expr("x in xs && y !in ys") else {
         panic!("expected `&&`");
     };
-    assert!(matches!(l.as_ref(), Expr::Binary(BinOp::In(_), ..)));
+    assert!(matches!(l.as_ref(), Expr::Binary(BinOp::In, ..)));
     // `!in` is `!(y in ys)`.
     let Expr::App(not, member) = r.as_ref() else {
         panic!("expected `!(…)`");
     };
     assert!(matches!(not.as_ref(), Expr::Var(n) if n.text == "Std.Bool.not"));
-    assert!(matches!(member.as_ref(), Expr::Binary(BinOp::In(_), ..)));
+    assert!(matches!(member.as_ref(), Expr::Binary(BinOp::In, ..)));
     // Tighter than `++` loses: `x in xs ++ ys` is `x in (xs ++ ys)`.
-    let Expr::Binary(BinOp::In(_), _, rhs) = &expr("x in xs ++ ys") else {
+    let Expr::Binary(BinOp::In, _, rhs, _) = &expr("x in xs ++ ys") else {
         panic!("expected `in`");
     };
     assert!(matches!(rhs.as_ref(), Expr::Binary(BinOp::Append, ..)));

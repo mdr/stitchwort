@@ -735,7 +735,7 @@ fn range_edit(text: &str, from: usize, to: usize) -> Option<Edit> {
     let expr = stitchwort_syntax::parse_expression(file, written).ok()?;
     let (start, end) = stitchwort_elab::lint::range_args(&expr)?;
     let (end, symbol) = match end {
-        Expr::Binary(BinOp::Add, left, one) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1) => {
+        Expr::Binary(BinOp::Add, left, one, _) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1) => {
             (&**left, "..=")
         }
         other => (other, "..<"),

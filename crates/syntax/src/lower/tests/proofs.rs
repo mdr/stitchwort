@@ -164,10 +164,7 @@ fn membership_in_a_rewrite_rule_needs_brackets() {
     let Expr::Rewrite { body, .. } = &e else {
         panic!("expected a rewrite");
     };
-    assert!(matches!(
-        body.as_deref(),
-        Some(Expr::Binary(BinOp::In(_), ..))
-    ));
+    assert!(matches!(body.as_deref(), Some(Expr::Binary(BinOp::In, ..))));
 }
 
 #[test]
@@ -255,7 +252,7 @@ fn rewrite_takes_rules_left_to_right_and_an_optional_body() {
     let Expr::App(_, arg) = &rules[2].proof else {
         panic!("expected an application");
     };
-    assert!(matches!(&**arg, Expr::Binary(BinOp::In(_), ..)));
+    assert!(matches!(&**arg, Expr::Binary(BinOp::In, ..)));
     assert!(matches!(body.as_deref(), Some(Expr::App(..))));
     // No `in`: the body is `byComputing`, left to the elaborator.
     let text = "def f (a: Nat): a = a :=\n  rewrite p x\n";
