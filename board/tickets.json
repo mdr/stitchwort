@@ -37484,9 +37484,9 @@
     {
       "id": 5592,
       "title": "stitchwort check: a flag to check one namespace without the namespaces under it, so the commit hook's check of a tools/fmt file in Syntax or Fmt takes seconds, not 60-80 s (the whole project)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5592",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -37500,15 +37500,15 @@
     {
       "id": 5593,
       "title": "Operator hover stops re-lexing: note_operator records the operator token's span (now in Expr::Binary's 4th field, SW-5586) and operator_hover.rs looks it up instead of lex_recovering; bumps the nav cache format (orchestrator's call: migration cost doesn't count)",
-      "status": "doing",
-      "agent": "Sonnet",
-      "where": "Overmind lane/SW-5593",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5586 (Overmind), 2 Dec 2026: the span is stored but no site uses it yet; the only re-lexing site is crates/driver/src/operator_hover.rs.",
+      "body": "From SW-5586 (Overmind), 2 Dec 2026: the span is stored but no site uses it yet; the only re-lexing site is crates/driver/src/operator_hover.rs.\n\nOrchestrator's call (2 Dec 2026): parked. The Overmind lane found it's a few hours, not 35 min: only function-calling operators are noted, and Pipe and Neg have no operator-token span, so removing lex_recovering needs a nav log of every operator token plus syntax changes. Re-lexing works and costs nothing visible, so it isn't worth it now. Full plan in Overmind's report: a token span on Expr::Pipe/Neg, a nav operator-token log, a FORMAT bump.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
