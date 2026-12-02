@@ -1,5 +1,5 @@
 {
-  "next": 5546,
+  "next": 5548,
   "tickets": [
     {
       "id": 47,
@@ -2306,7 +2306,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.",
+      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nStages 0-1 done on lane/SW-1382 (Opus, ~50 of 75 min): an AoC edit re-checks 3 namespaces instead of 322 (2.2-3.0 s vs 3.5-4.9 s), but the edit's diagnostics arrive at 0.7-0.85 s instead of 0.2-0.35 s, because navigation_index_for costs ~0.5 s a call whatever the filter. Orchestrator's call: don't merge stage 1 alone; stage 2 (per-step navigation answers) from the same branch, merge together.",
       "created": "2026-11-05",
       "updated": "2026-12-02",
       "commits": []
@@ -36648,6 +36648,38 @@
       ],
       "epic": "editor-playground",
       "body": "From the SW-5382 batch (DeepSeek), 2 Dec 2026. Not covered by Overmind's rolling check (no browser tier there).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5546,
+      "title": "rewind::an_edit_checks_again_only_what_uses_it and rewind::a_language_servers_check_cancelled_at_each_namespace_rewinds fail on main: after a rewind the library's navigation answers differ (extra operator references in std files); likely SW-5527's operator hover recording operators. Reproduce on main, fix, name the commit that broke it",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Found by SW-1382's lane (Opus), 2 Dec 2026; confirmed failing with SW-1382's change reverted.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5547,
+      "title": "Aoc.Year2021.Day12.Proofs (~0.5 s) and Aoc.Year2024.Day17.Tests are elaborated and written to the check cache on every LSP re-check though their text is unchanged: their cache entry is never found again; find why the key differs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-1382 stage 0, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
