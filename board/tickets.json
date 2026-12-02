@@ -1,5 +1,5 @@
 {
-  "next": 5517,
+  "next": 5518,
   "tickets": [
     {
       "id": 47,
@@ -35827,7 +35827,7 @@
     {
       "id": 5500,
       "title": "Sweep: use f.uncurry / f.curry instead of lambdas that untuple or tuple, across std, aoc/, games/rogue, tools/fmt (after SW-5498)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5500",
       "labels": [
@@ -35835,15 +35835,17 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026: once dot calls on functions are in (SW-5498), go through all our Stitchwort code (std, aoc/, games/rogue, tools/fmt, examples where it reads better) for explicit lambdas that tuple or untuple, e.g. `(a, b) => f a b` (→ `f.uncurry`) and `a b => f (a, b)` (→ `f.curry`), and use curry/uncurry instead. D3861 deferred curry 'until a program needs it': if the sweep finds curry sites, this ticket adds Function.curry (with uncurry's lemmas mirrored). Count the sites first and report them; keep a lambda where the named form reads worse. AoC days outside the AoC session's own work (it owns aoc/): coordinate the aoc/ part with it. Consider whether L-COMPOSE's machinery could hint these (a lint L-UNCURRY), and report, not build, unless trivial.\n",
+      "body": "Matt, 2 Dec 2026: once dot calls on functions are in (SW-5498), go through all our Stitchwort code (std, aoc/, games/rogue, tools/fmt, examples where it reads better) for explicit lambdas that tuple or untuple, e.g. `(a, b) => f a b` (→ `f.uncurry`) and `a b => f (a, b)` (→ `f.curry`), and use curry/uncurry instead. D3861 deferred curry 'until a program needs it': if the sweep finds curry sites, this ticket adds Function.curry (with uncurry's lemmas mirrored). Count the sites first and report them; keep a lambda where the named form reads worse. AoC days outside the AoC session's own work (it owns aoc/): coordinate the aoc/ part with it. Consider whether L-COMPOSE's machinery could hint these (a lint L-UNCURRY), and report, not build, unless trivial.\n\nMerged (Overmind's second D3866 lane): 19 untupling lambdas → f.uncurry in 2020 days 4 and 8, 2021 day 9, 2024 days 8, 13, 21 and 2026 day 2, proofs included (no unfolding needed). Kept ~20 tuple-pattern lambdas whose body isn't a plain call. No tupling sites, so no Function.curry. Not done: ~90 .fst/.snd lambdas (e => f e.fst e.snd), mostly std Map proofs mirroring defs; an f.uncurry lint looks cheap (L-COMPOSE-sized). Verified on main: check of the 7 namespaces. Model result: Sonnet (Overmind), worked, 10 min (est. 45).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "01bd24ad8"
+      ]
     },
     {
       "id": 5501,
       "title": "Design note: a std Bag (multiset) with one representation per bag (no stored zero counts)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5501",
       "labels": [
@@ -35851,14 +35853,18 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. Case: AoC 2026 day 2 part 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw, being drafted) keeps unused instructions as type Bag = Map Color Nat, built with Map.counts, used with Bag.take (alter that decrements and removes at zero) and maxKeyBy. Matt's point: Map k Nat has two representations of 'none of x' (absent, or x ↦ 0); a stray adjust leaving a 0 type-checks and silently breaks isEmpty/maxKeyBy. A std Bag stores no zero counts: one representation per bag.\nSketch to confirm or change: a record over the map with a proof field that every stored count is positive (proof irrelevance makes equal bags equal maps), built and changed only through its operations: Bag.of list, bag.count x (0 when absent), add, take, size (total), distinct, isEmpty, items/toList, perhaps union/intersect/sum; lemmas proved once (take lowers size when x present, giving decreasing bag.size loops; count (add x) x = count x + 1; Bag.of agrees with List.count).\nOpen: record-with-proof vs Set's pattern (how is Set built?); take on an absent item (no change or Option); which of union/intersect/sum; Map.counts kept, becomes Bag.of plus a conversion, or replaced (AoC sweep doesn't count, D2303); precedents checked against sources (e.g. Haskell multiset, Python Counter and its zero-count behaviour, Scala/Guava Multiset, Lean/Mathlib Multiset); cost against derived instances (Ord/Eq/Show on Bag). Paper lane: design note, D questions from D3862 up.\n\nProgress (2 Dec, lane): design note docs/proposals/bag.md written. Rec: Bag k as a record over Map k Nat with a positivity proof field (Mod's pattern; equality from map equality via rule I, measured); take on absent = same bag; Map.counts removed, 18 AoC files swept; two-bag ops named now, added on first use. D3862-D3865. Day 2 part 2's draft is not in the tree, so the loop example is a shape, not the puzzle.\n\nMerged (docs/proposals/bag.md). Rec: Bag k = record over Map k Nat with a positivity proof field (Set's open-record pattern can't keep zeros out); xs.toBag; take on absent = same bag; Map.counts replaced (18 AoC files); two-bag ops named now (addAll, union=max, intersect=min, difference), written with first user. D3862-D3865 on the decisions page. Model result: Opus, worked, 6 min (est. 40).\n\nD3862-D3865 (Matt, 2 Dec 2026 08:41, decisions page): all accepted as recommended. Bag k record with positivity proof; take on absent = same bag; Map.counts and its 8 lemmas replaced by xs.toBag (18 AoC files, coordinated with the AoC session); two-bag op names fixed, each written with its first user. Implementation: std lane (Opus, ~60 min est. per the note; core/std), then the AoC sweep.\n\nStep 1 done (lane, 2 Dec): std/Bag/Bag.sw: Bag k = { counts: Map k Nat, positive: Bag.Positive counts }; toBag/fromList, empty, singleton, add, addCount, take (absent = same bag), count, contains, size, isEmpty, toList, toSet, mostCommon; hand-written ==, Ord (Ord.byKey counts), Show. 36 lemmas incl. ext, sameCounts, countAdd/Other, countAddCount/Other, countTake (both cases)/Other, countFromList, takeAbsent, addTake, takeAdd, toListPerm, sizeToList, sizeAdd, sizeFromList, sizeTake, sizeTakeLess, sizeTakeMostCommon, mostCommonPresent/Max/None, containsReads. Audit Std.Bag: 36 passed. examples/accept/bag.sw (serve loop by decreasing size, serveAll proof, drained = Bag.empty). Guide ch. 6 Bag section, syntax.md, tour line. Not done: x ∈ bag (membership.rs hardcodes Set/Map), foldLeft/mapItems. Bag uses Map.weightInsertWith: step 2 keeps or moves it.",
+      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. Case: AoC 2026 day 2 part 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw, being drafted) keeps unused instructions as type Bag = Map Color Nat, built with Map.counts, used with Bag.take (alter that decrements and removes at zero) and maxKeyBy. Matt's point: Map k Nat has two representations of 'none of x' (absent, or x ↦ 0); a stray adjust leaving a 0 type-checks and silently breaks isEmpty/maxKeyBy. A std Bag stores no zero counts: one representation per bag.\nSketch to confirm or change: a record over the map with a proof field that every stored count is positive (proof irrelevance makes equal bags equal maps), built and changed only through its operations: Bag.of list, bag.count x (0 when absent), add, take, size (total), distinct, isEmpty, items/toList, perhaps union/intersect/sum; lemmas proved once (take lowers size when x present, giving decreasing bag.size loops; count (add x) x = count x + 1; Bag.of agrees with List.count).\nOpen: record-with-proof vs Set's pattern (how is Set built?); take on an absent item (no change or Option); which of union/intersect/sum; Map.counts kept, becomes Bag.of plus a conversion, or replaced (AoC sweep doesn't count, D2303); precedents checked against sources (e.g. Haskell multiset, Python Counter and its zero-count behaviour, Scala/Guava Multiset, Lean/Mathlib Multiset); cost against derived instances (Ord/Eq/Show on Bag). Paper lane: design note, D questions from D3862 up.\n\nProgress (2 Dec, lane): design note docs/proposals/bag.md written. Rec: Bag k as a record over Map k Nat with a positivity proof field (Mod's pattern; equality from map equality via rule I, measured); take on absent = same bag; Map.counts removed, 18 AoC files swept; two-bag ops named now, added on first use. D3862-D3865. Day 2 part 2's draft is not in the tree, so the loop example is a shape, not the puzzle.\n\nMerged (docs/proposals/bag.md). Rec: Bag k = record over Map k Nat with a positivity proof field (Set's open-record pattern can't keep zeros out); xs.toBag; take on absent = same bag; Map.counts replaced (18 AoC files); two-bag ops named now (addAll, union=max, intersect=min, difference), written with first user. D3862-D3865 on the decisions page. Model result: Opus, worked, 6 min (est. 40).\n\nD3862-D3865 (Matt, 2 Dec 2026 08:41, decisions page): all accepted as recommended. Bag k record with positivity proof; take on absent = same bag; Map.counts and its 8 lemmas replaced by xs.toBag (18 AoC files, coordinated with the AoC session); two-bag op names fixed, each written with its first user. Implementation: std lane (Opus, ~60 min est. per the note; core/std), then the AoC sweep.\n\nStep 1 done (lane, 2 Dec): std/Bag/Bag.sw: Bag k = { counts: Map k Nat, positive: Bag.Positive counts }; toBag/fromList, empty, singleton, add, addCount, take (absent = same bag), count, contains, size, isEmpty, toList, toSet, mostCommon; hand-written ==, Ord (Ord.byKey counts), Show. 36 lemmas incl. ext, sameCounts, countAdd/Other, countAddCount/Other, countTake (both cases)/Other, countFromList, takeAbsent, addTake, takeAdd, toListPerm, sizeToList, sizeAdd, sizeFromList, sizeTake, sizeTakeLess, sizeTakeMostCommon, mostCommonPresent/Max/None, containsReads. Audit Std.Bag: 36 passed. examples/accept/bag.sw (serve loop by decreasing size, serveAll proof, drained = Bag.empty). Guide ch. 6 Bag section, syntax.md, tour line. Not done: x ∈ bag (membership.rs hardcodes Set/Map), foldLeft/mapItems. Bag uses Map.weightInsertWith: step 2 keeps or moves it.\n\nStep 1 merged: std/Bag/Bag.sw (Bag k = counts + positivity proof; toBag, fromList, empty, singleton, add, addCount, take, count, contains, size, isEmpty, toList, toSet, mostCommon; hand-written ==, Ord, Show; 36 theorems incl. ext, countTake, countFromList, toListPerm, sizeTakeLess, mostCommon*, containsReads), statements checked by the orchestrator. Guide ch. 6, syntax.md, tour 14-map-set, examples/accept/bag.sw. Orchestrator fixups: removed containsReads's two unreachable arms (std rule), added Bag.decEq to the loaded-file decision procedures (like Map/Set). Verified on main: reject + accepted sweeps, guide quotes, web guide, hash_stability prelude/examples/projects, import_cost, std_library: 51, then the two std_library tests + prelude after the fixups. Model result: Opus, needed fixes (two std house rules its tests didn't cover), 16 min (est. 50). Step 2 is SW-5516; x ∈ bag is SW-5515.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
         "cbc509e2f",
         "4fbb15724",
         "104012c9d",
-        "bb90042b7"
+        "bb90042b7",
+        "014c4b20b",
+        "a16ad286c",
+        "162b1f518",
+        "a60785a15"
       ]
     },
     {
@@ -36110,6 +36116,22 @@
       ],
       "epic": "std-library",
       "body": "Step 2 of D3864 (Matt, 2 Dec 2026): replace Map.counts and its 8 lemmas with xs.toBag everywhere. Uses listed by SW-5501 in the scratchpad (lane-5501/counts-uses.txt; copy it into the brief): std Map/Map.sw (definition, lemmas, helpers; keep or move Map.weightInsertWith, which Bag.sw and 2021 day 14 use), List/Sort.sw:297 doc; aoc Common/Life.sw; 2018 days 2, 3, 4, 6; 2021 day 5; 2024 days 1, 11; 2025 day 8; 2026 days 1, 2, with their proofs and tests; examples/accept/map-set.sw, web/guide/14-map-set.sw; Rust strings in run_js.rs, marks.rs, eta_fields.rs. Proofs move to bag.positive, Bag.countFromList etc. History docs stay. Coordinate aoc/ with the AoC session; whole-aoc check is the verifier's/Overmind's.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5517,
+      "title": "build::fmt_answers_for_a_folder_of_files_under_run_and_built takes ~216 s on a quiet Overmind (the quick tier's slowest) and timed out at 300 s beside an Overmind lane (6d719aab7): find where the time goes and shorten it",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "From Overmind's rolling check, 2 Dec 2026, during the D3866 trial: a lane beside the cycle (load mean 10, peak 16 on 8 cores) pushed it past its cap. Profile first (build of the self-hosted formatter under run and built?); keep what it checks. Don't just raise the cap.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
