@@ -7,7 +7,8 @@
 --| the same entries can be different trees; `Map` is the quotient that
 --| identifies them. What each operation does to the entries, `Map.Raw.Equiv`,
 --| and the lemmas that each operation respects it are in std/Map/Spec.sw.
---| Insertion, lookup and removal take O(log n) comparisons; `size` is O(1).
+--| Insertion, lookup and removal take O(log n) comparisons, since a balanced
+--| tree is O(log n) deep (`Map.Tree.heightLog`); `size` is O(1).
 -- (docs/proposals/interfaces.md §7.5, D169)
 -- (docs/proposals/map-equality.md §8)
 -- docs/proposals/map-set.md.
