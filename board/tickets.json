@@ -1,5 +1,5 @@
 {
-  "next": 5594,
+  "next": 5600,
   "tickets": [
     {
       "id": 47,
@@ -36644,7 +36644,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC session's 2026 day 2 proofs (24bddafb6), 2 Dec 2026. (2) is user-visible syntax: guide and syntax.md if done.\n\nLane (Opus, 2 Dec): (1) Void.absurd at a proposition was refused by the kernel, not the elaborator (unification solves the result unknown without checking its sort), so the note had to come from a pre-check at the call: E-UNIVERSE naming `x.impossible` (examples/reject/void-absurd-proposition.sw). (2) Constructor dot calls: in resolve_any, a qualifier that names nothing else falls back to a constructor of that short name, with the rest as dot calls; anything else called that keeps the name (orchestrator-level precedence call). constructorDot/constructorPrefix hashes equal; no existing hash moved. Guide 04 and syntax.md updated; the reject example became examples/accept/constructor-dot-call.sw. (3) The AoC proof's wrong-way `rewrite same` showed up as an E-ARITHMETIC 'no fact connects them' note; the note now names the equation in scope that relates the two parts and which way each rewrite turns (examples/reject/arithmetic-rewrite-wrong-way.sw). The ? goal display already showed `same: next = c`, so no change there.",
+      "body": "From the AoC session's 2026 day 2 proofs (24bddafb6), 2 Dec 2026. (2) is user-visible syntax: guide and syntax.md if done.\n\nLane (Opus, 2 Dec): (1) Void.absurd at a proposition was refused by the kernel, not the elaborator (unification solves the result unknown without checking its sort), so the note had to come from a pre-check at the call: E-UNIVERSE naming `x.impossible` (examples/reject/void-absurd-proposition.sw). (2) Constructor dot calls: in resolve_any, a qualifier that names nothing else falls back to a constructor of that short name, with the rest as dot calls; anything else called that keeps the name (orchestrator-level precedence call). constructorDot/constructorPrefix hashes equal; no existing hash moved. Guide 04 and syntax.md updated; the reject example became examples/accept/constructor-dot-call.sw. (3) The AoC proof's wrong-way `rewrite same` showed up as an E-ARITHMETIC 'no fact connects them' note; the note now names the equation in scope that relates the two parts and which way each rewrite turns (examples/reject/arithmetic-rewrite-wrong-way.sw). The ? goal display already showed `same: next = c`, so no change there.\n\nModel result: Opus, worked, 32 min (est. 50). Constructor dot calls only when nothing else has the name (existing meanings kept).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37039,7 +37039,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nLane done 17:08 (62 min, est. 90); independent Opus review started (docs/reviews/SW-5565-cost-stage3-review.md). Questions for Matt after the review: O(n) spacing, * for products, tools/fmt scope of 'where' after a statement.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37509,6 +37509,102 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5586 (Overmind), 2 Dec 2026: the span is stored but no site uses it yet; the only re-lexing site is crates/driver/src/operator_hover.rs.\n\nOrchestrator's call (2 Dec 2026): parked. The Overmind lane found it's a few hours, not 35 min: only function-calling operators are noted, and Pipe and Neg have no operator-token span, so removing lex_recovering needs a nav log of every operator token plus syntax changes. Re-lexing works and costs nothing visible, so it isn't worth it now. Full plan in Overmind's report: a token span on Expr::Pipe/Neg, a nav operator-token log, a FORMAT bump.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5594,
+      "title": "Unification fills an unknown of type Type with a proposition without checking its sort; the kernel then refuses with only a 'Type: Type' note. Check the solution's sort at the elaborator so the error is E-UNIVERSE at the call with a useful note (SW-5542 caught only Void.absurd)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5542 (Opus), 2 Dec 2026. Near soundness: Opus lane, Fable review if the unifier's acceptance changes.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5595,
+      "title": "type Wrap = | Wrap (n: Nat) then (Wrap 3) is E-AMBIGUOUS ('Wrap is both a type and its constructor'); a type applied to a Nat literal can only be the constructor, so pick it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5542 (Opus), 2 Dec 2026, a probe.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5596,
+      "title": "dictionary parameters (an [auto] instance argument such as add: Add a) in time functions: a call through a dictionary method gets E-NO-TIME; give the method's cost as a parameter like a function parameter's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5565 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5597,
+      "title": "stitchwort doc on a std function (doc Std.List.map) run in a project doesn't show bounds that the project proves about it (the pilot's mapLinear)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5565 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5598,
+      "title": "arithmetic can't match k * n against n * k in a fact (a product of two unknowns is opaque); List.mapTimeConstant partly works around it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5565 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5599,
+      "title": "running time: a definition whose body is a lambda (adder (n): Nat → Nat := k => …) gets a time function with the lambda's parameter added, not E-NO-TIME's 'returns a function'; decide which is meant and test it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5565 (Opus), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
