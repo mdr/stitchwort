@@ -1,5 +1,5 @@
 {
-  "next": 5481,
+  "next": 5483,
   "tickets": [
     {
       "id": 47,
@@ -35296,7 +35296,7 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n",
+      "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n\nVariant (Overmind, 2 Dec ~04:00, seeds 0x261201aa/0x261201b0 COMMENTS=0.3): non-empty parameter list, shrinks to def annotated(p:Nat):Nat(let size:=(r:-- c\\n P)=>x;p) (parses, doesn't check); same message. Overmind stops reporting this family.\n\nSpeedwell fuzz:fmt hit it too: case 1081179, seed 0x12032 COMMENTS=0.5, 2 Dec 05:23 (stops the formatter fuzzer at ~1M cases, so fixing it matters for long runs).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -35433,6 +35433,40 @@
       ],
       "epic": "diagnostics",
       "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5481,
+      "title": "fuzz:elab internal error: 'variable at level 18446744073709551615 read back with 0 in scope' (value.rs:5545, a level of -1 quoted outside its context) on a mutation of accept/field-defaults.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Reproduce: task fuzz:elab CASES=15000 SEED=0x12021 (case 14082, rng state 0x83f960a481f82f4c, from accept/field-defaults.sw); FUZZ_CASE-style replay if the harness offers one. Found overnight 2 Dec 2026 at 54e14d3d1 (D3854). Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-replay.log. Possibly related to SW-5473 (also an internal error in evaluation after the day's eta/inference merges).\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5482,
+      "title": "fuzz:elab stack overflow (SIGABRT) in mutated_examples_check_without_internal_errors, seed 0x12031, after case 17970: find the case and the unguarded recursion",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Reproduce: task fuzz:elab CASES=19000 SEED=0x12031 (aborted at ~1123 s, last progress line case 17970). Found overnight 2 Dec 2026 at 54e14d3d1. Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-2.log. A stack overflow aborts the whole fuzzer, so the harness can't name the case: bisect CASES, or run the cases on a thread with a bigger stack and report the case.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
