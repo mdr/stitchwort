@@ -35948,7 +35948,7 @@
     {
       "id": 5507,
       "title": "task worktree:new fails on Linux (Overmind): LANE_SETUP hard-codes macOS /bin/cp -c",
-      "status": "next",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -35957,10 +35957,12 @@
         "sev:minor"
       ],
       "epic": "test-infra",
-      "body": "Found 2 Dec 2026 by Overmind (NixOS) starting the first D3866 lane: task worktree:new made the worktree and kache config, then failed with 'stat /bin/cp: no such file or directory' (exit 127). LANE_SETUP in Taskfile.yml hard-codes macOS /bin/cp -c -R (APFS clone) for the AoC, roguelike and tools/fmt check caches, so on Linux the lane gets no cloned caches and the pre-commit hook step after it doesn't run. Fix: use cp -c on Darwin and cp --reflink=auto -R elsewhere (or a portable helper); keep the clone fast on macOS. Test: run the task's script on both (or simulate by PATH on macOS).\n",
+      "body": "Found 2 Dec 2026 by Overmind (NixOS) starting the first D3866 lane: task worktree:new made the worktree and kache config, then failed with 'stat /bin/cp: no such file or directory' (exit 127). LANE_SETUP in Taskfile.yml hard-codes macOS /bin/cp -c -R (APFS clone) for the AoC, roguelike and tools/fmt check caches, so on Linux the lane gets no cloned caches and the pre-commit hook step after it doesn't run. Fix: use cp -c on Darwin and cp --reflink=auto -R elsewhere (or a portable helper); keep the clone fast on macOS. Test: run the task's script on both (or simulate by PATH on macOS).\n\nOrchestrator's fix (one branch in LANE_SETUP): /bin/cp -c on Darwin, cp --reflink=auto -R elsewhere. Tested on Speedwell: worktree:new SW-0 end to end (caches cloned), and GNU cp 9.11 --reflink=auto -R on a scratch dir. Linux branch to be confirmed by Overmind's next worktree:new.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "a8dd3816e"
+      ]
     },
     {
       "id": 5508,
