@@ -36471,9 +36471,9 @@
     {
       "id": 5534,
       "title": "Playground test view: clicking a test in the list jumps to its definition in the editor (opens the file, selects the test's line)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5534",
       "labels": [
         "kind:feature",
         "impact:medium"
