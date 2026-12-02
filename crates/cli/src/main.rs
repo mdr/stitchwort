@@ -449,6 +449,29 @@ enum DevCommand {
         #[command(flatten)]
         cache: CacheArgs,
     },
+    /// Print the elaborated kernel term of a declaration, as the kernel is
+    /// given it (zonked, saturated), with `--type` its type too. NAME is a
+    /// full name (`Main.double`, `List.length`), also a derived one the
+    /// elaborator made (`List.length.time`, `Main.f.%step`). Loads, without
+    /// the check cache, the namespace (in the project) or library file or
+    /// folder (`--std`) the name is in. An unknown name is an error, exit
+    /// status 1
+    Term {
+        name: String,
+        /// Print the type as well, as `type: …` before `value: …`
+        #[arg(long)]
+        r#type: bool,
+        /// Print case trees with their arms, not as `case x of …`
+        #[arg(long)]
+        full: bool,
+        /// NAME is in the standard library, not the project
+        #[arg(long)]
+        std: bool,
+        /// The project folder, if not the folder you're in or the nearest
+        /// one above it
+        #[arg(long, conflicts_with = "std")]
+        project: Option<PathBuf>,
+    },
     /// Stage N0 of docs/proposals/native-compilation.md: JIT-compile the
     /// Cranelift spike, check it and print its measurements. Needs a build
     /// with the `native` feature (`cargo build --release -p stitchwort-cli
@@ -2311,6 +2334,13 @@ fn run(cli: Cli) -> ExitCode {
         }
         Command::Dev(DevCommand::CacheCompare { a, b }) => cache_compare_command(&a, &b),
         Command::Dev(DevCommand::OverflowStack) => overflow_stack(),
+        Command::Dev(DevCommand::Term {
+            name,
+            r#type,
+            full,
+            std,
+            project,
+        }) => term_command(&name, r#type, full, std, project.as_deref()),
         Command::Dev(DevCommand::StdCache { out }) => std_cache_command(&out),
         Command::Dev(DevCommand::NativeSpike { rounds, memory }) => {
             native_spike(rounds, memory.as_deref())
@@ -7726,6 +7756,116 @@ fn tokens_command(paths: &[PathBuf]) -> ExitCode {
 
 /// `dev doc`: each declaration's layout document and printed text, per file.
 /// `dev keys`: the project's namespaces' check cache keys.
+/// `dev term`: the kernel term of the declaration `name`.
+fn term_command(
+    name: &str,
+    show_type: bool,
+    cases: bool,
+    std: bool,
+    project: Option<&Path>,
+) -> ExitCode {
+    let mut session = new_session(false);
+    // Library declarations are named `Std.List.length`; `List.length` is
+    // the same name.
+    let full = if std && !name.starts_with("Std.") {
+        format!("Std.{name}")
+    } else {
+        name.to_string()
+    };
+    if std {
+        // The core is always loaded; for the rest, load the longest prefix
+        // of the name that is a library file or folder.
+        let known = |session: &Session| {
+            let g = &session.elab.ev();
+            g.env.defs().iter().any(|d| d.path().to_string() == full)
+        };
+        if !known(&session) {
+            let parts: Vec<&str> = full.split('.').collect();
+            for n in (1..=parts.len()).rev() {
+                let target = parts[..n].join(".");
+                if session.elab.library_files_named(&target).is_ok() {
+                    if let Err(diagnostics) = session.elab.check_library_targets(&[target]) {
+                        report(&session.sources, &diagnostics);
+                        return ExitCode::FAILURE;
+                    }
+                    break;
+                }
+            }
+        }
+    } else {
+        let Some(project) = locate_project(project, "print a term of", "dev term --project DIR")
+        else {
+            return ExitCode::FAILURE;
+        };
+        session.include_from(std::rc::Rc::new(DiskFiles {
+            root: project.dir.clone(),
+        }));
+        let sources = match project_sources(&project.files, &project.name, &mut session.sources) {
+            Ok(sources) => sources,
+            Err(diagnostics) => {
+                report(&session.sources, &diagnostics);
+                return ExitCode::FAILURE;
+            }
+        };
+        let analysis = session.analyse_cached(&project.name, sources);
+        if !analysis.diagnostics.is_empty() {
+            report(&session.sources, &analysis.diagnostics);
+            return ExitCode::FAILURE;
+        }
+        let Some(namespace) = namespace_of(&analysis, name).map(str::to_string) else {
+            let d = run_unknown_namespace(&project.name, name, &analysis);
+            report(&session.sources, &[d]);
+            return ExitCode::FAILURE;
+        };
+        if let Err(diagnostics) = session.load_analysis(
+            &project.name,
+            analysis,
+            &Target::Namespaces(vec![namespace]),
+        ) {
+            report(&session.sources, &diagnostics);
+            return ExitCode::FAILURE;
+        }
+    }
+    // A time function is made when something names it: make it as source
+    // naming `f.time` would.
+    if let Some(owner) = full.strip_suffix(".time")
+        && !session
+            .elab
+            .ev()
+            .env
+            .defs()
+            .iter()
+            .any(|d| d.path().to_string() == full)
+        && let Err(d) = session.elab.make_time(owner)
+    {
+        report(&session.sources, &[d]);
+        discard(session);
+        return ExitCode::FAILURE;
+    }
+    let g = &session.elab.ev();
+    let Some(def) = g.env.defs().iter().find(|d| d.path().to_string() == full) else {
+        eprintln!("error: there's no declaration `{name}`");
+        discard(session);
+        return ExitCode::FAILURE;
+    };
+    let show = |term: &stitchwort_core::Term| {
+        if cases {
+            stitchwort_core::pretty::term_with_cases(g, &[], term)
+        } else {
+            stitchwort_core::pretty::term(g, &[], term)
+        }
+    };
+    if show_type {
+        println!("type: {}", show(def.ty()));
+    }
+    match def.body() {
+        Some(body) => println!("value: {}", show(body)),
+        None => println!("value: (no body)"),
+    }
+    discard(session);
+    ExitCode::SUCCESS
+}
+
 fn keys_command(project: Option<&Path>, cache: &CacheArgs) -> ExitCode {
     let Some(project) = locate_project(project, "explain keys of", "dev keys --project DIR") else {
         return ExitCode::FAILURE;
