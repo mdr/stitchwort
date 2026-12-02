@@ -1,5 +1,5 @@
 {
-  "next": 5490,
+  "next": 5491,
   "tickets": [
     {
       "id": 47,
@@ -35349,7 +35349,7 @@
     {
       "id": 5475,
       "title": "test:all red: std_library::lazy_loading_changes_nothing_for_the_rejected_examples: reject/eta-by-shape-recursive.sw's errors differ between lazy and eager loading (E-REFL text); pair eta (SW-1851) area",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5475",
       "labels": [
@@ -35358,10 +35358,14 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nCause: Printer::projection_field looked up the owner data by name (first match); eager loading has std's Stream first. Fixed to use the def's argument type. Test lazy_loading_prints_a_user_type_named_like_a_library_type_the_same.",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nCause: Printer::projection_field looked up the owner data by name (first match); eager loading has std's Stream first. Fixed to use the def's argument type. Test lazy_loading_prints_a_user_type_named_like_a_library_type_the_same.\n\nModel result: Sonnet, worked, 15 min (est. 35). Cause: pretty.rs projection_field found a projection's owner by the first loaded type of that name; eager loading had std's Stream first (no rest field), so s.rest printed as Stream.rest s. Fix: owner from the projection's explicit argument's type. Test std_library::lazy_loading_prints_a_user_type_named_like_a_library_type_the_same (unsampled, one file). Verified on main: full reject + accepted + rejected-projects sweeps, guide quotes, hash_stability prelude, core pretty and recursion: 39. Follow-up SW-5489.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "8f26202d0",
+        "c4fbd1af6",
+        "4838db808"
+      ]
     },
     {
       "id": 5476,
@@ -35607,6 +35611,23 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From SW-5475's report, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5490,
+      "title": "Regression: an in-place lambda whose body is a sequence, (x => (x; 1)) 2, fails with E-TYPE-MISMATCH (since 1 Dec, SW-5435 or SW-5451)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "An in-place lambda whose body is a sequence no longer elaborates: `def f(): Nat := (x => (x; 1)) 2` gives E-TYPE-MISMATCH \"expected Nat, but this has type _ 2\"; likewise `(run => (run (); 1)) (u => 2)` and with a named function argument. It elaborated before 1 Dec (it was no_effect::a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn's source; that test was reshaped around it in SW-5480, a76cf7370).\n\nDeepSeek's reading (SW-5480): suspect SW-5435 (1 Dec 17:35): lambda_body_reached makes such a call 'perform what its body does', so the call takes the computation path (comp_app); SW-5451 (in-place lambdas take their argument types) is the other candidate. Reproduce, bisect by reading first, fix, and add the three forms as an accepted example; restore the test's original source as a second case.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
