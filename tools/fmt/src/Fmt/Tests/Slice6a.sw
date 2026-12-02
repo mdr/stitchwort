@@ -72,3 +72,6 @@ test "a `calc` after an own-line comment before `:=` puts `:=` at 2 and its step
   formats
       "theorem a (x: Nat): x = x\n-- note\n:= calc x\n    _ = x\ntheorem b (x: Nat): x = x\n  -- one\n\n  -- two\n  := calc x\n    _ = x := rfl\n"
       "theorem a ∀ (x: Nat): x = x\n  -- note\n  := calc x\n    _ = x\ntheorem b ∀ (x: Nat): x = x\n  -- one\n\n  -- two\n  := calc x\n    _ = x := rfl\n"
+
+test "a cost bound's `where` after a theorem's statement is outside the slices (SW-5565)" :=
+  refuses "theorem a: f.time ∈ O (n) where n := xs.length := h\n"

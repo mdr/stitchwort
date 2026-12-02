@@ -703,6 +703,31 @@ impl Term {
         })
     }
 
+    /// `self` with the free variable `ix` replaced by the closed term
+    /// `value`, the other variables kept. `None` if `ix` is a `match`'s
+    /// scrutinee somewhere, which must stay a variable.
+    pub fn replace_free(&self, g: &Ev, ix: usize, value: &Term) -> Result<Option<Term>> {
+        let scrutinee = std::cell::Cell::new(false);
+        let out = self.map_vars_with(
+            g,
+            0,
+            &|i, depth| {
+                Ok(if i == ix + depth {
+                    value.clone()
+                } else {
+                    Term::Var(i)
+                })
+            },
+            &|i, depth| {
+                if i == ix + depth {
+                    scrutinee.set(true);
+                }
+                i
+            },
+        )?;
+        Ok((!scrutinee.get()).then_some(out))
+    }
+
     /// Renumbers every variable: `f(ix, depth)` is the new index of variable
     /// `ix` with `depth` binders entered inside the starting point.
     fn map_vars(&self, g: &Ev, cutoff: usize, f: &dyn Fn(usize, usize) -> usize) -> Result<Term> {

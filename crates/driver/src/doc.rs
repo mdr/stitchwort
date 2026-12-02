@@ -753,6 +753,7 @@ impl Decls {
             doc: doc.map(|d| d.text),
             members,
             examples: self.examples(i, within),
+            time_bounds: Vec::new(),
             theorems: None,
             equations: None,
             namespace: None,
@@ -952,6 +953,10 @@ pub struct Report {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<Member>,
     pub examples: Vec<Example>,
+    /// The time bounds proved about a definition (`f.time ∈ O(…)`), a line
+    /// each: "time O(n * n), n = xs.length, proved".
+    #[serde(rename = "timeBounds", skip_serializing_if = "Vec::is_empty")]
+    pub time_bounds: Vec<String>,
     /// `null` when not asked for (`--theorems 0`) or not a definition's.
     pub theorems: Option<Theorems>,
     /// The generated equations of a definition with arms, and what wasn't
@@ -1496,6 +1501,9 @@ pub fn render_text(r: &Report, show_theorems: bool) -> String {
         .map(|i| format!("  ({i})"))
         .unwrap_or_default();
     out.push_str(&format!("  {}:{}{import}\n", r.file, r.line));
+    for bound in &r.time_bounds {
+        out.push_str(&format!("  {bound}\n"));
+    }
     out.push('\n');
     match &r.doc {
         Some(doc) => {

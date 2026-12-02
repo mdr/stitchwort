@@ -25,16 +25,23 @@
 //! wrong count, never an unsound logic, and the audit
 //! (`crates/driver/tests/proofs/cost_audit.rs`) compares the two.
 //!
-//! **Function parameters.** A function parameter `p` gets a cost
-//! parameter `%pTime`, after all the original ones, with `p`'s parameters
-//! and `Nat` for its result; a call `p a` adds `%pTime a`. A caller passes,
-//! for a lambda, a lambda returning its body's cost, and for its own
-//! function parameter, that one's cost parameter. A call of a function
-//! that is neither (one from data, a dictionary's method) is refused. The
-//! program may not name `f.time` for a definition with a function
-//! parameter (stage 3 decides how a higher-order time function reads), but
-//! one it calls gets one: `if h: p` elaborates to `Decidable.elim` with two
-//! lambdas.
+//! **Function parameters** (stage 3). A function parameter `p` gets a
+//! cost parameter `pTime`, after all the original ones, with `p`'s
+//! parameters and `Nat` for its result: what one call of `p` costs. A call
+//! `p a` adds `pTime a`. A caller passes, for a lambda, a lambda returning
+//! its body's cost, and for its own function parameter, that one's cost
+//! parameter. A call of a function that is neither (one from data, a
+//! dictionary's method) is refused. So `List.map.time xs f fTime` is
+//! `xs.sumBy fTime + xs.length + 1` (std `List.mapTimeIs`).
+//!
+//! **Effect rows.** An effect-polymorphic definition (`List.map`, whose
+//! `f: a → {e} b`) is timed in a pure use, as the runtimes specialise it
+//! (`crates/rt/src/specialise.rs`): its row parameters are the empty row
+//! and its divergence indices `Total`, in the body and in the cost
+//! parameters' types, and the row eliminators (`Env::row_glue`: `bindIn
+//! row c k` is `k c`, `doneIn row v` is `v`) are no calls, as the counter
+//! has them. `f.time` keeps the row parameters, unused, so it is applied
+//! as `f` is.
 //!
 //! **Helpers.** A lifted helper (`f.%match1`, any `.%` name) is part of
 //! its caller's call, as the counter has it: its time function has no
@@ -55,10 +62,10 @@
 //! first, so naming `f.time` may make several.
 //!
 //! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
-//! definition named by the program that takes a function; a definition,
-//! or one it calls, whose result is a function or an effectful
-//! computation, or that calls a function it wasn't given as a parameter;
-//! one not yet checked. Effects are out of scope (§6.3).
+//! definition, or one it calls, whose result is a function or a
+//! computation with abilities in its row, or that calls a function it
+//! wasn't given as a parameter; one not yet checked. Handled effects are
+//! out of scope (§6.3).
 
 use std::rc::Rc;
 
@@ -129,7 +136,7 @@ impl Elaborator {
             if self.caches.time_skips.borrow().contains_key(&id) {
                 continue;
             }
-            if let Err(why) = self.time_of(id, &mut Vec::new(), true) {
+            if let Err(why) = self.time_of(id, &mut Vec::new()) {
                 self.caches.time_skips.borrow_mut().insert(id, why);
             }
         }
@@ -143,7 +150,7 @@ impl Elaborator {
         let Some(id) = self.named_time_owner(&written) else {
             return Ok(());
         };
-        self.time_of(id, &mut Vec::new(), true)
+        self.time_of(id, &mut Vec::new())
             .map(|_| ())
             .map_err(|why| no_time_error(self, id, Span::NOWHERE, &why))
     }
@@ -174,7 +181,6 @@ impl Elaborator {
         &mut self,
         owner: DefId,
         making: &mut Vec<DefId>,
-        named: bool,
     ) -> std::result::Result<DefId, Why> {
         if let Some(Global::Def(t)) = self.scope.get(&self.time_key(owner)).map(|(g, _)| g) {
             return Ok(t);
@@ -198,7 +204,7 @@ impl Elaborator {
         making.extend(&ids);
         let mut members = Vec::new();
         for &id in &ids {
-            members.push(self.member(id, !named)?);
+            members.push(self.member(id)?);
         }
         // The callees outside the group first: their time functions are
         // final before this group's are checked.
@@ -216,7 +222,7 @@ impl Elaborator {
             if ids.contains(&callee) || !self.charged_by_time(callee) {
                 continue;
             }
-            self.time_of(callee, making, false).map_err(|why| {
+            self.time_of(callee, making).map_err(|why| {
                 format!(
                     "it calls `{}`, whose time isn't made: {why}",
                     self.kernel.def(callee).name()
@@ -266,15 +272,12 @@ impl Elaborator {
             && !def.ty().is_type_former_type()
             && def.arity() > 0
             && !self.kernel.env.builtins().has_native(id)
+            && self.kernel.env.row_glue(id).is_none()
     }
 
-    /// Reads `id`'s parameters off its type, refusing what this stage
-    /// doesn't cover. A function parameter gets a cost parameter where
-    /// `functions_given` (a callee, whose callers pass a lambda or their own
-    /// cost parameter for it) or for a compiler helper; a definition named
-    /// as `f.time` by the program may have none until stage 3 settles how
-    /// a higher-order time function reads.
-    fn member(&self, id: DefId, functions_given: bool) -> std::result::Result<Member, Why> {
+    /// Reads `id`'s parameters off its type, refusing what time functions
+    /// don't cover. A function parameter `p` gets a cost parameter, `pTime`.
+    fn member(&self, id: DefId) -> std::result::Result<Member, Why> {
         let def = self.kernel.def(id);
         let name = def.name().to_string();
         if def.proof() {
@@ -294,12 +297,6 @@ impl Elaborator {
                 return Err(format!("`{name}`'s type doesn't show its parameters"));
             };
             if is_function(dom) {
-                if !helper && !functions_given {
-                    return Err(format!(
-                        "`{name}` takes a function, `{x}`: time functions for higher-order \
-                         definitions come in a later stage"
-                    ));
-                }
                 functions.push(k);
             }
             params.push((x.clone(), *icit, dom.clone(), *mark));
@@ -350,11 +347,17 @@ impl Elaborator {
             // is after all `n` and the `j` cost parameters before it.
             let shifted = dom.shift(g, n - k + j, 0).map_err(|d| d.to_string())?;
             binders.push((
-                format!("%{x}Time").into(),
+                format!("{x}Time").into(),
                 Icit::Explicit,
                 with_codomain(&shifted, &nat),
                 ProofMark::NotProof,
             ));
+        }
+        // A pure use: the row parameters' constants in the later types, so
+        // a function parameter's `{e} b` is `b` ([`Self::pure_rows`]).
+        for (pos, binder) in binders.iter_mut().enumerate() {
+            let (at, k_end) = if pos < n { (0, pos) } else { (pos - n, n) };
+            binder.2 = self.pure_rows(m, binder.2.clone(), at, k_end)?;
         }
         let ty = binders.iter().rev().fold(nat, |cod, (x, i, dom, mark)| {
             Term::Pi(x.clone(), *i, Rc::new(dom.clone()), Rc::new(cod), *mark)
@@ -385,6 +388,7 @@ impl Elaborator {
         } else {
             tree.clone()
         };
+        let tree = self.pure_rows(m, tree, c, n)?;
         let walk = Walk {
             e: self,
             m,
@@ -398,7 +402,7 @@ impl Elaborator {
             .collect();
         for &k in &m.functions {
             names.push((
-                format!("%{}Time", m.params[k].0).into(),
+                format!("{}Time", m.params[k].0).into(),
                 Icit::Explicit,
                 ProofMark::NotProof,
             ));
@@ -406,6 +410,64 @@ impl Elaborator {
         Ok(names.into_iter().rev().fold(tree, |body, (x, i, mark)| {
             Term::Lam(x, i, Rc::new(body), mark)
         }))
+    }
+}
+
+impl Elaborator {
+    /// The effect-row parameters of `m` (`[e: Effects]`) and its divergence
+    /// indices, by position, each with the constant a pure use gives it:
+    /// the empty row, and `Total`.
+    fn row_constants(&self, m: &Member) -> Vec<(usize, Term)> {
+        let registry = self.kernel.env.registry();
+        let constants = [
+            (
+                registry.data(Builtin::Row),
+                registry.ctor(Builtin::RowEmpty),
+            ),
+            (
+                registry.data(Builtin::Divergence),
+                registry.ctor(Builtin::DivTotal),
+            ),
+        ];
+        let mut out = Vec::new();
+        for (k, (_, _, ty, _)) in m.params.iter().enumerate() {
+            if let Term::Data(d, args) = ty.strip_loc()
+                && args.is_empty()
+                && let Some(&(_, Some((cd, ci)))) =
+                    (constants.iter()).find(|(data, _)| *data == Some(*d))
+            {
+                out.push((k, Term::Ctor(cd, ci, Vec::new())));
+            }
+        }
+        out
+    }
+
+    /// `term`, in a context whose `at` innermost variables follow `m`'s
+    /// parameters, with each row parameter its pure constant
+    /// ([`Self::row_constants`]): a pure use, as the runtimes specialise it
+    /// (`crates/rt/src/specialise.rs`). So the time of an effect-polymorphic
+    /// definition is its time with pure callbacks, and its row eliminators
+    /// are their pure reducts ([`Walk::row_glue_cost`]): `let x := comp`
+    /// is typed because `comp`'s `{e} b` is then `b`. `k_end` is how many of
+    /// the parameters are in scope (all of them in the body).
+    fn pure_rows(
+        &self,
+        m: &Member,
+        term: Term,
+        at: usize,
+        k_end: usize,
+    ) -> std::result::Result<Term, Why> {
+        let mut term = term;
+        for (k, value) in self.row_constants(m) {
+            if k >= k_end {
+                continue;
+            }
+            let ix = at + (k_end - 1 - k);
+            term = (term.replace_free(&self.ev(), ix, &value))
+                .map_err(|d| d.to_string())?
+                .ok_or_else(|| format!("it matches on its effect row `{}`", m.params[k].0))?;
+        }
+        Ok(term)
     }
 }
 
@@ -674,7 +736,7 @@ impl Walk<'_> {
         }
         match self.e.scope.get(&self.e.time_key(id)) {
             Some((Global::Def(t), _)) => {
-                let functions = (self.e.member(id, true)?).functions;
+                let functions = (self.e.member(id)?).functions;
                 Ok(Callee::Time(t, functions))
             }
             _ => Err(format!("`{}`'s time isn't made", def.name())),
@@ -807,10 +869,13 @@ impl Walk<'_> {
                 if def.proof() || def.ty().is_type_former_type() {
                     return Ok(None);
                 }
+                if let Some(glue) = self.e.kernel.env.row_glue(*id) {
+                    return self.row_glue_cost(glue, def.name(), &args, d);
+                }
                 if args.len() != def.arity() {
                     return Err(format!(
                         "it applies `{}` to {} arguments where it takes {}: a partly \
-                         applied function, or one returned, is higher-order",
+                         applied function, or one returned, has no known cost",
                         def.name(),
                         args.len(),
                         def.arity()
@@ -849,8 +914,8 @@ impl Walk<'_> {
                     .param(*ix, d)
                     .and_then(|k| self.cost_var(k, d))
                     .ok_or_else(|| {
-                        "it calls a function it was given: time functions for higher-order \
-                         code come in a later stage"
+                        "it calls a function that isn't its parameter (one from data, or a \
+                         `let`), so the cost of a call isn't known"
                             .to_string()
                     })?;
                 let args_cost = self.costs(arg_terms(), d)?;
@@ -884,6 +949,45 @@ impl Walk<'_> {
                 self.cost(&applied, d)
             }
             _ => Err("it calls something that isn't a named definition".into()),
+        }
+    }
+
+    /// An effect-row eliminator in a pure use, as the runtimes run it
+    /// (`Env::row_glue`): `bindIn row comp (x => body)` is `let x := comp;
+    /// body`, and `doneIn row v` and the like are `v`. So the time of an
+    /// effect-polymorphic definition is its time in a pure use.
+    fn row_glue_cost(
+        &self,
+        glue: stitchwort_core::env::RowGlue,
+        name: &str,
+        args: &[(&Rc<Term>, Icit)],
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        use stitchwort_core::env::RowGlue;
+        let short = || format!("it applies `{name}` to too few arguments");
+        match glue {
+            RowGlue::Last => self.cost(args.last().ok_or_else(short)?.0, d),
+            RowGlue::Bind => {
+                let n = args.len();
+                if n < 3 {
+                    return Err(short());
+                }
+                let (ty, comp, next) = (args[0].0, args[n - 2].0, args[n - 1].0);
+                let mut lam = &**next;
+                while let Term::Loc(_, t) | Term::Ann(t, _) = lam {
+                    lam = t;
+                }
+                let applied = match lam {
+                    Term::Lam(x, _, body, _) => Term::let_(
+                        x.clone(),
+                        (**ty).clone(),
+                        (**comp).clone(),
+                        (**body).clone(),
+                    ),
+                    _ => Term::App(next.clone(), comp.clone(), Icit::Explicit),
+                };
+                self.cost(&applied, d)
+            }
         }
     }
 

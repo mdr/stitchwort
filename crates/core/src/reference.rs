@@ -195,7 +195,7 @@ fn count_call(g: &Ev, id: DefId) -> bool {
         return false;
     }
     let type_former = g.def(id).ty.is_type_former_type();
-    if !type_former && !g.env.is_if_glue(id) {
+    if !type_former && !g.env.is_if_glue(id) && g.env.row_glue(id).is_none() {
         CALLS.with(|c| {
             if let Some(calls) = c.borrow_mut().as_mut() {
                 *calls.entry(id).or_insert(0) += 1;

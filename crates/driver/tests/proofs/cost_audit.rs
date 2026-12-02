@@ -25,7 +25,10 @@ use stitchwort_driver::project::{DiskFiles, Target};
 
 /// A function and the time function that claims its call counts.
 struct Pair {
+    /// The function, or a call of it with `{}` where the arguments go.
     f: &'static str,
+    /// The time function, or a call of it with `{}` where the arguments
+    /// go: a higher-order one takes its cost arguments after them.
     time: &'static str,
     /// The arguments to try both on, as source, for a list of `n` elements.
     args: fn(usize) -> Vec<String>,
@@ -115,10 +118,20 @@ struct Sample {
 /// Makes `f.time` if `time` names one: the derived time functions are made
 /// on demand, and a program that doesn't name one hasn't made it.
 fn ensure_time(session: &mut Session, time: &str) {
-    if let Some(owner) = time.strip_suffix(".time")
+    let name = time.split(' ').next().unwrap_or(time);
+    if let Some(owner) = name.strip_suffix(".time")
         && let Err(d) = session.elab.make_time(owner)
     {
         panic!("`{time}` isn't made: {d:?}");
+    }
+}
+
+/// `call` with `args` in place of its `{}`, or after it.
+fn with_args(call: &str, args: &str) -> String {
+    if call.contains("{}") {
+        call.replace("{}", args)
+    } else {
+        format!("{call} {args}")
     }
 }
 
@@ -129,9 +142,9 @@ fn samples(session: &mut Session, pair: &Pair) -> Vec<Sample> {
         .iter()
         .map(|&n| {
             let args = (pair.args)(n).join(" ");
-            let call = format!("{} {args}", pair.f);
+            let call = with_args(pair.f, &args);
             let (counted, breakdown) = count(session, &call);
-            let claimed = time(session, &format!("{} {args}", pair.time));
+            let claimed = time(session, &with_args(pair.time, &args));
             Sample {
                 call,
                 counted,
@@ -334,6 +347,18 @@ def viaMatch (n: Nat): Nat := match n with
   | _ => 2
 
 def viaIf (n: Nat): Nat := if n == 0 then 1 else 2
+
+def bump (n: Nat): Nat := n + 1
+
+def mapBump (xs: List Nat): List Nat := xs.map (x => x + 1)
+
+def filterSmall (xs: List Nat): List Nat := xs.filter (x => x < 3)
+
+def sumFold (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x)
+
+def twice (f: Nat → Nat) (n: Nat): Nat := f (f n)
+
+def twiceBump (n: Nat): Nat := twice (k => k + 1) n
 ";
 
 /// A `decreasing` definition, a mutual pair, a `let` and an `if`, by their
@@ -420,6 +445,45 @@ const SHAPES: &[Pair] = &[
     Pair {
         f: "CostAuditShapes.viaIf",
         time: "CostAuditShapes.viaIf.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    // Higher-order (stage 3): std's effect-polymorphic folds timed in a
+    // pure use, with a lambda's cost passed for it, and a cost argument
+    // given directly for a function whose time is known.
+    Pair {
+        f: "CostAuditShapes.mapBump",
+        time: "CostAuditShapes.mapBump.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.filterSmall",
+        time: "CostAuditShapes.filterSmall.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.sumFold",
+        time: "CostAuditShapes.sumFold.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.twiceBump",
+        time: "CostAuditShapes.twiceBump.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "Std.List.map {} CostAuditShapes.bump",
+        time: "Std.List.map.time {} CostAuditShapes.bump (k => 2)",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.twice CostAuditShapes.bump {}",
+        time: "CostAuditShapes.twice.time CostAuditShapes.bump {} (k => 2)",
         args: |n| vec![n.to_string()],
         audited: true,
     },
