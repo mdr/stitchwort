@@ -36636,9 +36636,9 @@
     {
       "id": 5542,
       "title": "Friction from AoC 2026 day 2 proofs: (1) Void.absurd x with a Prop goal gives E-UNIVERSE with a Type: Type note; add a note naming x.impossible; (2) dot calls on a bare constructor of a known type (Red.backFromRed) are E-UNKNOWN-NAME: let a constructor take dot calls as values do; (3) which way a membership's Inl equation points (color = next vs next = color) isn't visible: show it in hover or the goal",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5542",
       "labels": [
         "kind:improvement",
         "impact:low"
