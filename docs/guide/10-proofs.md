@@ -868,7 +868,34 @@ theorem countdownTime ∀ (n: Nat): countdown.time n = n + 1 := match n with
   | Succ k => arithmetic [countdownTime k]
 ```
 
-It counts calls, not seconds, and it covers pure, first-order functions: naming `f.time` for one that takes a function or performs abilities is an error that says why. The details are in [the syntax reference](../syntax.md#time-functions).
+It counts calls, not seconds. A function that takes a function gets one more argument for each, saying what a call of it costs, since that depends on what the caller passes:
+
+<!-- snippet: proofs.sw#time-higher-order -->
+```stitchwort
+def applyTwice (f: Nat → Nat) (n: Nat): Nat := f (f n)
+
+theorem applyTwiceTime ∀ (f fTime: Nat → Nat) (n: Nat): applyTwice.time f n fTime = fTime n + fTime (f n) + 1 :=
+  byComputing
+```
+
+So std's `List.mapTimeIs` says `List.map.time xs f fTime = xs.sumBy fTime + xs.length + 1`. Naming `f.time` for a function that performs abilities, or returns a function, is an error that says why.
+
+An exact count is a fragile promise: change how `sumAll` adds up and every caller's proof breaks. A public bound hides the constants, as `O(…)` does on paper. `t ∈ O (g)` says that some `c` and `d` make `t ≤ c * g + d` for every argument, with the sizes in `g` named after `where`:
+
+<!-- snippet: proofs.sw#time-bound -->
+```stitchwort
+def sumAll: (xs: List Nat) → Nat
+  | [] => 0
+  | [x, ..rest] => x + sumAll rest
+
+theorem sumAllTime ∀ (xs: List Nat): sumAll.time xs = 2 * xs.length + 1 := match xs with
+  | [] => byComputing
+  | [x, ..rest] => arithmetic [sumAllTime rest]
+
+theorem sumAllLinear: sumAll.time ∈ O (n) where n := xs.length := Cost.ofLe _ _ 2 1 (xs => arithmetic [sumAllTime xs])
+```
+
+`O` is std's `Cost.O` (`import Std (Cost)`, `import Std.Cost (O)`), and `Cost.ofLe` proves one from explicit constants; `Cost.trans`, `Cost.add` and the other `Cost` lemmas combine bounds without them. Hover on `sumAll` shows the bound as `time O(n), n = xs.length, proved`. The details are in [the syntax reference](../syntax.md#time-functions).
 
 ## Tests and propositions
 

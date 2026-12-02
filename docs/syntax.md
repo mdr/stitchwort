@@ -1917,16 +1917,83 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   induction as `f` is. Naming it makes the time functions of what `f`
   calls too (`revNaive.time` uses `List.append.time`).
 - A bound is an ordinary theorem about it, exact (`= xs.length + 1`) or not
-  (`≤`). An `O(…)` notation for public bounds comes later.
+  (`≤`); a public bound hides its constants with `O`, below.
 - The count is calls, not seconds: it bounds running time up to the work
   one call does, and `Text.append` is counted by its definition (a walk of
   the left text) rather than what the runtime charges, until the natives get
   their own costs.
-- `E-NO-TIME` (with the reason) for a theorem, a definition that takes a
-  function (`twice (f: Nat → Nat)`; higher-order time functions are a later
-  stage), returns one, performs abilities, or calls a function that isn't
-  its parameter. A definition `f` calls may take a function, when `f` passes
-  it a lambda: `if h: p then …` is `Decidable.elim` with two.
+- **A function parameter** `f` gets a cost parameter, `fTime`, after all
+  the original ones (stage 3): it takes `f`'s arguments and gives what one
+  call of `f` costs, so a call `f x` costs `fTime x`. `twice (f: Nat → Nat)
+  (n: Nat) := f (f n)` has `twice.time f n fTime = fTime n + fTime (f n) + 1`,
+  and `List.map.time xs f fTime` is `(xs.map fTime).sum + xs.length + 1`
+  (`List.mapTimeIs`). Where `f.time` passes a lambda on, its cost is a lambda
+  returning the lambda's body's cost; where it passes its own `f`, `fTime`.
+- **An effect-polymorphic definition** (`List.map`, whose `f` may perform
+  abilities) is timed in a pure use, as the runtimes run it: its row is the
+  empty one, and the row's plumbing (`bindIn`, `doneIn` and the like, which
+  the runtimes specialise away) is no call. Where a runtime can't specialise
+  a definition (`crates/rt/src/specialise.rs`, `empty_body`), it runs the
+  generic code, which makes a constant factor more calls: `O` bounds still
+  hold, but exact counts are those of the specialised code.
+- `E-NO-TIME` (with the reason) for a theorem, a definition that returns a
+  function or performs abilities (a row with abilities in it, `{Fail}`),
+  or calls a function that isn't its parameter (one taken from data or a
+  record).
+
+### Time bounds: `O`
+
+**`f.time ∈ O(g) where n := …`** (D3876, stage 3) states a bound with its
+constants hidden: some `c` and `d` make `f.time args ≤ c * g + d` for every
+argument, with each size named after `where` standing for its expression
+in `g`:
+
+```
+import Std (List, Nat, Cost)
+import Std.Cost (O)
+
+theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
+  Cost.ofLe _ _ 1 2 (xs => arithmetic [reverseTimeIs xs])
+```
+
+- The sizes are written in `f.time`'s parameters, by the names its
+  definition gives them (`xs` here; a definition with arms names them in its
+  type, `def revNaive: (xs: List a) → List a`). Several sizes are one bound
+  in all of them: `len2.time ∈ O (n + m) where n := xs.length, m :=
+  ys.length`. A `where` that names one of the parameters fixes it instead:
+  `List.map.time ∈ O (n) where n := xs.length, fTime := x => k` bounds a
+  map whose function costs `k` a call, for any `k` the theorem takes.
+- It elaborates to `Cost.O g t` (std `Std.Cost`), where `t` and `g` are
+  functions of the arguments (nested as pairs when there are several, each
+  bound back to its name by a `let`) and `g` is the bound with the sizes'
+  `let`s: `O (xs => let n := xs.length; n) (xs => List.reverse.time xs)`,
+  which computes to `∃ (c d: Nat) => ∀ (x: List a) => List.reverse.time x ≤
+  c * x.length + d`. A leading implicit parameter of `f.time` (a list's
+  element type) is a parameter of the theorem, outside the constants.
+- Prove one from an explicit bound with `Cost.ofLe g t c d (args => …)`
+  (`_ _` for `g` and `t`), and combine them without unfolding:
+  `Cost.trans` (inclusion), `Cost.ofPointwise` and `Cost.linearInSquare`
+  (`O(n) ⊆ O(n * n)`), `Cost.const` (`O(1)` is in every `O`), `Cost.add`,
+  `Cost.addSum` and `Cost.addMax` (sums), `Cost.scale` and `Cost.unscale`
+  (constant factors), `Cost.mono` (a smaller function), `Cost.compose` and
+  `Cost.comp` (a size map, and a monotone bound such as `Nat.log2` by
+  `Nat.log2Mono`). `n * n.log2` reads as "n log n" (`Nat.log2`, rounded
+  down).
+- `O` is an ordinary name: the statement form needs std's `Cost.O` in
+  scope, as `O` (`import Std.Cost (O)`) or `Cost.O`. Products are `*`
+  (`·` is refused, as everywhere, and `n ^ 2` isn't an operator), and the
+  formatter writes `O (n * n)`, as any call with a bracketed argument.
+- Hover on `f` and `stitchwort doc f` show each proved bound as one line,
+  with the parameters a `where` fixes after `with`: "time O(n * n), n =
+  xs.length, proved", "time O(n), n = xs.length, with fTime = x => k,
+  proved". A bound under the theorem's own parameters (`∀ (k: Nat)`) is
+  shown too, naming them as the theorem does.
+- `where` after a statement that isn't `… ∈ …` is `E-PARSE`; one whose bound
+  isn't `O(…)`, a bound on something that isn't a function to `Nat`, or
+  one whose later parameters' types mention earlier ones, is
+  `E-COST-BOUND`. The self-hosted formatter
+  (`tools/fmt`) refuses a file with `where` after a statement: it is outside
+  its slices.
 
 Examples: `examples/projects/accept/cost-pilot`; the audit that checks each
 time function against the calls the evaluator counts is

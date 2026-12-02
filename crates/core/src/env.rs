@@ -5,6 +5,15 @@ use crate::native::{Builtins, BuiltinsMark};
 use crate::registry::Registry;
 use crate::term::{DataId, DefId};
 
+/// What an effect-row eliminator is in a pure use ([`Env::row_glue`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowGlue {
+    /// `bindIn row comp next`, `bindDv d row comp next`: `next comp`.
+    Bind,
+    /// `doneIn row x` and the like: its last argument.
+    Last,
+}
+
 /// What the kernel and the evaluator read of the declarations admitted so
 /// far (docs/proposals/globals-split.md §4): the definitions and data types,
 /// the built-ins bound to them, and the prelude identities.
@@ -84,6 +93,32 @@ impl Env {
                 body.peel_lams(def.arity()).strip_loc(),
                 crate::term::Term::Case(..) | crate::term::Term::NumCase(..)
             )
+    }
+
+    /// What `id` does in a pure use, if it is one of the effect-row
+    /// eliminators the runtimes specialise away at the empty row
+    /// (`crates/rt/src/specialise.rs`): `bindIn Empty c k` is `k c`, and
+    /// `doneIn Empty v`, `liftIn Empty c` and the like are their last
+    /// argument. So in a pure use of an effect-polymorphic definition
+    /// (`List.map` with a pure `f`) none is a call. `lowerIn` isn't one:
+    /// at the empty row it is `runPure`, which runs a computation. Shared by
+    /// the counter and the derived time functions, which must agree; the
+    /// derivation also checks the row is the empty one.
+    pub fn row_glue(&self, id: DefId) -> Option<RowGlue> {
+        use crate::registry::Builtin;
+        let registry = self.registry();
+        let is = |b: Builtin| registry.def(b) == Some(id);
+        if is(Builtin::BindIn) || is(Builtin::BindDv) {
+            return Some(RowGlue::Bind);
+        }
+        let last = [
+            Builtin::DoneIn,
+            Builtin::LiftIn,
+            Builtin::WidenIn,
+            Builtin::DoneD,
+            Builtin::LiftD,
+        ];
+        last.into_iter().any(is).then_some(RowGlue::Last)
     }
 
     pub fn def(&self, id: DefId) -> &Def {

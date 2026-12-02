@@ -403,6 +403,46 @@ runtimes [measured by the audit's new shapes]:
   numbers 11 (was 26). A `match` on a `Bool` and the `if` making the same choice
   both cost 1.
 
+**Stage 3, done (SW-5565): higher-order time functions and public bounds** (D3876).
+
+- *The shape.* `f.time` takes `f`'s parameters, then a cost parameter `pTime` for each
+  function parameter `p`, in order: `pTime` takes `p`'s parameters and gives what one
+  call of `p` costs. `List.map.time xs f fTime = xs.sumBy fTime + xs.length + 1`
+  (`List.mapTimeIs`). The costs come last, not beside each `p`, so `f.time`'s leading
+  arguments are `f`'s and a call reads as `f`'s call plus costs; one cost per function
+  parameter, rather than a single cost for all, because the costs of `map`'s `f` and a
+  fold's step differ. A caller's lambda becomes a lambda returning its body's cost; its
+  own function parameter passes its cost parameter. A cost given is an assumption the
+  theorem states (`fTime := x => k` in a bound), not something checked against `f`;
+  `f.time` with `f` given as `g` and `gTime` given as `g.time` is the composed count.
+- *Effect rows.* `List.map`, `filter` and `foldLeft` are effect-polymorphic (`f: a → {e}
+  b`). Their time is taken in a pure use, as the runtimes specialise them at the empty
+  row (`crates/rt/src/specialise.rs`): the row parameters are the empty row and the
+  divergence indices `Total` in the time function's body and cost types, and the row
+  eliminators (`bindIn`, `bindDv`, `doneIn`, `liftIn` and the like, `Env::row_glue`)
+  are no calls, in the derivation and the counter alike. A definition that performs
+  abilities (a row with abilities in it) is still `E-NO-TIME`. Std lemmas:
+  `List.mapTimeIs`, `List.mapTimeConstant`, `List.filterTimeIs`, `List.filterStepTimeIs`,
+  `List.foldLeftTimeAtMost`, `List.foldLeftTimeConstant`, and the uniform bound
+  `List.mapTimeBound: List.map.time ∈ O(xs.sumBy fTime + n)` (`std/List/Time.sw`). An
+  eliminator is free only applied to exactly its parameters at the empty row and
+  `Total` (otherwise the derivation refuses it), and `lowerIn`, which is `runPure` at
+  the empty row, stays a call. Where a runtime can't specialise a definition it runs
+  the generic code, a constant factor more calls: `O` bounds hold there, exact counts
+  are the specialised code's. The audit's
+  new shapes (map, filter and fold with lambdas, a higher-order `twice` with a lambda,
+  and `List.map` and `twice` given a named function and its cost) match at every size.
+- *Public bounds.* `Cost.O g t := ∃ c d, ∀ x, t x ≤ c * g x + d` (`std/Cost/Cost.sw`).
+  `theorem T: f.time ∈ O(g) where n := xs.length` elaborates to `Cost.O (args => let n
+  := xs.length; g) (args => f.time args)`, several parameters as nested pairs, a size
+  named like a parameter fixing it, implicit parameters outside the constants, and an
+  effect row fixed to the empty one. Lemmas: `ofLe`, `ofPointwise`, `refl`, `const`,
+  `trans` (inclusion), `linearInSquare`, `mono`, `add`, `addSum`, `addMax`, `scale`,
+  `unscale`, `compose` and `comp` (monotone size maps), with `Nat.log2` and
+  `Nat.log2Mono` for `n log n`. Hover and `stitchwort doc` show "time O(n * n), n =
+  xs.length, proved". The pilot proves `revNaive.time ∈ O(n * n)`, `List.reverse.time
+  ∈ O(n)` and `List.map.time ∈ O(n)` with a constant-cost function.
+
 ## 10. Questions for Matt
 
 **D3872: build cost bounds by deriving `f.time`, starting with the hand pilot?**

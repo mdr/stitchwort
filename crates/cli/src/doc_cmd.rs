@@ -299,6 +299,9 @@ fn answer(
                     .warnings
                     .push(format!("the theorems couldn't be searched: {}", d.message)),
             }
+            result.time_bounds = stitchwort_driver::cost_bounds::time_bounds(&session.elab.ev())
+                .remove(&entry.path)
+                .unwrap_or_default();
             match session.equations_of(&entry.path, &extra) {
                 Ok(equations) => result.equations = equations,
                 Err(d) => result

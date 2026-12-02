@@ -339,6 +339,11 @@ impl Parser<'_> {
         let result = self.mark();
         self.result_type()?;
         let result = (result, self.mark());
+        // `where n := xs.length, m := ys.length` after a cost bound's
+        // statement, inside its result node (docs/syntax.md, "Time bounds").
+        if theorem && self.peek() == Some(&Tok::KwWhere) {
+            self.sizes()?;
+        }
         self.node(colon, NodeKind::ResultType);
         // `decreasing e`, before `:=` or the arms (D474).
         let decreasing_start = self.mark();
@@ -408,6 +413,34 @@ impl Parser<'_> {
             body,
             result,
         })
+    }
+
+    /// `where n := xs.length, m := ys.length`: the sizes a cost bound's
+    /// statement is in, each a name and the expression it stands for.
+    fn sizes(&mut self) -> Result<()> {
+        let start = self.mark();
+        self.bump();
+        loop {
+            let size = self.mark();
+            self.lower("a size's name, such as `n`")?;
+            self.expect(Tok::ColonEq, "`:=`")?;
+            self.expr_inline()?;
+            self.node(size, NodeKind::Size);
+            if !self.eat(&Tok::Comma) {
+                break;
+            }
+        }
+        self.node(start, NodeKind::Sizes);
+        // `:=` may start a line of its own after it, at the declaration's
+        // column.
+        if self
+            .tokens
+            .get(self.pos)
+            .is_some_and(|t| t.tok == Tok::ColonEq && t.line_start)
+        {
+            self.modes.allow = Some(self.pos);
+        }
+        Ok(())
     }
 
     /// A definition's body, after its header: `:= e` or arms, and none for

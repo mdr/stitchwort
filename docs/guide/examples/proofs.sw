@@ -1,5 +1,6 @@
 -- Chapter 10: proofs.
-import Std (Eq, Exists, Fail, Fin, Function, Iff, Int, List, Nat, Option, Parse, Quot, Vec, byDecision)
+import Std (Cost, Eq, Exists, Fail, Fin, Function, Iff, Int, List, Nat, Option, Parse, Quot, Vec, byDecision)
+import Std.Cost (O)
 import Std.Exists (Witness)
 
 -- begin byComputing
@@ -491,3 +492,22 @@ theorem countdownTime ∀ (n: Nat): countdown.time n = n + 1 := match n with
   | 0 => byComputing
   | Succ k => arithmetic [countdownTime k]
 -- end time
+
+-- begin time-higher-order
+def applyTwice (f: Nat → Nat) (n: Nat): Nat := f (f n)
+
+theorem applyTwiceTime ∀ (f fTime: Nat → Nat) (n: Nat): applyTwice.time f n fTime = fTime n + fTime (f n) + 1 :=
+  byComputing
+-- end time-higher-order
+
+-- begin time-bound
+def sumAll: (xs: List Nat) → Nat
+  | [] => 0
+  | [x, ..rest] => x + sumAll rest
+
+theorem sumAllTime ∀ (xs: List Nat): sumAll.time xs = 2 * xs.length + 1 := match xs with
+  | [] => byComputing
+  | [x, ..rest] => arithmetic [sumAllTime rest]
+
+theorem sumAllLinear: sumAll.time ∈ O (n) where n := xs.length := Cost.ofLe _ _ 2 1 (xs => arithmetic [sumAllTime xs])
+-- end time-bound

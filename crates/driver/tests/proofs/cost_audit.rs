@@ -25,7 +25,10 @@ use stitchwort_driver::project::{DiskFiles, Target};
 
 /// A function and the time function that claims its call counts.
 struct Pair {
+    /// The function, or a call of it with `{}` where the arguments go.
     f: &'static str,
+    /// The time function, or a call of it with `{}` where the arguments
+    /// go: a higher-order one takes its cost arguments after them.
     time: &'static str,
     /// The arguments to try both on, as source, for a list of `n` elements.
     args: fn(usize) -> Vec<String>,
@@ -115,10 +118,23 @@ struct Sample {
 /// Makes `f.time` if `time` names one: the derived time functions are made
 /// on demand, and a program that doesn't name one hasn't made it.
 fn ensure_time(session: &mut Session, time: &str) {
-    if let Some(owner) = time.strip_suffix(".time")
-        && let Err(d) = session.elab.make_time(owner)
-    {
-        panic!("`{time}` isn't made: {d:?}");
+    // Every time function the call names: the one audited, and any passed
+    // as a cost.
+    for name in time.split(' ') {
+        if let Some(owner) = name.strip_suffix(".time")
+            && let Err(d) = session.elab.make_time(owner)
+        {
+            panic!("`{name}` isn't made: {d:?}");
+        }
+    }
+}
+
+/// `call` with `args` in place of its `{}`, or after it.
+fn with_args(call: &str, args: &str) -> String {
+    if call.contains("{}") {
+        call.replace("{}", args)
+    } else {
+        format!("{call} {args}")
     }
 }
 
@@ -129,9 +145,9 @@ fn samples(session: &mut Session, pair: &Pair) -> Vec<Sample> {
         .iter()
         .map(|&n| {
             let args = (pair.args)(n).join(" ");
-            let call = format!("{} {args}", pair.f);
+            let call = with_args(pair.f, &args);
             let (counted, breakdown) = count(session, &call);
-            let claimed = time(session, &format!("{} {args}", pair.time));
+            let claimed = time(session, &with_args(pair.time, &args));
             Sample {
                 call,
                 counted,
@@ -334,6 +350,20 @@ def viaMatch (n: Nat): Nat := match n with
   | _ => 2
 
 def viaIf (n: Nat): Nat := if n == 0 then 1 else 2
+
+def bump (n: Nat): Nat := n + 1
+
+def mapBump (xs: List Nat): List Nat := xs.map (x => x + 1)
+
+def filterSmall (xs: List Nat): List Nat := xs.filter (x => x < 3)
+
+def sumFold (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x)
+
+def twice (f: Nat → Nat) (n: Nat): Nat := f (f n)
+
+def twiceBump (n: Nat): Nat := twice (k => k + 1) n
+
+def mapWith (f: Nat → Nat) (xs: List Nat): List Nat := xs.map f
 ";
 
 /// A `decreasing` definition, a mutual pair, a `let` and an `if`, by their
@@ -423,6 +453,60 @@ const SHAPES: &[Pair] = &[
         args: |n| vec![n.to_string()],
         audited: true,
     },
+    // Higher-order (stage 3): std's effect-polymorphic folds timed in a
+    // pure use, with a lambda's cost passed for it, and a cost argument
+    // given directly for a function whose time is known.
+    Pair {
+        f: "CostAuditShapes.mapBump",
+        time: "CostAuditShapes.mapBump.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.filterSmall",
+        time: "CostAuditShapes.filterSmall.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.sumFold",
+        time: "CostAuditShapes.sumFold.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.twiceBump",
+        time: "CostAuditShapes.twiceBump.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "Std.List.map {} CostAuditShapes.bump",
+        time: "Std.List.map.time {} CostAuditShapes.bump (k => 2)",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.twice CostAuditShapes.bump {}",
+        time: "CostAuditShapes.twice.time CostAuditShapes.bump {} (k => 2)",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    // A function's own time function as the cost of passing it.
+    Pair {
+        f: "Std.List.map {} CostAuditShapes.bump",
+        time: "Std.List.map.time {} CostAuditShapes.bump CostAuditShapes.bump.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    // A function parameter passed on to another higher-order function: its
+    // cost parameter goes with it.
+    Pair {
+        f: "CostAuditShapes.mapWith CostAuditShapes.bump {}",
+        time: "CostAuditShapes.mapWith.time CostAuditShapes.bump {} CostAuditShapes.bump.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
 ];
 
 #[test]
@@ -510,5 +594,90 @@ fn only_full_calls_inside_the_count_are_counted() {
         reference::eval(g, &[], &term).unwrap();
         let (_, calls) = reference::count_calls(|| ());
         assert_eq!(calls.total(), 0);
+    });
+}
+
+/// An effect-row eliminator is free only as the runtimes specialise it:
+/// applied to exactly its parameters at the empty row. Over-applied (a
+/// `doneIn` of a function, given its argument too) or at another row, the
+/// derivation refuses it rather than charge nothing. A program can't name
+/// the eliminators, so this calls the check directly.
+#[test]
+fn a_row_eliminator_is_free_only_at_the_empty_row_and_exact_arity() {
+    use stitchwort_core::registry::Builtin;
+    with_pilot(None, |session| {
+        let (done, empty) = {
+            let g = session.elab.ev();
+            let registry = g.env.registry();
+            let (d, c) = registry.ctor(Builtin::RowEmpty).unwrap();
+            (
+                registry.def(Builtin::DoneIn).unwrap(),
+                Term::Ctor(d, c, Vec::new()),
+            )
+        };
+        let nat = elaborate(session, "Nat");
+        let five = elaborate(session, "(5: Nat)");
+        let function = elaborate(session, "Nat → Nat");
+        let bump = elaborate(session, "(k: Nat) => k + 1");
+        let rows = session.elab.pure_glue_rows(done, &[&nat, &empty, &five]);
+        assert_eq!(rows, Ok(vec![false, true, false]));
+        let over = session
+            .elab
+            .pure_glue_rows(done, &[&function, &empty, &bump, &five]);
+        assert!(
+            over.as_ref().is_err_and(|why| why.contains("4 arguments")),
+            "{over:?}"
+        );
+        let other_row = Term::Var(0);
+        let generic = session
+            .elab
+            .pure_glue_rows(done, &[&nat, &other_row, &five]);
+        assert!(
+            generic
+                .as_ref()
+                .is_err_and(|why| why.contains("isn't the pure one")),
+            "{generic:?}"
+        );
+    });
+}
+
+const BOUND_LINES: &str = "namespace CostBoundLines
+
+import Std (List, Nat, Cost)
+import Std.Cost (O)
+
+def app (xs ys: List Nat): List Nat := List.append xs ys
+
+theorem appConstant: app.time ∈ O (1) where xs := [] := Cost.ofLe _ _ 0 2 (ys => byComputing)
+
+theorem appOpen: app.time ∈ O (n) where n := xs.length, ys := [] := ?
+";
+
+/// Hover's and `doc`'s line for each bound: a `where` entry that fixes a
+/// parameter is shown after `with`, a bound under the theorem's own `∀`
+/// (the pilot's `mapLinear`) is shown, and one whose proof is a `?` doesn't
+/// say proved.
+#[test]
+fn bound_lines_show_fixed_parameters_and_open_proofs() {
+    with_pilot(Some(BOUND_LINES), |session| {
+        let bounds = stitchwort_driver::cost_bounds::time_bounds(&session.elab.ev());
+        assert_eq!(
+            bounds.get("CostBoundLines.app"),
+            Some(&vec![
+                "time O(1), with xs = [], proved".to_string(),
+                "time O(n), n = xs.length, with ys = [], not yet proved (a `?`)".to_string(),
+            ])
+        );
+        assert_eq!(
+            bounds.get("Std.List.map"),
+            Some(&vec![
+                "time O(xs.sumBy fTime + n), n = xs.length, proved".to_string(),
+                "time O(n), n = xs.length, with fTime = x => k, proved".to_string(),
+            ])
+        );
+        assert_eq!(
+            bounds.get("CostPilot.Lists.revNaive"),
+            Some(&vec!["time O(n * n), n = xs.length, proved".to_string()])
+        );
     });
 }

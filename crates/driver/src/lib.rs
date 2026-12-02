@@ -12,6 +12,7 @@ pub mod cache_tools;
 pub mod check_cache;
 pub mod completion;
 pub mod comprehension_hover;
+pub mod cost_bounds;
 pub mod counterexample;
 pub mod declhash;
 pub mod def_coverage;

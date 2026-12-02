@@ -175,6 +175,11 @@ pub enum NodeKind {
     Decreasing,
     /// `unfolding f, g`
     Unfolding,
+    /// `where n := xs.length, m := ys.length` after a cost bound's
+    /// statement, inside its `ResultType`.
+    Sizes,
+    /// `n := xs.length`, one size of a `Sizes`.
+    Size,
     /// `:= e` after a header; `= T` after a type synonym's name.
     Body,
     /// A definition's arms, all of them.

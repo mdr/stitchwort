@@ -140,6 +140,24 @@ test "Nat.ceilLog2" :=
     ∧ Nat.ceilLog2 (Nat.pow 2 64) == 64
     ∧ Nat.ceilLog2 (Nat.pow 2 64 + 1) == 65
 
+--| A larger number has at least as many binary digits.
+theorem Nat.bitLengthMono ∀ (a b: Nat) (h: a ≤ b): Nat.bitLength a ≤ Nat.bitLength b :=
+  Nat.bitLengthLeOfLt a (Nat.bitLength b) (arithmetic [h, Nat.ltPowBitLength b])
+
+--| The base-2 logarithm, rounded down: the largest `k` with `2 ^ k ≤ n`, and
+--| 0 for 0. `Nat.log2 8` and `Nat.log2 15` are 3. Written `n.log2` in a cost
+--| bound such as `O(n * n.log2)` (std/Cost).
+def Nat.log2 (n: Nat): Nat := Nat.bitLength n - 1
+
+--| The logarithm never shrinks as its argument grows, so it can be a
+--| bound under `Cost.comp`.
+theorem Nat.log2Mono ∀ (a b: Nat) (h: a ≤ b): Nat.log2 a ≤ Nat.log2 b :=
+  let more := Nat.bitLengthMono a b h
+  (arithmetic [more]: Nat.bitLength a - 1 ≤ Nat.bitLength b - 1)
+
+test "Nat.log2" :=
+  Nat.log2 0 == 0 ∧ Nat.log2 1 == 0 ∧ Nat.log2 2 == 1 ∧ Nat.log2 7 == 2 ∧ Nat.log2 8 == 3 ∧ Nat.log2 1024 == 10
+
 --| Bit `i` of `n`, counting from 0 for the lowest: whether `n / 2 ^ i` is odd.
 def Nat.testBit (n i: Nat): Bool := Nat.shiftRight n i % 2 == 1
 

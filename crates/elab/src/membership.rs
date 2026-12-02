@@ -148,6 +148,9 @@ pub(crate) fn infer_member(
     elem: &Expr,
     container: &Expr,
 ) -> Result<(Term, Value)> {
+    if let Some((o, g)) = crate::cost::big_o(cx, container) {
+        return crate::cost::infer_big_o(cx, op, o, elem, g);
+    }
     let int_range = int_range_of(cx, elem, container)?;
     let as_list = int_range.as_ref().unwrap_or(container);
     let kind = container_kind(cx, as_list).map_err(|e| range_note(cx, container, e))?;
@@ -169,6 +172,20 @@ pub(crate) fn check_member(
     container: &Expr,
     expected: &Value,
 ) -> Result<Term> {
+    if let Some((o, g)) = crate::cost::big_o(cx, container) {
+        let (term, ty) = crate::cost::infer_big_o(cx, op, o, elem, g)?;
+        if !cx.unify(&ty, expected)? {
+            return Err(cx.error(
+                "E-TYPE-MISMATCH",
+                format!(
+                    "expected `{}`, but a cost bound is a proposition",
+                    cx.show(expected)
+                ),
+                "a cost bound",
+            ));
+        }
+        return Ok(term);
+    }
     let int_range = int_range_of(cx, elem, container)?;
     let as_list = int_range.as_ref().unwrap_or(container);
     let kind = container_kind(cx, as_list).map_err(|e| range_note(cx, container, e))?;

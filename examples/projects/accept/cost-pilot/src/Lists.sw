@@ -1,6 +1,7 @@
 namespace CostPilot.Lists
 
-import Std (List, Nat)
+import Std (List, Nat, Cost)
+import Std.Cost (O)
 
 -- The time functions here are derived (`f.time`, docs/syntax.md "Time
 -- functions"): each counts the calls its function makes, and the theorems
@@ -19,7 +20,7 @@ theorem reverseOntoTimeIs ∀ (xs acc: List a): List.reverseOnto.time xs acc = x
 theorem reverseTimeIs ∀ (xs: List a): List.reverse.time xs = xs.length + 2 := arithmetic [reverseOntoTimeIs xs []]
 
 --| Reverse by appending each head after the reversed tail.
-def revNaive: List a → List a
+def revNaive: (xs: List a) → List a
   | [] => []
   | [x, ..xs] => List.append (revNaive xs) [x]
 
@@ -36,5 +37,16 @@ theorem revNaiveTimeIs ∀ (xs: List a): 2 * revNaive.time xs = xs.length * xs.l
   | [x, ..rest] =>
     let ih := revNaiveTimeIs rest
     arithmetic [appendTimeIs (revNaive rest) [x], lengthRevNaive rest, Nat.mulSucc rest.length rest.length]
+
+--| The public bounds (D3876): constants hidden, each from its exact count.
+theorem revNaiveQuadratic: revNaive.time ∈ O (n * n) where n := xs.length :=
+  Cost.ofLe _ _ 2 1 (xs => arithmetic [revNaiveTimeIs xs, Cost.leSquare xs.length])
+
+theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
+  Cost.ofLe _ _ 1 2 (xs => arithmetic [reverseTimeIs xs])
+
+--| A map whose function costs `k` a call is linear, whatever the function.
+theorem mapLinear ∀ (k: Nat): List.map.time ∈ O (n) where n := xs.length, fTime := x => k :=
+  Cost.ofLe _ _ (k + 1) 1 (args => arithmetic [List.mapTimeConstant args.fst args.snd k])
 
 test "revNaive.time on three elements" := revNaive.time [1, 2, 3] == 10 ∧ List.reverse.time [1, 2, 3] == 5

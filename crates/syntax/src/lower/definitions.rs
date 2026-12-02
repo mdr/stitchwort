@@ -31,6 +31,68 @@ struct Header {
 }
 
 impl<'f> Lower<'f> {
+    /// A cost bound's statement with its sizes, `t ∈ O(g) where n := e, m
+    /// := e'`: each size becomes a `let` around the bound, `t ∈ O(let n :=
+    /// e; let m := e'; g)`, for the elaborator to bind once it has named
+    /// `t`'s parameters, which the sizes are written in (docs/syntax.md,
+    /// "Time bounds"). Anything else before `where` is an error.
+    fn sized(&self, statement: Expr, sizes: Node<'f>) -> Lowering<Expr> {
+        let mut lets = Vec::new();
+        for size in sizes.children() {
+            let Element::Node(size) = size else { continue };
+            let leaf = size.own_leaves().next();
+            let name = required(leaf.and_then(name), NodeKind::Size, "its name")?;
+            let value = required(size.after(&Tok::ColonEq), NodeKind::Size, "its value")?;
+            let at = required(size.span(), NodeKind::Size, "its tokens")?;
+            lets.push((name, self.expr(value)?, at));
+        }
+        let span = sizes.span().unwrap_or(statement.span());
+        let Expr::Binary(op @ crate::ast::BinOp::In, t, bound, op_span) = &statement else {
+            return Err(Unsupported::Invalid(Box::new(
+                crate::Diagnostic::error(
+                    "E-PARSE",
+                    "`where` after a theorem's statement names the sizes of a cost bound",
+                )
+                .with_label(span, "this `where` has no `∈ O(…)` before it")
+                .with_note("write the bound as `f.time ∈ O(n * n) where n := xs.length`"),
+            )));
+        };
+        let wrap = |g: Expr| {
+            lets.iter()
+                .rev()
+                .fold(g, |body, (name, value, at)| Expr::Let {
+                    name: name.clone(),
+                    ty: None,
+                    value: Box::new(value.clone()),
+                    span: *at,
+                    body: Box::new(body),
+                })
+        };
+        // `O` or a path to it (`Cost.O`); whether it is std's `Cost.O` is
+        // the elaborator's to check, once names resolve.
+        let is_o = |head: &Expr| match head {
+            Expr::Var(name) => name.text == "O" || name.text.ends_with(".O"),
+            Expr::Field(_, name, _) => name.text == "O",
+            _ => false,
+        };
+        let bound = match &**bound {
+            Expr::App(head, g) if is_o(head) => {
+                Expr::App(head.clone(), Box::new(wrap((**g).clone())))
+            }
+            other => {
+                return Err(Unsupported::Invalid(Box::new(
+                    crate::Diagnostic::error(
+                        "E-COST-BOUND",
+                        "`where` after a theorem's statement names the sizes of a cost bound",
+                    )
+                    .with_label(other.span(), "expected `O(…)` here")
+                    .with_note("write the bound as `f.time ∈ O(n * n) where n := xs.length`"),
+                )));
+            }
+        };
+        Ok(Expr::Binary(*op, t.clone(), Box::new(bound), *op_span))
+    }
+
     /// `def f (x: A): R := e`, or with arms, or with no body (a primitive);
     /// `theorem`, `instance`; with `export` or `opaque`.
     pub(super) fn definition(&self, root: Node<'f>) -> Lowering<Vec<Decl>> {
@@ -205,10 +267,14 @@ impl<'f> Lower<'f> {
                 Element::Node(node) if name.is_some() && result.is_none() => match node.kind() {
                     NodeKind::Param => params.push(self.param(node)?),
                     NodeKind::ResultType => {
-                        at_most(node, 2)?;
+                        let sizes = node.child(NodeKind::Sizes);
+                        at_most(node, 2 + usize::from(sizes.is_some()))?;
                         let ty = node.after(&Tok::Colon);
-                        result =
-                            Some(self.expr(required(ty, NodeKind::ResultType, "its type")?)?);
+                        let ty = self.expr(required(ty, NodeKind::ResultType, "its type")?)?;
+                        result = Some(match sizes {
+                            Some(sizes) => self.sized(ty, sizes)?,
+                            None => ty,
+                        });
                     }
                     _ => break,
                 },

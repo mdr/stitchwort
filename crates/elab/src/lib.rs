@@ -29,6 +29,7 @@ mod chain;
 mod check;
 pub mod closing;
 mod congruence;
+mod cost;
 pub use congruence::std_congruence_failures;
 mod arrow_forall;
 #[cfg(test)]

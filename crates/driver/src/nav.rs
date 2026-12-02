@@ -518,15 +518,23 @@ pub fn index_data_within(
     }
     // The equations generated so far, by definition (function-equations §3.4).
     let generated = crate::doc::generated_equations(&session.elab.ev());
+    // And the time bounds proved about it (`f.time ∈ O(…)`), a line each.
+    let bounds = crate::cost_bounds::time_bounds(&session.elab.ev());
     let equations_text = |name: &str| -> Option<String> {
-        let ids = generated.get(name)?;
-        Some(crate::doc::equations_hover(
-            &session.elab.ev(),
-            &session
-                .elab
-                .eq_decider(session.elab.ev().def(ids.first()?.1).span()),
-            ids,
-        ))
+        let equations = generated.get(name).and_then(|ids| {
+            Some(crate::doc::equations_hover(
+                &session.elab.ev(),
+                &session
+                    .elab
+                    .eq_decider(session.elab.ev().def(ids.first()?.1).span()),
+                ids,
+            ))
+        });
+        let bounds = bounds.get(name).map(|lines| lines.join("\n\n"));
+        match (equations, bounds) {
+            (Some(e), Some(b)) => Some(format!("{b}\n\n{e}")),
+            (e, b) => b.or(e),
+        }
     };
     let mut symbols = Vec::with_capacity(index.symbols.len());
     // The links in the docs of the program's declarations that name a
