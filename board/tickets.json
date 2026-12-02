@@ -1,5 +1,5 @@
 {
-  "next": 5592,
+  "next": 5593,
   "tickets": [
     {
       "id": 47,
@@ -37245,7 +37245,7 @@
     {
       "id": 5578,
       "title": "Commit hooks refuse code that doesn't check (D3877): measure first, then a pre-commit 'stitchwort check' of the staged .sw files' namespaces (errors refuse, holes allowed, through the check cache, dependents left to verifier/Overmind) and a pre-merge-commit 'cargo check' of the touched crates; --no-verify stays the escape",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5578",
       "labels": [
@@ -37253,10 +37253,12 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.\n\nStep 1 done (Sonnet, 30 min, est. 35): docs/reviews/SW-5578-commit-check-cost.md. D3879 asks Matt to switch both hooks on with limits.\n\nD3879 (Matt, 2 Dec 2026 16:33): 'accept the recommendation. OK, yes - use git-hooks.nix and prek.' Step 2 started in the same lane.",
+      "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.\n\nStep 1 done (Sonnet, 30 min, est. 35): docs/reviews/SW-5578-commit-check-cost.md. D3879 asks Matt to switch both hooks on with limits.\n\nD3879 (Matt, 2 Dec 2026 16:33): 'accept the recommendation. OK, yes - use git-hooks.nix and prek.' Step 2 started in the same lane.\n\nModel result: Sonnet, worked, 30 + 8 min (est. 35 + 40). tools/fmt files in Syntax or Fmt still take 60-80 s (check includes sub-namespaces) → SW-5592.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "4783feb76 766fb994d 3e4f89398 5d73bd285 87f2919e8 ba73ab99e 6959f0819 7e7ee4cb3 4322f17b0"
+      ]
     },
     {
       "id": 5579,
@@ -37473,6 +37475,22 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5590 (Sonnet), 2 Dec 2026: traces with STITCHWORT_LSP_TRACE=1 show only a ~216 ms sweep step is ever cancelled; version 3's re-check of Day04.Proofs ran ~700 ms to completion and published after version 4 arrived ~100 ms in. Attempts to make the test reliable without a fix failed; chain patch in the lane's scratch (lane-5590/chain.patch, may be cleaned). Opus: concurrency in the live checker.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5592,
+      "title": "stitchwort check: a flag to check one namespace without the namespaces under it, so the commit hook's check of a tools/fmt file in Syntax or Fmt takes seconds, not 60-80 s (the whole project)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5578 step 2, 2 Dec 2026: FollowsBase.sw (own namespace Syntax.FollowsBase) 3.5 s; Lexer.sw (Syntax) 62.9 s; Rules.sw (Fmt) 79.6 s. Passing the file alone gives false errors (it needs its namespace's other files).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
