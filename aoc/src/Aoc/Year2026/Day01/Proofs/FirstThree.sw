@@ -28,7 +28,7 @@ theorem threeEntries ∀ (descending: Bool) (ids: List ContainerId) (ranked: Lis
     3 ≤ ranked.length :=
   let (_, every, _) := ranks
   let (a, b, c, distinct, inIds, _) := top
-  let drawn: ∀ (id: ContainerId) => id ∈ [a, b, c] → id ∈ ranked.map Pair.fst := id three =>
+  let drawn: ∀ (id ∈ [a, b, c]) => id ∈ ranked.map Pair.fst := id three =>
     List.memMap ranked (id, occurrences ids id) (every id (inIds id three)) Pair.fst
   rewrite <- List.lengthMap ranked Pair.fst then List.distinctLength [a, b, c] _ distinct drawn
 
@@ -38,8 +38,8 @@ theorem threeEntries ∀ (descending: Bool) (ids: List ContainerId) (ranked: Lis
 --| (`List.distinctLength`); so the third and the tied fourth are both in
 --| the three, and the first and second can't both join them, but the one
 --| left out is ranked ahead of the third, which can't beat it.
-theorem tiedNoTop ∀ (descending: Bool) (ids: List ContainerId) (a b c d: ContainerId)
-    (countA countB countC: Nat) (rest: List (ContainerId, Nat))
+theorem tiedNoTop ∀ (descending: Bool) (ids: List ContainerId) [a b c d: ContainerId]
+    [countA countB countC: Nat] [rest: List (ContainerId, Nat)]
     (ranks: Ranks ids [(a, countA), (b, countB), (c, countC), ..rest])
     (ordered: List.Pairwise (x y => Ahead descending x.snd y.snd) [(a, countA), (b, countB), (c, countC), ..rest])
     (tied: (d, countC) ∈ rest) (answer: Nat)
@@ -54,7 +54,7 @@ theorem tiedNoTop ∀ (descending: Bool) (ids: List ContainerId) (a b c d: Conta
   let leftOutLoses: ∀ (k: ContainerId) => (k, countC) ∈ [(c, countC), ..rest] → k ∉ [x, y, z] → Void :=
     k later outside =>
       let (kIds, kCount) := listed k countC (Inr (Inr later))
-      let front: ∀ (t: ContainerId) => t ∈ [x, y, z] → t ∈ [a, b] := t inThree =>
+      let front: ∀ (t ∈ [x, y, z]) => t ∈ [a, b] := t inThree =>
         let beaten: Beats descending (occurrences ids t) countC := rewrite kCount then beats t k inThree kIds outside
         match every t (inIds t inThree) with
           | Inl same => Inl (Eq.cong Pair.fst same)
@@ -81,13 +81,7 @@ theorem tiedNoTop ∀ (descending: Bool) (ids: List ContainerId) (a b c d: Conta
             (none => none),
             ()
           )
-          let inThree: ∀ (t: ContainerId) => t ∈ [a, b, c, d] → t ∈ [x, y, z] := t inFour =>
-            match inFour with
-              | Inl same => rewrite <- same then aIn
-              | Inr (Inl same) => rewrite <- same then bIn
-              | Inr (Inr (Inl same)) => rewrite <- same then cIn
-              | Inr (Inr (Inr (Inl same))) => rewrite <- same then dIn
-              | Inr (Inr (Inr (Inr none))) => none.impossible
+          let inThree: ∀ (t ∈ [a, b, c, d]) => t ∈ [x, y, z] := t inFour => cases inFour
           let fits: 4 ≤ 3 := List.distinctLength [a, b, c, d] [x, y, z] four inThree
           Bool.falseNotTrue fits
         else
@@ -175,10 +169,7 @@ theorem firstThreeFails ∀ (descending: Bool) (ids: List ContainerId) (ranked: 
               | True =>
                 let ((d, count), inRest, tied) := (List.anyReads rest _).forward tie
                 let same: count = countC := arithmetic
-                tiedNoTop descending ids a b c d countA countB countC rest ranks ordered
-                  (rewrite <- same then inRest)
-                  answer
-                  top,
+                tiedNoTop descending ids [d := d] ranks ordered (rewrite <- same then inRest) answer top,
     backward = noAnswer =>
       match result: Fail.toResult (() => productOfFirstThree ranked) with
         | Ok answer =>

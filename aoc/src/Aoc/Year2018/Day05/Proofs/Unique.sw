@@ -9,7 +9,7 @@
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
 import Aoc.Year2018.Day05.Spec (..)
-import Std (Bool, DecEq, Eq, List, Relation)
+import Std (Eq, Relation)
 
 --| What `react` does with a unit in front of an already reacted polymer:
 --| the unit and the polymer's first unit go if they react, and otherwise the
@@ -22,13 +22,7 @@ def pushUnit (unit: Unit): (reacted: Polymer) → Polymer
 theorem reactCons ∀ (unit: Unit) (rest: Polymer): react [unit, ..rest] = pushUnit unit (react rest) := byComputing
 
 --| Polarity has two values: opposite of opposite is the same.
-theorem polarityBack ∀ (a b c: Polarity) (ab: a ≠ b) (bc: b ≠ c): a = c := match a, b, c with
-  | Lower, Lower, _ => (ab byComputing).impossible
-  | Upper, Upper, _ => (ab byComputing).impossible
-  | _, Lower, Lower => (bc byComputing).impossible
-  | _, Upper, Upper => (bc byComputing).impossible
-  | Lower, Upper, Lower => byComputing
-  | Upper, Lower, Upper => byComputing
+theorem polarityBack ∀ (a b c: Polarity) (ab: a ≠ b) (bc: b ≠ c): a = c := cases a, b, c
 
 --| A unit that reacts with one that reacts with a third is the third: the
 --| same type, and polarity has only two values.
@@ -59,7 +53,7 @@ theorem reactPairGone ∀ (unit other: Unit) (after: Polymer)
               | [], _ => rewrite back
               | [more, ..rest], fully =>
                 match r: unit.reactsWith more with
-                  | True => (fully.left ((reactsWithIff next more).forward (rewrite Eq.flipped back then r))).impossible
+                  | True => (fully.left ((reactsWithIff next more).forward (rewrite <- back then r))).impossible
                   | False => rewrite back
 
 --| A reaction anywhere in a polymer doesn't change what `react` gives.

@@ -10,7 +10,7 @@
 namespace Aoc.Year2026.Day01.Proofs
 import Aoc.Year2026.Day01 (..)
 import Aoc.Year2026.Day01.Spec (..)
-import Std (Bool, DecEq, Eq, Fail, List, Map, Nat, Ord, Ordering, Pair, Result)
+import Std (Bool, DecEq, List, Map, Nat, Ord, Ordering, Pair)
 
 -- Std candidates: facts about `List.Pairwise` -------------------------------
 
@@ -49,7 +49,7 @@ def Ahead (descending: Bool) (first later: Nat): Prop := if descending then late
 --| `leastCommonIsTop`).
 def TopThree (descending: Bool) (ids: List ContainerId) (answer: Nat): Prop :=
   ∃ (a b c: ContainerId) => [a, b, c].Distinct
-    ∧ (∀ (id: ContainerId) => id ∈ [a, b, c] → id ∈ ids)
+    ∧ (∀ (id ∈ [a, b, c]) => id ∈ ids)
     ∧ (∀ (id other: ContainerId) => id ∈ [a, b, c]
       → other ∈ ids
       → other ∉ [a, b, c]
@@ -64,9 +64,7 @@ theorem leastCommonIsTop ∀ (ids: List ContainerId) (answer: Nat):
     LeastCommonThree ids answer ↔ TopThree False ids answer :=
   { forward = top => top, backward = top => top }
 
-theorem aheadRefl ∀ (descending: Bool) (count: Nat): Ahead descending count count := match descending with
-  | True => arithmetic
-  | False => arithmetic
+theorem aheadRefl ∀ (descending: Bool) (count: Nat): Ahead descending count count := cases
 
 --| A count ahead of the third, which is ahead of a count it doesn't tie
 --| with, beats that count.
@@ -75,25 +73,21 @@ theorem beatsPastThird ∀ (descending: Bool) (count third other: Nat)
     (thirdAhead: Ahead descending third other)
     (untied: (other == third) = False):
     Beats descending count other :=
-  match descending with
-    | True => arithmetic
-    | False => arithmetic
+  cases
 
 --| A count can't beat one ranked ahead of it.
 theorem aheadNotBeaten ∀ (descending: Bool) (first later: Nat)
     (ahead: Ahead descending first later)
     (beaten: Beats descending later first):
     Void :=
-  match descending with
-    | True => arithmetic
-    | False => arithmetic
+  cases descending then arithmetic
 
 -- The ranking -----------------------------------------------------------------
 
 --| `ranked` lists each ID in `ids` once, with how many times it occurs.
 def Ranks (ids: List ContainerId) (ranked: List (ContainerId, Nat)): Prop :=
   (∀ (id: ContainerId) (count: Nat) => (id, count) ∈ ranked → id ∈ ids ∧ count = occurrences ids id)
-    ∧ (∀ (id: ContainerId) => id ∈ ids → (id, occurrences ids id) ∈ ranked)
+    ∧ (∀ (id ∈ ids) => (id, occurrences ids id) ∈ ranked)
     ∧ (ranked.map Pair.fst).Distinct
 
 theorem idCountsRanks ∀ (ids: List ContainerId): Ranks ids (idCounts ids) :=

@@ -7,7 +7,7 @@
 namespace Aoc.Year2026.Day01.Proofs
 import Aoc.Year2026.Day01 (..)
 import Aoc.Year2026.Day01.Spec (..)
-import Std (Fail, List, Result)
+import Std (Fail, List)
 
 theorem part1Correct ∀ (ids: List ContainerId) (answer: Nat)
     (solved: Fail.toResult (() => solvePart1 ids) = Ok answer):
