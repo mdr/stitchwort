@@ -260,8 +260,7 @@ theorem countEdgeOwners ∀ (coordinates: NonEmptyList Location) (owner: Locatio
     (finiteOwners coordinates).count (== owner) = 0 :=
   let keep := finiteKeep (edgeOwners coordinates)
   rewrite List.countFilterMapEq keep owner (owners coordinates) then
-    List.countNone _ _ (pair _ =>
-      match pair with | (location, nearest) => finiteKeepEdge (edgeOwners coordinates) owner location nearest infinite)
+    List.countNone _ _ (pair _ => finiteKeepEdge (edgeOwners coordinates) owner pair.fst pair.snd infinite)
 
 --| A finite area has only one size.
 theorem areaUnique ∀ (coordinates: List Location) (owner: Location) (size other: Nat)
