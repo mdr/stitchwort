@@ -1,5 +1,5 @@
 {
-  "next": 5634,
+  "next": 5638,
   "tickets": [
     {
       "id": 47,
@@ -37833,7 +37833,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L8). Priority goal (Matt, 2 Dec 2026).\n\nStarted 19:39, Opus, est. 60 min. Aim straight for O(n log n) (D3882, balance in Map.Raw).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L8). Priority goal (Matt, 2 Dec 2026).\n\nStarted 19:39, Opus, est. 60 min. Aim straight for O(n log n) (D3882, balance in Map.Raw).\n\nModel result: Opus, worked, 20 min (est. 60). All five targets at O(n log n), no fallback; 22 std lemmas. Statements checked by the orchestrator against plan §1: as written there.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38197,6 +38197,70 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5610 (Sonnet), 2 Dec 2026. Matt's target statements use the where form (docs/proposals/aoc-2026-bounds.md §1).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5634,
+      "title": "arithmetic unfolds Nat.log2 (n + 1) into bitLength.%go and blows up (250M steps once); keep log2/bitLength opaque to it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5635,
+      "title": "arithmetic refuses a literal left factor over 1000, forcing cost bounds like x * 2131; lift or explain the limit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5611, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5636,
+      "title": "Proving guide: stating the unfolded time of a {Fail} map over a lambda (effect plumbing can't be written: use holes a byComputing equation solves, then the std lemma; argument order matters), or a tactic that states 'the unfolded time of f x'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5611, 2 Dec 2026 (parseIdsAtMost, solveAtMost).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5637,
+      "title": "Day 2's Cost.sw compareAtMost (≤ 4) duplicates std Nat.compareTimeAtMost (≤ 3); use the std lemma; also .time vs .failTime naming confusion in dev term (Option.orFail.time doesn't exist, Fail.need.time does)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5611, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
