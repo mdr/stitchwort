@@ -1,5 +1,5 @@
 {
-  "next": 5640,
+  "next": 5642,
   "tickets": [
     {
       "id": 47,
@@ -38019,7 +38019,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5610 (Sonnet), 2 Dec 2026.\n\nOvermind lane stopped at a design question (27 min): atoms already compare up to α and filled-in implicits (matching::same); the real miss is η: arithmetic's conv fallback (omega.rs fn atom) says no for (l => f.time l) vs f.time though byComputing proves them equal. Orchestrator's call: option B, find why conv says no (kernel-adjacent, Opus), A (η-reduce atom keys) only if B is deliberate.",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026.\n\nOvermind lane stopped at a design question (27 min): atoms already compare up to α and filled-in implicits (matching::same); the real miss is η: arithmetic's conv fallback (omega.rs fn atom) says no for (l => f.time l) vs f.time though byComputing proves them equal. Orchestrator's call: option B, find why conv says no (kernel-adjacent, Opus), A (η-reduce atom keys) only if B is deliberate.\n\nModel result: Opus, worked, 17 min (est. 45); Sonnet on Overmind first, stopped at a design question, 27 min. Cause: atoms compared with solved unknowns unfilled, not η; elaborator-only fix, kernel unchanged.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38302,6 +38302,38 @@
       ],
       "epic": "test-infra",
       "body": "Overmind, 2 Dec 2026: bench alone passed on da0d3dcc8 in 368 s.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5640,
+      "title": "Audit elaborator callers of kernel conv (about 60 in crates/elab) for values holding solved-but-unfilled unknowns: conv doesn't look through them and says no (SW-5622's cause in arithmetic); also omega.rs atom's unification fallback is gated on an unsolved unknown in a read-back",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5622 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5641,
+      "title": "E-ARITHMETIC Note 3 can name a difference that isn't the real one (it said 'differ only in l => f.time l and f.time' when the atoms differed by solved unknowns invisible in print), sending a lane the wrong way",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5622, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
