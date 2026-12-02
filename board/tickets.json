@@ -36434,7 +36434,7 @@
     {
       "id": 5531,
       "title": "Operator hover follow-ups (SW-5527): resolve <, <=, >, >= to the Ord method and ++ to Text/List.append; keep the operators map in the check cache so replayed library files show the function too; give |> its type; record the operator token's span in Expr::Binary instead of re-lexing",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5531",
       "labels": [
@@ -36442,7 +36442,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5527, 2 Dec 2026.",
+      "body": "From SW-5527, 2 Dec 2026.\n\nLane: done 1 (comparisons: Nat/Int built-in LessThan/LessEq, Ord.lessThan on other types; ++ -> Text.append/List.append; |> -> the function it applies, with its doc and type). 2: already done by SW-5546 (format 51), skipped. 4 (operator span in Expr::Binary) not done: the variant is matched or built at about 80 sites in 30 files of elab/driver/syntax, so not small; tools/fmt and crates/fmt use the concrete tree (NodeKind::Binary), not Expr, so no formatter sync issue. Existing hover re-lex works.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
