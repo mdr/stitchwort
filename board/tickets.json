@@ -1,5 +1,5 @@
 {
-  "next": 5473,
+  "next": 5481,
   "tickets": [
     {
       "id": 47,
@@ -35297,6 +35297,142 @@
       ],
       "epic": "audit-fuzzing",
       "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5473,
+      "title": "test:all red: search_bench::proof_uses_find_their_lemma_among_the_first_ten hits 'internal error: projecting field 0 of a constructor' (crates/core/src/value.rs:3978) checking Std.Bool.inspect (used in Std.Text.linesFrom.induct) against Std.Doc.Proofs.readsMaybeNil: an internal error in evaluation, likely pair eta (SW-1851) projecting from a constructor; reproduce, find the term, fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:high",
+        "sev:major"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5474,
+      "title": "test:all red: nesting::nested_calls_of_one_definition_unify_under_the_playground_guard now hits E-RESOURCE (nesting.rs:242, expected none): nested calls of one definition exceed the playground's resource guard; likely today's inference changes (SW-5451/5454/5466) or pair eta",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:major"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5475,
+      "title": "test:all red: std_library::lazy_loading_changes_nothing_for_the_rejected_examples: reject/eta-by-shape-recursive.sw's errors differ between lazy and eager loading (E-REFL text); pair eta (SW-1851) area",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5476,
+      "title": "test:all red: import_cost::importing_std_namespaces_stays_within_recorded_step_counts: Map 43.9M steps vs recorded 37.4M (+18%), Float 15.0M vs 11.8M (+27%); find the change (pair eta's extra conversion work, or a new std proof) and fix or re-record with a reason",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "performance",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5477,
+      "title": "test:all red: std_library::small_programs_load_only_the_library_files_they_can_use now also loads Int/Range.sw; and library_tests_run_only_under_the_library_target lists compose (composition stage 2 put compose in std); decide per test whether the expectation or the loading is wrong",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "std-library",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5478,
+      "title": "test:all red: differential::the_evaluators_agree_on_the_prelude_and_every_example: 161 comparisons too big to compare (expected at most 152): the oracle compares less than it did; find the new too-big terms (pair eta, composition examples) and raise or re-record with a reason",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5479,
+      "title": "test:all red: lint_fix::every_membership_hint_is_accounted_for (projects, lint_fix.rs:1029) fails: likely the new L-COMPOSE lint overlapping membership's lambdas, or the fix report changed; reconcile",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5480,
+      "title": "test:all red: no_effect::a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn now sees an L-NAMED-ARGUMENTS hint ('this call passes 2 literals by position'); make the test ignore hints or change its source",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
