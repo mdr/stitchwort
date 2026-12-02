@@ -36318,7 +36318,7 @@
     {
       "id": 5527,
       "title": "VS Code: hovering an operator (%, -, ==, ∈, |>, …) shows its type and documentation, like hovering a function (today it shows only the result type, e.g. Nat)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5527",
       "labels": [
@@ -36326,7 +36326,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'",
+      "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'\n\nProgress: hover on an operator token resolves the function the elaborator built (Nat.mod, Nat.add, Nat.sub, Decidable.holds; ∈ was already List.Mem); built-ins show type and a fixed line. Elab notes operations by whole-operation span (Recorder.operators), driver finds the token in the text (operator_hover.rs). Playground shares crates/lsp so gets it. Not done: library files replayed from the check cache, <, <=, ++ and the rest have no resolved function (type and description only).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
