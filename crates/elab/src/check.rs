@@ -3113,7 +3113,13 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
             cx.e.note_expr(cx, text.span(), &ty, false);
             Ok((term, ty))
         }
-        Expr::Pipe(value, f) => crate::pipe::infer_pipe(cx, value, f),
+        Expr::Pipe(value, f) => {
+            let (term, ty) = crate::pipe::infer_pipe(cx, value, f)?;
+            if let (Term::Def(id), _) = term.spine() {
+                cx.e.note_operator(expr.span(), *id);
+            }
+            Ok((term, ty))
+        }
         Expr::NamedArg(..) | Expr::Spread(..) => Err(out_of_place(cx, expr)),
         // `-k` with nothing expected is an `Int`.
         Expr::Neg(..) => crate::numbers::group(cx, expr, None),
@@ -3122,7 +3128,7 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::Char(c, _) => infer_char(cx, *c),
         Expr::Str(s, _) => infer_text(cx, s),
         Expr::Include(path, span) => infer_include(cx, path, *span),
-        Expr::Binary(BinOp::Append, a, b) => append(cx, a, b),
+        Expr::Binary(BinOp::Append, a, b) => append(cx, expr.span(), a, b),
         Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b) => range(cx, *op, a, b),
         Expr::Type(i, span) => infer_universe(*i, *span),
         Expr::Prop(_) => Ok((Term::Sort(Sort::Prop), Value::Sort(Sort::Type(0)))),
@@ -8518,7 +8524,7 @@ fn is_int_range(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<bool> {
 /// checked against it. While that type is an unknown, the choice waits for
 /// it as a number group's operator does (stage 7, D2126): `1 ++ 2` is
 /// reported once the `1` has taken its default, `Nat`.
-fn append(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
+fn append(cx: &mut Ctx, at: Span, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
     let (a, ty) = infer(cx, a)?;
     let (a, ty) = insert(cx, a, ty)?;
     let b = check(cx, b, &ty)?;
@@ -8526,6 +8532,7 @@ fn append(cx: &mut Ctx, a: &Expr, b: &Expr) -> Result<(Term, Value)> {
         a,
         b,
         ty: ty.clone(),
+        at,
     };
     if let Value::Neutral(Head::Meta(_), _) = force(&cx.g(), ty.clone())? {
         let error = joined.error(cx);
@@ -8541,6 +8548,8 @@ struct Append {
     a: Term,
     b: Term,
     ty: Value,
+    /// The whole operation, where hover on its `++` finds the function.
+    at: Span,
 }
 
 impl Append {
@@ -8549,14 +8558,16 @@ impl Append {
         let text = builtin_data(cx, Builtin::Text)?;
         let list = builtin_data(cx, Builtin::List)?;
         let head = match force(&cx.g(), self.ty.clone())? {
-            Value::Data(d, _) if d == text => Term::Def(builtin_def(cx, Builtin::TextAppend)?),
+            Value::Data(d, _) if d == text => {
+                let id = builtin_def(cx, Builtin::TextAppend)?;
+                cx.e.note_operator(self.at, id);
+                Term::Def(id)
+            }
             Value::Data(d, params) if d == list => {
                 let elem = cx.quote_folded(&params[0])?;
-                Term::app_icit(
-                    Term::Def(builtin_def(cx, Builtin::Append)?),
-                    elem,
-                    Icit::Implicit,
-                )
+                let id = builtin_def(cx, Builtin::Append)?;
+                cx.e.note_operator(self.at, id);
+                Term::app_icit(Term::Def(id), elem, Icit::Implicit)
             }
             _ => return Err(self.error(cx)),
         };
