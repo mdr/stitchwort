@@ -1,5 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
+assertion_line: 742
 expression: "lines(session, d, f)"
 ---
 Std.List.append.time bb026ffb15a79d9214da7ccd77220f8c0df3fafb88dfb660e697ccf9d2da8584

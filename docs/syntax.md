@@ -1929,6 +1929,17 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   and `List.map.time xs f fTime` is `(xs.map fTime).sum + xs.length + 1`
   (`List.mapTimeIs`). Where `f.time` passes a lambda on, its cost is a lambda
   returning the lambda's body's cost; where it passes its own `f`, `fTime`.
+- **A dictionary's methods** (`[auto ord: Ord k]`, then `Ord.compare x y`
+  or `ord.compare x y`; `acc + f x` in a definition generic over `Add`) get
+  a cost parameter each, named after the method (`compareTime: k → k →
+  Nat`, `addTime`), after the function parameters' (SW-5596). Only the
+  methods the definition calls, or passes the dictionary on to a definition
+  that calls, get one. A call `Ord.compare x y` costs 1 (the method) plus
+  `compareTime x y`. At a known instance the caller passes the instance's
+  method's own time, so `List.sortOn.time xs key keyTime Nat.compare.time`,
+  and a definition that sorts `Nat`s, or a type with a derived `Ord`, has no
+  cost parameter for it. `List.sumBy.time xs f fTime addTime` is the same
+  with `Add`.
 - **An effect-polymorphic definition** (`List.map`, whose `f` may perform
   abilities) is timed in a pure use, as the runtimes run it: its row is the
   empty one, and the row's plumbing (`bindIn`, `doneIn` and the like, which
@@ -1937,7 +1948,9 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   generic code, which makes a constant factor more calls: `O` bounds still
   hold, but exact counts are those of the specialised code.
 - **A function value** as the result takes the function's parameters too,
-  after the definition's own (before the cost parameters): `def sumReversed:
+  after the definition's own and before the cost parameters (the order is:
+  own parameters, the function value's, function costs, method costs):
+  `def sumReversed:
   List Nat → Nat := sumAll ∘ reverseAll` has `sumReversed.time xs`, and
   `def addTo (n: Nat): Nat → Nat := compose …` has `addTo.time n x`. It is
   the time of `body x`: a constant (no parameters of its own) isn't a call,
@@ -1945,13 +1958,34 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   1 plus `reverseAll.time xs` plus `sumAll.time (reverseAll xs)`. A
   definition whose body is a lambda (`def addTo (n: Nat): Nat → Nat := k =>
   k + n`) has the lambda's parameter among its own, so its call counts 1.
-  A named function passed where a function is taken (`∘`'s two) is charged
-  by its time function; one that is applied to explicit arguments
-  (`∘` of `∘`, `add 3`) isn't yet.
+  A named function passed where a function is taken (`∘`'s two) costs what
+  a call of it does, as below.
+- **A function that can only fail** (D3880, SW-5605): a definition whose
+  row has only abilities whose every operation returns `Empty` (`{Fail}`,
+  `{Abort}`) is timed up to its first failure, since no handler can resume
+  it. At a call that may fail, `f.time` follows the callee's outcome, as
+  `Fail.toOption` would read it: if it failed, nothing after it is counted;
+  if it finished, the rest is counted with its value. `Fail.fail msg` costs
+  one call plus building `msg` (an argument, built whether or not anything
+  fails). A handler's own work is outside: `f.time` counts `f`'s calls up to
+  the failure, whoever handles it. So `parseIds.time` is linear in the input
+  for valid and invalid inputs alike, and `[0, 5, 0].map small` (failing at
+  `5`) costs no more than `[0, 5]`. Sequencing at such a row (`Effect.bind`,
+  what the runtimes run there, as it isn't specialised away) is a bounded
+  amount of work per call and counts as none, so counts at this row are
+  right up to a constant factor. An effect-polymorphic definition called at
+  such a row (`input.lines.map (line => … .orFail …)`) is charged by its
+  time there, **`f.failTime`**, which keeps the row parameter and stops at
+  the first failure as above (`List.map.failTime xs f fTime`; at the empty
+  row it equals `f.time`). A definition passed as a function
+  (`chars.map Color.fromLetter`, `sumBy distanceTo.uncurry`) costs what a
+  call of it does, as the lambda `x => Color.fromLetter x` would.
 - `E-NO-TIME` (with the reason) for a theorem, a definition that returns a
-  function that takes a function, or performs abilities (a row with
-  abilities in it, `{Fail}`), or calls a function that isn't its parameter
-  (one taken from data or a record).
+  function that takes a function or performs an ability that may resume
+  (one with an operation that returns a value, `{IO}`, `{State s}`), or
+  calls a function that isn't its parameter (one taken from data or a
+  record), or a method of a dictionary that is neither its parameter nor a
+  known instance (a superclass taken from one, `ord.eq`).
 
 ### Time bounds: `O`
 

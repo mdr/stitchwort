@@ -114,7 +114,9 @@ time [checked]. 122 definitions are registered as built-ins
 - **`Map` has no balance proof.** `Map.Raw` is a weight-balanced tree carrying proofs
   that keys are ordered and stored sizes are right (`Map.Tree.Ordered`, `.Sized`). No
   theorem in `std/Map` mentions balance or height [measured by grep], though the file's
-  doc says "Insertion, lookup and removal take O(log n) comparisons".
+  doc says "Insertion, lookup and removal take O(log n) comparisons". (Since SW-5612,
+  D3882: `Map.Raw` also carries `balanced: Map.Tree.Balanced tree`, and
+  `Map.Raw.heightLog` proves height ≤ 3 · log2 (size + 1) + 2.)
 - **The runtime already charges size-dependent costs to natives** in one place:
   `text_build_cost` charges a step per eight characters of an appended or joined text,
   in the counterexample search (`crates/rt/src/prims.rs:940`) [checked]. A cost table
@@ -335,7 +337,7 @@ Estimates in agent time, from similar closed lanes (`f.induct` for guarded arms,
 | 3 | Function and dictionary parameters; `List.map`, `filter`, `foldl` time lemmas | Opus, then Sonnet | 45 + 30 min |
 | 4 | The natives' table, with the growth audit | Sonnet | 2 lanes, 30 min each |
 | 5 | Bounds across std's list and text functions, replacing doc claims with links to theorems | Sonnet | many small lanes |
-| 6 | `Map`: balance invariant, height bound, logarithmic bounds | Opus | 3 to 5 lanes |
+| 6 | `Map`: balance invariant, height bound, logarithmic bounds. **Balance and height done** (SW-5612, D3882, 2 Dec 2026): `Map.Raw`'s field `balanced`, kept by every operation, and `Map.Raw.heightLog`, height ≤ 3 · log2 (size + 1) + 2, in about 520 lines (one lane, not the 900 of §8's estimate). The logarithmic time bounds follow in the AoC bounds chain (L4, L9) | Opus | 3 to 5 lanes |
 
 Stage 0 comes first on purpose. Walk and `byFacts` both saved far less than their
 sketches predicted; here the prediction to test is "about 80 proof lines for §8's list
@@ -474,7 +476,8 @@ bounds, no `O` yet]**
   5 s, 800 KB about 70 s, by either fold (§2.2). Quadratic is expected of a flat buffer;
   the constant looks high for a copy and may be worth a profile. `Text.concat` is the
   fix for users, and a lint could suggest it.
-- `Map`'s doc claims O(log n) with no balance theorem behind it (§2.3).
+- `Map`'s doc claims O(log n) with no balance theorem behind it (§2.3). Fixed by SW-5612
+  (D3882): balance is a field of `Map.Raw` and `Map.Raw.heightLog` bounds the height.
 - No CLI command prints the steps an evaluation took; `check --timings` with
   `STITCHWORT_STEP_PHASES=1` on a `byComputing` theorem was the workaround.
 

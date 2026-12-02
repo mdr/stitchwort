@@ -1845,6 +1845,57 @@ theorem Map.Spec.countEntriesLength ∀ (xs: List (k, v)): Map.Spec.countEntries
 theorem Map.Spec.dropCountEntries ∀ (xs: List (k, v)): List.drop xs (Map.Spec.countEntries xs) = [] :=
   rewrite Map.Spec.countEntriesLength xs then List.dropLength xs
 
+--| A node joined from a left tree of `a` keys and a right one of `b`, with
+--| `a ≤ b ≤ a + 1`, is balanced and holds `a + b + 1` keys, when there are
+--| entries enough for its key and right tree.
+theorem Map.Tree.joinBuiltBalanced ∀ (buildRight: List (k, v) → (Map.Tree k v, List (k, v))) (a b: Nat)
+    (h: ∀ (rest: List (k, v)) => b ≤ List.length rest
+      → Map.Tree.Balanced (buildRight rest).fst ∧ Map.Tree.size (buildRight rest).fst = b)
+    (left: (Map.Tree k v, List (k, v)))
+    (bl: Map.Tree.Balanced left.fst)
+    (sizeLeft: Map.Tree.size left.fst = a)
+    (enough: Succ b ≤ List.length left.snd)
+    (halves: a ≤ b ∧ b ≤ a + 1):
+    Map.Tree.Balanced (Map.Tree.joinBuilt buildRight left).fst
+      ∧ Map.Tree.size (Map.Tree.joinBuilt buildRight left).fst = Succ (a + b) :=
+  match left with
+    | (l, []) => Void.impossible (arithmetic: Void)
+    | (l, [(key, value), ..rest]) =>
+      let right := h rest (arithmetic: b ≤ List.length rest)
+      Both
+        (Both
+          (Both
+            (arithmetic [right.right, halves.left, halves.right])
+            (arithmetic [right.right, halves.left, halves.right]))
+          (Both bl right.left))
+        (arithmetic [right.right])
+
+--| With enough fuel and entries, `buildFuel` makes a balanced tree of
+--| exactly `n` keys: each node's two halves differ by at most one key.
+theorem Map.Tree.buildBalanced ∀ (fuel n: Nat) (xs: List (k, v))
+    (h: n ≤ fuel)
+    (enough: n ≤ List.length xs):
+    Map.Tree.Balanced (Map.Tree.buildFuel fuel n xs).fst ∧ Map.Tree.size (Map.Tree.buildFuel fuel n xs).fst = n :=
+  match fuel, n with
+    | Zero, n => Both Trivial arithmetic
+    | Succ fuel, Zero => Both Trivial byComputing
+    | Succ fuel, Succ m =>
+      let left := Map.Tree.buildBalanced fuel (m / 2) xs arithmetic arithmetic
+      let rest := Map.Tree.buildRest fuel (m / 2) xs arithmetic
+      let dropped := List.lengthDrop xs (m / 2) arithmetic
+      let joined :=
+        Map.Tree.joinBuiltBalanced
+          (rest => Map.Tree.buildFuel fuel (m - m / 2) rest)
+          (m / 2)
+          (m - m / 2)
+          (rest more => Map.Tree.buildBalanced fuel (m - m / 2) rest arithmetic more)
+          (Map.Tree.buildFuel fuel (m / 2) xs)
+          left.left
+          left.right
+          (rewrite rest then arithmetic [dropped])
+          (Both arithmetic arithmetic)
+      Both joined.left (arithmetic [joined.right])
+
 --| The raw map of a sorted list's entries, O(n).
 def Map.Raw.fromSorted [auto ord: Ord k] (xs: List (k, v)) (sorted: Map.Spec.Sorted ord xs): Map.Raw k v := {
   tree = (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).fst,
@@ -1852,7 +1903,13 @@ def Map.Raw.fromSorted [auto ord: Ord k] (xs: List (k, v)) (sorted: Map.Spec.Sor
     (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).fst
     (Map.Spec.headKey (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).snd)
     (Map.Tree.buildWithin ord (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) None xs sorted).left,
-  sized = Map.Tree.buildSized (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs
+  sized = Map.Tree.buildSized (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs,
+  balanced = (Map.Tree.buildBalanced
+    (Map.Spec.countEntries xs)
+    (Map.Spec.countEntries xs)
+    xs
+    (Nat.leRefl (Map.Spec.countEntries xs))
+    (rewrite Map.Spec.countEntriesLength xs then Nat.leRefl (List.length xs))).left
 }
 
 theorem Map.Raw.toListFromSorted ∀ [auto ord: Ord k] (xs: List (k, v))

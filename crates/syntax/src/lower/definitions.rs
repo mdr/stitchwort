@@ -57,14 +57,19 @@ impl<'f> Lower<'f> {
                 .with_note("write the bound as `f.time ∈ O(n * n) where n := xs.length`"),
             )));
         };
+        // Each `let` takes the bound's own span, not its size's: a node's
+        // span runs to its last part's end, and the sizes are written after
+        // the bound, so the `O (…)` call and the `∈` would otherwise take in
+        // the `where`, which is no node.
         let wrap = |g: Expr| {
+            let at = g.span();
             lets.iter()
                 .rev()
-                .fold(g, |body, (name, value, at)| Expr::Let {
+                .fold(g, |body, (name, value, _)| Expr::Let {
                     name: name.clone(),
                     ty: None,
                     value: Box::new(value.clone()),
-                    span: *at,
+                    span: at,
                     body: Box::new(body),
                 })
         };

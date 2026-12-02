@@ -155,6 +155,18 @@ theorem Nat.log2Mono ∀ (a b: Nat) (h: a ≤ b): Nat.log2 a ≤ Nat.log2 b :=
   let more := Nat.bitLengthMono a b h
   (arithmetic [more]: Nat.bitLength a - 1 ≤ Nat.bitLength b - 1)
 
+--| A power of two at most `n` has its exponent at most `n.log2`.
+theorem Nat.leLog2OfPowLe ∀ (e n: Nat) (h: Nat.pow 2 e ≤ n): e ≤ Nat.log2 n :=
+  let below := Nat.ltPowBitLength n
+  match c: Nat.bitLength n ≤ e with
+    | True => arithmetic [Nat.powMono 1 (Nat.bitLength n) e c]
+    | False => (arithmetic: e ≤ Nat.bitLength n - 1)
+
+--| Every number is below its power of two.
+theorem Nat.ltPowTwo ∀ (n: Nat): n < Nat.pow 2 n := match n with
+  | Zero => byComputing
+  | Succ n => arithmetic [Nat.ltPowTwo n]
+
 test "Nat.log2" :=
   Nat.log2 0 == 0 ∧ Nat.log2 1 == 0 ∧ Nat.log2 2 == 1 ∧ Nat.log2 7 == 2 ∧ Nat.log2 8 == 3 ∧ Nat.log2 1024 == 10
 

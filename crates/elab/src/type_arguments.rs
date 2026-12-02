@@ -131,10 +131,13 @@ fn plainly_proposition(
     g: &stitchwort_core::Ev,
     ty: &Value,
 ) -> stitchwort_core::budget::Result<bool> {
-    Ok(match force(g, ty.clone())? {
-        Value::Eq(..) => true,
-        Value::Data(d, _) => g.data(d).sort() == Sort::Prop,
-        Value::Pi(_, _, _, cod, _) => plainly_proposition(g, &cod.apply(g, Value::dummy_var())?)?,
-        _ => false,
-    })
+    let mut ty = ty.clone();
+    loop {
+        match force(g, ty)? {
+            Value::Eq(..) => return Ok(true),
+            Value::Data(d, _) => return Ok(g.data(d).sort() == Sort::Prop),
+            Value::Pi(_, _, _, cod, _) => ty = cod.apply(g, Value::dummy_var())?,
+            _ => return Ok(false),
+        }
+    }
 }

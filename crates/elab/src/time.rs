@@ -30,9 +30,26 @@
 //! parameters and `Nat` for its result: what one call of `p` costs. A call
 //! `p a` adds `pTime a`. A caller passes, for a lambda, a lambda returning
 //! its body's cost, and for its own function parameter, that one's cost
-//! parameter. A call of a function that is neither (one from data, a
-//! dictionary's method) is refused. So `List.map.time xs f fTime` is
-//! `xs.sumBy fTime + xs.length + 1` (std `List.mapTimeIs`).
+//! parameter. A call of a function that is neither (one from data) is
+//! refused. So `List.map.time xs f fTime` is `xs.sumBy fTime + xs.length +
+//! 1` (std `List.mapTimeIs`).
+//!
+//! **Dictionary methods** (SW-5596, docs/proposals/aoc-2026-bounds.md
+//! §3.3). A method is a projection of its dictionary, so a call
+//! `Ord.compare [k] ord x y` costs one call of the method (its `.%`
+//! projection, `ord.compare`, none) and then whatever the dictionary's
+//! field costs on `x y`. For a dictionary parameter that is a cost
+//! parameter, `compareTime: k → k → Nat`, one for each method the
+//! definition calls on it or passes it on to a callee that does, after the
+//! function parameters' (by parameter, then field: [`Member::methods`],
+//! found by walking the body until nothing new turns up, which a group
+//! needs). For a known instance (`Nat`'s, a type's derived `Ord`), it is
+//! the field itself, found by unfolding the instance to its record
+//! ([`Elaborator::known_dictionary`]) without computing the field: a named
+//! function's time on the arguments (`Nat.compare.time`), a lambda's
+//! body's cost, or another dictionary's method's. A caller passes the
+//! same for a callee's method cost parameters. A dictionary that is
+//! neither (a superclass taken from a parameter, one from data) is refused.
 //!
 //! **Effect rows.** An effect-polymorphic definition (`List.map`, whose
 //! `f: a → {e} b`) is timed in a pure use, as the runtimes specialise it
@@ -61,30 +78,47 @@
 //! A session that never names one pays nothing. The callees' are made
 //! first, so naming `f.time` may make several.
 //!
+//! **Rows that can only fail** (D3880). A computation in a row whose
+//! abilities' operations all return an empty type (`Fail`, `Abort`:
+//! [`Elaborator::failing_ops`]) is timed up to its first failure: `Call`
+//! in it is where it stops, since no handler can resume it. `bind comp
+//! next` there costs `comp`'s calls plus `foldComp (x => cost of next x)
+//! (o rest => 0) comp`: `next`'s only if `comp` finished, as
+//! `Fail.toOption` would read it. The sequencing itself (`Effect.bind`,
+//! `translate`: `Env::is_effect_plumbing`) is charged as free, as the row
+//! eliminators are at the empty row, though at this row the runtimes do
+//! run it: a bounded amount per call, so the count is right up to a
+//! constant factor. An effect-polymorphic definition called at such a row
+//! is charged by `f.failTime`, made the same way with its row parameters
+//! kept ([`Member::failing`]); at the empty row it equals `f.time`.
+//!
 //! **A function value** (`def f: A → B := g ∘ h`; L6 of
 //! `docs/proposals/aoc-2026-bounds.md`). When a definition's type, past its
 //! arity (the lambdas of its body), still has arrows, `f.time` takes those
-//! eta parameters after `f`'s own and before the cost parameters, and each
-//! leaf is costed as the application `leaf x…`. A constant (arity 0) isn't a
-//! call, so it adds no `1 +`: `f.time x` is `Function.compose`'s time (1 plus
-//! both calls), which the runtimes count as `g ∘ h` applied. A definition with
-//! parameters is a call and keeps its `1 +`. A named function passed as a
-//! function argument (`g`, `h`) is charged by its own time function
-//! ([`Walk::named_function_cost`]); one applied to explicit arguments isn't.
+//! eta parameters, and each leaf is costed as the application `leaf x…`. A
+//! constant (arity 0) isn't a call, so it adds no `1 +`: `f.time x` is
+//! `Function.compose`'s time (1 plus both calls), which the runtimes count
+//! as `g ∘ h` applied. A definition with parameters is a call and keeps its
+//! `1 +`. A named function passed as a function argument (`g`, `h`) is
+//! charged as the lambda `x => g … x` ([`Walk::named_cost_function`]).
+//!
+//! **Parameter order.** `f.time` (and `f.failTime`) takes `f`'s own
+//! parameters, then the eta parameters, then a cost parameter for each
+//! function parameter, then one for each dictionary method.
 //!
 //! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
 //! definition, or one it calls, whose result is a function taking a
-//! function, or a
-//! computation with abilities in its row, or that calls a function it
-//! wasn't given as a parameter; one not yet checked. Handled effects are
-//! out of scope (§6.3).
+//! function, or a computation in a row with an ability that may resume, or
+//! that calls a function it wasn't given as a parameter; one not yet
+//! checked. Handled effects are out of scope (§6.3).
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use num_bigint::BigUint;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
-use stitchwort_core::{DefId, Icit, Name, ProofMark, Term};
+use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term};
 use stitchwort_syntax::ast::{self, Decl};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -92,6 +126,10 @@ use crate::{Elaborator, Global, kernel};
 
 /// The suffix of a derived time function's name.
 pub(crate) const SUFFIX: &str = "time";
+
+/// The suffix of an effect-polymorphic definition's time at a row whose
+/// abilities can only fail ([`Member::failing`]).
+pub(crate) const FAIL_SUFFIX: &str = "failTime";
 
 /// Why a time function can't be made, for `E-NO-TIME`.
 type Why = String;
@@ -110,16 +148,39 @@ struct Member {
     /// The parameters that are functions (a helper's `%rec`), each of
     /// which gets a cost parameter after all the original ones, in order.
     functions: Vec<usize>,
+    /// The dictionary methods it calls, its callees' included: each gets
+    /// a cost parameter after the functions', in this order (by
+    /// parameter, then field). Found by walking the body ([`Discovery`]).
+    methods: Vec<Method>,
     /// It is a call in the counter's unit: its time adds 1.
     counted: bool,
     /// A `decreasing` definition's wrapper over its `f.%go`.
     wrapper: bool,
+    /// Its time at rows that can only fail, `f.failTime`: its row
+    /// parameters are kept (only its divergence indices are `Total`), and
+    /// it is used where it is called at such a row.
+    failing: bool,
+}
+
+/// A method of a dictionary parameter that a time function takes the cost
+/// of: the parameter's position, its interface, and the method's field.
+pub(crate) type Method = (usize, DataId, usize);
+
+/// What a walk in search of a group's methods ([`Elaborator::fix_methods`])
+/// finds: the methods a member needs a cost parameter for, and the
+/// definitions whose time functions it reaches but that aren't made yet
+/// (through a known instance's method, which no body names).
+#[derive(Default)]
+struct Discovery {
+    wanted: RefCell<Vec<Method>>,
+    missing: RefCell<Vec<DefId>>,
 }
 
 /// How a call to `id` is charged: by its time function (with the
-/// positions of its function parameters), or as one native call.
+/// positions of its function parameters and the methods it takes the cost
+/// of), or as one native call.
 enum Callee {
-    Time(DefId, Vec<usize>),
+    Time(DefId, Vec<usize>, Vec<Method>),
     Native,
     Free,
 }
@@ -136,24 +197,26 @@ impl Elaborator {
                 // `f.time` as one name, or as a field of `f`.
                 let written = match r {
                     crate::module::Ref::Name(name) => name.text.clone(),
-                    crate::module::Ref::Dot(owner, field, None) if field == SUFFIX => {
-                        format!("{}.{SUFFIX}", owner.text)
+                    crate::module::Ref::Dot(owner, field, None)
+                        if field == SUFFIX || field == FAIL_SUFFIX =>
+                    {
+                        format!("{}.{field}", owner.text)
                     }
                     _ => continue,
                 };
-                if let Some(id) = self.named_time_owner(&written)
-                    && !owners.contains(&id)
+                if let Some(key) = self.named_time_owner(&written)
+                    && !owners.contains(&key)
                 {
-                    owners.push(id);
+                    owners.push(key);
                 }
             }
         }
-        for id in owners {
-            if self.caches.time_skips.borrow().contains_key(&id) {
+        for (id, failing) in owners {
+            if (self.caches.time_skips.borrow()).contains_key(&(id, failing)) {
                 continue;
             }
-            if let Err(why) = self.time_of(id, &mut Vec::new()) {
-                self.caches.time_skips.borrow_mut().insert(id, why);
+            if let Err(why) = self.time_of(id, failing, &mut Vec::new()) {
+                (self.caches.time_skips.borrow_mut()).insert((id, failing), why);
             }
         }
     }
@@ -162,20 +225,28 @@ impl Elaborator {
     /// in the current scope), for a caller outside a module: the cost
     /// audit. `E-NO-TIME` if it can't be made.
     pub fn make_time(&mut self, owner: &str) -> std::result::Result<(), Diagnostic> {
-        let written = format!("{owner}.{SUFFIX}");
-        let Some(id) = self.named_time_owner(&written) else {
+        self.make_time_named(&format!("{owner}.{SUFFIX}"))
+    }
+
+    /// [`Self::make_time`] for a time function's full name: `f.time`, or
+    /// `f.failTime`.
+    pub fn make_time_named(&mut self, written: &str) -> std::result::Result<(), Diagnostic> {
+        let Some((id, failing)) = self.named_time_owner(written) else {
             return Ok(());
         };
-        self.time_of(id, &mut Vec::new())
+        self.time_of(id, failing, &mut Vec::new())
             .map(|_| ())
-            .map_err(|why| no_time_error(self, id, Span::NOWHERE, &why))
+            .map_err(|why| no_time_error(self, id, failing, Span::NOWHERE, &why))
     }
 
     /// The definition `written` names the time function of, if it names
     /// one not made yet: `f.time` for a function `f` (a constant's `.time`
-    /// is a dot call on its value).
-    fn named_time_owner(&self, written: &str) -> Option<DefId> {
-        let owner = written.strip_suffix(SUFFIX)?.strip_suffix('.')?;
+    /// is a dot call on its value), or `f.failTime` (with `true`).
+    fn named_time_owner(&self, written: &str) -> Option<(DefId, bool)> {
+        let (owner, failing) = match written.strip_suffix(FAIL_SUFFIX) {
+            Some(owner) => (owner.strip_suffix('.')?, true),
+            None => (written.strip_suffix(SUFFIX)?.strip_suffix('.')?, false),
+        };
         let crate::scope::Resolved::Found {
             global: Global::Def(id),
             rest,
@@ -184,28 +255,32 @@ impl Elaborator {
         else {
             return None;
         };
-        let missing = self.scope.get(&self.time_key(id)).is_none();
+        let missing = self.scope.get(&self.time_key(id, failing)).is_none();
         let def = self.kernel.def(id);
         let takes = def.arity() > 0 || is_function(def.ty());
-        (rest.is_empty() && missing && takes).then_some(id)
+        (rest.is_empty() && missing && takes).then_some((id, failing))
     }
 
     /// The key a definition's time function is in scope under.
-    fn time_key(&self, id: DefId) -> String {
-        format!("{}.{SUFFIX}", self.def_key(id))
+    fn time_key(&self, id: DefId, failing: bool) -> String {
+        let suffix = if failing { FAIL_SUFFIX } else { SUFFIX };
+        format!("{}.{suffix}", self.def_key(id))
     }
 
     fn time_of(
         &mut self,
         owner: DefId,
-        making: &mut Vec<DefId>,
+        failing: bool,
+        making: &mut Vec<(DefId, bool)>,
     ) -> std::result::Result<DefId, Why> {
-        if let Some(Global::Def(t)) = self.scope.get(&self.time_key(owner)).map(|(g, _)| g) {
+        if let Some(Global::Def(t)) =
+            (self.scope.get(&self.time_key(owner, failing))).map(|(g, _)| g)
+        {
             return Ok(t);
         }
         // One level per callee not yet made, down a chain of calls.
         nesting(self)?;
-        if making.contains(&owner) {
+        if making.contains(&(owner, failing)) {
             return Err(format!(
                 "`{}` is reached again while its time is being made",
                 self.kernel.def(owner).name()
@@ -219,14 +294,17 @@ impl Elaborator {
             Some(group) => group.to_vec(),
             None => vec![owner],
         };
-        making.extend(&ids);
+        making.extend(ids.iter().map(|&id| (id, failing)));
         let mut members = Vec::new();
         for &id in &ids {
-            members.push(self.member(id)?);
+            members.push(self.member(id, failing)?);
         }
         // The callees outside the group first: their time functions are
-        // final before this group's are checked.
+        // final before this group's are checked. Each is called at the pure
+        // rows, or at one that can only fail; the rows are read after this
+        // member's own are put in, as its time function has them.
         let mut callees = Vec::new();
+        let mut bare = Vec::new();
         for m in &members {
             let body = self
                 .kernel
@@ -234,36 +312,79 @@ impl Elaborator {
                 .computing_body()
                 .cloned()
                 .expect("final");
-            collect_callees(self, &body, &mut callees)?;
+            let tree =
+                self.pure_rows(m, body.peel_lams(m.params.len()).clone(), 0, m.params.len())?;
+            collect_callees(self, &tree, &mut callees, &mut bare)?;
             if !m.eta.is_empty() {
-                collect_leaf_heads(self, body.peel_lams(m.params.len()), &mut callees)?;
+                collect_leaf_heads(self, &tree, &mut callees)?;
             }
         }
-        for callee in callees {
+        // A definition named without arguments is charged only if it is
+        // passed as a function, so one whose time can't be made is refused
+        // only there.
+        for id in bare {
+            if !ids.contains(&id)
+                && self.charged_by_time(id)
+                && !callees.iter().any(|(c, _)| *c == id)
+                && self.interface_member(id).is_none()
+            {
+                let _ = self.time_of(id, false, making);
+            }
+        }
+        for (callee, at_failing) in callees {
             if ids.contains(&callee) || !self.charged_by_time(callee) {
                 continue;
             }
-            self.time_of(callee, making).map_err(|why| {
+            // A method returning a function is charged where it is called,
+            // by its dictionary's cost ([`Walk::method_call_cost`]), not by
+            // a time function over its eta parameters.
+            if self.interface_member(callee).is_some()
+                && !(self.member(callee, at_failing)).is_ok_and(|m| m.eta.is_empty())
+            {
+                continue;
+            }
+            self.time_of(callee, at_failing, making).map_err(|why| {
                 format!(
-                    "it calls `{}`, whose time isn't made: {why}",
-                    self.kernel.def(callee).name()
+                    "it calls `{}`, whose time{} isn't made: {why}",
+                    self.kernel.def(callee).name(),
+                    if at_failing {
+                        " at a row that can only fail"
+                    } else {
+                        ""
+                    }
                 )
             })?;
         }
         // The bodies first with a stand-in for each member's time function,
-        // so that a refusal leaves no declared definition without a body.
-        for m in &mut members {
-            m.time = Some(DefId(usize::MAX));
+        // so that a refusal leaves no declared definition without a body;
+        // these walks also find the methods each member takes the cost of,
+        // and the time functions a known instance's method reaches.
+        loop {
+            let missing = self.fix_methods(&mut members)?;
+            if missing.is_empty() {
+                break;
+            }
+            for callee in missing {
+                self.time_of(callee, false, making).map_err(|why| {
+                    format!(
+                        "it calls `{}` through an instance, whose time isn't made: {why}",
+                        self.kernel.def(callee).name()
+                    )
+                })?;
+            }
         }
         for m in &members {
-            self.time_body(m, &members)?;
+            self.caches
+                .time_methods
+                .borrow_mut()
+                .insert((m.id, m.failing), m.methods.clone());
         }
         for m in &mut members {
             m.time = Some(self.declare_time(m)?);
         }
         let mut bodies = Vec::new();
         for m in &members {
-            bodies.push((m.time.unwrap(), self.time_body(m, &members)?));
+            bodies.push((m.time.unwrap(), self.time_body(m, &members, None)?));
         }
         kernel::define_group(&mut self.kernel, &self.tables, &bodies)
             .map_err(|d| format!("the kernel refused it: {}", d.message))?;
@@ -272,12 +393,12 @@ impl Elaborator {
             if let Some(item) = self.unit.module.item {
                 self.unit.module.note_def(time, item);
             }
-            let key = self.time_key(m.id);
+            let key = self.time_key(m.id, failing);
             let span = self.kernel.def(m.id).span();
             self.scope.insert(&key, Global::Def(time), span, false);
             self.tables.helper_keys.add(key);
         }
-        making.retain(|id| !ids.contains(id));
+        making.retain(|(id, _)| !ids.contains(id));
         Ok(members
             .iter()
             .find(|m| m.id == owner)
@@ -294,11 +415,12 @@ impl Elaborator {
             && def.arity() > 0
             && !self.kernel.env.builtins().has_native(id)
             && self.kernel.env.row_glue(id).is_none()
+            && !self.kernel.env.is_effect_plumbing(id)
     }
 
     /// Reads `id`'s parameters off its type, refusing what time functions
     /// don't cover. A function parameter `p` gets a cost parameter, `pTime`.
-    fn member(&self, id: DefId) -> std::result::Result<Member, Why> {
+    fn member(&self, id: DefId, failing: bool) -> std::result::Result<Member, Why> {
         let def = self.kernel.def(id);
         let name = def.name().to_string();
         if def.proof() {
@@ -341,13 +463,17 @@ impl Elaborator {
                 "`{name}` returns a type former, which is never computed"
             ));
         }
+        // A computation that can only fail is timed up to its first
+        // failure (D3880); one that may resume depends on its handler.
         let comp = self.kernel.env.registry().data(Builtin::Comp);
-        if let Term::Data(d, _) = ty
+        if let Term::Data(d, args) = ty
             && Some(*d) == comp
+            && !(args.len() == 3 && self.failing_ops(&args[0], &args[1]))
         {
             return Err(format!(
-                "`{name}` performs abilities: its cost depends on the handler, and time \
-                 functions cover pure definitions only"
+                "`{name}` performs abilities that may resume: its cost depends on the \
+                 handler, and time functions cover pure definitions and ones whose \
+                 abilities can only fail (`Fail`, `Abort`)"
             ));
         }
         let wrapper = !helper
@@ -360,12 +486,13 @@ impl Elaborator {
                  where it's called"
             ));
         }
-        Ok(Member {
+        let m = Member {
             id,
             time: None,
             params,
             eta,
             functions,
+            methods: Vec::new(),
             // A constant (arity 0) isn't a call: its time is its value's,
             // on the eta parameters.
             counted: !wrapper
@@ -373,7 +500,95 @@ impl Elaborator {
                 && (!helper || name.ends_with(".%step"))
                 && !self.kernel.env.is_if_glue(id),
             wrapper,
-        })
+            failing,
+        };
+        if failing && !self.row_constants(&m).iter().any(|(_, _, row)| *row) {
+            return Err(format!(
+                "`{name}` has no effect row: its time is `{name}.{SUFFIX}`"
+            ));
+        }
+        Ok(m)
+    }
+
+    /// Whether the row with operations `op` and results `res` (a
+    /// computation's `Comp op res`) has only abilities whose every
+    /// operation returns an empty type, such as `Fail` and `Abort`: no
+    /// handler can resume it, so a `Call` in it is where it stops. Read off
+    /// the terms the elaborator builds for a row: `Plus` of each ability,
+    /// ending in the empty row's `NoOp`.
+    fn failing_ops(&self, op: &Term, res: &Term) -> bool {
+        // A row nests one `Plus` per ability written, which is unbounded.
+        // Out of stack counts as "not only failing", the cautious answer.
+        if self.kernel.machine.budget.nesting("elaborator").is_err() {
+            return false;
+        }
+        let registry = self.kernel.env.registry();
+        let (op_head, op_args) = spine(op.strip_loc());
+        let (res_head, res_args) = spine(res.strip_loc());
+        let is_def =
+            |t: &Term, b: Builtin| matches!(t, Term::Def(id) if registry.def(b) == Some(*id));
+        let empty_row = |args: &[(&Rc<Term>, Icit)]| {
+            matches!(args, [(row, _)] if matches!(row.strip_loc(),
+                Term::Ctor(d, c, xs) if registry.ctor(Builtin::RowEmpty) == Some((*d, *c)) && xs.is_empty()))
+        };
+        // The end of a row: no operations.
+        let no_op = match op_head {
+            Term::Data(d, xs) => registry.data(Builtin::NoOp) == Some(*d) && xs.is_empty(),
+            head => is_def(head, Builtin::RowOp) && empty_row(&op_args),
+        };
+        if no_op {
+            return match res_head {
+                head if is_def(head, Builtin::NoRes) => res_args.is_empty(),
+                head => is_def(head, Builtin::RowRes) && empty_row(&res_args),
+            };
+        }
+        let Term::Data(d, xs) = op_head else {
+            return false;
+        };
+        // `{l, r}`: both sides.
+        if registry.data(Builtin::Plus) == Some(*d) {
+            return xs.len() == 2
+                && is_def(res_head, Builtin::PlusRes)
+                && res_args.len() == 4
+                && self.failing_ops(&xs[0], res_args[2].0)
+                && self.failing_ops(&xs[1], res_args[3].0);
+        }
+        // One ability, with its parameters: its results are its `%res`, on
+        // the same parameters, and each operation's is an empty type.
+        let Some(ability) = self.tables.abilities.iter().find(|a| a.op_data == *d) else {
+            return false;
+        };
+        let same_params = res_args.len() == xs.len()
+            && (res_args.iter().zip(xs.iter()))
+                .all(|((a, _), x)| stitchwort_core::value::same_term(a, x));
+        if !op_args.is_empty()
+            || !same_params
+            || !matches!(res_head, Term::Def(r) if *r == ability.res)
+        {
+            return false;
+        }
+        let res_def = self.kernel.def(ability.res);
+        let Some(body) = res_def.computing_body() else {
+            return false;
+        };
+        self.all_leaves_empty(body.peel_lams(res_def.arity()))
+    }
+
+    /// Whether every leaf of the case tree `tree` is a data type with no
+    /// constructors.
+    fn all_leaves_empty(&self, tree: &Term) -> bool {
+        if self.kernel.machine.budget.nesting("elaborator").is_err() {
+            return false;
+        }
+        match tree.strip_loc() {
+            Term::Case(_, _, branches) => (branches.iter()).all(|b| {
+                b.body
+                    .as_ref()
+                    .is_none_or(|body| self.all_leaves_empty(body))
+            }),
+            Term::Data(d, _) => self.kernel.data(*d).ctors().is_empty(),
+            _ => false,
+        }
     }
 
     /// Declares `m`'s time function: `m`'s parameters, then a cost function
@@ -400,6 +615,28 @@ impl Elaborator {
                 ProofMark::NotProof,
             ));
         }
+        let names = method_names(self, m);
+        for (j, &(k, iface, field)) in m.methods.iter().enumerate() {
+            // In the context of the `n` parameters, the eta parameters and
+            // the cost parameters before this one: the dictionary is
+            // parameter `k`, of type `iface arg`.
+            let before = m.eta.len() + m.functions.len() + j;
+            let dom = (m.params[k].2)
+                .shift(g, n - k + before, 0)
+                .map_err(|d| d.to_string())?;
+            let Term::Data(_, args) = dom.strip_loc() else {
+                return Err("a dictionary parameter's type isn't its interface".into());
+            };
+            let arg = args.first().ok_or("an interface without a parameter")?;
+            let dict = Term::Var(n - 1 - k + before);
+            let (ty, arrows) = self.method_type(iface, field, arg, &dict)?;
+            binders.push((
+                names[j].clone(),
+                Icit::Explicit,
+                with_codomain_after(&ty, arrows, &nat),
+                ProofMark::NotProof,
+            ));
+        }
         // A pure use: the row parameters' constants in the later types, so
         // a function parameter's `{e} b` is `b` ([`Self::pure_rows`]).
         for (pos, binder) in binders.iter_mut().enumerate() {
@@ -410,8 +647,9 @@ impl Elaborator {
             Term::Pi(x.clone(), *i, Rc::new(dom.clone()), Rc::new(cod), *mark)
         });
         let def = self.kernel.def(m.id);
-        let name: Name = format!("{}.{SUFFIX}", def.name()).into();
-        let path: Name = format!("{}.{SUFFIX}", def.path()).into();
+        let suffix = if m.failing { FAIL_SUFFIX } else { SUFFIX };
+        let name: Name = format!("{}.{suffix}", def.name()).into();
+        let path: Name = format!("{}.{suffix}", def.path()).into();
         let span = def.span();
         kernel::declare_def_at(&mut self.kernel, &self.tables, &name, &path, &ty, span)
             .map_err(|d| format!("its type was refused: {}", d.message))
@@ -424,11 +662,16 @@ impl Elaborator {
 
     /// `m`'s time function's body: its parameters and cost parameters
     /// bound, then `m`'s case tree with each leaf's cost.
-    fn time_body(&self, m: &Member, group: &[Member]) -> std::result::Result<Term, Why> {
+    fn time_body(
+        &self,
+        m: &Member,
+        group: &[Member],
+        discovery: Option<&Discovery>,
+    ) -> std::result::Result<Term, Why> {
         let def = self.kernel.def(m.id);
         let body = def.computing_body().cloned().expect("final");
         let n = m.params.len();
-        let c = m.functions.len();
+        let c = m.functions.len() + m.methods.len();
         let e = m.eta.len();
         let tree = body.peel_lams(n);
         let tree = if c + e > 0 {
@@ -444,6 +687,7 @@ impl Elaborator {
             group,
             n,
             c,
+            discovery,
         };
         let tree = walk.tree(&tree, 0)?;
         let mut names: Vec<(Name, Icit, ProofMark)> = (m.params.iter().chain(&m.eta))
@@ -456,17 +700,207 @@ impl Elaborator {
                 ProofMark::NotProof,
             ));
         }
+        for x in method_names(self, m) {
+            names.push((x, Icit::Explicit, ProofMark::NotProof));
+        }
         Ok(names.into_iter().rev().fold(tree, |body, (x, i, mark)| {
             Term::Lam(x, i, Rc::new(body), mark)
         }))
     }
+
+    /// Walks each member's body until the methods every member takes the
+    /// cost of are settled: a member's own calls of its dictionaries'
+    /// methods, and those of the members and callees it passes the
+    /// dictionaries to, which may be found only once another member's are.
+    /// Returns the definitions whose time functions the walks reached
+    /// unmade (made by the caller, which then walks again).
+    fn fix_methods(&self, members: &mut [Member]) -> std::result::Result<Vec<DefId>, Why> {
+        for m in members.iter_mut() {
+            m.time.get_or_insert(DefId(usize::MAX));
+        }
+        loop {
+            let mut changed = false;
+            let mut missing = Vec::new();
+            for i in 0..members.len() {
+                let found = Discovery::default();
+                self.time_body(&members[i], members, Some(&found))?;
+                for w in found.wanted.into_inner() {
+                    if !members[i].methods.contains(&w) {
+                        members[i].methods.push(w);
+                        changed = true;
+                    }
+                }
+                members[i].methods.sort_by_key(|&(k, _, field)| (k, field));
+                for id in found.missing.into_inner() {
+                    if !missing.contains(&id) {
+                        missing.push(id);
+                    }
+                }
+            }
+            if !changed || !missing.is_empty() {
+                return Ok(missing);
+            }
+        }
+    }
+
+    /// The methods `id`'s time function, already made, takes the cost of:
+    /// remembered when it was made, or found again the same way.
+    fn methods_of(&self, id: DefId, failing: bool) -> std::result::Result<Vec<Method>, Why> {
+        if let Some(methods) = self.caches.time_methods.borrow().get(&(id, failing)) {
+            return Ok(methods.clone());
+        }
+        let ids: Vec<DefId> = match self.kernel.def(id).group() {
+            Some(group) => group.to_vec(),
+            None => vec![id],
+        };
+        let mut members = Vec::new();
+        for &m in &ids {
+            members.push(self.member(m, failing)?);
+        }
+        if !self.fix_methods(&mut members)?.is_empty() {
+            return Err(format!(
+                "`{}`'s callees' times aren't made",
+                self.kernel.def(id).name()
+            ));
+        }
+        let mut cache = self.caches.time_methods.borrow_mut();
+        for m in &members {
+            cache.insert((m.id, failing), m.methods.clone());
+        }
+        Ok(cache[&(id, failing)].clone())
+    }
+
+    /// If `id` is an interface's method (`Ord.compare`) or its record's own
+    /// projection (`Ord.%compare`): the interface, the field, and whether a
+    /// call of it is counted (a method is; a `.%` projection isn't).
+    fn interface_member(&self, id: DefId) -> Option<(DataId, usize, bool)> {
+        self.tables.interfaces.iter().find_map(|(d, info)| {
+            if let Some(field) = info.methods.iter().position(|m| *m == id) {
+                Some((*d, field, true))
+            } else {
+                let field = info.projections.iter().position(|p| *p == id)?;
+                Some((*d, field, false))
+            }
+        })
+    }
+
+    /// The type of field `field` of the dictionary `dict` of `iface arg`
+    /// (both terms in the same context), with the number of arguments a
+    /// call of it takes: its field type's arrows, which a cost function
+    /// takes the same of.
+    fn method_type(
+        &self,
+        iface: DataId,
+        field: usize,
+        arg: &Term,
+        dict: &Term,
+    ) -> std::result::Result<(Term, usize), Why> {
+        let g = &self.ev();
+        let method = self.tables.interfaces[&iface].methods[field];
+        // `[a: Type] → [auto d: I a] → T`.
+        let Term::Pi(_, _, _, rest, _) = self.kernel.def(method).ty().strip_loc() else {
+            return Err("a method's type".into());
+        };
+        let Term::Pi(_, _, _, result, _) = rest.strip_loc() else {
+            return Err("a method's type".into());
+        };
+        let dict = dict.shift(g, 1, 0).map_err(|d| d.to_string())?;
+        let ty = (result.instantiate(g, &dict))
+            .and_then(|t| t.instantiate(g, arg))
+            .map_err(|d| d.to_string())?;
+        let field_ty = &self.kernel.data(iface).ctors()[0].fields[field].1;
+        let mut arrows = 0;
+        let mut t = field_ty.strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = t {
+            arrows += 1;
+            t = cod.strip_loc();
+        }
+        Ok((ty, arrows))
+    }
+
+    /// The fields of the dictionary `dict`, if it computes to a record by
+    /// unfolding instances and the definitions they are built with
+    /// (`Ord.fromCompare`), without computing any field: so a field that
+    /// is a named function stays that function, whose time is known.
+    fn known_dictionary(&self, dict: &Term) -> Option<Vec<Rc<Term>>> {
+        self.kernel.machine.budget.nesting("elaborator").ok()?;
+        let g = &self.ev();
+        let mut t = dict.clone();
+        for _ in 0..64 {
+            let (head, args) = spine(t.strip_loc());
+            let args: Vec<Rc<Term>> = args.into_iter().map(|(a, _)| a.clone()).collect();
+            let next = match head {
+                Term::Ctor(_, _, fields) if args.is_empty() => return Some(fields.clone()),
+                Term::Def(id) => {
+                    let def = self.kernel.def(*id);
+                    if def.proof() || args.len() != def.arity() {
+                        return None;
+                    }
+                    let whole = def.computing_body()?;
+                    if whole.count_lams() < args.len() {
+                        return None;
+                    }
+                    // The last parameter first: argument `j` is outside
+                    // the `j` parameters before it, still bound.
+                    let mut body = whole.peel_lams(args.len()).clone();
+                    for (j, a) in args.iter().enumerate().rev() {
+                        body = body.instantiate(g, &a.shift(g, j, 0).ok()?).ok()?;
+                    }
+                    body
+                }
+                Term::Let(_, _, v, b, _, _) if args.is_empty() => b.instantiate(g, v).ok()?,
+                Term::Lam(_, _, b, _) if !args.is_empty() => {
+                    let body = b.instantiate(g, &args[0]).ok()?;
+                    args[1..].iter().fold(body, |f, a| {
+                        Term::App(Rc::new(f), a.clone(), Icit::Explicit)
+                    })
+                }
+                Term::Proj(_, i, r) if args.is_empty() => {
+                    Term::clone(self.known_dictionary(r)?.get(*i)?)
+                }
+                _ => return None,
+            };
+            t = next;
+        }
+        None
+    }
+}
+
+/// The names of `m`'s methods' cost parameters: `compareTime`, or with the
+/// dictionary's name first where two dictionaries' methods share a field
+/// name (`ordACompareTime`).
+fn method_names(e: &Elaborator, m: &Member) -> Vec<Name> {
+    let field_name = |&(_, iface, field): &Method| -> String {
+        e.kernel.data(iface).ctors()[0].fields[field].0.to_string()
+    };
+    m.methods
+        .iter()
+        .map(|method| {
+            let f = field_name(method);
+            let shared = (m.methods.iter())
+                .filter(|other| field_name(other) == f)
+                .count()
+                > 1;
+            let mut chars = f.chars();
+            let name = match chars.next() {
+                Some(c) if shared => format!(
+                    "{}{}{}Time",
+                    m.params[method.0].0,
+                    c.to_uppercase(),
+                    chars.as_str()
+                ),
+                _ => format!("{f}Time"),
+            };
+            name.into()
+        })
+        .collect()
 }
 
 impl Elaborator {
     /// The effect-row parameters of `m` (`[e: Effects]`) and its divergence
-    /// indices, by position, each with the constant a pure use gives it:
-    /// the empty row, and `Total`.
-    fn row_constants(&self, m: &Member) -> Vec<(usize, Term)> {
+    /// indices, by position, each with the constant a pure use gives it
+    /// (the empty row, and `Total`) and whether it is a row.
+    fn row_constants(&self, m: &Member) -> Vec<(usize, Term, bool)> {
         let registry = self.kernel.env.registry();
         let constants = [
             (
@@ -482,10 +916,10 @@ impl Elaborator {
         for (k, (_, _, ty, _)) in m.params.iter().enumerate() {
             if let Term::Data(d, args) = ty.strip_loc()
                 && args.is_empty()
-                && let Some(&(_, Some((cd, ci)))) =
-                    (constants.iter()).find(|(data, _)| *data == Some(*d))
+                && let Some(at) = (constants.iter()).position(|(data, _)| *data == Some(*d))
+                && let (_, Some((cd, ci))) = constants[at]
             {
-                out.push((k, Term::Ctor(cd, ci, Vec::new())));
+                out.push((k, Term::Ctor(cd, ci, Vec::new()), at == 0));
             }
         }
         out
@@ -507,8 +941,10 @@ impl Elaborator {
         k_end: usize,
     ) -> std::result::Result<Term, Why> {
         let mut term = term;
-        for (k, value) in self.row_constants(m) {
-            if k >= k_end {
+        for (k, value, row) in self.row_constants(m) {
+            // `f.failTime` keeps its rows: it is used at rows that can only
+            // fail, and is `f.time` at the empty one.
+            if k >= k_end || (row && m.failing) {
                 continue;
             }
             let ix = at + (k_end - 1 - k);
@@ -528,24 +964,45 @@ impl Elaborator {
 impl Elaborator {
     /// [`pure_glue_rows`], for the audit's tests: which of `args` are rows,
     /// or why a call of the eliminator `id` on them isn't free.
+    // Depth: none; this calls the free function `pure_glue_rows`, which
+    // doesn't call itself (a loop over `args`).
     pub fn pure_glue_rows(
         &self,
         id: DefId,
         args: &[&Term],
     ) -> std::result::Result<Vec<bool>, String> {
-        pure_glue_rows(self, id, args)
+        let rows = pure_glue_rows(self, id, args, &|_| false)?;
+        Ok(rows.into_iter().map(|r| r != RowArg::Value).collect())
     }
+}
+
+/// What an argument of an effect-row eliminator is ([`pure_glue_rows`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum RowArg {
+    /// Not a row or a divergence index.
+    Value,
+    /// The empty row, or `Total`.
+    Pure,
+    /// A row whose abilities can only fail ([`Elaborator::failing_ops`]),
+    /// or, in `f.failTime`, `f`'s own row parameter.
+    Failing,
 }
 
 /// For a call of the effect-row eliminator `id` on `args`, which of them are
 /// its rows and divergence indices; an error unless it is applied to
-/// exactly its parameters with each of those the pure one (the empty row,
-/// `Total`), the only use in which it is free ([`Walk::row_glue_cost`]).
+/// exactly its parameters with each divergence index `Total` and each row
+/// the empty one or one that can only fail (`own_row` says which variables
+/// are rows of that kind). At the empty row an eliminator is free, as the
+/// runtimes specialise it; at a failing row (D3880) it does work of its own
+/// at run time (`bindIn` is `Effect.bind`), but a bounded amount per call,
+/// so it is charged as free there too, which is right up to a constant
+/// factor ([`Walk::row_glue_cost`]).
 fn pure_glue_rows(
     e: &Elaborator,
     id: DefId,
     args: &[&Term],
-) -> std::result::Result<Vec<bool>, Why> {
+    own_row: &dyn Fn(&Term) -> bool,
+) -> std::result::Result<Vec<RowArg>, Why> {
     let def = e.kernel.def(id);
     let name = def.name();
     if args.len() != def.arity() {
@@ -578,20 +1035,35 @@ fn pure_glue_rows(
             Term::Data(d, _) => pure.iter().find(|(data, _)| *data == Some(*d)),
             _ => None,
         };
-        if let Some((_, ctor)) = expected {
-            let is_pure = matches!(
-                (arg.strip_loc(), ctor),
-                (Term::Ctor(d, c, xs), Some((cd, ci))) if d == cd && c == ci && xs.is_empty()
-            );
-            if !is_pure {
-                return Err(format!(
-                    "it applies `{name}` at an effect row or divergence index that isn't the \
-                     pure one (argument {}), where it does work of its own",
-                    k + 1
-                ));
+        let kind = match expected {
+            None => RowArg::Value,
+            Some((data, ctor)) => {
+                let is_pure = matches!(
+                    (arg.strip_loc(), ctor),
+                    (Term::Ctor(d, c, xs), Some((cd, ci))) if d == cd && c == ci && xs.is_empty()
+                );
+                let is_row = *data == registry.data(Builtin::Row);
+                let failing = is_row
+                    && (own_row(arg)
+                        || matches!(arg.strip_loc(), Term::Ctor(d, c, xs)
+                            if registry.ctor(Builtin::RowOps) == Some((*d, *c))
+                                && xs.len() == 2
+                                && e.failing_ops(&xs[0], &xs[1])));
+                if is_pure {
+                    RowArg::Pure
+                } else if failing {
+                    RowArg::Failing
+                } else {
+                    return Err(format!(
+                        "it applies `{name}` at an effect row or divergence index that isn't the \
+                         pure one or a row that can only fail (argument {}), where it does work \
+                         of its own",
+                        k + 1
+                    ));
+                }
             }
-        }
-        rows.push(expected.is_some());
+        };
+        rows.push(kind);
         ty = cod.strip_loc();
     }
     Ok(rows)
@@ -621,17 +1093,6 @@ fn is_function(ty: &Term) -> bool {
     arrows > 0 && !matches!(t, Term::Sort(_))
 }
 
-/// Which parameters in the type `ty`'s `Pi`s are functions.
-fn function_positions(ty: &Term) -> Vec<bool> {
-    let mut out = Vec::new();
-    let mut t = ty.strip_loc();
-    while let Term::Pi(_, _, dom, cod, _) = t {
-        out.push(is_function(dom));
-        t = cod.strip_loc();
-    }
-    out
-}
-
 /// Which of the first `n` parameters of a definition of type `ty` are
 /// proofs.
 fn proof_params(ty: &Term, n: usize) -> Vec<bool> {
@@ -654,6 +1115,27 @@ fn with_codomain(ty: &Term, nat: &Term) -> Term {
     let mut binders = Vec::new();
     let mut t = ty.strip_loc();
     while let Term::Pi(x, i, dom, cod, mark) = t {
+        binders.push((x, i, dom, mark));
+        t = cod.strip_loc();
+    }
+    binders
+        .into_iter()
+        .rev()
+        .fold(nat.clone(), |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, dom.clone(), Rc::new(cod), *mark)
+        })
+}
+
+/// `ty` with what follows its first `arrows` arrows replaced by `nat`
+/// (closed): the type of a cost function for a call with that many
+/// arguments.
+fn with_codomain_after(ty: &Term, arrows: usize, nat: &Term) -> Term {
+    let mut binders = Vec::new();
+    let mut t = ty.strip_loc();
+    while binders.len() < arrows {
+        let Term::Pi(x, i, dom, cod, mark) = t else {
+            break;
+        };
         binders.push((x, i, dom, mark));
         t = cod.strip_loc();
     }
@@ -727,11 +1209,13 @@ const PASS: &str = "time function derivation";
 
 /// The definitions that are the leaves of `tree` (the function values an
 /// eta-expanded definition applies, `bump` in `def f: Nat → Nat := bump`),
-/// which [`collect_callees`] misses as they aren't applied in the body.
+/// which [`collect_callees`] records only as `bare` (made if possible, as
+/// it may be passed as a function); a leaf is called on the eta
+/// parameters, so its time is needed, and the reason if it can't be made.
 fn collect_leaf_heads(
     e: &Elaborator,
     tree: &Term,
-    out: &mut Vec<DefId>,
+    out: &mut Vec<(DefId, bool)>,
 ) -> std::result::Result<(), Why> {
     nesting(e)?;
     match tree {
@@ -749,78 +1233,96 @@ fn collect_leaf_heads(
             collect_leaf_heads(e, default, out)
         }
         leaf => {
-            if let (Term::Def(id), _) = spine(leaf)
+            if let (Term::Def(id), args) = spine(leaf)
                 && e.charged_by_time(*id)
-                && !out.contains(id)
             {
-                out.push(*id);
+                let key = (*id, at_failing_row(e, *id, &args));
+                if !out.contains(&key) {
+                    out.push(key);
+                }
             }
             Ok(())
         }
     }
 }
 
-/// Every definition at the head of an application in `term`.
+/// Whether a call of `id` on `args` passes it a row that isn't the empty
+/// one: it is then charged by `id.failTime` ([`pure_glue_rows`] and
+/// [`Walk::callee`] check the row is one that can only fail).
+fn at_failing_row(e: &Elaborator, id: DefId, args: &[(&Rc<Term>, Icit)]) -> bool {
+    let registry = e.kernel.env.registry();
+    let (row, empty) = (
+        registry.data(Builtin::Row),
+        registry.ctor(Builtin::RowEmpty),
+    );
+    let mut ty = e.kernel.def(id).ty().strip_loc();
+    for (arg, _) in args {
+        let Term::Pi(_, _, dom, cod, _) = ty else {
+            return false;
+        };
+        if matches!(dom.strip_loc(), Term::Data(d, xs) if Some(*d) == row && xs.is_empty())
+            && !matches!(arg.strip_loc(), Term::Ctor(d, c, xs) if Some((*d, *c)) == empty && xs.is_empty())
+        {
+            return true;
+        }
+        ty = cod.strip_loc();
+    }
+    false
+}
+
+/// Every definition at the head of an application in `term`, with whether
+/// it is called at a row that isn't the empty one ([`at_failing_row`]);
+/// and in `bare`, every definition named without arguments, which may be
+/// passed as a function ([`Walk::named_cost_function`]).
 fn collect_callees(
     e: &Elaborator,
     term: &Term,
-    out: &mut Vec<DefId>,
+    out: &mut Vec<(DefId, bool)>,
+    bare: &mut Vec<DefId>,
 ) -> std::result::Result<(), Why> {
     nesting(e)?;
     if let Term::App(..) = term.strip_loc() {
         let (head, args) = spine(term.strip_loc());
-        if let Term::Def(id) = head
-            && !out.contains(id)
-        {
-            out.push(*id);
-        }
-        // A named function passed as a function argument is charged by its
-        // own time function ([`Walk::named_function_cost`]), made first.
-        let positions = match head {
-            Term::Def(id) if e.charged_by_time(*id) => function_positions(e.kernel.def(*id).ty()),
-            _ => Vec::new(),
-        };
-        for (k, (a, _)) in args.into_iter().enumerate() {
-            if positions.get(k) == Some(&true)
-                && let (Term::Def(g), given) = spine(a)
-                && given.iter().all(|(_, icit)| *icit != Icit::Explicit)
-                && e.charged_by_time(*g)
-                && !out.contains(g)
-            {
-                out.push(*g);
+        if let Term::Def(id) = head {
+            let key = (*id, at_failing_row(e, *id, &args));
+            if !out.contains(&key) {
+                out.push(key);
             }
-            collect_callees(e, a, out)?;
+        }
+        for (a, _) in args {
+            collect_callees(e, a, out, bare)?;
         }
         if !matches!(head, Term::Def(_)) {
-            collect_callees(e, head, out)?;
+            collect_callees(e, head, out, bare)?;
         }
         return Ok(());
     }
     match term {
         Term::Loc(_, t) | Term::Ann(t, _) | Term::Lam(_, _, t, _) | Term::Proj(_, _, t) => {
-            collect_callees(e, t, out)?
+            collect_callees(e, t, out, bare)?
         }
         Term::Ctor(_, _, args) | Term::Quot(_, args, _, _) => {
             for a in args.iter() {
-                collect_callees(e, a, out)?;
+                collect_callees(e, a, out, bare)?;
             }
         }
         Term::Let(_, _, v, b, _, _) => {
-            collect_callees(e, v, out)?;
-            collect_callees(e, b, out)?;
+            collect_callees(e, v, out, bare)?;
+            collect_callees(e, b, out, bare)?;
         }
-        Term::J(_, base, _, _) => collect_callees(e, base, out)?,
+        Term::J(_, base, _, _) => collect_callees(e, base, out, bare)?,
         Term::Case(_, _, branches) => {
             for b in branches.iter().filter_map(|b| b.body.as_ref()) {
-                collect_callees(e, b, out)?;
+                collect_callees(e, b, out, bare)?;
             }
         }
         Term::NumCase(_, arms, default) => {
             for a in arms.iter() {
-                collect_callees(e, &a.body, out)?;
+                collect_callees(e, &a.body, out, bare)?;
             }
-            collect_callees(e, default, out)?;
+            collect_callees(e, default, out, bare)?;
         }
+        Term::Def(id) if !bare.contains(id) => bare.push(*id),
         _ => {}
     }
     Ok(())
@@ -828,13 +1330,17 @@ fn collect_callees(
 
 /// Builds one member's time function's tree. Depth `d` is the binders
 /// below the tree's root (fields, `let`s, lambdas); at the root are the
-/// `n` original parameters and then the `c` cost parameters.
+/// `n` original parameters, the eta parameters ([`Member::eta`]), and then
+/// the `c` cost parameters (functions', then methods').
 struct Walk<'a> {
     e: &'a Elaborator,
     m: &'a Member,
     group: &'a [Member],
     n: usize,
     c: usize,
+    /// Set while the group's methods are being found: what the walk needs
+    /// is recorded there, and the terms it builds are thrown away.
+    discovery: Option<&'a Discovery>,
 }
 
 impl Walk<'_> {
@@ -871,7 +1377,7 @@ impl Walk<'_> {
                     Rc::new(self.tree(default, d)?),
                 ))
             }
-            leaf if self.m.wrapper => self.wrapper_leaf(leaf),
+            leaf if self.m.wrapper => self.wrapper_leaf(leaf, d),
             leaf => {
                 // The eta parameters, applied: the cost of the function
                 // value's call on them (`g ∘ h` applied is a call of `∘`).
@@ -896,24 +1402,34 @@ impl Walk<'_> {
     /// A `decreasing` wrapper's leaf, `f.%go fuel x… proof`: its fuelled
     /// helper's time on the same arguments. The fuel's measure isn't
     /// charged: at run time `f` runs its step directly.
-    fn wrapper_leaf(&self, leaf: &Term) -> std::result::Result<Term, Why> {
+    fn wrapper_leaf(&self, leaf: &Term, d: usize) -> std::result::Result<Term, Why> {
         let (head, args) = spine(leaf.strip_loc());
         let Term::Def(go) = head else {
             return Err("its `decreasing` body isn't a call of its fuelled helper".into());
         };
-        let Callee::Time(time, functions) = self.callee(*go)? else {
+        let Callee::Time(time, functions, methods) = self.callee(*go, &args, d)? else {
             return Err("its `decreasing` body isn't a call of its fuelled helper".into());
         };
         if !functions.is_empty() {
             return Err("its fuelled helper takes a function".into());
         }
-        Ok(args.into_iter().fold(Term::Def(time), |f, (a, icit)| {
-            Term::App(Rc::new(f), a.clone(), icit)
-        }))
+        let mut call = (args.iter()).fold(Term::Def(time), |f, (a, icit)| {
+            Term::App(Rc::new(f), (*a).clone(), *icit)
+        });
+        for (k, iface, field) in methods {
+            let given = self.method_cost(iface, field, args[k].0, d)?;
+            call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
+        }
+        Ok(call)
     }
 
-    /// How a call of `id` is charged.
-    fn callee(&self, id: DefId) -> std::result::Result<Callee, Why> {
+    /// How a call of `id` on `args` (at depth `d`) is charged.
+    fn callee(
+        &self,
+        id: DefId,
+        args: &[(&Rc<Term>, Icit)],
+        d: usize,
+    ) -> std::result::Result<Callee, Why> {
         let g = &self.e.kernel;
         let def = g.def(id);
         if def.proof() || def.arity() == 0 {
@@ -928,15 +1444,92 @@ impl Walk<'_> {
             return Ok(Callee::Native);
         }
         if let Some(m) = self.group.iter().find(|m| m.id == id) {
-            return Ok(Callee::Time(m.time.unwrap(), m.functions.clone()));
+            return Ok(Callee::Time(
+                m.time.unwrap(),
+                m.functions.clone(),
+                m.methods.clone(),
+            ));
         }
-        match self.e.scope.get(&self.e.time_key(id)) {
+        let failing = at_failing_row(self.e, id, args);
+        if failing {
+            self.check_call_rows(id, args, d)?;
+        }
+        match self.e.scope.get(&self.e.time_key(id, failing)) {
             Some((Global::Def(t), _)) => {
-                let functions = (self.e.member(id)?).functions;
-                Ok(Callee::Time(t, functions))
+                let functions = (self.e.member(id, failing)?).functions;
+                Ok(Callee::Time(t, functions, self.e.methods_of(id, failing)?))
             }
-            _ => Err(format!("`{}`'s time isn't made", def.name())),
+            _ => match self.discovery {
+                // Reached through a known instance's method, which the
+                // definition doesn't name: made before the walk is repeated.
+                Some(found) if self.e.charged_by_time(id) => {
+                    found.missing.borrow_mut().push(id);
+                    Ok(Callee::Free)
+                }
+                _ => Err(format!("`{}`'s time isn't made", def.name())),
+            },
         }
+    }
+
+    /// Refuses a call of `id` at a row that may resume or a divergence
+    /// index that isn't `Total`: `id.failTime` counts only at rows that can
+    /// only fail.
+    fn check_call_rows(
+        &self,
+        id: DefId,
+        args: &[(&Rc<Term>, Icit)],
+        d: usize,
+    ) -> std::result::Result<(), Why> {
+        let e = self.e;
+        let registry = e.kernel.env.registry();
+        let name = e.kernel.def(id).name();
+        let mut ty = e.kernel.def(id).ty().strip_loc();
+        for (k, (arg, _)) in args.iter().enumerate() {
+            let Term::Pi(_, _, dom, cod, _) = ty else {
+                break;
+            };
+            let arg = arg.strip_loc();
+            let ok = match dom.strip_loc() {
+                Term::Data(t, xs) if xs.is_empty() && Some(*t) == registry.data(Builtin::Row) => {
+                    self.own_row(arg, d)
+                        || matches!(arg, Term::Ctor(dd, c, xs)
+                            if registry.ctor(Builtin::RowEmpty) == Some((*dd, *c)) && xs.is_empty())
+                        || matches!(arg, Term::Ctor(dd, c, xs)
+                            if registry.ctor(Builtin::RowOps) == Some((*dd, *c))
+                                && xs.len() == 2
+                                && e.failing_ops(&xs[0], &xs[1]))
+                }
+                Term::Data(t, xs)
+                    if xs.is_empty() && Some(*t) == registry.data(Builtin::Divergence) =>
+                {
+                    matches!(arg, Term::Ctor(dd, c, xs)
+                        if registry.ctor(Builtin::DivTotal) == Some((*dd, *c)) && xs.is_empty())
+                }
+                _ => true,
+            };
+            if !ok {
+                return Err(format!(
+                    "it calls `{name}` at an effect row or divergence index (argument {}) that \
+                     isn't the pure one or a row that can only fail",
+                    k + 1
+                ));
+            }
+            ty = cod.strip_loc();
+        }
+        Ok(())
+    }
+
+    /// Whether `term` at depth `d` is one of this member's own row
+    /// parameters, in `f.failTime` (where they stand for rows that can only
+    /// fail).
+    fn own_row(&self, term: &Term, d: usize) -> bool {
+        let Term::Var(ix) = term.strip_loc() else {
+            return false;
+        };
+        self.m.failing
+            && self.param(*ix, d).is_some_and(|k| {
+                (self.e.row_constants(self.m).iter()).any(|(at, _, row)| *at == k && *row)
+            })
     }
 
     fn plus(&self, a: Option<Term>, b: Option<Term>) -> Option<Term> {
@@ -971,6 +1564,109 @@ impl Walk<'_> {
     fn cost_var(&self, k: usize, d: usize) -> Option<Term> {
         let j = self.m.functions.iter().position(|&f| f == k)?;
         Some(Term::Var(d + self.c - 1 - j))
+    }
+
+    /// The cost function of a call of field `field` of the dictionary
+    /// `dict`, of interface `iface`, at depth `d`. For a dictionary
+    /// parameter, its method's cost parameter (wanted, while discovering).
+    /// For a known instance, a lambda over the method's arguments returning
+    /// the cost of the field applied to them: its named function's time, a
+    /// lambda's body's cost, or another dictionary's method's.
+    fn method_cost(
+        &self,
+        iface: DataId,
+        field: usize,
+        dict: &Term,
+        d: usize,
+    ) -> std::result::Result<Term, Why> {
+        let method_name = || {
+            let name = self
+                .e
+                .kernel
+                .def(self.e.tables.interfaces[&iface].methods[field])
+                .name();
+            name.to_string()
+        };
+        if let Term::Var(ix) = dict.strip_loc() {
+            let k = self.param(*ix, d).ok_or_else(|| {
+                format!(
+                    "it calls `{}` on a dictionary that isn't its parameter or a known \
+                     instance",
+                    method_name()
+                )
+            })?;
+            let method = (k, iface, field);
+            return match self.m.methods.iter().position(|w| *w == method) {
+                Some(j) => Ok(Term::Var(d + self.c - 1 - (self.m.functions.len() + j))),
+                None => match self.discovery {
+                    Some(found) => {
+                        found.wanted.borrow_mut().push(method);
+                        Ok(number(0))
+                    }
+                    None => Err(format!("`{}`'s cost isn't a parameter", method_name())),
+                },
+            };
+        }
+        let fields = self.e.known_dictionary(dict).ok_or_else(|| {
+            format!(
+                "it calls `{}` on a dictionary that isn't its parameter or a known instance",
+                method_name()
+            )
+        })?;
+        let value = fields
+            .get(field)
+            .ok_or("a dictionary without the method's field")?;
+        let field_ty = &self.e.kernel.data(iface).ctors()[0].fields[field].1;
+        let mut binders = Vec::new();
+        let mut t = field_ty.strip_loc();
+        while let Term::Pi(x, i, _, cod, mark) = t {
+            binders.push((x.clone(), *i, *mark));
+            t = cod.strip_loc();
+        }
+        let m = binders.len();
+        let value = value.shift(&self.e.ev(), m, 0).map_err(|d| d.to_string())?;
+        let applied = (binders.iter().enumerate()).fold(value, |f, (j, (_, icit, _))| {
+            Term::App(Rc::new(f), Rc::new(Term::Var(m - 1 - j)), *icit)
+        });
+        let cost = (self.cost(&applied, d + m)?).unwrap_or_else(|| number(0));
+        Ok(binders
+            .into_iter()
+            .rev()
+            .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
+    }
+
+    /// A call of an interface's method or projection on its dictionary and
+    /// the method's arguments (`Ord.compare [k] ord x y`): the dictionary's
+    /// and the arguments' calls, one for the method if it is counted (its
+    /// `.%` projection isn't), and the cost of the field on the arguments.
+    fn method_call_cost(
+        &self,
+        (iface, field, counted): (DataId, usize, bool),
+        args: &[(&Rc<Term>, Icit)],
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        let (ty, arrows) = self.e.method_type(iface, field, args[0].0, args[1].0)?;
+        let rest = &args[2..];
+        if rest.len() != arrows {
+            return Err(format!(
+                "it applies a dictionary's method to {} arguments where it takes {arrows}",
+                rest.len()
+            ));
+        }
+        let given = self.method_cost(iface, field, args[1].0, d)?;
+        let given = match given {
+            Term::Lam(..) => Term::Ann(
+                Rc::new(given),
+                Rc::new(with_codomain_after(&ty, arrows, &self.e.nat()?)),
+            ),
+            other => other,
+        };
+        let call = rest.iter().fold(given, |f, (a, icit)| {
+            Term::App(Rc::new(f), (*a).clone(), *icit)
+        });
+        let args_cost = self.costs(args[1..].iter().map(|(a, _)| &***a), d)?;
+        let own = counted.then(|| number(1));
+        Ok(self.plus(args_cost, self.plus(own, Some(call))))
     }
 
     /// The calls a strict evaluation of `term` makes, at depth `d`: `None`
@@ -1070,6 +1766,20 @@ impl Walk<'_> {
                 if let Some(glue) = self.e.kernel.env.row_glue(*id) {
                     return self.row_glue_cost(glue, *id, &args, d);
                 }
+                if self.e.kernel.env.registry().def(Builtin::Bind) == Some(*id) {
+                    return self.bind_cost(&args, d);
+                }
+                // Moving a computation between rows (`translate` and the
+                // maps it takes) builds data and runs no code of the
+                // program's: free, as the counter has it.
+                if self.e.kernel.env.is_effect_plumbing(*id) {
+                    return self.costs(arg_terms(), d);
+                }
+                if args.len() > 2
+                    && let Some(method) = self.e.interface_member(*id)
+                {
+                    return self.method_call_cost(method, &args, d);
+                }
                 if args.len() != def.arity() {
                     return Err(format!(
                         "it applies `{}` to {} arguments where it takes {}: a partly \
@@ -1087,20 +1797,24 @@ impl Walk<'_> {
                         .map(|(_, (a, _))| &***a)
                         .collect()
                 };
-                let callee = self.callee(*id)?;
+                let callee = self.callee(*id, &args, d)?;
                 match callee {
                     Callee::Free => self.costs(computed(&[]).into_iter(), d),
                     Callee::Native => {
                         let args = self.costs(computed(&[]).into_iter(), d)?;
                         Ok(self.plus(args, Some(number(1))))
                     }
-                    Callee::Time(time, functions) => {
+                    Callee::Time(time, functions, methods) => {
                         let args_cost = self.costs(computed(&functions).into_iter(), d)?;
                         let mut call = args.iter().fold(Term::Def(time), |f, (a, icit)| {
                             Term::App(Rc::new(f), (*a).clone(), *icit)
                         });
                         for &k in &functions {
                             let given = self.cost_function(args[k].0, d)?;
+                            call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
+                        }
+                        for (k, iface, field) in methods {
+                            let given = self.method_cost(iface, field, args[k].0, d)?;
                             call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
                         }
                         Ok(self.plus(args_cost, Some(call)))
@@ -1157,8 +1871,12 @@ impl Walk<'_> {
     /// the eliminator must be applied to exactly its parameters, with every
     /// row argument the empty row and every divergence index `Total`
     /// ([`Elaborator::pure_rows`] puts them there for the definition's own
-    /// row parameters); at another row it does real work (`bindIn (Ops …)`
-    /// is the handler's `bind`), so it is refused.
+    /// row parameters). At a row that can only fail (D3880), `bindIn row
+    /// comp next` runs `next` only if `comp` finished
+    /// ([`Self::after_cost`]), and the eliminators' own work (`Effect.bind`,
+    /// `translate`) is bounded per call, so charged as free: such a count
+    /// is right up to a constant factor. At any other row it does work that
+    /// depends on the handler, so it is refused.
     fn row_glue_cost(
         &self,
         glue: stitchwort_core::env::RowGlue,
@@ -1168,16 +1886,49 @@ impl Walk<'_> {
     ) -> std::result::Result<Option<Term>, Why> {
         use stitchwort_core::env::RowGlue;
         let plain: Vec<&Term> = args.iter().map(|(a, _)| &***a).collect();
-        let rows = pure_glue_rows(self.e, id, &plain)?;
+        let rows = pure_glue_rows(self.e, id, &plain, &|t| self.own_row(t, d))?;
         match glue {
             // Every explicit argument but the rows is computed: the result is
             // the last, and the rest (a `widenIn`'s map) are values.
             RowGlue::Last => self.costs(
                 (args.iter().zip(&rows))
-                    .filter(|((_, icit), row)| *icit == Icit::Explicit && !**row)
+                    .filter(|((_, icit), row)| *icit == Icit::Explicit && **row == RowArg::Value)
                     .map(|((a, _), _)| &***a),
                 d,
             ),
+            RowGlue::Bind if rows.contains(&RowArg::Failing) => {
+                let registry = self.e.kernel.env.registry();
+                let n = args.len();
+                let (ty, comp, next) = (args[0].0, args[n - 2].0, args[n - 1].0);
+                let row = (args.iter().zip(&rows))
+                    .find(|(_, r)| **r == RowArg::Failing)
+                    .map(|((a, _), _)| (***a).clone())
+                    .expect("a failing row");
+                let (row_op, row_res, lift) = (
+                    registry.def(Builtin::RowOp).ok_or("no `Effect.rowOp`")?,
+                    registry.def(Builtin::RowRes).ok_or("no `Effect.rowRes`")?,
+                    registry.def(Builtin::LiftIn).ok_or("no `Effect.liftIn`")?,
+                );
+                let app = |f: DefId, xs: &[(Term, Icit)]| {
+                    (xs.iter()).fold(Term::Def(f), |f, (x, i)| {
+                        Term::App(Rc::new(f), Rc::new(x.clone()), *i)
+                    })
+                };
+                let op = app(row_op, &[(row.clone(), Icit::Explicit)]);
+                let res = app(row_res, &[(row.clone(), Icit::Explicit)]);
+                // `comp` as a `Comp`: at the empty row `Done comp`.
+                let tree = app(
+                    lift,
+                    &[
+                        ((**ty).clone(), Icit::Implicit),
+                        (row, Icit::Explicit),
+                        ((**comp).clone(), Icit::Explicit),
+                    ],
+                );
+                let first = self.cost(comp, d)?;
+                let then = self.after_cost(op, res, (**ty).clone(), tree, next, d)?;
+                Ok(self.plus(first, then))
+            }
             RowGlue::Bind => {
                 let n = args.len();
                 let (ty, comp, next) = (args[0].0, args[n - 2].0, args[n - 1].0);
@@ -1199,6 +1950,91 @@ impl Walk<'_> {
         }
     }
 
+    /// `Effect.bind comp next` written directly (`Fail.fail`'s body), in a
+    /// row that can only fail: `comp`'s calls, then `next`'s if `comp`
+    /// finished. In a row that may resume, `next` runs once per resumption,
+    /// as the handler decides, so it is refused.
+    fn bind_cost(
+        &self,
+        args: &[(&Rc<Term>, Icit)],
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        let [op, res, a, _, comp, next] = args else {
+            return Err(format!(
+                "it applies `Effect.bind` to {} arguments where it takes 6",
+                args.len()
+            ));
+        };
+        if !self.e.failing_ops(op.0, res.0) {
+            return Err(
+                "it sequences a computation whose abilities may resume, whose cost \
+                        depends on the handler"
+                    .into(),
+            );
+        }
+        let first = self.cost(comp.0, d)?;
+        let then = self.after_cost(
+            (**op.0).clone(),
+            (**res.0).clone(),
+            (**a.0).clone(),
+            (**comp.0).clone(),
+            next.0,
+            d,
+        )?;
+        Ok(self.plus(first, then))
+    }
+
+    /// What `next` costs after the computation `tree` (a `Comp op res a`, in
+    /// a row that can only fail): `next`'s cost on its result if it
+    /// finished, and nothing if it stopped at an operation, which no
+    /// handler can resume. As `Fail.toOption` would read it:
+    /// `foldComp (x => cost of next x) (o rest => 0) tree`. `None` if
+    /// `next` makes no calls.
+    fn after_cost(
+        &self,
+        op: Term,
+        res: Term,
+        a: Term,
+        tree: Term,
+        next: &Term,
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        let mut lam = next;
+        while let Term::Loc(_, t) | Term::Ann(t, _) = lam {
+            lam = t;
+        }
+        let (x, then) = match lam {
+            Term::Lam(x, _, body, _) => (x.clone(), self.cost(body, d + 1)?),
+            _ => {
+                let next = next.shift(&self.e.ev(), 1, 0).map_err(|d| d.to_string())?;
+                let applied = Term::App(Rc::new(next), Rc::new(Term::Var(0)), Icit::Explicit);
+                ("x".into(), self.cost(&applied, d + 1)?)
+            }
+        };
+        let Some(then) = then else {
+            return Ok(None);
+        };
+        let fold = (self.e.kernel.env.registry())
+            .def(Builtin::FoldComp)
+            .ok_or("no `Effect.foldComp`")?;
+        let lam =
+            |x: Name, body: Term| Term::Lam(x, Icit::Explicit, Rc::new(body), ProofMark::NotProof);
+        let done = lam(x, then);
+        let stopped = lam("o".into(), lam("rest".into(), number(0)));
+        let args = [
+            (op, Icit::Implicit),
+            (res, Icit::Implicit),
+            (a, Icit::Implicit),
+            (self.e.nat()?, Icit::Implicit),
+            (done, Icit::Explicit),
+            (stopped, Icit::Explicit),
+            (tree, Icit::Explicit),
+        ];
+        Ok(Some(args.into_iter().fold(Term::Def(fold), |f, (x, i)| {
+            Term::App(Rc::new(f), Rc::new(x), i)
+        })))
+    }
+
     /// The cost function for a function argument: a parameter's own cost
     /// parameter, or for a lambda, a lambda over the same parameters
     /// returning its body's cost.
@@ -1209,9 +2045,6 @@ impl Walk<'_> {
         {
             return Ok(cost);
         }
-        if let Some(time) = self.named_function_cost(arg)? {
-            return Ok(time);
-        }
         let mut binders = Vec::new();
         let mut body = arg;
         while let Term::Lam(x, i, b, mark) = body {
@@ -1219,7 +2052,7 @@ impl Walk<'_> {
             body = b.strip_loc();
         }
         if binders.is_empty() {
-            return Err("it passes a function on that isn't a lambda or its own parameter".into());
+            return self.named_cost_function(arg, d);
         }
         let cost = (self.cost(body, d + binders.len())?).unwrap_or_else(|| number(0));
         Ok(binders
@@ -1227,28 +2060,51 @@ impl Walk<'_> {
             .rev()
             .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
     }
-}
 
-impl Walk<'_> {
-    /// The cost function for a function argument that is a named
-    /// definition (`solvePart1`, `List.length` at its implicit arguments):
-    /// its time function, which takes the same parameters.
-    fn named_function_cost(&self, arg: &Term) -> std::result::Result<Option<Term>, Why> {
-        let (head, args) = spine(arg);
+    /// The cost function for a named definition passed as a function,
+    /// `xs.map Color.fromLetter`, perhaps given its first arguments: the
+    /// cost of calling it on the rest, as for the lambda `x => g … x`. The
+    /// rest must be explicit; the kernel checks that they are the function
+    /// parameter's.
+    fn named_cost_function(&self, arg: &Term, d: usize) -> std::result::Result<Term, Why> {
+        let refused = || "it passes a function on that isn't a lambda, its own parameter or a named definition";
+        let (head, given) = spine(arg);
         let Term::Def(id) = head else {
-            return Ok(None);
+            return Err(refused().into());
         };
-        if args.iter().any(|(_, icit)| *icit == Icit::Explicit) {
-            return Ok(None);
+        let def = self.e.kernel.def(*id);
+        let mut ty = def.ty().strip_loc();
+        for _ in 0..given.len() {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return Err(refused().into());
+            };
+            ty = cod.strip_loc();
         }
-        match self.callee(*id)? {
-            Callee::Time(time, functions) if functions.is_empty() => Ok(Some(
-                args.into_iter().fold(Term::Def(time), |f, (a, icit)| {
-                    Term::App(Rc::new(f), a.clone(), icit)
-                }),
-            )),
-            _ => Ok(None),
+        let mut names = Vec::new();
+        for _ in given.len()..def.arity() {
+            let Term::Pi(x, Icit::Explicit, _, cod, mark) = ty else {
+                return Err(refused().into());
+            };
+            names.push((x.clone(), *mark));
+            ty = cod.strip_loc();
         }
+        let k = names.len();
+        if k == 0 {
+            return Err(refused().into());
+        }
+        let g = &self.e.ev();
+        let mut call = Term::Def(*id);
+        for (a, icit) in &given {
+            let a = a.shift(g, k, 0).map_err(|d| d.to_string())?;
+            call = Term::App(Rc::new(call), Rc::new(a), *icit);
+        }
+        for j in (0..k).rev() {
+            call = Term::App(Rc::new(call), Rc::new(Term::Var(j)), Icit::Explicit);
+        }
+        let cost = (self.cost(&call, d + k)?).unwrap_or_else(|| number(0));
+        Ok(names.into_iter().rev().fold(cost, |b, (x, mark)| {
+            Term::Lam(x, Icit::Explicit, Rc::new(b), mark)
+        }))
     }
 }
 
@@ -1259,20 +2115,23 @@ fn number(n: u32) -> Term {
 /// `E-NO-TIME` if `name` is `f.time` for a definition it couldn't be made
 /// for ([`Elaborator::ensure_named_times`]).
 pub(crate) fn no_time(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic> {
-    let owner = e.named_time_owner(&name.text)?;
-    let why = e.caches.time_skips.borrow().get(&owner)?.clone();
-    Some(no_time_error(e, owner, name.span, &why))
+    let (owner, failing) = e.named_time_owner(&name.text)?;
+    let why = (e.caches.time_skips.borrow())
+        .get(&(owner, failing))?
+        .clone();
+    Some(no_time_error(e, owner, failing, name.span, &why))
 }
 
-fn no_time_error(e: &Elaborator, owner: DefId, span: Span, why: &str) -> Diagnostic {
+fn no_time_error(e: &Elaborator, owner: DefId, failing: bool, span: Span, why: &str) -> Diagnostic {
+    let suffix = if failing { FAIL_SUFFIX } else { SUFFIX };
     Diagnostic::error(
         "E-NO-TIME",
-        format!("`{}.{SUFFIX}` isn't generated", e.kernel.def(owner).name()),
+        format!("`{}.{suffix}` isn't generated", e.kernel.def(owner).name()),
     )
     .with_label(span, format!("why: {why}"))
     .with_note(
-        "`f.time` counts the calls a pure definition makes, with a cost argument for each \
-         function it takes (docs/syntax.md, \"Time functions\"); write a time function by \
-         hand for this one",
+        "`f.time` counts the calls a pure definition makes, or one whose abilities can only \
+         fail (up to its first failure), with a cost argument for each function it takes \
+         (docs/syntax.md, \"Time functions\"); write a time function by hand for this one",
     )
 }
