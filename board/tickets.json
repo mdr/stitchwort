@@ -35778,9 +35778,9 @@
     {
       "id": 5498,
       "title": "Design note: dot calls on function values, looked up in the Function namespace (f.uncurry, g.compose f)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5498",
       "labels": [
         "kind:docs",
         "impact:medium"
