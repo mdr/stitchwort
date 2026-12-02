@@ -131,7 +131,7 @@ export class Editor {
    * @param {object} options
    *   colour(text, mark)          the page's tokenizer
    *   worker                      URL of lsp-worker.js
-   *   module, load                the compiled WebAssembly, and the query string for files it fetches
+   *   module, load                the compiled WebAssembly (or a promise of it), and the query string for files it fetches
    *   sizes                       file name → size as built, for progress of compressed downloads
    *   onProgress({phase, done, total})  the worker's first load: "download" (bytes of the library), "load", or "end"
    *   onInput()                   the text changed (by typing, a format, a code action; not by `value =`)
@@ -230,7 +230,26 @@ export class Editor {
       stats.crashed = e.message || "the worker failed";
       stats.stopped = true;
     };
-    worker.postMessage({ init: { module: options.module, load: options.load, sizes: options.sizes } });
+    // The page may hand the compiled WebAssembly as a promise, so the editor
+    // (and the project it shows) is on screen while the compiler downloads
+    // (SW-5646). The worker's messages wait until it is here; `init` goes
+    // first, then them in the order they were sent.
+    const moduleReady = options.module && typeof options.module.then === "function"
+      ? options.module : Promise.resolve(options.module);
+    const post = worker.postMessage.bind(worker);
+    const pending = [];
+    let started = false;
+    worker.postMessage = (message) => { if (started) post(message); else pending.push(message); };
+    moduleReady.then((module) => {
+      if (this.worker !== worker) return;
+      started = true;
+      post({ init: { module, load: options.load, sizes: options.sizes } });
+      for (const message of pending.splice(0)) post(message);
+    }).catch((e) => {
+      if (this.worker !== worker) return;
+      stats.crashed = String(e);
+      stats.stopped = true;
+    });
     for (const name of this.exhausted) worker.postMessage({ exhausted: name });
     if (this.cacheEntries.size) worker.postMessage({ cacheEntries: [...this.cacheEntries.values()] });
     worker.onmessage = ({ data }) => {
