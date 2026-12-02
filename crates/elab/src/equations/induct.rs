@@ -68,6 +68,18 @@
 //! variable for an alternative that overlaps an earlier one) is proved
 //! where the value there and `p` differ in a constructor.
 //!
+//! **A guarded alternative of a lifted `match`** (SW-5492) has its `Bool`
+//! condition `c` split where its pattern's constructors are all split, by
+//! `Bool.inspect`: where `c = True` it takes the place, that being its
+//! `guard`; where `c = False` the alternatives after it do, as far as
+//! their patterns go. A later alternative's hypothesis about it ends `c =
+//! False` at the hypothesis's variables (`(vars) → v = p → c = False`, or
+//! just `c = False` where its pattern is the guarded one's): where the
+//! value differs from `p` in a constructor, from `Void`; where `p`
+//! matches it, from the split's fact, carried along the equation by `J`
+//! with the variables read off by hidden projections (`%fieldN`), as for
+//! an arm. A condition written as a proposition isn't split (not made).
+//!
 //! **A `match` on several expressions** (`match e1, e2 with`, SW-5171) is
 //! split one expression at a time, as if they were the fields of one value:
 //! below each constructor, the next expression or field the first agreeing
@@ -848,6 +860,7 @@ fn unmark_step(g: &Ev, d: &Def, step: Step) -> R<Step> {
             col_tys,
             eq,
             hyp,
+            alt_hyps,
             proof,
             result,
         } => Step::Helper {
@@ -861,6 +874,7 @@ fn unmark_step(g: &Ev, d: &Def, step: Step) -> R<Step> {
                 .collect::<R<_>>()?,
             eq,
             hyp,
+            alt_hyps,
             proof,
             result,
         },
@@ -1323,7 +1337,7 @@ impl Elaborator {
             facts: Vec::new(),
             sp: &sp,
             discs: std::mem::take(&mut splits.discs),
-            fields: HashMap::default(),
+            fields: std::mem::take(&mut splits.fields),
             made: &mut made,
         };
         let mut fvals = Vec::new();
@@ -1646,7 +1660,13 @@ impl Elaborator {
                 let mut alts: Vec<Alt> = Vec::new();
                 for (choice, group) in &ways {
                     let case = group[0].1;
-                    let Step::Helper { after, hyp, .. } = &case.steps[level] else {
+                    let Step::Helper {
+                        after,
+                        hyp,
+                        alt_hyps,
+                        ..
+                    } = &case.steps[level]
+                    else {
                         return skip("a branch's splits couldn't be followed");
                     };
                     let after = *after;
@@ -1664,6 +1684,7 @@ impl Elaborator {
                             pat: None,
                             eq: None,
                             order: Vec::new(),
+                            hyps: alt_hyps.clone(),
                         });
                         continue;
                     };
@@ -1741,6 +1762,7 @@ impl Elaborator {
                         }),
                         eq: Some(h),
                         order: seen,
+                        hyps: alt_hyps.clone(),
                     });
                 }
                 alts.sort_by_key(|a| a.choice);
@@ -1763,6 +1785,7 @@ impl Elaborator {
                     goal: &gl,
                     alts: &alts,
                     subs: vec![None; alts.len()],
+                    failed: Vec::new(),
                 };
                 let root = Open {
                     data: ROOT,
@@ -2054,6 +2077,76 @@ impl Elaborator {
         Ok(id)
     }
 
+    /// `y` (at `at`, a value of the data type `args` are the arguments
+    /// of) projected along `path`: one hidden projection of a field per
+    /// step, whose value for another constructor is `x`'s field there.
+    #[allow(clippy::too_many_arguments)]
+    fn induct_project(
+        &mut self,
+        d: &Def,
+        fields_made: &mut HashMap<String, DefId>,
+        made: &mut Vec<DefId>,
+        y: Term,
+        x: &Term,
+        args: &[Term],
+        path: &[(DataId, usize, usize)],
+        at: usize,
+    ) -> R<Term> {
+        let mut cur = y;
+        let mut x = x.clone();
+        let mut args = args.to_vec();
+        for (i, &(data, c, f)) in path.iter().enumerate() {
+            let (field, next) = {
+                let g = self.ev();
+                let Some((xd, xc, fields)) = ctor_of(&g, &x) else {
+                    return skip(
+                        "a value isn't split where an earlier guarded arm's pattern has a \
+                         constructor",
+                    );
+                };
+                let decl = g.data(data);
+                if xd != data || xc != c || fields.len() <= f || args.len() != decl.params().len() {
+                    return skip("an earlier guarded arm's pattern doesn't match its value");
+                }
+                let np = args.len();
+                let ty = remap(&g, &decl.ctors()[c].fields[f].1, np + f, at, &|l| {
+                    (l < np).then(|| args[l].clone())
+                })?
+                .ok_or_else(|| {
+                    Stop::Skip("a pattern's field's type depends on an earlier field".into())
+                })?;
+                let next = if i + 1 < path.len() {
+                    let ty = normal_at(&g, at, &ty)?;
+                    let Term::Data(_, a) = ty.strip_loc() else {
+                        return skip("a pattern's field isn't of a data type");
+                    };
+                    a.iter().map(|a| (**a).clone()).collect()
+                } else {
+                    Vec::new()
+                };
+                (fields[f].clone(), next)
+            };
+            let key = format!("{data:?}.{c}.{f}");
+            let id = match fields_made.get(&key) {
+                Some(id) => *id,
+                None => {
+                    let id = self.induct_field(d, data, c, f, fields_made.len() + 1)?;
+                    fields_made.insert(key, id);
+                    made.push(id);
+                    id
+                }
+            };
+            cur = apps(
+                Term::Def(id),
+                (args.iter().map(|a| (a.clone(), Icit::Implicit)))
+                    .chain([(cur, Icit::Explicit), (field.clone(), Icit::Explicit)]),
+            );
+            x = field;
+            args = next;
+        }
+        Ok(cur)
+    }
+
     /// A hidden definition `f.induct.%fieldN {params} (y: T params) (d: A):
     /// A`: field `field` of `y` where `y` is constructor `ctor`, else `d`.
     /// It reads a pattern's variable off a value ([`Tree::refute_guard`]).
@@ -2164,14 +2257,16 @@ impl Elaborator {
         nodes: &mut Vec<Open>,
         cur: usize,
     ) -> R<Term> {
-        let Some(a) =
-            (x.alts.iter()).position(|alt| alt.pat.as_ref().is_none_or(|p| agrees(nodes, 0, p)))
-        else {
+        // An alternative whose condition failed here doesn't take it.
+        let Some(a) = (x.alts.iter().enumerate()).position(|(i, alt)| {
+            !x.failed.iter().any(|f| f.alt == i)
+                && alt.pat.as_ref().is_none_or(|p| agrees(nodes, 0, p))
+        }) else {
             return skip("a lifted `match`'s alternatives don't cover its type");
         };
         let next = x.alts[a].pat.as_ref().and_then(|p| unsplit(nodes, p));
         let Some((ni, k, pd)) = next else {
-            return self.alt_leaf(x, splits, a, nodes, cur);
+            return self.alt_leaf(x, splits, a, nodes, cur, None);
         };
         let g = &self.ev();
         // The field's type here; for the root, a column's: the expression it
@@ -2263,6 +2358,12 @@ impl Elaborator {
     /// an earlier alternative `p` didn't match, `(vars) → v = p → Void`, is
     /// proved where the value here and `p` differ in a constructor, bound by
     /// a `let`.
+    ///
+    /// A guarded alternative's condition `c` is split first, by
+    /// `Bool.inspect` (SW-5492): where it holds, `guard` is its proof
+    /// (`c = True`, at `cur`); where it fails, the alternatives after it
+    /// take the place, with the fact `c = False` for their hypotheses
+    /// about it ([`Self::alt_failed`]).
     fn alt_leaf(
         &mut self,
         x: &mut AltSplit,
@@ -2270,6 +2371,7 @@ impl Elaborator {
         a: usize,
         nodes: &[Open],
         cur: usize,
+        guard: Option<Term>,
     ) -> R<Term> {
         let sub = self.alt_sub(x, a, splits)?;
         let alts = x.alts;
@@ -2308,6 +2410,9 @@ impl Elaborator {
             return skip("a lifted `match`'s alternative's variables aren't its pattern's");
         }
         let nh = alt.after - from;
+        if alt.hyps.len() != nh {
+            return skip("a lifted `match`'s alternative's hypotheses couldn't be read");
+        }
         // The alternative's binder at level `l`, where `j` hypotheses are
         // bound after the `cur` variables.
         let at = |g: &Ev, l: usize, j: usize| -> R<Term> {
@@ -2321,6 +2426,47 @@ impl Elaborator {
                 Term::Var(j - 1 - (l - from))
             })
         };
+        if alt.hyps.last() == Some(&AltHyp::Guard) && guard.is_none() {
+            // The condition, the last binder, at the values here; it is
+            // about the variables, not the hypotheses before it.
+            let level = alt.after - 1;
+            let (_, _, ty) = &alt.group[0].1.binders[level];
+            let cond = remap(g, ty, level, cur, &|l| {
+                if l < from { at(g, l, 0).ok() } else { None }
+            })?
+            .ok_or_else(|| Stop::Skip("an alternative's condition couldn't be moved".into()))?;
+            let blib = self.branch_lib()?;
+            let Some((c, true)) = blib.bool_test(&cond) else {
+                return skip(
+                    "a lifted `match`'s guarded alternative's condition is a proposition, which \
+                     stage 2a's proof doesn't split",
+                );
+            };
+            let goal = x.goal.shift(g, cur - depth, 0)?;
+            let failed_ty = Term::Eq(
+                Some(Rc::new(blib.bool_ty())),
+                Rc::new(c.shift(g, 1, 0)?),
+                Rc::new(blib.bool_value(false)),
+            );
+            let yes = self.alt_leaf(x, splits, a, nodes, cur + 1, Some(Term::Var(0)))?;
+            x.failed.push(Failed {
+                alt: a,
+                proof: Term::Var(0),
+                ty: failed_ty,
+                at: cur + 1,
+            });
+            let no = self.alt_descend(x, splits, &mut nodes.to_vec(), cur + 1);
+            x.failed.pop();
+            let lam = |body: Term| {
+                Term::Lam(
+                    "h".into(),
+                    Icit::Explicit,
+                    Rc::new(body),
+                    ProofMark::Unknown,
+                )
+            };
+            return self.induct_inspect(x.sp, c, goal, lam(yes), lam(no?));
+        }
         let mut lets: Vec<(Name, Term, Term)> = Vec::new();
         for j in 0..nh {
             let level = from + j;
@@ -2342,7 +2488,35 @@ impl Elaborator {
                 remap(g, &typed, level, cur + j, &|l| at(g, l, j).ok())?.ok_or_else(|| {
                     Stop::Skip("an alternative's hypothesis couldn't be moved".into())
                 })?;
-            let value = self.alt_refute(x, splits, a, ty, &here, (j, cur), nodes, &vs, &cols)?;
+            let value = match alt.hyps[j] {
+                AltHyp::Guard => (guard.as_ref())
+                    .ok_or_else(|| Stop::Skip("an alternative's condition wasn't split".into()))?
+                    .shift(g, j, 0)?,
+                AltHyp::NotGuard { row } => {
+                    let fact = self.alt_failed(x, row)?;
+                    let n = cur + j;
+                    let g = &self.ev();
+                    let ty = fact.ty.shift(g, n - fact.at, 0)?;
+                    if !same_type(g, n, &ty, &here)? {
+                        return skip(
+                            "a lifted `match`'s alternative's hypothesis that an earlier \
+                             guarded one's condition failed isn't the failure its split gave",
+                        );
+                    }
+                    fact.proof.shift(g, n - fact.at, 0)?
+                }
+                // Where the earlier alternative's pattern matches the
+                // value here, its condition was split and failed.
+                AltHyp::Overlap { row, guarded: true } => {
+                    let fact = Some(self.alt_failed(x, row));
+                    let at = (j, cur);
+                    self.alt_refute(x, splits, a, ty, &here, at, nodes, &vs, &cols, fact)?
+                }
+                _ => {
+                    let at = (j, cur);
+                    self.alt_refute(x, splits, a, ty, &here, at, nodes, &vs, &cols, None)?
+                }
+            };
             lets.push((name.clone(), here, value));
         }
         let g = &self.ev();
@@ -2368,6 +2542,11 @@ impl Elaborator {
     /// variables: `J` with the hidden definition that tells `p` from the
     /// value here (`Unit` for that value, `Void` for `p`), carried along
     /// the scrutinee's equation for the former.
+    ///
+    /// About an earlier guarded alternative (`fact`, the failure of its
+    /// condition where it was split above, if it was), the hypothesis ends
+    /// `c = False` instead: from `Void` where the value differs from `p`,
+    /// else from the failure ([`Self::alt_guard_failed`]).
     #[allow(clippy::too_many_arguments)]
     fn alt_refute(
         &mut self,
@@ -2380,10 +2559,13 @@ impl Elaborator {
         nodes: &[Open],
         vs: &[(Term, Option<usize>)],
         cols: &[(Term, Term)],
+        fact: Option<R<Failed>>,
     ) -> R<Term> {
         let alt = &x.alts[a];
         let g = &self.ev();
-        let (Some((nv, eqs)), Some((_, patterns))) = (hyp_parts(g, ty), hyp_parts(g, here)) else {
+        let (Some((nv, eqs, _)), Some((_, patterns, tail))) =
+            (hyp_parts(g, ty), hyp_parts(g, here))
+        else {
             return skip("an alternative's hypothesis isn't `v = pattern → Void`");
         };
         let neq = eqs.len();
@@ -2395,6 +2577,10 @@ impl Elaborator {
         // level in the hypothesis's own context), or about a scrutinee.
         let mut found = None;
         let mut why = None;
+        // The value an earlier guarded alternative's pattern matches, where
+        // its condition failed: the equation, the value, its node, and the
+        // column it is, if it is one.
+        let mut matched = None;
         for i in (0..neq).rev() {
             let (lhs, _) = &eqs[i];
             let own = alt.eq.map_or(x.depth, |h| h + 1) + j + nv + i;
@@ -2449,6 +2635,7 @@ impl Elaborator {
             };
             let mut path = Vec::new();
             let Some(at) = clash(g, &mine, &patterns[i].1, &mut path) else {
+                matched.get_or_insert((i, mine.clone(), (data, args.clone()), transport));
                 why.get_or_insert(
                     "a lifted `match`'s alternative follows one that a value it takes doesn't \
                      differ from in a constructor, which stage 2a's proof doesn't establish",
@@ -2459,6 +2646,11 @@ impl Elaborator {
             break;
         }
         let Some((i, data, args, transport, path, at)) = found else {
+            if let (Some(fact), Some(m)) = (fact, matched) {
+                let fact = &fact?;
+                let parts = (nv, neq, &patterns[..], &tail);
+                return self.alt_guard_failed(x, splits, parts, (j, cur), m, cols, fact);
+            }
             return skip(why.unwrap_or("an alternative's hypothesis isn't `v = pattern → Void`"));
         };
         let inst = apart_instance(g, &path, at, &args, cur)?;
@@ -2522,10 +2714,173 @@ impl Elaborator {
             Rc::new(Term::Var(neq - 1 - i)),
             ProofMark::Unknown,
         );
+        // About a guarded alternative: its condition's failure, `c = False`,
+        // follows from `Void`.
+        let void = match fact {
+            Some(_) => self.branch_lib()?.exfalso(tail, void),
+            None => void,
+        };
         let names: Vec<(Name, Icit)> = (0..nv + neq)
             .map(|i| (format!("x{i}").into(), Icit::Explicit))
             .collect();
         Ok(lams(&names, void))
+    }
+
+    /// The failure of the condition of the alternative that is the
+    /// helper's row `row`, split above here ([`Self::alt_leaf`]).
+    fn alt_failed(&self, x: &AltSplit, row: usize) -> R<Failed> {
+        let alt = x.alts.iter().position(|a| a.choice == row);
+        (x.failed.iter().rev())
+            .find(|f| Some(f.alt) == alt)
+            .cloned()
+            .ok_or_else(|| {
+                Stop::Skip(
+                    "a lifted `match`'s alternative takes a hypothesis about an earlier guarded \
+                     one whose condition isn't tested where its pattern matches"
+                        .into(),
+                )
+            })
+    }
+
+    /// A proof of a hypothesis `(vars) → v = p → c = False` about an
+    /// earlier guarded alternative whose pattern `p` matches the value
+    /// here, `mine`, so its condition was split above and failed: `fact`,
+    /// `c = False` at the values here. Along the equation by `J`, with
+    /// motive `y => c[proj y] = False`, where `proj y` reads each of the
+    /// variables off `y` by hidden projections (`%fieldN`): at `mine` they
+    /// compute to the values here, at `p` to the variables. A catch-all's
+    /// equation is about the scrutinee, so the fact is first carried from
+    /// `mine` to it along the scrutinee's equation, turned round.
+    /// `parts` are the hypothesis's variables' and equations' counts, the
+    /// equations' patterns and the conclusion; `m` is the equation, the
+    /// value, its node's type and the column it is, if one.
+    #[allow(clippy::type_complexity, clippy::too_many_arguments)]
+    fn alt_guard_failed(
+        &mut self,
+        x: &AltSplit,
+        splits: &mut Splits,
+        (nv, neq, patterns, tail): (usize, usize, &[(Term, Term)], &Term),
+        (j, cur): (usize, usize),
+        (i, mine, (_, args), transport): (usize, Term, (DataId, Vec<Term>), Option<usize>),
+        cols: &[(Term, Term)],
+        fact: &Failed,
+    ) -> R<Term> {
+        if neq != 1 || i != 0 {
+            return skip(
+                "a hypothesis about an earlier guarded alternative of a `match` on several \
+                 expressions isn't established by stage 2a",
+            );
+        }
+        // Under the `j` hypotheses before it, its variables and equation.
+        let base = cur + j;
+        let n = base + nv + 1;
+        let mut places: Vec<Option<Place>> = vec![None; nv];
+        find_places(
+            &patterns[0].1,
+            base + nv,
+            base,
+            0,
+            &mut Vec::new(),
+            &mut places,
+        );
+        // The conclusion with each variable read off `y`, a term at `to`.
+        let at_y = |e: &mut Elaborator, splits: &mut Splits, y: &Term, to: usize| -> R<Term> {
+            let g = &e.ev();
+            let x_at = mine.shift(g, to - cur, 0)?;
+            let args_at = (args.iter())
+                .map(|a| Ok(a.shift(g, to - cur, 0)?))
+                .collect::<R<Vec<Term>>>()?;
+            let mut read = Vec::new();
+            for place in &places {
+                read.push(match place {
+                    Some((_, path)) => Some(e.induct_project(
+                        x.d,
+                        &mut splits.fields,
+                        &mut Vec::new(),
+                        y.clone(),
+                        &x_at,
+                        &args_at,
+                        path,
+                        to,
+                    )?),
+                    None => None,
+                });
+            }
+            let g = &e.ev();
+            remap(g, tail, n, to, &|l| {
+                if l < base {
+                    Some(Term::Var(to - 1 - l))
+                } else if l < base + nv {
+                    read[l - base].clone()
+                } else {
+                    None
+                }
+            })?
+            .ok_or_else(|| {
+                Stop::Skip(
+                    "an earlier guarded alternative's condition uses a variable its pattern \
+                     doesn't bind"
+                        .into(),
+                )
+            })
+        };
+        let lam = |x: &str, body: Term| {
+            Term::Lam(x.into(), Icit::Explicit, Rc::new(body), ProofMark::Unknown)
+        };
+        // The fact is the conclusion at `mine`, by computation.
+        let g = &self.ev();
+        let mine_n = mine.shift(g, n - cur, 0)?;
+        let fact_ty = fact.ty.shift(g, n - fact.at, 0)?;
+        let mut proof = fact.proof.shift(g, n - fact.at, 0)?;
+        let at_mine = at_y(self, splits, &mine_n, n)?;
+        if !same_type(&self.ev(), n, &fact_ty, &at_mine)? {
+            return skip(
+                "an earlier guarded alternative's failed condition isn't its condition at the \
+                 values here",
+            );
+        }
+        let motive_body = at_y(self, splits, &Term::Var(1), n + 2)?;
+        let g = &self.ev();
+        if let Some(k) = transport {
+            // `J (y _ => M y → M e) (w => w) (e = mine) fact`: `M e`.
+            let e = x.scruts[k].shift(g, n - x.depth, 0)?;
+            let to_e = at_y(self, splits, &e.shift(&self.ev(), 3, 0)?, n + 3)?;
+            let g = &self.ev();
+            let m1 = lam(
+                "y",
+                lam(
+                    "e",
+                    Term::Pi(
+                        "w".into(),
+                        Icit::Explicit,
+                        Rc::new(motive_body.clone()),
+                        Rc::new(to_e),
+                        ProofMark::Unknown,
+                    ),
+                ),
+            );
+            let col = cols[k].1.shift(g, n - cur, 0)?;
+            proof = Term::app(
+                Term::J(
+                    Rc::new(m1),
+                    Rc::new(lam("w", Term::Var(0))),
+                    Rc::new(col),
+                    ProofMark::Unknown,
+                ),
+                proof,
+            );
+        }
+        // Along the hypothesis's equation, the innermost binder.
+        let body = Term::J(
+            Rc::new(lam("y", lam("e", motive_body))),
+            Rc::new(proof),
+            Rc::new(Term::Var(0)),
+            ProofMark::Unknown,
+        );
+        let names: Vec<(Name, Icit)> = (0..nv + 1)
+            .map(|i| (format!("x{i}").into(), Icit::Explicit))
+            .collect();
+        Ok(lams(&names, body))
     }
 
     /// A hidden lemma `f.induct.%splitN` that splits a value of `data`:
@@ -2715,11 +3070,13 @@ fn big_literal(t: &Term) -> bool {
 
 /// The hidden definitions the proof of `f.induct` shares: the lemma that
 /// splits each data type (`%splitN`), and those that tell a constructor
-/// apart (`%apartN`), by the constructors on the way to it.
+/// apart (`%apartN`), by the constructors on the way to it, and those that
+/// read a constructor's field (`%fieldN`), by the constructor and field.
 #[derive(Default)]
 struct Splits {
     data: HashMap<DataId, DefId>,
     discs: HashMap<String, DefId>,
+    fields: HashMap<String, DefId>,
 }
 
 impl Splits {
@@ -2737,6 +3094,7 @@ impl Splits {
 
     fn made(&self) -> Vec<DefId> {
         (self.data.values().chain(self.discs.values()))
+            .chain(self.fields.values())
             .copied()
             .collect()
     }
@@ -2754,6 +3112,19 @@ struct Alt<'c> {
     /// The position among the alternative's variables of each of its
     /// pattern's, left to right.
     order: Vec<usize>,
+    /// What each of its hypotheses after the equation says.
+    hyps: Vec<AltHyp>,
+}
+
+/// A guarded alternative's condition that failed where the split has got
+/// to: the alternative, and a proof of `c = False` and its type, in a
+/// context of `at` variables.
+#[derive(Clone)]
+struct Failed {
+    alt: usize,
+    proof: Term,
+    ty: Term,
+    at: usize,
 }
 
 /// A lifted `match`'s split ([`Elaborator::alt_descend`]): the
@@ -2771,6 +3142,8 @@ struct AltSplit<'a, 'c> {
     goal: &'a Term,
     alts: &'a [Alt<'c>],
     subs: Vec<Option<Term>>,
+    /// The guards that failed on the way here, innermost last.
+    failed: Vec<Failed>,
 }
 
 /// The data type of the root of a lifted `match`'s split: the tuple of the
@@ -3038,11 +3411,16 @@ fn tuple_proof(g: &Ev, x: &AltSplit, cols: &[(Term, Term)], cur: usize) -> R<Ter
     Ok(proof)
 }
 
+/// What [`hyp_parts`] reads off a hypothesis.
+type HypParts = (usize, Vec<(Term, Term)>, Term);
+
 /// A hypothesis `(vars) → v1 = p1 → … → vn = pn → Void` (or ending
 /// `¬(vn = pn)`): how many variables, and each `vi` and `pi`, under the
 /// variables and the equations before it. The equations are the binders
-/// after the last one that isn't an equation.
-fn hyp_parts(g: &Ev, ty: &Term) -> Option<(usize, Vec<(Term, Term)>)> {
+/// after the last one that isn't an equation. Last, what the hypothesis
+/// concludes, under every binder (`c = False` for an earlier guarded
+/// alternative's failed condition).
+fn hyp_parts(g: &Ev, ty: &Term) -> Option<HypParts> {
     let not = g.env.registry().def(Builtin::Not);
     let mut binders: Vec<Term> = Vec::new();
     let mut t = ty.strip_loc();
@@ -3065,7 +3443,7 @@ fn hyp_parts(g: &Ev, ty: &Term) -> Option<(usize, Vec<(Term, Term)>)> {
     };
     let nv = (binders.iter().rposition(|b| eq(b).is_none())).map_or(0, |i| i + 1);
     let eqs: Vec<(Term, Term)> = binders[nv..].iter().filter_map(eq).collect();
-    (!eqs.is_empty()).then_some((nv, eqs))
+    (!eqs.is_empty()).then(|| (nv, eqs, t.clone()))
 }
 
 /// `t`, a term in the context of `f`'s first `from` parameters, at `to`,
@@ -3202,6 +3580,13 @@ fn find_places(
         }
         _ => {}
     }
+}
+
+/// Whether types `a` and `b`, at `depth`, are the same by computation.
+fn same_type(g: &Ev, depth: usize, a: &Term, b: &Term) -> R<bool> {
+    let env: Vec<Value> = (0..depth).map(Value::var).collect();
+    let (a, b) = (eval(g, &env, a)?, eval(g, &env, b)?);
+    Ok(stitchwort_core::value::conv(g, depth, &a, &b)?)
 }
 
 /// `t`, a term at `depth`, normalised by evaluation and quoted back: a type
@@ -3611,9 +3996,7 @@ impl Tree<'_> {
         ))
     }
 
-    /// `y` (at `at`, a value of the data type `args` are the arguments
-    /// of) projected along `path`: one hidden projection of a field per
-    /// step, whose value for another constructor is `x`'s field there.
+    /// `y` projected along `path` ([`Elaborator::induct_project`]).
     fn project(
         &mut self,
         y: Term,
@@ -3622,64 +4005,8 @@ impl Tree<'_> {
         path: &[(DataId, usize, usize)],
         at: usize,
     ) -> R<Term> {
-        let mut cur = y;
-        let mut x = x.clone();
-        let mut args = args.to_vec();
-        for (i, &(data, c, f)) in path.iter().enumerate() {
-            let (field, next) = {
-                let g = self.g();
-                let Some((xd, xc, fields)) = ctor_of(&g, &x) else {
-                    return skip(
-                        "a value isn't split where an earlier guarded arm's pattern has a \
-                         constructor",
-                    );
-                };
-                let decl = g.data(data);
-                if xd != data || xc != c || fields.len() <= f || args.len() != decl.params().len() {
-                    return skip("an earlier guarded arm's pattern doesn't match its value");
-                }
-                let np = args.len();
-                let ty = remap(&g, &decl.ctors()[c].fields[f].1, np + f, at, &|l| {
-                    (l < np).then(|| args[l].clone())
-                })?
-                .ok_or_else(|| {
-                    Stop::Skip("a pattern's field's type depends on an earlier field".into())
-                })?;
-                let next = if i + 1 < path.len() {
-                    let ty = normal_at(&g, at, &ty)?;
-                    let Term::Data(_, a) = ty.strip_loc() else {
-                        return skip("a pattern's field isn't of a data type");
-                    };
-                    a.iter().map(|a| (**a).clone()).collect()
-                } else {
-                    Vec::new()
-                };
-                (fields[f].clone(), next)
-            };
-            let id = self.field(data, c, f)?;
-            cur = apps(
-                Term::Def(id),
-                (args.iter().map(|a| (a.clone(), Icit::Implicit)))
-                    .chain([(cur, Icit::Explicit), (field.clone(), Icit::Explicit)]),
-            );
-            x = field;
-            args = next;
-        }
-        Ok(cur)
-    }
-
-    /// The hidden projection of field `f` of constructor `c`
-    /// ([`Elaborator::induct_field`]).
-    fn field(&mut self, data: DataId, c: usize, f: usize) -> R<DefId> {
-        let key = format!("{data:?}.{c}.{f}");
-        if let Some(id) = self.fields.get(&key) {
-            return Ok(*id);
-        }
-        let n = self.fields.len() + 1;
-        let id = self.e.induct_field(self.d, data, c, f, n)?;
-        self.fields.insert(key, id);
-        self.made.push(id);
-        Ok(id)
+        let made = &mut *self.made;
+        (self.e).induct_project(self.d, &mut self.fields, made, y, x, args, path, at)
     }
 
     /// The hidden definition that tells a constructor apart
