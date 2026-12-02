@@ -157,6 +157,10 @@ pub struct LiveDiagnostic {
 pub struct FileAnswers {
     /// Sorted by position.
     pub refs: Vec<LiveRef>,
+    /// The function each operation (`a % b`) calls, each with the range of
+    /// the whole operation. Apart from `refs`: it is not written at that
+    /// range, so a search for uses or a rename must not see it.
+    pub operators: Vec<LiveRef>,
     /// The type of each expression, sorted by start, then longest first
     /// (empty unless the session records them), and that type with an
     /// outermost `Not` written as `p → Void`, when it has one.
@@ -313,7 +317,9 @@ fn answers_from_with<'t>(
                 .push((*range, ty.clone(), unfolded.clone()));
         }
     }
-    for r in &index.refs {
+    for (r, operation) in
+        (index.refs.iter().map(|r| (r, false))).chain(index.operators.iter().map(|r| (r, true)))
+    {
         let at = place(r.file);
         if !keep(&at) {
             continue;
@@ -355,7 +361,8 @@ fn answers_from_with<'t>(
                 )
             }
         };
-        out.entry(at).or_default().refs.push(LiveRef {
+        let answers = out.entry(at).or_default();
+        let found = LiveRef {
             range: r.range,
             target,
             name,
@@ -371,7 +378,12 @@ fn answers_from_with<'t>(
             alias: r.alias,
             pun: r.pun,
             binding: r.binding,
-        });
+        };
+        if operation {
+            answers.operators.push(found);
+        } else {
+            answers.refs.push(found);
+        }
     }
     // The outline: the program's declarations, by file.
     let mut local: BTreeMap<usize, usize> = BTreeMap::new();
