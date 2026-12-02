@@ -8,7 +8,7 @@
 --|
 --| Build one with `xs.toBag` (or `Bag.fromList xs`), change it with `add`,
 --| `addCount` and `take`, and read it with `count` (0 for an item that isn't
---| there), `size`, `mostCommon`, `toList` and `toSet`. A loop that takes one
+--| there), `size`, `mostCommon`, `toList`, `entries` and `toSet`. A loop that takes one
 --| item at a time ends by `decreasing bag.size`, with [`Bag.sizeTakeLess`]
 --| or [`Bag.sizeTakeMostCommon`] as the proof.
 --|
@@ -126,6 +126,13 @@ def Bag.toList (bag: Bag k [ord := o]): List k :=
 
 --| The distinct items, each once. Its `size` is the number of distinct items.
 def Bag.toSet (bag: Bag k [ord := o]): Set k [ord := o] := bag.counts.keySet
+
+--| Each distinct item once with how many the bag holds, in item order:
+--| `[3, 1, 3].toBag.entries` is `[(1, 1), (3, 2)]`. A proof reads it through
+--| [`Bag.memEntries`] (the entry of `x` is `(x, n)` exactly when `n` is its
+--| nonzero count), [`Bag.entriesDistinct`], [`Bag.entriesAscend`],
+--| [`Bag.memEntriesItems`] and [`Bag.sumEntries`], never the map. O(d).
+def Bag.entries (bag: Bag k [ord := o]): List (k, Nat) := bag.counts.toList
 
 --| An item with the largest count, the smallest such item on a tie, or
 --| `None` for an empty bag: `[2, 1, 2, 1].toBag.mostCommon` is `Some 1`
@@ -275,6 +282,47 @@ theorem Bag.countFromList ∀ [auto ord: Ord k] (xs: List k) (y: k): xs.toBag.co
     _ = (Bag.empty: Bag k).count y + List.occurrences xs (== y) := Bag.countFoldAdd xs Bag.empty y
     _ = List.occurrences xs (== y) := byComputing
     _ = xs.count (== y) := (List.countOccurrences xs (== y)).flipped
+
+-- The entries
+
+--| An entry is in `entries` exactly when its count is the bag's count of
+--| the item and is not 0.
+theorem Bag.memEntries ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat):
+    (x, n) ∈ bag.entries ↔ 0 < n ∧ bag.count x = n :=
+  {
+    forward = listed =>
+      let found := (Map.memToList bag.counts x n).forward listed
+      (bag.positive x n found, Bag.countSome bag x n found),
+    backward = (positive, counted) =>
+      match g: Map.get bag.counts x with
+        | None =>
+          let zero: bag.count x = 0 := Map.getOrNone bag.counts x 0 g
+          let isZero: n = 0 := Eq.trans counted.flipped zero
+          Void.impossible (arithmetic [positive, isZero])
+        | Some m =>
+          let same: m = n := Eq.trans (Bag.countSome bag x m g).flipped counted
+          (Map.memToList bag.counts x n).backward (rewrite same at g then g)
+  }
+
+--| No item is listed twice in `entries`.
+theorem Bag.entriesDistinct ∀ (bag: Bag k [ord := o]): (bag.entries.map Pair.fst).Distinct :=
+  Map.keysDistinct bag.counts
+
+--| The entries ascend by item, strictly: each item is below all the ones after it.
+theorem Bag.entriesAscend ∀ (bag: Bag k [ord := o]):
+    List.Pairwise (a b => Ord.compare a b = Less) (bag.entries.map Pair.fst) :=
+  Map.Spec.pairwiseKeys o None bag.entries (Map.toListSorted bag.counts)
+
+--| The items of `entries` are the bag's `toSet`.
+theorem Bag.memEntriesItems ∀ [auto ord: Ord k] (bag: Bag k) (x: k): x ∈ bag.entries.map Pair.fst ↔ x ∈ bag.toSet := {
+  forward = listed =>
+    let inMap := (Map.memKeys bag.counts x).forward listed
+    rewrite <- Map.containsKeySet bag.counts x at inMap then inMap,
+  backward = inSet => (Map.memKeys bag.counts x).backward (rewrite Map.containsKeySet bag.counts x at inSet then inSet)
+}
+
+--| The counts in `entries` add up to `size`.
+theorem Bag.sumEntries ∀ (bag: Bag k [ord := o]): bag.entries.sumBy Pair.snd = bag.size := byComputing
 
 -- Size and the list of items
 
@@ -447,6 +495,7 @@ test "bag: take down to nothing is empty" := ([7].toBag.take 7) == Bag.empty && 
 test "bag: take of an absent item" := Bag.example.take 9 == Bag.example
 test "bag: order of adding doesn't matter" := [1, 2, 1].toBag == [2, 1, 1].toBag
 test "bag: mostCommon" := Bag.example.mostCommon == Some 3 && (Bag.empty: Bag Nat).mostCommon == None
+test "bag: entries" := Bag.example.entries == [(1, 1), (2, 1), (3, 3)] && (Bag.empty: Bag Nat).entries == []
 test "bag: toSet" := Bag.example.toSet.toList == [1, 2, 3]
 test "bag: show" := "${Bag.example}" == "Bag.fromList [1, 2, 3, 3, 3]"
 test "bag: addCount" := (Bag.example.addCount 1 4).count 1 == 5 && Bag.example.addCount 1 0 == Bag.example
