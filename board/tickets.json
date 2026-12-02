@@ -36663,7 +36663,7 @@
     {
       "id": 5546,
       "title": "rewind::an_edit_checks_again_only_what_uses_it and rewind::a_language_servers_check_cancelled_at_each_namespace_rewinds fail on main: after a rewind the library's navigation answers differ (extra operator references in std files); likely SW-5527's operator hover recording operators. Reproduce on main, fix, name the commit that broke it",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5546",
       "labels": [
@@ -36671,10 +36671,14 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Found by SW-1382's lane (Opus), 2 Dec 2026; confirmed failing with SW-1382's change reverted.",
+      "body": "Found by SW-1382's lane (Opus), 2 Dec 2026; confirmed failing with SW-1382's change reverted.\n\nModel result: Sonnet, worked (digest pins re-pinned at merge), 8 min (est. 30 min). Verified on main: rewind::, operator hover, cache::, live_references, digest pin (39 tests).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "238fee87b",
+        "31d6f5f00",
+        "1a6f0071c"
+      ]
     },
     {
       "id": 5547,
