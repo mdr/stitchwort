@@ -41,9 +41,10 @@ def Color.position: Color → Nat
   | Violet => 5
 
 --| How far the robot travels from a waypoint of one colour to the next
---| waypoint of the target colour: 1 to 6, a whole run when they match. The
---| `+ 5` is `- 1` round the run of six, kept from going below zero.
-def distanceTo (here target: Color): Nat := (target.position + 5 - here.position) % 6 + 1
+--| waypoint of the target colour. Colours come in runs of six, so the
+--| target is later in this run, or else in the next run.
+def distanceTo (here target: Color): Nat :=
+  if here.position < target.position then target.position - here.position else target.position + 6 - here.position
 
 --| The distance the program takes the robot, starting at a red waypoint: the
 --| sum of its moves, each from one waypoint's colour to the next's.
