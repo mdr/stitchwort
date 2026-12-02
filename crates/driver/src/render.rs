@@ -170,17 +170,30 @@ pub fn render(sources: &SourceMap, diagnostic: &Diagnostic, color: bool) -> Stri
         });
     }
 
+    // Only the files the report points into: building a source (its line
+    // index) costs the file's length, and a project and the core hold
+    // megabytes that a cached check's warnings would each pay for again.
+    let needed: stitchwort_core::collections::HashSet<String> = std::iter::once(primary)
+        .chain(diagnostic.labels.iter().map(|label| label.span))
+        .map(|span| place_bytes(sources, span).0)
+        .collect();
     let cache = ariadne::sources(
         sources
             .iter()
-            .map(|(_, file)| (shown_name(&file.name, &file.text), file.text.clone()))
+            .map(|(_, file)| (shown_name(&file.name, &file.text), file))
+            .filter(|(name, _)| needed.contains(name))
+            .map(|(name, file)| (name, file.text.clone()))
             .chain({
                 let mut start = 0;
                 let std = stitchwort_elab::std_text();
-                std.core_layout.iter().map(move |(path, len)| {
-                    let text = std.prelude[start..start + len].to_owned();
+                let needed = &needed;
+                std.core_layout.iter().filter_map(move |(path, len)| {
+                    let at = start;
                     start += len;
-                    (std.shown_path(path), text)
+                    let name = std.shown_path(path);
+                    needed
+                        .contains(&name)
+                        .then(|| (name, std.prelude[at..at + len].to_owned()))
                 })
             }),
     );
