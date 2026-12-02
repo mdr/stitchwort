@@ -36879,7 +36879,7 @@
     {
       "id": 5557,
       "title": "Hover a lemma name inside a rewrite (Nat.mulOne, List.appendNil): no reference is recorded for it, so hovering it shows nothing; record the reference so hover, go-to-definition and find-references work there",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5557",
       "labels": [
@@ -36887,7 +36887,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5548 (Sonnet), 2 Dec 2026.",
+      "body": "From SW-5548 (Sonnet), 2 Dec 2026.\n\nLane (Sonnet): not reproducible. Lemma names in every rewrite form already record references and hover (and the at-hypothesis local does); SW-5548's 'gap' came from its test source lacking 'import Std (Nat, List)', so the lemmas didn't resolve. Added regression tests (at.rs a_lemma_in_a_rewrite_is_a_reference; hover_scope.rs project version) covering rewrite L, L args, <-, repeatedly [L], at h.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
