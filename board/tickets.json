@@ -36149,7 +36149,7 @@
     {
       "id": 5518,
       "title": "The membership lint suggests x ∈ bag for bag.contains x = True, as it does for Set, Map and List",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5518",
       "labels": [
@@ -36157,10 +36157,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5515, 2 Dec 2026.\n\nMatt, 2 Dec 2026: 'Let's get working on this as well.' DeepSeek, est. 25 min.",
+      "body": "From SW-5515, 2 Dec 2026.\n\nMatt, 2 Dec 2026: 'Let's get working on this as well.' DeepSeek, est. 25 min.\n\nMerged: L-MEMBERSHIP recognises Bag.contains (dotted and Bag.contains b x), in every form it handles for Set/Map, same fix; one shared note 'on a set, a map or a bag' (review fix). lint-membership example + lint_fix and lints tests gain bag cases (failed first: 22 hints, none on bag lines → 29). Verified on main: accepted sweep, lints::, lint_fix::, membership hints, hash_stability, std_library: 96. Model result: DeepSeek, needed fixes (per-container note wording), ~25 min (est. 25).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "e5c31ae3d",
+        "5f69915ab"
+      ]
     },
     {
       "id": 5519,
