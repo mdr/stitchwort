@@ -38215,7 +38215,7 @@
     {
       "id": 5634,
       "title": "arithmetic unfolds Nat.log2 (n + 1) into bitLength.%go and blows up (250M steps once); keep log2/bitLength opaque to it",
-      "status": "doing",
+      "status": "backlog",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5634",
       "labels": [
