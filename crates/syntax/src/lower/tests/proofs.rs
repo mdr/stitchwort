@@ -440,3 +440,28 @@ fn calc_needs_steps_on_their_own_lines() {
         parse_module_text("def f (a: Nat): a = a :=\n  calc a\n    _ = a\n   _ = a\n").is_err()
     );
 }
+
+/// A cost bound's statement spans what is written before its `where`: the
+/// sizes are written after the bound, and the `∈` and `O (…)` nodes are
+/// spans of the lossless tree, which has no node that takes in the `where`.
+#[test]
+fn a_sized_cost_bound_does_not_span_its_where() {
+    let text = "theorem t: f.time ∈ Cost.O (n * n) where n := xs.length := foo\n";
+    let module = parse(text);
+    let ty = module
+        .decls
+        .iter()
+        .find_map(|d| match d {
+            Decl::Signature { ty, .. } => Some(ty),
+            _ => None,
+        })
+        .expect("a signature");
+    let Expr::Binary(_, _, bound, _) = ty else {
+        panic!("expected an `∈`: {ty:?}");
+    };
+    let written = |e: &Expr| text[e.span().range()].to_string();
+    // The closing bracket is in no span: the compiler's tree has no node
+    // for brackets.
+    assert_eq!(written(ty), "f.time ∈ Cost.O (n * n");
+    assert_eq!(written(bound), "Cost.O (n * n");
+}

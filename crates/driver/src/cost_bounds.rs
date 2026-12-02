@@ -128,11 +128,11 @@ fn has_open_goal(g: &Ev, body: &Term) -> bool {
 /// Whether `value` takes a component of the arguments' pair: an
 /// argument's own `let`.
 fn is_projection(value: &Term) -> bool {
-    match value.strip_loc() {
-        Term::Proj(_, _, inner) => is_projection(inner),
-        Term::Var(_) => true,
-        _ => false,
+    let mut t = value.strip_loc();
+    while let Term::Proj(_, _, inner) = t {
+        t = inner.strip_loc();
     }
+    matches!(t, Term::Var(_))
 }
 
 fn spine_icit(term: &Term) -> (&Term, Vec<(&Term, Icit)>) {
