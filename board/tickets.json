@@ -1,5 +1,5 @@
 {
-  "next": 5578,
+  "next": 5579,
   "tickets": [
     {
       "id": 47,
@@ -37221,6 +37221,22 @@
       ],
       "epic": "editor-playground",
       "body": "Batch verifiers 2 Dec 2026 14:50 and 15:15 on main. Passed at 13:30 before SW-5559 (b124vro5h). Single-file playground session; library files replay from the shipped cache.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5578,
+      "title": "Commit hooks refuse code that doesn't check (D3877): measure first, then a pre-commit 'stitchwort check' of the staged .sw files' namespaces (errors refuse, holes allowed, through the check cache, dependents left to verifier/Overmind) and a pre-merge-commit 'cargo check' of the touched crates; --no-verify stays the escape",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
