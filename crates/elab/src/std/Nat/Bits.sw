@@ -161,6 +161,37 @@ theorem Nat.log2Succ ∀ (n: Nat): Nat.log2 (n + 1) ≤ Nat.log2 n + 1 :=
   let bits := Nat.bitLengthLeOfLt (n + 1) (Nat.bitLength n + 1) (arithmetic [Nat.ltPowBitLength n, double])
   (arithmetic [bits]: Nat.bitLength (n + 1) - 1 ≤ Nat.bitLength n - 1 + 1)
 
+--| `n * (n.log2 + 1)`, the `n log n` of a cost bound, never shrinks as `n`
+--| grows: a bound in a smaller size is one in a larger.
+theorem Nat.mulLog2Mono ∀ (a b: Nat) (h: a ≤ b): a * (a.log2 + 1) ≤ b * (b.log2 + 1) :=
+  let logs := Nat.log2Mono a b h
+  let left := Nat.leMulRight a b (a.log2 + 1) h
+  let right := Nat.leMulRight (a.log2 + 1) (b.log2 + 1) b (arithmetic [logs])
+  let swapA: (a.log2 + 1) * b = b * (a.log2 + 1) := algebra
+  let swapB: (b.log2 + 1) * b = b * (b.log2 + 1) := algebra
+  arithmetic [left, right, swapA, swapB]
+
+--| The logarithm is at most `n * (n.log2 + 1)`, the `n log n` of a cost
+--| bound: both are 0 at 0.
+theorem Nat.log2LeMulLog2 ∀ (n: Nat): n.log2 ≤ n * (n.log2 + 1) := match n with
+  | 0 => arithmetic
+  | Succ k =>
+    let once := Nat.leMulRight 1 (k + 1) (Nat.log2 (k + 1) + 1) (arithmetic)
+    arithmetic [once]
+
+--| One more item adds at most a constant factor to `n * (n.log2 + 1)`, so a
+--| bound in `n + 1` is one in `n`.
+theorem Nat.mulLog2Succ ∀ (n: Nat): (n + 1) * (Nat.log2 (n + 1) + 1) ≤ 3 * (n * (n.log2 + 1)) + 2 :=
+  let general: ∀ (a b: Nat) => a ≤ b + 1 → b ≤ n * (b + 1) → (n + 1) * (a + 1) ≤ 3 * (n * (b + 1)) + 2 :=
+    a b grows small =>
+      let wider := Nat.leMulRight (a + 1) (b + 2) (n + 1) (arithmetic [grows])
+      let swap: (a + 1) * (n + 1) = (n + 1) * (a + 1) := algebra
+      let spread: (b + 2) * (n + 1) = n * (b + 1) + n + b + 2 := algebra
+      let linear := Nat.leMulRight 1 (b + 1) n (arithmetic)
+      let order: (b + 1) * n = n * (b + 1) := algebra
+      arithmetic [wider, swap, spread, linear, order, small]
+  general (Nat.log2 (n + 1)) n.log2 (Nat.log2Succ n) (Nat.log2LeMulLog2 n)
+
 --| A power of two at most `n` has its exponent at most `n.log2`.
 theorem Nat.leLog2OfPowLe ∀ (e n: Nat) (h: Nat.pow 2 e ≤ n): e ≤ Nat.log2 n :=
   let below := Nat.ltPowBitLength n

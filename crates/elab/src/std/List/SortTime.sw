@@ -297,6 +297,15 @@ theorem List.sortWithTimeBound ∀ (k: Nat):
       algebra
     arithmetic [bound, regroup])
 
+--| Comparing two numbers takes at most 3 calls: its own, the test for
+--| equal, and the test for less.
+theorem Nat.compareTimeAtMost ∀ (m n: Nat): Nat.compare.time m n ≤ 3 := match m.equal n with
+  | True => byComputing
+  | False =>
+    match m <= n with
+      | True => byComputing
+      | False => byComputing
+
 --| `Ordering.isLessEq` is one call.
 theorem Ordering.isLessEqTimeIs ∀ (order: Ordering): Ordering.isLessEq.time order = 1 := cases order
 

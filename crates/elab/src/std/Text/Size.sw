@@ -22,6 +22,48 @@ theorem Text.lengthLinesFrom ∀ (chars line: List Char) (acc: List Text):
 theorem Text.lengthLines ∀ (text: Text): text.lines.length ≤ text.length + 1 :=
   Text.lengthLinesFrom (Text.toList text) [] []
 
+--| Ending a line never adds characters: it drops a carriage return, if any.
+theorem Text.lengthEndLine ∀ (line: List Char): (Text.endLine line).length ≤ line.length := match line with
+  | [] => byComputing
+  | [char, ..chars] =>
+    match ending: Char.isCarriageReturnCode (Char.toNat char) with
+      | True => arithmetic [List.lengthReverseOnto chars []]
+      | False => arithmetic [List.lengthReverseOnto [char, ..chars] []]
+
+--| The lines `Text.linesFrom` gives have at most the characters of the
+--| finished lines, the current line and the characters left, in all.
+--|
+--| Proof idea: induction on the characters left; a line feed moves the
+--| current line, at most as long once ended ([`Text.lengthEndLine`]), to the
+--| finished lines, and any other character moves to the current line.
+theorem Text.sumLengthLinesFrom ∀ (chars line: List Char) (acc: List Text):
+    (Text.linesFrom line acc chars).sumBy Text.length ≤ acc.sumBy Text.length + line.length + chars.length :=
+  match chars with
+    | [] =>
+      match line with
+        | [] => arithmetic [List.sumByReverseOnto acc [] Text.length]
+        | [c, ..cs] =>
+          let last := MkText (List.reverseOnto [c, ..cs] [])
+          arithmetic [
+            List.sumByReverseOnto [last, ..acc] [] Text.length,
+            List.sumByCons acc last Text.length,
+            List.lengthReverseOnto [c, ..cs] []
+          ]
+    | [char, ..rest] =>
+      match feed: Char.isLineFeedCode (Char.toNat char) with
+        | True =>
+          arithmetic [
+            Text.sumLengthLinesFrom rest [] [Text.endLine line, ..acc],
+            List.sumByCons acc (Text.endLine line) Text.length,
+            Text.lengthEndLine line
+          ]
+        | False => arithmetic [Text.sumLengthLinesFrom rest [char, ..line] acc]
+
+--| A text's lines have at most its characters in all: the line endings are
+--| dropped.
+theorem Text.sumLengthLines ∀ (text: Text): text.lines.sumBy Text.length ≤ text.length :=
+  Text.sumLengthLinesFrom (Text.toList text) [] []
+
 --| Dropping whitespace never adds characters.
 theorem Text.lengthDropSpaces ∀ (chars: List Char): (Text.dropSpaces chars).length ≤ chars.length := match chars with
   | [] => byComputing

@@ -142,3 +142,35 @@ theorem Text.trimTimeLe ∀ (text: Text): Text.trim.time text ≤ 64 * text.leng
 --| `Text.trim` is linear in the text's length.
 theorem Text.trimTimeBound: Text.trim.time ∈ Cost.O n where n := text.length :=
   Cost.ofLe _ _ 64 64 (text => Text.trimTimeLe text)
+
+--| Reading a character as a digit takes at most 7 calls: two range tests on
+--| its code.
+theorem Char.digitValueTimeAtMost ∀ (char: Char): Char.digitValue.time char ≤ 7 := match char with
+  | MkChar code valid =>
+    match low: 48 <= code with
+      | True =>
+        match high: code <= 57 with
+          | True => byComputing
+          | False => byComputing
+      | False => byComputing
+
+--| `Text.readDigits` reads each character as a digit, up to the first that
+--| isn't one: at most 11 calls a character, and one for the end.
+theorem Text.readDigitsTimeAtMost ∀ (acc: Nat) (chars: List Char):
+    Text.readDigits.time acc chars ≤ 11 * chars.length + 1 :=
+  match chars with
+    | [] => byComputing
+    | [char, ..rest] =>
+      let digit := Char.digitValueTimeAtMost char
+      match value: char.digitValue with
+        | None => arithmetic [digit]
+        | Some d => arithmetic [digit, Text.readDigitsTimeAtMost (acc * 10 + d) rest]
+
+--| `Text.toNat` is linear in the text's length.
+theorem Text.toNatTimeAtMost ∀ (text: Text): Text.toNat.time text ≤ 11 * text.length + 2 := match text with
+  | MkText [] => byComputing
+  | MkText [char, ..chars] => arithmetic [Text.readDigitsTimeAtMost 0 [char, ..chars]]
+
+--| `Text.append` walks its left text: one call per character, and four more.
+theorem Text.appendTimeIs ∀ (a b: Text): Text.append.time a b = a.length + 4 := match a, b with
+  | MkText xs, MkText ys => arithmetic [List.appendTimeIs xs ys]
