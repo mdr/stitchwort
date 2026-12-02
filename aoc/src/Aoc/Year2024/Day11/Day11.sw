@@ -10,7 +10,7 @@
 --| `Aoc.Year2024.Day11.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2024.Day11
-import Std (Fail, IO, List, Map, Nat, Parse, Text)
+import Std (Bag, Fail, IO, List, Map, Nat, Parse, Text)
 import Std.Parse (nat, sepBy1, spaces1)
 
 def main(): {IO, Fail} () :=
@@ -42,7 +42,7 @@ def blinkCounts (counts: Map Nat Nat): Map Nat Nat :=
 
 --| How many stones there are after `blinks` blinks.
 def countAfter (blinks: Nat) (stones: List Nat): Nat :=
-  blinks.iterate blinkCounts (Map.counts stones) |> .values |> .sum
+  blinks.iterate blinkCounts stones.toBag.counts |> .values |> .sum
 
 def solvePart1 (stones: List Nat): Nat := countAfter 25 stones
 

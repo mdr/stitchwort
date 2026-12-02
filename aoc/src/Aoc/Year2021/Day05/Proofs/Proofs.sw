@@ -8,7 +8,7 @@ namespace Aoc.Year2021.Day05.Proofs
 import Aoc.Common (..)
 import Aoc.Year2021.Day05 (..)
 import Aoc.Year2021.Day05.Spec (..)
-import Std (And, Bool, DecEq, Eq, Exists, Iff, List, Map, Nat, Pair, Void)
+import Std (And, Bag, Bool, DecEq, Eq, Exists, Iff, List, Map, Nat, Pair, Void)
 
 --| The answers.
 
@@ -50,27 +50,28 @@ theorem straightShapes ∀ (lines: List Line):
         | True => rewrite straightShapes rest, e
         | False => straightShapes rest
 
--- Counting with a map.
+-- Counting with a bag.
 
 --| The counts of `listed` keep a point when it is listed at least twice.
 theorem containsTwice ∀ (listed: List Point) (p: Point):
-    Map.contains (Map.counts listed |> .filter (_ times => 2 ≤ times)) p = (2 ≤ listed.count (== p)) :=
-  rewrite <- Map.getOrCounts p listed then
-    match e: Map.get (Map.counts listed) p with
-      | None => rewrite Map.getFilter (Map.counts listed) p (_ times => 2 ≤ times), e
-      | Some times => rewrite Map.getFilter (Map.counts listed) p (_ times => 2 ≤ times), e then cases
+    Map.contains (listed.toBag.counts |> .filter (_ times => 2 ≤ times)) p = (2 ≤ listed.count (== p)) :=
+  let counted: listed.toBag.counts.getOr p 0 = listed.count (== p) := Bag.countFromList listed p
+  rewrite <- counted then
+    match e: Map.get (listed.toBag.counts) p with
+      | None => rewrite Map.getFilter (listed.toBag.counts) p (_ times => 2 ≤ times), e
+      | Some times => rewrite Map.getFilter (listed.toBag.counts) p (_ times => 2 ≤ times), e then cases
 
 --| The points listed at least twice in `listed`: the keys of the counts
 --| that are at least 2.
 theorem countedTwice ∀ (listed: List Point):
-    List.NumberWith (Map.counts listed |> .count (_ times => 2 ≤ times)) (p => 2 ≤ listed.count (== p)) :=
-  let twice := Map.counts listed |> .filter (_ times => 2 ≤ times)
+    List.NumberWith (listed.toBag.counts |> .count (_ times => 2 ≤ times)) (p => 2 ≤ listed.count (== p)) :=
+  let twice := listed.toBag.counts |> .filter (_ times => 2 ≤ times)
   Witness twice.keys
     (Both
       (Map.keysDistinct twice)
       (Both
         (p => rewrite <- containsTwice listed p then Map.memKeys twice p)
-        (rewrite <- Map.sizeFilter (Map.counts listed) (_ times => 2 ≤ times) then
+        (rewrite <- Map.sizeFilter (listed.toBag.counts) (_ times => 2 ≤ times) then
           Eq.flipped (Eq.trans (Map.sizeToList twice) (Eq.flipped (List.lengthMap (Map.toList twice) Pair.fst))))))
 
 -- Each line's points.

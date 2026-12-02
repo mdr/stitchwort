@@ -10,13 +10,13 @@
 use stitchwort_driver::driver::Session;
 
 const PROGRAM: &str = r#"
-import Std (List, Map, Nat)
+import Std (Bag, List, Map, Nat)
 
 def blinkCounts (counts: Map Nat Nat): Map Nat Nat :=
   counts.foldLeft Map.empty (blinked stone count => blinked.insertWith stone count Nat.add)
 
 def countAfter (blinks: Nat) (stones: List Nat): Nat :=
-  blinks.iterate blinkCounts (Map.counts stones) |> .values |> .sum
+  blinks.iterate blinkCounts stones.toBag.counts |> .values |> .sum
 
 def solve (stones: List Nat): Nat := countAfter 24 stones
 

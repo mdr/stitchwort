@@ -9,7 +9,7 @@
 --| `Aoc.Year2024.Day01.Tests` (Tests/); `run` checks neither.
 
 namespace Aoc.Year2024.Day01
-import Std (Fail, IO, List, Map, Nat, Parse, Text)
+import Std (Bag, Fail, IO, List, Nat, Parse, Text)
 import Std.Parse (nat, token)
 
 def main(): {IO, Fail} () :=
@@ -38,5 +38,5 @@ def solvePart1 (lists: LocationLists): Nat := lists.left.sort |> .zipWith lists.
 
 --| Part 2: count each id of the right list once, then look each left id up.
 def solvePart2 (lists: LocationLists): Nat :=
-  let rightCounts := Map.counts lists.right
-  lists.left.sumBy (id => id * rightCounts.getOr id 0)
+  let rightCounts := lists.right.toBag
+  lists.left.sumBy (id => id * rightCounts.count id)

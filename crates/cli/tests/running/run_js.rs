@@ -815,7 +815,7 @@ fn exports_program_at(imports: &str, helpers: &str, defs: &[(&str, &str)], n: u6
 /// Std functions that fold a long list are stack-safe: `Map.indexBy`,
 /// `Map.groupBy`, `List.foldRight`, `Map.foldRight` and `Set.foldRight` (once
 /// `foldRight`s that recursed once per element), and the `foldLeft` builders
-/// `Map.fromListWith`, `Map.counts` and `Set.fromList`, on 100,000 elements.
+/// `Map.fromListWith`, `Bag.fromList` and `Set.fromList`, on 100,000 elements.
 /// A plain Node's default stack overflowed at about 8,000 elements. The machine
 /// and JS print the same.
 #[test]
@@ -840,7 +840,7 @@ fn std_folds_over_long_lists_are_stack_safe() {
         ("setSize", "Set.size (Set.fromList (input n))"),
         (
             "counted",
-            "Map.getOr (Map.counts (List.map (input n) (x => x % 7))) 3 0",
+            "Bag.count (Bag.fromList (List.map (input n) (x => x % 7))) 3",
         ),
         ("listRight", "List.foldRight (input n) 0 (x acc => x + acc)"),
         (
@@ -853,7 +853,7 @@ fn std_folds_over_long_lists_are_stack_safe() {
         ),
     ];
     let source = exports_program(
-        "IO, List, Map, Nat, Set",
+        "Bag, IO, List, Map, Nat, Set",
         "def input (n: Nat): List Nat := List.range 0 n\n",
         &defs,
     );

@@ -5,7 +5,7 @@
 namespace Aoc.Year2018.Day04.Proofs
 import Aoc.Year2018.Day04 (..)
 import Aoc.Year2018.Day04.Spec (..)
-import Std (Eq, Fail, List, Map, Nat, NonEmptyList, Option, Result)
+import Std (Bag, Eq, Fail, List, Map, Nat, NonEmptyList, Option, Result)
 
 --| A guard's minutes asleep in all, from their group of naps.
 theorem minutesAsleepGroup ∀ (naps: List Nap) (guard: GuardId):
@@ -54,16 +54,21 @@ theorem guardScores ∀ (naps: List Nap):
 --| how often that guard was asleep at each minute.
 theorem minuteScores ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyList Nap)
     (there: Map.get (naps.filter (.length > 0) |> .groupBy .guard) guard = Some guardNaps):
-    Scores (Map.counts (guardNaps.flatMap .minutes)) (_ count => count) (timesAsleep naps guard) :=
+    Scores ((guardNaps.flatMap .minutes).toBag.counts) (_ count => count) (timesAsleep naps guard) :=
   let minutes := guardNaps.flatMap .minutes
   let times: ∀ (minute: Minute) => minutes.count (== minute) = timesAsleep naps guard minute := minute =>
     Eq.trans
       (timesAsleepGroup (naps.filter (.length > 0)) guard guardNaps there minute)
       (timesAsleepSlept naps guard minute)
   (
-    (minute count counted => Eq.trans (times minute).flipped (Map.countsGet minutes minute count counted).flipped),
+    (minute count counted =>
+      Eq.trans
+        (times minute).flipped
+        (Eq.trans
+          (Bag.countSome minutes.toBag minute count counted).flipped
+          (Bag.countFromList minutes minute)).flipped),
     (minute missing =>
-      let counted := Map.getOrCounts minute minutes
+      let counted := Bag.countFromList minutes minute
       rewrite missing at counted then rewrite <- times minute, counted.flipped)
   )
 
@@ -123,14 +128,15 @@ theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
     | [(guard, guardNaps)] =>
       let keys := guardKeys naps [(guard, guardNaps)] sleepiest
       let there := guardEntry naps guard guardNaps (rewrite sleepiest then Inl byComputing)
-      let minuteCounts := Map.counts (guardNaps.flatMap .minutes)
+      let minuteCounts := (guardNaps.flatMap .minutes).toBag.counts
       match mostOften: minuteCounts.maxKeysBy (_ count => count) with
         | [minute] =>
           let times := minuteScores naps guard guardNaps there
           let (count, counted, _) :=
             (Map.memMaxKeysBy minuteCounts (_ count => count) minute).forward (rewrite mostOften then Inl byComputing)
           let positiveTimes: 0 < timesAsleep naps guard minute :=
-            rewrite times.left minute count counted then Map.countsPositive _ minute count counted
+            rewrite times.left minute count counted then
+              (guardNaps.flatMap .minutes).toBag.positive minute count counted
           let (nap, inNaps, mine, slept) := groupHasNap naps guard guardNaps there
           let lasts := napInMinutesAsleep naps nap inNaps
           let positiveMinutes: 0 < minutesAsleep naps guard := rewrite <- mine then arithmetic
@@ -164,7 +170,7 @@ theorem part1Fails ∀ (naps: List Nap):
           | [(guard, guardNaps)] =>
             let keys := guardKeys naps [(guard, guardNaps)] sleepiest
             let there := guardEntry naps guard guardNaps (rewrite sleepiest then Inl byComputing)
-            let minuteCounts := Map.counts (guardNaps.flatMap .minutes)
+            let minuteCounts := (guardNaps.flatMap .minutes).toBag.counts
             let times := minuteScores naps guard guardNaps there
             match mostOften: minuteCounts.maxKeysBy (_ count => count) with
               | [] =>

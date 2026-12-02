@@ -294,7 +294,7 @@ def List.sortOn [auto ord: Ord k] (xs: List a) (key: a → k): List a :=
 --| elements with equal keys keep their original order (as with Kotlin's
 --| `sortedByDescending`); this is not the reverse of `List.sortOn`, which
 --| would flip ties. `xs |> .sortOnDescending key`, for example the most
---| frequent first, `Map.counts ids |> .toList |> .sortOnDescending .snd`. A
+--| frequent first, `ids.toBag.counts |> .toList |> .sortOnDescending .snd`. A
 --| permutation of the list ([`List.sortOnDescendingPerm`]), sorted downwards by
 --| key ([`List.sortOnDescendingSorted`]).
 def List.sortOnDescending [auto ord: Ord k] (xs: List a) (key: a → k): List a :=

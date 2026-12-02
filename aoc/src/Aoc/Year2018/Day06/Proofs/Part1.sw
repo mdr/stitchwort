@@ -24,7 +24,7 @@ import Aoc.Common.Proofs (
 )
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
-import Std (Bool, DecEq, List, Map, Nat, NonEmptyList, Option, Set, Void)
+import Std (Bag, Bool, DecEq, List, Map, Nat, NonEmptyList, Option, Set, Void)
 
 --| Whether `findNearestCoordinate` names `coordinate` as the location's owner.
 def ownerIs (coordinates: List Location) (coordinate location: Location): Bool :=
@@ -68,9 +68,9 @@ def finiteCoordinates (coordinates: NonEmptyList Location): List Location :=
   coordinates.toList.filter (coordinate => coordinate ∉ edgeOwners coordinates)
 
 --| How many of the box's locations a coordinate with nothing on the edge
---| owns, from the map of counts; 0 for a coordinate that owns none.
+--| owns, from the bag of owners; 0 for a coordinate that owns none.
 def finiteCount (coordinates: NonEmptyList Location) (coordinate: Location): Nat :=
-  (Map.counts (finiteOwners coordinates)).getOr coordinate 0
+  (finiteOwners coordinates).toBag.count coordinate
 
 theorem solvePart1Steps ∀ (coordinates: NonEmptyList Location):
     solvePart1 coordinates = (finiteCoordinates coordinates).maximumOf (finiteCount coordinates) :=
@@ -94,7 +94,7 @@ theorem finiteCountArea ∀ (coordinates: NonEmptyList Location) (coordinate: Lo
   let area := finiteArea coordinates coordinate finite
   let same: finiteCount coordinates coordinate
     = (Box.around coordinates).locations.count (ownerIs coordinates.toList coordinate) :=
-    rewrite Map.getOrCounts coordinate (finiteOwners coordinates) then countFiniteOwners coordinates coordinate finite
+    rewrite Bag.countFromList (finiteOwners coordinates) coordinate then countFiniteOwners coordinates coordinate finite
   rewrite same then area
 
 theorem edgeKeepSome ∀ (box: Box YDown) (location owner: Location) (nearest: NearestCoordinate)

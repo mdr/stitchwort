@@ -7,7 +7,7 @@
 
 namespace Aoc.Year2018.Day06
 import Aoc.Common (Box, Coords, YDown)
-import Std (Fail, Int, IO, List, Map, Nat, NonEmptyList, Option, Parse, Set, Text)
+import Std (Bag, Fail, Int, IO, List, Nat, NonEmptyList, Option, Parse, Set, Text)
 
 def main(): {IO, Fail} () :=
   let coordinates := IO.readAll() |> parseCoordinates
@@ -44,9 +44,8 @@ def solvePart1 (coordinates: NonEmptyList Location): Option Nat :=
   let box := Box.around coordinates
   let owners := box.locations |> .map (location => (location, findNearestCoordinate coordinates.toList location))
   let infinite := owners.filterMap (match some | (location, Unique owner) if box.onEdge location => owner) |> .toSet
-  let counts := owners.filterMap (match some | (_, Unique owner) if owner ∉ infinite => owner) |> Map.counts
-  coordinates.toList.filter (coordinate => coordinate ∉ infinite)
-    |> .maximumOf (coordinate => counts.getOr coordinate 0)
+  let counts := owners.filterMap (match some | (_, Unique owner) if owner ∉ infinite => owner) |> .toBag
+  coordinates.toList.filter (coordinate => coordinate ∉ infinite) |> .maximumOf (coordinate => counts.count coordinate)
 
 --| The sum of the distances along `x` from column `x` to every coordinate.
 --| A Manhattan distance is the distance along `x` plus the distance along

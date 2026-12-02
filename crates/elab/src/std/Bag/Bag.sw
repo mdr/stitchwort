@@ -313,6 +313,48 @@ theorem Bag.occurrencesFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (
           rewrite Bag.occurrencesAddCount bag x 1 p
         _ = List.occurrences [x, ..rest] p + List.occurrences bag.toList p := arithmetic
 
+--| Weighing a bag's counts by `f`: each count times `f` of its item, added up.
+--| `n` more of `x` adds `n * f x`, whether `x` is new or already there.
+theorem Bag.weightAddCount ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat) (f: k → Nat):
+    List.sumBy (bag.addCount x n).counts.toList (entry => entry.snd * f entry.fst)
+      = n * f x + List.sumBy bag.counts.toList (entry => entry.snd * f entry.fst) :=
+  match n with
+    | Zero => arithmetic
+    | Succ m => Map.weightInsertWith bag.counts x (Succ m) f
+
+--| Adding a list's items one at a time to a bag adds `xs.sumBy f` to its weight.
+theorem Bag.weightFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (f: k → Nat):
+    List.sumBy (List.foldLeft xs bag (b x => b.add x)).counts.toList (entry => entry.snd * f entry.fst)
+      = List.sumBy xs f + List.sumBy bag.counts.toList (entry => entry.snd * f entry.fst) :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] =>
+      rewrite Bag.weightFoldAdd rest (bag.add x) f, Bag.weightAddCount bag x 1 f, List.sumByCons rest x f then algebra
+
+--| Weighing the counts of `xs.toBag` by `f` is summing `f` over `xs`: each
+--| count times `f` of its item, added up, equals `xs.sumBy f`.
+theorem Bag.sumByCounts ∀ [auto ord: Ord k] (xs: List k) (f: k → Nat):
+    List.sumBy xs.toBag.counts.toList (entry => entry.snd * f entry.fst) = List.sumBy xs f :=
+  Eq.trans (Bag.weightFoldAdd xs Bag.empty f) (arithmetic)
+
+--| A nonzero number is among the counts of `xs.toBag` exactly when some
+--| element occurs that many times.
+theorem Bag.memCountsValuesFromList ∀ [auto ord: Ord k] (xs: List k) (n: Nat)
+    (nonzero: n ≠ 0):
+    n ∈ xs.toBag.counts.values ↔ ∃ (x: k) => xs.count (== x) = n :=
+  {
+    forward = member =>
+      let (x, found) := (Map.memValues xs.toBag.counts n).forward member
+      (x, Eq.trans (Bag.countFromList xs x).flipped (Bag.countSome xs.toBag x n found)),
+    backward = (x, counted) =>
+      let there: xs.toBag.count x = n := rewrite Bag.countFromList xs x then counted
+      match g: Map.get xs.toBag.counts x with
+        | None => (nonzero there.flipped).impossible
+        | Some m =>
+          let same: m = n := Eq.trans (Bag.countSome xs.toBag x m g).flipped there
+          (Map.memValues xs.toBag.counts n).backward (x, rewrite same at g then g)
+  }
+
 --| A list's bag lists the same items, repeats included, in some order.
 theorem Bag.toListPerm ∀ [auto ord: Ord k] (xs: List k): List.Perm xs.toBag.toList xs := p =>
   calc List.occurrences xs.toBag.toList p

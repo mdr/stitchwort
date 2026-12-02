@@ -11,7 +11,7 @@
 --| The puzzle input is committed in aoc/inputs/2021/.
 --|
 --| The program lists the points each line covers, counts how often each
---| point is listed (`Map.counts`), and counts the points listed at least
+--| point is listed (`xs.toBag`), and counts the points listed at least
 --| twice. The proofs that both answers are the number of points where at
 --| least two lines overlap, for every input, are in
 --| `Aoc.Year2021.Day05.Proofs` (Proofs/), and the tests in
@@ -19,7 +19,7 @@
 
 namespace Aoc.Year2021.Day05
 import Aoc.Common (Line, Point)
-import Std (Fail, IO, List, Map, Nat, Parse)
+import Std (Bag, Fail, IO, List, Nat, Parse)
 import Std.Parse (char, nat, text)
 
 def main(): {IO, Fail} () :=
@@ -57,7 +57,7 @@ def firstBent (lines: List Line): Option (Nat, Line) :=
   lines.withIndex.find (((_, line)) => not (line.isStraight ∨ line.isDiagonal))
 
 --| The number of points covered by at least two of the lines.
-def overlaps (lines: List Line): Nat := lines.flatMap Line.points |> Map.counts |> .count (_ times => 2 ≤ times)
+def overlaps (lines: List Line): Nat := lines.flatMap Line.points |> .toBag |> .counts |> .count (_ times => 2 ≤ times)
 
 --| Part 1: the horizontal and vertical lines only.
 def solvePart1 (lines: List Line): Nat := overlaps (lines.filter Line.isStraight)

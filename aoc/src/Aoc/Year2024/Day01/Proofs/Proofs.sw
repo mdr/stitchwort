@@ -5,7 +5,7 @@
 namespace Aoc.Year2024.Day01.Proofs
 import Aoc.Year2024.Day01 (..)
 import Aoc.Year2024.Day01.Spec (..)
-import Std (List, Map)
+import Std (Bag, List)
 
 --| Sorting lines a list up.
 theorem sortLinesUp ∀ (ids: List Nat): LinedUp ids ids.sort :=
@@ -28,7 +28,7 @@ theorem part1AnyOrder ∀ (lists: LocationLists) (left right: List Nat)
 
 --| Part 2 is the similarity score.
 theorem part2Correct ∀ (lists: LocationLists): solvePart2 lists = similarityScore lists :=
-  List.sumByCong lists.left _ _ (id => rewrite Map.getOrCounts id lists.right)
+  List.sumByCong lists.left _ _ (id => rewrite Bag.countFromList lists.right id)
 
 --| And the order the ids come in makes no difference to part 2.
 theorem part2AnyOrder ∀ (lists: LocationLists) (left right: List Nat)

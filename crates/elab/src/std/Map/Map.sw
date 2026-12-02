@@ -231,10 +231,6 @@ def Map.invert [auto ord: Ord v] (m: Map k v [ord := o]): Map v (NonEmptyList k)
 def Map.indexBy [auto ord: Ord k] (xs: List a) (key: a → k): Map k a :=
   List.foldLeft xs Map.empty (index element => Map.insertWith index (key element) element (newer older => older))
 
---| How many times each element occurs: `(Map.counts xs).getOr x 0` is `xs.count (== x)` ([`Map.getOrCounts`]).
-def Map.counts [auto ord: Ord k] (xs: List k): Map k Nat :=
-  List.foldLeft xs Map.empty (m x => Map.insertWith m x 1 Nat.add)
-
 -- More looking up
 
 --| The first entry, in key order, for which `p` holds.
@@ -1727,120 +1723,6 @@ theorem Map.lookupWithOntoGroupAll ∀ [auto ord: Ord k] (key: k) (found: Option
           NonEmptyList.orEmptyNonEmpty _,
           List.appendAssoc (NonEmptyList.orEmpty found) [for kk in keys x, if Map.Spec.sameKey key kk => x] _
 
-theorem Map.getOrCountStep ∀ [auto ord: Ord k] (m: Map k Nat) (key x: k):
-    Map.getOr (Map.insertWith m x 1 Nat.add) key 0 = Nat.succIf (Map.getOr m key 0) (Map.Spec.sameKey key x) :=
-  match e: Ord.compare key x with
-    | Equal =>
-      rewrite ord.equal key x e, Map.getInsertWith m x 1 Nat.add then
-        match c: Map.get m x with
-          | None | Some _ => byComputing
-    | Less =>
-      rewrite Map.getInsertWithOther m x 1 key
-        (Map.Spec.notEqualOfCompare key x (z => Ordering.lessNotEqual (Eq.trans e.flipped z)))
-        Nat.add
-    | Greater =>
-      rewrite Map.getInsertWithOther m x 1 key
-        (Map.Spec.notEqualOfCompare key x (z => Ordering.greaterNotEqual (Eq.trans e.flipped z)))
-        Nat.add
-
-theorem Map.getOrFoldCount ∀ [auto ord: Ord k] (m: Map k Nat) (key: k) (xs: List k):
-    Map.getOr (List.foldLeft xs m (acc x => Map.insertWith acc x 1 Nat.add)) key 0
-      = List.foldLeft xs (Map.getOr m key 0) (n x => Nat.succIf n (Map.Spec.sameKey key x)) :=
-  match xs with
-    | [] => byComputing
-    | [x, ..rest] =>
-      Eq.trans
-        (Map.getOrFoldCount (Map.insertWith m x 1 Nat.add) key rest)
-        (Eq.cong
-          (n => List.foldLeft rest n (n2 y => Nat.succIf n2 (Map.Spec.sameKey key y)))
-          (Map.getOrCountStep m key x))
-
---| `counts`: how many elements equal `key`.
-theorem Map.getOrCounts ∀ [auto ord: Ord k] (key: k) (xs: List k): (Map.counts xs).getOr key 0 = xs.count (== key) :=
-  Eq.trans
-    (Map.getOrFoldCount Map.empty key xs)
-    (List.countCongMem _ (x => Map.Spec.sameKey key x) (== key) (x m => Map.Spec.sameKeyDecide key x))
-
-theorem Map.countsFoldPositive [auto ord: Ord k]:
-    ∀ (xs: List k) (m: Map k Nat) (key: k) => (∀ (n: Nat) => Map.get m key = Some n → 0 < n)
-      → ∀ (n: Nat) => Map.get (List.foldLeft xs m (acc x => Map.insertWith acc x 1 Nat.add)) key = Some n → 0 < n
-  | [], m, key, h, n, found => h n found
-  | [x, ..rest], m, key, h, n, found =>
-    Map.countsFoldPositive rest
-      (Map.insertWith m x 1 Nat.add)
-      key
-      (n g =>
-        match e: Ord.compare key x with
-          | Equal =>
-            let inserted := rewrite ord.equal key x e, Map.getInsertWith m x 1 Nat.add at g
-            match c: Map.get m x with
-              | None | Some _ => rewrite <- Option.someInjective inserted
-          | Less =>
-            h n
-              (rewrite Map.getInsertWithOther m x 1 key
-                (Map.Spec.notEqualOfCompare key x (z => Ordering.lessNotEqual (Eq.trans e.flipped z)))
-                Nat.add at g)
-          | Greater =>
-            h n
-              (rewrite Map.getInsertWithOther m x 1 key
-                (Map.Spec.notEqualOfCompare key x (z => Ordering.greaterNotEqual (Eq.trans e.flipped z)))
-                Nat.add at g))
-      n
-      found
-
---| `counts` records no count of 0: each key it has is in the list.
-theorem Map.countsPositive ∀ [auto ord: Ord k] (xs: List k) (key: k) (n: Nat)
-    (found: Map.get (Map.counts xs) key = Some n):
-    0 < n :=
-  Map.countsFoldPositive xs Map.empty key (n g => (Option.noneNotSome n g).impossible) n found
-
---| A count `Map.counts` records is the number of times the key occurs. Needs
---| only the lawful `Ord` that `Map.counts` itself takes, so that `key` finds
---| every element equal to it.
-theorem Map.countsGet ∀ [auto ord: Ord k] (xs: List k) (key: k) (n: Nat)
-    (found: Map.get (Map.counts xs) key = Some n):
-    n = xs.count (== key) :=
-  let counted := Map.getOrCounts key xs
-  rewrite found at counted then counted
-
---| A key that occurs has its count recorded: `Map.counts xs` maps it to the
---| number of times it occurs.
-theorem Map.countsPresent ∀ [auto ord: Ord k] (xs: List k) (key: k)
-    (occurs: 0 < xs.count (== key)):
-    Map.get (Map.counts xs) key = Some (xs.count (== key)) :=
-  let counted := Map.getOrCounts key xs
-  match found: Map.get (Map.counts xs) key with
-    | Some n => rewrite Map.countsGet xs key n found
-    | None => rewrite <- counted at occurs then (Nat.lessIrrefl 0 occurs).impossible
-
---| A key that does not occur has no count recorded: `Map.counts xs` has no
---| entry for it.
-theorem Map.countsAbsent ∀ [auto ord: Ord k] (xs: List k) (key: k)
-    (absent: xs.count (== key) = 0):
-    Map.get (Map.counts xs) key = None :=
-  match found: Map.get (Map.counts xs) key with
-    | None => cases
-    | Some n =>
-      let positive := Map.countsPositive xs key n found
-      let same := Map.countsGet xs key n found
-      rewrite absent at same then (Nat.lessIrrefl 0 (rewrite same at positive then positive)).impossible
-
---| A nonzero number is among the counts exactly when some element occurs
---| that many times.
-theorem Map.memCountsValues ∀ [auto ord: Ord k] (xs: List k) (n: Nat)
-    (nonzero: n ≠ 0):
-    n ∈ (Map.counts xs).values ↔ ∃ (x: k) => xs.count (== x) = n :=
-  {
-    forward = member =>
-      let (x, found) := (Map.memValues (Map.counts xs) n).forward member
-      (x, rewrite <- Map.getOrCounts x xs, found),
-    backward = (x, counted) =>
-      let getOr: (Map.counts xs).getOr x 0 = n := rewrite Map.getOrCounts x xs then counted
-      match g: Map.get (Map.counts xs) x with
-        | None => (nonzero getOr.flipped).impossible
-        | Some m => (Map.memValues (Map.counts xs) n).backward (x, rewrite <- getOr then g)
-  }
-
 --| Weighing a map of counts: each count times `f` of its key, added up. Adding
 --| `n` at `key` with `Nat.add` adds `n * f key`, whether the key is new or
 --| already there.
@@ -1874,24 +1756,6 @@ theorem Map.weightInsertWith ∀ [auto ord: Ord k] (m: Map k Nat) (key: k) (n: N
     List.sumBy (Map.toList (Map.insertWith m key n Nat.add)) (entry => entry.snd * f entry.fst)
       = n * f key + List.sumBy (Map.toList m) (entry => entry.snd * f entry.fst) :=
   rewrite Map.toListInsertWith m key n Nat.add then Map.specInsertWithWeight f key n (Map.toList m)
-
-theorem Map.countsFoldWeight ∀ [auto ord: Ord k] (f: k → Nat) (xs: List k) (m: Map k Nat):
-    List.sumBy (Map.toList (List.foldLeft xs m (acc x => Map.insertWith acc x 1 Nat.add))) (entry =>
-      entry.snd * f entry.fst)
-      = List.sumBy xs f + List.sumBy (Map.toList m) (entry => entry.snd * f entry.fst) :=
-  match xs with
-    | [] => arithmetic
-    | [x, ..rest] =>
-      rewrite Map.countsFoldWeight f rest (Map.insertWith m x 1 Nat.add),
-          Map.weightInsertWith m x 1 f,
-          List.sumByCons rest x f then
-        algebra
-
---| Weighing `Map.counts xs` by `f` is summing `f` over `xs`: each count times
---| `f` of its key, added up, equals `xs.sumBy f`.
-theorem Map.sumByCounts ∀ [auto ord: Ord k] (xs: List k) (f: k → Nat):
-    List.sumBy (Map.toList (Map.counts xs)) (entry => entry.snd * f entry.fst) = List.sumBy xs f :=
-  Eq.trans (Map.countsFoldWeight f xs Map.empty) (arithmetic)
 
 --| `groupBy`: the elements whose key is `kk`, in list order, if there are any.
 theorem Map.getGroupBy ∀ [auto ord: Ord k] (key: a → k) (kk: k) (xs: List a):
@@ -2326,7 +2190,6 @@ test "map: groupMap empty" := Map.isEmpty (Map.groupMap ([]: List (Nat, Text)) P
 test "map: indexBy keeps the first" :=
   Map.toList (Map.indexBy ["ab", "c", "de", "f"] Text.length) == [(1, "c"), (2, "ab")]
 test "map: indexBy empty" := Map.toList (Map.indexBy [] Text.length) == []
-test "map: counts" := Map.toList (Map.counts ['b', 'a', 'b']) == [('a', 1), ('b', 2)]
 test "map: find" :=
   Map.find Map.example2 (key t => key > 2) == Some (3, "c") ∧ Map.find Map.example2 (key t => key > 7) == None
 test "map: findKey, findValue and findMap" :=

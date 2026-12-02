@@ -18,7 +18,7 @@
 --| The tests are in `Aoc.Year2025.Day08.Tests` (Tests/); `run` checks none of them.
 
 namespace Aoc.Year2025.Day08
-import Std (Fail, IO, List, Map, Nat, Option, Parse, Text)
+import Std (Bag, Fail, IO, List, Map, Nat, Option, Parse, Text)
 import Std.Parse (char, nat, token)
 
 def main(): {IO, Fail} () :=
@@ -114,7 +114,7 @@ def Circuits.connect (circuits: Circuits) (connection: Connection): Circuits :=
 --| How many boxes are in each circuit, one number per circuit, in the order
 --| of the circuits' labels: how often each label comes up among the boxes'.
 def Circuits.sizes (circuits: Circuits) (boxes: Nat): List Nat :=
-  0 ..< boxes |> .map circuits.labelOf |> Map.counts |> .values
+  0 ..< boxes |> .map circuits.labelOf |> .toBag |> .counts |> .values
 
 --| Part 1: join the closest `connections` pairs (1,000 for the puzzle input,
 --| 10 for its example), then multiply the sizes of the three biggest circuits.

@@ -6,7 +6,7 @@
 namespace Aoc.Year2024.Day11.Proofs
 import Aoc.Year2024.Day11 (..)
 import Aoc.Year2024.Day11.Spec (..)
-import Std (Eq, List, Map, Nat, Ord)
+import Std (Bag, Eq, List, Map, Nat, Ord)
 
 --| The entries' total weight: each count times its number's weight.
 def weigh (weight: Nat → Nat): List (Nat, Nat) → Nat
@@ -21,7 +21,7 @@ theorem weighCong ∀ (first second: Nat → Nat)
     | [(stone, count), ..rest] => rewrite same stone, weighCong first second same rest
 
 --| The weight as a sum over the entries (std's `Map.weightInsertWith` and
---| `Map.sumByCounts` are about this form).
+--| `Bag.sumByCounts` are about this form).
 theorem weighSumBy ∀ (weight: Nat → Nat) (entries: List (Nat, Nat)):
     weigh weight entries = entries.sumBy (entry => entry.snd * weight entry.fst) :=
   match entries with
@@ -69,8 +69,8 @@ theorem weighBlinkCounts ∀ (weight: Nat → Nat) (counts: Map Nat Nat):
 def Represents (counts: Map Nat Nat) (stones: List Nat): Prop :=
   ∀ (weight: Nat → Nat) => weigh weight counts.toList = stones.sumBy weight
 
-theorem representsCounts ∀ (stones: List Nat): Represents (Map.counts stones) stones := weight =>
-  rewrite weighSumBy weight (Map.toList (Map.counts stones)) then Map.sumByCounts stones weight
+theorem representsCounts ∀ (stones: List Nat): Represents stones.toBag.counts stones := weight =>
+  rewrite weighSumBy weight (Map.toList stones.toBag.counts) then Bag.sumByCounts stones weight
 
 --| A blink on the counts stands for a blink on the line.
 theorem representsBlink ∀ (counts: Map Nat Nat) (stones: List Nat)
@@ -103,6 +103,6 @@ theorem sumCounts ∀ (entries: List (Nat, Nat)): (entries.map Pair.snd).sum = w
 --| The program's count is the length of the puzzle's line, after any number
 --| of blinks.
 theorem countCorrect ∀ (blinks: Nat) (stones: List Nat): countAfter blinks stones = (blinkTimes blinks stones).length :=
-  rewrite sumCounts (blinks.iterate blinkCounts (Map.counts stones)).toList,
-      representsAfter blinks (Map.counts stones) stones (representsCounts stones) (stone => 1),
+  rewrite sumCounts (blinks.iterate blinkCounts stones.toBag.counts).toList,
+      representsAfter blinks stones.toBag.counts stones (representsCounts stones) (stone => 1),
       List.sumByOne (blinkTimes blinks stones)
