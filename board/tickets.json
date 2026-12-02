@@ -1,5 +1,5 @@
 {
-  "next": 5579,
+  "next": 5580,
   "tickets": [
     {
       "id": 47,
@@ -36186,10 +36186,15 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check, 2 Dec 2026, during the D3866 trial: a lane beside the cycle (load mean 10, peak 16 on 8 cores) pushed it past its cap. Profile first (build of the self-hosted formatter under run and built?); keep what it checks. Don't just raise the cap.\n\nOvermind, 2 Dec 10:10: alone on an idle machine it passes in 48.6 s; ~216 s inside the full quick tier with nothing else running; >300 s with a lane building. So the test isn't slow by itself: it competes with the other build::/running:: tests (cc, linking). Look at what it shares (a per-test build of the self-hosted formatter?) and whether nextest should run it in a test group with fewer threads, or reuse one build.\n\nCause: cold check cache ~34 s + native codegen ~30 s + seven sequential 'run' calls ~3.6 s each (25 s). Test now runs the native build and all command lines in parallel after the machine build. Cold 97.8 -> 75 s beside another build test; warm 36.5 -> 14 s.",
+      "body": "From Overmind's rolling check, 2 Dec 2026, during the D3866 trial: a lane beside the cycle (load mean 10, peak 16 on 8 cores) pushed it past its cap. Profile first (build of the self-hosted formatter under run and built?); keep what it checks. Don't just raise the cap.\n\nOvermind, 2 Dec 10:10: alone on an idle machine it passes in 48.6 s; ~216 s inside the full quick tier with nothing else running; >300 s with a lane building. So the test isn't slow by itself: it competes with the other build::/running:: tests (cc, linking). Look at what it shares (a per-test build of the self-hosted formatter?) and whether nextest should run it in a test group with fewer threads, or reuse one build.\n\nCause: cold check cache ~34 s + native codegen ~30 s + seven sequential 'run' calls ~3.6 s each (25 s). Test now runs the native build and all command lines in parallel after the machine build. Cold 97.8 -> 75 s beside another build test; warm 36.5 -> 14 s.\n\nModel result: Sonnet (Overmind), worked, 16 min (est. 40). Cause: three builds of tools/fmt in sequence on a cold cache; now the command lines and native build run at once after the machine build. Warm 36.5 → 14 s, cold 97 → 74 s (alone). Lowers wall time, not CPU.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "4c0c755b5",
+        "cd77325be",
+        "7fcd861ea",
+        "25a21a01e"
+      ]
     },
     {
       "id": 5518,
@@ -37237,6 +37242,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5579,
+      "title": "A fully cached 'stitchwort run' takes ~3.6 s and 'check' ~2.4 s, mostly loading the cached check for std and the project; every run-based test (and the commit-hook check, D3877) pays it: profile the cache load",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5579",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5517 (Sonnet on Overmind), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
