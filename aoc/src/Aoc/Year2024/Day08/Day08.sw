@@ -85,5 +85,4 @@ def City.harmonics (city: City) (start end: Position): List Position :=
 
 def solvePart1 (city: City): Nat := city.antennaPairs |> .flatMap antinodesOf.uncurry |> city.locations |> .size
 
-def solvePart2 (city: City): Nat :=
-  city.antennaPairs |> .flatMap (((start, end)) => city.harmonics start end) |> city.locations |> .size
+def solvePart2 (city: City): Nat := city.antennaPairs |> .flatMap city.harmonics.uncurry |> city.locations |> .size

@@ -65,7 +65,6 @@ def validValue (key value: Text): Bool :=
 
 --| "Count the number of valid passports - those that have all required
 --| fields and valid values."
-def validPart2 (passport: Passport): Bool :=
-  validPart1 passport ∧ (pairs passport).all ((key, value) => validValue key value)
+def validPart2 (passport: Passport): Bool := validPart1 passport ∧ (pairs passport).all validValue.uncurry
 
 def part2Answer (passports: List Passport): Nat := (passports.filter validPart2).length

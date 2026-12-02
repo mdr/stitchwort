@@ -196,7 +196,6 @@ theorem antinodesOfCorrect ∀ (far near point: Position):
 --| Part 1 counts the puzzle's antinodes, for every city.
 theorem part1Correct ∀ (city: City): solvePart1 city = part1 city :=
   Eq.cong Set.size
-    (locationsCorrect city
-      (((far, near)) => antinodesOf far near)
+    (locationsCorrect city antinodesOf.uncurry
       (point far near => inLine point far near && twiceAsFar point far near)
       (first second firstIn secondIn same point inside => antinodesOfCorrect first.position second.position point))

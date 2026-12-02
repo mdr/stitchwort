@@ -87,7 +87,7 @@ theorem cramerWithinCosts ∀ (machine: Machine)
       → tokens aPresses bPresses ∈ costs):
     (machine.onlyPresses nonzero
       |> .filter (((aPresses, bPresses)) => aPresses ≤ 100 && bPresses ≤ 100)
-      |> .map (((aPresses, bPresses)) => tokens aPresses bPresses))
+      |> .map tokens.uncurry)
       = costs.minimum :=
   match found: machine.onlyPresses nonzero with
     | Some (aPresses, bPresses) =>

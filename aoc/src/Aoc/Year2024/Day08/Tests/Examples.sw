@@ -86,8 +86,7 @@ def at (row column: Nat): Position := { row, column }
 
 --| The program's part 1 antinodes on the map, as a sorted list.
 def antinodes (input: Text): Result (List Position) Text :=
-  city input
-    |> .map (map => map.antennaPairs |> .flatMap (((far, near)) => antinodesOf far near) |> map.locations |> .toList)
+  city input |> .map (map => map.antennaPairs |> .flatMap antinodesOf.uncurry |> map.locations |> .toList)
 
 test "example, part 1" := (city example).map solvePart1 == Ok 14
 test "example, part 2" := (city example).map solvePart2 == Ok 34

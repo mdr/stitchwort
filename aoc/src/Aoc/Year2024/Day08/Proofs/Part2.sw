@@ -232,8 +232,7 @@ theorem part2Correct ∀ (city: City)
     (onMap: ∀ (antenna: Antenna) => antenna ∈ city.antennas → city.contains antenna.position = True):
     solvePart2 city = part2 city :=
   Eq.cong Set.size
-    (locationsCorrect city
-      (((start, end)) => city.harmonics start end)
+    (locationsCorrect city city.harmonics.uncurry
       (point first second => inLine point first second)
       (first second firstIn secondIn same point inside =>
         harmonicsCorrect city first.position second.position

@@ -39,12 +39,10 @@ theorem hasRequiredSpec ∀ (passport: Passport): passport.hasRequired = validPa
 theorem part1Correct ∀ (passports: List Passport): solvePart1 passports = part1Answer passports :=
   rewrite List.lengthFilter passports validPart1 then List.countCongMem _ _ _ (passport m => hasRequiredSpec passport)
 
-theorem valuesValidSpec ∀ (passport: Passport):
-    passport.valuesValid = (pairs passport).all (((key, value)) => validValue key value) :=
+theorem valuesValidSpec ∀ (passport: Passport): passport.valuesValid = (pairs passport).all validValue.uncurry :=
   Eq.flipped
     (Eq.trans
-      (List.allMapBool passport.fields.toList (((key, value)) => validValue key value) (field =>
-        (field.key.code, field.value)))
+      (List.allMapBool passport.fields.toList validValue.uncurry (field => (field.key.code, field.value)))
       (List.allCong passport.fields.toList _ _ (field => (validSpec field.key field.value).flipped)))
 
 theorem part2Correct ∀ (passports: List Passport): solvePart2 passports = part2Answer passports :=
