@@ -1,5 +1,5 @@
 {
-  "next": 5639,
+  "next": 5640,
   "tickets": [
     {
       "id": 47,
@@ -38286,6 +38286,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5631 (Opus), 2 Dec 2026. Day 2's solvePart1 ∘ furthestFirst passes only names, unaffected. Also: unnamed arrow parameters print as _ in dev term.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5639,
+      "title": "Overmind's rolling cycle: the bench step hit the cycle's 3,600 s cap three cycles running (9d3d3fece, c60b8e56a, da0d3dcc8) though bench alone takes ~370 s; give bench its own budget, or run it alone between cycles by default",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 2 Dec 2026: bench alone passed on da0d3dcc8 in 368 s.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
