@@ -408,7 +408,14 @@
               stitchwort-fmt = {
                 enable = true;
                 name = "stitchwort fmt";
-                entry = "${./dev/hooks/stitchwort-fmt-check}";
+                # A path in the checkout, not `${./...}`: that would copy the
+                # script into the store when the shell is entered, and a
+                # worktree moved to another commit would keep running the old
+                # copy. git-hooks.nix takes `entry` as a plain string
+                # (git-hooks.nix modules/hook.nix:97, `types.str`) and prek runs a
+                # system hook from the repository root, so this resolves in
+                # every worktree to that worktree's own script.
+                entry = "dev/hooks/stitchwort-fmt-check";
                 files = "\\.sw$";
                 language = "system";
                 # prek hides a passing hook's output, which would hide the
