@@ -37446,7 +37446,7 @@
     {
       "id": 5590,
       "title": "Two server tests fail on main after today's merges: lsp::aoc_navigation_matches_check_index (lsp.rs:1067: hover now 'def label …' (SW-5559 short names) vs check --index 'def Std.Parse.label …'); lsp::a_newer_edit_cancels_the_check_running (lsp.rs:1371: 'the stale check should have been cancelled', 0 vs 1; likely the check now finishes before the newer edit arrives, after SW-1382/SW-5579's speed-ups)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5590",
       "labels": [
@@ -37454,7 +37454,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Batch verifier 2 Dec 2026 ~16:40. For the first, decide which side should change: the test compares hover with the check index; the hover's written name is now short by design, so compare the qualified name the index has with the hover's target, not its header text. For the second, reproduce first; if the check is now too fast to be cancelled, make the test's check slower (bigger file) rather than weakening what it checks.",
+      "body": "Batch verifier 2 Dec 2026 ~16:40. For the first, decide which side should change: the test compares hover with the check index; the hover's written name is now short by design, so compare the qualified name the index has with the hover's target, not its header text. For the second, reproduce first; if the check is now too fast to be cancelled, make the test's check slower (bigger file) rather than weakening what it checks.\n\nLane: test 1 (aoc_navigation_matches_check_index) fixed in 090b97c28: compares names as the file shortens them. Test 2 (a_newer_edit_cancels_the_check_running) not fixed: the focus namespace's ~700 ms re-check is not cancelled by a newer edit, so the test cannot be made to cancel by a slower program; reported to the orchestrator with traces.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

@@ -906,16 +906,24 @@ impl IndexJson {
         (place, range.clone())
     }
 
-    /// A function's hover header, `def Parse.label [a: Type] (what: Text): …`.
+    /// A function's hover header, `def Parse.label [a: Type] (what: Text): …`,
+    /// from the index's, which opens with the name as short as the declaring
+    /// file allows; the hover's is as short as the using file allows (see
+    /// [`shortens`]). `None` when the header doesn't open with a name the
+    /// symbol's own ends with.
     fn hover_header(&self, r: &Value) -> Option<String> {
         let s = &self.0["symbols"][r["symbol"].as_u64()? as usize];
         let kind = s["kind"].as_str()?;
         matches!(kind, "def" | "theorem" | "instance").then_some(())?;
-        Some(format!(
-            "{kind} {} {}",
-            s["name"].as_str()?,
-            s["header"].as_str()?
-        ))
+        let name = s["name"].as_str()?;
+        let header = s["header"].as_str()?;
+        let end = header
+            .find(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '\'' | '.')))
+            .unwrap_or(header.len());
+        let (own, signature) = header.split_at(end);
+        let dotted = name.strip_suffix(own)?;
+        (dotted.is_empty() || dotted.ends_with('.')).then_some(())?;
+        Some(format!("{kind} {name}{signature}"))
     }
 
     /// The extension's `hoverOf` type.
@@ -927,6 +935,41 @@ impl IndexJson {
                 .map(str::to_string)
         })
     }
+}
+
+/// Whether `short` is `full` with each qualified name (a run of letters,
+/// digits, `_`, `'` and `.`) written as a suffix of itself from a `.`, and
+/// everything between the names the same: the hover writes `parseTurns
+/// (input: Text): {Fail} List Turn` where the index has the full names.
+fn shortens(short: &str, full: &str) -> bool {
+    fn tokens(text: &str) -> Vec<&str> {
+        let name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '.');
+        let mut out = Vec::new();
+        let mut start = 0;
+        let mut previous = None;
+        for (i, c) in text.char_indices() {
+            if previous.is_some_and(|p| name(p) != name(c)) {
+                out.push(&text[start..i]);
+                start = i;
+            }
+            previous = Some(c);
+        }
+        out.push(&text[start..]);
+        out
+    }
+    let (short, full) = (tokens(short), tokens(full));
+    short.len() == full.len()
+        && short.iter().zip(&full).all(|(s, f)| {
+            s == f
+                || f.strip_suffix(s)
+                    .is_some_and(|rest| rest.ends_with('.') && !s.starts_with('.'))
+        })
+}
+
+/// The first code block of a hover.
+fn hover_code(shown: &str) -> &str {
+    let rest = shown.split("```stitchwort\n").nth(1).unwrap_or("");
+    rest.split("\n```").next().unwrap_or("")
 }
 
 fn lsp_range(r: &Value) -> Value {
@@ -1065,12 +1108,12 @@ fn aoc_navigation_matches_check_index() {
                         let shown = hover["contents"]["value"].as_str().unwrap();
                         if let Some(header) = index.hover_header(r) {
                             assert!(
-                                shown.contains(&format!("```stitchwort\n{header}\n```")),
+                                shortens(hover_code(shown), &header),
                                 "{path}:{here:?}: {shown} vs {header}"
                             );
                         } else if let Some(ty) = index.hover_type(r) {
                             assert!(
-                                shown.contains(&format!("```stitchwort\n{ty}\n```")),
+                                shortens(hover_code(shown), &ty),
                                 "{path}:{here:?}: {shown} vs {ty}"
                             );
                         }
