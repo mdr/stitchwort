@@ -36261,9 +36261,9 @@
     {
       "id": 5524,
       "title": "Set lemmas so callers stop borrowing Map's through .items (toList distinct, membership of toList, size after insert); and Bag.sw:180 uses Map.Tree.combine, std's only reach into Map from outside std/Map",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5524",
       "labels": [
         "kind:feature",
         "impact:low"
