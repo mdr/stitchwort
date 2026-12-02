@@ -481,3 +481,13 @@ theorem otherWord ∀ (word: Text): keyword word = None ∨ word = "def" ∨ wor
 theorem keywordLength ∀ (word: Text) (known: word = "def" ∨ word = "let"): word.length = 3 := match known with
   | Inl same | Inr same => rewrite same
 -- end or-pattern-proof
+
+-- begin time
+def countdown: Nat → List Nat
+  | 0 => []
+  | Succ k => [Succ k, ..countdown k]
+
+theorem countdownTime ∀ (n: Nat): countdown.time n = n + 1 := match n with
+  | 0 => byComputing
+  | Succ k => arithmetic [countdownTime k]
+-- end time

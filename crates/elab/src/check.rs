@@ -3773,6 +3773,9 @@ fn infer_unusual_name_app(
     if let Some(d) = crate::equations::no_equation(cx.e, name) {
         return Some(Err(d));
     }
+    if let Some(d) = crate::time::no_time(cx.e, name) {
+        return Some(Err(d));
+    }
     if let Some(d) = crate::equation_notes::unknown_equation(cx, name) {
         return Some(Err(d));
     }

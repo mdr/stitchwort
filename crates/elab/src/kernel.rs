@@ -289,6 +289,23 @@ pub fn declare_def(
     .map_err(|d| crate::goals::unfinished_dependency(&g.ev(), tables, [ty], &[], d))
 }
 
+/// [`declare_def`] of an ordinary definition with its full name given, not
+/// made from the unit's: a definition generated for another one (`f.time`)
+/// takes its owner's path, whichever unit asks for it.
+pub fn declare_def_at(
+    g: &mut Kernel,
+    tables: &Tables,
+    name: &Name,
+    path: &Name,
+    ty: &Term,
+    span: Span,
+) -> Result<DefId> {
+    timed(g, span, |g| {
+        k::declare_def(g, name, path, ty, false, false, span)
+    })
+    .map_err(|d| crate::goals::unfinished_dependency(&g.ev(), tables, [ty], &[], d))
+}
+
 pub fn retype_def(g: &mut Kernel, tables: &Tables, id: DefId, ty: &Term) -> Result<()> {
     let declaration = g.def(id).span();
     timed(g, declaration, |g| k::retype_def(g, id, ty))

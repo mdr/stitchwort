@@ -1868,6 +1868,53 @@ theorem countAboveLe ∀ (k: Nat) (xs: List Nat): countAbove k xs ≤ List.lengt
 Examples: `examples/accept/match-induct.sw`, `examples/goals/match-induct.sw`,
 `examples/reject/match-induct-*.sw`.
 
+## Time functions
+
+**`f.time`** (docs/proposals/cost-bounds.md, stage 2, SW-5564). Every pure
+definition `f` has a time function: `f.time` takes `f`'s parameters and gives
+the number of calls `f` makes on them, counting its own call. A call of a
+definition costs 1 plus the calls its body makes on the path it takes:
+arguments are counted (they are computed before the call), a `match` or an
+`if` counts only the branch taken, and a `let` counts its value once.
+Constructors, pattern matching, field access, literals, types and proofs cost
+nothing. A built-in that the runtime computes natively (today the number
+operations: `+`, `*`, `/`, `%`, comparisons) counts as one call. A
+`decreasing` definition counts one call per step, as it runs; the measure
+costs nothing.
+
+```
+def revNaive: List a → List a
+  | [] => []
+  | [x, ..xs] => List.append (revNaive xs) [x]
+
+test "revNaive" := revNaive.time [1, 2, 3] == 10
+
+theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1 := match xs with
+  | [] => byComputing
+  | [x, ..rest] => arithmetic [appendTimeIs rest ys]
+```
+
+- `f.time` is an ordinary definition, made the first time something names
+  it (as `f.time` or a field of `f`) and kept: a program that names none
+  pays nothing. It recurses where `f` does, so it is proved about with
+  induction as `f` is. Naming it makes the time functions of what `f`
+  calls too (`revNaive.time` uses `List.append.time`).
+- A bound is an ordinary theorem about it, exact (`= xs.length + 1`) or not
+  (`≤`). An `O(…)` notation for public bounds comes later.
+- The count is calls, not seconds: it bounds running time up to the work
+  one call does, and `Text.append` is counted by its definition (a walk of
+  the left text) rather than what the runtime charges, until the natives get
+  their own costs.
+- `E-NO-TIME` (with the reason) for a theorem, a definition that takes a
+  function (`twice (f: Nat → Nat)`; higher-order time functions are a later
+  stage), returns one, performs abilities, or calls a function that isn't
+  its parameter. A definition `f` calls may take a function, when `f` passes
+  it a lambda: `if h: p then …` is `Decidable.elim` with two.
+
+Examples: `examples/projects/accept/cost-pilot`; the audit that checks each
+time function against the calls the evaluator counts is
+`crates/driver/tests/proofs/cost_audit.rs`.
+
 ## `Partial`
 
 A function that might not finish says `Partial` in its row, and so does

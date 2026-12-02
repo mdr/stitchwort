@@ -602,6 +602,17 @@ impl Term {
     /// are part of its result, not parameters. Implicit, type and proof
     /// lambdas count. This, [`Term::peel_lams`] and [`Term::peel_lams_rc`]
     /// strip exactly the same wrappers, and nothing else counts lambdas.
+    /// Whether this type, after all its arrows, is a sort: the type of a
+    /// type former (`Nat → Nat → Prop`). A program never computes one, since
+    /// types are erased; the cost counter and `f.time` charge nothing for it.
+    pub fn is_type_former_type(&self) -> bool {
+        let mut t = self.strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = t {
+            t = cod.strip_loc();
+        }
+        matches!(t, Term::Sort(_))
+    }
+
     pub fn count_lams(&self) -> usize {
         let mut term = self.strip_loc();
         let mut n = 0;

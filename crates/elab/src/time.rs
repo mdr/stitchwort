@@ -1,0 +1,867 @@
+//! Derived time functions (docs/proposals/cost-bounds.md §5 option A, stage
+//! 2): `f.time` takes `f`'s parameters and returns the number of calls
+//! `f` makes on them, in the unit of §6.1 that `reference::count_calls`
+//! counts: one for the call of `f` itself, plus the time of each call its
+//! body makes on the path taken.
+//!
+//! **How it's made.** From the kernel's checked body, not the source:
+//! `f.time` has `f`'s case tree, and each leaf `e` becomes `1 + T(e)`,
+//! where `T` sums the calls `e` makes, arguments included, in a strict
+//! evaluation: a `let` adds its value's time once and keeps the `let` so
+//! later costs can use it; a constructor, a projection or a cast adds its
+//! parts'; a variable, a literal, a type, a proof or a lambda adds
+//! nothing (a closure is charged where it is called). A call of `g` with
+//! all its arguments adds `g.time` on them (made first, on demand), a
+//! native adds 1 (stage 4 gives natives the runtime's charges), and a
+//! member of `f`'s own group adds that member's `.time`, so the time
+//! functions form the same group, recurse where the originals do, and the
+//! kernel's termination check accepts them for the same reason. Each is
+//! an ordinary definition the kernel checks: a wrong derivation gives a
+//! wrong count, never an unsound logic, and the audit
+//! (`crates/driver/tests/proofs/cost_audit.rs`) compares the two.
+//!
+//! **Function parameters.** A function parameter `p` gets a cost
+//! parameter `%pTime`, after all the original ones, with `p`'s parameters
+//! and `Nat` for its result; a call `p a` adds `%pTime a`. A caller passes,
+//! for a lambda, a lambda returning its body's cost, and for its own
+//! function parameter, that one's cost parameter. A call of a function
+//! that is neither (one from data, a dictionary's method) is refused. The
+//! program may not name `f.time` for a definition with a function
+//! parameter (stage 3 decides how a higher-order time function reads), but
+//! one it calls gets one: `if h: p` elaborates to `Decidable.elim` with two
+//! lambdas.
+//!
+//! **Helpers.** A lifted helper (`f.%match1`, any `.%` name) is part of
+//! its caller's call, as the counter has it: its time function has no
+//! `1 +`. A `decreasing` definition `f` runs, at run time, as its step
+//! `f.%step x (y => f y)` (`reference::counted_body` counts it the same
+//! way), so each recursive call is a call of `f`. The kernel's `f` is a
+//! wrapper over the fuelled `f.%go`, whose time function is structural on
+//! the fuel as `f.%go` is; the `1 +` is on `f.%step.time`, once per step,
+//! and `f.time` is `f.%go.time` on the wrapper's arguments without the
+//! measure's cost, which nothing pays at run time. `f.%step` takes the
+//! recursion as a function parameter, `%rec`, and `f.%go.time` passes its
+//! cost.
+//!
+//! **When.** On demand: before a declaration is checked, the time
+//! functions it names (`f.time`, as a name or a field of `f`) are made
+//! ([`Elaborator::ensure_named_times`]), then kept in scope under that key.
+//! A session that never names one pays nothing. The callees' are made
+//! first, so naming `f.time` may make several.
+//!
+//! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
+//! definition named by the program that takes a function; a definition,
+//! or one it calls, whose result is a function or an effectful
+//! computation, or that calls a function it wasn't given as a parameter;
+//! one not yet checked. Effects are out of scope (§6.3).
+
+use std::rc::Rc;
+
+use num_bigint::BigUint;
+use stitchwort_core::registry::Builtin;
+use stitchwort_core::term::{Branch, NumArm};
+use stitchwort_core::{DefId, Icit, Name, ProofMark, Term};
+use stitchwort_syntax::ast::{self, Decl};
+use stitchwort_syntax::{Diagnostic, Span};
+
+use crate::{Elaborator, Global, kernel};
+
+/// The suffix of a derived time function's name.
+pub(crate) const SUFFIX: &str = "time";
+
+/// Why a time function can't be made, for `E-NO-TIME`.
+type Why = String;
+
+/// One definition of the group being derived.
+struct Member {
+    id: DefId,
+    /// Its time function, once declared.
+    time: Option<DefId>,
+    /// Its parameters: the original's, from its type.
+    params: Vec<(Name, Icit, Rc<Term>, ProofMark)>,
+    /// The parameters that are functions (a helper's `%rec`), each of
+    /// which gets a cost parameter after all the original ones, in order.
+    functions: Vec<usize>,
+    /// It is a call in the counter's unit: its time adds 1.
+    counted: bool,
+    /// A `decreasing` definition's wrapper over its `f.%go`.
+    wrapper: bool,
+}
+
+/// How a call to `id` is charged: by its time function (with the
+/// positions of its function parameters), or as one native call.
+enum Callee {
+    Time(DefId, Vec<usize>),
+    Native,
+    Free,
+}
+
+impl Elaborator {
+    /// The time functions a group of declarations names (`f.time`, written
+    /// as a name), made before the group is checked, since checking can't
+    /// add definitions. One that can't be made is recorded with why, for
+    /// the error where it is named ([`no_time`]).
+    pub(crate) fn ensure_named_times(&mut self, members: &[(usize, &Decl, &[Decl])]) {
+        let mut owners = Vec::new();
+        for (_, decl, equations) in members {
+            for (r, _) in crate::module::decl_refs(decl, equations) {
+                // `f.time` as one name, or as a field of `f`.
+                let written = match r {
+                    crate::module::Ref::Name(name) => name.text.clone(),
+                    crate::module::Ref::Dot(owner, field, None) if field == SUFFIX => {
+                        format!("{}.{SUFFIX}", owner.text)
+                    }
+                    _ => continue,
+                };
+                if let Some(id) = self.named_time_owner(&written)
+                    && !owners.contains(&id)
+                {
+                    owners.push(id);
+                }
+            }
+        }
+        for id in owners {
+            if self.caches.time_skips.borrow().contains_key(&id) {
+                continue;
+            }
+            if let Err(why) = self.time_of(id, &mut Vec::new(), true) {
+                self.caches.time_skips.borrow_mut().insert(id, why);
+            }
+        }
+    }
+
+    /// Makes `f.time` for the definition `owner` names (as source would,
+    /// in the current scope), for a caller outside a module: the cost
+    /// audit. `E-NO-TIME` if it can't be made.
+    pub fn make_time(&mut self, owner: &str) -> std::result::Result<(), Diagnostic> {
+        let written = format!("{owner}.{SUFFIX}");
+        let Some(id) = self.named_time_owner(&written) else {
+            return Ok(());
+        };
+        self.time_of(id, &mut Vec::new(), true)
+            .map(|_| ())
+            .map_err(|why| no_time_error(self, id, Span::NOWHERE, &why))
+    }
+
+    /// The definition `written` names the time function of, if it names
+    /// one not made yet: `f.time` for a function `f` (a constant's `.time`
+    /// is a dot call on its value).
+    fn named_time_owner(&self, written: &str) -> Option<DefId> {
+        let owner = written.strip_suffix(SUFFIX)?.strip_suffix('.')?;
+        let crate::scope::Resolved::Found {
+            global: Global::Def(id),
+            rest,
+            ..
+        } = self.resolve(owner)
+        else {
+            return None;
+        };
+        let missing = self.scope.get(&self.time_key(id)).is_none();
+        (rest.is_empty() && missing && self.kernel.def(id).arity() > 0).then_some(id)
+    }
+
+    /// The key a definition's time function is in scope under.
+    fn time_key(&self, id: DefId) -> String {
+        format!("{}.{SUFFIX}", self.def_key(id))
+    }
+
+    fn time_of(
+        &mut self,
+        owner: DefId,
+        making: &mut Vec<DefId>,
+        named: bool,
+    ) -> std::result::Result<DefId, Why> {
+        if let Some(Global::Def(t)) = self.scope.get(&self.time_key(owner)).map(|(g, _)| g) {
+            return Ok(t);
+        }
+        if making.contains(&owner) {
+            return Err(format!(
+                "`{}` is reached again while its time is being made",
+                self.kernel.def(owner).name()
+            ));
+        }
+        let def = self.kernel.def(owner);
+        if def.state() != stitchwort_core::globals::State::Final {
+            return Err(format!("`{}` isn't checked yet", def.name()));
+        }
+        let ids: Vec<DefId> = match def.group() {
+            Some(group) => group.to_vec(),
+            None => vec![owner],
+        };
+        making.extend(&ids);
+        let mut members = Vec::new();
+        for &id in &ids {
+            members.push(self.member(id, !named)?);
+        }
+        // The callees outside the group first: their time functions are
+        // final before this group's are checked.
+        let mut callees = Vec::new();
+        for m in &members {
+            let body = self.kernel.def(m.id).body().cloned().expect("final");
+            collect_callees(&body, &mut callees);
+        }
+        for callee in callees {
+            if ids.contains(&callee) || !self.charged_by_time(callee) {
+                continue;
+            }
+            self.time_of(callee, making, false).map_err(|why| {
+                format!(
+                    "it calls `{}`, whose time isn't made: {why}",
+                    self.kernel.def(callee).name()
+                )
+            })?;
+        }
+        // The bodies first with a stand-in for each member's time function,
+        // so that a refusal leaves no declared definition without a body.
+        for m in &mut members {
+            m.time = Some(DefId(usize::MAX));
+        }
+        for m in &members {
+            self.time_body(m, &members)?;
+        }
+        for m in &mut members {
+            m.time = Some(self.declare_time(m)?);
+        }
+        let mut bodies = Vec::new();
+        for m in &members {
+            bodies.push((m.time.unwrap(), self.time_body(m, &members)?));
+        }
+        kernel::define_group(&mut self.kernel, &self.tables, &bodies)
+            .map_err(|d| format!("the kernel refused it: {}", d.message))?;
+        for m in &members {
+            let time = m.time.unwrap();
+            if let Some(item) = self.unit.module.item {
+                self.unit.module.note_def(time, item);
+            }
+            let key = self.time_key(m.id);
+            let span = self.kernel.def(m.id).span();
+            self.scope.insert(&key, Global::Def(time), span, false);
+            self.tables.helper_keys.add(key);
+        }
+        making.retain(|id| !ids.contains(id));
+        Ok(members
+            .iter()
+            .find(|m| m.id == owner)
+            .unwrap()
+            .time
+            .unwrap())
+    }
+
+    /// Whether a call of `id` is charged by a time function of its own.
+    fn charged_by_time(&self, id: DefId) -> bool {
+        let def = self.kernel.def(id);
+        !def.proof()
+            && !def.ty().is_type_former_type()
+            && def.arity() > 0
+            && !self.kernel.env.builtins().has_native(id)
+    }
+
+    /// Reads `id`'s parameters off its type, refusing what this stage
+    /// doesn't cover. A function parameter gets a cost parameter where
+    /// `functions_given` (a callee, whose callers pass a lambda or their own
+    /// cost parameter for it) or for a compiler helper; a definition named
+    /// as `f.time` by the program may have none until stage 3 settles how
+    /// a higher-order time function reads.
+    fn member(&self, id: DefId, functions_given: bool) -> std::result::Result<Member, Why> {
+        let def = self.kernel.def(id);
+        let name = def.name().to_string();
+        if def.proof() {
+            return Err(format!(
+                "`{name}` is a proof: a proof is never computed, so it costs nothing"
+            ));
+        }
+        if def.body().is_none() {
+            return Err(format!("`{name}` has no body to count"));
+        }
+        let helper = name.contains(".%");
+        let mut params = Vec::new();
+        let mut functions = Vec::new();
+        let mut ty = def.ty().strip_loc();
+        for k in 0..def.arity() {
+            let Term::Pi(x, icit, dom, cod, mark) = ty else {
+                return Err(format!("`{name}`'s type doesn't show its parameters"));
+            };
+            if is_function(dom) {
+                if !helper && !functions_given {
+                    return Err(format!(
+                        "`{name}` takes a function, `{x}`: time functions for higher-order \
+                         definitions come in a later stage"
+                    ));
+                }
+                functions.push(k);
+            }
+            params.push((x.clone(), *icit, dom.clone(), *mark));
+            ty = cod.strip_loc();
+        }
+        if let Term::Pi(..) = ty {
+            return Err(format!(
+                "`{name}` returns a function, whose cost depends on where it's called"
+            ));
+        }
+        let comp = self.kernel.env.registry().data(Builtin::Comp);
+        if let Term::Data(d, _) = ty
+            && Some(*d) == comp
+        {
+            return Err(format!(
+                "`{name}` performs abilities: its cost depends on the handler, and time \
+                 functions cover pure definitions only"
+            ));
+        }
+        let wrapper = !helper
+            && def
+                .own_run_body()
+                .is_some_and(|run| runs_step(&name, def.arity(), run, &self.kernel));
+        Ok(Member {
+            id,
+            time: None,
+            params,
+            functions,
+            counted: !wrapper && (!helper || name.ends_with(".%step")),
+            wrapper,
+        })
+    }
+
+    /// Declares `m`'s time function: `m`'s parameters, then a cost function
+    /// for each function parameter, to `Nat`.
+    fn declare_time(&mut self, m: &Member) -> std::result::Result<DefId, Why> {
+        let g = &self.ev();
+        let n = m.params.len();
+        let nat = self.nat()?;
+        let mut binders: Vec<(Name, Icit, Term, ProofMark)> = (m.params.iter())
+            .map(|(x, i, t, mark)| (x.clone(), *i, (**t).clone(), *mark))
+            .collect();
+        for (j, &k) in m.functions.iter().enumerate() {
+            let (x, _, dom, _) = &m.params[k];
+            // `dom` is in the context of the parameters before `k`; here it
+            // is after all `n` and the `j` cost parameters before it.
+            let shifted = dom.shift(g, n - k + j, 0).map_err(|d| d.to_string())?;
+            binders.push((
+                format!("%{x}Time").into(),
+                Icit::Explicit,
+                with_codomain(&shifted, &nat),
+                ProofMark::NotProof,
+            ));
+        }
+        let ty = binders.iter().rev().fold(nat, |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, Rc::new(dom.clone()), Rc::new(cod), *mark)
+        });
+        let def = self.kernel.def(m.id);
+        let name: Name = format!("{}.{SUFFIX}", def.name()).into();
+        let path: Name = format!("{}.{SUFFIX}", def.path()).into();
+        let span = def.span();
+        kernel::declare_def_at(&mut self.kernel, &self.tables, &name, &path, &ty, span)
+            .map_err(|d| format!("its type was refused: {}", d.message))
+    }
+
+    fn nat(&self) -> std::result::Result<Term, Why> {
+        let nat = (self.kernel.env.registry().data(Builtin::Nat)).ok_or("no `Nat`")?;
+        Ok(Term::data(nat, Vec::new()))
+    }
+
+    /// `m`'s time function's body: its parameters and cost parameters
+    /// bound, then `m`'s case tree with each leaf's cost.
+    fn time_body(&self, m: &Member, group: &[Member]) -> std::result::Result<Term, Why> {
+        let def = self.kernel.def(m.id);
+        let body = def.body().cloned().expect("final");
+        let n = m.params.len();
+        let c = m.functions.len();
+        let tree = body.peel_lams(n);
+        let tree = if c > 0 {
+            tree.shift(&self.ev(), c, 0).map_err(|d| d.to_string())?
+        } else {
+            tree.clone()
+        };
+        let walk = Walk {
+            e: self,
+            m,
+            group,
+            n,
+            c,
+        };
+        let tree = walk.tree(&tree, 0)?;
+        let mut names: Vec<(Name, Icit, ProofMark)> = (m.params.iter())
+            .map(|(x, i, _, mark)| (x.clone(), *i, *mark))
+            .collect();
+        for &k in &m.functions {
+            names.push((
+                format!("%{}Time", m.params[k].0).into(),
+                Icit::Explicit,
+                ProofMark::NotProof,
+            ));
+        }
+        Ok(names.into_iter().rev().fold(tree, |body, (x, i, mark)| {
+            Term::Lam(x, i, Rc::new(body), mark)
+        }))
+    }
+}
+
+/// Whether `run`, the run body of `name` (of `arity` parameters), calls its
+/// own `name.%step`: `name` is a `decreasing` definition (as
+/// `reference::runs_step` tells it).
+fn runs_step(name: &str, arity: usize, run: &Term, g: &stitchwort_core::Kernel) -> bool {
+    let mut head = run.peel_lams(arity);
+    while let Term::App(f, _, _) | Term::Loc(_, f) = head {
+        head = f;
+    }
+    let step = format!("{name}.%step");
+    matches!(head, Term::Def(id) if &**g.def(*id).name() == step.as_str())
+}
+
+/// Whether a parameter's type is a function's: a `Pi` that ends in data,
+/// not a type former (`Type → Type`).
+fn is_function(ty: &Term) -> bool {
+    let mut t = ty.strip_loc();
+    let mut arrows = 0;
+    while let Term::Pi(_, _, _, cod, _) = t {
+        arrows += 1;
+        t = cod.strip_loc();
+    }
+    arrows > 0 && !matches!(t, Term::Sort(_))
+}
+
+/// `ty`, a `Pi`, with its final codomain replaced by `nat` (closed).
+fn with_codomain(ty: &Term, nat: &Term) -> Term {
+    match ty.strip_loc() {
+        Term::Pi(x, i, dom, cod, mark) => Term::Pi(
+            x.clone(),
+            *i,
+            dom.clone(),
+            Rc::new(with_codomain(cod, nat)),
+            *mark,
+        ),
+        _ => nat.clone(),
+    }
+}
+
+/// The head and arguments of an application, locations and annotations
+/// peeled off the head.
+fn spine(term: &Term) -> (&Term, Vec<(&Rc<Term>, Icit)>) {
+    let mut args = Vec::new();
+    let mut head = term;
+    loop {
+        match head {
+            Term::Loc(_, t) | Term::Ann(t, _) => head = t,
+            Term::App(f, a, icit) => {
+                args.push((a, *icit));
+                head = f;
+            }
+            _ => break,
+        }
+    }
+    args.reverse();
+    (head, args)
+}
+
+/// The head of the application `term` with `n` arguments if it is an
+/// annotated lambda of exactly `n` parameters whose type has exactly `n`
+/// arrows: its parameters, body and type.
+#[allow(clippy::type_complexity)]
+fn annotated_lambda(term: &Term, n: usize) -> Option<(Vec<(Name, Icit, ProofMark)>, &Term, &Term)> {
+    let mut head = term;
+    loop {
+        match head {
+            Term::Loc(_, t) => head = t,
+            Term::App(f, _, _) => head = f,
+            _ => break,
+        }
+    }
+    let Term::Ann(lam, ty) = head else {
+        return None;
+    };
+    let mut names = Vec::new();
+    let mut body = lam.strip_loc();
+    while let Term::Lam(x, i, b, mark) = body {
+        names.push((x.clone(), *i, *mark));
+        body = b.strip_loc();
+    }
+    let mut arrows = 0;
+    let mut t = ty.strip_loc();
+    while let Term::Pi(_, _, _, cod, _) = t {
+        arrows += 1;
+        t = cod.strip_loc();
+    }
+    (n > 0 && names.len() == n && arrows == n).then_some((names, body, ty))
+}
+
+/// Every definition at the head of an application in `term`.
+fn collect_callees(term: &Term, out: &mut Vec<DefId>) {
+    if let Term::App(..) = term.strip_loc() {
+        let (head, args) = spine(term.strip_loc());
+        if let Term::Def(id) = head
+            && !out.contains(id)
+        {
+            out.push(*id);
+        }
+        for (a, _) in args {
+            collect_callees(a, out);
+        }
+        if !matches!(head, Term::Def(_)) {
+            collect_callees(head, out);
+        }
+        return;
+    }
+    match term {
+        Term::Loc(_, t) | Term::Ann(t, _) | Term::Lam(_, _, t, _) | Term::Proj(_, _, t) => {
+            collect_callees(t, out)
+        }
+        Term::Ctor(_, _, args) | Term::Quot(_, args, _, _) => {
+            args.iter().for_each(|a| collect_callees(a, out))
+        }
+        Term::Let(_, _, v, b, _, _) => {
+            collect_callees(v, out);
+            collect_callees(b, out);
+        }
+        Term::J(_, base, _, _) => collect_callees(base, out),
+        Term::Case(_, _, branches) => (branches.iter())
+            .filter_map(|b| b.body.as_ref())
+            .for_each(|b| collect_callees(b, out)),
+        Term::NumCase(_, arms, default) => {
+            arms.iter().for_each(|a| collect_callees(&a.body, out));
+            collect_callees(default, out);
+        }
+        _ => {}
+    }
+}
+
+/// Builds one member's time function's tree. Depth `d` is the binders
+/// below the tree's root (fields, `let`s, lambdas); at the root are the
+/// `n` original parameters and then the `c` cost parameters.
+struct Walk<'a> {
+    e: &'a Elaborator,
+    m: &'a Member,
+    group: &'a [Member],
+    n: usize,
+    c: usize,
+}
+
+impl Walk<'_> {
+    fn tree(&self, term: &Term, d: usize) -> std::result::Result<Term, Why> {
+        match term {
+            Term::Loc(s, t) => Ok(Term::Loc(*s, Rc::new(self.tree(t, d)?))),
+            Term::Case(ix, data, branches) => {
+                let branches = (branches.iter())
+                    .map(|b| {
+                        Ok(Branch {
+                            names: b.names.clone(),
+                            body: match &b.body {
+                                Some(body) => Some(Rc::new(self.tree(body, d + b.names.len())?)),
+                                None => None,
+                            },
+                        })
+                    })
+                    .collect::<std::result::Result<Vec<_>, Why>>()?;
+                Ok(Term::Case(*ix, *data, branches.into()))
+            }
+            Term::NumCase(ix, arms, default) => {
+                let arms = (arms.iter())
+                    .map(|a| {
+                        Ok(NumArm {
+                            value: a.value.clone(),
+                            body: Rc::new(self.tree(&a.body, d)?),
+                        })
+                    })
+                    .collect::<std::result::Result<Vec<_>, Why>>()?;
+                Ok(Term::NumCase(
+                    *ix,
+                    arms.into(),
+                    Rc::new(self.tree(default, d)?),
+                ))
+            }
+            leaf if self.m.wrapper => self.wrapper_leaf(leaf),
+            leaf => {
+                let cost = self.cost(leaf, d)?;
+                Ok(if self.m.counted {
+                    self.plus(Some(number(1)), cost).unwrap()
+                } else {
+                    cost.unwrap_or_else(|| number(0))
+                })
+            }
+        }
+    }
+
+    /// A `decreasing` wrapper's leaf, `f.%go fuel x… proof`: its fuelled
+    /// helper's time on the same arguments. The fuel's measure isn't
+    /// charged: at run time `f` runs its step directly.
+    fn wrapper_leaf(&self, leaf: &Term) -> std::result::Result<Term, Why> {
+        let (head, args) = spine(leaf.strip_loc());
+        let Term::Def(go) = head else {
+            return Err("its `decreasing` body isn't a call of its fuelled helper".into());
+        };
+        let Callee::Time(time, functions) = self.callee(*go)? else {
+            return Err("its `decreasing` body isn't a call of its fuelled helper".into());
+        };
+        if !functions.is_empty() {
+            return Err("its fuelled helper takes a function".into());
+        }
+        Ok(args.into_iter().fold(Term::Def(time), |f, (a, icit)| {
+            Term::App(Rc::new(f), a.clone(), icit)
+        }))
+    }
+
+    /// How a call of `id` is charged.
+    fn callee(&self, id: DefId) -> std::result::Result<Callee, Why> {
+        let g = &self.e.kernel;
+        let def = g.def(id);
+        if def.proof() || def.arity() == 0 {
+            return Ok(Callee::Free);
+        }
+        if g.env.builtins().has_native(id) {
+            return Ok(Callee::Native);
+        }
+        if let Some(m) = self.group.iter().find(|m| m.id == id) {
+            return Ok(Callee::Time(m.time.unwrap(), m.functions.clone()));
+        }
+        match self.e.scope.get(&self.e.time_key(id)) {
+            Some((Global::Def(t), _)) => {
+                let functions = (self.e.member(id, true)?).functions;
+                Ok(Callee::Time(t, functions))
+            }
+            _ => Err(format!("`{}`'s time isn't made", def.name())),
+        }
+    }
+
+    fn plus(&self, a: Option<Term>, b: Option<Term>) -> Option<Term> {
+        match (a, b) {
+            (None, b) => b,
+            (a, None) => a,
+            (Some(a), Some(b)) => {
+                let add = self.e.kernel.env.registry().def(Builtin::Add)?;
+                Some(Term::App(
+                    Rc::new(Term::App(
+                        Rc::new(Term::Def(add)),
+                        Rc::new(a),
+                        Icit::Explicit,
+                    )),
+                    Rc::new(b),
+                    Icit::Explicit,
+                ))
+            }
+        }
+    }
+
+    /// Which original parameter variable `ix` at depth `d` is, if it is
+    /// one.
+    fn param(&self, ix: usize, d: usize) -> Option<usize> {
+        let r = ix.checked_sub(d)?.checked_sub(self.c)?;
+        (r < self.n).then(|| self.n - 1 - r)
+    }
+
+    /// The cost parameter of original parameter `k`, at depth `d`.
+    fn cost_var(&self, k: usize, d: usize) -> Option<Term> {
+        let j = self.m.functions.iter().position(|&f| f == k)?;
+        Some(Term::Var(d + self.c - 1 - j))
+    }
+
+    /// The calls a strict evaluation of `term` makes, at depth `d`: `None`
+    /// for none.
+    fn cost(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        match term {
+            Term::Loc(_, t) | Term::Ann(t, _) | Term::Proj(_, _, t) => self.cost(t, d),
+            Term::Var(_)
+            | Term::Def(_)
+            | Term::Data(..)
+            | Term::Nat(_)
+            | Term::Chars(_)
+            | Term::Sort(_)
+            | Term::Pi(..)
+            | Term::Eq(..)
+            | Term::Refl
+            | Term::Meta(_) => Ok(None),
+            Term::Ctor(_, _, args) => self.costs(args.iter().map(|a| &**a), d),
+            Term::J(_, base, _, mark) => {
+                if mark.is_proof() {
+                    Ok(None)
+                } else {
+                    self.cost(base, d)
+                }
+            }
+            Term::Let(x, ty, v, b, _, mark) => {
+                let value = if mark.is_proof() {
+                    None
+                } else {
+                    self.cost(v, d)?
+                };
+                let rest = self
+                    .cost(b, d + 1)?
+                    .map(|b| Term::let_(x.clone(), (**ty).clone(), (**v).clone(), b));
+                Ok(self.plus(value, rest))
+            }
+            // Building a closure is free; calling it is charged where it is
+            // called, which must be through a function parameter with a cost
+            // parameter (else that call is refused): so a lambda stored in
+            // data or in a proof costs nothing here and is never lost.
+            Term::Lam(..) => Ok(None),
+            Term::Quot(..) => Err("it computes with a quotient, which isn't covered yet".into()),
+            Term::Case(..) | Term::NumCase(..) => {
+                Err("a `case` below a leaf of its case tree".into())
+            }
+            Term::App(..) => self.app_cost(term, d),
+        }
+    }
+
+    fn costs<'t>(
+        &self,
+        terms: impl Iterator<Item = &'t Term>,
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        let mut total = None;
+        for t in terms {
+            let c = self.cost(t, d)?;
+            total = self.plus(total, c);
+        }
+        Ok(total)
+    }
+
+    fn app_cost(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        let (head, args) = spine(term);
+        let arg_terms = || args.iter().map(|(a, _)| &***a);
+        if let Some((names, body, ty)) = annotated_lambda(term, args.len()) {
+            // `(x => b: (x: A) → B) a`, which `if h: p` elaborates to: the
+            // arguments' calls, then the body's with `x` bound to `a`, as
+            // `(x => cost of b: (x: A) → Nat) a`.
+            let cost = (self.cost(body, d + names.len())?).unwrap_or_else(|| number(0));
+            let nat = self.e.nat()?;
+            let lam = names
+                .into_iter()
+                .rev()
+                .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark));
+            let call = args.iter().fold(
+                Term::Ann(Rc::new(lam), Rc::new(with_codomain(ty, &nat))),
+                |f, (a, icit)| Term::App(Rc::new(f), (*a).clone(), *icit),
+            );
+            let args_cost = self.costs(arg_terms(), d)?;
+            return Ok(self.plus(args_cost, Some(call)));
+        }
+        match head {
+            Term::Def(id) => {
+                let def = self.e.kernel.def(*id);
+                if def.proof() || def.ty().is_type_former_type() {
+                    return Ok(None);
+                }
+                if args.len() != def.arity() {
+                    return Err(format!(
+                        "it applies `{}` to {} arguments where it takes {}: a partly \
+                         applied function, or one returned, is higher-order",
+                        def.name(),
+                        args.len(),
+                        def.arity()
+                    ));
+                }
+                let callee = self.callee(*id)?;
+                match callee {
+                    Callee::Free => self.costs(arg_terms(), d),
+                    Callee::Native => {
+                        let args = self.costs(arg_terms(), d)?;
+                        Ok(self.plus(args, Some(number(1))))
+                    }
+                    Callee::Time(time, functions) => {
+                        let args_cost = self.costs(
+                            (args.iter().enumerate())
+                                .filter(|(k, _)| !functions.contains(k))
+                                .map(|(_, (a, _))| &***a),
+                            d,
+                        )?;
+                        let mut call = args.iter().fold(Term::Def(time), |f, (a, icit)| {
+                            Term::App(Rc::new(f), (*a).clone(), *icit)
+                        });
+                        for &k in &functions {
+                            let given = self.cost_function(args[k].0, d)?;
+                            call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
+                        }
+                        Ok(self.plus(args_cost, Some(call)))
+                    }
+                }
+            }
+            Term::Var(ix) => {
+                let given = self
+                    .param(*ix, d)
+                    .and_then(|k| self.cost_var(k, d))
+                    .ok_or_else(|| {
+                        "it calls a function it was given: time functions for higher-order \
+                         code come in a later stage"
+                            .to_string()
+                    })?;
+                let args_cost = self.costs(arg_terms(), d)?;
+                let call = args.iter().fold(given, |f, (a, icit)| {
+                    Term::App(Rc::new(f), (*a).clone(), *icit)
+                });
+                Ok(self.plus(args_cost, Some(call)))
+            }
+            // A lambda applied in place (`if` on a proof elaborates to one):
+            // its body, with arguments that make no calls put in, so no
+            // call is counted twice where the body uses one twice.
+            Term::Lam(..) => {
+                let mut body = head.clone();
+                let mut rest = Vec::new();
+                for (a, icit) in &args {
+                    match body.strip_loc() {
+                        Term::Lam(_, _, b, _) if rest.is_empty() => {
+                            if self.cost(a, d)?.is_some() {
+                                return Err("it applies a lambda in place to an argument that \
+                                            makes calls"
+                                    .into());
+                            }
+                            body = b.instantiate(&self.e.ev(), a).map_err(|e| e.to_string())?;
+                        }
+                        _ => rest.push(((*a).clone(), *icit)),
+                    }
+                }
+                let applied = rest
+                    .into_iter()
+                    .fold(body, |f, (a, icit)| Term::App(Rc::new(f), a, icit));
+                self.cost(&applied, d)
+            }
+            _ => Err("it calls something that isn't a named definition".into()),
+        }
+    }
+
+    /// The cost function for a function argument: a parameter's own cost
+    /// parameter, or for a lambda, a lambda over the same parameters
+    /// returning its body's cost.
+    fn cost_function(&self, arg: &Term, d: usize) -> std::result::Result<Term, Why> {
+        let arg = arg.strip_loc();
+        if let Term::Var(ix) = arg
+            && let Some(cost) = self.param(*ix, d).and_then(|k| self.cost_var(k, d))
+        {
+            return Ok(cost);
+        }
+        let mut binders = Vec::new();
+        let mut body = arg;
+        while let Term::Lam(x, i, b, mark) = body {
+            binders.push((x.clone(), *i, *mark));
+            body = b.strip_loc();
+        }
+        if binders.is_empty() {
+            return Err("it passes a function on that isn't a lambda or its own parameter".into());
+        }
+        let cost = (self.cost(body, d + binders.len())?).unwrap_or_else(|| number(0));
+        Ok(binders
+            .into_iter()
+            .rev()
+            .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
+    }
+}
+
+fn number(n: u32) -> Term {
+    Term::Nat(Rc::new(BigUint::from(n)))
+}
+
+/// `E-NO-TIME` if `name` is `f.time` for a definition it couldn't be made
+/// for ([`Elaborator::ensure_named_times`]).
+pub(crate) fn no_time(e: &Elaborator, name: &ast::Name) -> Option<Diagnostic> {
+    let owner = e.named_time_owner(&name.text)?;
+    let why = e.caches.time_skips.borrow().get(&owner)?.clone();
+    Some(no_time_error(e, owner, name.span, &why))
+}
+
+fn no_time_error(e: &Elaborator, owner: DefId, span: Span, why: &str) -> Diagnostic {
+    Diagnostic::error(
+        "E-NO-TIME",
+        format!("`{}.{SUFFIX}` isn't generated", e.kernel.def(owner).name()),
+    )
+    .with_label(span, format!("why: {why}"))
+    .with_note(
+        "`f.time` counts the calls a pure, first-order definition makes \
+         (docs/proposals/cost-bounds.md); write a time function by hand for this one",
+    )
+}
