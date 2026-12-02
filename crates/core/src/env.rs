@@ -100,8 +100,10 @@ impl Env {
     /// (`crates/rt/src/specialise.rs`): `bindIn Empty c k` is `k c`, and
     /// `doneIn Empty v`, `liftIn Empty c` and the like are their last
     /// argument. So in a pure use of an effect-polymorphic definition
-    /// (`List.map` with a pure `f`) none is a call. Shared by the counter
-    /// and the derived time functions, which must agree.
+    /// (`List.map` with a pure `f`) none is a call. `lowerIn` isn't one:
+    /// at the empty row it is `runPure`, which runs a computation. Shared by
+    /// the counter and the derived time functions, which must agree; the
+    /// derivation also checks the row is the empty one.
     pub fn row_glue(&self, id: DefId) -> Option<RowGlue> {
         use crate::registry::Builtin;
         let registry = self.registry();
@@ -112,7 +114,6 @@ impl Env {
         let last = [
             Builtin::DoneIn,
             Builtin::LiftIn,
-            Builtin::LowerIn,
             Builtin::WidenIn,
             Builtin::DoneD,
             Builtin::LiftD,

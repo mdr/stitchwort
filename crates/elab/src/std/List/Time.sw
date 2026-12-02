@@ -45,12 +45,12 @@ theorem List.foldLeftTimeAtMost ∀ (xs: List a) (initial: b) (f: b → a → b)
       arithmetic [ih, most initial x, spread]
 
 --| `List.foldLeft` with a function that costs exactly `k` a call.
-theorem List.foldLeftTimeIs ∀ (xs: List a) (initial: b) (f: b → a → b) (k: Nat):
+theorem List.foldLeftTimeConstant ∀ (xs: List a) (initial: b) (f: b → a → b) (k: Nat):
     List.foldLeft.time xs initial f (acc x => k) = (k + 1) * xs.length + 1 :=
   match xs with
     | [] => arithmetic
     | [x, ..rest] =>
-      let ih := List.foldLeftTimeIs rest (f initial x) f k
+      let ih := List.foldLeftTimeConstant rest (f initial x) f k
       let spread: (k + 1) * (rest.length + 1) = (k + 1) * rest.length + k + 1 := algebra
       arithmetic [ih, spread]
 
@@ -60,3 +60,8 @@ theorem List.mapTimeConstant ∀ (xs: List a) (f: a → b) (k: Nat):
   let exact := List.mapTimeIs xs f (x => k)
   let spread: (k + 1) * xs.length = xs.length * k + xs.length := algebra
   arithmetic [exact, List.sumByConstant xs k, spread]
+
+--| `List.map` is linear in the list's length plus what its function costs
+--| in all, whatever that cost is.
+theorem List.mapTimeBound: List.map.time ∈ Cost.O (xs.sumBy fTime + n) where n := xs.length :=
+  Cost.ofLe _ _ 1 1 (args => arithmetic [List.mapTimeIs args.fst args.snd.fst args.snd.snd])

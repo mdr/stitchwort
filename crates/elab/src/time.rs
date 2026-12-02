@@ -465,10 +465,87 @@ impl Elaborator {
             let ix = at + (k_end - 1 - k);
             term = (term.replace_free(&self.ev(), ix, &value))
                 .map_err(|d| d.to_string())?
-                .ok_or_else(|| format!("it matches on its effect row `{}`", m.params[k].0))?;
+                .ok_or_else(|| {
+                    format!(
+                        "it matches on its effect row or divergence index `{}`",
+                        m.params[k].0
+                    )
+                })?;
         }
         Ok(term)
     }
+}
+
+impl Elaborator {
+    /// [`pure_glue_rows`], for the audit's tests: which of `args` are rows,
+    /// or why a call of the eliminator `id` on them isn't free.
+    pub fn pure_glue_rows(
+        &self,
+        id: DefId,
+        args: &[&Term],
+    ) -> std::result::Result<Vec<bool>, String> {
+        pure_glue_rows(self, id, args)
+    }
+}
+
+/// For a call of the effect-row eliminator `id` on `args`, which of them are
+/// its rows and divergence indices; an error unless it is applied to
+/// exactly its parameters with each of those the pure one (the empty row,
+/// `Total`), the only use in which it is free ([`Walk::row_glue_cost`]).
+fn pure_glue_rows(
+    e: &Elaborator,
+    id: DefId,
+    args: &[&Term],
+) -> std::result::Result<Vec<bool>, Why> {
+    let def = e.kernel.def(id);
+    let name = def.name();
+    if args.len() != def.arity() {
+        return Err(format!(
+            "it applies `{name}` to {} arguments where it takes {}",
+            args.len(),
+            def.arity()
+        ));
+    }
+    let registry = e.kernel.env.registry();
+    let pure = [
+        (
+            registry.data(Builtin::Row),
+            registry.ctor(Builtin::RowEmpty),
+        ),
+        (
+            registry.data(Builtin::Divergence),
+            registry.ctor(Builtin::DivTotal),
+        ),
+    ];
+    let mut ty = def.ty().strip_loc();
+    let mut rows = Vec::new();
+    for (k, arg) in args.iter().enumerate() {
+        let Term::Pi(_, _, dom, cod, _) = ty else {
+            return Err(format!(
+                "it applies `{name}` to more arguments than its type has"
+            ));
+        };
+        let expected = match dom.strip_loc() {
+            Term::Data(d, _) => pure.iter().find(|(data, _)| *data == Some(*d)),
+            _ => None,
+        };
+        if let Some((_, ctor)) = expected {
+            let is_pure = matches!(
+                (arg.strip_loc(), ctor),
+                (Term::Ctor(d, c, xs), Some((cd, ci))) if d == cd && c == ci && xs.is_empty()
+            );
+            if !is_pure {
+                return Err(format!(
+                    "it applies `{name}` at an effect row or divergence index that isn't the \
+                     pure one (argument {}), where it does work of its own",
+                    k + 1
+                ));
+            }
+        }
+        rows.push(expected.is_some());
+        ty = cod.strip_loc();
+    }
+    Ok(rows)
 }
 
 /// Whether `run`, the run body of `name` (of `arity` parameters), calls its
@@ -870,7 +947,7 @@ impl Walk<'_> {
                     return Ok(None);
                 }
                 if let Some(glue) = self.e.kernel.env.row_glue(*id) {
-                    return self.row_glue_cost(glue, def.name(), &args, d);
+                    return self.row_glue_cost(glue, *id, &args, d);
                 }
                 if args.len() != def.arity() {
                     return Err(format!(
@@ -955,23 +1032,33 @@ impl Walk<'_> {
     /// An effect-row eliminator in a pure use, as the runtimes run it
     /// (`Env::row_glue`): `bindIn row comp (x => body)` is `let x := comp;
     /// body`, and `doneIn row v` and the like are `v`. So the time of an
-    /// effect-polymorphic definition is its time in a pure use.
+    /// effect-polymorphic definition is its time in a pure use. Only in one:
+    /// the eliminator must be applied to exactly its parameters, with every
+    /// row argument the empty row and every divergence index `Total`
+    /// ([`Elaborator::pure_rows`] puts them there for the definition's own
+    /// row parameters); at another row it does real work (`bindIn (Ops …)`
+    /// is the handler's `bind`), so it is refused.
     fn row_glue_cost(
         &self,
         glue: stitchwort_core::env::RowGlue,
-        name: &str,
+        id: DefId,
         args: &[(&Rc<Term>, Icit)],
         d: usize,
     ) -> std::result::Result<Option<Term>, Why> {
         use stitchwort_core::env::RowGlue;
-        let short = || format!("it applies `{name}` to too few arguments");
+        let plain: Vec<&Term> = args.iter().map(|(a, _)| &***a).collect();
+        let rows = pure_glue_rows(self.e, id, &plain)?;
         match glue {
-            RowGlue::Last => self.cost(args.last().ok_or_else(short)?.0, d),
+            // Every explicit argument but the rows is computed: the result is
+            // the last, and the rest (a `widenIn`'s map) are values.
+            RowGlue::Last => self.costs(
+                (args.iter().zip(&rows))
+                    .filter(|((_, icit), row)| *icit == Icit::Explicit && !**row)
+                    .map(|((a, _), _)| &***a),
+                d,
+            ),
             RowGlue::Bind => {
                 let n = args.len();
-                if n < 3 {
-                    return Err(short());
-                }
                 let (ty, comp, next) = (args[0].0, args[n - 2].0, args[n - 1].0);
                 let mut lam = &**next;
                 while let Term::Loc(_, t) | Term::Ann(t, _) = lam {
@@ -1037,7 +1124,8 @@ fn no_time_error(e: &Elaborator, owner: DefId, span: Span, why: &str) -> Diagnos
     )
     .with_label(span, format!("why: {why}"))
     .with_note(
-        "`f.time` counts the calls a pure, first-order definition makes \
-         (docs/proposals/cost-bounds.md); write a time function by hand for this one",
+        "`f.time` counts the calls a pure definition makes, with a cost argument for each \
+         function it takes (docs/syntax.md, \"Time functions\"); write a time function by \
+         hand for this one",
     )
 }

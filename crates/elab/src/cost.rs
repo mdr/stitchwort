@@ -155,7 +155,7 @@ fn bounded(
             return Err(error(
                 cx,
                 t.span(),
-                "only its leading parameters may be implicit or `auto`",
+                "only its leading parameters may be implicit, and none may be `auto`",
             ));
         }
         if cod.body.mentions(0) {

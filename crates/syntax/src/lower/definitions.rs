@@ -68,12 +68,21 @@ impl<'f> Lower<'f> {
                     body: Box::new(body),
                 })
         };
+        // `O` or a path to it (`Cost.O`); whether it is std's `Cost.O` is
+        // the elaborator's to check, once names resolve.
+        let is_o = |head: &Expr| match head {
+            Expr::Var(name) => name.text == "O" || name.text.ends_with(".O"),
+            Expr::Field(_, name, _) => name.text == "O",
+            _ => false,
+        };
         let bound = match &**bound {
-            Expr::App(head, g) => Expr::App(head.clone(), Box::new(wrap((**g).clone()))),
+            Expr::App(head, g) if is_o(head) => {
+                Expr::App(head.clone(), Box::new(wrap((**g).clone())))
+            }
             other => {
                 return Err(Unsupported::Invalid(Box::new(
                     crate::Diagnostic::error(
-                        "E-PARSE",
+                        "E-COST-BOUND",
                         "`where` after a theorem's statement names the sizes of a cost bound",
                     )
                     .with_label(other.span(), "expected `O(…)` here")

@@ -1932,7 +1932,10 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
 - **An effect-polymorphic definition** (`List.map`, whose `f` may perform
   abilities) is timed in a pure use, as the runtimes run it: its row is the
   empty one, and the row's plumbing (`bindIn`, `doneIn` and the like, which
-  the runtimes specialise away) is no call.
+  the runtimes specialise away) is no call. Where a runtime can't specialise
+  a definition (`crates/rt/src/specialise.rs`, `empty_body`), it runs the
+  generic code, which makes a constant factor more calls: `O` bounds still
+  hold, but exact counts are those of the specialised code.
 - `E-NO-TIME` (with the reason) for a theorem, a definition that returns a
   function or performs abilities (a row with abilities in it, `{Fail}`),
   or calls a function that isn't its parameter (one taken from data or a
@@ -1980,11 +1983,15 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   scope, as `O` (`import Std.Cost (O)`) or `Cost.O`. Products are `*`
   (`·` is refused, as everywhere, and `n ^ 2` isn't an operator), and the
   formatter writes `O (n * n)`, as any call with a bracketed argument.
-- Hover on `f` and `stitchwort doc f` show each proved bound as one line:
-  "time O(n * n), n = xs.length, proved".
-- `where` after a statement that isn't `… ∈ O(…)` is `E-PARSE`; a bound on
-  something that isn't a function to `Nat`, or whose later parameters'
-  types mention earlier ones, is `E-COST-BOUND`. The self-hosted formatter
+- Hover on `f` and `stitchwort doc f` show each proved bound as one line,
+  with the parameters a `where` fixes after `with`: "time O(n * n), n =
+  xs.length, proved", "time O(n), n = xs.length, with fTime = x => k,
+  proved". A bound under the theorem's own parameters (`∀ (k: Nat)`) is
+  shown too, naming them as the theorem does.
+- `where` after a statement that isn't `… ∈ …` is `E-PARSE`; one whose bound
+  isn't `O(…)`, a bound on something that isn't a function to `Nat`, or
+  one whose later parameters' types mention earlier ones, is
+  `E-COST-BOUND`. The self-hosted formatter
   (`tools/fmt`) refuses a file with `where` after a statement: it is outside
   its slices.
 

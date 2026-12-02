@@ -423,7 +423,13 @@ runtimes [measured by the audit's new shapes]:
   are no calls, in the derivation and the counter alike. A definition that performs
   abilities (a row with abilities in it) is still `E-NO-TIME`. Std lemmas:
   `List.mapTimeIs`, `List.mapTimeConstant`, `List.filterTimeIs`, `List.filterStepTimeIs`,
-  `List.foldLeftTimeAtMost`, `List.foldLeftTimeIs` (`std/List/Time.sw`). The audit's
+  `List.foldLeftTimeAtMost`, `List.foldLeftTimeConstant`, and the uniform bound
+  `List.mapTimeBound: List.map.time ∈ O(xs.sumBy fTime + n)` (`std/List/Time.sw`). An
+  eliminator is free only applied to exactly its parameters at the empty row and
+  `Total` (otherwise the derivation refuses it), and `lowerIn`, which is `runPure` at
+  the empty row, stays a call. Where a runtime can't specialise a definition it runs
+  the generic code, a constant factor more calls: `O` bounds hold there, exact counts
+  are the specialised code's. The audit's
   new shapes (map, filter and fold with lambdas, a higher-order `twice` with a lambda,
   and `List.map` and `twice` given a named function and its cost) match at every size.
 - *Public bounds.* `Cost.O g t := ∃ c d, ∀ x, t x ≤ c * g x + d` (`std/Cost/Cost.sw`).

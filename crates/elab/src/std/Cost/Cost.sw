@@ -11,7 +11,8 @@
 --| bounds without unfolding them: `Cost.ofLe` from an explicit bound,
 --| `Cost.trans` for inclusion (`O(n) ⊆ O(n * n)` is `Cost.ofPointwise`),
 --| `Cost.add` and `Cost.addMax` for sums, `Cost.scale` for a constant
---| factor and `Cost.comp` for a monotone size map.
+--| factor, `Cost.compose` for a size map, and `Cost.comp` for a larger
+--| size under a monotone bound `g` (`Nat.log2` by `Nat.log2Mono`).
 
 --| The functions on `s` that grow no faster than `g`: `t ∈ O(g)`, which is
 --| `Cost.O g t`, holds when some `c` and `d` make `t x ≤ c * g x + d` for
