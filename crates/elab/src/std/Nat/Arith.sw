@@ -682,6 +682,10 @@ theorem Nat.leMaxRight ∀ (m n: Nat): n ≤ Nat.max m n :=
   Bool.inspect (Nat.leq m n) (c => n ≤ Bool.ifThenElse c (u => n) (u => m)) (t => Nat.leRefl n) (f =>
     Nat.lessLe n m f.read)
 
+--| The maximum is at most any number both are at most.
+theorem Nat.maxLe ∀ (m n c: Nat) (hm: m ≤ c) (hn: n ≤ c): Nat.max m n ≤ c :=
+  Bool.inspect (Nat.leq m n) (b => Bool.ifThenElse b (u => n) (u => m) ≤ c) (t => hn) (f => hm)
+
 theorem Nat.leqMaxAbove ∀ (x a b: Nat) (h: Nat.leq x a = False): Nat.leq x (Nat.max a b) = Nat.leq x b :=
   Bool.inspect
     (Nat.leq a b)

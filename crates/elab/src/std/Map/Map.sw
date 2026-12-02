@@ -2354,3 +2354,333 @@ theorem Map.invertAscending ∀ [auto ord: Ord k] [auto vOrd: Ord v] (m: Map k v
     Map.Spec.pairwiseKeys ord None
       (List.filter (Map.toList m) (e => Map.Spec.sameKey value e.snd))
       (Map.Spec.filterAscending (key other => Map.Spec.sameKey value other) None (Map.toList m) (Map.toListSorted m))
+
+-- Time
+--
+-- The times of `insertWith` and `toList` (docs/syntax.md, "Declared
+-- times"). A map is a quotient: the runtime holds one of the trees with its
+-- entries, and which one depends on how the map was built, so an
+-- operation's call count isn't a function of the map and can't be derived.
+-- Each time here is a bound in what every tree of the map shares (its size,
+-- its entries), declared by a theorem with `@[time]` that proves it for
+-- every tree. Every tree of a map is balanced ([`Map.Raw.heightLog`]), so
+-- a walk down one takes O(log n) steps.
+
+-- Small calls
+
+theorem Map.Tree.sizeTimeIs ∀ (t: Map.Tree k v): Map.Tree.size.time t = 1 := match t with
+  | Map.Tree.Tip => byComputing
+  | Map.Tree.Bin _ _ _ _ _ => byComputing
+
+theorem Map.Tree.binTimeIs ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v):
+    Map.Tree.bin.time l key value r = 4 :=
+  arithmetic [Map.Tree.sizeTimeIs l, Map.Tree.sizeTimeIs r]
+
+theorem Map.Raw.treeTimeIs ∀ (r: Map.Raw k v [ord := o]): Map.Raw.tree.time r = 1 := match r with
+  | { tree = _, ordered = _, sized = _, balanced = _ } => byComputing
+
+theorem Map.rawTimeIs ∀ (m: Map k v [ord := o]): Map.raw.time m = 1 := match m with | { raw = _ } => byComputing
+
+-- Rebalancing a node is a constant number of calls
+
+theorem Map.Tree.singleLTimeAtMost ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v):
+    Map.Tree.singleL.time l key value r ≤ 9 :=
+  match r with
+    | Map.Tree.Tip => arithmetic [Map.Tree.binTimeIs l key value Map.Tree.Tip]
+    | Map.Tree.Bin _ rl rk rv rr =>
+      arithmetic [Map.Tree.binTimeIs l key value rl, Map.Tree.binTimeIs (Map.Tree.bin l key value rl) rk rv rr]
+
+theorem Map.Tree.singleRTimeAtMost ∀ (key: k) (value: v) (r l: Map.Tree k v): Map.Tree.singleR.time key value r l ≤ 9 :=
+  match l with
+    | Map.Tree.Tip => arithmetic [Map.Tree.binTimeIs Map.Tree.Tip key value r]
+    | Map.Tree.Bin _ ll lk lv lr =>
+      arithmetic [Map.Tree.binTimeIs lr key value r, Map.Tree.binTimeIs ll lk lv (Map.Tree.bin lr key value r)]
+
+theorem Map.Tree.doubleLTimeAtMost ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v):
+    Map.Tree.doubleL.time l key value r ≤ 13 :=
+  match r with
+    | Map.Tree.Tip => arithmetic [Map.Tree.binTimeIs l key value Map.Tree.Tip]
+    | Map.Tree.Bin s rl rk rv rr =>
+      match rl with
+        | Map.Tree.Tip => arithmetic [Map.Tree.binTimeIs l key value (Map.Tree.Bin s Map.Tree.Tip rk rv rr)]
+        | Map.Tree.Bin _ rll rlk rlv rlr =>
+          arithmetic [
+            Map.Tree.binTimeIs l key value rll,
+            Map.Tree.binTimeIs rlr rk rv rr,
+            Map.Tree.binTimeIs (Map.Tree.bin l key value rll) rlk rlv (Map.Tree.bin rlr rk rv rr)
+          ]
+
+theorem Map.Tree.doubleRTimeAtMost ∀ (key: k) (value: v) (r l: Map.Tree k v):
+    Map.Tree.doubleR.time key value r l ≤ 13 :=
+  match l with
+    | Map.Tree.Tip => arithmetic [Map.Tree.binTimeIs Map.Tree.Tip key value r]
+    | Map.Tree.Bin s ll lk lv lr =>
+      match lr with
+        | Map.Tree.Tip => arithmetic [Map.Tree.binTimeIs (Map.Tree.Bin s ll lk lv Map.Tree.Tip) key value r]
+        | Map.Tree.Bin _ lrl lrk lrv lrr =>
+          arithmetic [
+            Map.Tree.binTimeIs ll lk lv lrl,
+            Map.Tree.binTimeIs lrr key value r,
+            Map.Tree.binTimeIs (Map.Tree.bin ll lk lv lrl) lrk lrv (Map.Tree.bin lrr key value r)
+          ]
+
+theorem Map.Tree.rebuildTimeAtMost ∀ (shape: Map.Tree.Shape) (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v):
+    Map.Tree.rebuild.time shape l key value r ≤ 14 :=
+  match shape with
+    | Map.Tree.Shape.Keep => arithmetic [Map.Tree.binTimeIs l key value r]
+    | Map.Tree.Shape.SingleL => arithmetic [Map.Tree.singleLTimeAtMost l key value r]
+    | Map.Tree.Shape.DoubleL => arithmetic [Map.Tree.doubleLTimeAtMost l key value r]
+    | Map.Tree.Shape.SingleR => arithmetic [Map.Tree.singleRTimeAtMost key value r l]
+    | Map.Tree.Shape.DoubleR => arithmetic [Map.Tree.doubleRTimeAtMost key value r l]
+
+theorem Map.Tree.shapeLTimeAtMost ∀ (t: Map.Tree k v): Map.Tree.shapeL.time t ≤ 5 := match t with
+  | Map.Tree.Tip => arithmetic
+  | Map.Tree.Bin _ rl _ _ rr =>
+    match Nat.leq (Succ (Map.Tree.size rl)) (Map.Tree.size rr * 2) with
+      | True => arithmetic [Map.Tree.sizeTimeIs rl, Map.Tree.sizeTimeIs rr]
+      | False => arithmetic [Map.Tree.sizeTimeIs rl, Map.Tree.sizeTimeIs rr]
+
+theorem Map.Tree.shapeRTimeAtMost ∀ (t: Map.Tree k v): Map.Tree.shapeR.time t ≤ 5 := match t with
+  | Map.Tree.Tip => arithmetic
+  | Map.Tree.Bin _ ll _ _ lr =>
+    match Nat.leq (Succ (Map.Tree.size lr)) (Map.Tree.size ll * 2) with
+      | True => arithmetic [Map.Tree.sizeTimeIs ll, Map.Tree.sizeTimeIs lr]
+      | False => arithmetic [Map.Tree.sizeTimeIs ll, Map.Tree.sizeTimeIs lr]
+
+theorem Map.Tree.shapeTimeAtMost ∀ (l r: Map.Tree k v): Map.Tree.shape.time l r ≤ 14 :=
+  let sizeL := Map.Tree.size l
+  let sizeR := Map.Tree.size r
+  match Nat.leq (Succ (sizeL * 3)) sizeR with
+    | True => arithmetic [Map.Tree.sizeTimeIs l, Map.Tree.sizeTimeIs r, Map.Tree.shapeLTimeAtMost r]
+    | False =>
+      match Nat.leq (Succ (sizeR * 3)) sizeL with
+        | True => arithmetic [Map.Tree.sizeTimeIs l, Map.Tree.sizeTimeIs r, Map.Tree.shapeRTimeAtMost l]
+        | False => arithmetic [Map.Tree.sizeTimeIs l, Map.Tree.sizeTimeIs r]
+
+--| Rebalancing a node after an insertion is at most 29 calls, whatever
+--| the trees.
+theorem Map.Tree.balanceTimeAtMost ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v):
+    Map.Tree.balance.time l key value r ≤ 29 :=
+  arithmetic [Map.Tree.shapeTimeAtMost l r, Map.Tree.rebuildTimeAtMost (Map.Tree.shape l r) l key value r]
+
+-- The largest cost over a tree's entries
+
+--| The largest of `start` and `g key value` over the tree's entries.
+@[noReceiver]
+def Map.Tree.costFrom (g: k → v → Nat) (start: Nat) (t: Map.Tree k v): Nat :=
+  Map.Tree.foldLeft (most key value => Nat.max most (g key value)) start t
+
+--| The largest `g key value` over the tree's entries, 0 for none.
+@[noReceiver]
+def Map.Tree.maxOf (g: k → v → Nat) (t: Map.Tree k v): Nat := Map.Tree.costFrom g 0 t
+
+theorem Map.Tree.costFromAbove ∀ (g: k → v → Nat) (t: Map.Tree k v) (start: Nat): start ≤ Map.Tree.costFrom g start t :=
+  match t with
+    | Map.Tree.Tip => Nat.leRefl start
+    | Map.Tree.Bin _ l kk vv r =>
+      let left := Map.Tree.costFrom g start l
+      let inner := Map.Tree.costFromAbove g l start
+      let step := Nat.leMaxLeft left (g kk vv)
+      let outer := Map.Tree.costFromAbove g r (Nat.max left (g kk vv))
+      Nat.leTrans start
+        (Nat.max left (g kk vv))
+        (Map.Tree.costFrom g start (Map.Tree.Bin _ l kk vv r))
+        (Nat.leTrans start left (Nat.max left (g kk vv)) inner step)
+        outer
+
+theorem Map.Tree.costFromMono ∀ (g: k → v → Nat) (t: Map.Tree k v) (a b: Nat)
+    (h: a ≤ b):
+    Map.Tree.costFrom g a t ≤ Map.Tree.costFrom g b t :=
+  match t with
+    | Map.Tree.Tip => h
+    | Map.Tree.Bin _ l kk vv r =>
+      let inner := Map.Tree.costFromMono g l a b h
+      let bigger := Nat.max (Map.Tree.costFrom g b l) (g kk vv)
+      let step :=
+        Nat.maxLe
+          (Map.Tree.costFrom g a l)
+          (g kk vv)
+          bigger
+          (Nat.leTrans
+            (Map.Tree.costFrom g a l)
+            (Map.Tree.costFrom g b l)
+            bigger
+            inner
+            (Nat.leMaxLeft (Map.Tree.costFrom g b l) (g kk vv)))
+          (Nat.leMaxRight (Map.Tree.costFrom g b l) (g kk vv))
+      Map.Tree.costFromMono g r (Nat.max (Map.Tree.costFrom g a l) (g kk vv)) bigger step
+
+--| A node's entry, and the largest over each child, are at most the
+--| largest over the node.
+theorem Map.Tree.maxOfBin ∀ (g: k → v → Nat) (s: Nat) (l: Map.Tree k v) (kk: k) (vv: v) (r: Map.Tree k v):
+    (g kk vv ≤ Map.Tree.maxOf g (Map.Tree.Bin s l kk vv r))
+      ∧ ((Map.Tree.maxOf g l ≤ Map.Tree.maxOf g (Map.Tree.Bin s l kk vv r))
+        ∧ (Map.Tree.maxOf g r ≤ Map.Tree.maxOf g (Map.Tree.Bin s l kk vv r))) :=
+  let left := Map.Tree.maxOf g l
+  let middle := Nat.max left (g kk vv)
+  let whole := Map.Tree.costFromAbove g r middle
+  Both
+    (Nat.leTrans (g kk vv) middle (Map.Tree.maxOf g (Map.Tree.Bin s l kk vv r)) (Nat.leMaxRight left (g kk vv)) whole)
+    (Both
+      (Nat.leTrans left middle (Map.Tree.maxOf g (Map.Tree.Bin s l kk vv r)) (Nat.leMaxLeft left (g kk vv)) whole)
+      (Map.Tree.costFromMono g r 0 middle (arithmetic)))
+
+-- Insertion
+
+--| Inserting into a tree makes at most `maxOf g + 35` calls per level, for
+--| `g kk vv` the cost of comparing `key` with `kk` and of combining `value`
+--| with `vv`: a comparison and a rebalancing on each level down, and at
+--| most one combination.
+--|
+--| Proof idea: induction on the tree; a level costs its comparison, at most
+--| `maxOf g`, and a rebalancing (29) or the combination, and the child is
+--| one level lower and its largest cost is at most the node's.
+theorem Map.Tree.insertWithTimeAtMost ∀ [auto ord: Ord k] (f: v → v → v) (key: k) (value: v) (t: Map.Tree k v)
+    (fTime: v → v → Nat) (compareTime: k → k → Nat):
+    Map.Tree.insertWith.time f key value t fTime compareTime
+      ≤ (Map.Tree.height t + 1) * (Map.Tree.maxOf (kk vv => compareTime key kk + fTime value vv) t + 35) :=
+  match t with
+    | Map.Tree.Tip => arithmetic
+    | Map.Tree.Bin s l kk vv r =>
+      let g := (kk' vv' => compareTime key kk' + fTime value vv')
+      let most := Map.Tree.maxOf g (Map.Tree.Bin s l kk vv r)
+      let facts := Map.Tree.maxOfBin g s l kk vv r
+      let h := Map.Tree.height (Map.Tree.Bin s l kk vv r)
+      let hl := Map.Tree.height l
+      let hr := Map.Tree.height r
+      let belowL: hl + 1 ≤ h := Nat.leMaxLeft hl hr
+      let belowR: hr + 1 ≤ h := Nat.leMaxRight hl hr
+      let levels: (h + 1) * (most + 35) = h * (most + 35) + (most + 35) := algebra
+      match Ord.compare key kk with
+        | Less =>
+          let ih := Map.Tree.insertWithTimeAtMost f key value l fTime compareTime
+          let wider := Cost.mulLe (hl + 1) (Map.Tree.maxOf g l + 35) (most + 35) (arithmetic [facts.right.left])
+          let deeper := Nat.leMulRight (hl + 1) h (most + 35) belowL
+          arithmetic [
+            ih,
+            wider,
+            deeper,
+            levels,
+            facts.left,
+            Map.Tree.balanceTimeAtMost (Map.Tree.insertWith f key value l) kk vv r
+          ]
+        | Equal =>
+          let one: most + 35 ≤ h * (most + 35) := Nat.leMulRight 1 h (most + 35) (arithmetic [belowL])
+          arithmetic [one, levels, facts.left]
+        | Greater =>
+          let ih := Map.Tree.insertWithTimeAtMost f key value r fTime compareTime
+          let wider := Cost.mulLe (hr + 1) (Map.Tree.maxOf g r + 35) (most + 35) (arithmetic [facts.right.right])
+          let deeper := Nat.leMulRight (hr + 1) h (most + 35) belowR
+          arithmetic [
+            ih,
+            wider,
+            deeper,
+            levels,
+            facts.left,
+            Map.Tree.balanceTimeAtMost l kk vv (Map.Tree.insertWith f key value r)
+          ]
+
+-- The declared times
+
+--| A map made of a raw map is that raw map's.
+theorem Map.ofRawSame ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := o])
+    (same: m.raw = Quot.mk r):
+    m = Map.ofRaw r :=
+  match m with | { raw = q } => rewrite same
+
+--| The time of `Map.toList`: the walk visits each entry once.
+def Map.toListTime (m: Map k v [ord := o]): Nat := 2 * m.size + 5
+
+theorem Map.Tree.toListOntoTimeIs ∀ (t: Map.Tree k v) (acc: List (k, v))
+    (sized: Map.Tree.Sized t):
+    Map.Tree.toListOnto.time t acc = 2 * Map.Tree.size t + 1 :=
+  match t, sized with
+    | Map.Tree.Tip, _ => byComputing
+    | Map.Tree.Bin s l kk vv r, Both e (Both sl sr) =>
+      arithmetic [
+        e,
+        Map.Tree.toListOntoTimeIs r acc sr,
+        Map.Tree.toListOntoTimeIs l [(kk, vv), ..Map.Tree.toListOnto r acc] sl
+      ]
+
+--| `Map.toList` makes `2 * m.size + 5` calls, on every tree of the map.
+@[time "Map.toList"]
+theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := o])
+    (same: m.raw = Quot.mk r):
+    1 + (Map.raw.time m + Map.Raw.toList.time r) ≤ Map.toListTime m :=
+  rewrite Map.ofRawSame m r same then
+    arithmetic [Map.Tree.toListOntoTimeIs r.tree [] r.sized, Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+
+--| The time of `Map.insertWith`: per level of a tree of the map, at most
+--| 3 * log2 (size + 1) + 3 of them ([`Map.Raw.heightLog`]), the largest
+--| cost of comparing `key` with a key of the map and combining `value`
+--| with its value, and 35 more.
+def Map.insertWithTime [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v)
+    (fTime: v → v → Nat) (compareTime: k → k → Nat):
+    Nat :=
+  (3 * Nat.log2 (m.size + 1) + 3)
+    * (m.foldLeft 0 (most kk vv => Nat.max most (compareTime key kk + fTime value vv)) + 35)
+    + 4
+
+@[time "Map.insertWith"]
+theorem Map.insertWithTimeBound ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v) (fTime: v → v → Nat)
+    (compareTime: k → k → Nat) (r: Map.Raw k v)
+    (same: m.raw = Quot.mk r):
+    1 + (Map.raw.time m + Map.Raw.insertWith.time f key value r fTime compareTime)
+      ≤ Map.insertWithTime m key value f fTime compareTime :=
+  rewrite Map.ofRawSame m r same then
+    let g := (kk vv => compareTime key kk + fTime value vv)
+    let most := Map.Tree.maxOf g r.tree
+    let tree := Map.Tree.insertWithTimeAtMost f key value r.tree fTime compareTime
+    let deep := Map.Raw.heightLog r
+    let levels :=
+      Nat.leMulRight
+        (Map.Tree.height r.tree + 1)
+        (3 * Nat.log2 (Map.Raw.size r + 1) + 3)
+        (most + 35)
+        (arithmetic [deep])
+    arithmetic [tree, levels, Map.Raw.treeTimeIs r, Map.rawTimeIs (Map.ofRaw r)]
+
+theorem Map.Tree.costFromAtMost ∀ (g: k → v → Nat) (start: Nat) (t: Map.Tree k v) (bound: Nat)
+    (h: start ≤ bound)
+    (most: ∀ (kk: k) (vv: v) => g kk vv ≤ bound):
+    Map.Tree.costFrom g start t ≤ bound :=
+  match t with
+    | Map.Tree.Tip => h
+    | Map.Tree.Bin _ l kk vv r =>
+      let left := Map.Tree.costFromAtMost g start l bound h most
+      Map.Tree.costFromAtMost g
+        (Nat.max (Map.Tree.costFrom g start l) (g kk vv))
+        r
+        bound
+        (Nat.maxLe (Map.Tree.costFrom g start l) (g kk vv) bound left (most kk vv))
+        most
+
+--| The largest `g key value` over a map's entries is at most a bound on
+--| every `g key value`.
+theorem Map.foldMaxAtMost ∀ (m: Map k v [ord := o]) (g: k → v → Nat) (bound: Nat)
+    (most: ∀ (kk: k) (vv: v) => g kk vv ≤ bound):
+    m.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound :=
+  Map.indRaw
+    [p := m' => m'.foldLeft 0 (top kk vv => Nat.max top (g kk vv)) ≤ bound]
+    (r => Map.Tree.costFromAtMost g 0 r.tree bound (arithmetic) most)
+    m
+
+--| Inserting never takes an entry away.
+theorem Map.sizeInsertWithAbove ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v):
+    m.size ≤ (m.insertWith key value f).size :=
+  Map.indRaw
+    [p := m' => m'.size ≤ (m'.insertWith key value f).size]
+    (r => (Map.Tree.sizeInsertWith f key value r.tree r.sized).left)
+    m
+
+--| `Map.insertWith` with a comparison and a combination that cost at most
+--| `bound` together: O(log n) for a map of `n` entries.
+theorem Map.insertWithTimeAtMost ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v)
+    (fTime: v → v → Nat) (compareTime: k → k → Nat) (bound: Nat)
+    (cheap: ∀ (kk: k) (vv: v) => compareTime key kk + fTime value vv ≤ bound):
+    Map.insertWithTime m key value f fTime compareTime ≤ (3 * Nat.log2 (m.size + 1) + 3) * (bound + 35) + 4 :=
+  let top := m.foldLeft 0 (most kk vv => Nat.max most (compareTime key kk + fTime value vv))
+  let most := Map.foldMaxAtMost m (kk vv => compareTime key kk + fTime value vv) bound cheap
+  let wider := Cost.mulLe (3 * Nat.log2 (m.size + 1) + 3) (top + 35) (bound + 35) (arithmetic [most])
+  arithmetic [wider]

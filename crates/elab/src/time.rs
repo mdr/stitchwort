@@ -328,6 +328,35 @@ impl Elaborator {
                 .expect("final");
             collect_callees(self, &body, &mut callees)?;
         }
+        // A function passed by name (`Nat.add`) is charged by its time where
+        // it is called ([`Walk::cost_function`]); one that has none (named
+        // in a type, say) only fails the call that needs it.
+        let named: Vec<DefId> = (members.iter())
+            .flat_map(|m| {
+                let body = self.kernel.def(m.id).computing_body().expect("final");
+                body.subterms()
+                    .filter_map(|(t, _)| match t {
+                        Term::Def(id) => Some(*id),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        for id in named {
+            if ids.contains(&id) || callees.contains(&id) || !self.charged_by_time(id) {
+                continue;
+            }
+            if self.scope.get(&self.time_key(id)).is_some()
+                || self.caches.time_skips.borrow().contains_key(&id)
+            {
+                continue;
+            }
+            let before = making.len();
+            if let Err(why) = self.time_of(id, making) {
+                making.truncate(before);
+                self.caches.time_skips.borrow_mut().insert(id, why);
+            }
+        }
         for callee in callees {
             if ids.contains(&callee) || !self.charged_by_time(callee) {
                 continue;
@@ -564,6 +593,13 @@ impl Elaborator {
         };
         if self.scope.get(&self.time_key(id)).is_some() {
             return Err(fail(format!("`{owner}` has a time already")));
+        }
+        // So the declared time is in scope wherever `owner` is: a time
+        // derived through `owner` never depends on what else was loaded.
+        if !self.unit.module.def_items.contains_key(&id) {
+            return Err(fail(format!(
+                "it must be declared with `{owner}`: in its namespace, or its file in the library"
+            )));
         }
         let time = claimed_time(self.kernel.def(proof).ty()).ok_or_else(|| {
             fail("its statement doesn't end in `… ≤ g …`, a call of the declared time".into())
@@ -1829,7 +1865,37 @@ impl Walk<'_> {
             body = b.strip_loc();
         }
         if binders.is_empty() {
-            return Err("it passes a function on that isn't a lambda or its own parameter".into());
+            // A named function, perhaps given some arguments (`Nat.add`):
+            // as the lambda over the rest, which calls it.
+            if let (Term::Def(id), given) = spine(arg) {
+                let def = self.e.kernel.def(*id);
+                let rest = def.arity().saturating_sub(given.len());
+                if rest > 0 && !def.proof() {
+                    let mut ty = def.ty().strip_loc();
+                    let mut params = Vec::new();
+                    while let Term::Pi(x, i, _, cod, mark) = ty {
+                        params.push((x.clone(), *i, *mark));
+                        ty = cod.strip_loc();
+                    }
+                    let params = &params[given.len()..given.len() + rest];
+                    let g = &self.e.ev();
+                    let call = (params.iter().enumerate()).fold(
+                        arg.shift(g, rest, 0).map_err(|d| d.to_string())?,
+                        |f, (j, (_, i, _))| {
+                            Term::App(Rc::new(f), Rc::new(Term::Var(rest - 1 - j)), *i)
+                        },
+                    );
+                    let eta = (params.iter().rev()).fold(call, |b, (x, i, mark)| {
+                        Term::Lam(x.clone(), *i, Rc::new(b), *mark)
+                    });
+                    return self.cost_function(&eta, d);
+                }
+            }
+            return Err(
+                "it passes a function on that isn't a lambda, a named function or its own \
+                 parameter"
+                    .into(),
+            );
         }
         let cost = (self.cost(body, d + binders.len())?).unwrap_or_else(|| number(0));
         Ok(binders
