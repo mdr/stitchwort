@@ -35304,9 +35304,9 @@
     {
       "id": 5473,
       "title": "test:all red: search_bench::proof_uses_find_their_lemma_among_the_first_ten hits 'internal error: projecting field 0 of a constructor' (crates/core/src/value.rs:3978) checking Std.Bool.inspect (used in Std.Text.linesFrom.induct) against Std.Doc.Proofs.readsMaybeNil: an internal error in evaluation, likely pair eta (SW-1851) projecting from a constructor; reproduce, find the term, fix",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5473",
       "labels": [
         "kind:bug",
         "impact:high",
@@ -35321,9 +35321,9 @@
     {
       "id": 5474,
       "title": "test:all red: nesting::nested_calls_of_one_definition_unify_under_the_playground_guard now hits E-RESOURCE (nesting.rs:242, expected none): nested calls of one definition exceed the playground's resource guard; likely today's inference changes (SW-5451/5454/5466) or pair eta",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5474",
       "labels": [
         "kind:bug",
         "impact:medium",
@@ -35355,9 +35355,9 @@
     {
       "id": 5476,
       "title": "test:all red: import_cost::importing_std_namespaces_stays_within_recorded_step_counts: Map 43.9M steps vs recorded 37.4M (+18%), Float 15.0M vs 11.8M (+27%); find the change (pair eta's extra conversion work, or a new std proof) and fix or re-record with a reason",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5476",
       "labels": [
         "kind:perf",
         "impact:medium",
@@ -35440,9 +35440,9 @@
     {
       "id": 5481,
       "title": "fuzz:elab internal error: 'variable at level 18446744073709551615 read back with 0 in scope' (value.rs:5545, a level of -1 quoted outside its context) on a mutation of accept/field-defaults.sw",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5473",
       "labels": [
         "kind:bug",
         "impact:medium",
