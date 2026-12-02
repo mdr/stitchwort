@@ -38061,7 +38061,7 @@
     {
       "id": 5625,
       "title": "Audit stack overflow: def distinct (xs) := xs.toBag.entries overflows the cost audit thread's stack making or evaluating distinct.time",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5625",
       "labels": [
