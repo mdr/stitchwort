@@ -37185,7 +37185,7 @@
     {
       "id": 5576,
       "title": "Abstract types (SW-5532) fail two repo guards: body_reads_tests::bare_body_reads_are_pinned (new bare Def::body() read in abstract_types.rs) and recursion::self_recursion_is_guarded_or_stated (abstract_types.rs:plain_data unguarded)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5576",
       "labels": [

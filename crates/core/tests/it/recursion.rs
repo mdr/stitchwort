@@ -8,7 +8,7 @@
 //! recursion (`a` calling `b` calling `a`) is missed. Braces or calls inside
 //! strings and comments do not count, while braces in a macro body are read as
 //! ordinary braces; a guard anywhere in the body, even in a nested function,
-//! counts for the outer one. A `// Depth:` comment in the function or
+//! counts for the outer one. A `// Depth:` (or doc `/// Depth:`) comment in the function or
 //! immediately above it (past attributes) states a bound instead of a guard.
 //!
 //! The allowlist below is to shrink: remove an entry when its function gains
@@ -49,7 +49,7 @@ const ALLOWED: &[&str] = &[
     "crates/core/src/reference.rs:quote",
     "crates/core/src/reference.rs:same_trees",
     "crates/core/src/reference.rs:type_at",
-    "crates/core/src/reference.rs:unfold",
+    "crates/core/src/reference.rs:unfold_uncounted",
     "crates/core/src/reference.rs:unfold_folded",
     "crates/core/src/reference.rs:validate_pi_marks",
     "crates/core/src/termination.rs:rebuilt",
@@ -643,7 +643,7 @@ fn has_guard(code: &[u8], text: &str, body: (usize, usize), start: usize) -> boo
     for line in text[..line_start].lines().rev() {
         let line = line.trim_start();
         if line.starts_with("#[") || line.starts_with("#![") || line.starts_with("//") {
-            if line.starts_with("// Depth:") {
+            if line.starts_with("// Depth:") || line.starts_with("/// Depth:") {
                 return true;
             }
         } else {
