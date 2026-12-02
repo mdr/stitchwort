@@ -1,5 +1,5 @@
 {
-  "next": 5616,
+  "next": 5625,
   "tickets": [
     {
       "id": 47,
@@ -37698,9 +37698,9 @@
     {
       "id": 5604,
       "title": "Test helper: at::hover_at (and similar elaboration test helpers) should assert the source elaborates without errors, so a broken test source doesn't look like a missing hover",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5604",
       "labels": [
         "kind:test",
         "impact:low"
@@ -37714,7 +37714,7 @@
     {
       "id": 5605,
       "title": "AoC bounds L2: time for {Fail} functions up to the first failure (D3880): Fail.fail, need, orFail, map at the {Fail} row; docs, E-NO-TIME, audit shapes including a failing run",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5605",
       "labels": [
@@ -37722,10 +37722,12 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L2). Priority goal (Matt, 2 Dec 2026).\n\nD3880 (Matt, 2 Dec 2026 17:56): accept the recommendation: time a {Fail} function up to its first failure.",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L2). Priority goal (Matt, 2 Dec 2026).\n\nD3880 (Matt, 2 Dec 2026 17:56): accept the recommendation: time a {Fail} function up to its first failure.\n\nModel result: Opus, worked, 41 min (est. 60). Adds f.failTime for effect-polymorphic callees at a failing row. Open: one row-generic time function instead of f.time + f.failTime (SW-5617, a D question later).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "7ad7bdb7b af057c40e 1df41208f 8719e74b9 3060cbe46 884130cb3 c9cbd8975"
+      ]
     },
     {
       "id": 5606,
@@ -37790,7 +37792,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L6). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L6). Priority goal (Matt, 2 Dec 2026).\n\nModel result: Sonnet (Overmind), worked, 68 min (est. 25; build waits under load). Conflicts with main (SW-5596, SW-5605, SW-5620 in time.rs): an Opus lane on Speedwell merges main into it.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37798,18 +37800,20 @@
     {
       "id": 5610,
       "title": "AoC bounds L7: day 2's bounds: parse O(L), distanceTo O(1), part 1 O(n), furthestFirst and part 2 O(n log n), a solve wrapper O(L log L)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5610",
       "labels": [
         "kind:proof",
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L7). Priority goal (Matt, 2 Dec 2026).\n\nAlso do SW-5606's part 3: sortOn / sortOnDescending time ∈ O(n * (n.log2 + 1)) from List.sortWithTimeAtMost (SortTime.sw), now that SW-5596 derives them; day 2 needs sortOn.",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L7). Priority goal (Matt, 2 Dec 2026).\n\nAlso do SW-5606's part 3: sortOn / sortOnDescending time ∈ O(n * (n.log2 + 1)) from List.sortWithTimeAtMost (SortTime.sw), now that SW-5596 derives them; day 2 needs sortOn.\n\nPart 1 merged (12 day 2 theorems, 21 std lemmas, FAIL_SUFFIX fix so .failTime can be named). Part 2 (part2Bound, solve wrapper, dayBound) waits for SW-5609. Model result so far: Sonnet, worked, 25 min (est. 50).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "e0d013c89 eefb7e97e 9644b1dc6 afa3ea788 c3c51ea40"
+      ]
     },
     {
       "id": 5611,
@@ -37830,7 +37834,7 @@
     {
       "id": 5612,
       "title": "AoC bounds L9 (stage 6), part 1: balance as an invariant of Map.Raw (beside Ordered and Sized), kept by every operation that builds a tree; height ≤ c * log2 (size + 1). Then L4's H becomes a logarithm and day 1 is re-proved at O(n log n) (D3881)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5612",
       "labels": [
@@ -37838,11 +37842,12 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §3.4, §4 L9; cost-bounds.md stage 6). D3881 (Matt, 2 Dec 2026): tighten day 1 with stage 6, started in the same wave.\n\nPart 1 merged (balance theorems, height ≤ 3·log2(size+1)+2; 490 lines vs ~900 estimated). Balance as a Map.Raw field is on lane/SW-5612-field (1a1991ac2): moves 1077 prelude hashes and revisits D865 → D3882 for Matt. Model result: Opus, worked, 17 min (est. 90).\n\nD3882 (Matt, 2 Dec 2026 18:21): accept: balance becomes a Map.Raw proof field. Lane resumed to finish lane/SW-5612-field (hashes, docs).",
+      "body": "AoC bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §3.4, §4 L9; cost-bounds.md stage 6). D3881 (Matt, 2 Dec 2026): tighten day 1 with stage 6, started in the same wave.\n\nPart 1 merged (balance theorems, height ≤ 3·log2(size+1)+2; 490 lines vs ~900 estimated). Balance as a Map.Raw field is on lane/SW-5612-field (1a1991ac2): moves 1077 prelude hashes and revisits D865 → D3882 for Matt. Model result: Opus, worked, 17 min (est. 90).\n\nD3882 (Matt, 2 Dec 2026 18:21): accept: balance becomes a Map.Raw proof field. Lane resumed to finish lane/SW-5612-field (hashes, docs).\n\nPart 2 merged (balance field; 562 example hash lines in 39 files and 1077 prelude lines moved, all Map-dependent). Model result: Opus, worked, 17 + 10 min (est. 90 + 30).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
-        "d9e9415e8 a612a27be 1b60ed78b 96ec1284c 086e46134 8d019a2ac"
+        "d9e9415e8 a612a27be 1b60ed78b 96ec1284c 086e46134 8d019a2ac",
+        "b022b7ac5 6ca20b526 403c7e6dc 053f609a5 c48185bc8 3a0f15a85 d9e9415e8 a612a27be 1b60ed78b 1a1991ac2 96ec1284c 086e46134 8d019a2ac"
       ]
     },
     {
@@ -37889,6 +37894,154 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5612 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5616,
+      "title": "hash_stability: whether project-cost-pilot's snapshot lists Std.List.reverseOnto.time depends on something other than the source (SW-5608 removed the line, the next run on main brought it back with the same hash): find what (lazy loading of std/Text/Time.sw, cache state, order) and make the listing deterministic",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "2 Dec 2026, verifying SW-5612 part 2. Same hash 8608cb80… in both the prelude and the pilot.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5617,
+      "title": "One row-generic time function instead of f.time plus f.failTime (the fail version already equals f.time at the empty row); end-state naming, a D question for Matt before doing it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5618,
+      "title": "stitchwort eval FILE EXPR in aoc/: after the first eval, later ones say there's no namespace for one that check and test accept, even with --no-project-cache",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5619,
+      "title": "Time functions: a failed attempt to make a referenced (not called) definition's time function isn't cached, so it is retried on every derivation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5620,
+      "title": "recursion::self_recursion_is_guarded_or_stated fails on main: new unguarded self-recursion in cost_bounds.rs is_projection, time.rs known_dictionary / pure_glue_rows / with_codomain_after (and any from SW-5605), type_arguments.rs plainly_proposition: add a guard or a // Depth: reason each",
+      "status": "done",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5620",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind's rolling check of c60b8e56a, 2 Dec 2026 18:46. Last passing: 9d3d3fece.\n\nModel result: Sonnet, worked, 14 min for SW-5620 + SW-5621 (est. 15 + 20). 3 recursions became loops, 3 got the elaborator nesting budget, 1 false positive stated.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": [
+        "bf6297d24 03cde2f6d 33f606f56 d3f53872b"
+      ]
+    },
+    {
+      "id": 5621,
+      "title": "Compiler-tree span check: a statement 'X.time ∈ Cost.O (…) where n := …' lowered its ∈ and Cost.O … with spans matching no tree node (16 hits); fixed in the SW-5620 lane (size lets take the bound's own span)",
+      "status": "done",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind's rolling check of c60b8e56a, tree step, 2 Dec 2026 18:55; last passing 9d3d3fece. Fixed on lane/SW-5620 (1f13e3b79).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": [
+        "12dad181a 1f13e3b79"
+      ]
+    },
+    {
+      "id": 5622,
+      "title": "arithmetic compares time atoms syntactically (binder names like _ => vs letter =>, hidden row arguments), so the same cost written two ways isn't recognised; normalise atoms up to conversion, or document the byComputing calc workaround",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5623,
+      "title": "Cost.O can't be stated for a definition with an auto parameter (E-COST-BOUND): sortOn has only an AtMost bound in std; allow the dictionary (or its method costs) as fixed arguments in the where clause",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5624,
+      "title": "docs/syntax.md time section: how to state lemmas about {Fail} computations (quantify over Comp op res, row as [e := Effects.Ops op res]), failTime's hidden implicit arguments, and that dev term --std prints full .time terms (20-30 s each)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

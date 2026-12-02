@@ -1,9 +1,11 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
+assertion_line: 742
 expression: "lines(session, d, f)"
 ---
 Std.List.append.time bb026ffb15a79d9214da7ccd77220f8c0df3fafb88dfb660e697ccf9d2da8584
 CostPilot.Lists.appendTimeIs 38676cdbc7a8ae2edf723333145e13044df1da51684012d19f8ce71ba914ed5b
+Std.List.reverseOnto.time 8608cb80214181bc43b52cab682405f1d8b035b4853089db5fe9596e8621a02b
 CostPilot.Lists.reverseOntoTimeIs 475a3b59d795dbbb85de1bb34399cc5a2e33fbf55ba7a3801a277b6df57c6b4f
 Std.List.reverse.time a3064de7246f3de142f163801703a601fd01154bb1cce3501148160033c55f15
 CostPilot.Lists.reverseTimeIs 3f9fcfc3f227c55e22c87b593d88b202c9f3cdd59ce3efcbd752439371526026

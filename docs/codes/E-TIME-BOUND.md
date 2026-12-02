@@ -7,10 +7,10 @@ import Std (Nat)
 
 def double (n: Nat): Nat := n + n
 
-def doubleTime (n: Nat): Nat := 2
+def doubleTime (n: Nat): Nat := n + n + 2
 
 @[time "double"]
-theorem doubleBound ∀ (n: Nat): 0 ≤ doubleTime n := arithmetic
+theorem doubleBound ∀ (n: Nat): double n ≤ doubleTime n := arithmetic
 ```
 
 ```sw fixed
@@ -18,7 +18,7 @@ import Std (Nat)
 
 def double (n: Nat): Nat := n + n
 
-def doubleTime (n: Nat): Nat := 2
+def doubleTime (n: Nat): Nat := n + n + 2
 
 @[time "double"]
 theorem doubleBound ∀ (n: Nat): 1 + 1 ≤ doubleTime n := arithmetic
