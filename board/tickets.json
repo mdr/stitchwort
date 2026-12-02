@@ -38061,9 +38061,9 @@
     {
       "id": 5625,
       "title": "Audit stack overflow: def distinct (xs) := xs.toBag.entries overflows the cost audit thread's stack making or evaluating distinct.time",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5625",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -38243,7 +38243,7 @@
     {
       "id": 5636,
       "title": "Proving guide: stating the unfolded time of a {Fail} map over a lambda (effect plumbing can't be written: use holes a byComputing equation solves, then the std lemma; argument order matters), or a tactic that states 'the unfolded time of f x'",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5636",
       "labels": [
@@ -38251,10 +38251,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5611, 2 Dec 2026 (parseIdsAtMost, solveAtMost).",
+      "body": "From SW-5611, 2 Dec 2026 (parseIdsAtMost, solveAtMost).\n\nModel result: Sonnet (Overmind), worked, 6 min (est. 20).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "2b7b91c2b 7bc38270e fd9929cdb 6acf7fd79"
+      ]
     },
     {
       "id": 5637,
