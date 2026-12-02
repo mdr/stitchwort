@@ -748,12 +748,15 @@ enum Ran {
     Hung,
 }
 
-/// Runs `check` on a thread of its own, with the watchdog.
-fn run_watched(text: &str, cache: &CacheUse) -> Ran {
+/// Runs `check` on a thread of its own, with the watchdog. The thread is
+/// named for `label`, so a stack overflow, which aborts the process, names
+/// its case.
+fn run_watched(label: &str, text: &str, cache: &CacheUse) -> Ran {
     let (tx, rx) = mpsc::channel();
     let text = text.to_string();
     let cache = cache.clone();
     let spawned = std::thread::Builder::new()
+        .name(format!("fuzz check of {label}"))
         .stack_size(STACK)
         .spawn(move || {
             let outcome = catch_unwind(AssertUnwindSafe(|| check(&text, &cache)));
@@ -847,7 +850,11 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
         )
     };
     starting();
-    let report = match run_watched(&case.text, &CacheUse::SharedLibrary) {
+    let report = match run_watched(
+        &format!("case {}", case.number),
+        &case.text,
+        &CacheUse::SharedLibrary,
+    ) {
         Ran::Done(report) => *report,
         Ran::Panicked(message) => {
             return fail(tally, "1 (no panic)", format!("panicked: {message}"));
@@ -880,9 +887,17 @@ fn run_case(case: &Case, seed: u64, out_dir: &Path, tally: &mut Tally, starting:
         tally.cache_checked += 1;
         let dir = temp_dir(case.number);
         starting();
-        let cold = run_watched(&case.text, &CacheUse::Own(dir.clone()));
+        let cold = run_watched(
+            &format!("case {} (cache)", case.number),
+            &case.text,
+            &CacheUse::Own(dir.clone()),
+        );
         starting();
-        let warm = run_watched(&case.text, &CacheUse::Own(dir.clone()));
+        let warm = run_watched(
+            &format!("case {} (cache)", case.number),
+            &case.text,
+            &CacheUse::Own(dir.clone()),
+        );
         let _ = std::fs::remove_dir_all(&dir);
         match (cold, warm) {
             (Ran::Done(cold), Ran::Done(warm)) => {
@@ -1021,24 +1036,32 @@ fn mutated_examples_check_without_internal_errors() {
                 let all = Arc::clone(&all);
                 let running = Arc::clone(&running);
                 let out_dir = out_dir.clone();
-                scope.spawn(move || {
-                    let mut tally = Tally::default();
-                    loop {
-                        let i = {
-                            let mut n = next.lock().unwrap();
-                            let i = *n;
-                            *n += 1;
-                            i
-                        };
-                        let Some(case) = all.get(i) else { break };
-                        let starting = || {
-                            running.lock().unwrap()[worker] = Some((case.number, Instant::now()))
-                        };
-                        run_case(case, seed, &out_dir, &mut tally, &starting);
-                        running.lock().unwrap()[worker] = None;
-                    }
-                    tally
-                })
+                // The oracles' own work (comparing and printing reports,
+                // dropping them) gets the checks' stack too, and the thread a
+                // name, for an overflow's message.
+                std::thread::Builder::new()
+                    .name(format!("fuzz worker {worker}"))
+                    .stack_size(STACK)
+                    .spawn_scoped(scope, move || {
+                        let mut tally = Tally::default();
+                        loop {
+                            let i = {
+                                let mut n = next.lock().unwrap();
+                                let i = *n;
+                                *n += 1;
+                                i
+                            };
+                            let Some(case) = all.get(i) else { break };
+                            let starting = || {
+                                running.lock().unwrap()[worker] =
+                                    Some((case.number, Instant::now()))
+                            };
+                            run_case(case, seed, &out_dir, &mut tally, &starting);
+                            running.lock().unwrap()[worker] = None;
+                        }
+                        tally
+                    })
+                    .expect("spawn a worker thread")
             })
             .collect();
         // Stops the reporter even if a worker panicked.
@@ -1123,7 +1146,7 @@ def isRed: Colour → Bool
   | Green => False
 def three: Vec Nat 2 := VCons 1 (VCons 2 True)
 "#;
-    let report = match run_watched(text, &CacheUse::SharedLibrary) {
+    let report = match run_watched("oracle test", text, &CacheUse::SharedLibrary) {
         Ran::Done(report) => report,
         Ran::Panicked(message) => panic!("check panicked: {message}"),
         Ran::OverMemory => panic!("check held too much memory"),
@@ -1219,7 +1242,7 @@ fn oracle_3_pairs_a_rejection_with_its_own_diagnostic() {
 #[test]
 fn oracle_3_let_bound_value_in_match_arms() {
     let text = include_str!("../../../docs/reviews/repros/fuzz-elab-26112611-1834.sw");
-    let report = match run_watched(text, &CacheUse::SharedLibrary) {
+    let report = match run_watched("oracle test", text, &CacheUse::SharedLibrary) {
         Ran::Done(report) => report,
         Ran::Panicked(message) => panic!("check panicked: {message}"),
         Ran::OverMemory => panic!("check held too much memory"),
@@ -1243,7 +1266,7 @@ fn oracle_3_let_bound_value_in_match_arms() {
 
 /// The report of checking `text`, which must finish.
 fn report_of(text: &str) -> Report {
-    match run_watched(text, &CacheUse::SharedLibrary) {
+    match run_watched("oracle test", text, &CacheUse::SharedLibrary) {
         Ran::Done(report) => *report,
         Ran::Panicked(message) => panic!("check panicked: {message}"),
         Ran::OverMemory => panic!("check held too much memory"),

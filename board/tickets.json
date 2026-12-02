@@ -35471,7 +35471,7 @@
     {
       "id": 5482,
       "title": "fuzz:elab stack overflow (SIGABRT) in mutated_examples_check_without_internal_errors, seed 0x12031, after case 17970: find the case and the unguarded recursion",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5482",
       "labels": [
@@ -35480,7 +35480,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reproduce: task fuzz:elab CASES=19000 SEED=0x12031 (aborted at ~1123 s, last progress line case 17970). Found overnight 2 Dec 2026 at 54e14d3d1. Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-2.log. A stack overflow aborts the whole fuzzer, so the harness can't name the case: bisect CASES, or run the cases on a thread with a bigger stack and report the case.\n",
+      "body": "Reproduce: task fuzz:elab CASES=19000 SEED=0x12031 (aborted at ~1123 s, last progress line case 17970). Found overnight 2 Dec 2026 at 54e14d3d1. Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-2.log. A stack overflow aborts the whole fuzzer, so the harness can't name the case: bisect CASES, or run the cases on a thread with a bigger stack and report the case.\n\nNot reproduced (lane, 2 Dec): cases 17960-19000 at 2 and 4 threads, 17000-19000 at 4 threads, case 17970 alone, and 17960-19000 with SW-5474's unifier change reverted all pass (corpus unchanged since 54e14d3d1). The overflow is state- or timing-dependent (shared library cache warmed from case 0, HashMap order, or load). Harness now names its threads (e92aad009), so the next abort says 'fuzz check of case N'. Next: rerun fuzz:elab CASES=19000 SEED=0x12031 once from 0 (Overmind/Speedwell) with this commit.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
