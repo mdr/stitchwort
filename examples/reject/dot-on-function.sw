@@ -1,4 +1,6 @@
--- expect-error: E-NO-NAMESPACE
--- A function has no namespace for dot notation to look in.
+-- expect-error: E-UNKNOWN-FIELD
+-- A dot call on a function looks in `Function` (D3859), which has no
+-- `flipped`: `h` is a proof for every `n`, and `.flipped` belongs to what it
+-- proves for one `n`, so the note says to apply it first, `(h n).flipped`.
 
-def twice (f: Nat → Nat): Nat := f.size
+theorem flippedEverywhere ∀ (h: ∀ (n: Nat) => n + 0 = n): 3 = 3 + 0 := h.flipped

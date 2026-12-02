@@ -53,6 +53,9 @@ pub(crate) enum TyHead {
     Def(DefId),
     /// The built-in equality, `x = y`: namespace `Eq`.
     Eq,
+    /// A function type, dependent or not, with or without abilities:
+    /// namespace `Function` (D3859), so `f.uncurry` is `Function.uncurry f`.
+    Function,
 }
 
 /// One step of the view.
@@ -77,7 +80,7 @@ fn step(g: &Ev, ty: Ty) -> Result<Step> {
     match head {
         Term::Data(d, _) if args.is_empty() => Ok(Step::Head(TyHead::Data(*d), None)),
         Term::Eq(..) if args.is_empty() => Ok(Step::Head(TyHead::Eq, None)),
-        Term::Pi(..) if args.is_empty() => Ok(Step::Nothing("a function")),
+        Term::Pi(..) if args.is_empty() => Ok(Step::Head(TyHead::Function, None)),
         Term::Sort(_) if args.is_empty() => Ok(Step::Nothing("a type")),
         Term::Def(id) => Ok(Step::Head(TyHead::Def(*id), Some(Ty::Term(term, env)))),
         _ => step_value(g, eval(g, &env, &term)?),
@@ -100,7 +103,7 @@ fn step_value(g: &Ev, value: Value) -> Result<Step> {
         Value::Neutral(Head::Def(id), _) => Step::Head(TyHead::Def(id), None),
         Value::Neutral(Head::Meta(m), _) => Step::Unknown(m),
         Value::Neutral(Head::Var(_, _, _), _) => Step::Nothing("a type variable"),
-        Value::Pi(..) => Step::Nothing("a function"),
+        Value::Pi(..) => Step::Head(TyHead::Function, None),
         Value::Sort(_) => Step::Nothing("a type"),
         _ => Step::Nothing("not a type"),
     })
@@ -318,6 +321,7 @@ fn namespace(cx: &Ctx, h: TyHead) -> String {
             }
         }
         TyHead::Eq => format!("{}.Eq", scope::STD),
+        TyHead::Function => format!("{}.Function", scope::STD),
     }
 }
 
@@ -963,6 +967,14 @@ fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool)
             Step::Nothing(what) if crate::arrow_bind::is_bind(field) => {
                 return Err(crate::arrow_bind::not_bindable(field, recv, what, false));
             }
+            Step::Head(TyHead::Function, _) if crate::arrow_bind::is_bind(field) => {
+                return Err(crate::arrow_bind::not_bindable(
+                    field,
+                    recv,
+                    "a function",
+                    false,
+                ));
+            }
             Step::Head(h, at) if crate::arrow_bind::is_bind(field) => {
                 if let Some(e) = crate::arrow_bind::foreign_wrapper(cx.e, field) {
                     return Err(e);
@@ -1024,7 +1036,15 @@ fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool)
                     ));
                 return Ok(Lookup::Blocked(blocker, error));
             }
-            Step::Nothing(_) if field.text == "update" && helper_owner(cx, recv).is_some() => {
+            Step::Nothing(_) | Step::Head(TyHead::Function, _)
+                if field.text == "update"
+                    && helper_owner(cx, recv).is_some()
+                    && cx
+                        .e
+                        .scope
+                        .get(&format!("{}.Function.update", scope::STD))
+                        .is_none() =>
+            {
                 let owner = helper_owner(cx, recv).expect("just checked");
                 return Err(no_update_lemma(cx, recv, field, &owner));
             }
@@ -1041,7 +1061,8 @@ fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool)
                     )
                     .with_note(
                         "dot notation finds a function by the type of the value before the \
-                         `.`: a data type, a record, a definition of a type, or an equality",
+                         `.`: a data type, a record, a definition of a type, an equality, or \
+                         a function",
                     ));
             }
             Step::Head(h, at) => {
@@ -1472,6 +1493,11 @@ fn unknown_member(
     if let Some(first) = hidden.first() {
         return d.with_note(first.clone());
     }
+    if last == TyHead::Function
+        && let Ok(Some(note)) = apply_first(cx, recv, field, receiver_ty.clone())
+    {
+        d = d.with_note(note);
+    }
     if let Some((full, param_heads)) = elsewhere_taking(cx, field, tried) {
         let call = match recv {
             Expr::Var(n) if written(n) => format!("`{full} {} …`", n.text),
@@ -1511,6 +1537,37 @@ fn unknown_member(
         ));
     }
     d
+}
+
+/// For a `.field` that `Function` doesn't have, on a function: apply it
+/// first. `h.flipped` on `h: ∀ (n: Nat) => n = n` means `(h n).flipped`.
+fn apply_first(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Option<String>> {
+    let g = cx.g();
+    let value = match ty {
+        Ty::Term(term, env) => eval(&g, &env, &term)?,
+        Ty::Value(value) => value,
+    };
+    let value = force(&g, value)?;
+    let Value::Pi(name, _, _, _, _) = &value else {
+        return Ok(None);
+    };
+    let argument = match name.to_string() {
+        n if n.is_empty() || n == "_" || n.starts_with('%') => "x".to_string(),
+        n => n,
+    };
+    let (whole, call) = match recv {
+        Expr::Var(n) if written(n) => (format!("`{}`", n.text), n.text.to_string()),
+        _ => ("it".to_string(), "…".to_string()),
+    };
+    let what = if crate::cases::is_proposition(cx, &value)? {
+        format!("{whole} is a proof for every `{argument}`")
+    } else {
+        format!("{whole} is a function")
+    };
+    Ok(Some(format!(
+        "{what}: to use `.{f}` on what it gives, apply it first, `({call} {argument}).{f}`",
+        f = field.text
+    )))
 }
 
 /// A definition `U.field` in another namespace whose first explicit

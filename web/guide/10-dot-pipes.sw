@@ -15,7 +15,12 @@ def totalAge: Nat := people |> .map .age |> .sum
 
 def greetings: List Text := people.map (.greet "Hi")
 
+-- A function's namespace is `Function`: `f.uncurry` takes `f`'s two
+-- arguments as a pair.
+def replies: List Text := people.zip ["Hi", "Bye"] |> .map Person.greet.uncurry
+
 test "names" := names == ["Ann", "Bo"]
 test "total" := totalAge == 34
 test "method call" := { name = "Cy", age = 1 }.greet "Hi" == "Hi, Cy"
 test "greetings" := greetings == ["Hi, Ann", "Hi, Bo"]
+test "replies" := replies == ["Hi, Ann", "Bye, Bo"]
