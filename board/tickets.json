@@ -38411,9 +38411,9 @@
     {
       "id": 5646,
       "title": "Playground: show a project day's code while the compiler downloads: loadProject awaits giveShippedCache (fetching and unpacking the day's check cache, after versionReady) before focusDay shows the file; show the files first, hand the cache over before the first check",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5646",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -38427,9 +38427,9 @@
     {
       "id": 5647,
       "title": "Playground loads take minutes: the AoC project is fetched as 806 separate files, 16 at a time through the COI service worker, before the day shows; plus the 17 MB wasm and the 6.5 MB std cache, which GitHub Pages serves with max-age=600. Bundle each project into one archive like std.bundle, fetch the opened day's files first, and keep versioned assets in Cache Storage across visits",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5646",
       "labels": [
         "kind:perf",
         "impact:high"
