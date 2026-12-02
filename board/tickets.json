@@ -2417,9 +2417,9 @@
     {
       "id": 1404,
       "title": "Playground: open AoC days as project files, not lone files (an edit re-checks 0.31 s as part of the project vs 2.2 s alone)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-1404",
       "labels": [
         "playground",
         "perf",
@@ -2429,7 +2429,7 @@
       "epic": "editor-playground",
       "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nSW-3114 design (1 Dec): web/index.html:2308 already hands the server the whole project when a day loads, so this may be partly done; its lane checks what's left first.",
       "created": "2026-11-05",
-      "updated": "2026-12-01",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
