@@ -36554,9 +36554,9 @@
     {
       "id": 5538,
       "title": "Enum stepping: a derived total c.after k (k constructors on, wrapping) and c.before k, with lemmas ((c.after k).index = (c.index + k) % T.count; after count = identity; after/before inverse), likely via a T.position: Mod T.count; then Aoc.Common's Direction/Heading turnRight/turnLeft/opposite become after 1/before 1/after 2",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5538",
       "labels": [
         "kind:feature",
         "impact:medium"
