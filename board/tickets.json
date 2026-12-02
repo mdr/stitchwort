@@ -1,5 +1,5 @@
 {
-  "next": 5519,
+  "next": 5520,
   "tickets": [
     {
       "id": 47,
@@ -36141,15 +36141,31 @@
     {
       "id": 5518,
       "title": "The membership lint suggests x ∈ bag for bag.contains x = True, as it does for Set, Map and List",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5518",
       "labels": [
         "kind:feature",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5515, 2 Dec 2026.",
+      "body": "From SW-5515, 2 Dec 2026.\n\nMatt, 2 Dec 2026: 'Let's get working on this as well.' DeepSeek, est. 25 min.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5519,
+      "title": "AoC: delete the arms the new W-UNREACHABLE flags for number equations (SW-5512), and a core-warning guard: the_library_has_no_unreachable_arms didn't see core/prelude warnings, which reach every user check",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "aoc-common",
+      "body": "From SW-5512, 2 Dec 2026. Grep's lower bound: Common/Proofs/Placement; 2020 Day16/Proofs/Unique, Day20/Proofs/Orientations; 2024 Day05/Proofs/Part2, Day17/Proofs/Search, Day22/Proofs/Keys, Day22/Proofs/Step, Day24/Proofs/Sums; 2025 Day02/Proofs/Part2, Day04/Proofs/Rounds, Day09/Proofs/Floor; the whole-aoc check's warnings are the real list (Overmind). aoc/ is the AoC session's: offer it there first. Also: %matchN refutation helpers repeat per theorem (same hashes) — look only if prelude size matters.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
