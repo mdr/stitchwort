@@ -1687,13 +1687,34 @@ fn ctor_equations(cx: &Ctx, levels: &[usize]) -> Result<Vec<CtorEquation>> {
 /// The variable at `level`, if its type equates two constructors of a data
 /// type that isn't a proposition or an indexed family.
 fn ctor_equation(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
+    ctor_equation_with(cx, level, false)
+}
+
+/// [`ctor_equation`], where with `numbers` a side that computes to a number
+/// counts as `Zero` or `Succ` of one (`Succ (List.length rest) = 0` once a
+/// list is `[_, ..rest]` and a count is `Zero`; SW-5506). Only the callers
+/// that refute an equation of different constructors ask for this: taking
+/// `Succ`s apart is `arithmetic`'s work, not `take_apart`'s.
+fn ctor_equation_with(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<CtorEquation>> {
     let g = cx.g();
     let Value::Eq(ty, l, r) = force(&g, cx.types[level].clone())? else {
         return Ok(None);
     };
-    let (Value::Ctor(d, c1, f1), Value::Ctor(d2, c2, f2)) =
-        (force(&g, (*l).clone())?, force(&g, (*r).clone())?)
-    else {
+    let nat = g.env.builtins().nat;
+    let side = |v: Value| -> Option<(DataId, usize, Vec<Value>)> {
+        match v {
+            Value::Ctor(d, c, fields) => Some((d, c, fields.to_vec())),
+            v if numbers => {
+                let (c, fields) = stitchwort_core::native::split_value(&v)?;
+                Some((nat?, c, fields))
+            }
+            _ => None,
+        }
+    };
+    let (Some((d, c1, f1)), Some((d2, c2, f2))) = (
+        side(force(&g, (*l).clone())?),
+        side(force(&g, (*r).clone())?),
+    ) else {
         return Ok(None);
     };
     if d != d2 || g.data(d).sort() == Sort::Prop || !g.data(d).indices().is_empty() {
@@ -1703,15 +1724,22 @@ fn ctor_equation(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
         level,
         ty: (*ty).clone(),
         d,
-        left: (c1, f1.to_vec()),
-        right: (c2, f2.to_vec()),
+        left: (c1, f1),
+        right: (c2, f2),
     }))
 }
 
+/// The variable at `level`'s equation, if its sides compute to different
+/// constructors, numbers included ([`ctor_equation_with`]).
+fn different_ctors(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
+    Ok(ctor_equation_with(cx, level, true)?.filter(|eq| eq.left.0 != eq.right.0))
+}
+
 /// Whether the variable at `level` has a type that equates two different
-/// constructors, which [`refute_equation`] refutes.
-pub(crate) fn equates_different_ctors(cx: &Ctx, level: usize) -> Result<bool> {
-    Ok(ctor_equation(cx, level)?.is_some_and(|eq| eq.left.0 != eq.right.0))
+/// constructors, which [`refute_equation`] refutes; with `numbers` false,
+/// not counting an equation whose sides are told apart only as numbers.
+pub(crate) fn equates_different_ctors(cx: &Ctx, level: usize, numbers: bool) -> Result<bool> {
+    Ok(ctor_equation_with(cx, level, numbers)?.is_some_and(|eq| eq.left.0 != eq.right.0))
 }
 
 /// The variable at `level`'s equation with its sides computed, as it would
@@ -1732,9 +1760,9 @@ pub(crate) fn computed_equation(cx: &Ctx, level: usize) -> Result<Option<String>
 /// A proof of `goal` from the variable at `level`, when its type equates
 /// two different constructors (an argument matched by `()`).
 pub(crate) fn refute_equation(cx: &mut Ctx, level: usize, goal: &Value) -> Result<Option<Term>> {
-    match ctor_equation(cx, level)? {
-        Some(eq) if eq.left.0 != eq.right.0 => contradiction(cx, eq, goal).map(Some),
-        _ => Ok(None),
+    match different_ctors(cx, level)? {
+        Some(eq) => contradiction(cx, eq, goal).map(Some),
+        None => Ok(None),
     }
 }
 
