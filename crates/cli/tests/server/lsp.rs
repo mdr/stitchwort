@@ -324,7 +324,7 @@ fn a_file_on_its_own_as_you_type() {
     let hover = client.at("textDocument/hover", &uri, 4, 15);
     let text = hover["contents"]["value"].as_str().unwrap();
     assert!(
-        text.contains("```stitchwort\ndef Main.double (n: Nat): Nat\n```"),
+        text.contains("```stitchwort\ndef double (n: Nat): Nat\n```"),
         "{text}"
     );
     let refs = client.at("textDocument/references", &uri, 0, 5);
@@ -624,7 +624,7 @@ fn hover_shows_the_doc() {
 
     let double = hover_text(&mut client, 7, "double");
     assert!(
-        double.ends_with("def Main.double (n: Nat): Nat\n```\n\nTwice `n`.\nMore."),
+        double.ends_with("def double (n: Nat): Nat\n```\n\nTwice `n`.\nMore."),
         "{double}"
     );
     let g = hover_text(&mut client, 9, "g +");
@@ -677,7 +677,7 @@ fn hover_shows_the_parameters_by_name() {
     let clamp = shown(&mut client, 15, "clampTo");
     assert!(
         clamp.starts_with(
-            "```stitchwort\ndef Main.clampTo (low: Nat) (high: Nat := 10) (x: Nat): Nat\n```"
+            "```stitchwort\ndef clampTo (low: Nat) (high: Nat := 10) (x: Nat): Nat\n```"
         ),
         "{clamp}"
     );
@@ -1675,7 +1675,7 @@ fn hover_over_a_selection_gives_the_type_of_the_expression() {
         found["contents"]["value"]
             .as_str()
             .unwrap()
-            .contains("def Main.double"),
+            .contains("def double"),
         "{found}"
     );
     client.shutdown();
@@ -2103,7 +2103,7 @@ fn eq_sym_and_eq_trans_navigate_to_their_definitions() {
         assert!(!definition.is_null(), "no definition for {name}");
         let hover = client.at("textDocument/hover", &uri, 1, ch);
         let text = hover["contents"]["value"].as_str().unwrap();
-        assert!(text.contains(&format!("Std.{name}")), "{text}");
+        assert!(text.contains(&format!(" {name} ")), "{text}");
     }
     client.shutdown();
     let _ = std::fs::remove_dir_all(&dir);
@@ -2145,9 +2145,9 @@ fn logic_operators_hover_and_find_references_as_their_definitions() {
     let unicode_in = col(1, "∈");
     for (line, at, name) in [
         (1, ascii_in, "Std.List.Mem"),
-        (1, unicode_in, "Std.List.Mem"),
-        (2, col(2, "<->"), "Std.Iff"),
-        (3, col(3, "exists"), "Std.Exists"),
+        (1, unicode_in, "List.Mem"),
+        (2, col(2, "<->"), "`Iff`"),
+        (3, col(3, "exists"), "Exists"),
         (4, col(4, "∉"), "Std."),
     ] {
         let text = hover(line, at);
