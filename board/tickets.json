@@ -1,5 +1,5 @@
 {
-  "next": 5550,
+  "next": 5551,
   "tickets": [
     {
       "id": 47,
@@ -36663,9 +36663,9 @@
     {
       "id": 5546,
       "title": "rewind::an_edit_checks_again_only_what_uses_it and rewind::a_language_servers_check_cancelled_at_each_namespace_rewinds fail on main: after a rewind the library's navigation answers differ (extra operator references in std files); likely SW-5527's operator hover recording operators. Reproduce on main, fix, name the commit that broke it",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5546",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -36720,6 +36720,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 2 Dec 2026, on a screenshot of 'rewrite … missing at found then byFacts': 'Is \"at\" a keyword?' It is contextual: parser.rs rewrite_target reads a lower-case 'at' after the rules; elsewhere 'at' is an ordinary name. SW-5548 (tactic hover) should explain 'at' too.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5550,
+      "title": "Abstract types follow-ups from the SW-5532 review: (F3) byDecision on a closed goal outside the home fails E-AUTO-STUCK though rule 3 would compute it; (F4) a home declaration's unfolding list is every earlier sealed function, so an edit re-hashes and re-checks everything after it in the home: list only the functions it reaches; also stitchwort doc lists an abstract type's constructors outside the home",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/reviews/SW-5532-abstract-types-review.md (Opus, 2 Dec 2026).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
