@@ -1210,7 +1210,9 @@ impl Elaborator {
         let guesses: stitchwort_core::collections::HashSet<Span> = nav
             .locals
             .iter()
-            .filter(|l| l.binder == l.span && nav.refs.contains_key(&l.span))
+            .filter(|l| {
+                in_only(l.span.file) && l.binder == l.span && nav.refs.contains_key(&l.span)
+            })
             .map(|l| l.span)
             .filter(|span| nav.binders.iter().any(|b| b.span == *span))
             .collect();
@@ -1220,6 +1222,10 @@ impl Elaborator {
         let mut linked: stitchwort_core::collections::HashSet<Span> =
             stitchwort_core::collections::HashSet::default();
         for used in &nav.named {
+            // A use in a file not wanted is answered with that file.
+            if !in_only(used.span.file) {
+                continue;
+            }
             if named_fields.iter().any(|(at, _)| *at == used.span) {
                 linked.insert(used.span);
                 continue;
@@ -1311,7 +1317,11 @@ impl Elaborator {
         // In `def Pt.sum`, the `Pt` is a reference to the type (when it's
         // one of the namespace's own).
         for item in &nav.outline {
-            if item.kind == "test" || item.kind == "field" || item.kind == "ctor" {
+            if item.kind == "test"
+                || item.kind == "field"
+                || item.kind == "ctor"
+                || !in_only(item.span.file)
+            {
                 continue;
             }
             let Some((prefix_key, last)) = item.key.rsplit_once('.') else {

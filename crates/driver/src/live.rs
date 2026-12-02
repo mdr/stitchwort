@@ -1451,11 +1451,13 @@ impl LiveProject {
         // project, never with a part's.
         let library = !self.library_answered && !within;
         let began = Instant::now();
-        let sources = &self.session.sources;
-        let in_files = |file: stitchwort_syntax::FileId| {
-            let name = &sources.get(file).name;
-            name.strip_prefix(&root).is_some_and(|p| wanted.contains(p))
-        };
+        let is_wanted = |name: &str| name.strip_prefix(&root).is_some_and(|p| wanted.contains(p));
+        let ids: stitchwort_core::collections::HashSet<stitchwort_syntax::FileId> =
+            (self.session.sources.iter())
+                .filter(|(_, file)| is_wanted(&file.name))
+                .map(|(id, _)| id)
+                .collect();
+        let in_files = |file: stitchwort_syntax::FileId| ids.contains(&file);
         let in_files: Option<&dyn Fn(stitchwort_syntax::FileId) -> bool> =
             within.then_some(&in_files);
         let mut index = index_data_within(&self.session, &root, &diagnostics, library, in_files);
