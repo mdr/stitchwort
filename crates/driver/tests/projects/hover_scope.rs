@@ -6,10 +6,13 @@ use std::collections::BTreeMap;
 use stitchwort_driver::at;
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::live::{LiveProject, Place, Progress};
+use stitchwort_syntax::Severity;
 
 const STACK: usize = 64 * 1024 * 1024;
 
 const DAY: &str = "namespace Demo.Day
+
+import Std (List)
 
 type Color = | Red | Blue
 
@@ -30,6 +33,17 @@ def use: Nat := solvePart2 []
 
 fn hover(live: &mut LiveProject, path: &str, text: &str, needle: &str, shift: usize) -> String {
     let answers = live.answers();
+    // A broken test source must not look like a missing hover (SW-5604).
+    let errors: Vec<String> = (answers.values())
+        .flat_map(|file| file.diagnostics.iter())
+        .filter(|d| matches!(d.severity, Severity::Error))
+        .map(|d| format!("{} at {:?}: {}", d.code, d.range, d.message))
+        .collect();
+    assert!(
+        errors.is_empty(),
+        "the source doesn't elaborate:\n{}",
+        errors.join("\n")
+    );
     let file = &answers[&Place::Program(path.to_string())];
     let (line, col) = at::position_at(text, text.find(needle).expect("in the text") + shift);
     at::hover_at(
@@ -79,13 +93,13 @@ fn hover_in_a_project_writes_names_short_where_the_file_can() {
 /// The lemmas a `rewrite` names hover as any other use of them (SW-5557).
 const RULES: &str = "namespace Demo.Rules
 
-import Std (Nat)
+import Std (List, Nat)
 
-theorem mine ∀ (a: Nat): a + 0 = a := Nat.addZero a
+theorem mine ∀ (xs: List Nat): xs ++ [] = xs := List.appendNil xs
 
 theorem viaStd ∀ (a b: Nat): (a + b) * 1 = b + a := rewrite Nat.mulOne (a + b), Nat.addComm a b
 
-theorem viaMine ∀ (a: Nat): (a + 0) + 0 = a := rewrite repeatedly [mine]
+theorem viaMine ∀ (xs: List Nat): (xs ++ []) ++ [] = xs := rewrite repeatedly [mine]
 ";
 
 #[test]

@@ -4,6 +4,7 @@
 use stitchwort_driver::at;
 use stitchwort_driver::driver::{Session, with_stack};
 use stitchwort_driver::live::{FileAnswers, LiveFile, Place};
+use stitchwort_syntax::Severity;
 
 const STACK: usize = 64 * 1024 * 1024;
 
@@ -23,7 +24,28 @@ def double (n: Nat): Nat := n + n
 theorem twice (n: Nat): double n = n + n := ?
 ";
 
+/// The answers for a source that must elaborate without errors: a broken
+/// test source (a missing import, a typo) fails here, naming the errors,
+/// instead of looking like a missing hover (SW-5604). Open goals (`?`) and
+/// warnings are fine.
 fn answers(text: &str) -> FileAnswers {
+    let file = answers_allowing_errors(text);
+    let errors: Vec<String> = file
+        .diagnostics
+        .iter()
+        .filter(|d| matches!(d.severity, Severity::Error))
+        .map(|d| format!("{} at {:?}: {}", d.code, d.range, d.message))
+        .collect();
+    assert!(
+        errors.is_empty(),
+        "the source doesn't elaborate:\n{}",
+        errors.join("\n")
+    );
+    file
+}
+
+/// The answers for a source that is meant to have errors.
+fn answers_allowing_errors(text: &str) -> FileAnswers {
     with_stack(STACK, || answers_here(text))
 }
 
@@ -41,6 +63,13 @@ fn answers_here(text: &str) -> FileAnswers {
 fn at_text(text: &str, needle: &str, shift: usize) -> (u32, u32) {
     let offset = text.find(needle).expect("in the source") + shift;
     at::position_at(text, offset)
+}
+
+/// A source with an error fails the helper, naming the error (SW-5604).
+#[test]
+#[should_panic(expected = "the source doesn't elaborate")]
+fn a_source_that_does_not_elaborate_fails_the_helper() {
+    answers("namespace Demo\n\ndef missing: Nat := notDefined 1\n");
 }
 
 #[test]
@@ -200,7 +229,7 @@ def broken: Text := \"never closed
 
 def useTwice: Nat := twice 2
 ";
-    let file = answers(source);
+    let file = answers_allowing_errors(source);
     let place = Place::Program("demo.sw".into());
     let (line, col) = at_text(source, "twice 2", 1);
     let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
@@ -559,6 +588,8 @@ def solvePart2 (program: Program): Nat := program.length
 fn hover_at_an_unnamed_parameter_function_writes_short_names() {
     let source = "namespace Demo.Day
 
+import Std (List)
+
 type Color = | Red | Blue
 
 type Program = List Color
@@ -667,4 +698,23 @@ def parsed (t: Text): {Fail} Nat := t |> Std.Text.toNatOrFail
         .map(|h| h.markdown)
         .unwrap_or_default();
     assert!(hover.contains("def Std.Text.toNatOrFail"), "{hover}");
+}
+
+/// `|>` into a lambda on the effects path records its hover too: the
+/// operator shows the function the pipe applies (SW-5604).
+#[test]
+fn hover_on_a_pipe_into_a_lambda_that_performs_shows_the_function() {
+    let source = "namespace Demo
+
+import Std (Fail)
+
+def parsed (t: Text): {Fail} Nat := t |> (s => Std.Text.toNatOrFail s)
+";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(source, "|> (", 0);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None)
+        .map(|h| h.markdown)
+        .unwrap_or_default();
+    assert!(!hover.is_empty(), "no hover on the pipe");
 }
