@@ -457,7 +457,9 @@ pub fn index_data_within(
     let user = |file: FileId| file.index() >= std_files;
     let sources = &session.sources;
     let wanted = |file: FileId| (library || user(file)) && within(file);
+    let began = stitchwort_core::budget::Instant::now();
     let index = index_of_files(session, &wanted, &wanted);
+    crate::live::phases::add("answers: navigation index", began.elapsed());
     let mut lines = Lines::default();
     // A file of the index: a source file, or for the core, one of the files
     // it is made of (the second member; 0 for any other file).
