@@ -1,5 +1,5 @@
 {
-  "next": 5544,
+  "next": 5545,
   "tickets": [
     {
       "id": 47,
@@ -36310,7 +36310,7 @@
     {
       "id": 5525,
       "title": "W-UNREACHABLE refuter: peel Succ (Succ a = Succ b gives a = b) so length-guarded or-pattern alternatives like [_] | [_, _] in a length-3 match are refuted too, and the three AoC sites (2020 day 1 :241, 2024 day 23 :131, 2025 day 3 :274) can drop them",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5525",
       "labels": [
@@ -36559,9 +36559,9 @@
     {
       "id": 5540,
       "title": "List.permutations with lemmas: length is n!, p ∈ xs.permutations ↔ List.Perm p xs (and distinct for distinct xs)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5540",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -36616,6 +36616,22 @@
       ],
       "epic": "performance",
       "body": "Matt, 2 Dec 2026: 'an interesting feature to support append in place whenever we can for text. Let's have it on the backlog.' Today TextAppend (crates/rt/src/prims.rs) copies both sides into a new flat buffer (Text::join), so both folds are quadratic (SW-5533's measurements: 80,000 parts ~72 s either fold, Text.concat 1.3 s). Related: SW-5537 (profile ++, lint for Text.concat), D3873 (cost theorems describe the runtime or the definitions).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5544,
+      "title": "testing.md: a new example also needs its hash_stability::examples snapshot recorded (STITCHWORT_TIER=all, EXAMPLES=name); and run cargo fmt before the last build (fmt after it costs a 4-5 min elab rebuild)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5525 (Overmind), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
