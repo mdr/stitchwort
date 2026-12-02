@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Tally` is abstract: its fields can't be updated outside `Counts`
+   ╭─[ abstract-type-update/src/voting.sw:6:46 ]
+   │
+ 6 │ def reset (tally: Tally): Tally := { tally | yes = 0 }
+   │                                              ───┬───  
+   │                                                 ╰───── changes a `Tally`'s representation
+   │ 
+   │ Note 1: outside `Counts`, a `Tally` is made, read and changed with its functions: `Tally.empty`, `Tally.vote`, `Tally.yeses`
+   │ 
+   │ Note 2: if none of them does what you need, a function is missing from `Tally`'s library: add it in `Counts`, stated with `Tally`'s functions only
+───╯

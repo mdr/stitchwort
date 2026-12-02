@@ -40,6 +40,11 @@
           "match": "\\b(type|theorem|def|export|test|interface|instance|if|then|else|ability|where|handle|with|match|return|let|for|import|include|namespace|calc|byWalking|byFacts|rewrite|arithmetic|algebra|cases|decreasing|opaque|unfolding)(?![A-Za-z0-9_'])"
         },
         {
+          "comment": "`abstract` before `type` is a keyword; anywhere else it is a name",
+          "name": "storage.modifier.stitchwort",
+          "match": "\\b(abstract)(?=\\s+type(?![A-Za-z0-9_']))"
+        },
+        {
           "comment": "`some` between `match` and `|`, and `matches` before a `|`, are keywords; anywhere else they are names (a comprehension's generator `some` is coloured by the language server's semantic tokens)",
           "match": "(?<=\\bmatch\\s)\\s*(some)(?=\\s*\\|(?![|>]))|\\b(matches)(?=\\s*\\|(?![|>]))",
           "captures": { "1": { "name": "storage.modifier.stitchwort" }, "2": { "name": "storage.modifier.stitchwort" } }

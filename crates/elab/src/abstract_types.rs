@@ -11,11 +11,65 @@
 //! false (§5.3). The mark is in no content hash; the home is a table row,
 //! so it is in the declaring unit's interface digest.
 
-use stitchwort_core::{DataId, DefId};
+use std::rc::Rc;
+
+use stitchwort_core::budget::ResourceError;
+use stitchwort_core::collections::HashSet;
+use stitchwort_core::globals::State;
+use stitchwort_core::value::{conv, eval, force, quote_as_written};
+use stitchwort_core::{DataId, DefId, Ev, Sort, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
+use crate::check::{Ctx, Result};
 use crate::scope::display;
+
+/// Key `key`, in `home`, as written from outside it: `Tally.vote` for
+/// `Counts.Tally.vote` in `Counts`. Keys of the library's homes, which are
+/// their types' namespaces, keep that name: `Bag.count`.
+fn in_home<'k>(key: &'k str, home: &str) -> &'k str {
+    let key = display(key);
+    if home.starts_with("Std.") {
+        return key;
+    }
+    key.strip_prefix(home)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .unwrap_or(key)
+}
+
+/// The note that a lemma the proof needs belongs in `home`, after the
+/// `lemmas` found, if any, about `types`' functions.
+fn missing_lemma(lemmas: &[String], home: &str, types: &[String]) -> String {
+    let start = if lemmas.is_empty() {
+        "there's no lemma about this yet"
+    } else {
+        "if none says what you need, a lemma is missing"
+    };
+    format!(
+        "{start}: add it in `{home}`, stated with {}'s functions only",
+        crate::opaque::join_and(types, "and")
+    )
+}
+
+/// Whether key `key` names an equation generated for a definition
+/// (`f.unfold`, `f.eq1`, `f.induct`), which states its body: not one of
+/// the home's lemmas.
+fn generated_equation(key: &str) -> bool {
+    key.split('.')
+        .skip(1)
+        .any(|part| part == "unfold" || crate::equations::reserved_local(part))
+}
+
+/// Whether key `key` is `home` or in it. The library's keys are compared
+/// without their `Std.`, which definitions' paths leave out and data
+/// types' keep; a program can't use a library namespace's name for its own.
+fn under(key: &str, home: &str) -> bool {
+    let (key, home) = (display(key), display(home));
+    home.is_empty()
+        || key
+            .strip_prefix(home)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
 
 /// What a use outside the home would do with an abstract type's insides.
 #[derive(Clone, Copy, Debug)]
@@ -60,16 +114,203 @@ impl Elaborator {
     /// namespace, is `home` or under it. A program without a namespace line
     /// is one home.
     fn inside_home(&self, home: &str) -> bool {
-        if home.is_empty() {
-            return true;
-        }
         let owner = self.decl.owner.borrow();
         let here = match owner.first() {
             Some(key) => key.as_str(),
             None => self.root().trim_end_matches('.'),
         };
-        here.strip_prefix(home)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        under(here, home)
+    }
+
+    /// The home that seals declaration key `key`: the home of an abstract
+    /// type that `key` is in. A program without a namespace line, one home
+    /// with nothing outside it, seals nothing.
+    fn sealing_home(&self, key: &str) -> Option<&str> {
+        (self.tables.abstract_homes.values())
+            .map(String::as_str)
+            .find(|home| !home.is_empty() && under(key, home))
+    }
+
+    /// Whether definition `id`, just declared, is sealed: checked as
+    /// opaque, since it is in an abstract type's home (D3868, §6a rule 1).
+    /// Its caller leaves out theorems, instances and synonyms.
+    pub(crate) fn seals(&self, id: DefId) -> bool {
+        self.sealing_home(self.kernel.def(id).path()).is_some()
+    }
+
+    /// Whether `id` is a sealed definition: an opaque definition in an
+    /// abstract type's home (the helpers lifted from one's body too).
+    pub(crate) fn is_sealed(&self, id: DefId) -> bool {
+        let def = self.kernel.def(id);
+        def.opaque() && !def.theorem() && !def.instance() && self.sealing_home(def.path()).is_some()
+    }
+
+    /// The home of sealed definition `id`, if the declaration being
+    /// elaborated is outside it.
+    pub(crate) fn sealed_outside(&self, id: DefId) -> Option<String> {
+        if !self.is_sealed(id) {
+            return None;
+        }
+        let home = self.sealing_home(self.kernel.def(id).path())?;
+        (!self.inside_home(home)).then(|| home.to_string())
+    }
+
+    /// [`Self::sealed_outside`], for a use in the declaration keyed `here`
+    /// (its `unfolding` clause, read before its body).
+    pub(crate) fn sealed_outside_from(&self, id: DefId, here: &str) -> Option<String> {
+        if !self.is_sealed(id) {
+            return None;
+        }
+        let home = self.sealing_home(self.kernel.def(id).path())?;
+        (!under(here, home)).then(|| home.to_string())
+    }
+
+    /// For declaration `id` of group `ids`, in an abstract type's home: the
+    /// home's sealed definitions admitted before it, which it unfolds
+    /// (§6a rule 1), so that inside the home everything computes as if
+    /// nothing were sealed. Empty outside a home.
+    pub(crate) fn sealed_before(&self, id: DefId, ids: &[DefId]) -> Vec<DefId> {
+        let g = self.ev();
+        let Some(home) = self.sealing_home(g.def(id).path()) else {
+            return Vec::new();
+        };
+        (0..g.env.defs().len())
+            .map(DefId)
+            .filter(|&other| {
+                other != id
+                    && !ids.contains(&other)
+                    && g.def(other).state() == stitchwort_core::globals::State::Final
+                    && self.is_sealed(other)
+                    && under(g.def(other).path(), home)
+            })
+            .collect()
+    }
+
+    /// `E-ABSTRACT` at `span`, where sealed definition `id` of `home` is
+    /// unfolded from outside it: by `unfolding`, or by its generated
+    /// equations.
+    pub(crate) fn unfold_sealed_error(&self, id: DefId, home: &str, span: Span) -> Diagnostic {
+        let shown = in_home(self.kernel.def(id).path(), home).to_string();
+        let types = self.home_types(home);
+        let lemmas = self.lemmas_about(id, home);
+        let mut d = Diagnostic::error(
+            "E-ABSTRACT",
+            format!("`{shown}` is sealed: it can't be unfolded outside `{home}`"),
+        )
+        .with_label(span, "unfolds it")
+        .with_note(format!(
+            "`{home}` declares the abstract type {}, so outside it its functions compute only \
+             on values with no variables in them",
+            crate::opaque::join_and(&types, "and")
+        ));
+        if !lemmas.is_empty() {
+            d = d.with_note(format!("lemmas about `{shown}`: {}", lemmas.join(", ")));
+        }
+        d.with_note(missing_lemma(&lemmas, home, &types))
+    }
+
+    /// The theorems of `home` whose statements mention `id`, as written
+    /// from outside it, at most eight.
+    fn lemmas_about(&self, id: DefId, home: &str) -> Vec<String> {
+        let g = self.ev();
+        (g.env.defs().iter())
+            .filter(|def| {
+                def.theorem()
+                    && under(def.path(), home)
+                    && !def.path().contains('%')
+                    && !generated_equation(def.path())
+                    && def
+                        .ty()
+                        .subterms()
+                        .any(|(t, _)| matches!(t, Term::Def(f) if *f == id))
+            })
+            .take(8)
+            .map(|def| format!("`{}`", in_home(def.path(), home)))
+            .collect()
+    }
+
+    /// The notes of an `E-REFL` stuck on the sealed definitions `ids`,
+    /// outside their homes (§6a, "Goals and errors"): what they are, the
+    /// lemmas about them, and that a missing one goes in the home.
+    pub(crate) fn sealed_notes(&self, ids: &[DefId]) -> Vec<String> {
+        let mut homes: Vec<String> = Vec::new();
+        for &id in ids {
+            if let Some(home) = self.sealed_outside(id)
+                && !homes.contains(&home)
+            {
+                homes.push(home);
+            }
+        }
+        let mut notes = Vec::new();
+        for home in homes {
+            let mine: Vec<DefId> = (ids.iter().copied())
+                .filter(|&id| self.sealed_outside(id).as_deref() == Some(home.as_str()))
+                .collect();
+            let names: Vec<String> = (mine.iter())
+                .map(|&id| format!("`{}`", in_home(self.kernel.def(id).path(), &home)))
+                .collect();
+            let types = self.home_types(&home);
+            let (are, compute) = match names.len() {
+                1 => ("is a function", "it computes"),
+                _ => ("are functions", "they compute"),
+            };
+            notes.push(format!(
+                "{} {are} of the abstract type {}. Outside `{home}` {compute} only on values \
+                 with no variables in them",
+                crate::opaque::join_and(&names, "and"),
+                crate::opaque::join_and(&types, "or"),
+            ));
+            let mut lemmas: Vec<String> = Vec::new();
+            for &id in &mine {
+                for lemma in self.lemmas_about(id, &home) {
+                    if !lemmas.contains(&lemma) {
+                        lemmas.push(lemma);
+                    }
+                }
+            }
+            if !lemmas.is_empty() {
+                notes.push(format!(
+                    "lemmas about {}: {}",
+                    crate::opaque::join_and(&names, "and"),
+                    lemmas.join(", ")
+                ));
+            }
+            notes.push(missing_lemma(&lemmas, &home, &types));
+        }
+        notes
+    }
+
+    /// The abstract types `home` declares, quoted, by their short names.
+    fn home_types(&self, home: &str) -> Vec<String> {
+        let mut types: Vec<String> = (self.tables.abstract_homes.iter())
+            .filter(|(_, h)| h.as_str() == home)
+            .map(|(d, _)| format!("`{}`", crate::scope::short(&self.data_key(*d))))
+            .collect();
+        types.sort();
+        types
+    }
+
+    /// The sealed definition whose generated equation `id` is (`f.unfold`,
+    /// `f.eq2`, `f.eq2.ifTrue`, `f.induct`), if the declaration being
+    /// elaborated is outside its home, with the home: those state `f`'s
+    /// body, which is no part of the API (§6a rule 2).
+    pub(crate) fn sealed_equation(&self, id: DefId) -> Option<(DefId, String)> {
+        if self.tables.abstract_homes.is_empty() {
+            return None;
+        }
+        let path = self.kernel.def(id).path().to_string();
+        let mut end = path.len();
+        while let Some(dot) = path[..end].rfind('.') {
+            let (owner, last) = (&path[..dot], &path[dot + 1..end]);
+            if (last == "unfold" || crate::equations::reserved_local(last))
+                && let Some((crate::Global::Def(f), _)) = self.scope.get(owner)
+                && let Some(home) = self.sealed_outside(f)
+            {
+                return Some((f, home));
+            }
+            end = dot;
+        }
+        None
     }
 
     /// The abstract type and field that declaration `id` is about, if `id`
@@ -86,9 +327,10 @@ impl Elaborator {
         if def.instance() {
             return None;
         }
-        let path = def.path();
+        let path = display(def.path());
         self.tables.abstract_homes.keys().copied().find_map(|d| {
-            let rest = path.strip_prefix(&*self.data_key(d))?.strip_prefix('.')?;
+            let key = self.data_key(d);
+            let rest = path.strip_prefix(display(&key))?.strip_prefix('.')?;
             let field = rest.split('.').next().unwrap_or(rest);
             let data = self.kernel.data(d);
             data.ctors()
@@ -214,7 +456,7 @@ impl Elaborator {
     /// compiler made.
     fn abstract_functions(&self, d: DataId) -> Vec<String> {
         let key = self.data_key(d);
-        let prefix = format!("{key}.");
+        let prefix = format!("{}.", display(&key));
         let data = self.kernel.data(d);
         let is_field = |name: &str| {
             data.ctors()
@@ -225,7 +467,7 @@ impl Elaborator {
         let mut out: Vec<String> = (g.env.defs().iter())
             .filter(|def| !def.theorem() && !def.instance())
             .filter_map(|def| {
-                let rest = def.path().strip_prefix(&prefix)?;
+                let rest = display(def.path()).strip_prefix(&prefix)?;
                 let first = rest.split('.').next().unwrap_or(rest);
                 (!rest.contains('%') && !rest.contains('.') && !is_field(first))
                     .then(|| def.path().to_string())
@@ -235,4 +477,135 @@ impl Elaborator {
         out.dedup();
         out
     }
+
+    /// The sealed definitions that computing `roots` can reach, through the
+    /// bodies of the definitions they call (a theorem's proof is never
+    /// looked at), sorted; `None` if they reach a definition with no body
+    /// yet (one being checked).
+    fn sealed_reach(&self, roots: &[&Term]) -> Option<Vec<DefId>> {
+        let g = self.ev();
+        let mut seen: HashSet<DefId> = HashSet::default();
+        let mut stack: Vec<DefId> = roots.iter().flat_map(|t| crate::lift::defs(t)).collect();
+        let mut sealed = Vec::new();
+        while let Some(id) = stack.pop() {
+            if !seen.insert(id) {
+                continue;
+            }
+            let def = g.def(id);
+            if def.theorem() {
+                continue;
+            }
+            if def.state() != State::Final {
+                return None;
+            }
+            if self.is_sealed(id) {
+                sealed.push(id);
+            }
+            if let Some(body) = def.body() {
+                stack.extend(crate::lift::defs(body));
+            }
+        }
+        sealed.sort();
+        Some(sealed)
+    }
+}
+
+/// Whether `ty` is data all the way down (§6a): a data type in `Type`,
+/// whose type arguments are too, and none of whose constructors has a
+/// function among its data fields. Comparing two values of such a type
+/// never goes under a binder, so a closed computation of one says nothing
+/// about a variable.
+fn plain_data(g: &Ev, ty: &Value, depth: usize) -> Result<bool> {
+    if depth > 16 {
+        return Ok(false);
+    }
+    let Value::Data(d, args) = force(g, ty.clone())? else {
+        return Ok(false);
+    };
+    let data = g.data(d);
+    if data.sort() == Sort::Prop {
+        return Ok(false);
+    }
+    let functions = data.ctors().iter().any(|c| {
+        c.fields
+            .iter()
+            .zip(&c.field_erased)
+            .any(|((_, t), erased)| !erased && matches!(t.strip_loc(), Term::Pi(..)))
+    });
+    if functions {
+        return Ok(false);
+    }
+    for arg in args.iter() {
+        match force(g, arg.clone())? {
+            Value::Pi(..) | Value::Sort(_) => return Ok(false),
+            arg @ Value::Data(..) if !plain_data(g, &arg, depth + 1)? => return Ok(false),
+            _ => {}
+        }
+    }
+    Ok(true)
+}
+
+/// §6a rule 3: outside an abstract type's home, a closed equation `a = b`
+/// (no variable or unknown in either side, its type data all the way down)
+/// that computing proves only through sealed definitions is proved by a
+/// generated helper that unfolds every sealed definition the two sides
+/// reach. `None` if it isn't such an equation, or they differ even so.
+/// Elsewhere sealed definitions stay stuck, so a proof about a variable
+/// uses the home's lemmas.
+pub(crate) fn closed_sealed_refl(
+    cx: &mut Ctx,
+    a: &Value,
+    b: &Value,
+    expected: &Value,
+) -> Result<Option<Term>> {
+    if cx.e.tables.abstract_homes.is_empty() {
+        return Ok(None);
+    }
+    let g = cx.g();
+    let Value::Eq(ty, _, _) = force(&g, expected.clone())? else {
+        return Ok(None);
+    };
+    if !plain_data(&g, &ty, 0)? {
+        return Ok(None);
+    }
+    let closed = |cx: &Ctx, v: &Value| -> Result<Option<Term>> {
+        let term = quote_as_written(&cx.g(), cx.level(), v)?;
+        let term = cx.e.zonk_keeping(&term, cx.level(), &|_| true)?;
+        let open = term.subterms().any(|(t, binders)| match t {
+            Term::Meta(_) => true,
+            Term::Var(i) | Term::Case(i, ..) | Term::NumCase(i, ..) => *i >= binders,
+            _ => false,
+        });
+        Ok((!open).then_some(term))
+    };
+    let (Some(ta), Some(tb)) = (closed(cx, a)?, closed(cx, b)?) else {
+        return Ok(None);
+    };
+    let Some(reach) = cx.e.sealed_reach(&[&ta, &tb]) else {
+        return Ok(None);
+    };
+    if reach.is_empty() || reach.iter().all(|&f| cx.e.sealed_outside(f).is_none()) {
+        return Ok(None);
+    }
+    let set: Rc<[DefId]> = reach.into();
+    let budget = &g.machine.budget;
+    let guard = g.machine.transparent.set(set.clone());
+    cx.e.attempt.store.metas_taken_back();
+    let was = g.machine.glue.replace(false);
+    let same = budget.aside(budget.limits(), || {
+        let a = eval(&g, &cx.env, &ta)?;
+        let b = eval(&g, &cx.env, &tb)?;
+        conv(&g, cx.level(), &a, &b)
+    });
+    g.machine.glue.set(was);
+    drop(guard);
+    cx.e.attempt.store.metas_taken_back();
+    let same = match same {
+        Err(e) if e != ResourceError::Deadline && budget.exhausted().is_none() => false,
+        same => same?,
+    };
+    if !same {
+        return Ok(None);
+    }
+    crate::lift::draft_unfolding(cx, expected, set).map(Some)
 }

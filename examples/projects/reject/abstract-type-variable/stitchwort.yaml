@@ -1,0 +1,2 @@
+# expect-error: E-REFL
+# Outside Counts, Tally's functions compute only on values: on a variable they are stuck (D3868).

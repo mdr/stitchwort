@@ -1051,6 +1051,10 @@ impl Elaborator {
             Resolved::Found { global, .. } if self.abstract_global(global).is_some() => {
                 Resolved::Missing
             }
+            Resolved::Found {
+                global: Global::Def(id),
+                ..
+            } if self.sealed_equation(id).is_some() => Resolved::Missing,
             found => found,
         }
     }
@@ -2372,6 +2376,14 @@ impl Elaborator {
             && let Some(owner) = self.proof_private_elsewhere(key)
         {
             return self.proof_private_error(name.span, key, owner);
+        }
+        if let Resolved::Found {
+            global: Global::Def(id),
+            ..
+        } = self.resolve_any(&name.text)
+            && let Some((f, home)) = self.sealed_equation(id)
+        {
+            return self.unfold_sealed_error(f, &home, name.span);
         }
         if let Resolved::Found { global, .. } = self.resolve_any(&name.text)
             && let Some((d, what)) = self.abstract_global(global)

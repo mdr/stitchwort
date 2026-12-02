@@ -1,0 +1,17 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Tally.vote` is sealed: it can't be unfolded outside `Counts`
+   ╭─[ abstract-type-unfolding/src/voting.sw:6:91 ]
+   │
+ 6 │ theorem yesesVoteFalse ∀ (tally: Tally): (tally.vote False).yeses = tally.yeses unfolding Tally.vote, Tally.yeses :=
+   │                                                                                           ─────┬────  
+   │                                                                                                ╰────── unfolds it
+   │ 
+   │ Note 1: `Counts` declares the abstract type `Tally`, so outside it its functions compute only on values with no variables in them
+   │ 
+   │ Note 2: lemmas about `Tally.vote`: `Tally.yesesVoteTrue`
+   │ 
+   │ Note 3: if none says what you need, a lemma is missing: add it in `Counts`, stated with `Tally`'s functions only
+───╯
