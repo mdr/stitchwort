@@ -1572,6 +1572,9 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
 - The flag is in no content hash; it is in the namespace's interface, so a
   dependent is rechecked when it changes.
 
+In the library, `Bag` is abstract (D3869): its counts are read with
+`count`, `entries` or `toMap`, never its fields.
+
 Examples: `examples/projects/accept/abstract-type`,
 `examples/projects/reject/abstract-type-*`.
 

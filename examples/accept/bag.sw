@@ -22,8 +22,10 @@ def serve (waiting: Bag Text): List Text
 test "serving" := serve orders.toBag == ["tea", "coffee", "tea", "coffee", "tea", "water"]
 
 -- Taking the last of a drink removes it: a bag taken down to nothing is the
--- empty bag, not a bag holding a count of 0.
-theorem drained: ["tea"].toBag.take "tea" = Bag.empty := byComputing
+-- empty bag, not a bag holding a count of 0. `Bag` is abstract, so an equation
+-- between bags is proved with its lemmas, not by computing.
+theorem drained: ["tea"].toBag.take "tea" = Bag.empty :=
+  rewrite Bag.toBagCons "tea" [], Bag.toBagNil then Bag.takeAdd Bag.empty "tea"
 test "drained" := (["tea"].toBag.take "tea").isEmpty
 
 -- Every order is served, whatever the orders.
