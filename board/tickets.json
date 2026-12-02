@@ -1,5 +1,5 @@
 {
-  "next": 5575,
+  "next": 5577,
   "tickets": [
     {
       "id": 47,
@@ -36887,7 +36887,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5548 (Sonnet), 2 Dec 2026.",
+      "body": "From SW-5548 (Sonnet), 2 Dec 2026.\n\nModel result: Sonnet, worked (not a bug: SW-5548's test source lacked import Std, so lemmas didn't resolve; two regression tests added), 15 min (est. 30). Brief took the ticket's premise as fact; should have said reproduce first.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37162,6 +37162,38 @@
       ],
       "epic": "editor-playground",
       "body": "From the batch verifier, 2 Dec 2026 ~14:40. SW-5559 records texts eagerly at leave_namespace (Elaborator::record_symbol_texts, nav.texts); SW-1382's rewind/fresh_answers path likely replays without re-recording or keeps stale ones.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5575,
+      "title": "docs/syntax.md crib: 'namespace' comes first and imports follow it (import before namespace is E-NAMESPACE-NOT-FIRST); a std lemma like Nat.mulOne needs import Std (Nat) though the type Nat resolves without it; testing.md: task test:one hides stdout on a pass (--no-capture)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-5557 (Sonnet), 2 Dec 2026: ~10 min lost writing probe files.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5576,
+      "title": "Abstract types (SW-5532) fail two repo guards: body_reads_tests::bare_body_reads_are_pinned (new bare Def::body() read in abstract_types.rs) and recursion::self_recursion_is_guarded_or_stated (abstract_types.rs:plain_data unguarded)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5576",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Overmind rolling check, b23649b63 rerun, 2 Dec 2026 14:43; last passing 633f9eb0b. Main now also has SW-5554's changes to abstract_types.rs (first_order).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
