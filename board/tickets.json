@@ -1,5 +1,5 @@
 {
-  "next": 5535,
+  "next": 5538,
   "tickets": [
     {
       "id": 47,
@@ -36444,18 +36444,21 @@
     {
       "id": 5533,
       "title": "Design note: proving running-time (big-O) bounds in Stitchwort: cost model, f.time derivation, big-O in std, built-in costs, a pilot (feasibility)",
-      "status": "doing",
-      "agent": "Fable",
-      "where": ".claude/worktrees/SW-5533",
+      "status": "next",
+      "agent": "",
+      "where": "",
       "labels": [
         "kind:feature",
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.",
+      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.\n\nNote merged (docs/proposals/cost-bounds.md, Fable). Finding: right fold linear / left fold quadratic holds only for the checker's definitions; on the runtime both are quadratic (++ copies both sides), only Text.concat is linear. Rec: derive f.time (one per call) beside each pure def, bounds as ordinary theorems; native cost table = runtime's, audited against machine instruction counts; stage 0 hand pilot (Sonnet 45). D3872-D3874 on the decisions page. Findings → SW-5535 (Map balance), SW-5536 (steps CLI), SW-5537 (Text ++ perf). Model result: Fable, worked, ~13 min (est. 60).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "207018a78",
+        "baa7dc42e"
+      ]
     },
     {
       "id": 5534,
@@ -36469,6 +36472,54 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 2 Dec 2026: 'In the Playground test view, it should be possible to navigate from a test in the list to its definition in the editor.'",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5535,
+      "title": "Map's doc claims O(log n) insert/lookup/remove but std proves no balance or height invariant; no Nat.log2 in std",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-5533 (cost-bounds note), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5536,
+      "title": "No CLI command prints the evaluation steps of one expression (workaround: a byComputing theorem under STITCHWORT_STEP_PHASES=1 check --timings=all); add one or document the workaround in testing.md Counts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5533 (cost-bounds note), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5537,
+      "title": "Runtime Text ++ in a loop is slow: 200 KB from ten-character parts ~5 s, 800 KB ~70 s by either fold (flat buffer copy; constant looks high): profile it; and a lint suggesting Text.concat for ++ in a fold",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-5533 (cost-bounds note), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
