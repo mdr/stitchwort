@@ -37712,15 +37712,15 @@
     {
       "id": 5605,
       "title": "AoC bounds L2: time for {Fail} functions up to the first failure (D3880): Fail.fail, need, orFail, map at the {Fail} row; docs, E-NO-TIME, audit shapes including a failing run",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5605",
       "labels": [
         "kind:feature",
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L2). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L2). Priority goal (Matt, 2 Dec 2026).\n\nD3880 (Matt, 2 Dec 2026 17:56): accept the recommendation: time a {Fail} function up to its first failure.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37752,7 +37752,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).\n\nD3881 (Matt, 2 Dec 2026 17:56): accept: prove day 1 at O(n·d) now (H(s) = s), tighten to O(n log n) with stage 6.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
