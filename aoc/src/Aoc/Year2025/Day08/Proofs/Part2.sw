@@ -293,10 +293,12 @@ theorem allOrderInRange ∀ (points: List Point): List.all (connectionOrder poin
 --| Part 2 is right: for every list of boxes, if connection k is the last one
 --| needed to put all the boxes in one circuit, the program's answer is the
 --| product of the X coordinates of its two boxes.
-theorem part2Correct ∀ (points: List Point) (k: Nat)
-    (last: LastNeeded points k):
-    solvePart2 (Boxes.of points) = Some (xProduct points (connectionAt points k)) :=
-  rewrite closestFirstIsOrder points,
+theorem part2Correct ∀ (boxes: Boxes) (k: Nat)
+    (last: LastNeeded boxes.points k):
+    solvePart2 boxes = Some (xProduct boxes.points (connectionAt boxes.points k)) :=
+  let points := boxes.points
+  rewrite boxes.sorted,
+      closestFirstIsOrder points,
       lastJoinFinds points
         (connectionOrder points)
         k
@@ -309,8 +311,9 @@ theorem part2Correct ∀ (points: List Point) (k: Nat)
         last.right
 
 --| With fewer than two boxes, they start in one circuit and there is no answer.
-theorem part2NoBoxesToJoin ∀ (points: List Point) (h: points.length ≤ 1): solvePart2 (Boxes.of points) = None :=
-  match points with | [] | [_] => byComputing
+theorem part2NoBoxesToJoin ∀ (boxes: Boxes) (h: boxes.points.length ≤ 1): solvePart2 boxes = None := match boxes with
+  | { points = [], pairs, sorted } => rewrite sorted
+  | { points = [_], pairs, sorted } => rewrite sorted
 
 -- Some connection is the last needed -----------------------------------------
 

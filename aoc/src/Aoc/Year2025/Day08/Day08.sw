@@ -31,18 +31,18 @@ def main(): {IO, Fail} () :=
 type Point = { x: Nat, y: Nat, z: Nat }
 
 --| The boxes, and every pair of them closest first (`closestFirst`), sorted
---| once for both parts.
---|
---| Build it with `Boxes.of` (or `parseBoxes`): the solvers, and the theorems
---| about them in Proofs/, assume `pairs` is `closestFirst points`. A `Boxes`
---| written out by hand with other pairs gets answers that mean nothing: with
---| no pairs, part 2 of two boxes is `None`; a pair naming a box past the end
---| reads that box as `Point.origin`.
-type Boxes = { points: List Point, pairs: List Connection }
+--| once for both parts. `sorted` is the proof that `pairs` really is that
+--| list, so every `Boxes` is a consistent one; `Boxes.of` builds it from the
+--| points.
+type Boxes = {
+  points: List Point,
+  pairs: List Connection,
+  sorted: pairs = closestFirst points
+}
 
 def parseBoxes (input: Text): {Fail} Boxes := Boxes.of (parsePoints input)
 
-def Boxes.of (points: List Point): Boxes := { points, pairs = closestFirst points }
+def Boxes.of (points: List Point): Boxes := { points, pairs = closestFirst points, sorted = byComputing }
 
 --| One box per line. Spaces around a number are allowed; anything else fails,
 --| naming the line and column.
@@ -118,15 +118,13 @@ def Circuits.sizes (circuits: Circuits) (boxes: Nat): List Nat :=
 
 --| Part 1: join the closest `connections` pairs (1,000 for the puzzle input,
 --| 10 for its example), then multiply the sizes of the three biggest circuits.
---| For `boxes` built by `Boxes.of` (see `Boxes`).
 def solvePart1 (connections: Nat) (boxes: Boxes): Nat :=
   let joined := boxes.pairs.take connections |> .foldLeft (Circuits.separate boxes.points.length) Circuits.connect
   joined.sizes boxes.points.length |> .sortBy (first second => second.compare first) |> .take 3 |> .product
 
 --| Part 2: the product of the x coordinates of the two boxes whose joining
 --| leaves one circuit. `None` if there are no such boxes: the points start in
---| one circuit (one point, or none). For `boxes` built by `Boxes.of` (see
---| `Boxes`).
+--| one circuit (one point, or none).
 def solvePart2 (boxes: Boxes): Option Nat :=
   Circuits.separate boxes.points.length
     |> .lastJoin boxes.pairs

@@ -36257,7 +36257,7 @@
     {
       "id": 5523,
       "title": "2025 day 8 Boxes: an invariant as a proof field (sorted: pairs = closestFirst points), restating its theorems for any boxes (abstract-types.md stage 0; needs no decision)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5523",
       "labels": [
@@ -36265,10 +36265,12 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From SW-1065, 2 Dec 2026. Survey other AoC types whose invariant is kept in a comment.",
+      "body": "From SW-1065, 2 Dec 2026. Survey other AoC types whose invariant is kept in a comment.\n\nDone: Boxes.sorted proof field; part1Correct/part2Correct/part2NoBoxesToJoin restated for any boxes. check Aoc.Year2025.Day08 passes; run gives 42315 / 8079278220.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "cb0142d30"
+      ]
     },
     {
       "id": 5524,
