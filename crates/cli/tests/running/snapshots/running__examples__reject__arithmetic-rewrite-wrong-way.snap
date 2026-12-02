@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITHMETIC] Error: `arithmetic` can't prove `(rest.foldLeft c Add.add) + c ≤ 10 + c`
+    ╭─[ reject/arithmetic-rewrite-wrong-way.sw:14:21 ]
+    │
+ 14 │   rewrite same then arithmetic [small]
+    │                     ─────────┬────────  
+    │                              ╰────────── an integer model of the arithmetic abstraction satisfies the facts and the goal's negation
+    │ 
+    │ Note 1: facts: `next = c` (same), `rest.foldLeft next Add.add ≤ 10` (small), `rest.foldLeft next Add.add ≤ 10` (listed fact 1)
+    │ 
+    │ Note 2: atoms: `rest.foldLeft c Add.add`, `c`, `next`, `rest.foldLeft next Add.add`
+    │ 
+    │ Note 3: `rest.foldLeft c Add.add` and `rest.foldLeft next Add.add` differ only in `c` and `next`, and no fact connects them; `same: next = c` relates them: `rewrite same` turns `next` into `c`, and `rewrite <- same` turns `c` into `next`
+    │ 
+    │ Note 4: an integer model of the arithmetic abstraction (it may not be a real counterexample): rest.foldLeft c Add.add = 11, c = 0, next = 0, rest.foldLeft next Add.add = 0
+────╯

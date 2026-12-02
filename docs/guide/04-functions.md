@@ -155,9 +155,9 @@ test "the same call, in full" := Point.manhattan (Point.shift origin 3 (-4)) == 
 
 A function is a value too, and its namespace is `Function`: `distanceTo.uncurry` is `Function.uncurry distanceTo`, the function that takes the two arguments as a pair, so a chain keeps reading left to right, as in `stops.zipWithNext.sumBy distanceTo.uncurry`. `g.compose f` is `g ∘ f`, `g` after `f`. A record field that holds a function is still the record's field: `ops.step 3` applies it.
 
-A constructor is a value, but `Key.valid` is the name of a function, and `BirthYear.valid` isn't. The compiler reads `BirthYear.valid` as the name `valid` in a namespace `BirthYear`, and says what to write instead:
+A constructor is a value of its type, so it takes dot calls too: `BirthYear.valid "2002"` is `Key.valid BirthYear "2002"`.
 
-<!-- snippet: errors/constructor-dot.sw -->
+<!-- snippet: functions.sw#constructor-dot -->
 ```stitchwort
 type Key = | BirthYear | IssueYear
 
@@ -165,22 +165,10 @@ def Key.valid (key: Key) (text: Text): Bool := match key with
   | BirthYear => text.length == 4
   | IssueYear => text.length == 4
 
-def check: Bool := BirthYear.valid "2002"
+test "a constructor takes dot calls" := BirthYear.valid "2002"
 ```
 
-<!-- output: check errors/constructor-dot.sw -->
-```text
-[E-UNKNOWN-NAME] Error: unknown name `BirthYear.valid`
-   ╭─[ errors/constructor-dot.sw:7:20 ]
-   │
- 7 │ def check: Bool := BirthYear.valid "2002"
-   │                    ───────┬───────
-   │                           ╰───────── not in scope
-   │
-   │ Note: `BirthYear` is a `Key`: write `Key.valid BirthYear` or `BirthYear |> .valid`
-───╯
-1 error: in `check`
-```
+This reading applies only where nothing else is called `BirthYear`: a namespace, a type or a definition of that name comes first. A constructor with fields is a function until it is applied, so `(Box 3).area`, not `Box.area`.
 
 A negative number as an argument needs no brackets when the `-` has a space before it and none after it: `f -4` is `f (-4)` and `f -x` is `f (-x)`. `n - 4`, `n-4` and `n- 4` are subtractions, so `n -4` for a number `n` is an error with a note saying so.
 

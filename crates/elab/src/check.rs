@@ -7084,6 +7084,9 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         cx.e.note_lint_bool_membership(span);
     }
     with_span(cx, span, |cx| {
+        if let Some(d) = absurd_for_proposition(cx, expr, expected)? {
+            return Err(d);
+        }
         let term = match whole_test(cx, expr, expected) {
             Ok(Some(term)) => Ok(term),
             Ok(None) => check_inner(cx, expr, expected),
@@ -9349,6 +9352,79 @@ fn fallback_named(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) ->
         }
         (result, ..) => result,
     }
+}
+
+/// `E-UNIVERSE` for `Void.absurd v` (or `v.absurd`) where a proposition is
+/// expected, with a note that names `Void.impossible`, the same eliminator
+/// for propositions. `absurd`'s result type is a `Type`, and without
+/// universe polymorphism a proposition can't be one. Unification solves the
+/// result's unknown with the proposition without checking its sort, so the
+/// kernel would refuse it later, with only a note about `Type: Type`.
+fn absurd_for_proposition(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<Option<Diagnostic>> {
+    let void = match expr {
+        Expr::App(head, arg) => match &**head {
+            Expr::Var(n) if n.text.ends_with("absurd") && names_void_absurd(cx, &n.text) => &**arg,
+            _ => return Ok(None),
+        },
+        Expr::Var(n)
+            if let Some(("absurd", local)) = n.text.rsplit_once('.').map(|(l, f)| (f, l))
+                && local_of_void(cx, local)? =>
+        {
+            expr
+        }
+        Expr::Field(recv, f, _)
+            if f.text == "absurd"
+                && matches!(&**recv, Expr::Var(n) if local_of_void(cx, &n.text)?) =>
+        {
+            &**recv
+        }
+        _ => return Ok(None),
+    };
+    if !crate::patlet::proposition(cx, expected)? {
+        return Ok(None);
+    }
+    let fix = match void {
+        Expr::Var(n) if !n.text.starts_with('%') => {
+            let local = n.text.strip_suffix(".absurd").unwrap_or(&n.text);
+            format!("`{local}.impossible`")
+        }
+        _ => "`Void.impossible v`".to_string(),
+    };
+    Ok(Some(
+        cx.error(
+            "E-UNIVERSE",
+            "universe mismatch",
+            format!(
+                "`Void.absurd` gives a value of a type of data, but `{}` is a proposition",
+                cx.show(expected)
+            ),
+        )
+        .with_note(format!(
+            "for a proposition, write {fix} (`Void.impossible`)"
+        )),
+    ))
+}
+
+/// Whether `written` names the library's `Void.absurd` here.
+fn names_void_absurd(cx: &Ctx, written: &str) -> bool {
+    cx.lookup(written).is_none()
+        && matches!(
+            cx.e.resolve(written),
+            scope::Resolved::Found { global: Global::Def(id), .. }
+                if cx.g().env.registry().def(Builtin::VoidAbsurd) == Some(id)
+        )
+}
+
+/// Whether `name` is a local variable of type `Void`.
+fn local_of_void(cx: &Ctx, name: &str) -> Result<bool> {
+    let Some(level) = cx.lookup(name) else {
+        return Ok(false);
+    };
+    let g = cx.g();
+    Ok(matches!(
+        force(&g, cx.types[level].clone())?,
+        Value::Data(d, _) if g.env.registry().data(Builtin::Void) == Some(d)
+    ))
 }
 
 /// The key [`holes_by_arguments`] would elaborate `expr` again under (the

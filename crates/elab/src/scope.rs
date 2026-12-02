@@ -1250,7 +1250,29 @@ impl Elaborator {
             Qualifier::Short(Resolved::Ambiguous(keys, level)) => {
                 return Resolved::Ambiguous(keys, level);
             }
-            Qualifier::Short(Resolved::Missing) | Qualifier::Missing => return Resolved::Missing,
+            Qualifier::Short(Resolved::Missing) => return Resolved::Missing,
+            // A constructor, as a value of its type, followed by dot calls
+            // (`Red.backFromRed` is `Color.backFromRed Red`). Only where
+            // nothing else is called `first`: a namespace, type or
+            // definition of that name is read as before.
+            Qualifier::Missing => {
+                return match self.resolve_short(first, true) {
+                    Resolved::Found {
+                        global: global @ Global::Ctor(..),
+                        span,
+                        key,
+                        level,
+                        ..
+                    } => Resolved::Found {
+                        global,
+                        span,
+                        key,
+                        level,
+                        rest: rest.iter().map(|s| s.to_string()).collect(),
+                    },
+                    _ => Resolved::Missing,
+                };
+            }
             Qualifier::Own => format!("{}{first}", self.root()),
             Qualifier::Project => first.to_string(),
             Qualifier::Library => format!("Std.{first}"),
@@ -2411,8 +2433,9 @@ impl Elaborator {
             return d.with_note(note);
         }
         // A constructor followed by a member of its type (`BirthYear.valid`
-        // for `Key.valid`): neither reading finds a name, so give the two
-        // forms that do.
+        // for `Key.valid`), where something else called `BirthYear` (a
+        // namespace without `valid`) takes the name first, so the
+        // constructor reading isn't tried: give the two forms that work.
         if let Some((prefix, member)) = name.text.split_once('.')
             && !member.contains('.')
             && let Resolved::Found {
