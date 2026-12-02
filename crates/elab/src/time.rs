@@ -174,6 +174,8 @@ impl Elaborator {
         if let Some(Global::Def(t)) = self.scope.get(&self.time_key(owner)).map(|(g, _)| g) {
             return Ok(t);
         }
+        // One level per callee not yet made, down a chain of calls.
+        nesting(self)?;
         if making.contains(&owner) {
             return Err(format!(
                 "`{}` is reached again while its time is being made",
@@ -197,8 +199,13 @@ impl Elaborator {
         // final before this group's are checked.
         let mut callees = Vec::new();
         for m in &members {
-            let body = self.kernel.def(m.id).body().cloned().expect("final");
-            collect_callees(&body, &mut callees);
+            let body = self
+                .kernel
+                .def(m.id)
+                .computing_body()
+                .cloned()
+                .expect("final");
+            collect_callees(self, &body, &mut callees)?;
         }
         for callee in callees {
             if ids.contains(&callee) || !self.charged_by_time(callee) {
@@ -270,7 +277,7 @@ impl Elaborator {
                 "`{name}` is a proof: a proof is never computed, so it costs nothing"
             ));
         }
-        if def.body().is_none() {
+        if def.computing_body().is_none() {
             return Err(format!("`{name}` has no body to count"));
         }
         let helper = name.contains(".%");
@@ -362,7 +369,7 @@ impl Elaborator {
     /// bound, then `m`'s case tree with each leaf's cost.
     fn time_body(&self, m: &Member, group: &[Member]) -> std::result::Result<Term, Why> {
         let def = self.kernel.def(m.id);
-        let body = def.body().cloned().expect("final");
+        let body = def.computing_body().cloned().expect("final");
         let n = m.params.len();
         let c = m.functions.len();
         let tree = body.peel_lams(n);
@@ -421,16 +428,18 @@ fn is_function(ty: &Term) -> bool {
 
 /// `ty`, a `Pi`, with its final codomain replaced by `nat` (closed).
 fn with_codomain(ty: &Term, nat: &Term) -> Term {
-    match ty.strip_loc() {
-        Term::Pi(x, i, dom, cod, mark) => Term::Pi(
-            x.clone(),
-            *i,
-            dom.clone(),
-            Rc::new(with_codomain(cod, nat)),
-            *mark,
-        ),
-        _ => nat.clone(),
+    let mut binders = Vec::new();
+    let mut t = ty.strip_loc();
+    while let Term::Pi(x, i, dom, cod, mark) = t {
+        binders.push((x, i, dom, mark));
+        t = cod.strip_loc();
     }
+    binders
+        .into_iter()
+        .rev()
+        .fold(nat.clone(), |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, dom.clone(), Rc::new(cod), *mark)
+        })
 }
 
 /// The head and arguments of an application, locations and annotations
@@ -483,8 +492,23 @@ fn annotated_lambda(term: &Term, n: usize) -> Option<(Vec<(Name, Icit, ProofMark
     (n > 0 && names.len() == n && arrows == n).then_some((names, body, ty))
 }
 
+/// One level of a walk over a term or down a chain of callees: refused
+/// once the walk has used the stack it may.
+fn nesting(e: &Elaborator) -> std::result::Result<(), Why> {
+    (e.kernel.machine.budget)
+        .nesting(PASS)
+        .map_err(|r| r.to_string())
+}
+
+const PASS: &str = "time function derivation";
+
 /// Every definition at the head of an application in `term`.
-fn collect_callees(term: &Term, out: &mut Vec<DefId>) {
+fn collect_callees(
+    e: &Elaborator,
+    term: &Term,
+    out: &mut Vec<DefId>,
+) -> std::result::Result<(), Why> {
+    nesting(e)?;
     if let Term::App(..) = term.strip_loc() {
         let (head, args) = spine(term.strip_loc());
         if let Term::Def(id) = head
@@ -493,34 +517,41 @@ fn collect_callees(term: &Term, out: &mut Vec<DefId>) {
             out.push(*id);
         }
         for (a, _) in args {
-            collect_callees(a, out);
+            collect_callees(e, a, out)?;
         }
         if !matches!(head, Term::Def(_)) {
-            collect_callees(head, out);
+            collect_callees(e, head, out)?;
         }
-        return;
+        return Ok(());
     }
     match term {
         Term::Loc(_, t) | Term::Ann(t, _) | Term::Lam(_, _, t, _) | Term::Proj(_, _, t) => {
-            collect_callees(t, out)
+            collect_callees(e, t, out)?
         }
         Term::Ctor(_, _, args) | Term::Quot(_, args, _, _) => {
-            args.iter().for_each(|a| collect_callees(a, out))
+            for a in args.iter() {
+                collect_callees(e, a, out)?;
+            }
         }
         Term::Let(_, _, v, b, _, _) => {
-            collect_callees(v, out);
-            collect_callees(b, out);
+            collect_callees(e, v, out)?;
+            collect_callees(e, b, out)?;
         }
-        Term::J(_, base, _, _) => collect_callees(base, out),
-        Term::Case(_, _, branches) => (branches.iter())
-            .filter_map(|b| b.body.as_ref())
-            .for_each(|b| collect_callees(b, out)),
+        Term::J(_, base, _, _) => collect_callees(e, base, out)?,
+        Term::Case(_, _, branches) => {
+            for b in branches.iter().filter_map(|b| b.body.as_ref()) {
+                collect_callees(e, b, out)?;
+            }
+        }
         Term::NumCase(_, arms, default) => {
-            arms.iter().for_each(|a| collect_callees(&a.body, out));
-            collect_callees(default, out);
+            for a in arms.iter() {
+                collect_callees(e, &a.body, out)?;
+            }
+            collect_callees(e, default, out)?;
         }
         _ => {}
     }
+    Ok(())
 }
 
 /// Builds one member's time function's tree. Depth `d` is the binders
@@ -536,6 +567,7 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn tree(&self, term: &Term, d: usize) -> std::result::Result<Term, Why> {
+        nesting(self.e)?;
         match term {
             Term::Loc(s, t) => Ok(Term::Loc(*s, Rc::new(self.tree(t, d)?))),
             Term::Case(ix, data, branches) => {
@@ -655,6 +687,7 @@ impl Walk<'_> {
     /// The calls a strict evaluation of `term` makes, at depth `d`: `None`
     /// for none.
     fn cost(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        nesting(self.e)?;
         match term {
             Term::Loc(_, t) | Term::Ann(t, _) | Term::Proj(_, _, t) => self.cost(t, d),
             Term::Var(_)
