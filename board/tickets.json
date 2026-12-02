@@ -1,5 +1,5 @@
 {
-  "next": 5555,
+  "next": 5556,
   "tickets": [
     {
       "id": 47,
@@ -36574,7 +36574,7 @@
     {
       "id": 5540,
       "title": "List.permutations with lemmas: length is n!, p ∈ xs.permutations ↔ List.Perm p xs (and distinct for distinct xs)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5540",
       "labels": [
@@ -36582,10 +36582,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'definitely ... just a very useful gadget'. Uses: AoC 2026 day 2 brute force (720 orders), 2015 days 9 and 13, 2016 day 21; specs saying 'the best over all orders', checked by computing on small cases. User-visible: guide and syntax.md.",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'definitely ... just a very useful gadget'. Uses: AoC 2026 day 2 brute force (720 orders), 2015 days 9 and 13, 2016 day 21; specs saying 'the best over all orders', checked by computing on small cases. User-visible: guide and syntax.md.\n\nModel result: Sonnet (on Overmind), worked, 36 min (est. 45). Proved lengthPermutations (n!), memPermutations (↔ List.Perm, DecEq), permPermutations; not done: no repeats in, none out (needs insertEverywhere injective; backlog). Verified on main: check/test --std, prelude hashes, no unreachable arms, guide.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "b22ba856e",
+        "1c15ab59c"
+      ]
     },
     {
       "id": 5541,
@@ -36811,6 +36814,22 @@
       ],
       "epic": "syntax-language",
       "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5555,
+      "title": "List.nodupPermutations: the permutations of a list with no repeats have no repeats (needs insertEverywhere injective and its results disjoint across inputs); and a lexicographic List.permutations variant if AoC needs ordered output",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Left from SW-5540, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
