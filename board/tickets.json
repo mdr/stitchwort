@@ -36815,7 +36815,7 @@
     {
       "id": 5554,
       "title": "Abstract types stage 2: mark Bag abstract (the friction pilot D3868 asked for), add the lemmas its users need (toBagNil, toBagCons, singletonAdd; Bag.instOrd reads .counts), the leak reports (T.ext states the fields), then report the friction measured",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5554",
       "labels": [
@@ -36823,7 +36823,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.",
+      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.\n\nLane (Opus, 2 Dec): Bag abstract; Bag.toMap + 8 lemmas (toMapPositive, getOrToMap, getToMap, getToMapNone, toListToMap, toBagNil, toBagCons, singletonAdd); 8 statements restated off the fields, no proof lines changed; Common Life, 2021 day 5, 2024 day 11 moved onto toMap (one lemma step each); 2018 days 2 and 4 merged from origin/main. Friction report: docs/reviews/SW-5554-bag-pilot.md. Findings: rule 3 refuses closed equations at type Bag (proof field, quotient); a home def doesn't unfold earlier sealed defs. Decision: generated T.ext home-only. 14 min (est. 60).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
