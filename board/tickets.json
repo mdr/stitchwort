@@ -37008,7 +37008,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nOrchestrator's calls (2 Dec 2026): (1) higher-order callees derived internally with cost parameters appended; the public shape is stage 3's to settle (D3876 context). (2) The counter counts by the cost model (decreasing per step; types and type formers free); stage 1's numbers for if/decreasing change, e.g. keepSmall at 20: 141 → 101. (3) Definitions follow their kernel bodies (List.length n+1 vs the runtime loop's n+2); stage 4's cost table can charge runtime bodies. Independent Opus review running before merge.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37228,9 +37228,9 @@
     {
       "id": 5578,
       "title": "Commit hooks refuse code that doesn't check (D3877): measure first, then a pre-commit 'stitchwort check' of the staged .sw files' namespaces (errors refuse, holes allowed, through the check cache, dependents left to verifier/Overmind) and a pre-merge-commit 'cargo check' of the touched crates; --no-verify stays the escape",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5578",
       "labels": [
         "kind:feature",
         "impact:medium"
