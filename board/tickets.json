@@ -35321,7 +35321,7 @@
     {
       "id": 5474,
       "title": "test:all red: nesting::nested_calls_of_one_definition_unify_under_the_playground_guard now hits E-RESOURCE (nesting.rs:242, expected none): nested calls of one definition exceed the playground's resource guard; likely today's inference changes (SW-5451/5454/5466) or pair eta",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5474",
       "labels": [
@@ -35330,7 +35330,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nLane (Opus, 2 Dec): reproduced. Cause: 1 Dec's merges grew the unifier's per-level stack 3,248 -> 3,632 bytes (stack:peak, 16f08bd58 vs e8fe77281): the SW-5462 trace kept its state in run_tasks's frame (752 -> 976) and its Nested guard in every inlined nested (same_heads, unify_step_rest +64 each); SW-5454 added calls to unify_step (+48). Fix 10d5992c0: boxed RunTrace made only when tracing, nested's guard in a cold copy, call rules in an out-of-line calls_step. Now 2,848 bytes a level (12% under 16f08bd58); guard unchanged; trace output identical. Tests: nesting:: (23 pass, the failing one included), unify::tests + held_size_is_bounded (45), hash_stability::prelude, examples higher-order-in-place/composition (7), kernel_dump trace test, rejected_examples_fail_for_the_expected_reason: all pass.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
