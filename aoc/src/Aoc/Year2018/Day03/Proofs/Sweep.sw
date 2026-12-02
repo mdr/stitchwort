@@ -149,7 +149,7 @@ theorem eventsBalance ∀ (rects: List Rect) (y: Nat):
   let present: Rect → Bool := rect => rect.corner.y ≤ y && y < rect.bottom
   let span: Rect → List (Nat, Nat) := rect => [(rect.corner.y, 0), (rect.bottom, 1)]
   calc rowCover rects y + endsBy (events rects) y
-    _ = rects.sumBy (rect => Bool.toNat (present rect)) + rects.sumBy (rect => endsBy (span rect) y) :=
+    _ = rects.sumBy (Bool.toNat ∘ present) + rects.sumBy (rect => endsBy (span rect) y) :=
       rewrite List.countSumBy rects present, List.countFlatMap span (isEndBy y) rects
     _ = rects.sumBy (rect => Bool.toNat (present rect) + endsBy (span rect) y) := (List.sumByAdd rects _ _).flipped
     _ = rects.sumBy (rect => startsBy (span rect) y) := List.sumByCong rects _ _ (rect => rectEvents rect y)
