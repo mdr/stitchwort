@@ -78,6 +78,16 @@
 //! A session that never names one pays nothing. The callees' are made
 //! first, so naming `f.time` may make several.
 //!
+//! **Declared times** (SW-5607, docs/proposals/aoc-2026-bounds.md §3.4). A
+//! definition that lifts a function over a quotient (`Quot.lift f h q`) has
+//! no derived time: the runtime holds some representative of `q`. A theorem
+//! with `@[time "f"]`, `∀ … => T ≤ g …`, makes `g` its time
+//! ([`Elaborator::declare_time_of`]) once its statement is the one made
+//! here: `T` is the time derived from the body with the lifted function
+//! applied to a representative `r`, under `same: q = Quot.mk r`, for every
+//! `r` ([`Elaborator::check_declared`]). So a declared time is a proved
+//! bound, and callers' times derived through it are bounds too.
+//!
 //! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
 //! definition, or one it calls, whose result is a function or a
 //! computation with abilities in its row, or that calls a function it
@@ -242,6 +252,14 @@ impl Elaborator {
         making: &mut Vec<DefId>,
     ) -> std::result::Result<DefId, Why> {
         if let Some(Global::Def(t)) = self.scope.get(&self.time_key(owner)).map(|(g, _)| g) {
+            return Ok(t);
+        }
+        // Declared in a unit replayed from the check cache: in scope again.
+        if let Some(t) = self.declared_time(owner) {
+            let key = self.time_key(owner);
+            let span = self.kernel.def(owner).span();
+            self.scope.insert(&key, Global::Def(t), span, false);
+            self.tables.helper_keys.add(key);
             return Ok(t);
         }
         // One level per callee not yet made, down a chain of calls.
@@ -553,11 +571,7 @@ impl Elaborator {
     /// The time `id` was declared to have (`@[time]`, [`Self::declare_time_of`]),
     /// if it has one: its `f.time` isn't derived.
     fn declared_time(&self, id: DefId) -> Option<DefId> {
-        let key = self.time_key(id);
-        match self.scope.get(&key) {
-            Some((Global::Def(t), _)) if !self.tables.helper_keys.contains_key(&key) => Some(t),
-            _ => None,
-        }
+        self.tables.declared_times.get(&id).copied()
     }
 
     /// `@[time "f"]` on the theorem `proof`, `∀ … => T ≤ g …`: `g` becomes
@@ -591,7 +605,7 @@ impl Elaborator {
             } if rest.is_empty() => id,
             _ => return Err(fail(format!("`{owner}` isn't a definition in scope"))),
         };
-        if self.scope.get(&self.time_key(id)).is_some() {
+        if self.scope.get(&self.time_key(id)).is_some() || self.declared_time(id).is_some() {
             return Err(fail(format!("`{owner}` has a time already")));
         }
         // So the declared time is in scope wherever `owner` is: a time
@@ -614,8 +628,13 @@ impl Elaborator {
         if let Some(item) = self.unit.module.item {
             self.unit.module.note_def(time, item);
         }
+        self.tables
+            .declared_times
+            .insert(&self.session.owners, id, time);
         let key = self.time_key(id);
         self.scope.insert(&key, Global::Def(time), at, false);
+        // Read as one name, `f.time`, as a derived time is.
+        self.tables.helper_keys.add(key);
         Ok(())
     }
 

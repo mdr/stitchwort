@@ -754,6 +754,7 @@ export type Drawing = { readonly type: string; readonly shapes: Shape[] };
 | `reading` (no argument) | a theorem `test ↔ P` (or `test = False ↔ P`) | facts about `test` are taken apart, built and read as `P` (see [Readings](#readings-reading-and-read)) |
 | `walk` (no argument) | a theorem `R … (() => f x…) post` in a walk family | the lemma every walk uses for a call of `f` in that family, one per function and family; for a two-run family, one per pair of functions, and a run it leaves open (a variable: "any parser") counts as every function, so `(fail, any)` and `(fail, bump)` overlap and the second is `E-WALK-LEMMA` (see [`byWalking`](#bywalking)) |
 | `walk.bind`, `walk.done`, `walk.weaken` (no argument) | a theorem about `() => j (p())`, `() => x`, or a weaker post | declares a walk family: its lemma for a bind, a value, and weakening a post (see [`byWalking`](#bywalking)) |
+| `time "f"` | a theorem `∀ … => T ≤ g …` | `g` is `f`'s time function, `f.time`: a bound, proved for every representative of a quotient `f` computes with (see [Declared times](#declared-times-time)) |
 | `allow "LINT"` | a definition, an exported definition or a theorem | the lint of that name doesn't report on it; `allow` may be written once per lint (see [Lints](#lints)) |
 | `tailrec` (no argument) | a definition, an exported definition or a local definition | every recursive call of it is a tail call, so it runs as a loop on every backend (see below) |
 | `js.unboxed` (no argument) | a record without parameters with exactly one field that has a property | its field's own JS form (`string` for a `Text`), instead of an object; in TypeScript, `type T = string` (see Microtypes) |
@@ -1951,7 +1952,54 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   function or performs abilities (a row with abilities in it, `{Fail}`),
   or calls a function that isn't its parameter (one taken from data or a
   record), or a method of a dictionary that is neither its parameter nor a
-  known instance (a superclass taken from one, `ord.eq`).
+  known instance (a superclass taken from one, `ord.eq`), or computes with
+  a quotient without a declared time (below).
+
+### Declared times: `@[time]`
+
+A definition that computes with a quotient has no derived time: `Map`'s
+operations lift a function over the map's tree with `Quot.lift`, and the
+runtime holds whichever tree the map was built as, so how many calls an
+operation makes isn't a function of the map (`E-NO-TIME`, "computes with a
+quotient"). Its time is **declared** instead: a bound in what every
+representative shares (a map's size and entries), with a theorem marked
+`@[time "f"]` that proves it on every representative (SW-5607,
+docs/proposals/aoc-2026-bounds.md §3.4):
+
+```
+def Map.toListTime (m: Map k v [ord := o]): Nat := 2 * m.size + 5
+
+@[time "Map.toList"]
+theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := o]) (same: m.raw = Quot.mk r):
+    1 + (Map.raw.time m + Map.Raw.toList.time r) ≤ Map.toListTime m := …
+```
+
+- The statement is fixed: `f`'s parameters and cost parameters (as
+  `f.time` would take them), then for the one `Quot.lift f' h q` its body
+  computes with, a representative `r` and `same: q = Quot.mk r`, then the
+  time derived from `f`'s body with `f'` applied to `r`, `≤`, the declared
+  function on the same parameters. The elaborator makes that statement and
+  compares it with the theorem's; any other statement is `E-TIME-BOUND`,
+  whose label shows the one wanted. So a declared time exists only with its
+  proof, and nothing about it is trusted.
+- Once declared, `f.time` is that function: callers' times are derived
+  through it (`Bag.add.time` through `Map.insertWith.time`), and theorems
+  about them are bounds, not exact counts. The cost audit checks that the
+  calls counted are at most the time claimed.
+- The theorem is written where `f` is (its namespace, or its file in the
+  library), so the time is in scope wherever `f` is. A body may lift over one
+  quotient, outside every `match`, `let` and lambda; `Quot.mk` costs its
+  argument, and `Quot.ind` and `Quot.sound` are proofs.
+- Std declares `Map.toList.time` (`2 * m.size + 5`) and `Map.insertWith.time`
+  (per level of the tree, at most `3 * log2 (size + 1) + 3` of them since
+  every tree is balanced, the largest cost of comparing the key with one of
+  the map's keys and combining the values, plus 35). Std's
+  `Bag/Time.sw` derives through them: `Bag.entriesTimeBound` (O(d) for d
+  distinct items), `Bag.addTimeAtMost` (O(log d)), and
+  `Bag.fromListTimeAtMost` and `Bag.fromListTimeBound` (O(n log d)).
+- A function passed by name to a function parameter (`Nat.add` in
+  `m.insertWith x 1 Nat.add`) costs a call of it, as the lambda calling it
+  would.
 
 ### Time bounds: `O`
 
