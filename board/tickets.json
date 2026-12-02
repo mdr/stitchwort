@@ -1,5 +1,5 @@
 {
-  "next": 5580,
+  "next": 5583,
   "tickets": [
     {
       "id": 47,
@@ -37225,7 +37225,7 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Batch verifiers 2 Dec 2026 14:50 and 15:15 on main. Passed at 13:30 before SW-5559 (b124vro5h). Single-file playground session; library files replay from the shipped cache.",
+      "body": "Batch verifiers 2 Dec 2026 14:50 and 15:15 on main. Passed at 13:30 before SW-5559 (b124vro5h). Single-file playground session; library files replay from the shipped cache.\n\nModel result: Sonnet, worked (not a code bug: the browser test waited for 'Std.List.length', which SW-5559 shortened to 'List.length'; my brief misread the timeout as 'no tooltip'), 22 min (est. 35). Native test added.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37258,6 +37258,54 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-5517 (Sonnet on Overmind), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5580,
+      "title": "f.time follows the runtime (D3873's principle) for constants and if-glue: (a) a constant (no parameters) is charged as the runtime computes it: check whether JS/native compute top-level constants once, and make counter and derivation agree with that; (b) if/==/< glue: Decidable.elim compiles to a branch (crates/js/src/expr.rs:361), so 'if n < 3' should cost the comparison, not 5 calls; make derivation, counter and docs/syntax.md's 'Time functions' agree; add each shape to cost_audit SHAPES",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5564 review (docs/reviews/SW-5564-time-review.md) findings 1 and 3. Orchestrator's call (2 Dec 2026): both follow D3873 ('the runtime's costs'), so no new D question; if the runtime check shows constants are recomputed per use, charge per use instead and say so.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5581,
+      "title": "Cost counter counts calls inside proof arguments (reference.rs Term::App evaluates every argument) while f.time correctly doesn't (proofs are erased): skip proof arguments in the counter; add a shape with a call in a proof argument to cost_audit",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5564 review finding 2.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5582,
+      "title": "E-NO-TIME for List.map with a pure lambda says 'applies Effect.now to 4 arguments … partly applied function' (real cause: map is effect-polymorphic); docs' 'Every pure definition has a time function' overclaims; '1 arguments' plural; plus tidy-up: mutual-group ensure_named_times before current item set (module.rs:2821), orphan declarations when the kernel refuses a time group (time.rs:222), needless refusals for calls in proof args / stored lambdas ([add n]), refused callees re-derived, count_lams lost its doc (term.rs), runs_step duplicated",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5564 review findings 4-8 and code quality.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
