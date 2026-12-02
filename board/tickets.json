@@ -35931,9 +35931,9 @@
     {
       "id": 5506,
       "title": "Impossible cases not left out of a two-scrutinee match when a hypothesis relates them (remaining.length = moves)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5506",
       "labels": [
         "kind:bug",
         "impact:medium",
