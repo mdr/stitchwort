@@ -6,7 +6,7 @@
 --| The tests are in `Aoc.Year2026.Day02.Tests` (Tests/).
 
 namespace Aoc.Year2026.Day02
-import Std (Char, Fail, IO, List, Map, Option, Text)
+import Std (Char, Fail, IO, List, Text)
 
 def main(): {IO, Fail} () :=
   let program := IO.readAll() |> parseProgram
@@ -42,30 +42,14 @@ def distanceTo (here target: Color): Nat :=
 --| sum of its moves, each from one waypoint's colour to the next's.
 def solvePart1 (program: Program): Nat := [Red, ..program].zipWithNext.sumBy distanceTo.uncurry
 
---| The instructions not yet used, as a count of each colour. A colour none
---| are left of has no entry.
-type Bag = Map Color Nat
-
---| The bag with one instruction of this colour used.
-def Bag.take (bag: Bag) (color: Color): Bag := bag.alter color (match some | Some count if count > 1 => count - 1)
-
---| The colour left in the bag that would move the robot furthest from a
---| waypoint of this colour, if any are left. From one colour every other is
---| a different distance away, so there is never a tie.
-def Bag.furthestFrom (bag: Bag) (here: Color): Option Color := bag.maxKeyBy (color _ => distanceTo here color)
-
---| The instructions in the bag in the order the robot should take them from
---| a waypoint of this colour, each the one left that moves it furthest, for
---| this many moves.
-def rearrangeFrom (here: Color) (bag: Bag): (moves: Nat) → Program
-  | Zero => []
-  | Succ more =>
-    match bag.furthestFrom here with
-      | None => []
-      | Some next => [next, ..rearrangeFrom next (bag.take next) more]
+--| How many colours back from red a colour is, going round: red 0, violet
+--| 1, blue 2, … orange 5. Once on a colour, the robot goes furthest by
+--| taking all of it (a whole run each); then the furthest colour left is
+--| the next one back. So the Elves' trick takes the colours in this order.
+def Color.backFromRed (color: Color): Nat := (Color.count - color.index) % Color.count
 
 --| The program rearranged by the Elves' trick, starting at a red waypoint.
-def Program.rearranged (program: Program): Program := rearrangeFrom Red (Map.counts program) program.length
+def Program.rearranged (program: Program): Program := program.sortOn .backFromRed
 
 --| The distance the rearranged program takes the robot.
-def solvePart2 (program: Program): Nat := program.rearranged |> solvePart1
+def solvePart2: Program → Nat := solvePart1 ∘ Program.rearranged
