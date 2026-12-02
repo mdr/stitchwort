@@ -36837,7 +36837,7 @@
     {
       "id": 5556,
       "title": "Bag.mostCommonAll (bag: Bag k): List k: every item tied for the highest count, in item order (empty for an empty bag), with lemmas stated with count only: membership (x ∈ bag.mostCommonAll ↔ 0 < bag.count x ∧ ∀ y, bag.count y ≤ bag.count x), strictly lower count for a counted item not listed, distinct, nonempty ↔ bag nonempty",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5556",
       "labels": [
