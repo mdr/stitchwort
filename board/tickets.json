@@ -35999,9 +35999,9 @@
     {
       "id": 5509,
       "title": "Derived declarations: report a derivation's elaboration failure (internal error, or STITCHWORT_TRACE_DERIVE) instead of dropping it silently (T.ext, enum index family); and when the clash rule removes the enum family, c.index's 'no field or function' could name the module's own declaration as the reason",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5509",
       "labels": [
         "kind:feature",
         "impact:low"
