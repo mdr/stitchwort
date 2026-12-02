@@ -1,5 +1,5 @@
 {
-  "next": 5521,
+  "next": 5522,
   "tickets": [
     {
       "id": 47,
@@ -35716,7 +35716,7 @@
     {
       "id": 5494,
       "title": "Parse.readsFail (and probably Parse.readsOne) aren't @[walk]: passed in a walk's brackets, the walk weakens readsFail with an open spec and leaves a leaf with an unknown fact, blocking byWalking for parsers that call Parse.fail (2018 day 4 readsNap)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5494",
       "labels": [
@@ -35725,10 +35725,14 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n\nReproduced (readsOne/readsFail in a walk's brackets left a spec goal). Fix: readsFail/readsExpected/readsOne @[walk], readsFail's spec implicit (aoc call sites updated). Example walk-parse-fail-and-one. 2018 day 4 readsNap drops to a 5-line byWalking (patch in lane scratch, not committed).",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n\nReproduced (readsOne/readsFail in a walk's brackets left a spec goal). Fix: readsFail/readsExpected/readsOne @[walk], readsFail's spec implicit (aoc call sites updated). Example walk-parse-fail-and-one. 2018 day 4 readsNap drops to a 5-line byWalking (patch in lane scratch, not committed).\n\nMerged: Parse.readsFail, readsExpected, readsOne are @[walk]; readsFail's spec implicit (meaning unchanged), so readsNeed and three AoC call sites (2018 Day04 Naps, 2020 Days 12, 13) drop a _. Example walk-parse-fail-and-one (failed on main's std). Prelude: readsFail and readsNeed lines only. Verified on main: accepted sweep, hash_stability, walk proofs: 5; check --std Parse/Reads.sw; the 3 AoC namespaces. 2018 day 4 readsNap workaround patch handed to the AoC session. Model result: Sonnet, worked, ~19 min (est. 35).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "8fdef4d1c",
+        "e1fcecc4e",
+        "2b8d8b032"
+      ]
     },
     {
       "id": 5495,
@@ -36193,6 +36197,22 @@
       ],
       "epic": "std-library",
       "body": "Matt, via the AoC 2018 session, 2 Dec 2026: Bag has no function giving each distinct item with its count, so callers reach into the representation (2026 day 1: idCounts = ids.toBag.counts.toList; Ranking.sw works through Map.memToList and Map.keysDistinct on .counts). bag.toList repeats items; toSet drops counts.\nAdd Bag.entries: List (k, Nat), each distinct item once with its count, in item order (name: orchestrator's call, 'entries', since toList is the repeated items; Map's pairs are Map.toList), with lemmas so proofs never need the map: (x, n) ∈ bag.entries ↔ 0 < n ∧ bag.count x = n; (bag.entries.map .fst).Distinct; the entries' items are bag.toSet; sumBy .snd = bag.size; sorted by item. Then move 2026 day 1 (idCounts = ids.toBag.entries; Ranking.sw drops its Map steps) and the other aoc .toBag.counts / .counts.toList uses that read better with it (8 files; coordinate: the AoC session is fixing day 1's pipe meanwhile, so pull first). Also note in the ticket: Matt raised encapsulation of a library type's representation (Bag's counts field); the AoC session is discussing it with him.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5521,
+      "title": "docs/testing.md recommends task snap:one, which builds the whole workspace's test targets (and its memguard outlived a timeout kill, blocking the build lock); point lanes at test:one with INSTA_UPDATE=always instead; and note check --expand-walk rewrites the file in place",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5494, 2 Dec 2026 (~10 min lost).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
