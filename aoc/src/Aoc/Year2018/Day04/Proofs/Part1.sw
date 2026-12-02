@@ -50,27 +50,15 @@ theorem guardScores ∀ (naps: List Nap):
       rewrite missing at total then rewrite <- minutesAsleepSlept naps guard, total)
   )
 
---| The minute tallies `mostAsleepMinute` compares, for a guard's group, are
---| how often that guard was asleep at each minute.
-theorem minuteScores ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyList Nap)
-    (there: Map.get (naps.filter (.length > 0) |> .groupBy .guard) guard = Some guardNaps):
-    Scores ((guardNaps.flatMap .minutes).toBag.counts) (_ count => count) (timesAsleep naps guard) :=
-  let minutes := guardNaps.flatMap .minutes
-  let times: ∀ (minute: Minute) => minutes.count (== minute) = timesAsleep naps guard minute := minute =>
+--| A guard's minute tallies, from their group of naps, are how often the
+--| guard was asleep at each minute.
+theorem minuteCounted ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyList Nap)
+    (there: Map.get (naps.groupBy .guard) guard = Some guardNaps):
+    Counted (guardNaps.flatMap .minutes).toBag (timesAsleep naps guard) :=
+  minute =>
     Eq.trans
-      (timesAsleepGroup (naps.filter (.length > 0)) guard guardNaps there minute)
-      (timesAsleepSlept naps guard minute)
-  (
-    (minute count counted =>
-      Eq.trans
-        (times minute).flipped
-        (Eq.trans
-          (Bag.countSome minutes.toBag minute count counted).flipped
-          (Bag.countFromList minutes minute)).flipped),
-    (minute missing =>
-      let counted := Bag.countFromList minutes minute
-      rewrite missing at counted then rewrite <- times minute, counted.flipped)
-  )
+      (Bag.countFromList (guardNaps.flatMap .minutes) minute)
+      (timesAsleepGroup naps guard guardNaps there minute)
 
 --| A guard with a group of naps that last some time has a nap that lasts
 --| some time.
@@ -118,7 +106,7 @@ theorem beaterSlept ∀ (naps: List Nap) (best: GuardId)
 --| The answer is the lone sleepiest guard times their lone most-slept
 --| minute. Proof idea: `solvePart1` answers only when it finds one guard
 --| and then one minute; the group sums and minute tallies it compares are
---| `minutesAsleep` and `timesAsleep` (`guardScores`, `minuteScores`), so
+--| `minutesAsleep` and `timesAsleep` (`guardScores`, `minuteCounted`), so
 --| each lone winner beats every other (`onlyWinnerBeats`).
 theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
     (solved: Fail.toResult (() => solvePart1 naps) = Ok answer):
@@ -128,15 +116,15 @@ theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
     | [(guard, guardNaps)] =>
       let keys := guardKeys naps [(guard, guardNaps)] sleepiest
       let there := guardEntry naps guard guardNaps (rewrite sleepiest then Inl byComputing)
-      let minuteCounts := (guardNaps.flatMap .minutes).toBag.counts
-      match mostOften: minuteCounts.maxKeysBy (_ count => count) with
+      let minuteBag := (guardNaps.flatMap .minutes).toBag
+      match mostOften: minuteBag.mostCommonAll with
         | [minute] =>
-          let times := minuteScores naps guard guardNaps there
-          let (count, counted, _) :=
-            (Map.memMaxKeysBy minuteCounts (_ count => count) minute).forward (rewrite mostOften then Inl byComputing)
-          let positiveTimes: 0 < timesAsleep naps guard minute :=
-            rewrite times.left minute count counted then
-              (guardNaps.flatMap .minutes).toBag.positive minute count counted
+          let times: Counted (guardNaps.flatMap .minutes).toBag (timesAsleep naps guard) := minute =>
+            Eq.trans
+              (minuteCounted (naps.filter (.length > 0)) guard guardNaps there minute)
+              (timesAsleepSlept naps guard minute)
+          let (present, _) := (Bag.memMostCommonAll minuteBag minute).forward (rewrite mostOften then Inl byComputing)
+          let positiveTimes: 0 < timesAsleep naps guard minute := rewrite <- times minute then present
           let (nap, inNaps, mine, slept) := groupHasNap naps guard guardNaps there
           let lasts := napInMinutesAsleep naps nap inNaps
           let positiveMinutes: 0 < minutesAsleep naps guard := rewrite <- mine then arithmetic
@@ -145,7 +133,7 @@ theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
             minute,
             (Result.okInjective solved).flipped,
             onlyWinnerBeats (guardScores naps) guard keys positiveMinutes,
-            onlyWinnerBeats times minute mostOften positiveTimes,
+            countedOnlyBeats times minute mostOften positiveTimes,
             positiveTimes
           )
 
@@ -170,16 +158,18 @@ theorem part1Fails ∀ (naps: List Nap):
           | [(guard, guardNaps)] =>
             let keys := guardKeys naps [(guard, guardNaps)] sleepiest
             let there := guardEntry naps guard guardNaps (rewrite sleepiest then Inl byComputing)
-            let minuteCounts := (guardNaps.flatMap .minutes).toBag.counts
-            let times := minuteScores naps guard guardNaps there
-            match mostOften: minuteCounts.maxKeysBy (_ count => count) with
+            let times: Counted (guardNaps.flatMap .minutes).toBag (timesAsleep naps guard) := minute =>
+              Eq.trans
+                (minuteCounted (naps.filter (.length > 0)) guard guardNaps there minute)
+                (timesAsleepSlept naps guard minute)
+            match mostOften: (guardNaps.flatMap .minutes).toBag.mostCommonAll with
               | [] =>
                 let (nap, napInNaps, mine, slept) := groupHasNap naps guard guardNaps there
                 let atStart := sleptAtStart naps nap napInNaps slept
-                positiveWins times nap.asleep (rewrite <- mine then atStart) mostOften
+                countedPositiveWins times nap.asleep (rewrite <- mine then atStart) mostOften
               | [first, second, ..rest] =>
                 let same := beaterIsWinner (guardScores naps) guard keys best beatsGuards
-                rewrite same at beatsMinutes then tiedNoneBeats times mostOften bestMinute beatsMinutes
+                rewrite same at beatsMinutes then countedTiedNoneBeats times mostOften bestMinute beatsMinutes
           | [(first, _), (second, _), ..rest] =>
             let keys := guardKeys naps _ sleepiest
             tiedNoneBeats (guardScores naps) keys best beatsGuards,
