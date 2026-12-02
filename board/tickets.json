@@ -1,5 +1,5 @@
 {
-  "next": 5483,
+  "next": 5485,
   "tickets": [
     {
       "id": 47,
@@ -35467,6 +35467,38 @@
       ],
       "epic": "elaborator-kernel",
       "body": "Reproduce: task fuzz:elab CASES=19000 SEED=0x12031 (aborted at ~1123 s, last progress line case 17970). Found overnight 2 Dec 2026 at 54e14d3d1. Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-2.log. A stack overflow aborts the whole fuzzer, so the harness can't name the case: bisect CASES, or run the cases on a thread with a bigger stack and report the case.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5483,
+      "title": "Lint fixes can add library loads unseen (SW-5476: a dot-call fix in Float.toSafeInt pulled in Result and four List files, +2.8M steps; the range sweep made every List import load Int/Range.sw): make the lint --fix trial compare loaded library files before and after each std fix and refuse or flag one that adds a load; and print loaded files in IMPORT_COST_PRINT output",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5476's report, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5484,
+      "title": "A per-level stack test for nested calls in the unifier (like nested_applications_stack_per_level, asserting under ~3.2 KiB a level, ~0.4 s) in the quick tier, so frame growth (SW-5474: the trace and SW-5454 added 384 B a level) is caught at merge time; plus a sentence in unify.rs's module doc that off-by-default state must not live in recursive frames",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5474's report, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
