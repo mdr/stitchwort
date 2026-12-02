@@ -1,5 +1,5 @@
 {
-  "next": 5631,
+  "next": 5632,
   "tickets": [
     {
       "id": 47,
@@ -37796,7 +37796,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L6). Priority goal (Matt, 2 Dec 2026).\n\nModel result: Sonnet (Overmind), worked, 68 min (est. 25; build waits under load). Conflicts with main (SW-5596, SW-5605, SW-5620 in time.rs): an Opus lane on Speedwell merges main into it.",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L6). Priority goal (Matt, 2 Dec 2026).\n\nModel result: Sonnet (Overmind), worked, 68 min (est. 25; build waits under load). Conflicts with main (SW-5596, SW-5605, SW-5620 in time.rs): an Opus lane on Speedwell merges main into it.\n\nMerge lane: Opus, worked, 36 min (est. 35); one named-function mechanism kept (main's named_cost_function); @[time] on function-valued definitions refused for now (orchestrator's call: feature from today, nothing caught).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38144,6 +38144,22 @@
       ],
       "epic": "test-infra",
       "body": "Overmind, 2 Dec 2026 19:42; last passing c60b8e56a's merge step.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5631,
+      "title": "AoC bounds: charge calls of function-valued (point-free) definitions through their time function: accept own + eta arguments at a call (solvePart2 program), and let callee checks take arity-0 definitions with a function type; needed by both days' dayBound",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:high"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5609's merge lane (Opus), 2 Dec 2026. Today 'applies f to 2 arguments where it takes 1' refuses a time for any caller of solvePart2. Also: named_cost_function refuses a function-valued constant passed as an argument; @[time] on a function-valued definition is refused for now (check_declared would need the eta parameters).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
