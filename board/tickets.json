@@ -38137,7 +38137,7 @@
     {
       "id": 5630,
       "title": "Two reds in Overmind's rolling check of da0d3dcc8: extraction snapshot dictionary.js now emits Std.List.lengthOnto (find why; accept if intended), and std_library::the_library_has_no_unreachable_arms flags std/Map/Spec.sw:1862 (joinBuiltBalanced's (l, []) arm, which the checker proves can't happen)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5630",
       "labels": [
@@ -38148,7 +38148,9 @@
       "body": "Overmind, 2 Dec 2026 19:42; last passing c60b8e56a's merge step.\n\nModel result: Sonnet, worked, 12 min (est. 25). Dead code came from SW-5612's balance proof in fromSorted; scan bug filed.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "9521e9a34 13a63433f e0f90fd56 aab0ec8c1 2a308db8a 41b858e30"
+      ]
     },
     {
       "id": 5631,
