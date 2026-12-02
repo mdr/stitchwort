@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-INSTANCE-NONE] Error: no `DecEq` instance for `Sorted`
@@ -9,7 +9,7 @@ expression: output
     │                                 ─────┬────  
     │                                      ╰────── this needs `DecEq Sorted`
     │ 
-    │ Note 1: `==` isn't derived for `Sorted`: its field `ok` is a proof of something other than an equation, and two values equal in their data can still differ there
+    │ Note 1: `==` isn't derived for `Sorted`: its field `ok` is a proof of something other than an equation, and its type depends on the data, so comparing the data can't decide `=` on the record; write the instance by hand, as `Bag.decEq` does in std
     │ 
     │ Note 2: an instance of `DecEq` for `Sorted` can be declared in `Main`
 ────╯

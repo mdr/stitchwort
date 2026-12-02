@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ARITY] Error: `J` takes 3 arguments: a motive, a base case and a proof, but this call has 4
+   ╭─[ reject/j-extra-argument.sw:7:3 ]
+   │
+ 7 │   (J (y e => ∀ (r: a = a) => y = y) (r => byComputing) p) q
+   │   ────────────────────────────┬────────────────────────────  
+   │                               ╰────────────────────────────── here
+   │ 
+   │ Note: `(J m b p) q` reads as `J m b p q`: brackets don't stop the extra argument joining the call. Bind the result first: `let r := J m b p` on its own line, then `r q`, as std's `Bag.sameCounts` does
+───╯

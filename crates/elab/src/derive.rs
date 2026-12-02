@@ -669,7 +669,9 @@ impl Elaborator {
                         let Value::Eq(carrier, _, _) = value else {
                             return Ok(Err(format!(
                                 "{what} is a proof of something other than an equation, and \
-                                 two values equal in their data can still differ there"
+                                 its type depends on the data, so comparing the data can't \
+                                 decide `=` on the record; write the instance by hand, as \
+                                 `Bag.decEq` does in std"
                             )));
                         };
                         let carrier_term = quote_internal(g, np + i, &carrier)?;
