@@ -35382,9 +35382,9 @@
     {
       "id": 5477,
       "title": "test:all red: std_library::small_programs_load_only_the_library_files_they_can_use now also loads Int/Range.sw; and library_tests_run_only_under_the_library_target lists compose (composition stage 2 put compose in std); decide per test whether the expectation or the loading is wrong",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5480",
       "labels": [
         "kind:test",
         "impact:low",
@@ -35416,9 +35416,9 @@
     {
       "id": 5479,
       "title": "test:all red: lint_fix::every_membership_hint_is_accounted_for (projects, lint_fix.rs:1029) fails: likely the new L-COMPOSE lint overlapping membership's lambdas, or the fix report changed; reconcile",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5480",
       "labels": [
         "kind:test",
         "impact:low",
@@ -35433,9 +35433,9 @@
     {
       "id": 5480,
       "title": "test:all red: no_effect::a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn now sees an L-NAMED-ARGUMENTS hint ('this call passes 2 literals by position'); make the test ignore hints or change its source",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5480",
       "labels": [
         "kind:test",
         "impact:low",
