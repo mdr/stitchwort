@@ -35553,9 +35553,9 @@
     {
       "id": 5487,
       "title": "Pair eta cleanup in aoc/ outside Year2018: remove pair splits that only existed to make a pair compute (now redundant under eta by shape, SW-1851) in Aoc.Common (GridAround, GridCells), Year2020, 2021, 2024, 2025, and the two NOTES-2020.md lines that describe the workaround; no statement changes; each edited day checks",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5487",
       "labels": [
         "kind:cleanup",
         "impact:low"
