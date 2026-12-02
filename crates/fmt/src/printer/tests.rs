@@ -1429,3 +1429,28 @@ fn a_comment_keeps_a_carriage_return_or_tab_that_text_follows() {
         assert!(gate.idempotent, "not idempotent:\n{:?}", gate.text);
     }
 }
+
+/// A comment inside a lambda's parameters in an expression `let`'s value, in
+/// a declaration's type: no block holds the `let` there, so the value stays
+/// on the `:=` line and its lambda body after the `=>`; below them each
+/// would open a block that takes the `let`'s `;` (SW-5472).
+#[test]
+fn a_comment_in_a_lambdas_parameters_in_a_let_in_a_type_keeps_the_let_whole() {
+    check(
+        "def f: (let size := (-- c\n  ) => Nat; size ()) := 0\n",
+        "def f: (let size := ( ) -- c\n    => Nat; size ()) :=\n  0\n",
+    );
+    check(
+        "def f (n: (let size := (-- c\n  ) => Nat; size ())): Nat := 0\n",
+        "def f (n: let size := ( ) -- c\n    => Nat; size ()):\n    Nat :=\n  0\n",
+    );
+    check(
+        "def f: (let size := (r: Nat -- c\n P) => Nat; size ()) := 0\n",
+        "def f: (let size := (r: Nat -- c\n    P) => Nat; size ()) :=\n  0\n",
+    );
+    // The `decreasing` measure has no block around it either.
+    check(
+        "def a (p: Nat) (n: Nat): Nat\n    decreasing (let size := (r:-- c\n P) => r; size p)\n:=\n  0\n",
+        "def a (p n: Nat): Nat\n    decreasing (let size := (r: -- c\n      P) => r; size p)\n:=\n  0\n",
+    );
+}
