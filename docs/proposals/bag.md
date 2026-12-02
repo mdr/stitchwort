@@ -95,7 +95,6 @@ the same files.
   that would reach 0 removes the key. `occur` is 0 when absent; `size` sums the
   counts, `distinctSize` counts keys; `union` adds counts, `maxUnion` takes the
   larger, `intersection` the smaller, `difference` subtracts and drops zeros.
-
 - **Guava `Multiset`** ([javadoc](https://guava.dev/releases/snapshot-jre/api/docs/com/google/common/collect/Multiset.html)):
   `count` is "possibly zero but never negative"; `remove(e, n)` with fewer present
   removes them all; `size()` is the total of all occurrences, not the distinct
