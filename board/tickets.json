@@ -1,5 +1,5 @@
 {
-  "next": 5638,
+  "next": 5639,
   "tickets": [
     {
       "id": 47,
@@ -38164,7 +38164,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5609's merge lane (Opus), 2 Dec 2026. Today 'applies f to 2 arguments where it takes 1' refuses a time for any caller of solvePart2. Also: named_cost_function refuses a function-valued constant passed as an argument; @[time] on a function-valued definition is refused for now (check_declared would need the eta parameters).",
+      "body": "From SW-5609's merge lane (Opus), 2 Dec 2026. Today 'applies f to 2 arguments where it takes 1' refuses a time for any caller of solvePart2. Also: named_cost_function refuses a function-valued constant passed as an argument; @[time] on a function-valued definition is refused for now (check_declared would need the eta parameters).\n\nModel result: Opus, worked, 13 min (est. 40). Five audit shapes match the reference counter at sizes 0-20.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38261,6 +38261,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5611, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5638,
+      "title": "A point-free constant's time charges computed leaf arguments (def c := foldWith (expensive 5)) on every application, though the runtime computes them once with the constant: an upper bound, not exact; charge nothing for leaf arguments that don't mention the eta parameters",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5631 (Opus), 2 Dec 2026. Day 2's solvePart1 ∘ furthestFirst passes only names, unaffected. Also: unnamed arrow parameters print as _ in dev term.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
