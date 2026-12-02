@@ -101,7 +101,14 @@ check red (`fmt::the_repository_sources_are_formatted`), so `git commit`
 checks the staged ones (D3681, SW-3952). The hooks are declared in
 `flake.nix` with git-hooks.nix and run by prek. Checks at commit time are
 format, type check and, for merges, `cargo check`; nothing else (no clippy, no
-tests, and the hooks are not in `nix flake check`). Costs and the limits' reasons:
+tests, and the hooks are not in `nix flake check`). prek stashes unstaged
+changes for each commit and restores them after the hooks run: it saves them
+as a patch under `~/.cache/prek/patches/`, cleans the working tree, runs the
+hooks on what is staged, then re-applies the patch (and if a hook's own
+changes conflict with them, reverts the hook's changes). Its messages say
+"Unstaged changes detected. Temporarily saving them to ..." and "Restored
+unstaged changes from ..."; this is read from prek 0.4.14's binary and its
+patch folder here, not from upstream docs. Costs and the limits' reasons:
 [reviews/SW-5578-commit-check-cost.md](reviews/SW-5578-commit-check-cost.md)
 (D3877, D3879):
 
