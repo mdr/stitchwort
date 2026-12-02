@@ -8,11 +8,13 @@
 //! that is wrong where a proof about it would still go through, such as one
 //! wrong `+ 1` (the negative test below).
 //!
-//! Stage 2 derives `f.time` for every pure definition; it points the audit
-//! at them by building the pair list from the environment (every definition
-//! with a derived time function) instead of [`PAIRS`], and the argument
-//! lists from the parameters' types instead of by hand. [`audit`] takes any
-//! session and pair list.
+//! Stage 2 derives `f.time` for pure definitions (`crates/elab/src/time.rs`):
+//! the pairs whose time function is a derived `f.time` audit the derivation
+//! itself, which is made on demand here ([`ensure_time`]). [`SHAPES`] adds
+//! the recursion the pilot doesn't have: `decreasing`, mutual, a `let`, an
+//! `if`. Building the pair list from the environment, with arguments from
+//! the parameters' types, is left for when the audit runs over std.
+//! [`audit`] takes any session and pair list.
 
 use crate::common::STACK;
 use stitchwort_core::reference;
@@ -36,31 +38,44 @@ struct Pair {
 /// The sizes every pair is tried at.
 const SIZES: [usize; 5] = [0, 1, 2, 5, 20];
 
-/// The hand pilot's time functions
-/// (`examples/projects/accept/cost-pilot`).
+/// The cost pilot's functions (`examples/projects/accept/cost-pilot`): the
+/// list ones by their derived time functions, the text folds by the hand
+/// ones that charge `++` what the runtime does.
 const PAIRS: &[Pair] = &[
     Pair {
         f: "CostPilot.Lists.revNaive",
-        time: "CostPilot.Lists.revNaiveTime",
+        time: "CostPilot.Lists.revNaive.time",
         args: |n| vec![numbers(n)],
         audited: true,
     },
     Pair {
         f: "Std.List.reverse",
-        time: "CostPilot.Lists.reverseTime",
+        time: "Std.List.reverse.time",
         args: |n| vec![numbers(n)],
         audited: true,
     },
     Pair {
         f: "Std.List.reverseOnto",
-        time: "CostPilot.Lists.reverseOntoTime",
+        time: "Std.List.reverseOnto.time",
         args: |n| vec![numbers(n), numbers(3)],
         audited: true,
     },
     Pair {
         f: "Std.List.append",
-        time: "CostPilot.Lists.appendTime",
+        time: "Std.List.append.time",
         args: |n| vec![numbers(n), numbers(2)],
+        audited: true,
+    },
+    Pair {
+        f: "CostPilot.Texts.concatRight",
+        time: "CostPilot.Texts.concatRight.time",
+        args: |n| vec![texts(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostPilot.Texts.concatLeftOnto",
+        time: "CostPilot.Texts.concatLeftOnto.time",
+        args: |n| vec!["\"ab\"".to_string(), texts(n)],
         audited: true,
     },
     Pair {
@@ -97,8 +112,19 @@ struct Sample {
     breakdown: String,
 }
 
+/// Makes `f.time` if `time` names one: the derived time functions are made
+/// on demand, and a program that doesn't name one hasn't made it.
+fn ensure_time(session: &mut Session, time: &str) {
+    if let Some(owner) = time.strip_suffix(".time")
+        && let Err(d) = session.elab.make_time(owner)
+    {
+        panic!("`{time}` isn't made: {d:?}");
+    }
+}
+
 /// Runs `pair` at every size in [`SIZES`].
 fn samples(session: &mut Session, pair: &Pair) -> Vec<Sample> {
+    ensure_time(session, pair.time);
     SIZES
         .iter()
         .map(|&n| {
@@ -250,16 +276,89 @@ fn the_pilots_time_functions_count_its_calls_exactly() {
     });
 }
 
-/// `revNaiveTime` with its base case one short: every count is then one
-/// more than it claims.
+/// Recursion of the shapes the pilot lacks, for [`SHAPES`].
+const SHAPES_SOURCE: &str = "namespace CostAuditShapes
+
+import Std (List, Nat)
+
+def digitsOnto (n: Nat) (acc: List Nat): List Nat
+    decreasing n
+:=
+  if big: Nat.leq n 9 = False then digitsOnto (n / 10) [n % 10, ..acc] [decreasing := Nat.divTenLess n big]
+  else [n, ..acc]
+
+def isEven: Nat → Bool
+  | 0 => True
+  | Succ n => isOdd n
+
+def isOdd: Nat → Bool
+  | 0 => False
+  | Succ n => isEven n
+
+def doubleLength (xs: List Nat): Nat :=
+  let n := xs.length
+  n + n
+
+def keepSmall: List Nat → List Nat
+  | [] => []
+  | [x, ..xs] => if x < 3 then [x, ..keepSmall xs] else keepSmall xs
+";
+
+/// A `decreasing` definition, a mutual pair, a `let` and an `if`, by their
+/// derived time functions.
+const SHAPES: &[Pair] = &[
+    Pair {
+        f: "CostAuditShapes.digitsOnto",
+        time: "CostAuditShapes.digitsOnto.time",
+        args: |n| vec![(n * 37).to_string(), numbers(2)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.isEven",
+        time: "CostAuditShapes.isEven.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.doubleLength",
+        time: "CostAuditShapes.doubleLength.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.keepSmall",
+        time: "CostAuditShapes.keepSmall.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+];
+
+#[test]
+fn derived_time_counts_calls_for_every_recursion_shape() {
+    with_pilot(Some(SHAPES_SOURCE), |session| {
+        for pair in SHAPES {
+            for s in samples(session, pair) {
+                eprintln!(
+                    "{}: counted {}, claimed {} ({})",
+                    s.call, s.counted, s.claimed, s.breakdown
+                );
+            }
+        }
+        let mismatches = audit(session, SHAPES);
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+    });
+}
+
+/// The pilot's `revNaive.time` written by hand with its base case one
+/// short: every count is then one more than it claims.
 const OFF_BY_ONE: &str = "namespace CostAuditOffByOne
 
 import Std (List, Nat)
-import CostPilot.Lists (revNaive, appendTime)
+import CostPilot.Lists (revNaive)
 
 def revNaiveTime: List a → Nat
   | [] => 0
-  | [x, ..xs] => revNaiveTime xs + appendTime (revNaive xs) [x] + 1
+  | [x, ..xs] => revNaiveTime xs + List.append.time (revNaive xs) [x] + 1
 ";
 
 #[test]

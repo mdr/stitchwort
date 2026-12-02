@@ -2817,6 +2817,8 @@ impl Elaborator {
                 .iter()
                 .map(|i| (*i, items[*i].decl, items[*i].equations))
                 .collect();
+            // The time functions they name (`f.time`), made on demand.
+            self.ensure_named_times(&members);
             let found = self.group(&members, true);
             diagnostics.extend(
                 found
@@ -2828,6 +2830,7 @@ impl Elaborator {
         let index = component[0];
         let item = &items[index];
         self.unit.module.item = Some(index);
+        self.ensure_named_times(&[(index, item.decl, item.equations)]);
         let result = match item.decl {
             decl @ Decl::Data { .. } => self.data(decl),
             decl @ Decl::Ability { .. } => self.ability(decl),
@@ -4729,8 +4732,10 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 out.push(Ref::Dot(field, text, receiver));
                 // `f.eq2`, read as a field of `f`: the equations of `f`, which
                 // the library and the core make on demand (`equations.rs`).
+                // `f.time` too, which is made on demand (`time.rs`).
                 if let Expr::Var(owner) = &**e
                     && (field.text == "induct"
+                        || field.text == crate::time::SUFFIX
                         || crate::equations::is_equation_name(&format!("f.{}", field.text)))
                 {
                     out.push(Ref::Dot(owner, field.text.clone(), None));

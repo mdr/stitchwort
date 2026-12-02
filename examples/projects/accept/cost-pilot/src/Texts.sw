@@ -2,6 +2,11 @@ namespace CostPilot.Texts
 
 import Std (List, Text, Nat, Eq)
 
+-- These time functions are written by hand: they charge `++` what the
+-- runtime does (D3873), which a derived `f.time` can't until stage 4 gives
+-- natives their charges. `concatRight.time`, derived, counts the calls of
+-- `Text.append`'s definition instead (the cost audit compares both).
+
 --| The characters in all the texts together.
 def totalLength: List Text → Nat
   | [] => 0

@@ -145,7 +145,8 @@ thread_local! {
 /// computed. Constructors, `case`, `let`, projections and literals are free.
 /// A native counts as one call whatever its definition does (stage 4 gives
 /// natives their own charges), a lifted helper (`f.%match1`, any name with
-/// `.%`) is part of the call that reached it, and a definition with no
+/// `.%`) is part of the call that reached it, a `decreasing` definition
+/// runs as written, one call per step ([`counted_body`]), and a definition with no
 /// parameters is a value, never counted. A proof is never computed while
 /// checking (rule F), so it is never counted either.
 #[derive(Debug, Default, Clone)]
@@ -181,8 +182,9 @@ pub fn count_calls<T>(f: impl FnOnce() -> T) -> (T, Calls) {
 }
 
 /// Counts a call of `id`, if a count is running and it is one ([`Calls`]).
-/// Returns whether the call is a native's whose own calls aren't counted,
-/// and which [`unfold`] must hand back to [`end_native`].
+/// Returns whether the call's own calls aren't counted (a native's, or a
+/// type former's, which is never counted), which [`unfold`] must hand back
+/// to [`end_native`].
 fn count_call(g: &Ev, id: DefId) -> bool {
     if CALLS.with(|c| c.borrow().is_none()) || IN_NATIVE.with(|n| n.get()) {
         return false;
@@ -190,16 +192,59 @@ fn count_call(g: &Ev, id: DefId) -> bool {
     if g.def(id).name().contains(".%") {
         return false;
     }
-    CALLS.with(|c| {
-        if let Some(calls) = c.borrow_mut().as_mut() {
-            *calls.entry(id).or_insert(0) += 1;
-        }
-    });
-    let native = g.env.builtins().has_native(id);
-    if native {
+    let type_former = g.def(id).ty.is_type_former_type();
+    if !type_former {
+        CALLS.with(|c| {
+            if let Some(calls) = c.borrow_mut().as_mut() {
+                *calls.entry(id).or_insert(0) += 1;
+            }
+        });
+    }
+    let uncounted = type_former || g.env.builtins().has_native(id);
+    if uncounted {
         IN_NATIVE.with(|n| n.set(true));
     }
-    native
+    uncounted
+}
+
+/// Runs `f`, evaluating part of a type, with nothing it calls counted: the
+/// checker computes types, a program never does.
+fn in_type<T>(f: impl FnOnce() -> T) -> T {
+    if CALLS.with(|c| c.borrow().is_none()) {
+        return f();
+    }
+    let was = IN_NATIVE.with(|n| n.replace(true));
+    let out = f();
+    IN_NATIVE.with(|n| n.set(was));
+    out
+}
+
+/// The body a count runs for `def`: a `decreasing` definition's run body
+/// (`f.%step x (y => f y)`, the recursion as written), as the runtimes run
+/// it, so that each recursive call is a call of `f` and the measure isn't
+/// computed. Its fuelled body would make one counted call of `f` and run
+/// the recursion through the uncounted helpers `f.%go` and `f.%step`.
+/// Other run bodies (a lifted helper's, `List.length`'s loop) aren't used:
+/// the derived time functions follow the kernel's bodies there.
+fn counted_body<'a>(g: &Ev, def: &'a crate::globals::Def, body: &'a Rc<Term>) -> &'a Rc<Term> {
+    if CALLS.with(|c| c.borrow().is_none()) {
+        return body;
+    }
+    match def.own_run_body() {
+        Some(run) if runs_step(g, def, run) => run,
+        _ => body,
+    }
+}
+
+/// Whether `run` is a `decreasing` definition's run body: a call of its
+/// own `.%step`.
+fn runs_step(g: &Ev, def: &crate::globals::Def, run: &Term) -> bool {
+    let mut head = run.peel_lams(def.arity);
+    while let Term::App(f, _, _) | Term::Loc(_, f) = head {
+        head = f;
+    }
+    let step = format!("{}.%step", def.name());
+    matches!(head, Term::Def(id) if &**g.def(*id).name() == step.as_str())
 }
 
 /// Ends a native's call [`count_call`] started.
@@ -342,7 +387,7 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
             Some(value) => value,
             None => Value::Neutral(Head::Meta(*m), Spine::new()),
         },
-        Term::Data(d, args) => Value::Data(*d, eval_all(args)?.into()),
+        Term::Data(d, args) => Value::Data(*d, in_type(|| eval_all(args))?.into()),
         Term::Ctor(d, c, args) if plain() => Value::Ctor(*d, *c, eval_all(args)?.into()),
         Term::Ctor(d, c, args) => native::ctor(g, *d, *c, eval_all(args)?),
         Term::Nat(n) => nat(g, n),
@@ -353,7 +398,7 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
         Term::Pi(x, i, a, b, mark) => Value::Pi(
             x.clone(),
             *i,
-            Shared::new(eval(g, env, a)?),
+            Shared::new(in_type(|| eval(g, env, a))?),
             Closure {
                 env: env.into(),
                 body: b.clone(),
@@ -383,16 +428,18 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
             eval_tree(g, env.to_vec(), term, false, false, None, Vec::new())?
                 .expect("internal error: a case outside a definition's case tree got stuck")
         }
-        Term::Eq(ty, a, b) => Value::Eq(
-            Shared::new(eval(
-                g,
-                env,
-                ty.as_ref()
-                    .expect("internal error: evaluating an unchecked equation"),
-            )?),
-            Shared::new(eval(g, env, a)?),
-            Shared::new(eval(g, env, b)?),
-        ),
+        Term::Eq(ty, a, b) => in_type(|| {
+            Ok::<_, crate::budget::ResourceError>(Value::Eq(
+                Shared::new(eval(
+                    g,
+                    env,
+                    ty.as_ref()
+                        .expect("internal error: evaluating an unchecked equation"),
+                )?),
+                Shared::new(eval(g, env, a)?),
+                Shared::new(eval(g, env, b)?),
+            ))
+        })?,
         Term::Refl => Value::Refl,
         Term::J(motive, base, proof, result) => {
             // Rule K: a cast into data is its base when its two ends are
@@ -659,7 +706,7 @@ fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
         }
     }
     let def = g.def(id);
-    if let Some(body) = &def.body
+    if let Some(body) = def.body.as_ref().map(|body| counted_body(g, def, body))
         && def.arity == spine.len()
         && !folds(g, id)
         && !folds_mul(g, id, &spine)

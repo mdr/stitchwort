@@ -397,6 +397,7 @@ fn dotted(e: &Expr) -> Option<(String, stitchwort_syntax::Span)> {
 
 /// [`infer_dot`], with a stop at an unknown left to the caller.
 fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Result<Dotted> {
+    no_time(cx, recv, field)?;
     if let Some((key, id)) = helper_keyed(cx, recv, field) {
         if let Some(owner) = cx.e.proof_private_elsewhere(&key) {
             let span = dotted(recv).map_or(field.span, |(_, span)| span.to(field.span));
@@ -786,6 +787,26 @@ fn helper_keyed(cx: &Ctx, recv: &Expr, field: &AstName) -> Option<(String, DefId
     }
 }
 
+/// `E-NO-TIME` if `recv.field` is `f.time` for a definition whose time
+/// function couldn't be made (`crate::time`).
+fn no_time(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<()> {
+    // Not for a local variable: `record.time` is its field.
+    if field.text != crate::time::SUFFIX || helper_owner(cx, recv).is_none() {
+        return Ok(());
+    }
+    let Some((written, span)) = dotted(recv) else {
+        return Ok(());
+    };
+    let name = AstName {
+        text: format!("{written}.{}", field.text),
+        span: span.to(field.span),
+    };
+    match crate::time::no_time(cx.e, &name) {
+        Some(d) => Err(d),
+        None => Ok(()),
+    }
+}
+
 /// The key of the definition `recv` names, if it's a top-level definition or
 /// a local definition named from outside (`f.go`, for `f.go.inner`).
 fn helper_owner(cx: &Ctx, recv: &Expr) -> Option<String> {
@@ -906,6 +927,7 @@ fn find_or_block_with(
         if let Some(d) = crate::equations::no_equation(cx.e, &name) {
             return Err(d);
         }
+        no_time(cx, recv, field)?;
         if let Some(d) = crate::equation_notes::unknown_equation(cx, &name) {
             return Err(d);
         }

@@ -853,6 +853,23 @@ In the `False` branch the goal is `kept (if False then None else Some n) = True`
 
 To split on an `if`, match on its condition. Matching on the comparison's decision (`match Nat.decLessThan n limit with | { holds = True, sound = s, complete = _ } => … | { holds = False, … } => …`) refines the `if` as well, and also gives you evidence: `s byComputing` proves `n < limit` in the first arm (`examples/accept/match-decision-refines-if.sw`).
 
+## How many calls: `f.time`
+
+Every pure function `f` has a time function, `f.time`: it takes `f`'s arguments and gives the number of calls `f` makes on them, its own included. Constructors, matching and `let` are free; each call of a function, `+` included, counts one. So a claim like "linear in the length" is a theorem you can prove, by the same induction as any other:
+
+<!-- snippet: proofs.sw#time -->
+```stitchwort
+def countdown: Nat → List Nat
+  | 0 => []
+  | Succ k => [Succ k, ..countdown k]
+
+theorem countdownTime ∀ (n: Nat): countdown.time n = n + 1 := match n with
+  | 0 => byComputing
+  | Succ k => arithmetic [countdownTime k]
+```
+
+It counts calls, not seconds, and it covers pure, first-order functions: naming `f.time` for one that takes a function or performs abilities is an error that says why. The details are in [the syntax reference](../syntax.md#time-functions).
+
 ## Tests and propositions
 
 A program asks yes-or-no questions with a `Bool`: `booking.seats <= capacity`, `xs.all p`, `a == b`. A proof says the same things as statements: `booking.seats ≤ capacity`, `∀ x ∈ xs, p x`, `a = b`. This section is about moving between the two. Here is a record with a test on it:

@@ -56,6 +56,9 @@ pub(crate) struct Caches {
     /// worked out: asked for every call in every expression checked, and
     /// fixed once the definition is, like `result_heads`.
     pub(crate) performs: RefCell<HashMap<effects::PerformsKey, bool>>,
+    /// Why `f.time` (`crate::time`) couldn't be made, for each final
+    /// definition `f` it was tried for: the error where it is named.
+    pub(crate) time_skips: RefCell<HashMap<DefId, String>>,
 }
 
 /// What a rewind mark keeps of [`Caches`]: nothing (see the module's
@@ -73,11 +76,13 @@ impl Caches {
             result_heads,
             decision_order,
             performs,
+            time_skips,
         } = self;
         cong_candidates.get_mut().clear();
         result_heads.get_mut().clear();
         *decision_order.get_mut() = None;
         performs.get_mut().clear();
+        time_skips.get_mut().clear();
     }
 
     /// Empties the dot-call tables. Done before each declaration
@@ -108,9 +113,11 @@ impl Caches {
             result_heads,
             decision_order,
             performs,
+            time_skips,
         } = self;
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);
+        time_skips.get_mut().retain(|id, _| id.0 < defs);
         // It may list definitions declared since the mark, whose numbers the
         // next declarations reuse.
         *decision_order.get_mut() = None;

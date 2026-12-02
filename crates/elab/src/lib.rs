@@ -136,6 +136,7 @@ pub use std_dir::{
     std_text, use_std_bundle, use_std_dir,
 };
 mod tailrec;
+mod time;
 mod undo;
 mod unify;
 mod update_lemmas;
