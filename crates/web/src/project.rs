@@ -102,7 +102,7 @@ fn target_of(targets: &str) -> Target {
 /// A file's path within the project, from its display name. Messages show
 /// `aoc/src/Aoc/Year2025/Day02/Day02.sw`, as the CLI does in the project's parent
 /// folder: the project's name (`project`, as the page gives it) and the path.
-fn project_path<'a>(project: &str, name: &'a str) -> &'a str {
+pub(crate) fn project_path<'a>(project: &str, name: &'a str) -> &'a str {
     name.strip_prefix(project)
         .and_then(|rest| rest.strip_prefix('/'))
         .unwrap_or(name)
@@ -331,7 +331,7 @@ pub fn test_project(
     run: bool,
 ) -> String {
     match load_shared(project, &paths, &texts, targets) {
-        Ok(loaded) => test_answer(&loaded.session, known, true, run),
+        Ok(loaded) => test_answer(&loaded.session, known, Some(project), run),
         Err(failed) => failed,
     }
 }

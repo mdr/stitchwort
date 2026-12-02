@@ -541,6 +541,9 @@
   ul.tests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   ul.tests li { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
   ul.tests .detail { flex-basis: 100%; margin: 2px 0 0 calc(1.2em + 10px); font-family: var(--mono); font-size: 0.85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+  ul.tests button.testname { all: unset; cursor: pointer; color: inherit; text-decoration: underline dotted; text-underline-offset: 3px; }
+  ul.tests button.testname:hover { text-decoration-style: solid; }
+  ul.tests button.testname:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; border-radius: 3px; }
   ul.tests .mark { font-weight: 700; width: 1.2em; text-align: center; }
   ul.tests .pass .mark { color: var(--ok); }
   ul.tests .fail .mark { color: var(--bad); }
@@ -2965,6 +2968,21 @@ export def area: Shape -> Nat
       const runButton = el("button", { id: "run-tests", className: "primary", type: "button" }, "Run tests");
       runButton.addEventListener("click", () => { testsRunFor = src; answers.delete("test"); render(); });
       output.append(runButton);
+      // A test's name takes the editor to where it is declared.
+      const nameButton = (t) => {
+        const button = el("button", { type: "button", className: "testname" }, t.name);
+        if (!t.line) return button;
+        button.title = "Go to the test's definition";
+        button.addEventListener("click", () => {
+          if (project && t.file) { showLinkedLine(`${project.name}:${project.day}`, t.file, t.line); return; }
+          if (project) return;
+          const from = source.offset(t.line - 1, 0);
+          source.focus();
+          source.reveal(from);
+          source.flashLine(from);
+        });
+        return button;
+      };
       const lists = [];
       let list = null;
       let group = null;
@@ -2979,7 +2997,7 @@ export def area: Shape -> Nat
         }
         list.append(el("li", { className: t.notRun ? "notrun" : t.passed ? "pass" : "fail" },
           el("span", { className: "mark" }, t.notRun ? "○" : t.passed ? "✓" : unfinished ? "!" : "✗"),
-          el("span", {}, t.name + (t.passed || t.notRun ? "" : unfinished ? ` (${t.outcome})` : t.why ? ` (${t.why})` : t.detail ? ` (\`${t.detail.op}\` is False)` : " (evaluated to False)")),
+          el("span", {}, nameButton(t), (t.passed || t.notRun ? "" : unfinished ? ` (${t.outcome})` : t.why ? ` (${t.why})` : t.detail ? ` (\`${t.detail.op}\` is False)` : " (evaluated to False)")),
           el("span", { className: "how" }, t.notRun ? "not run" : t.cached ? "(cached)" : ""),
           ...(t.detail || t.part ? [el("div", { className: "detail" }, [
             ...(t.detail ? [`left:  ${t.detail.left}`, `right: ${t.detail.right}`] : []),

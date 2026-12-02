@@ -275,8 +275,8 @@ pub fn std_source(path: &str) -> String {
 
 /// Runs a program's tests, reusing the results in `known`:
 /// `{"ok": true, "tests": [{"name": …, "passed": …, "outcome": …, "cached": …,
-/// "detail": {"op": …, "left": …, "right": …}}],
-/// "added": "…"}`, where the outcome is `passed`, `failed` (a test that reaches
+/// "line": …, "detail": {"op": …, "left": …, "right": …}}],
+/// "added": "…"}` (`line` is where the test is declared, from 1), where the outcome is `passed`, `failed` (a test that reaches
 /// an unfinished `?` also has a `why`), or what the test
 /// ran out of. `known` is one `KEY passed` or `KEY failed` per line, and
 /// malformed lines are ignored; `added` is the results that weren't cached,
@@ -294,27 +294,27 @@ pub fn test(source: &str, known: &str, run: bool) -> String {
             let tests = session.elab.tests().len() + session.elab.broken_tests().len();
             return match failed.strip_suffix('}') {
                 Some(errors) if tests > 0 => {
-                    format!("{errors},{}}}", test_fields(&session, known, false, run))
+                    format!("{errors},{}}}", test_fields(&session, known, None, run))
                 }
                 _ => failed,
             };
         }
     };
-    test_answer(&session, known, false, run)
+    test_answer(&session, known, None, run)
 }
 
-/// [`test`]'s answer for a loaded session; each result also has its
-/// `namespace` if `with_namespace`.
-fn test_answer(session: &Session, known: &str, with_namespace: bool, run: bool) -> String {
+/// [`test`]'s answer for a loaded session; for a project (`Some(its name)`)
+/// each result also has its `namespace` and the `file` it is in.
+fn test_answer(session: &Session, known: &str, project: Option<&str>, run: bool) -> String {
     format!(
         r#"{{"ok":true,{}}}"#,
-        test_fields(session, known, with_namespace, run)
+        test_fields(session, known, project, run)
     )
 }
 
 /// `"tests": […], "added": "…"`, the part of [`test_answer`] that is the
 /// results.
-fn test_fields(session: &Session, known: &str, with_namespace: bool, run: bool) -> String {
+fn test_fields(session: &Session, known: &str, project: Option<&str>, run: bool) -> String {
     let cache = Cache::memory(known_results(known));
     let results = if run {
         session.run_tests_fast(&cache)
@@ -336,10 +336,21 @@ fn test_fields(session: &Session, known: &str, with_namespace: bool, run: bool) 
                 Outcome::Failed => "failed".to_string(),
                 Outcome::OutOfResources(e) => format!("no result: {e}"),
             };
-            let namespace = if with_namespace {
+            let namespace = if project.is_some() {
                 format!(r#","namespace":{}"#, json_string(&r.namespace))
             } else {
                 String::new()
+            };
+            // Where the test is declared: its line, and in a project its file.
+            let place = match session.test_place(&r.namespace, &r.name) {
+                Some((file, line)) => match project {
+                    Some(project) => format!(
+                        r#","file":{},"line":{line}"#,
+                        json_string(project::project_path(project, &file))
+                    ),
+                    None => format!(r#","line":{line}"#),
+                },
+                None => String::new(),
             };
             let detail = failure_json(r.detail.as_ref());
             let detail = match r.unfinished.as_ref().or(r.stopped.as_ref()) {
@@ -347,7 +358,7 @@ fn test_fields(session: &Session, known: &str, with_namespace: bool, run: bool) 
                 None => detail,
             };
             format!(
-                r#"{{"name":{}{namespace},"passed":{},"outcome":{},"cached":{},"notRun":{}{detail}}}"#,
+                r#"{{"name":{}{namespace}{place},"passed":{},"outcome":{},"cached":{},"notRun":{}{detail}}}"#,
                 json_string(&r.name),
                 r.outcome == Outcome::Passed,
                 json_string(&outcome),
