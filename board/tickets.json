@@ -1,5 +1,5 @@
 {
-  "next": 5600,
+  "next": 5601,
   "tickets": [
     {
       "id": 47,
@@ -37476,7 +37476,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5590 (Sonnet), 2 Dec 2026: traces with STITCHWORT_LSP_TRACE=1 show only a ~216 ms sweep step is ever cancelled; version 3's re-check of Day04.Proofs ran ~700 ms to completion and published after version 4 arrived ~100 ms in. Attempts to make the test reliable without a fix failed; chain patch in the lane's scratch (lane-5590/chain.patch, may be cleaned). Opus: concurrency in the live checker.",
+      "body": "From SW-5590 (Sonnet), 2 Dec 2026: traces with STITCHWORT_LSP_TRACE=1 show only a ~216 ms sweep step is ever cancelled; version 3's re-check of Day04.Proofs ran ~700 ms to completion and published after version 4 arrived ~100 ms in. Attempts to make the test reliable without a fix failed; chain patch in the lane's scratch (lane-5590/chain.patch, may be cleaned). Opus: concurrency in the live checker.\n\nModel result: Opus, worked, 27 min (est. 45). Cause: each step cleared the cancel flag after planning, losing an edit that arrived in the gap; now the checker clears it before taking edits, and answers ready while an edit waits are deferred.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37605,6 +37605,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5565 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5600,
+      "title": "LSP: rename, trial and lint-fix jobs on the checker thread use Session::cancellable, which clears the cancel flag as it starts, so a cancel arriving just before may be lost (as SW-5591 found for checks); confirm with a test, then move them to the checker-cleared scheme",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5591 (Opus), 2 Dec 2026; unconfirmed.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
