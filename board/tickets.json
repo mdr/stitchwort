@@ -37217,7 +37217,7 @@
     {
       "id": 5577,
       "title": "Playground: hovering a library function (List.length in 'List.length xs') shows no tooltip after SW-5559/SW-5574; browser test 'hovering a name shows its declaration and its documentation' times out waiting for the library function's tooltip (its first, user-name hover passes)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5577",
       "labels": [
