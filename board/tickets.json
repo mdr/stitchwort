@@ -38377,7 +38377,7 @@
     {
       "id": 5644,
       "title": "AoC 2026 bounds: state the log bounds as O (n * n.log2) rather than O (n * (n.log2 + 1)) (Matt, 2 Dec 2026): a std lemma that the two are the same class, and the top theorems of days 1 and 2 restated through it",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5644",
       "labels": [
@@ -38385,10 +38385,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt asked 2 Dec 2026 ~21:05 after reading dayBound: 'What's the + 1 in here?' then 'yes, do that please'. The AtMost lemmas may keep + 1 internally.",
+      "body": "Matt asked 2 Dec 2026 ~21:05 after reading dayBound: 'What's the + 1 in here?' then 'yes, do that please'. The AtMost lemmas may keep + 1 internally.\n\nModel result: Sonnet, worked, 7 min (est. 20).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "55acd37f6 ad45799d7 dee6aa5c4 1af065feb"
+      ]
     },
     {
       "id": 5645,
