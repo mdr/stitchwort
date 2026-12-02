@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Merge hook (flake.nix, `git-hooks`; SW-5578, D3879): `cargo check -p CRATE...`
+# for the crates under crates/ whose .rs files the merge changes, so a merge
+# that doesn't build is refused (55eda57f8 on main didn't).
+#
+# git runs pre-merge-commit for a merge without conflicts, and pre-commit
+# (at the commit that finishes the merge) for one that had them: the hook is
+# installed at both stages and does nothing unless MERGE_HEAD exists, so an
+# ordinary commit isn't checked. "Changed by the merge" is the index against
+# HEAD (our side).
+#
+# More than 90 s (HOOK_BUDGET), or no cargo on PATH, lets the merge through
+# with a warning. `git commit --no-verify` (or `git merge --no-verify`) skips it.
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=run-limited.sh
+. "$here/run-limited.sh"
+
+git rev-parse -q --verify MERGE_HEAD >/dev/null || exit 0
+root=$(git rev-parse --show-toplevel)
+
+crates=()
+for dir in $(git diff --cached --name-only HEAD -- 'crates/*.rs' | cut -d/ -f2 | sort -u); do
+  toml=$root/crates/$dir/Cargo.toml
+  [ -f "$toml" ] || continue
+  name=$(sed -n 's/^name[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p' "$toml" | head -1)
+  [ -n "$name" ] && crates+=(-p "$name")
+done
+[ ${#crates[@]} -gt 0 ] || exit 0
+
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "cargo-check-merge: no cargo on PATH; skipping the build check of this merge" >&2
+  exit 0
+fi
+
+budget=${HOOK_BUDGET:-90}
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+cd "$root" || exit 0
+run_limited "$budget" "$out" cargo check --quiet "${crates[@]}"
+rc=$?
+if [ $rc = 124 ]; then
+  echo "cargo-check-merge: over ${budget} s on \`cargo check ${crates[*]}\`; merge let through, check it yourself" >&2
+  exit 0
+fi
+if [ $rc != 0 ]; then
+  echo "cargo-check-merge: \`cargo check ${crates[*]}\` fails on this merge:" >&2
+  head -n 80 "$out" >&2
+  exit 1
+fi

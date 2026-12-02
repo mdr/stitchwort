@@ -422,6 +422,42 @@
                 # "no binary, skipped" warning too.
                 verbose = true;
               };
+              # Type-checks the staged .sw files' own namespaces (std files with
+              # `--std`) with the checkout's release binary: SW-5578, D3879;
+              # costs and limits in docs/reviews/SW-5578-commit-check-cost.md.
+              # Same path-not-store reasoning as stitchwort-fmt above.
+              stitchwort-check = {
+                enable = true;
+                name = "stitchwort check";
+                entry = "dev/hooks/stitchwort-check";
+                files = "\\.sw$";
+                language = "system";
+                verbose = true;
+              };
+              # `cargo check` of the crates a merge changes. Both stages: git
+              # runs pre-merge-commit only for a merge without conflicts, and
+              # pre-commit for one with (the script does nothing without
+              # MERGE_HEAD). `stages` is git-hooks.nix's
+              # modules/hook.nix:192-198, with "pre-merge-commit" in
+              # modules/supported-hooks.nix:11; pre-commit.nix:532 installs a
+              # shim per stage. always_run: the script reads the merge's
+              # changed files itself, since prek's file list at a merge stage
+              # isn't relied on.
+              cargo-check-merge = {
+                enable = true;
+                name = "cargo check (merge)";
+                entry = "${pkgs.writeShellScript "cargo-check-merge" ''
+                  PATH=${toolchainFor pkgs}/bin:$PATH exec ${pkgs.bash}/bin/bash dev/hooks/cargo-check-merge
+                ''}";
+                stages = [
+                  "pre-commit"
+                  "pre-merge-commit"
+                ];
+                always_run = true;
+                pass_filenames = false;
+                language = "system";
+                verbose = true;
+              };
               # tools/fmt's GLOSSARY.md and PROOF-MAP.md cite source lines;
               # an edit that moves a theorem breaks the quick tier's glossary
               # check (twice on 1 Dec 2026). 0.1 s; runs the checkout's script.
@@ -451,8 +487,14 @@
               # checkouts with no config yet (an older branch, before `nix
               # develop`): without this they fail every commit with "config
               # file not found". git-hooks.nix has no option for the flag.
-              if [ -n "''${common:-}" ] && ! grep -q -- --skip-on-missing-config "$common/hooks/pre-commit" 2>/dev/null; then
-                prek install --force --allow-missing-config -c .pre-commit-config.yaml
+              # Both shims (pre-commit, and pre-merge-commit for SW-5578).
+              if [ -n "''${common:-}" ]; then
+                for shim in pre-commit pre-merge-commit; do
+                  grep -q -- --skip-on-missing-config "$common/hooks/$shim" 2>/dev/null || {
+                    prek install --force --allow-missing-config -c .pre-commit-config.yaml -t pre-commit -t pre-merge-commit
+                    break
+                  }
+                done
               fi
             '';
             packages = hooks.enabledPackages ++ [
