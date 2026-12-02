@@ -38240,9 +38240,9 @@
     {
       "id": 5636,
       "title": "Proving guide: stating the unfolded time of a {Fail} map over a lambda (effect plumbing can't be written: use holes a byComputing equation solves, then the std lemma; argument order matters), or a tactic that states 'the unfolded time of f x'",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5636",
       "labels": [
         "kind:docs",
         "impact:medium"
