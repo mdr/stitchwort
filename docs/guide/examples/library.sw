@@ -137,6 +137,7 @@ def votes: Bag Text := ["tea", "coffee", "tea"].toBag
 test "how many" := votes.count "tea" == 2 ∧ votes.count "juice" == 0
 test "in all" := votes.size == 3 ∧ votes.toList == ["coffee", "tea", "tea"]
 test "the most common" := votes.mostCommon == Some "tea"
+test "all the most common" := ["tea", "coffee"].toBag.mostCommonAll == ["coffee", "tea"]
 test "take one" := (votes.take "tea").count "tea" == 1
 test "taken down to nothing" := (["tea"].toBag.take "tea") == Bag.empty
 test "the same counts" := votes == ["tea", "tea", "coffee"].toBag

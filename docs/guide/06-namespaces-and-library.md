@@ -407,7 +407,7 @@ test "insertNew: first repeat" := firstRepeat [3, 1, 4, 1, 5] == Some 1 ∧ firs
 
 ### Bag
 
-`Bag k` counts things: a multiset, items with how many of each. `xs.toBag` counts a list, `bag.count x` is how many `x` there are (0 for none), `add`, `addCount` and `take` change one item's count, `size` is the number of items in all, `toList` lists them in order with their repeats, `toSet` gives the distinct items, `entries` lists each distinct item once with its count, in item order (`[3, 1, 3].toBag.entries` is `[(1, 1), (3, 2)]`), and `mostCommon` finds the item with the largest count (the smallest on a tie, `None` for an empty bag). Reach for `entries` rather than `bag.counts` to walk the counts: the library proves what it lists (`Bag.memEntries`, `Bag.entriesDistinct`, `Bag.sumEntries`), so a proof never needs the map. `bag.counts` is the `Map` of counts, for reading. `x ∈ bag` is membership, `bag.contains x = True`, as it is on a set or a map, and `Bag.containsReads` reads it as a count of at least 1 (`examples/accept/bag-membership.sw`):
+`Bag k` counts things: a multiset, items with how many of each. `xs.toBag` counts a list, `bag.count x` is how many `x` there are (0 for none), `add`, `addCount` and `take` change one item's count, `size` is the number of items in all, `toList` lists them in order with their repeats, `toSet` gives the distinct items, `entries` lists each distinct item once with its count, in item order (`[3, 1, 3].toBag.entries` is `[(1, 1), (3, 2)]`), and `mostCommon` finds the item with the largest count (the smallest on a tie, `None` for an empty bag), and `mostCommonAll` lists every item tied for the largest count, in item order (`[2, 1, 2, 1, 3].toBag.mostCommonAll` is `[1, 2]`, and `[]` for an empty bag). Reach for `entries` rather than `bag.counts` to walk the counts: the library proves what it lists (`Bag.memEntries`, `Bag.entriesDistinct`, `Bag.sumEntries`), so a proof never needs the map. `bag.counts` is the `Map` of counts, for reading. `x ∈ bag` is membership, `bag.contains x = True`, as it is on a set or a map, and `Bag.containsReads` reads it as a count of at least 1 (`examples/accept/bag-membership.sw`):
 
 <!-- snippet: library.sw#bag -->
 ```stitchwort
@@ -416,6 +416,7 @@ def votes: Bag Text := ["tea", "coffee", "tea"].toBag
 test "how many" := votes.count "tea" == 2 ∧ votes.count "juice" == 0
 test "in all" := votes.size == 3 ∧ votes.toList == ["coffee", "tea", "tea"]
 test "the most common" := votes.mostCommon == Some "tea"
+test "all the most common" := ["tea", "coffee"].toBag.mostCommonAll == ["coffee", "tea"]
 test "take one" := (votes.take "tea").count "tea" == 1
 test "taken down to nothing" := (["tea"].toBag.take "tea") == Bag.empty
 test "the same counts" := votes == ["tea", "tea", "coffee"].toBag

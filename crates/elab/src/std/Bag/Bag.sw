@@ -139,6 +139,14 @@ def Bag.entries (bag: Bag k [ord := o]): List (k, Nat) := bag.counts.toList
 --| ([`Bag.mostCommonPresent`], [`Bag.mostCommonMax`], [`Bag.mostCommonNone`]). O(d).
 def Bag.mostCommon (bag: Bag k [ord := o]): Option k := bag.counts.maxKeyBy (x n => n)
 
+--| Every item with the largest count, in item order, and `[]` for an empty
+--| bag: `[2, 1, 2, 1, 3].toBag.mostCommonAll` is `[1, 2]`, where
+--| [`Bag.mostCommon`] keeps only the 1. A proof reads it through
+--| [`Bag.memMostCommonAll`], [`Bag.mostCommonAllLower`],
+--| [`Bag.mostCommonAllDistinct`], [`Bag.mostCommonAllNil`] and
+--| [`Bag.mostCommonInAll`], never the map. O(d).
+def Bag.mostCommonAll (bag: Bag k [ord := o]): List k := bag.counts.maxKeysBy (x n => n)
+
 -- Equality, order and printing
 
 --| Bags with the same map of counts are equal: their proofs are too.
@@ -478,6 +486,63 @@ theorem Bag.sizeTakeMostCommon ∀ (bag: Bag k [ord := o]) (x: k)
     (bag.take x).size < bag.size :=
   Bag.sizeTakeLess bag x (Bag.mostCommonPresent bag x found)
 
+--| An item is among `mostCommonAll`'s exactly when the bag holds it and no
+--| item is held more often.
+theorem Bag.memMostCommonAll ∀ [auto ord: Ord k] (bag: Bag k) (x: k):
+    x ∈ bag.mostCommonAll ↔ 0 < bag.count x ∧ ∀ (y: k) => bag.count y <= bag.count x :=
+  {
+    forward = member =>
+      let (n, there, atMost) := (Map.memMaxKeysBy bag.counts (y m => m) x).forward member
+      let counted := Bag.countSome bag x n there
+      Both (rewrite counted then bag.positive x n there) (y =>
+        rewrite counted then
+          match other: Map.get bag.counts y with
+            | None => byComputing
+            | Some m => atMost y m other),
+    backward = (Both present most) =>
+      match there: Map.get bag.counts x with
+        | Some n => (Map.memMaxKeysBy bag.counts (y m => m) x).backward (
+          n,
+          there,
+          (y m found =>
+            let atMost := most y
+            rewrite Bag.countSome bag y m found at atMost then atMost)
+        )
+  }
+
+--| An item the bag holds that `mostCommonAll` leaves out is held strictly
+--| less often than each item it lists: one held as often would be listed.
+theorem Bag.mostCommonAllLower ∀ [auto ord: Ord k] (bag: Bag k) (x y: k)
+    (present: 0 < bag.count x)
+    (out: x !in bag.mostCommonAll)
+    (listed: y ∈ bag.mostCommonAll):
+    bag.count x < bag.count y :=
+  let (Both _ most) := (Bag.memMostCommonAll bag y).forward listed
+  match Ord.lessOrLe (bag.count x) (bag.count y) with
+    | Inl below => below
+    | Inr atLeast =>
+      (out ((Bag.memMostCommonAll bag x).backward (Both present (z => Ord.leTrans _ _ _ (most z) atLeast)))).impossible
+
+--| `mostCommonAll` names no item twice.
+theorem Bag.mostCommonAllDistinct ∀ (bag: Bag k [ord := o]): List.Distinct bag.mostCommonAll :=
+  Map.maxKeysByDistinct bag.counts (x n => n)
+
+--| `mostCommonAll` is empty exactly for the empty bag.
+theorem Bag.mostCommonAllNil ∀ (bag: Bag k [ord := o]): bag.mostCommonAll = [] ↔ bag = Bag.empty := {
+  forward = none =>
+    Bag.ext bag Bag.empty (y =>
+      match there: Map.get bag.counts y with
+        | None => Map.getOrNone bag.counts y 0 there
+        | Some n => (Map.maxKeysByNotNil bag.counts (x m => m) y n there none).impossible),
+  backward = empty => rewrite empty
+}
+
+--| The item `mostCommon` finds is among `mostCommonAll`'s.
+theorem Bag.mostCommonInAll ∀ [auto ord: Ord k] (bag: Bag k) (x: k)
+    (found: bag.mostCommon = Some x):
+    x ∈ bag.mostCommonAll :=
+  (Bag.memMostCommonAll bag x).backward (Both (Bag.mostCommonPresent bag x found) (Bag.mostCommonMax bag x found))
+
 -- Containing
 
 --| `bag.contains x` reads as `x` having a count of at least 1.
@@ -495,6 +560,9 @@ test "bag: take down to nothing is empty" := ([7].toBag.take 7) == Bag.empty && 
 test "bag: take of an absent item" := Bag.example.take 9 == Bag.example
 test "bag: order of adding doesn't matter" := [1, 2, 1].toBag == [2, 1, 1].toBag
 test "bag: mostCommon" := Bag.example.mostCommon == Some 3 && (Bag.empty: Bag Nat).mostCommon == None
+test "bag: mostCommonAll, a tie" := [2, 1, 2, 1, 3].toBag.mostCommonAll == [1, 2]
+test "bag: mostCommonAll, one winner" := Bag.example.mostCommonAll == [3]
+test "bag: mostCommonAll, an empty bag" := (Bag.empty: Bag Nat).mostCommonAll == []
 test "bag: entries" := Bag.example.entries == [(1, 1), (2, 1), (3, 3)] && (Bag.empty: Bag Nat).entries == []
 test "bag: toSet" := Bag.example.toSet.toList == [1, 2, 3]
 test "bag: show" := "${Bag.example}" == "Bag.fromList [1, 2, 3, 3, 3]"
