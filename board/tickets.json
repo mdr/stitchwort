@@ -2306,7 +2306,7 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nStages 0-1 done on lane/SW-1382 (Opus, ~50 of 75 min): an AoC edit re-checks 3 namespaces instead of 322 (2.2-3.0 s vs 3.5-4.9 s), but the edit's diagnostics arrive at 0.7-0.85 s instead of 0.2-0.35 s, because navigation_index_for costs ~0.5 s a call whatever the filter. Orchestrator's call: don't merge stage 1 alone; stage 2 (per-step navigation answers) from the same branch, merge together.\n\nStages 0-2 merged (Opus, ~50 + 60 min; est. 75 + 60). Native, whole AoC, edit to Day02: diagnostics 0.19-0.36 s → 81-89 ms; whole re-check 3.5-4.9 s (322 steps) → 0.17-0.65 s (3 steps); answers 1.3-1.6 s → ~80 ms. Playground (browser test, an edit of Proofs/Part1.sw): published after 973 ms vs 1002 ms before: little change there, its openScope already kept the cone small; its time is in ticks (3 × ~460 ms). Verified on main: 186 driver/LSP/hover tests + 3 browser tests. Stages 3-4 remain (stage 4: per-declaration re-check).\n\nFrom SW-5568 (2 Dec 2026): in the playground a proof-file edit still re-elaborates its whole namespace (Proofs, 4 files): ~300 ms in wasm (native 263-277 ms). Per-file or per-declaration re-check inside a namespace (stage 4) is the lever; estimated 2-4x, not measured.",
+      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nStages 0-1 done on lane/SW-1382 (Opus, ~50 of 75 min): an AoC edit re-checks 3 namespaces instead of 322 (2.2-3.0 s vs 3.5-4.9 s), but the edit's diagnostics arrive at 0.7-0.85 s instead of 0.2-0.35 s, because navigation_index_for costs ~0.5 s a call whatever the filter. Orchestrator's call: don't merge stage 1 alone; stage 2 (per-step navigation answers) from the same branch, merge together.\n\nStages 0-2 merged (Opus, ~50 + 60 min; est. 75 + 60). Native, whole AoC, edit to Day02: diagnostics 0.19-0.36 s → 81-89 ms; whole re-check 3.5-4.9 s (322 steps) → 0.17-0.65 s (3 steps); answers 1.3-1.6 s → ~80 ms. Playground (browser test, an edit of Proofs/Part1.sw): published after 973 ms vs 1002 ms before: little change there, its openScope already kept the cone small; its time is in ticks (3 × ~460 ms). Verified on main: 186 driver/LSP/hover tests + 3 browser tests. Stages 3-4 remain (stage 4: per-declaration re-check).\n\nFrom SW-5568 (2 Dec 2026): in the playground a proof-file edit still re-elaborates its whole namespace (Proofs, 4 files): ~300 ms in wasm (native 263-277 ms). Per-file or per-declaration re-check inside a namespace (stage 4) is the lever; estimated 2-4x, not measured.\n\nFrom SW-5592 (2 Dec 2026): the commit hook's remaining cost on tools/fmt is the edited namespace's own recheck: Syntax ~14-30 s, Fmt ~38 s. Per-file or per-declaration recheck would cut commit time too.",
       "created": "2026-11-05",
       "updated": "2026-12-02",
       "commits": [
@@ -37442,9 +37442,9 @@
     {
       "id": 5589,
       "title": "stitchwort dev term NAME: print a definition's elaborated kernel term (and derived ones like f.time) from the CLI; lanes reading glue or derivations needed a test build to see one",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5589",
       "labels": [
         "kind:feature",
         "impact:low"
@@ -37502,7 +37502,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5578 step 2, 2 Dec 2026: FollowsBase.sw (own namespace Syntax.FollowsBase) 3.5 s; Lexer.sw (Syntax) 62.9 s; Rules.sw (Fmt) 79.6 s. Passing the file alone gives false errors (it needs its namespace's other files).",
+      "body": "From SW-5578 step 2, 2 Dec 2026: FollowsBase.sw (own namespace Syntax.FollowsBase) 3.5 s; Lexer.sw (Syntax) 62.9 s; Rules.sw (Fmt) 79.6 s. Passing the file alone gives false errors (it needs its namespace's other files).\n\nModel result: Sonnet (Overmind), worked, 29 min (est. 40). --exact; after adding a definition Lexer.sw 89 s (capped) → 14 s, Rules.sw 90 s (capped) → 39 s; a whitespace edit gains nothing (the namespace's own recheck, 30-38 s, remains: per-declaration recheck is SW-1382 stage 4). Trade-off (orchestrator's call): the hook no longer checks sub-namespaces that import the edited one; the rolling check catches those.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
