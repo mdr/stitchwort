@@ -1026,12 +1026,30 @@ fn every_membership_hint_is_accounted_for() {
             .after
             .get("src/cases.sw")
             .map_or(MEMBERSHIP_CASES, |t| t.as_str());
-        assert!(text.contains("y ∈ Set.empty"), "{report:?}");
-        assert!(!text.contains("Set.contains Set.empty"), "{text}");
         assert!(text.contains("again: y ∈ xs"), "{text}");
+        // `nothingSeen`'s membership is the conclusion of a bounded
+        // quantifier, `∀ (y: Nat) => y ∈ Set.empty → y ∈ []` once fixed, which
+        // `L-BOUNDED-FORALL` wants written `∀ ((y: Nat) ∈ Set.empty) => y ∈ []`.
+        // A fix may not leave a new diagnostic in the declaration, so this one
+        // is refused with that reason and the statement stays as written.
+        assert!(text.contains("Set.contains Set.empty y = True"), "{text}");
         let accounted = report.applied.len() + report.skipped.len() + report.refused.len();
         assert_eq!(accounted, hints, "{report:?}");
-        assert!(report.refused.is_empty(), "{report:?}");
+        assert_eq!(
+            applied(&report),
+            [
+                ("membership", Some("spread")),
+                ("membership", Some("inProof")),
+            ]
+        );
+        let refused: Vec<(&str, Option<&str>)> = (report.refused.iter())
+            .map(|f| (f.lint, f.declaration.as_deref()))
+            .collect();
+        assert_eq!(refused, [("membership", Some("nothingSeen"))]);
+        assert!(
+            report.refused[0].reason.contains("L-BOUNDED-FORALL"),
+            "{report:?}"
+        );
     })
 }
 
