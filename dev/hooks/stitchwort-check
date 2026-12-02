@@ -9,9 +9,10 @@
 # - examples/accept/FILE.sw (no project): that file, from its folder;
 # - a file in a project (the nearest folder above with a stitchwort.yaml: aoc,
 #   tools/fmt, games/rogue, an examples/projects/accept project, ...): the
-#   file's own `namespace` (`check` includes the namespaces under it), from
-#   the project folder. Not docs/, examples that must fail (a `reject` or
-#   `goals` folder), or a file with no `namespace` line.
+#   file's own `namespace` alone (`check --exact`: not the namespaces under
+#   it, so a file in `Syntax` or `Fmt` takes seconds, not a whole project's
+#   check; SW-5592), from the project folder. Not docs/, examples that must
+#   fail (a `reject` or `goals` folder), or a file with no `namespace` line.
 # The check cache is on and STITCHWORT_JOBS is 2. Open holes pass: `check`
 # fails on them in a project whose stitchwort.yaml says `open-goals: error`
 # (aoc), so a failure with a "goals open" line and no "errors" line is let through.
@@ -59,8 +60,7 @@ for file in "$@"; do
   printf '%s\t%s\n' "$dir" "$ns" >>"$pairs"
 done
 
-# The jobs to run, each "folder|args". A namespace under another listed one
-# is covered by it.
+# The jobs to run, each "folder|args".
 jobs=()
 if [ ${#std_files[@]} -gt 0 ]; then
   jobs+=(".|--std --std-dir $root/$std ${std_files[*]}")
@@ -70,15 +70,7 @@ for f in "${examples[@]+"${examples[@]}"}"; do
 done
 for dir in $(cut -f1 "$pairs" | sort -u); do
   mine=$(awk -F'\t' -v d="$dir" '$1 == d { print $2 }' "$pairs" | sort -u)
-  nss=()
-  for ns in $mine; do
-    covered=0
-    for other in $mine; do
-      [ "$other" != "$ns" ] && [[ $ns == "$other".* ]] && covered=1
-    done
-    [ $covered = 0 ] && nss+=("$ns")
-  done
-  jobs+=("$dir|${nss[*]}")
+  jobs+=("$dir|--exact $mine")
 done
 [ ${#jobs[@]} -gt 0 ] || exit 0
 

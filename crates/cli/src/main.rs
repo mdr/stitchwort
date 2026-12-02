@@ -473,6 +473,13 @@ enum Command {
         /// the project, each with every namespace under it (`Day04` also
         /// checks `Day04.Proofs`, not `Day040`); not both
         targets: Vec<String>,
+        /// Check only the namespaces named, not the namespaces under them
+        /// (`Day04` without `Day04.Proofs`), and what they import, as
+        /// imports are always checked or loaded from the cache. For a
+        /// namespace with many sub-namespaces, such as a commit hook's
+        /// check of one edited file, in a project (not with `--std`)
+        #[arg(long, conflicts_with_all = ["std", "only", "fix"])]
+        exact: bool,
         /// Make an open goal (`?`) an error, so a check with one fails. By
         /// default an open goal is a warning (D3817); `check: open-goals:
         /// error` in `stitchwort.yaml` does the same for a project. Only
@@ -1735,6 +1742,7 @@ fn run(cli: Cli) -> ExitCode {
             targets,
             std: false,
             strict: _,
+            exact,
             project,
             warnings: _,
             index,
@@ -1757,6 +1765,7 @@ fn run(cli: Cli) -> ExitCode {
             project.as_deref(),
             index.as_deref(),
             &only,
+            exact,
             (expand_repeatedly, expand_walk, expand_facts, stdout),
             &counterexamples,
             &cache,
@@ -1819,6 +1828,7 @@ fn run(cli: Cli) -> ExitCode {
                 project.as_deref(),
                 None,
                 &[],
+                false,
                 (false, false, false, false),
                 &CounterexampleArgs::default(),
                 &cache,
@@ -3064,6 +3074,7 @@ fn check(
     project: Option<&Path>,
     index: Option<&str>,
     only: &[String],
+    exact: bool,
     (expand, expand_walk, expand_facts, to_stdout): (bool, bool, bool, bool),
     counterexamples: &CounterexampleArgs,
     cache: &CacheArgs,
@@ -3156,6 +3167,8 @@ fn check(
         }
     } else if targets.is_empty() {
         Target::Everything
+    } else if exact {
+        Target::Namespaces(targets.to_vec())
     } else {
         Target::Subtrees(targets.to_vec())
     };
