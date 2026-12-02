@@ -1,5 +1,5 @@
 {
-  "next": 5584,
+  "next": 5585,
   "tickets": [
     {
       "id": 47,
@@ -37328,6 +37328,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5578, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5584,
+      "title": "Server (LSP) tests still pin qualified hover names after SW-5559: lsp::hover_shows_the_doc (lsp.rs:632), lsp::parameter_defaults_show_in_hover_and_completion (lsp.rs:2970), lsp::hover_shows_the_parameters_by_name (lsp.rs:687); grep the server and LSP tests for every other 'Main.'/'Std.' hover expectation and update them; run the whole lsp:: hover set by name",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5584",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Overmind's cycle acdf35478 found three (fixed in a partial commit); the orchestrator's rerun found these. Each should be a wording update, but check each new text is right (short where the file allows, qualified where it doesn't).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
