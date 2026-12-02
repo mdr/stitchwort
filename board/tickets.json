@@ -37268,7 +37268,7 @@
     {
       "id": 5580,
       "title": "f.time follows the runtime (D3873's principle) for constants and if-glue: (a) a constant (no parameters) is charged as the runtime computes it: check whether JS/native compute top-level constants once, and make counter and derivation agree with that; (b) if/==/< glue: Decidable.elim compiles to a branch (crates/js/src/expr.rs:361), so 'if n < 3' should cost the comparison, not 5 calls; make derivation, counter and docs/syntax.md's 'Time functions' agree; add each shape to cost_audit SHAPES",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5580",
       "labels": [
@@ -37276,7 +37276,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "SW-5564 review (docs/reviews/SW-5564-time-review.md) findings 1 and 3. Orchestrator's call (2 Dec 2026): both follow D3873 ('the runtime's costs'), so no new D question; if the runtime check shows constants are recomputed per use, charge per use instead and say so.",
+      "body": "SW-5564 review (docs/reviews/SW-5564-time-review.md) findings 1 and 3. Orchestrator's call (2 Dec 2026): both follow D3873 ('the runtime's costs'), so no new D question; if the runtime check shows constants are recomputed per use, charge per use instead and say so.\nLane (Opus, 2 Dec 15:39-16:00): all three runtimes compute a constant once (machine/native at first use, JS at module load), so constants stay free in f.time and the counter now computes their values uncounted; if/comparison glue (Bool.ifThenElse, Decidable.elim, Decidable.holds, Bool.not, decisions built without a case: Env::is_if_glue) is no call in either. ifLt 5 -> 2, ifBool 2 -> 1, isZero 4 -> 2, useK2-style 9 -> 5. Also fixed the two repository guards stage 2 broke (bare body reads, unguarded recursion in time.rs). cost-pilot closed forms and snapshot unchanged; prelude hashes unchanged.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37284,7 +37284,7 @@
     {
       "id": 5581,
       "title": "Cost counter counts calls inside proof arguments (reference.rs Term::App evaluates every argument) while f.time correctly doesn't (proofs are erased): skip proof arguments in the counter; add a shape with a call in a proof argument to cost_audit",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5580",
       "labels": [
@@ -37292,7 +37292,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "SW-5564 review finding 2.\n\nFolded into SW-5580's lane (both change the counter in reference.rs).",
+      "body": "SW-5564 review finding 2.\n\nFolded into SW-5580's lane (both change the counter in reference.rs).\nLane: counter computes proof arguments (proof-marked parameters, and proof applications) uncounted; derivation skips proof-position arguments. withProof 6 -> 4 counted, matching f.time.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
