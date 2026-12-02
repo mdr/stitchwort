@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TYPE-MISMATCH] Error: `rewrite` couldn't work out a function this rule takes
+    ╭─[ reject/rewrite-function-argument-not-inferred.sw:12:11 ]
+    │
+ 12 │   rewrite Map.getAlter bag next, found then
+    │           ──────────┬──────────  
+    │                     ╰──────────── this rule's equation has a function argument that is left to be inferred, and the goal doesn't determine it
+    │ 
+    │ Note: write that argument out: in a proof about a program's lambda, write the program's lambda again (docs/syntax.md, "Clause lambdas")
+────╯

@@ -821,6 +821,30 @@ impl Equation {
     }
 }
 
+/// What went wrong flipping the rule's proof for a rewrite of the goal. The
+/// flip is the compiler's own call, never written in the source, so the
+/// pipe's message would blame a `|>` that isn't there. It fails when the
+/// proof's type has an unknown applied to arguments (a function the lemma
+/// takes, as `Map.getAlter`'s `f`) that nothing in the rule fixes.
+fn flip_failed(rule: &RewriteRule, error: Diagnostic) -> Diagnostic {
+    if error.code != "E-TYPE-MISMATCH" || !error.message.starts_with("the value piped in") {
+        return error;
+    }
+    Diagnostic::error(
+        "E-TYPE-MISMATCH",
+        "`rewrite` couldn't work out a function this rule takes",
+    )
+    .with_label(
+        rule.proof.span(),
+        "this rule's equation has a function argument that is left to be inferred, and the goal \
+         doesn't determine it",
+    )
+    .with_note(
+        "write that argument out: in a proof about a program's lambda, write the program's lambda \
+         again (docs/syntax.md, \"Clause lambdas\")",
+    )
+}
+
 /// Elaborates the rule into an [`Equation`], in `cx`'s context: under a
 /// binder, its `_`s may stand for terms that mention the bound variables.
 /// Explicit arguments left off the end are unknowns, as if written `_`
@@ -907,7 +931,7 @@ fn elaborate_rule(cx: &mut Ctx, rule: &RewriteRule, place: Place) -> Result<Equa
             span: rule.proof.span(),
             dot: false,
         };
-        lemma(cx, Builtin::EqFlipped, &[piped])?
+        lemma(cx, Builtin::EqFlipped, &[piped]).map_err(|error| flip_failed(rule, error))?
     };
     Ok(Equation {
         carrier,
