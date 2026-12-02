@@ -4,7 +4,7 @@
 namespace Aoc.Year2018.Day04.Proofs
 import Aoc.Year2018.Day04 (..)
 import Aoc.Year2018.Day04.Spec (..)
-import Std (Bool, Eq, List, Map, Nat, NonEmptyList, Option)
+import Std (Bag, Bool, Eq, List, Map, Nat, NonEmptyList, Option)
 
 --| A nap lasts as many minutes as it has.
 theorem napLength ∀ (nap: Nap): nap.length = nap.awake.value - nap.asleep.value :=
@@ -165,3 +165,62 @@ theorem positiveWins ∀ [auto ord: Ord k] [m: Map k v] [f: k → v → Nat] [sc
     | None =>
       let zero := scores.right key there
       arithmetic
+
+--| `score` is how often `bag` holds each item. A bag counts every item, 0
+--| for one it lacks, so its winners compare with every key directly.
+def Counted [auto ord: Ord k] (bag: Bag k) (score: k → Nat): Prop := ∀ (key: k) => bag.count key = score key
+
+--| One of a bag's most common items scores at least as much as any key.
+theorem countedAtLeast ∀ [auto ord: Ord k] [bag: Bag k] [score: k → Nat]
+    (counted: Counted bag score) (winner: k)
+    (won: winner ∈ bag.mostCommonAll) (other: k):
+    score other ≤ score winner :=
+  let (_, most) := (Bag.memMostCommonAll bag winner).forward won
+  arithmetic [most other, counted other, counted winner]
+
+--| A bag's only most common item, scoring anything, beats every other key.
+theorem countedOnlyBeats ∀ [auto ord: Ord k] [bag: Bag k] [score: k → Nat]
+    (counted: Counted bag score) (winner: k)
+    (won: bag.mostCommonAll = [winner])
+    (positive: 0 < score winner) (other: k)
+    (differs: other ≠ winner):
+    score other < score winner :=
+  let listed: winner ∈ bag.mostCommonAll := rewrite won then Inl byComputing
+  rewrite <- counted other, <- counted winner then
+    match held: bag.count other with
+      | 0 => arithmetic [counted winner, positive]
+      | Succ _ =>
+        let out: other ∉ bag.mostCommonAll := inList =>
+          let inWinner := rewrite won at inList then inList
+          match inWinner with
+            | Inl same => differs same.flipped
+            | Inr nothing => nothing.impossible
+        arithmetic [Bag.mostCommonAllLower bag other winner (arithmetic [held]) out listed, held]
+
+--| With two most common items tied, no key beats every other.
+theorem countedTiedNoneBeats ∀ [auto ord: Ord k] [bag: Bag k] [score: k → Nat] [first second: k] [rest: List k]
+    (counted: Counted bag score)
+    (tied: bag.mostCommonAll = [first, second, ..rest]) (best: k)
+    (beatsAll: ∀ (other: k) => other ≠ best → score other < score best):
+    Void :=
+  let firstIn: first ∈ bag.mostCommonAll := rewrite tied then Inl byComputing
+  let secondIn: second ∈ bag.mostCommonAll := rewrite tied then Inr (Inl byComputing)
+  match firstBest: first == best with
+    | False => arithmetic [beatsAll first firstBest.read, countedAtLeast counted first firstIn best]
+    | True =>
+      match secondBest: second == best with
+        | False => arithmetic [beatsAll second secondBest.read, countedAtLeast counted second secondIn best]
+        | True =>
+          let distinct := Bag.mostCommonAllDistinct bag
+          let (firstOut, _) := rewrite tied at distinct then distinct
+          firstOut (Inl (Eq.trans secondBest.read firstBest.read.flipped))
+
+--| A bag holding an item that scores anything has a most common item.
+theorem countedPositiveWins ∀ [auto ord: Ord k] [bag: Bag k] [score: k → Nat]
+    (counted: Counted bag score) (key: k)
+    (positive: 0 < score key)
+    (none: bag.mostCommonAll = []):
+    Void :=
+  let empty := (Bag.mostCommonAllNil bag).forward none
+  let zero: bag.count key = 0 := rewrite empty then Bag.countEmpty key
+  arithmetic [counted key, zero, positive]
