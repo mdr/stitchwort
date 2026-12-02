@@ -38172,7 +38172,7 @@
     {
       "id": 5632,
       "title": "JS extraction's reachability scan (crates/rt/src/specialise.rs, scan) follows proof terms inside a run body: a rewrite naming List.length in a proof-only field pulled List.length/lengthOnto into dictionary.js as dead code; erase proofs (proof-only fields, Prop arguments) before scanning",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -38180,7 +38180,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5630 (Sonnet), 2 Dec 2026; worked around in Map.Raw.fromSorted with Map.Spec.countEntriesLe.",
+      "body": "From SW-5630 (Sonnet), 2 Dec 2026; worked around in Map.Raw.fromSorted with Map.Spec.countEntriesLe.\n\nFixed: scan skips erased def arguments (def_shape mask) and erased ctor fields. Test extract::proof_only_helpers_are_not_emitted (example proof-only-helpers.sw) failed before, passes after; 8 extraction JS snapshots shrank (unreachable helpers only).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
