@@ -1960,7 +1960,15 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   definition whose body is a lambda (`def addTo (n: Nat): Nat → Nat := k =>
   k + n`) has the lambda's parameter among its own, so its call counts 1.
   A named function passed where a function is taken (`∘`'s two) costs what
-  a call of it does, as below.
+  a call of it does, as below. A call of a function value with all its
+  arguments, own and the value's (`sumReversed xs`, `addTo n x`), costs its
+  time on them, so `def solve (xs: List Nat): Nat := sumReversed xs + 1`
+  has `solve.time`; the constant's value is computed once, as the runtimes
+  do, and isn't charged where it is used. Passed as a function
+  (`xss.map sumReversed`, `xs.foldLeft 0 addTo`), it costs the same per
+  call. A call given only some of them (`addTo n` on its own, which the
+  runtimes compute once and then call the closure) has no known cost
+  (`E-NO-TIME`).
 - **A function that can only fail** (D3880, SW-5605): a definition whose
   row has only abilities whose every operation returns `Empty` (`{Fail}`,
   `{Abort}`) is timed up to its first failure, since no handler can resume

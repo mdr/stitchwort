@@ -101,6 +101,11 @@
 //! as `g ∘ h` applied. A definition with parameters is a call and keeps its
 //! `1 +`. A named function passed as a function argument (`g`, `h`) is
 //! charged as the lambda `x => g … x` ([`Walk::named_cost_function`]).
+//! A call of such a definition on its own and eta arguments costs its time
+//! function on all of them: the runtimes compute a constant's value once,
+//! uncounted where it is used, and the call is the closure's on the eta
+//! arguments. A call given fewer is refused: it computes the closure once,
+//! and each later call of it costs only the closure's calls.
 //!
 //! **Parameter order.** `f.time` (and `f.failTime`) takes `f`'s own
 //! parameters, then the eta parameters, then a cost parameter for each
@@ -481,15 +486,36 @@ impl Elaborator {
         Ok((ids, members))
     }
 
-    /// Whether a call of `id` is charged by a time function of its own.
+    /// Whether a call of `id` is charged by a time function of its own: a
+    /// constant only if its value is a function, applied where it is
+    /// called.
     fn charged_by_time(&self, id: DefId) -> bool {
         let def = self.kernel.def(id);
         !def.proof()
             && !def.ty().is_type_former_type()
-            && def.arity() > 0
+            && (def.arity() > 0 || is_function(def.ty()))
             && !self.kernel.env.builtins().has_native(id)
             && self.kernel.env.row_glue(id).is_none()
             && !self.kernel.env.is_effect_plumbing(id)
+    }
+
+    /// How many parameters the function value `id` returns takes past its
+    /// own ([`Member::eta`]): a full call of it supplies them too.
+    fn eta_arity(&self, id: DefId) -> usize {
+        let def = self.kernel.def(id);
+        let mut ty = def.ty().strip_loc();
+        for _ in 0..def.arity() {
+            let Term::Pi(_, _, _, cod, _) = ty else {
+                return 0;
+            };
+            ty = cod.strip_loc();
+        }
+        let mut n = 0;
+        while let Term::Pi(_, _, _, cod, _) = ty {
+            n += 1;
+            ty = cod.strip_loc();
+        }
+        n
     }
 
     /// Reads `id`'s parameters off its type, refusing what time functions
@@ -1761,7 +1787,7 @@ impl Walk<'_> {
     ) -> std::result::Result<Callee, Why> {
         let g = &self.e.kernel;
         let def = g.def(id);
-        if def.proof() || def.arity() == 0 {
+        if def.proof() || (def.arity() == 0 && !self.e.charged_by_time(id)) {
             return Ok(Callee::Free);
         }
         if g.env.builtins().has_native(id) {
@@ -2131,13 +2157,19 @@ impl Walk<'_> {
                 {
                     return self.method_call_cost(method, &args, d);
                 }
-                if args.len() != def.arity() {
+                // A function value's call takes the value's parameters too
+                // ([`Member::eta`]); its time function is on all of them.
+                let takes = if self.e.charged_by_time(*id) {
+                    def.arity() + self.e.eta_arity(*id)
+                } else {
+                    def.arity()
+                };
+                if args.len() != takes {
                     return Err(format!(
-                        "it applies `{}` to {} arguments where it takes {}: a partly \
+                        "it applies `{}` to {} arguments where it takes {takes}: a partly \
                          applied function, or one returned, has no known cost",
                         def.name(),
                         args.len(),
-                        def.arity()
                     ));
                 }
                 // An argument for a proof parameter is erased: never computed.
@@ -2431,8 +2463,17 @@ impl Walk<'_> {
             };
             ty = cod.strip_loc();
         }
+        // The function value's parameters too, unless the arguments given
+        // already make the call: that is computed once, where it is passed,
+        // and each call of the closure it returns costs only that closure's
+        // calls.
+        let takes = if given.len() < def.arity() || def.arity() == 0 {
+            def.arity() + self.e.eta_arity(*id)
+        } else {
+            def.arity()
+        };
         let mut names = Vec::new();
-        for _ in given.len()..def.arity() {
+        for _ in given.len()..takes {
             let Term::Pi(x, Icit::Explicit, _, cod, mark) = ty else {
                 return Err(refused().into());
             };
