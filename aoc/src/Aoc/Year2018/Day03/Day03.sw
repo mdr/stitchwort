@@ -72,6 +72,7 @@ def Rect.right (rect: Rect): Nat := rect.corner.x + rect.size.width
 --| Just past the rectangle's bottom edge.
 def Rect.bottom (rect: Rect): Nat := rect.corner.y + rect.size.height
 
+--| Whether the square inch `point` is within the rectangle.
 def Rect.contains (rect: Rect) (point: Point): Bool :=
   rect.corner.x ≤ point.x && point.x < rect.right && rect.corner.y ≤ point.y && point.y < rect.bottom
 

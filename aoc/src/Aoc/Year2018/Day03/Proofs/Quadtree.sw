@@ -20,8 +20,6 @@ def quadPoints (level: Nat) (origin: Point): List Point := match level with
         ++ (quadPoints below { x = origin.x, y = origin.y + half }
           ++ quadPoints below { x = origin.x + half, y = origin.y + half }))
 
-theorem powTwoSucc ∀ (below: Nat): Nat.pow 2 (Succ below) = Nat.pow 2 below * 2 := byComputing
-
 --| Every square inch `quadPoints` lists is in the square.
 theorem quadPointsInside ∀ (level: Nat) (origin point: Point)
     (member: point ∈ quadPoints level origin):
@@ -29,64 +27,44 @@ theorem quadPointsInside ∀ (level: Nat) (origin point: Point)
   match level with
     | Zero =>
       match member with
-        | Inl same => rewrite <- same then (arithmetic, arithmetic, arithmetic, arithmetic)
+        | Inl same => rewrite <- same then arithmetic
         | Inr nothing => nothing.impossible
     | Succ below =>
-      let half := Nat.pow 2 below
-      let twice := powTwoSucc below
       match List.memAppend point _ _ member with
-        | Inl inTopLeft =>
-          let (left, (right, (top, bottom))) := quadPointsInside below origin point inTopLeft
-          (arithmetic, arithmetic, arithmetic, arithmetic)
+        | Inl inTopLeft => arithmetic [quadPointsInside below _ point inTopLeft]
         | Inr rest =>
           match List.memAppend point _ _ rest with
-            | Inl inTopRight =>
-              let (left, (right, (top, bottom))) :=
-                quadPointsInside below { x = origin.x + half, y = origin.y } point inTopRight
-              (arithmetic, arithmetic, arithmetic, arithmetic)
+            | Inl inTopRight => arithmetic [quadPointsInside below _ point inTopRight]
             | Inr lower =>
               match List.memAppend point _ _ lower with
-                | Inl inBottomLeft =>
-                  let (left, (right, (top, bottom))) :=
-                    quadPointsInside below { x = origin.x, y = origin.y + half } point inBottomLeft
-                  (arithmetic, arithmetic, arithmetic, arithmetic)
-                | Inr inBottomRight =>
-                  let (left, (right, (top, bottom))) :=
-                    quadPointsInside below { x = origin.x + half, y = origin.y + half } point inBottomRight
-                  (arithmetic, arithmetic, arithmetic, arithmetic)
+                | Inl inBottomLeft => arithmetic [quadPointsInside below _ point inBottomLeft]
+                | Inr inBottomRight => arithmetic [quadPointsInside below _ point inBottomRight]
 
 --| `quadPoints` lists every square inch of the square.
 theorem quadPointsCover ∀ (level: Nat) (origin point: Point) (inside: (square level origin).contains point):
     point ∈ quadPoints level origin :=
-  let (left, (right, (top, bottom))) := inside
   match level with
     | Zero =>
       match point, origin with
         | { x, y }, { x = ox, y = oy } => Inl (rewrite (arithmetic: ox = x), (arithmetic: oy = y))
     | Succ below =>
       let half := Nat.pow 2 below
-      let twice := powTwoSucc below
       let topRight: Point := { x = origin.x + half, y = origin.y }
       let bottomLeft: Point := { x = origin.x, y = origin.y + half }
       let bottomRight: Point := { x = origin.x + half, y = origin.y + half }
       match across: point.x < origin.x + half, down: point.y < origin.y + half with
-        | True, True =>
-          List.memAppendLeft point _ _
-            (quadPointsCover below origin point ((arithmetic, arithmetic, arithmetic, arithmetic)))
+        | True, True => List.memAppendLeft point _ _ (quadPointsCover below origin point (arithmetic))
         | False, True =>
           List.memAppendRight point _ _
-            (List.memAppendLeft point _ _
-              (quadPointsCover below topRight point ((arithmetic, arithmetic, arithmetic, arithmetic))))
+            (List.memAppendLeft point _ _ (quadPointsCover below topRight point (arithmetic)))
         | True, False =>
           List.memAppendRight point _ _
             (List.memAppendRight point _ _
-              (List.memAppendLeft point _ _
-                (quadPointsCover below bottomLeft point ((arithmetic, arithmetic, arithmetic, arithmetic)))))
+              (List.memAppendLeft point _ _ (quadPointsCover below bottomLeft point (arithmetic))))
         | False, False =>
           List.memAppendRight point _ _
             (List.memAppendRight point _ _
-              (List.memAppendRight point _ _
-                (quadPointsCover below bottomRight point ((arithmetic, arithmetic, arithmetic, arithmetic)))))
+              (List.memAppendRight point _ _ (quadPointsCover below bottomRight point (arithmetic))))
 
 --| `quadPoints` lists no square inch twice: the quarters don't overlap.
 theorem quadPointsDistinct ∀ (level: Nat) (origin: Point): List.Distinct (quadPoints level origin) := match level with
@@ -100,20 +78,20 @@ theorem quadPointsDistinct ∀ (level: Nat) (origin: Point): List.Distinct (quad
     let others := List.append (quadPoints below topRight) lower
     let lowerApart: List.Disjoint (quadPoints below bottomLeft) (quadPoints below bottomRight) :=
       List.allOfMem _ _ (point inLeft inRight =>
-        let (_, (leftEnd, _)) := quadPointsInside below bottomLeft point inLeft
+        let (_, leftEnd, _) := quadPointsInside below bottomLeft point inLeft
         let (rightStart, _) := quadPointsInside below bottomRight point inRight
         arithmetic)
     let topRightApart: List.Disjoint (quadPoints below topRight) lower := List.allOfMem _ _ (point inTopRight inLower =>
-      let (_, (_, (_, topEnd))) := quadPointsInside below topRight point inTopRight
+      let (_, _, _, topEnd) := quadPointsInside below topRight point inTopRight
       match List.memAppend point _ _ inLower with
         | Inl inBottomLeft =>
-          let (_, (_, (lowerStart, _))) := quadPointsInside below bottomLeft point inBottomLeft
+          let (_, _, lowerStart, _) := quadPointsInside below bottomLeft point inBottomLeft
           arithmetic
         | Inr inBottomRight =>
-          let (_, (_, (lowerStart, _))) := quadPointsInside below bottomRight point inBottomRight
+          let (_, _, lowerStart, _) := quadPointsInside below bottomRight point inBottomRight
           arithmetic)
     let topLeftApart: List.Disjoint (quadPoints below origin) others := List.allOfMem _ _ (point inTopLeft inOthers =>
-      let (_, (leftEnd, (_, topEnd))) := quadPointsInside below origin point inTopLeft
+      let (_, leftEnd, _, topEnd) := quadPointsInside below origin point inTopLeft
       match List.memAppend point _ _ inOthers with
         | Inl inTopRight =>
           let (rightStart, _) := quadPointsInside below topRight point inTopRight
@@ -121,10 +99,10 @@ theorem quadPointsDistinct ∀ (level: Nat) (origin: Point): List.Distinct (quad
         | Inr inLower =>
           match List.memAppend point _ _ inLower with
             | Inl inBottomLeft =>
-              let (_, (_, (lowerStart, _))) := quadPointsInside below bottomLeft point inBottomLeft
+              let (_, _, lowerStart, _) := quadPointsInside below bottomLeft point inBottomLeft
               arithmetic
             | Inr inBottomRight =>
-              let (_, (_, (lowerStart, _))) := quadPointsInside below bottomRight point inBottomRight
+              let (_, _, lowerStart, _) := quadPointsInside below bottomRight point inBottomRight
               arithmetic)
     List.distinctAppend _ _
       (quadPointsDistinct below origin)
@@ -167,51 +145,28 @@ def Quad.countAt (quad: Quad) (level: Nat) (origin point: Point): Nat := match q
 theorem pickBoth ∀ (half: Nat) (origin point: Point) (g: a → b → c) (a1 a2 a3 a4: a) (b1 b2 b3 b4: b):
     pick half origin point (g a1 b1) (g a2 b2) (g a3 b3) (g a4 b4)
       = g (pick half origin point a1 a2 a3 a4) (pick half origin point b1 b2 b3 b4) :=
-  match point.y < origin.y + half, point.x < origin.x + half with
-    | True, True => byComputing
-    | True, False => byComputing
-    | False, True => byComputing
-    | False, False => byComputing
+  cases
 
 --| A square inch of a square is in the square of the quarter holding it.
 theorem quarterInside ∀ (below: Nat) (origin point: Point) (inside: (square (Succ below) origin).contains point):
     (square below (quarterCorner (Nat.pow 2 below) origin point)).contains point :=
-  let (left, (right, (top, bottom))) := inside
-  let twice := powTwoSucc below
-  match down: point.y < origin.y + Nat.pow 2 below, across: point.x < origin.x + Nat.pow 2 below with
-    | True, True => (arithmetic, arithmetic, arithmetic, arithmetic)
-    | True, False => (arithmetic, arithmetic, arithmetic, arithmetic)
-    | False, True => (arithmetic, arithmetic, arithmetic, arithmetic)
-    | False, False => (arithmetic, arithmetic, arithmetic, arithmetic)
+  cases
 
 theorem uniformCount ∀ (count level: Nat) (origin point: Point): (Uniform count).countAt level origin point = count :=
-  match level with
-    | Zero => byComputing
-    | Succ below => byComputing
+  match level with | Zero | Succ _ => byComputing
 
 theorem addMissed ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect)
     (missed: rect.overlaps (square level origin) = False):
     quad.add level origin rect = quad :=
-  match level with
-    | Zero => rewrite missed
-    | Succ below => rewrite missed
+  match level with | Zero | Succ _ => rewrite missed
 
 theorem addCovered ∀ (quad: Quad) (level: Nat) (origin point: Point) (rect: Rect)
     (hit: rect.overlaps (square level origin) = True)
     (whole: rect.covers (square level origin) = True):
     (quad.add level origin rect).countAt level origin point = quad.countAt level origin point + 1 :=
-  match quad, level with
-    | Uniform count, Zero => rewrite hit, whole
-    | Uniform count, Succ below => rewrite hit, whole
-    | Split extra topLeft topRight bottomLeft bottomRight, Zero => rewrite hit, whole
-    | Split extra topLeft topRight bottomLeft bottomRight, Succ below => rewrite hit, whole then arithmetic
+  match quad, level with | Uniform _ | Split _ _ _ _ _, Zero | Succ _ => rewrite hit, whole then arithmetic
 
-theorem pickSame ∀ (half: Nat) (origin point: Point) (x: a): pick half origin point x x x x = x :=
-  match point.y < origin.y + half, point.x < origin.x + half with
-    | True, True => byComputing
-    | True, False => byComputing
-    | False, True => byComputing
-    | False, False => byComputing
+theorem pickSame ∀ (half: Nat) (origin point: Point) (x: a): pick half origin point x x x x = x := cases
 
 --| Adding a claim to a region adds 1 to the square inches of the region
 --| the claim contains, and nothing to the rest.
@@ -231,21 +186,18 @@ theorem addCount ∀ (quad: Quad) (level: Nat) (origin point: Point)
         | False => byComputing
         | True =>
           let shares := (overlapsShares rect (square level origin)).backward (point, inRect, inside)
-          (Bool.falseNotTrue (rewrite hit at shares then shares)).impossible
+          byFacts
       rewrite addMissed quad level origin rect hit, outside then arithmetic
     | True =>
       match whole: rect.covers (square level origin) with
         | True =>
-          let (left, (right, (top, bottom))) := inside
-          let (coversLeft, (coversRight, (coversTop, coversBottom))) := whole
-          let inRect: rect.contains point = True := (arithmetic, arithmetic, arithmetic, arithmetic)
+          let inRect: rect.contains point = True := arithmetic
           rewrite addCovered quad level origin point rect hit whole, inRect then arithmetic
         | False =>
           match level with
             | Zero =>
-              let (across, down) := hit
-              let covers: rect.covers (square Zero origin) = True := (arithmetic, arithmetic, arithmetic, arithmetic)
-              (Bool.falseNotTrue (rewrite whole at covers then covers)).impossible
+              let covers := zeroCovers origin rect hit
+              byFacts
             | Succ below =>
               let half := Nat.pow 2 below
               let corner := quarterCorner half origin point
@@ -254,19 +206,7 @@ theorem addCount ∀ (quad: Quad) (level: Nat) (origin point: Point)
               match quad with
                 | Uniform count =>
                   let deeper := addCount (Uniform 0) below corner point rect within
-                  rewrite hit,
-                      whole,
-                      pickBoth half origin point grow
-                        (Uniform 0)
-                        (Uniform 0)
-                        (Uniform 0)
-                        (Uniform 0)
-                        origin
-                        { x = origin.x + half, y = origin.y }
-                        { x = origin.x, y = origin.y + half }
-                        { x = origin.x + half, y = origin.y + half },
-                      pickSame half origin point (Uniform 0),
-                      deeper
+                  rewrite hit, whole, pickBoth half origin point grow, pickSame half origin point (Uniform 0), deeper
                 | Split extra topLeft topRight bottomLeft bottomRight =>
                   let deeper :=
                     addCount
@@ -276,51 +216,32 @@ theorem addCount ∀ (quad: Quad) (level: Nat) (origin point: Point)
                       point
                       rect
                       within
-                  rewrite hit,
-                      whole,
-                      pickBoth half origin point grow topLeft topRight bottomLeft bottomRight origin
-                        { x = origin.x + half, y = origin.y }
-                        { x = origin.x, y = origin.y + half }
-                        { x = origin.x + half, y = origin.y + half },
-                      deeper then
-                    arithmetic
+                  rewrite hit, whole, pickBoth half origin point grow, deeper then arithmetic
 
 theorem splitCountTopLeft ∀ (extra: Nat) (topLeft topRight bottomLeft bottomRight: Quad) (below: Nat)
     (origin point: Point) (inQuarter: (square below origin).contains point):
     (Split extra topLeft topRight bottomLeft bottomRight).countAt (Succ below) origin point
       = extra + topLeft.countAt below origin point :=
-  let (left, (right, (top, bottom))) := inQuarter
-  match down: point.y < origin.y + Nat.pow 2 below, across: point.x < origin.x + Nat.pow 2 below with
-    | True, True => byComputing
+  cases
 
 theorem splitCountTopRight ∀ (extra: Nat) (topLeft topRight bottomLeft bottomRight: Quad) (below: Nat)
     (origin point: Point) (inQuarter: (square below { x = origin.x + Nat.pow 2 below, y = origin.y }).contains point):
     (Split extra topLeft topRight bottomLeft bottomRight).countAt (Succ below) origin point
       = extra + topRight.countAt below { x = origin.x + Nat.pow 2 below, y = origin.y } point :=
-  let (left, (right, (top, bottom))) := inQuarter
-  match down: point.y < origin.y + Nat.pow 2 below, across: point.x < origin.x + Nat.pow 2 below with
-    | True, False => byComputing
-    | True, True => (arithmetic: Void).impossible
+  cases
 
 theorem splitCountBottomLeft ∀ (extra: Nat) (topLeft topRight bottomLeft bottomRight: Quad) (below: Nat)
     (origin point: Point) (inQuarter: (square below { x = origin.x, y = origin.y + Nat.pow 2 below }).contains point):
     (Split extra topLeft topRight bottomLeft bottomRight).countAt (Succ below) origin point
       = extra + bottomLeft.countAt below { x = origin.x, y = origin.y + Nat.pow 2 below } point :=
-  let (left, (right, (top, bottom))) := inQuarter
-  match down: point.y < origin.y + Nat.pow 2 below, across: point.x < origin.x + Nat.pow 2 below with
-    | False, True => byComputing
-    | True, _ => (arithmetic: Void).impossible
+  cases
 
 theorem splitCountBottomRight ∀ (extra: Nat) (topLeft topRight bottomLeft bottomRight: Quad) (below: Nat)
     (origin point: Point)
     (inQuarter: (square below { x = origin.x + Nat.pow 2 below, y = origin.y + Nat.pow 2 below }).contains point):
     (Split extra topLeft topRight bottomLeft bottomRight).countAt (Succ below) origin point
       = extra + bottomRight.countAt below { x = origin.x + Nat.pow 2 below, y = origin.y + Nat.pow 2 below } point :=
-  let (left, (right, (top, bottom))) := inQuarter
-  match down: point.y < origin.y + Nat.pow 2 below, across: point.x < origin.x + Nat.pow 2 below with
-    | False, False => byComputing
-    | False, True => (arithmetic: Void).impossible
-    | True, _ => (arithmetic: Void).impossible
+  cases
 
 --| Whether a region of side `2 ^ level` is split only where it has
 --| quarters: never at level 0, a single square inch.
@@ -335,8 +256,7 @@ def Quad.fits (quad: Quad) (level: Nat): Bool := match quad, level with
 theorem zeroCovers ∀ (origin: Point) (rect: Rect)
     (hit: rect.overlaps (square Zero origin) = True):
     rect.covers (square Zero origin) = True :=
-  let (across, down) := hit
-  (arithmetic, arithmetic, arithmetic, arithmetic)
+  arithmetic
 
 theorem addFits ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect)
     (fits: quad.fits level = True):
@@ -347,14 +267,13 @@ theorem addFits ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect)
       match whole: rect.covers (square level origin) with
         | True =>
           match quad, level with
-            | Uniform count, Zero => rewrite hit, whole
-            | Uniform count, Succ below => rewrite hit, whole
-            | Split extra topLeft topRight bottomLeft bottomRight, Succ below => rewrite hit, whole then fits
+            | Uniform _, Zero | Succ _ => rewrite hit, whole
+            | Split _ _ _ _ _, Succ _ => rewrite hit, whole then fits
         | False =>
           match level with
             | Zero =>
               let covers := zeroCovers origin rect hit
-              (Bool.falseNotTrue (rewrite whole at covers then covers)).impossible
+              byFacts
             | Succ below =>
               let half := Nat.pow 2 below
               let topRight: Point := { x = origin.x + half, y = origin.y }
@@ -363,21 +282,21 @@ theorem addFits ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect)
               match quad with
                 | Uniform count =>
                   rewrite hit, whole then
-                    Both
-                      (addFits (Uniform 0) below origin rect byComputing)
-                      (Both
-                        (addFits (Uniform 0) below topRight rect byComputing)
-                        (Both
-                          (addFits (Uniform 0) below bottomLeft rect byComputing)
-                          (addFits (Uniform 0) below bottomRight rect byComputing)))
+                    (
+                      addFits (Uniform 0) below origin rect byComputing,
+                      addFits (Uniform 0) below topRight rect byComputing,
+                      addFits (Uniform 0) below bottomLeft rect byComputing,
+                      addFits (Uniform 0) below bottomRight rect byComputing
+                    )
                 | Split extra a b c d =>
-                  let (fitsA, (fitsB, (fitsC, fitsD))) := fits
+                  let (fitsA, fitsB, fitsC, fitsD) := fits
                   rewrite hit, whole then
-                    Both
-                      (addFits a below origin rect fitsA)
-                      (Both
-                        (addFits b below topRight rect fitsB)
-                        (Both (addFits c below bottomLeft rect fitsC) (addFits d below bottomRight rect fitsD)))
+                    (
+                      addFits a below origin rect fitsA,
+                      addFits b below topRight rect fitsB,
+                      addFits c below bottomLeft rect fitsC,
+                      addFits d below bottomRight rect fitsD
+                    )
 
 --| Adding claims one by one to a region adds, at each square inch, how
 --| many of them contain it.
@@ -411,7 +330,7 @@ theorem treeReaches ∀ (claims: List Claim) (claim: Claim)
   let extent := (claims.map reach).foldLeft 0 Nat.max
   let atMost := List.leFoldMax (claims.map reach) (reach claim) 0 (List.memMap claims claim member reach)
   let reaches := Nat.lePowCeilLog2 extent
-  (arithmetic, arithmetic)
+  arithmetic
 
 theorem quadPointsLength ∀ (level: Nat) (origin: Point): (quadPoints level origin).length = Nat.pow 4 level :=
   match level with
@@ -437,13 +356,11 @@ theorem whichQuarter ∀ (below: Nat) (origin point: Point) (inside: (square (Su
       ∨ (square below { x = origin.x + Nat.pow 2 below, y = origin.y }).contains point
       ∨ (square below { x = origin.x, y = origin.y + Nat.pow 2 below }).contains point
       ∨ (square below { x = origin.x + Nat.pow 2 below, y = origin.y + Nat.pow 2 below }).contains point :=
-  let (left, (right, (top, bottom))) := inside
-  let twice := powTwoSucc below
   match down: point.y < origin.y + Nat.pow 2 below, across: point.x < origin.x + Nat.pow 2 below with
-    | True, True => Inl ((arithmetic [across], arithmetic [across], arithmetic [down], arithmetic [down]))
-    | True, False => Inr (Inl ((arithmetic [across], arithmetic [across], arithmetic [down], arithmetic [down])))
-    | False, True => Inr (Inr (Inl ((arithmetic [across], arithmetic [across], arithmetic [down], arithmetic [down]))))
-    | False, False => Inr (Inr (Inr ((arithmetic [across], arithmetic [across], arithmetic [down], arithmetic [down]))))
+    | True, True => Inl arithmetic
+    | True, False => Inr (Inl arithmetic)
+    | False, True => Inr (Inr (Inl arithmetic))
+    | False, False => Inr (Inr (Inr arithmetic))
 
 --| A quarter's square inches are the square's.
 theorem quarterWithin ∀ (below: Nat) (origin corner point: Point)
@@ -453,8 +370,7 @@ theorem quarterWithin ∀ (below: Nat) (origin corner point: Point)
     (toBottom: corner.y + Nat.pow 2 below ≤ origin.y + Nat.pow 2 (Succ below))
     (inQuarter: (square below corner).contains point):
     (square (Succ below) origin).contains point :=
-  let (left, (right, (top, bottom))) := inQuarter
-  (arithmetic, arithmetic, arithmetic, arithmetic)
+  arithmetic
 
 --| `countAtLeast` counts the square inches of the region whose count, with
 --| `above` added, is at least `atLeast`.
@@ -481,7 +397,7 @@ theorem countAtLeastCount ∀ (quad: Quad) (level above atLeast: Nat) (origin: P
           | True => rewrite List.countAll (quadPoints level origin), quadPointsLength level origin
           | False => rewrite List.countFalse (quadPoints level origin)
     | Split extra topLeft topRight bottomLeft bottomRight, Succ below =>
-      let (fitsA, (fitsB, (fitsC, fitsD))) := fits
+      let (fitsA, fitsB, fitsC, fitsD) := fits
       let half := Nat.pow 2 below
       let topRightCorner: Point := { x = origin.x + half, y = origin.y }
       let bottomLeftCorner: Point := { x = origin.x, y = origin.y + half }
@@ -583,9 +499,7 @@ theorem mostBelow ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect) (ab
   match hit: rect.overlaps (square level origin) with
     | False =>
       match quad, level with
-        | Uniform count, level => rewrite hit then arithmetic
-        | Split extra topLeft topRight bottomLeft bottomRight, Zero => rewrite hit then arithmetic
-        | Split extra topLeft topRight bottomLeft bottomRight, Succ below => rewrite hit then arithmetic
+        | Uniform _ | Split _ _ _ _ _, Zero | Succ _ => rewrite hit then arithmetic
     | True =>
       let (shared, sharedInRect, sharedInside) := (overlapsShares rect (square level origin)).forward hit
       let here := bounded shared sharedInside sharedInRect
@@ -596,7 +510,6 @@ theorem mostBelow ∀ (quad: Quad) (level: Nat) (origin: Point) (rect: Rect) (ab
         | Split extra topLeft topRight bottomLeft bottomRight, Zero => rewrite hit then arithmetic [here]
         | Split extra topLeft topRight bottomLeft bottomRight, Succ below =>
           let half := Nat.pow 2 below
-          let twice := powTwoSucc below
           let topRightCorner: Point := { x = origin.x + half, y = origin.y }
           let bottomLeftCorner: Point := { x = origin.x, y = origin.y + half }
           let bottomRightCorner: Point := { x = origin.x + half, y = origin.y + half }
@@ -667,9 +580,13 @@ theorem claimInside ∀ (claims: List Claim) (claim: Claim)
     (member: claim ∈ claims) (point: Point)
     (inClaim: claim.rect.contains point = True):
     (square (Quadtree.of claims).level Quadtree.origin).contains point :=
-  let (wide, tall) := treeReaches claims claim member
-  let (left, (right, (top, bottom))) := inClaim
-  (arithmetic, arithmetic, arithmetic, arithmetic)
+  arithmetic [treeReaches claims claim member]
+
+def exampleClaim: Claim := { id = 1, rect = { corner = { x = 1, y = 1 }, size = { width = 2, height = 2 } } }
+
+--| `claimInside`'s hypotheses can hold: one claim, and an inch of it.
+theorem claimInsideExample: (square (Quadtree.of [exampleClaim]).level Quadtree.origin).contains { x = 2, y = 1 } :=
+  claimInside [exampleClaim] exampleClaim (Inl byComputing) { x = 2, y = 1 } byComputing
 
 --| Part 1 is correct for the quadtree: it counts the square inches within
 --| two or more claims, listed as the quadtree's square lists them.
@@ -685,17 +602,8 @@ theorem part1QuadtreeCorrect ∀ (claims: List Claim):
         let (_, passes) := List.memFilter all twice member
         passes,
       backward = many =>
-        let inside: (square tree.level Quadtree.origin).contains point :=
-          match within: (square tree.level Quadtree.origin).contains point with
-            | True => byComputing
-            | False =>
-              let nobody: coveredBy claims point = 0 := List.countNone claims (.rect.contains point) (claim member =>
-                match inClaim: claim.rect.contains point with
-                  | False => byComputing
-                  | True =>
-                    let reached := claimInside claims claim member point inClaim
-                    (Bool.falseNotTrue (rewrite within at reached then reached)).impossible)
-              (arithmetic [many, nobody]: Void).impossible
+        let (claim, member, inClaim) := List.existsOfCountPositive claims (.rect.contains point) (arithmetic)
+        let inside := claimInside claims claim member point inClaim
         List.memFilterIntro all twice (quadPointsCover tree.level Quadtree.origin point inside) many
     }
   (
@@ -710,8 +618,7 @@ theorem part1QuadtreeCorrect ∀ (claims: List Claim):
   )
 
 --| Part 2 is sound for the quadtree: the claim found has no square inch
---| counted more than once (`mostAbove`), so no claim at another place
---| contains any of them (`List.countTwoPlaces` would count it twice).
+--| counted more than once (`mostAbove`), so it is intact (`intactOfOnce`).
 theorem part2QuadtreeSound ∀ (claims: List Claim) (id: Nat)
     (found: solvePart2Quadtree claims = Some id):
     ∃ (place: Nat) (claim: Claim) => Intact claims place claim ∧ claim.id = id :=
@@ -721,44 +628,25 @@ theorem part2QuadtreeSound ∀ (claims: List Claim) (id: Nat)
     | Some claim =>
       let (passes, member) := List.findSome claims alone claim c
       let (place, atPlace) := List.getOfMem claims claim member
-      let apart: Intact claims place claim := (
-        atPlace,
-        other otherClaim point different atOther inClaim inOther =>
-          let inside := claimInside claims claim member point inClaim
-          let most := mostAbove tree.root tree.level Quadtree.origin claim.rect 0 point inside inClaim
-          let counted := rootCount claims point inside
-          let twice: 2 ≤ coveredBy claims point :=
-            List.countTwoPlaces claims
-              (.rect.contains point)
-              place
-              other
-              claim
-              otherClaim
-              (same => different same.flipped)
-              atPlace
-              atOther
-              inClaim
-              inOther
-          (arithmetic [passes, most, counted, twice]: Void)
-      )
-      (place, claim, apart, Option.someInjective found)
+      let intact := intactOfOnce claims place claim atPlace (point inClaim =>
+        let inside := claimInside claims claim member point inClaim
+        let most := mostAbove tree.root tree.level Quadtree.origin claim.rect 0 point inside inClaim
+        let counted := rootCount claims point inside
+        arithmetic [passes])
+      (place, claim, intact, Option.someInjective found)
 
 --| Part 2 is complete for the quadtree: an intact claim's square inches
---| are each covered once, by it alone (`List.otherPlace`), so `mostWithin`
---| gives at most 1 for it (`mostBelow`), and `find` would have found it.
+--| are each covered once (`intactCoveredOnce`), so `mostWithin` gives at
+--| most 1 for it (`mostBelow`), and `find` would have found it.
 theorem part2QuadtreeComplete ∀ (claims: List Claim)
     (none: solvePart2Quadtree claims = None)
     (place: Nat) (claim: Claim):
     ¬Intact claims place claim :=
-  (atPlace, apart) =>
+  intact =>
     let tree := Quadtree.of claims
     let alone := (candidate: Claim) => tree.root.mostWithin tree.level Quadtree.origin candidate.rect 0 ≤ 1
-    let member := List.memOfGet claims place claim atPlace
+    let member := List.memOfGet claims place claim intact.left
     let atMostOnce: tree.root.mostWithin tree.level Quadtree.origin claim.rect 0 ≤ 1 :=
       mostBelow tree.root tree.level Quadtree.origin claim.rect 0 1 (point inside inClaim =>
-        let notTwice: ¬(2 ≤ coveredBy claims point) := twice =>
-          let (other, otherClaim, different, atOther, inOther) :=
-            List.otherPlace claims (.rect.contains point) place claim atPlace inClaim twice
-          apart other otherClaim point different atOther inClaim inOther
-        rewrite rootCount claims point inside then arithmetic)
+        rewrite rootCount claims point inside, intactCoveredOnce claims place claim point intact inClaim)
     match c: claims.find alone with | None => List.findNoneNotMem claims alone claim atMostOnce member c
