@@ -1,5 +1,5 @@
 {
-  "next": 5569,
+  "next": 5575,
   "tickets": [
     {
       "id": 47,
@@ -36830,7 +36830,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.\n\n2 Dec 2026: the AoC session has pushed 2018 days 2 and 4 onto Bag's API (b23649b63); no .counts/.positive left in 2018/2026. Remaining outside users: 2021 day 5 (Day05.sw:60) and Aoc/Common/Life.sw:14, ours to move before or with this merge. Bag.memCountsValuesFromList is now unused in aoc.\n\nPilot done (Opus, ~13 min): Bag abstract; 1 new function (Bag.toMap), 8 lemmas (51 lines), 8 statements restated with no proof changes, no std proof outside Bag.sw changed, AoC moves ~5 min a day (2021 d5, 2024 d11, Common/Life). Report docs/reviews/SW-5554-bag-pilot.md. Findings: rule 3 refuses closed Bag/Map equalities (proof fields, Quot.mk) → fixing in lane; F2 def in home doesn't unfold earlier sealed functions → fixing; E-ABSTRACT lists internals (needs @[internal], SW-2037); lemma notes unordered. Orchestrator's call (follows D3868): generated T.ext of an abstract type is home-only; nested induction through an abstract type deferred to Map's stage. Rule-3 change gets an independent Opus review before merge.",
+      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.\n\n2 Dec 2026: the AoC session has pushed 2018 days 2 and 4 onto Bag's API (b23649b63); no .counts/.positive left in 2018/2026. Remaining outside users: 2021 day 5 (Day05.sw:60) and Aoc/Common/Life.sw:14, ours to move before or with this merge. Bag.memCountsValuesFromList is now unused in aoc.\n\nPilot done (Opus, ~13 min): Bag abstract; 1 new function (Bag.toMap), 8 lemmas (51 lines), 8 statements restated with no proof changes, no std proof outside Bag.sw changed, AoC moves ~5 min a day (2021 d5, 2024 d11, Common/Life). Report docs/reviews/SW-5554-bag-pilot.md. Findings: rule 3 refuses closed Bag/Map equalities (proof fields, Quot.mk) → fixing in lane; F2 def in home doesn't unfold earlier sealed functions → fixing; E-ABSTRACT lists internals (needs @[internal], SW-2037); lemma notes unordered. Orchestrator's call (follows D3868): generated T.ext of an abstract type is home-only; nested induction through an abstract type deferred to Map's stage. Rule-3 change gets an independent Opus review before merge.\n\nIndependent rule-3 review (Opus, docs/reviews/SW-5554-rule3-review.md): no leak; R1 Quot relation justification wrong (fixing + relUnfolds example), R3 leak-quot test didn't exercise first_order (fixing). Orchestrator's call: D3868 is read as the outcome (no fact about a variable reaches the caller), not the procedure (a sealed function never runs on a variable).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37058,6 +37058,102 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-1382's verification, 2 Dec 2026: 'an edit of Proofs/Part1.sw published after 973 ms; phases ticks 3, tickMs 459'.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5569,
+      "title": "byComputing on equal abstract values built differently ([1, 2].toBag = [2, 1].toBag) fails: rule 3 compares trees, and equal bags may have different trees; fall back to the type's DecEq (a == b computes to True) for closed equations of abstract types",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5554 (Opus), 2 Dec 2026. Map already behaves this way.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5570,
+      "title": "Small doc fixes from SW-5554: derive_ext.rs's header says there's no definitional proof irrelevance (docs/core.md says conversion has it); abstract-types.md §6a still says 'data all the way down' (now: proof fields and Quot.mk's type/relation are skipped); workflow.md's pre-commit section could say the hook stashes unstaged changes per commit",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-5554, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5571,
+      "title": "Run the whole playground browser suite once at a quiet moment (13-21 min) and fix what's stale: SW-5545 found four tests stale against the Tests-tab default, scoped project checks (SW-5433) and shipped-cache replay; no tier runs the browser suite, so others may be too. Also consider a browser step in Overmind's rolling check (process: ask Matt)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5545 (Sonnet), 2 Dec 2026. 'after the stack runs out in a project' has a thin timing margin (3.4 s vs 8.3 s, 'under half').",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5572,
+      "title": "Rule 3: quote_at_most still normalises inside proof fields (under binders, sealed functions unfolded) and discards it, spending budget toward the size cap; read proof fields back as a placeholder",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5554 rule-3 review R2, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5573,
+      "title": "Abstract types: hide any home theorem whose statement mentions the type's fields outside the home (today only T.ext is refused, by name; Tally.sameFields stating fields is usable outside)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "SW-5554 rule-3 review, 2 Dec 2026. Scope question (narrows what callers may use): bring to Matt with the stage 3 containers.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5574,
+      "title": "Re-checks after an edit (rewind) print hover texts differently from a fresh check after SW-5559 + SW-1382: a type reads 'Gap.A.two = 2' after a rewind and 'two = 2' fresh; rewind::an_importer_is_checked_against_a_broken_declarations_stand_in and rewind::repeated_edits_of_an_early_namespace_rewind_exactly fail on main",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5574",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "editor-playground",
+      "body": "From the batch verifier, 2 Dec 2026 ~14:40. SW-5559 records texts eagerly at leave_namespace (Elaborator::record_symbol_texts, nav.texts); SW-1382's rewind/fresh_answers path likely replays without re-recording or keeps stale ones.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
