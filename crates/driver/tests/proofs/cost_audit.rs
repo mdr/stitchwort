@@ -1,0 +1,295 @@
+//! The cost audit (docs/proposals/cost-bounds.md §7, check 1; stage 1 of §9):
+//! a time function must say exactly how many calls its function makes.
+//!
+//! For each pair in [`PAIRS`], the function is run on the plain reference
+//! evaluator with its calls counted (`reference::count_calls`, the unit of
+//! §6.1), and the count must equal the time function's value on the same
+//! arguments. It is sampled, not a proof: what it catches is a time function
+//! that is wrong where a proof about it would still go through, such as one
+//! wrong `+ 1` (the negative test below).
+//!
+//! Stage 2 derives `f.time` for every pure definition; it points the audit
+//! at them by building the pair list from the environment (every definition
+//! with a derived time function) instead of [`PAIRS`], and the argument
+//! lists from the parameters' types instead of by hand. [`audit`] takes any
+//! session and pair list.
+
+use crate::common::STACK;
+use stitchwort_core::reference;
+use stitchwort_core::value::Value;
+use stitchwort_core::{Icit, Term};
+use stitchwort_driver::driver::Session;
+use stitchwort_driver::project::{DiskFiles, Target};
+
+/// A function and the time function that claims its call counts.
+struct Pair {
+    f: &'static str,
+    time: &'static str,
+    /// The arguments to try both on, as source, for a list of `n` elements.
+    args: fn(usize) -> Vec<String>,
+    /// Whether the time function counts in calls, so the audit can check it.
+    /// The text folds charge `++` what the runtime does (D3873), which no
+    /// call count measures: they wait for stage 4's table of natives.
+    audited: bool,
+}
+
+/// The sizes every pair is tried at.
+const SIZES: [usize; 5] = [0, 1, 2, 5, 20];
+
+/// The hand pilot's time functions
+/// (`examples/projects/accept/cost-pilot`).
+const PAIRS: &[Pair] = &[
+    Pair {
+        f: "CostPilot.Lists.revNaive",
+        time: "CostPilot.Lists.revNaiveTime",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.List.reverse",
+        time: "CostPilot.Lists.reverseTime",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.List.reverseOnto",
+        time: "CostPilot.Lists.reverseOntoTime",
+        args: |n| vec![numbers(n), numbers(3)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.List.append",
+        time: "CostPilot.Lists.appendTime",
+        args: |n| vec![numbers(n), numbers(2)],
+        audited: true,
+    },
+    Pair {
+        f: "CostPilot.Texts.concatRight",
+        time: "CostPilot.Texts.concatRightTime",
+        args: |n| vec![texts(n)],
+        audited: false,
+    },
+    Pair {
+        f: "CostPilot.Texts.concatLeftOnto",
+        time: "CostPilot.Texts.concatLeftOntoTime",
+        args: |n| vec!["\"ab\"".to_string(), texts(n)],
+        audited: false,
+    },
+];
+
+/// `[0, 1, …, n - 1]`.
+fn numbers(n: usize) -> String {
+    let items: Vec<String> = (0..n).map(|i| i.to_string()).collect();
+    format!("([{}]: List Nat)", items.join(", "))
+}
+
+/// `n` ten-character texts.
+fn texts(n: usize) -> String {
+    format!("([{}]: List Text)", vec!["\"abcdefghij\""; n].join(", "))
+}
+
+/// What one pair gave at one size.
+#[derive(Debug)]
+struct Sample {
+    call: String,
+    counted: u64,
+    claimed: u64,
+    breakdown: String,
+}
+
+/// Runs `pair` at every size in [`SIZES`].
+fn samples(session: &mut Session, pair: &Pair) -> Vec<Sample> {
+    SIZES
+        .iter()
+        .map(|&n| {
+            let args = (pair.args)(n).join(" ");
+            let call = format!("{} {args}", pair.f);
+            let (counted, breakdown) = count(session, &call);
+            let claimed = time(session, &format!("{} {args}", pair.time));
+            Sample {
+                call,
+                counted,
+                claimed,
+                breakdown,
+            }
+        })
+        .collect()
+}
+
+/// The audit: every audited pair's count against its time function, at
+/// every size. Empty when they all agree.
+fn audit(session: &mut Session, pairs: &[Pair]) -> Vec<Sample> {
+    (pairs.iter().filter(|p| p.audited))
+        .flat_map(|pair| samples(session, pair))
+        .filter(|s| s.counted != s.claimed)
+        .collect()
+}
+
+fn elaborate(session: &mut Session, source: &str) -> Term {
+    let expr = session
+        .parse_expression("audit", source)
+        .unwrap_or_else(|d| panic!("`{source}` doesn't parse: {d:?}"));
+    let (term, _) = session
+        .elab
+        .infer_expr(&expr)
+        .unwrap_or_else(|d| panic!("`{source}` doesn't elaborate: {d:?}"));
+    term
+}
+
+/// The head and arguments of a call, its locations and annotations peeled.
+fn spine(term: &Term) -> (&Term, Vec<(&Term, Icit)>) {
+    let mut args = Vec::new();
+    let mut head = term;
+    loop {
+        match head {
+            Term::Loc(_, t) | Term::Ann(t, _) => head = t,
+            Term::App(f, a, icit) => {
+                args.push((&**a, *icit));
+                head = f;
+            }
+            _ => break,
+        }
+    }
+    args.reverse();
+    (head, args)
+}
+
+/// The calls `call` makes, on the plain evaluator: its arguments are
+/// computed first, uncounted, so only the call itself is measured. Panics
+/// if the call doesn't compute to a value.
+fn count(session: &mut Session, call: &str) -> (u64, String) {
+    let term = elaborate(session, call);
+    let g = &session.elab.ev();
+    reference::set_plain(true);
+    let (head, args) = spine(&term);
+    let head = reference::eval(g, &[], head).unwrap();
+    let args: Vec<(Value, Icit)> = (args.into_iter())
+        .map(|(a, icit)| (reference::eval(g, &[], a).unwrap(), icit))
+        .collect();
+    let (value, calls) = reference::count_calls(|| {
+        args.into_iter()
+            .try_fold(head, |f, (a, icit)| reference::apply_icit(g, f, a, icit))
+    });
+    reference::set_plain(false);
+    let value = value.unwrap_or_else(|e| panic!("`{call}` didn't finish: {e:?}"));
+    assert!(
+        !matches!(value, Value::Neutral(..)),
+        "`{call}` is stuck: {value:?}"
+    );
+    let breakdown = (calls.by_def().into_iter())
+        .map(|(id, n)| format!("{} {n}", g.def(id).name()))
+        .collect::<Vec<_>>()
+        .join(", ");
+    (calls.total(), breakdown)
+}
+
+/// A time function's value: a number, read off the plain evaluator's
+/// `Succ`s.
+fn time(session: &mut Session, call: &str) -> u64 {
+    let term = elaborate(session, call);
+    let g = &session.elab.ev();
+    reference::set_plain(true);
+    let mut value = reference::eval(g, &[], &term).unwrap();
+    reference::set_plain(false);
+    let mut n = 0;
+    loop {
+        match value {
+            Value::Ctor(_, 0, _) => return n,
+            Value::Ctor(_, 1, fields) => {
+                n += 1;
+                value = fields[0].clone();
+            }
+            other => panic!("`{call}` isn't a number: {other:?}"),
+        }
+    }
+}
+
+/// The cost pilot, loaded, with `extra` (a namespace that may import it).
+fn with_pilot(extra: Option<&'static str>, f: impl FnOnce(&mut Session) + Send + 'static) {
+    std::thread::Builder::new()
+        .stack_size(STACK)
+        .spawn(move || {
+            let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples/projects/accept/cost-pilot");
+            let mut session = Session::for_stack(STACK);
+            session.use_test_std_cache();
+            if let Err(errors) =
+                session.load_project(&DiskFiles { root }, "cost-pilot", &Target::Everything)
+            {
+                panic!("the cost pilot doesn't load: {errors:#?}");
+            }
+            if let Some(source) = extra
+                && let Err(errors) = session.load("extra.sw", source)
+            {
+                panic!("doesn't load: {errors:#?}");
+            }
+            f(&mut session);
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+#[test]
+fn the_pilots_time_functions_count_its_calls_exactly() {
+    with_pilot(None, |session| {
+        for pair in PAIRS {
+            for s in samples(session, pair) {
+                eprintln!(
+                    "{}{}: counted {}, claimed {} ({})",
+                    if pair.audited { "" } else { "(stage 4) " },
+                    s.call,
+                    s.counted,
+                    s.claimed,
+                    s.breakdown
+                );
+            }
+        }
+        let mismatches = audit(session, PAIRS);
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+    });
+}
+
+/// `revNaiveTime` with its base case one short: every count is then one
+/// more than it claims.
+const OFF_BY_ONE: &str = "namespace CostAuditOffByOne
+
+import Std (List, Nat)
+import CostPilot.Lists (revNaive, appendTime)
+
+def revNaiveTime: List a → Nat
+  | [] => 0
+  | [x, ..xs] => revNaiveTime xs + appendTime (revNaive xs) [x] + 1
+";
+
+#[test]
+fn the_audit_catches_a_time_function_off_by_one() {
+    with_pilot(Some(OFF_BY_ONE), |session| {
+        let wrong = [Pair {
+            f: "CostPilot.Lists.revNaive",
+            time: "CostAuditOffByOne.revNaiveTime",
+            args: |n| vec![numbers(n)],
+            audited: true,
+        }];
+        let mismatches = audit(session, &wrong);
+        assert_eq!(mismatches.len(), SIZES.len(), "{mismatches:#?}");
+        for m in &mismatches {
+            assert_eq!(m.counted, m.claimed + 1, "{m:?}");
+        }
+    });
+}
+
+/// `List.append [1] []` is two calls, and an evaluation outside
+/// `count_calls` leaves nothing for the next count.
+#[test]
+fn only_full_calls_inside_the_count_are_counted() {
+    with_pilot(None, |session| {
+        let (n, _) = count(session, "Std.List.append ([1]: List Nat) ([]: List Nat)");
+        assert_eq!(n, 2);
+        let term = elaborate(session, "Std.List.reverse ([1, 2]: List Nat)");
+        let g = &session.elab.ev();
+        reference::eval(g, &[], &term).unwrap();
+        let (_, calls) = reference::count_calls(|| ());
+        assert_eq!(calls.total(), 0);
+    });
+}

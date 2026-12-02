@@ -43,6 +43,12 @@
 //! its `Succ`s through, which is a way of looking at a chain of `Succ`s, not
 //! a second spelling of one. [`compact_or_lazy`] checks a value for any
 //! compact spelling or glued call that slipped in.
+//!
+//! **Counting calls.** [`count_calls`] counts the calls an evaluation makes
+//! ([`Calls`]), for the cost audit (docs/proposals/cost-bounds.md §7,
+//! `crates/driver/tests/proofs/cost_audit.rs`). Counts are meant for the
+//! plain evaluator: elsewhere a dictionary call can stay folded and later
+//! compute uncounted.
 
 use crate::ev::Ev;
 use crate::term::ProofMark;
@@ -122,6 +128,85 @@ pub fn set_depth_limit(depth: Option<usize>) {
 /// choosing a limit for [`set_depth_limit`].
 pub fn take_max_depth() -> usize {
     MAX_DEPTH.with(|m| m.replace(0))
+}
+
+thread_local! {
+    /// The calls counted since [`count_calls`] started, by definition, or
+    /// `None` when nothing is counting (the default).
+    static CALLS: std::cell::RefCell<Option<crate::collections::HashMap<DefId, u64>>> =
+        const { std::cell::RefCell::new(None) };
+    /// Whether a counted call to a native is computing now: what its
+    /// definition calls is part of its one call.
+    static IN_NATIVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The calls one evaluation made, in the unit of docs/proposals/cost-bounds.md
+/// §6.1: one per call of a definition, applied to all its arguments and
+/// computed. Constructors, `case`, `let`, projections and literals are free.
+/// A native counts as one call whatever its definition does (stage 4 gives
+/// natives their own charges), a lifted helper (`f.%match1`, any name with
+/// `.%`) is part of the call that reached it, and a definition with no
+/// parameters is a value, never counted. A proof is never computed while
+/// checking (rule F), so it is never counted either.
+#[derive(Debug, Default, Clone)]
+pub struct Calls {
+    by_def: crate::collections::HashMap<DefId, u64>,
+}
+
+impl Calls {
+    /// All the calls counted.
+    pub fn total(&self) -> u64 {
+        self.by_def.values().sum()
+    }
+
+    /// The calls of each definition counted, most first (ties by id).
+    pub fn by_def(&self) -> Vec<(DefId, u64)> {
+        let mut all: Vec<(DefId, u64)> = self.by_def.iter().map(|(d, n)| (*d, *n)).collect();
+        all.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.0.cmp(&b.0.0)));
+        all
+    }
+}
+
+/// Runs `f` with this thread's reference evaluator counting the calls it
+/// makes ([`Calls`]), and returns them with `f`'s result. With no count
+/// running, the evaluator pays one thread-local read per full application.
+/// Counts don't nest: an inner `count_calls` takes over until it returns.
+pub fn count_calls<T>(f: impl FnOnce() -> T) -> (T, Calls) {
+    let outer = CALLS.with(|c| c.replace(Some(Default::default())));
+    let was_native = IN_NATIVE.with(|n| n.replace(false));
+    let out = f();
+    let counted = CALLS.with(|c| c.replace(outer)).unwrap_or_default();
+    IN_NATIVE.with(|n| n.set(was_native));
+    (out, Calls { by_def: counted })
+}
+
+/// Counts a call of `id`, if a count is running and it is one ([`Calls`]).
+/// Returns whether the call is a native's whose own calls aren't counted,
+/// and which [`unfold`] must hand back to [`end_native`].
+fn count_call(g: &Ev, id: DefId) -> bool {
+    if CALLS.with(|c| c.borrow().is_none()) || IN_NATIVE.with(|n| n.get()) {
+        return false;
+    }
+    if g.def(id).name().contains(".%") {
+        return false;
+    }
+    CALLS.with(|c| {
+        if let Some(calls) = c.borrow_mut().as_mut() {
+            *calls.entry(id).or_insert(0) += 1;
+        }
+    });
+    let native = g.env.builtins().has_native(id);
+    if native {
+        IN_NATIVE.with(|n| n.set(true));
+    }
+    native
+}
+
+/// Ends a native's call [`count_call`] started.
+fn end_native(native: bool) {
+    if native {
+        IN_NATIVE.with(|n| n.set(false));
+    }
 }
 
 /// One level of nesting, released when dropped.
@@ -526,7 +611,27 @@ pub fn force(g: &Ev, value: Value) -> Result<Value> {
     }
 }
 
+/// Definition `id` applied to `spine`: computed if it can be, counted by
+/// [`count_calls`] if a count is running and the call computes.
 fn unfold(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
+    if CALLS.with(|c| c.borrow().is_none()) {
+        return unfold_uncounted(g, id, spine);
+    }
+    let def = g.def(id);
+    let frozen = def.proof && !g.machine.erasure.program_running();
+    let computes = def.arity > 0
+        && def.arity == spine.len()
+        && (def.body.is_some() || g.env.builtins().has_native(id))
+        && !crate::value::hidden(g, id)
+        && !frozen
+        && !folds(g, id);
+    let native = computes && count_call(g, id);
+    let out = unfold_uncounted(g, id, spine);
+    end_native(native);
+    out
+}
+
+fn unfold_uncounted(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
     // Rule F: a proof definition is never computed while checking, written
     // apart from `value::frozen`.
     let frozen = g.def(id).proof && !g.machine.erasure.program_running();
@@ -541,9 +646,9 @@ fn unfold(g: &Ev, id: DefId, spine: Vec<Elim>) -> Result<Value> {
     {
         match native::run(g, id, op, &spine, force)? {
             Some(native::Outcome::Done(value)) => return Ok(value),
-            Some(native::Outcome::Again(spine)) => return unfold(g, id, spine),
+            Some(native::Outcome::Again(spine)) => return unfold_uncounted(g, id, spine),
             Some(native::Outcome::Succs(k, spine)) => {
-                let rest = unfold(g, id, spine)?;
+                let rest = unfold_uncounted(g, id, spine)?;
                 let (k2, base) = native::view_with(g, &rest, force)?;
                 return Ok(native::from_view(k + k2, base));
             }
