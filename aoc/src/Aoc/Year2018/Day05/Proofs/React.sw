@@ -4,13 +4,11 @@
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
 import Aoc.Year2018.Day05.Spec (..)
-import Std (DecEq, Relation)
+import Std (Relation)
 
 --| `reactsWith` tests what the puzzle calls reacting.
-theorem reactsWithIff ∀ (unit other: Unit): unit.reactsWith other ↔ Reacts unit other := {
-  forward = ((same, opposite) => (DecEq.sound same, DecEq.neTrue opposite)),
-  backward = ((same, opposite) => (same, opposite))
-}
+theorem reactsWithIff ∀ (unit other: Unit): unit.reactsWith other ↔ Reacts unit other :=
+  { forward = (reacts => byFacts), backward = ((same, opposite) => (same, opposite)) }
 
 --| Units that `reactsWith` says don't react, don't.
 theorem notReacts ∀ (unit other: Unit) (calm: unit.reactsWith other = False): ¬Reacts unit other := reacts =>
