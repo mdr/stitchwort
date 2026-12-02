@@ -1,5 +1,5 @@
 {
-  "next": 5645,
+  "next": 5646,
   "tickets": [
     {
       "id": 47,
@@ -38386,6 +38386,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt asked 2 Dec 2026 ~21:05 after reading dayBound: 'What's the + 1 in here?' then 'yes, do that please'. The AtMost lemmas may keep + 1 internally.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5645,
+      "title": "Fable paper lane: review Cost.O's definition (∃ c d, ∀ x, t x ≤ c·g x + d) against Mathlib's filter-based IsBigO and the textbook threshold form; check our composition lemmas hold under each, the O(0) = O(1) quirk, multivariate pitfalls (Guéneau, Charguéraud, Pottier 2018); recommend an end state for Matt",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
