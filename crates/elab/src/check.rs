@@ -3802,11 +3802,24 @@ fn infer_unusual_name_app(
                 Arg::Explicit(proof),
             ] = args[..]
             else {
-                return Some(Err(cx.error(
+                let given = args.len();
+                let d = cx.error(
                     "E-ARITY",
-                    "`J` takes 3 arguments: a motive, a base case and a proof",
+                    format!(
+                        "`J` takes 3 arguments: a motive, a base case and a proof, but \
+                         this call has {given}"
+                    ),
                     "here",
-                )));
+                );
+                return Some(Err(if given > 3 {
+                    d.with_note(
+                        "`(J m b p) q` reads as `J m b p q`: brackets don't stop the extra \
+                         argument joining the call. Bind the result first: `let r := J m b \
+                         p` on its own line, then `r q`, as std's `Bag.sameCounts` does",
+                    )
+                } else {
+                    d
+                }));
             };
             Some(infer_j(cx, motive, base, proof))
         }
