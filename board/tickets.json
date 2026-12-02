@@ -36909,9 +36909,9 @@
     {
       "id": 5558,
       "title": "Learner-friendly docs for byComputing and byDecision (their hover is their std doc): say in plain words what each proves, when to reach for it, and a tiny example, matching SW-5548's tactic hints",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5558",
       "labels": [
         "kind:docs",
         "impact:low"
@@ -37027,9 +37027,9 @@
     {
       "id": 5565,
       "title": "Cost bounds stage 3: function and dictionary parameters (gTime), time lemmas for List.map/filter/foldl; the O library and syntax (f.time ∈ O(g) where n := …, sums, products, composition, inclusion) and its display in hover and stitchwort doc (D3876)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5565",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -37075,9 +37075,9 @@
     {
       "id": 5568,
       "title": "Playground re-check after an edit still takes ~1 s (an edit of an AoC proof file: 3 ticks of ~460 ms in the browser test's phases); SW-1382's native gains (~85 ms) didn't show there: profile where the playground's ticks go",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5568",
       "labels": [
         "kind:perf",
         "impact:medium"
@@ -37370,9 +37370,9 @@
     {
       "id": 5586,
       "title": "Record the operator token's span in Expr::Binary at parse time instead of re-lexing to find it (SW-5531 item 4): ~80 match/construct sites in ~30 files, mechanical; BinOp::In(Span) is a model; formatters use the concrete tree, so no formatter sync; hashes must not change",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5586",
       "labels": [
         "kind:refactor",
         "impact:low"
