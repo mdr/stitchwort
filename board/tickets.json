@@ -37442,7 +37442,7 @@
     {
       "id": 5589,
       "title": "stitchwort dev term NAME: print a definition's elaborated kernel term (and derived ones like f.time) from the CLI; lanes reading glue or derivations needed a test build to see one",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5589",
       "labels": [
