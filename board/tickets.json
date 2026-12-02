@@ -1,5 +1,5 @@
 {
-  "next": 5501,
+  "next": 5502,
   "tickets": [
     {
       "id": 47,
@@ -35821,6 +35821,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 2 Dec 2026: once dot calls on functions are in (SW-5498), go through all our Stitchwort code (std, aoc/, games/rogue, tools/fmt, examples where it reads better) for explicit lambdas that tuple or untuple, e.g. `(a, b) => f a b` (→ `f.uncurry`) and `a b => f (a, b)` (→ `f.curry`), and use curry/uncurry instead. D3861 deferred curry 'until a program needs it': if the sweep finds curry sites, this ticket adds Function.curry (with uncurry's lemmas mirrored). Count the sites first and report them; keep a lambda where the named form reads worse. AoC days outside the AoC session's own work (it owns aoc/): coordinate the aoc/ part with it. Consider whether L-COMPOSE's machinery could hint these (a lint L-UNCURRY), and report, not build, unless trivial.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5501,
+      "title": "Design note: a std Bag (multiset) with one representation per bag (no stored zero counts)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5501",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. Case: AoC 2026 day 2 part 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw, being drafted) keeps unused instructions as type Bag = Map Color Nat, built with Map.counts, used with Bag.take (alter that decrements and removes at zero) and maxKeyBy. Matt's point: Map k Nat has two representations of 'none of x' (absent, or x ↦ 0); a stray adjust leaving a 0 type-checks and silently breaks isEmpty/maxKeyBy. A std Bag stores no zero counts: one representation per bag.\nSketch to confirm or change: a record over the map with a proof field that every stored count is positive (proof irrelevance makes equal bags equal maps), built and changed only through its operations: Bag.of list, bag.count x (0 when absent), add, take, size (total), distinct, isEmpty, items/toList, perhaps union/intersect/sum; lemmas proved once (take lowers size when x present, giving decreasing bag.size loops; count (add x) x = count x + 1; Bag.of agrees with List.count).\nOpen: record-with-proof vs Set's pattern (how is Set built?); take on an absent item (no change or Option); which of union/intersect/sum; Map.counts kept, becomes Bag.of plus a conversion, or replaced (AoC sweep doesn't count, D2303); precedents checked against sources (e.g. Haskell multiset, Python Counter and its zero-count behaviour, Scala/Guava Multiset, Lean/Mathlib Multiset); cost against derived instances (Ord/Eq/Show on Bag). Paper lane: design note, D questions from D3862 up.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
