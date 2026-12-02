@@ -276,6 +276,18 @@ def Map.Tree.Sized: (tree: Map.Tree k v) → Prop
   | Tip => Unit
   | Bin s l _ _ r => (s = Succ (Map.Tree.size l + Map.Tree.size r)) ∧ ((Map.Tree.Sized l) ∧ (Map.Tree.Sized r))
 
+--| Weight balance, Adams's invariant with `Data.Map`'s delta of 3: at every
+--| node, neither subtree holds more than three times the other's keys, except
+--| that a single key may sit beside an empty side. (`Data.Map` writes it
+--| `size l + size r <= 1 || (size l <= 3 * size r && size r <= 3 * size l)`;
+--| the `max` with 1 says the same.) It bounds the height by a logarithm of the
+--| size (`Map.Tree.heightLog`). It reads the stored sizes, as `balance` does.
+def Map.Tree.Balanced: (tree: Map.Tree k v) → Prop
+  | Tip => Unit
+  | Bin _ l _ _ r =>
+    (Map.Tree.size l ≤ Nat.max (3 * Map.Tree.size r) 1 ∧ Map.Tree.size r ≤ Nat.max (3 * Map.Tree.size l) 1)
+      ∧ (Map.Tree.Balanced l ∧ Map.Tree.Balanced r)
+
 --| A raw map: a tree, the proof that its keys are in order, and the proof
 --| that its stored sizes are right (both erased at run time).
 type Map.Raw (k: Type) (v: Type) [auto ord: Ord k] = {
@@ -750,6 +762,432 @@ theorem Map.Tree.mapWithKeySized ∀ (f: k → v → w) (t: Map.Tree k v)
       Both
         (rewrite Map.Tree.sizeMapWithKey f l, Map.Tree.sizeMapWithKey f r then e)
         (Both (Map.Tree.mapWithKeySized f l sl) (Map.Tree.mapWithKeySized f r sr))
+
+-- Proofs: every operation keeps the tree weight-balanced. `balance` is
+-- called on a node whose two sides were balanced against each other before
+-- one of them gained or lost a key, so neither side has more than three times
+-- the other's keys plus three (`nearL`, `nearR`); with delta 3 and ratio 2 one
+-- rotation then restores the balance (Straka, "Adams' Trees Revisited", 2011).
+
+--| A right-heavy node rotated left is balanced.
+theorem Map.Tree.rotateLBalanced ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
+    (bl: Map.Tree.Balanced l)
+    (sr: Map.Tree.Sized r)
+    (br: Map.Tree.Balanced r)
+    (heavy: Succ (Map.Tree.size l * 3) ≤ Map.Tree.size r)
+    (near: Map.Tree.size r ≤ 3 * Map.Tree.size l + 3):
+    Map.Tree.Balanced (Map.Tree.rebuild (Map.Tree.shapeL r) l key value r) :=
+  match r, sr, br with
+    | Bin s rl rk rv rr, Both e (Both srl srr), Both (Both xy yx) (Both brl brr) =>
+      match single: Nat.leq (Succ (Map.Tree.size rl)) (Map.Tree.size rr * 2) with
+        | True => Both (Both arithmetic arithmetic) (Both (Both (Both arithmetic arithmetic) (Both bl brl)) brr)
+        | False =>
+          match rl, srl, brl with
+            | Tip, srl, brl => Both (Both arithmetic arithmetic) (Both bl (Both (Both xy yx) (Both brl brr)))
+            | Bin s2 rll rlk rlv rlr, Both e2 (Both srll srlr), Both (Both pq qp) (Both brll brlr) =>
+              Both
+                (Both arithmetic arithmetic)
+                (Both
+                  (Both (Both arithmetic arithmetic) (Both bl brll))
+                  (Both (Both arithmetic arithmetic) (Both brlr brr)))
+
+--| A left-heavy node rotated right is balanced, the mirror image of `rotateLBalanced`.
+theorem Map.Tree.rotateRBalanced ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (bl: Map.Tree.Balanced l)
+    (br: Map.Tree.Balanced r)
+    (heavy: Succ (Map.Tree.size r * 3) ≤ Map.Tree.size l)
+    (near: Map.Tree.size l ≤ 3 * Map.Tree.size r + 3):
+    Map.Tree.Balanced (Map.Tree.rebuild (Map.Tree.shapeR l) l key value r) :=
+  match l, sl, bl with
+    | Bin s ll lk lv lr, Both e (Both sll slr), Both (Both xy yx) (Both bll blr) =>
+      match single: Nat.leq (Succ (Map.Tree.size lr)) (Map.Tree.size ll * 2) with
+        | True => Both (Both arithmetic arithmetic) (Both bll (Both (Both arithmetic arithmetic) (Both blr br)))
+        | False =>
+          match lr, slr, blr with
+            | Tip, slr, blr => Both (Both arithmetic arithmetic) (Both (Both (Both xy yx) (Both bll blr)) br)
+            | Bin s2 lrl lrk lrv lrr, Both e2 (Both slrl slrr), Both (Both pq qp) (Both blrl blrr) =>
+              Both
+                (Both arithmetic arithmetic)
+                (Both
+                  (Both (Both arithmetic arithmetic) (Both bll blrl))
+                  (Both (Both arithmetic arithmetic) (Both blrr br)))
+
+--| `balance` gives a balanced node when its sides are balanced and neither
+--| has more than three times the other's keys plus three: so after a side of
+--| a balanced node gains or loses one key.
+theorem Map.Tree.balanceBalanced ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (sr: Map.Tree.Sized r)
+    (bl: Map.Tree.Balanced l)
+    (br: Map.Tree.Balanced r)
+    (nearL: Map.Tree.size l ≤ 3 * Map.Tree.size r + 3)
+    (nearR: Map.Tree.size r ≤ 3 * Map.Tree.size l + 3):
+    Map.Tree.Balanced (Map.Tree.balance l key value r) :=
+  match heavyR: Nat.leq (Succ (Map.Tree.size l * 3)) (Map.Tree.size r) with
+    | True => Map.Tree.rotateLBalanced l key value r bl sr br heavyR nearR
+    | False =>
+      match heavyL: Nat.leq (Succ (Map.Tree.size r * 3)) (Map.Tree.size l) with
+        | True => Map.Tree.rotateRBalanced l key value r sl bl br heavyL nearL
+        | False => Both (Both arithmetic arithmetic) (Both bl br)
+
+--| Rebuilding counts the node's keys, whichever rotation is chosen.
+theorem Map.Tree.sizeRebuild ∀ (s: Map.Tree.Shape) (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (sr: Map.Tree.Sized r):
+    Map.Tree.size (Map.Tree.rebuild s l key value r) = Succ (Map.Tree.size l + Map.Tree.size r) :=
+  match s, l, r, sl, sr with
+    | Keep, l, r, sl, sr => byComputing
+    | SingleL, l, Tip, sl, sr => byComputing
+    | SingleL, l, Bin _ rl _ _ rr, sl, Both e sr2 => arithmetic
+    | DoubleL, l, Tip, sl, sr => byComputing
+    | DoubleL, l, Bin _ Tip _ _ _, sl, sr => byComputing
+    | DoubleL, l, Bin _ (Bin _ _ _ _ _) _ _ _, sl, Both e (Both (Both e2 srl) srr) => arithmetic
+    | SingleR, Tip, r, sl, sr => byComputing
+    | SingleR, Bin _ _ _ _ _, r, Both e sl2, sr => arithmetic
+    | DoubleR, Tip, r, sl, sr => byComputing
+    | DoubleR, Bin _ _ _ _ Tip, r, sl, sr => byComputing
+    | DoubleR, Bin _ _ _ _ (Bin _ _ _ _ _), r, Both e (Both sll (Both e2 slr)), sr => arithmetic
+
+theorem Map.Tree.sizeBalance ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (sr: Map.Tree.Sized r):
+    Map.Tree.size (Map.Tree.balance l key value r) = Succ (Map.Tree.size l + Map.Tree.size r) :=
+  Map.Tree.sizeRebuild (Map.Tree.shape l r) l key value r sl sr
+
+--| Inserting adds one key, or none when the key was there.
+theorem Map.Tree.sizeInsertWith ∀ [auto ord: Ord k] (f: v → v → v) (key: k) (value: v) (t: Map.Tree k v)
+    (st: Map.Tree.Sized t):
+    Map.Tree.size t ≤ Map.Tree.size (Map.Tree.insertWith f key value t)
+      ∧ Map.Tree.size (Map.Tree.insertWith f key value t) ≤ Map.Tree.size t + 1 :=
+  match t, st with
+    | Tip, st => Both byComputing byComputing
+    | Bin s l kk vv r, Both e (Both sl sr) =>
+      match c: Ord.compare key kk with
+        | Less =>
+          let grown := Map.Tree.sizeInsertWith f key value l sl
+          let total :=
+            Map.Tree.sizeBalance
+              (Map.Tree.insertWith f key value l)
+              kk
+              vv
+              r
+              (Map.Tree.insertWithSized f key value l sl)
+              sr
+          Both (arithmetic [grown.left, total]) (arithmetic [grown.right, total])
+        | Equal => Both arithmetic arithmetic
+        | Greater =>
+          let grown := Map.Tree.sizeInsertWith f key value r sr
+          let total :=
+            Map.Tree.sizeBalance l kk vv
+              (Map.Tree.insertWith f key value r)
+              sl
+              (Map.Tree.insertWithSized f key value r sr)
+          Both (arithmetic [grown.left, total]) (arithmetic [grown.right, total])
+
+theorem Map.Tree.insertWithBalanced ∀ [auto ord: Ord k] (f: v → v → v) (key: k) (value: v) (t: Map.Tree k v)
+    (st: Map.Tree.Sized t)
+    (bt: Map.Tree.Balanced t):
+    Map.Tree.Balanced (Map.Tree.insertWith f key value t) :=
+  match t, st, bt with
+    | Tip, st, bt => Both (Both byComputing byComputing) (Both Trivial Trivial)
+    | Bin s l kk vv r, Both e (Both sl sr), Both (Both lr rl) (Both bl br) =>
+      match c: Ord.compare key kk with
+        | Less =>
+          let grown := Map.Tree.sizeInsertWith f key value l sl
+          Map.Tree.balanceBalanced
+            (Map.Tree.insertWith f key value l)
+            kk
+            vv
+            r
+            (Map.Tree.insertWithSized f key value l sl)
+            sr
+            (Map.Tree.insertWithBalanced f key value l sl bl)
+            br
+            (arithmetic [grown.right])
+            (arithmetic [grown.left])
+        | Equal => Both (Both lr rl) (Both bl br)
+        | Greater =>
+          let grown := Map.Tree.sizeInsertWith f key value r sr
+          Map.Tree.balanceBalanced l kk vv
+            (Map.Tree.insertWith f key value r)
+            sl
+            (Map.Tree.insertWithSized f key value r sr)
+            bl
+            (Map.Tree.insertWithBalanced f key value r sr br)
+            (arithmetic [grown.left])
+            (arithmetic [grown.right])
+
+--| `deleteMin` takes one key off the node.
+theorem Map.Tree.sizeDeleteMin ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (sr: Map.Tree.Sized r):
+    Map.Tree.size (Map.Tree.deleteMin l key value r) = Map.Tree.size l + Map.Tree.size r :=
+  match l, sl with
+    | Tip, sl => byComputing
+    | Bin s ll lk lv lr, Both e (Both sll slr) =>
+      let total :=
+        Map.Tree.sizeBalance
+          (Map.Tree.deleteMin ll lk lv lr)
+          key
+          value
+          r
+          (Map.Tree.deleteMinSized ll lk lv lr sll slr)
+          sr
+      arithmetic [total, Map.Tree.sizeDeleteMin ll lk lv lr sll slr]
+
+--| `deleteMin` of a balanced node is balanced.
+theorem Map.Tree.deleteMinBalanced ∀ (l: Map.Tree k v) (key: k) (value: v) (r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (sr: Map.Tree.Sized r)
+    (bl: Map.Tree.Balanced l)
+    (br: Map.Tree.Balanced r)
+    (lr: Map.Tree.size l ≤ Nat.max (3 * Map.Tree.size r) 1)
+    (rl: Map.Tree.size r ≤ Nat.max (3 * Map.Tree.size l) 1):
+    Map.Tree.Balanced (Map.Tree.deleteMin l key value r) :=
+  match l, sl, bl with
+    | Tip, sl, bl => br
+    | Bin s ll lk lv lr2, Both e (Both sll slr), Both (Both a b) (Both bll blr) =>
+      let shrunk := Map.Tree.sizeDeleteMin ll lk lv lr2 sll slr
+      Map.Tree.balanceBalanced
+        (Map.Tree.deleteMin ll lk lv lr2)
+        key
+        value
+        r
+        (Map.Tree.deleteMinSized ll lk lv lr2 sll slr)
+        sr
+        (Map.Tree.deleteMinBalanced ll lk lv lr2 sll slr bll blr a b)
+        br
+        (arithmetic [shrunk])
+        (arithmetic [shrunk])
+
+theorem Map.Tree.sizeGlue ∀ (l r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (sr: Map.Tree.Sized r):
+    Map.Tree.size (Map.Tree.glue l r) = Map.Tree.size l + Map.Tree.size r :=
+  match l, r, sr with
+    | Tip, r, sr => byComputing
+    | Bin s ll lk lv lr, Tip, sr => arithmetic
+    | Bin s ll lk lv lr, Bin s2 rl rk rv rr, Both e (Both srl srr) =>
+      let total :=
+        Map.Tree.sizeBalance
+          (Bin s ll lk lv lr)
+          (Map.Tree.minKey rk rl)
+          (Map.Tree.minValue rv rl)
+          (Map.Tree.deleteMin rl rk rv rr)
+          sl
+          (Map.Tree.deleteMinSized rl rk rv rr srl srr)
+      arithmetic [total, Map.Tree.sizeDeleteMin rl rk rv rr srl srr]
+
+--| Gluing the two sides of a balanced node gives a balanced tree.
+theorem Map.Tree.glueBalanced ∀ (l r: Map.Tree k v)
+    (sl: Map.Tree.Sized l)
+    (sr: Map.Tree.Sized r)
+    (bl: Map.Tree.Balanced l)
+    (br: Map.Tree.Balanced r)
+    (lr: Map.Tree.size l ≤ Nat.max (3 * Map.Tree.size r) 1)
+    (rl: Map.Tree.size r ≤ Nat.max (3 * Map.Tree.size l) 1):
+    Map.Tree.Balanced (Map.Tree.glue l r) :=
+  match l, r, sr, br with
+    | Tip, r, sr, br => br
+    | Bin s ll lk lv lr2, Tip, sr, br => bl
+    | Bin s ll lk lv lr2, Bin s2 rl2 rk rv rr, Both e (Both srl srr), Both (Both a b) (Both brl brr) =>
+      let shrunk := Map.Tree.sizeDeleteMin rl2 rk rv rr srl srr
+      Map.Tree.balanceBalanced
+        (Bin s ll lk lv lr2)
+        (Map.Tree.minKey rk rl2)
+        (Map.Tree.minValue rv rl2)
+        (Map.Tree.deleteMin rl2 rk rv rr)
+        sl
+        (Map.Tree.deleteMinSized rl2 rk rv rr srl srr)
+        bl
+        (Map.Tree.deleteMinBalanced rl2 rk rv rr srl srr brl brr a b)
+        (arithmetic [shrunk])
+        (arithmetic [shrunk])
+
+--| Removing takes off one key, or none when the key wasn't there.
+theorem Map.Tree.sizeRemove ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v)
+    (st: Map.Tree.Sized t):
+    Map.Tree.size t ≤ Map.Tree.size (Map.Tree.remove key t) + 1
+      ∧ Map.Tree.size (Map.Tree.remove key t) ≤ Map.Tree.size t :=
+  match t, st with
+    | Tip, st => Both byComputing byComputing
+    | Bin s l kk vv r, Both e (Both sl sr) =>
+      match c: Ord.compare key kk with
+        | Less =>
+          let shrunk := Map.Tree.sizeRemove key l sl
+          let total := Map.Tree.sizeBalance (Map.Tree.remove key l) kk vv r (Map.Tree.removeSized key l sl) sr
+          Both (arithmetic [shrunk.left, total]) (arithmetic [shrunk.right, total])
+        | Equal =>
+          let total := Map.Tree.sizeGlue l r sl sr
+          Both (arithmetic [total]) (arithmetic [total])
+        | Greater =>
+          let shrunk := Map.Tree.sizeRemove key r sr
+          let total := Map.Tree.sizeBalance l kk vv (Map.Tree.remove key r) sl (Map.Tree.removeSized key r sr)
+          Both (arithmetic [shrunk.left, total]) (arithmetic [shrunk.right, total])
+
+theorem Map.Tree.removeBalanced ∀ [auto ord: Ord k] (key: k) (t: Map.Tree k v)
+    (st: Map.Tree.Sized t)
+    (bt: Map.Tree.Balanced t):
+    Map.Tree.Balanced (Map.Tree.remove key t) :=
+  match t, st, bt with
+    | Tip, st, bt => Trivial
+    | Bin s l kk vv r, Both e (Both sl sr), Both (Both lr rl) (Both bl br) =>
+      match c: Ord.compare key kk with
+        | Less =>
+          let shrunk := Map.Tree.sizeRemove key l sl
+          Map.Tree.balanceBalanced
+            (Map.Tree.remove key l)
+            kk
+            vv
+            r
+            (Map.Tree.removeSized key l sl)
+            sr
+            (Map.Tree.removeBalanced key l sl bl)
+            br
+            (arithmetic [shrunk.right])
+            (arithmetic [shrunk.left])
+        | Equal => Map.Tree.glueBalanced l r sl sr bl br lr rl
+        | Greater =>
+          let shrunk := Map.Tree.sizeRemove key r sr
+          Map.Tree.balanceBalanced l kk vv
+            (Map.Tree.remove key r)
+            sl
+            (Map.Tree.removeSized key r sr)
+            bl
+            (Map.Tree.removeBalanced key r sr br)
+            (arithmetic [shrunk.left])
+            (arithmetic [shrunk.right])
+
+--| Taking the smallest entry off keeps the tree balanced.
+theorem Map.Tree.popMinBalanced ∀ (t: Map.Tree k v) (smallest: (k, v)) (rest: Map.Tree k v)
+    (st: Map.Tree.Sized t)
+    (bt: Map.Tree.Balanced t)
+    (found: Map.Tree.popMin t = Some (smallest, rest)):
+    Map.Tree.Balanced rest :=
+  match t, st, bt with
+    | Bin s l key value r, Both e (Both sl sr), Both (Both lr rl) (Both bl br) =>
+      rewrite Map.Tree.popMinRest l key value r s smallest rest found then
+        Map.Tree.deleteMinBalanced l key value r sl sr bl br lr rl
+
+theorem Map.Tree.mapBalanced ∀ (f: v → w) (t: Map.Tree k v)
+    (bt: Map.Tree.Balanced t):
+    Map.Tree.Balanced (Map.Tree.map f t) :=
+  match t, bt with
+    | Tip, bt => Trivial
+    | Bin s l kk vv r, Both sizes (Both bl br) =>
+      Both
+        (rewrite Map.Tree.sizeMap f l, Map.Tree.sizeMap f r then sizes)
+        (Both (Map.Tree.mapBalanced f l bl) (Map.Tree.mapBalanced f r br))
+
+theorem Map.Tree.mapWithKeyBalanced ∀ (f: k → v → w) (t: Map.Tree k v)
+    (bt: Map.Tree.Balanced t):
+    Map.Tree.Balanced (Map.Tree.mapWithKey f t) :=
+  match t, bt with
+    | Tip, bt => Trivial
+    | Bin s l kk vv r, Both sizes (Both bl br) =>
+      Both
+        (rewrite Map.Tree.sizeMapWithKey f l, Map.Tree.sizeMapWithKey f r then sizes)
+        (Both (Map.Tree.mapWithKeyBalanced f l bl) (Map.Tree.mapWithKeyBalanced f r br))
+
+-- Proofs: a balanced tree's height is logarithmic in its size. Counting a
+-- tree of `n` keys as weighing `n + 1`, a child of a balanced node weighs at
+-- most three quarters of the node, so `4 ^ height ≤ 3 ^ height * weight`;
+-- and since `(4/3)^3 ≥ 2`, every three levels at least halve the weight.
+
+--| The number of nodes on the longest path from the root down to a leaf.
+def Map.Tree.height: (tree: Map.Tree k v) → Nat
+  | Tip => 0
+  | Bin _ l _ _ r => Succ (Nat.max (Map.Tree.height l) (Map.Tree.height r))
+
+--| One level of `heightPow`: a child of weight `wc` under a node of weight `w`.
+theorem Map.Tree.powStep ∀ (h wc w: Nat)
+    (child: Nat.pow 4 h ≤ Nat.pow 3 h * wc)
+    (lighter: 4 * wc ≤ 3 * w):
+    Nat.pow 4 (Succ h) ≤ Nat.pow 3 (Succ h) * w :=
+  calc Nat.pow 4 (Succ h)
+    _ = Nat.pow 4 h * 4 := byComputing
+    _ ≤ Nat.pow 3 h * wc * 4 := Nat.leMulRight (Nat.pow 4 h) (Nat.pow 3 h * wc) 4 child
+    _ = 4 * wc * Nat.pow 3 h := algebra
+    _ ≤ 3 * w * Nat.pow 3 h := Nat.leMulRight (4 * wc) (3 * w) (Nat.pow 3 h) lighter
+    _ = Nat.pow 3 h * 3 * w := algebra
+    _ = Nat.pow 3 (Succ h) * w := (byComputing: Nat.pow 3 h * 3 * w = Nat.pow 3 (Succ h) * w)
+
+--| A balanced tree of height `h` and `n` keys has `4 ^ h ≤ 3 ^ h * (n + 1)`.
+theorem Map.Tree.heightPow ∀ (t: Map.Tree k v)
+    (st: Map.Tree.Sized t)
+    (bt: Map.Tree.Balanced t):
+    Nat.pow 4 (Map.Tree.height t) ≤ Nat.pow 3 (Map.Tree.height t) * (Map.Tree.size t + 1) :=
+  match t, st, bt with
+    | Tip, st, bt => byComputing
+    | Bin s l _ _ r, Both e (Both sl sr), Both (Both lr rl) (Both bl br) =>
+      match taller: Nat.leq (Map.Tree.height l) (Map.Tree.height r) with
+        | True =>
+          Map.Tree.powStep (Map.Tree.height r) (Map.Tree.size r + 1) (s + 1) (Map.Tree.heightPow r sr br) arithmetic
+        | False =>
+          Map.Tree.powStep (Map.Tree.height l) (Map.Tree.size l + 1) (s + 1) (Map.Tree.heightPow l sl bl) arithmetic
+
+--| `4 ^ h * x ≤ 3 ^ h * y` gives `2 ^ k * x ≤ y` for `3 * k ≤ h`, since
+--| `(4/3)^3 ≥ 2`.
+-- By induction on `h`: one level at a time while `3 * k ≤ h - 1`, else three
+-- at once, trading `64 * x ≤ 27 * y` for `2 * x ≤ y`.
+theorem Map.Tree.powThirds ∀ (h k x y: Nat)
+    (thirds: 3 * k ≤ h)
+    (le: Nat.pow 4 h * x ≤ Nat.pow 3 h * y):
+    Nat.pow 2 k * x ≤ y :=
+  match h, k with
+    | Zero, Zero => arithmetic [le, Nat.oneMul x, Nat.oneMul y]
+    | Succ h1, k =>
+      match fits: Nat.leq (3 * k) h1 with
+        | True =>
+          let shifted: Nat.pow 4 h1 * (4 * x) ≤ Nat.pow 3 h1 * (3 * y) := calc Nat.pow 4 h1 * (4 * x)
+            _ = Nat.pow 4 h1 * 4 * x := algebra
+            _ = Nat.pow 4 (Succ h1) * x := byComputing
+            _ ≤ Nat.pow 3 (Succ h1) * y := le
+            _ = Nat.pow 3 h1 * 3 * y := (byComputing: Nat.pow 3 (Succ h1) * y = Nat.pow 3 h1 * 3 * y)
+            _ = Nat.pow 3 h1 * (3 * y) := algebra
+          let fewer := Map.Tree.powThirds h1 k (4 * x) (3 * y) fits shifted
+          let regroup: Nat.pow 2 k * (4 * x) = 4 * (Nat.pow 2 k * x) := algebra
+          arithmetic [fewer, regroup]
+        | False =>
+          match h1, k with
+            | Succ (Succ h3), Succ k3 =>
+              let shifted: Nat.pow 4 h3 * (64 * x) ≤ Nat.pow 3 h3 * (27 * y) := calc Nat.pow 4 h3 * (64 * x)
+                _ = Nat.pow 4 h3 * 4 * 4 * 4 * x := algebra
+                _ = Nat.pow 4 (Succ (Succ (Succ h3))) * x := byComputing
+                _ ≤ Nat.pow 3 (Succ (Succ (Succ h3))) * y := le
+                _ = Nat.pow 3 h3 * 3 * 3 * 3 * y :=
+                  (byComputing: Nat.pow 3 (Succ (Succ (Succ h3))) * y = Nat.pow 3 h3 * 3 * 3 * 3 * y)
+                _ = Nat.pow 3 h3 * (27 * y) := algebra
+              let fewer := Map.Tree.powThirds h3 k3 (64 * x) (27 * y) (arithmetic) shifted
+              let regroup: Nat.pow 2 k3 * (64 * x) = 64 * (Nat.pow 2 k3 * x) := algebra
+              let doubled: Nat.pow 2 (Succ k3) * x = 2 * (Nat.pow 2 k3 * x) := calc Nat.pow 2 (Succ k3) * x
+                _ = Nat.pow 2 k3 * 2 * x := byComputing
+                _ = 2 * (Nat.pow 2 k3 * x) := algebra
+              arithmetic [fewer, regroup, doubled]
+            | _, _ => Void.impossible (arithmetic: Void)
+
+--| A balanced tree of `n` keys is at most `3 * log2 (n + 1) + 2` levels
+--| deep, so walking down it takes O(log n) steps.
+theorem Map.Tree.heightLog ∀ (t: Map.Tree k v)
+    (st: Map.Tree.Sized t)
+    (bt: Map.Tree.Balanced t):
+    Map.Tree.height t ≤ 3 * Nat.log2 (Map.Tree.size t + 1) + 2 :=
+  let weighed := Map.Tree.heightPow t st bt
+  let doubled :=
+    Map.Tree.powThirds
+      (Map.Tree.height t)
+      (Map.Tree.height t / 3)
+      1
+      (Map.Tree.size t + 1)
+      arithmetic
+      (arithmetic [weighed, Nat.mulOne (Nat.pow 4 (Map.Tree.height t))])
+  let logged :=
+    Nat.leLog2OfPowLe
+      (Map.Tree.height t / 3)
+      (Map.Tree.size t + 1)
+      (arithmetic [doubled, Nat.mulOne (Nat.pow 2 (Map.Tree.height t / 3))])
+  arithmetic [logged]
 
 -- Proofs: what `get` finds.
 
