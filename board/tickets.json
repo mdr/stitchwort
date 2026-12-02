@@ -35881,7 +35881,7 @@
     {
       "id": 5502,
       "title": "E-INSTANCE-NONE's note on a record with a proof field says two values 'equal in their data can still differ there', which proof irrelevance makes untrue (the real reason: the proof's type depends on the data); also (J motive base proof) q gives E-ARITY 'J takes 3 arguments' though given three; and a syntax.md crib line for proving a record with a dependent proof field equal (Eq.subst ...)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5502",
       "labels": [
@@ -35890,10 +35890,14 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5501's report, 2 Dec 2026.\n\nDone on lane/SW-5502: note reworded (derive.rs), J's E-ARITY now says how many were given plus a bracket note (check.rs), reject example j-extra-argument, syntax.md crib. Tests: test:example j-extra-argument,record-eqeq-proof-field pass; clippy elab clean.",
+      "body": "From SW-5501's report, 2 Dec 2026.\n\nDone on lane/SW-5502: note reworded (derive.rs), J's E-ARITY now says how many were given plus a bracket note (check.rs), reject example j-extra-argument, syntax.md crib. Tests: test:example j-extra-argument,record-eqeq-proof-field pass; clippy elab clean.\n\nMerged: E-INSTANCE-NONE's note gives the real reason (the proof's type depends on the data) and points at Bag.decEq; J's E-ARITY says 'but this call has N' with a note that (J m b p) q joins the call (reject example j-extra-argument); syntax.md crib: match both, move the proof with J, let-bind. Eq.subst failure → SW-5529. Verified on main: reject+accept sweeps, prelude, unreachable arms: 4; clippy. Model result: Sonnet, worked, ~7 min (est. 35).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "c80a883eb",
+        "01ef4c6af",
+        "1bacc534a"
+      ]
     },
     {
       "id": 5503,
