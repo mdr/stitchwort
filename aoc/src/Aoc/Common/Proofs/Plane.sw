@@ -43,13 +43,15 @@ theorem iterateMod ∀ (f: a → a) (period: Nat)
 
 theorem headingTurnRightFour ∀ (heading: Heading): heading.turnRight.turnRight.turnRight.turnRight = heading := cases
 
-theorem headingTurnLeftRight ∀ (heading: Heading): heading.turnRight.turnLeft = heading := cases
+theorem headingTurnLeftRight ∀ (heading: Heading): heading.turnRight.turnLeft = heading := Heading.beforeAfter heading 1
 
-theorem headingTurnRightLeft ∀ (heading: Heading): heading.turnLeft.turnRight = heading := cases
+theorem headingTurnRightLeft ∀ (heading: Heading): heading.turnLeft.turnRight = heading := Heading.afterBefore heading 1
 
-theorem headingOppositeTwoTurns ∀ (heading: Heading): heading.turnRight.turnRight = heading.opposite := cases
+theorem headingOppositeTwoTurns ∀ (heading: Heading): heading.turnRight.turnRight = heading.opposite :=
+  Heading.afterAfter heading 1 1
 
-theorem headingOppositeOpposite ∀ (heading: Heading): heading.opposite.opposite = heading := cases
+theorem headingOppositeOpposite ∀ (heading: Heading): heading.opposite.opposite = heading :=
+  Eq.trans (Heading.afterAfter heading 2 2) (Heading.afterCount heading)
 
 --| Four quarter turns are a full turn, so a count of quarter turns only matters modulo 4.
 theorem headingTurnedMod ∀ (heading: Heading) (quarters: Nat):
@@ -68,13 +70,13 @@ theorem directionToHeadingToDirection ∀ (direction: Direction): direction.toHe
 --| Turning a heading is turning its direction on the grid, and likewise the other turns.
 theorem headingToDirectionTurnRight ∀ (heading: Heading):
     heading.turnRight.toDirection = heading.toDirection.turnRight :=
-  cases
+  cases heading then byComputing
 
 theorem headingToDirectionTurnLeft ∀ (heading: Heading): heading.turnLeft.toDirection = heading.toDirection.turnLeft :=
-  cases
+  cases heading then byComputing
 
 theorem headingToDirectionOpposite ∀ (heading: Heading): heading.opposite.toDirection = heading.toDirection.opposite :=
-  cases
+  cases heading then byComputing
 
 -- Coordinates
 

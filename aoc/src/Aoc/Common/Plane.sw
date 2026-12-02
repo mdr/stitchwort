@@ -101,25 +101,13 @@ type Heading = | North | East | South | West
 def headings: List Heading := [North, East, South, West]
 
 --| A quarter turn clockwise.
-def Heading.turnRight: Heading → Heading
-  | North => East
-  | East => South
-  | South => West
-  | West => North
+def Heading.turnRight (heading: Heading): Heading := heading.after 1
 
 --| A quarter turn anticlockwise.
-def Heading.turnLeft: Heading → Heading
-  | North => West
-  | West => South
-  | South => East
-  | East => North
+def Heading.turnLeft (heading: Heading): Heading := heading.before 1
 
 --| A half turn.
-def Heading.opposite: Heading → Heading
-  | North => South
-  | East => West
-  | South => North
-  | West => East
+def Heading.opposite (heading: Heading): Heading := heading.after 2
 
 --| `quarters` quarter turns clockwise. A full turn is 4, so any number
 --| works but only the remainder matters (`Aoc.Common.Proofs.headingTurnedMod`).
