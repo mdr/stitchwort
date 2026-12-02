@@ -36706,7 +36706,7 @@
     {
       "id": 5548,
       "title": "Hover a proof tactic (byComputing, rewrite, arithmetic, byFacts, byDecision, byWalking, cases, induction, …) in VS Code and the playground to get a short explanation of what it does and when to reach for it, with a link to its guide section (docs/guide/10-proofs.md)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5548",
       "labels": [
@@ -36714,7 +36714,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026: 'if you hovered a sort of proof tactic keyword like by computing or by rewriting or arithmetic, that it told you what that tactic was doing. A little sort of hint ... to help you learn what these things are.' Today hover on a tactic gives nothing. Same path as SW-5527's operator hover (crates/driver/src/at.rs hover_at, shared by the playground). One source of truth for the text, ideally the tactics' own doc strings, so the guide, hover and completion agree; a test that every tactic has one.",
+      "body": "Matt, 2 Dec 2026: 'if you hovered a sort of proof tactic keyword like by computing or by rewriting or arithmetic, that it told you what that tactic was doing. A little sort of hint ... to help you learn what these things are.' Today hover on a tactic gives nothing. Same path as SW-5527's operator hover (crates/driver/src/at.rs hover_at, shared by the playground). One source of truth for the text, ideally the tactics' own doc strings, so the guide, hover and completion agree; a test that every tactic has one.\n\nLane: tactic hover in crates/driver/src/tactic_hover.rs (one table, keywords plus rewrite's at/repeatedly/<-), wired into hover_at; 3 driver tests pass. byComputing/byDecision are std names, keep their std docs. Lemma names inside a rewrite have no hover refs (existing gap).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
