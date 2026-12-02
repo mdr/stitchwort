@@ -1,5 +1,5 @@
 {
-  "next": 5472,
+  "next": 5473,
   "tickets": [
     {
       "id": 47,
@@ -35282,6 +35282,23 @@
       "body": "Seen 1 Dec 2026 while adding the tailrec test to the quick tier (not caused by that change).",
       "created": "2026-12-01",
       "updated": "2026-12-01",
+      "commits": []
+    },
+    {
+      "id": 5472,
+      "title": "stitchwort fmt fails on a comment inside an empty lambda parameter list in a let in type position: (let size := (-- c\\n) => Nat; size ())",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
       "commits": []
     }
   ]
