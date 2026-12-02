@@ -1,5 +1,5 @@
 {
-  "next": 5523,
+  "next": 5525,
   "tickets": [
     {
       "id": 47,
@@ -1173,9 +1173,9 @@
     {
       "id": 1065,
       "title": "Construction privacy / abstract types for invariants (D2171, undecided; D2170 note)",
-      "status": "doing",
-      "agent": "Fable",
-      "where": ".claude/worktrees/SW-1065",
+      "status": "next",
+      "agent": "",
+      "where": "",
       "labels": [
         "design",
         "decision",
@@ -1184,10 +1184,13 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided\n\nMatt, 2 Dec 2026 (via the AoC 2018 session): design note now, on Fable. Worked examples: std Bag (counts + positive proof; 2026 day 1 reached into .counts for lack of entries, SW-5520) and 2025 day 8 Boxes.\n\nMatt, 2 Dec 2026: compare what other languages do (Lean, Rocq, Agda and others in the space). Added to the brief: F*, Dafny, Idris 2, Isabelle/HOL, plus a comparison table.",
+      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided\n\nMatt, 2 Dec 2026 (via the AoC 2018 session): design note now, on Fable. Worked examples: std Bag (counts + positive proof; 2026 day 1 reached into .counts for lack of entries, SW-5520) and 2025 day 8 Boxes.\n\nMatt, 2 Dec 2026: compare what other languages do (Lean, Rocq, Agda and others in the space). Added to the brief: F*, Dafny, Idris 2, Isabelle/HOL, plus a comparison table.\n\nDesign note merged (docs/proposals/abstract-types.md, Fable). Rec: abstract type T hides building, fields, matching and update outside T's home (declaring namespace and beneath; std: the type's namespace) as E-ABSTRACT; no way in from outside; names only, bodies compute; elaborator-only (kernel unchanged); no derived instances; Text stays open. Hiding doesn't make invariants true: proof fields do (stage 0: Boxes). D3867-D3869 on the decisions page. Stages: 0 Boxes proof field (Sonnet 40), 1 feature (Opus 90), 2 Bag (Sonnet 45), 3 Set, Map, 4 std reports after SW-2037. Model result: Fable, worked, ~10 min (est. 60).",
       "created": "2026-11-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "51b0b36e0",
+        "4ef746540"
+      ]
     },
     {
       "id": 1066,
@@ -36231,6 +36234,38 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5493, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5523,
+      "title": "2025 day 8 Boxes: an invariant as a proof field (sorted: pairs = closestFirst points), restating its theorems for any boxes (abstract-types.md stage 0; needs no decision)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:medium"
+      ],
+      "epic": "aoc-common",
+      "body": "From SW-1065, 2 Dec 2026. Survey other AoC types whose invariant is kept in a comment.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5524,
+      "title": "Set lemmas so callers stop borrowing Map's through .items (toList distinct, membership of toList, size after insert); and Bag.sw:180 uses Map.Tree.combine, std's only reach into Map from outside std/Map",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-1065, 2 Dec 2026: 14 lines in 7 AoC files reach .items.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
