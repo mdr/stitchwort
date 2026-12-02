@@ -137,6 +137,7 @@ pub use std_dir::{
 };
 mod tailrec;
 mod time;
+mod type_arguments;
 mod undo;
 mod unify;
 mod update_lemmas;
@@ -4289,7 +4290,7 @@ impl Elaborator {
             kernel::define_group(&mut self.kernel, &self.tables, &bodies)
         };
         if let Err(d) = defined {
-            let d = self.explain_lifted(d);
+            let d = self.explain_lifted(self.explain_type_argument(d));
             // The kernel checks the long term the group built, so the
             // source expression is still here to explain it (D2844).
             let d = if d.is_resource() {
@@ -4429,7 +4430,10 @@ impl Elaborator {
             *export,
             *span,
         )
-        .map_err(|d| notes.iter().fold(d, |d, n| d.with_note(n.clone())))?;
+        .map_err(|d| {
+            let d = self.explain_type_argument(d);
+            notes.iter().fold(d, |d, n| d.with_note(n.clone()))
+        })?;
         if let Some(item) = self.unit.module.item {
             self.unit.module.note_def(id, item);
         }

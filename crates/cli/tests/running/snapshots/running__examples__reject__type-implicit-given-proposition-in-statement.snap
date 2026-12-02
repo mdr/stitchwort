@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNIVERSE] Error: universe mismatch
+   ╭─[ reject/type-implicit-given-proposition-in-statement.sw:5:27 ]
+   │
+ 5 │ theorem one ∀ (h: 1 = 1): [h].length = 1 := byComputing
+   │                           ─────┬────  
+   │                                ╰────── `List.length`'s implicit `a` must be a `Type`, but here it is `1 = 1`, a proposition
+   │ 
+   │ Note: a proposition is in `Prop`, not `Type`, and the two are separate universes: a parameter declared `[a: Type]` takes types of data only, so a proof can't be passed where it wants a value of `a`
+───╯

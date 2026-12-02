@@ -1,5 +1,5 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
 [E-UNIVERSE] Error: universe mismatch
@@ -9,5 +9,5 @@ expression: output
    │                                                ──┬─  
    │                                                  ╰─── expected something of type `Prop`, but this has type `Type`
    │ 
-   │ Note: `Type n` lives in `Type (n+1)`; allowing `Type: Type` would make the logic inconsistent
+   │ Note: `Prop` and `Type` are separate universes: a proposition isn't a type of data, and a type of data isn't a proposition
 ───╯
