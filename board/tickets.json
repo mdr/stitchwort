@@ -1,5 +1,5 @@
 {
-  "next": 5603,
+  "next": 5604,
   "tickets": [
     {
       "id": 47,
@@ -37528,7 +37528,7 @@
     {
       "id": 5594,
       "title": "Unification fills an unknown of type Type with a proposition without checking its sort; the kernel then refuses with only a 'Type: Type' note. Check the solution's sort at the elaborator so the error is E-UNIVERSE at the call with a useful note (SW-5542 caught only Void.absurd)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5594",
       "labels": [
@@ -37536,10 +37536,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5542 (Opus), 2 Dec 2026. Near soundness: Opus lane, Fable review if the unifier's acceptance changes.\n\nLane (Opus), 2 Dec: done in about 35 min (est. 45). Kernel refusals with E-UNIVERSE are now explained at the unknown: an unknown of type Type i, made inside the refused span and solved with a plain proposition, gets '`f`'s implicit `a` must be a `Type`, but here it is `P`, a proposition' (crates/elab/src/type_arguments.rs, hooked at group admission and signature declaration). Runs on the kernel's refusal only, so acceptance is unchanged and a passing declaration pays nothing. Not done at solve time: `(x: _)` records its unknown as a Type by default and `((x: _) => x) h` is accepted (accept example added). Elaborator Prop-vs-Type mismatch note no longer talks about Type: Type. Commit f22cd0d59.",
+      "body": "From SW-5542 (Opus), 2 Dec 2026. Near soundness: Opus lane, Fable review if the unifier's acceptance changes.\n\nLane (Opus), 2 Dec: done in about 35 min (est. 45). Kernel refusals with E-UNIVERSE are now explained at the unknown: an unknown of type Type i, made inside the refused span and solved with a plain proposition, gets '`f`'s implicit `a` must be a `Type`, but here it is `P`, a proposition' (crates/elab/src/type_arguments.rs, hooked at group admission and signature declaration). Runs on the kernel's refusal only, so acceptance is unchanged and a passing declaration pays nothing. Not done at solve time: `(x: _)` records its unknown as a Type by default and `((x: _) => x) h` is accepted (accept example added). Elaborator Prop-vs-Type mismatch note no longer talks about Type: Type. Commit f22cd0d59.\n\nModel result: Opus, needed fixes (new accept example's hash snapshot not recorded), 28 min (est. 45). Explains the kernel's universe refusal at the call; acceptance unchanged by construction.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "9e34dfaad f740172bf c7445bcc1 f22cd0d59 1db7d4735"
+      ]
     },
     {
       "id": 5595,
@@ -37665,6 +37667,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 2 Dec 2026: 'the big goal I'd like to do is add Big O bounds for my 2026 Day One and Two Advent of Code solutions. Can you treat that as the priority goal and everything else can contribute towards that?'",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5603,
+      "title": "E-MATCH-MOTIVE 'universe mismatch' and the kernel's own Prop-vs-Type mismatch note (crates/core/src/check.rs) still say 'Type: Type'; give them SW-5594's explanation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5594 (Opus), 2 Dec 2026. Also: a (x: _) hole's unknown is recorded as Type 0 by default though it may be a proposition, so recorded types can't drive a solve-time sort check.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
