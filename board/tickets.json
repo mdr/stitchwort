@@ -37236,7 +37236,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.\n\nStep 1 done: cost table and recommendation in docs/reviews/SW-5578-commit-check-cost.md (6959f0819). Pre-commit check cheap except tools/fmt (up to ~1 min); cargo check 13-26 s.",
+      "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.\n\nStep 1 done: cost table and recommendation in docs/reviews/SW-5578-commit-check-cost.md (6959f0819). Pre-commit check cheap except tools/fmt (up to ~1 min); cargo check 13-26 s.\n\nStep 2 built (D3879): dev/hooks/stitchwort-check, dev/hooks/cargo-check-merge, flake.nix hooks, docs/workflow.md; tests in docs/reviews/SW-5578-commit-check-cost.md. Commits 5d73bd285, 3e4f89398.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
