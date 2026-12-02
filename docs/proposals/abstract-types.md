@@ -381,7 +381,11 @@ is sound for §5.3's reason: only fewer proofs are accepted.
 covers a whole declaration, so the door must be narrow: with a list, `(t => (t.add
 3).count 3) = (t => …) := byComputing` checks today [measured], a fact about a variable
 written as a closed term. Hence "data all the way down": such a term computes to plain
-data, and comparing data never goes under a binder (a proof field is never looked at). Stating rule 3's
+data, and comparing data never goes under a binder. Two parts of a value are not looked
+at, since nothing about a variable can be learnt from them (`first_order`, SW-5554): a
+constructor's proof fields, which conversion compares irrelevantly (rule I), and
+`Quot.mk`'s type and relation, which nothing reads back out of a value (the
+representative must still be first-order data). Stating rule 3's
 theorem as `term = the value the elaborator computed` closes the one contrived case
 left (both sides stuck on the caller's own opaque function applied to lambdas)
 [inferred].

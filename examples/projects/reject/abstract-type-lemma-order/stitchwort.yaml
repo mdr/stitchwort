@@ -1,0 +1,2 @@
+# expect-error: E-REFL
+# The lemmas about the stuck functions list the one mentioning both first, though one about `yeses` alone is declared before it.
