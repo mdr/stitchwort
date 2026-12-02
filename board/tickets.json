@@ -35528,7 +35528,7 @@
     {
       "id": 5485,
       "title": "Unifier type_of gives only a constructor's outer shape ([True] is 'a List') and nothing for a variable head, so types_apart can still miss a wrongly typed approximate solution when one side is a variable function (SW-5473's first repro with a local t: List Char → Type still solved ?g := [True]); give type_of the full type where cheap, with that repro as a reject example",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5485",
       "labels": [
@@ -35537,7 +35537,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5473's report, 2 Dec 2026. Opus.",
+      "body": "From SW-5473's report, 2 Dec 2026. Opus.\n\n2 Dec 2026, Opus lane: done in 169b68f76. type_of gives a constructor's full type when its fields show every parameter (ctor_type, 3 deep; else the form as before), a compact text is List Char, and first_order takes an argument's type from its head's domain when its own isn't known in full (arg_type). Three reject examples: unify-last-arguments-variable-head (the ticket's repro), -head-domain (a variable inside the argument), -constructor-type (only ctor_type catches it); all three wrongly accepted before (messages showed True.code / b.code). Variables' own types still unknown (the unifier has no context). Fmt.HangProofs --no-cache: 151.18 G instructions before, 150.93 G after (3 runs each). Tests: unify::tests + held_size_is_bounded (45), hash_stability prelude + examples, search_bench inspect test, rejected_examples sweep, tools/fmt check --no-cache: all pass.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
