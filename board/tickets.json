@@ -1,5 +1,5 @@
 {
-  "next": 5642,
+  "next": 5644,
   "tickets": [
     {
       "id": 47,
@@ -38063,7 +38063,7 @@
     {
       "id": 5625,
       "title": "Audit stack overflow: def distinct (xs) := xs.toBag.entries overflows the cost audit thread's stack making or evaluating distinct.time",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5625",
       "labels": [
@@ -38071,10 +38071,12 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5607 (Opus), 2 Dec 2026.",
+      "body": "From SW-5607 (Opus), 2 Dec 2026.\n\nModel result: Sonnet (Overmind), worked, 19 min (est. 30). Unary reference evaluator recursion ~4 deep per unit of claimed time; stack 256 MiB with reason.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "0dda97a88 c2c7c6deb ac528f423"
+      ]
     },
     {
       "id": 5626,
@@ -38213,9 +38215,9 @@
     {
       "id": 5634,
       "title": "arithmetic unfolds Nat.log2 (n + 1) into bitLength.%go and blows up (250M steps once); keep log2/bitLength opaque to it",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5634",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -38336,6 +38338,38 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5622, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5642,
+      "title": "Reference evaluator (crates/core/src/reference.rs) in plain mode adds unary Succ chains by recursion, ~4 nested calls per unit of a time value; give it a native Nat fast path (as the runtime has) so the cost audit can use larger sizes and bounds without a bigger stack",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5625 (Sonnet on Overmind), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5643,
+      "title": "Map/Bag declared time bounds claim ~5x the calls counted (Bag via distinct at n=20: 8,861 vs ~1,600) from loose constants (3·log2 + 35); tighten the declared bounds",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5625, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
