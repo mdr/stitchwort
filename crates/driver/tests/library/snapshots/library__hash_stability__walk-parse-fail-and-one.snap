@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.pickOrFail f9abf7e7dd2895fafc9eabb0adcc5d853a1135af345fcb027f152874179658fa
+Main.readsPickOrFail 8087669285a655ab56e7ca34428ce2503faf6a8f33d4a7157c851851efa5197c
+Main.pickOrExpect 1e0eff3c0026b1fbb898a989591702c323cd4cfe683984a2b0cf4f17bf0feca0
+Main.readsPickOrExpect af4538614de0ba8502376c53a3ad197c18fc96e453ac0d11086949a331509ff6

@@ -13,7 +13,7 @@ theorem readsSlot: Parse.Reads slot SlotWritten :=
       | Some u => Parse.readsDone OutOfService (rewrite List.appendNil optionRead then maybe)
       | None => Parse.readsThen Parse.readsNat (digits id (Both nonEmpty (Both allDigits decimal)) =>
         match zero: id == 0 with
-          | True => Parse.readsFail "a bus ID is at least 1" _
+          | True => Parse.readsFail "a bus ID is at least 1"
           | False =>
             Parse.readsDone
               (Listed id)

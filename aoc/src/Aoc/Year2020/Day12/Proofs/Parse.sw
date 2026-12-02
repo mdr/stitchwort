@@ -24,7 +24,7 @@ theorem readsInstruction: Parse.Reads instruction InstructionWritten :=
   Parse.readsThen readsAction (actionRead action (Witness letter (Both single written)) =>
     Parse.readsThen Parse.readsNat (digits value (Both nonEmpty (Both allDigits decimal)) =>
       match whole: action.isTurn && value % 90 != 0 with
-        | True => Parse.readsFail "a turn has to be a multiple of 90 degrees" _
+        | True => Parse.readsFail "a turn has to be a multiple of 90 degrees"
         | False =>
           Parse.readsDone
             { action, value }
