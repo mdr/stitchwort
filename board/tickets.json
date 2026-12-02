@@ -1,5 +1,5 @@
 {
-  "next": 5560,
+  "next": 5561,
   "tickets": [
     {
       "id": 47,
@@ -36664,9 +36664,9 @@
     {
       "id": 5545,
       "title": "Four playground browser tests fail on main (DeepSeek's SW-5382 run, twice, also with main's served files): 'every guide example opens…', 'a damaged AoC check-cache file…', 'a book chapter's error comes first…', 'after the stack runs out in a project…' (60 s timeouts and shipped-cache expectations); reproduce and fix or re-baseline. Also the browser suite takes ~13-21 min, not the 35 s docs/testing.md says",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5545",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -36907,6 +36907,22 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 2 Dec 2026, with screenshots: 'Weren't we working on these definition hovers in VS Code in the playground to make them avoid using like fully qualified names if they don't have to?' Earlier work: SW-5132 (hover and inlay types short), SW-5140 (declaration hovers, signature help, completion), SW-5335 (new types).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5560,
+      "title": "LSP first check of a project: answers cost 3.3-4.3 s over two publishes (mostly the whole navigation index with the library); index the library once and reuse it, or publish the open files first",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-1382 stage 2 (Opus), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
