@@ -38172,9 +38172,9 @@
     {
       "id": 5632,
       "title": "JS extraction's reachability scan (crates/rt/src/specialise.rs, scan) follows proof terms inside a run body: a rewrite naming List.length in a proof-only field pulled List.length/lengthOnto into dictionary.js as dead code; erase proofs (proof-only fields, Prop arguments) before scanning",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5632",
       "labels": [
         "kind:bug",
         "impact:medium"
