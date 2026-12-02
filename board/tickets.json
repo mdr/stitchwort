@@ -37714,7 +37714,7 @@
     {
       "id": 5605,
       "title": "AoC bounds L2: time for {Fail} functions up to the first failure (D3880): Fail.fail, need, orFail, map at the {Fail} row; docs, E-NO-TIME, audit shapes including a failing run",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5605",
       "labels": [
@@ -37725,7 +37725,9 @@
       "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L2). Priority goal (Matt, 2 Dec 2026).\n\nD3880 (Matt, 2 Dec 2026 17:56): accept the recommendation: time a {Fail} function up to its first failure.\n\nModel result: Opus, worked, 41 min (est. 60). Adds f.failTime for effect-polymorphic callees at a failing row. Open: one row-generic time function instead of f.time + f.failTime (SW-5617, a D question later).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "7ad7bdb7b af057c40e 1df41208f 8719e74b9 3060cbe46 884130cb3 c9cbd8975"
+      ]
     },
     {
       "id": 5606,
