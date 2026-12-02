@@ -730,6 +730,17 @@ def Nat.pow (b: Nat): (exponent: Nat) → Nat
 --| The power with the base on the left, as `b * b^e`.
 theorem Nat.powSucc ∀ (b e: Nat): Nat.pow b (Succ e) = b * Nat.pow b e := Nat.mulComm (Nat.pow b e) b
 
+--| The product `1 * 2 * … * n`: `Nat.factorial 5` is 120. It is how many ways
+--| there are to put `n` things in order ([`List.lengthPermutations`]).
+def Nat.factorial: (n: Nat) → Nat
+  | Zero => 1
+  | Succ n => Succ n * Nat.factorial n
+
+--| One more factor: `(n + 1)! = (n + 1) * n!`.
+theorem Nat.factorialSucc ∀ (n: Nat): Nat.factorial (Succ n) = Succ n * Nat.factorial n := byComputing
+
+test "Nat.factorial" := Nat.factorial 0 == 1 ∧ Nat.factorial 5 == 120
+
 --| Adding exponents multiplies powers: `b^(e1 + e2) = b^e1 * b^e2`.
 theorem Nat.powAdd ∀ (b e1 e2: Nat): Nat.pow b (e1 + e2) = Nat.pow b e1 * Nat.pow b e2 := match e1 with
   | Zero => Eq.flipped (Nat.addZero (Nat.pow b e2))
