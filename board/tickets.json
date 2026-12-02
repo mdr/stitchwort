@@ -1,5 +1,5 @@
 {
-  "next": 5632,
+  "next": 5633,
   "tickets": [
     {
       "id": 47,
@@ -38145,7 +38145,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind, 2 Dec 2026 19:42; last passing c60b8e56a's merge step.",
+      "body": "Overmind, 2 Dec 2026 19:42; last passing c60b8e56a's merge step.\n\nModel result: Sonnet, worked, 12 min (est. 25). Dead code came from SW-5612's balance proof in fromSorted; scan bug filed.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38162,6 +38162,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5609's merge lane (Opus), 2 Dec 2026. Today 'applies f to 2 arguments where it takes 1' refuses a time for any caller of solvePart2. Also: named_cost_function refuses a function-valued constant passed as an argument; @[time] on a function-valued definition is refused for now (check_declared would need the eta parameters).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5632,
+      "title": "JS extraction's reachability scan (crates/rt/src/specialise.rs, scan) follows proof terms inside a run body: a rewrite naming List.length in a proof-only field pulled List.length/lengthOnto into dictionary.js as dead code; erase proofs (proof-only fields, Prop arguments) before scanning",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5630 (Sonnet), 2 Dec 2026; worked around in Map.Raw.fromSorted with Map.Spec.countEntriesLe.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
