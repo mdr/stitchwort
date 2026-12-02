@@ -1915,60 +1915,123 @@ export def area: Shape -> Nat
     return manifestPromises.get(name);
   }
 
+  /**
+   * Unpacks a project's one-file archive (pkg/projects/NAME/project.bundle,
+   * web/bundle-projects.sh): for each file a header line `path bytes` and
+   * then that many bytes, the format of pkg/std.bundle.
+   */
+  function unpackProjectBundle(bytes) {
+    const files = new Map();
+    const decoder = new TextDecoder();
+    let at = 0;
+    while (at < bytes.length) {
+      let end = at;
+      while (end < bytes.length && bytes[end] !== 10) end++;
+      if (end === bytes.length) throw new Error("the bundle ends in a header");
+      const header = decoder.decode(bytes.subarray(at, end));
+      const space = header.lastIndexOf(" ");
+      const path = space > 0 ? header.slice(0, space) : "";
+      const length = space > 0 ? Number(header.slice(space + 1)) : NaN;
+      const start = end + 1;
+      if (!path || !(length >= 0) || start + length > bytes.length) throw new Error(`bad bundle entry: ${header}`);
+      files.set(path, decoder.decode(bytes.subarray(start, start + length)));
+      at = start + length;
+    }
+    return files;
+  }
+
+  /** The project's one-file archive, with the download's progress, or throw if this build has none. */
+  async function fetchProjectBundle(name) {
+    const r = await fetch(projectUrl("project.bundle", name));
+    if (!r.ok) throw new Error(`project.bundle: HTTP ${r.status}`);
+    const total = Number(r.headers.get("content-length")) || 0;
+    let bytes;
+    if (!r.body) {
+      bytes = new Uint8Array(await r.arrayBuffer());
+    } else {
+      const chunks = [];
+      let done = 0;
+      for (const reader = r.body.getReader(); ;) {
+        const { value, done: finished } = await reader.read();
+        if (finished) break;
+        chunks.push(value);
+        done += value.length;
+        loading.set("project", "Loading the project", done, total);
+      }
+      bytes = new Uint8Array(done);
+      let at = 0;
+      for (const chunk of chunks) { bytes.set(chunk, at); at += chunk.length; }
+    }
+    return unpackProjectBundle(bytes);
+  }
+
   /** The project's files, with the saved edits applied. */
   function fetchProject(manifest) {
     const name = manifest.name;
-    // A few at a time, and a refused one is asked again: through the service worker of a first
-    // visit (coi-serviceworker.js), Firefox fails some of ~800 simultaneous requests with a NetworkError.
-    const waiting = [];
-    let running = 0;
-    const slot = () => new Promise((go) => { if (running < 16) { running++; go(); } else waiting.push(go); });
-    const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
-    const files = manifest.files.length + (manifest.data?.length ?? 0);
-    let fetched = 0;
-    const get = async (path) => {
-      await slot();
-      try {
-        for (let attempt = 1; ; attempt++) {
-          try {
-            const r = await fetch(projectUrl(path, name));
-            if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
-            const text = await r.text();
-            if (++fetched === files) loading.done("project");
-            else loading.set("project", "Loading the project", fetched, files, "files");
-            return text;
-          } catch (e) {
-            if (!(e instanceof TypeError) || attempt === 3) throw e;
-          }
-        }
-      } finally { release(); }
-    };
     // The sources, and the files `include` reads (`data`: the puzzle inputs).
-    if (!bundlePromises.has(name)) bundlePromises.set(name, Promise.all([Promise.all(manifest.files.map(get)), Promise.all((manifest.data ?? []).map(get))])
-      .then(([texts, data]) => {
-        const bundled = new Map(manifest.files.map((path, i) => [path, texts[i]]));
-        const state = { name, manifest, bundled, texts: new Map(bundled), stale: new Map(), dropped: [], day: 0, open: "",
-                        openTabs: [], expanded: new Set(), tree: null, errors: new Set(), namespaceOf: new Map(), carets: new Map(),
-                        examples: new Map(), data };
-        for (const path of manifest.files) {
-          let saved = null;
-          try { saved = JSON.parse(stored(fileKey(path, name))); } catch {}
-          if (!saved || typeof saved.text !== "string") continue;
-          if (saved.text === bundled.get(path)) { forget(fileKey(path, name)); continue; }
-          state.texts.set(path, saved.text);
-          // The bundled file changed since the edit: keep the edit, and ask.
-          if (saved.from !== shortHash(bundled.get(path))) state.stale.set(path, saved.from);
-        }
+    const paths = [...manifest.files, ...(manifest.data ?? [])];
+    /** The files one at a time: the fallback when the one-file archive is missing or incomplete. */
+    const fetchFiles = async () => {
+      // A few at a time, and a refused one is asked again: through the service worker of a first
+      // visit (coi-serviceworker.js), Firefox fails some of ~800 simultaneous requests with a NetworkError.
+      const waiting = [];
+      let running = 0;
+      const slot = () => new Promise((go) => { if (running < 16) { running++; go(); } else waiting.push(go); });
+      const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
+      let fetched = 0;
+      const get = async (path) => {
+        await slot();
         try {
-          const prefix = `${keysOf(name)}file.`;
-          for (let i = 0; i < localStorage.length; i++) {
-            const key = localStorage.key(i);
-            if (key.startsWith(prefix) && !bundled.has(key.slice(prefix.length))) state.dropped.push(key);
+          for (let attempt = 1; ; attempt++) {
+            try {
+              const r = await fetch(projectUrl(path, name));
+              if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`);
+              const text = await r.text();
+              if (++fetched === paths.length) loading.done("project");
+              else loading.set("project", "Loading the project", fetched, paths.length, "files");
+              return text;
+            } catch (e) {
+              if (!(e instanceof TypeError) || attempt === 3) throw e;
+            }
           }
-          for (const key of state.dropped) forget(key);
-        } catch {}
-        return state;
-      }));
+        } finally { release(); }
+      };
+      return [await Promise.all(manifest.files.map(get)), await Promise.all((manifest.data ?? []).map(get))];
+    };
+    if (!bundlePromises.has(name)) bundlePromises.set(name, (async () => {
+      // One request for the whole project (SW-5647); the per-file fetches
+      // remain for a page built before the archive was, whose fetch fails or
+      // whose archive has lost a file.
+      let bundle = null;
+      try { bundle = await fetchProjectBundle(name); } catch {}
+      if (bundle && !paths.every((path) => bundle.has(path))) bundle = null;
+      const [texts, data] = bundle
+        ? [manifest.files.map((path) => bundle.get(path)), (manifest.data ?? []).map((path) => bundle.get(path))]
+        : await fetchFiles();
+      if (bundle) loading.done("project");
+      const bundled = new Map(manifest.files.map((path, i) => [path, texts[i]]));
+      const state = { name, manifest, bundled, texts: new Map(bundled), stale: new Map(), dropped: [], day: 0, open: "",
+                      openTabs: [], expanded: new Set(), tree: null, errors: new Set(), namespaceOf: new Map(), carets: new Map(),
+                      examples: new Map(), data };
+      for (const path of manifest.files) {
+        let saved = null;
+        try { saved = JSON.parse(stored(fileKey(path, name))); } catch {}
+        if (!saved || typeof saved.text !== "string") continue;
+        if (saved.text === bundled.get(path)) { forget(fileKey(path, name)); continue; }
+        state.texts.set(path, saved.text);
+        // The bundled file changed since the edit: keep the edit, and ask.
+        if (saved.from !== shortHash(bundled.get(path))) state.stale.set(path, saved.from);
+      }
+      try {
+        const prefix = `${keysOf(name)}file.`;
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (key.startsWith(prefix) && !bundled.has(key.slice(prefix.length))) state.dropped.push(key);
+        }
+        for (const key of state.dropped) forget(key);
+      } catch {}
+      return state;
+    })());
     return bundlePromises.get(name);
   }
 
