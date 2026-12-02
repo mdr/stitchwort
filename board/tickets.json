@@ -38011,7 +38011,7 @@
     {
       "id": 5622,
       "title": "arithmetic compares time atoms syntactically (binder names like _ => vs letter =>, hidden row arguments), so the same cost written two ways isn't recognised; normalise atoms up to conversion, or document the byComputing calc workaround",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5622",
       "labels": [
@@ -38022,7 +38022,9 @@
       "body": "From SW-5610 (Sonnet), 2 Dec 2026.\n\nOvermind lane stopped at a design question (27 min): atoms already compare up to α and filled-in implicits (matching::same); the real miss is η: arithmetic's conv fallback (omega.rs fn atom) says no for (l => f.time l) vs f.time though byComputing proves them equal. Orchestrator's call: option B, find why conv says no (kernel-adjacent, Opus), A (η-reduce atom keys) only if B is deliberate.\n\nModel result: Opus, worked, 17 min (est. 45); Sonnet on Overmind first, stopped at a design question, 27 min. Cause: atoms compared with solved unknowns unfilled, not η; elaborator-only fix, kernel unchanged.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "813f6d80d 9bb71ae6b a3377b955 2a748a7aa a08d6cd6a 2c56b1c31"
+      ]
     },
     {
       "id": 5623,
