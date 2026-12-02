@@ -35665,7 +35665,7 @@
     {
       "id": 5492,
       "title": "f.induct isn't generated for a match with a guarded arm followed by a catch-all ('an alternative's hypothesis isn't v = pattern → Void'), e.g. react in aoc/src/Aoc/Year2018/Day05/React.sw; blocks match induct for a common shape",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5492",
       "labels": [
@@ -35674,7 +35674,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Opus.\n",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Opus.\n\nLane (Opus, 2 Dec): reproduced (collapse, a minimal react). f.induct now splits a lifted match's guarded alternative on its Bool condition (Bool.inspect); later alternatives' hypotheses about it (c = False) proved from Void or from the failure along the equation by J with %field projections. Second fix: match induct accepts a goal that is a stuck call of a → Prop definition (FullyReacted (react polymer)). Examples function-induct-guarded-catchall, match-induct-guarded-alternative (fail on main). React.sw: both reactFullyReacted and reactReaches check with match induct (scratch patch, aoc/ not committed). Proposition guards in a lifted match still give no f.induct. Commits 76d97ec00, 25ce8b212.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
