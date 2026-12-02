@@ -32,12 +32,8 @@ theorem Ordering.greaterNotEqual: Greater ≠ Equal
 
 theorem Ordering.indexInjective ∀ (c d: Ordering) (h: Ordering.index c = Ordering.index d): c = d := match c, d with
   | Less, Less => byComputing
-  | Less, Equal => (Nat.zeroNotSucc 0 h).impossible
-  | Less, Greater => (Nat.zeroNotSucc 1 h).impossible
-  | Equal, Less => (Nat.succNotZero 0 h).impossible
   | Equal, Equal => byComputing
   | Equal, Greater => Void.impossible (Nat.zeroNotSucc 0 (Nat.succInjective h))
-  | Greater, Less => (Nat.succNotZero 1 h).impossible
   | Greater, Equal => Void.impossible (Nat.succNotZero 0 (Nat.succInjective h))
   | Greater, Greater => byComputing
 

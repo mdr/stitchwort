@@ -382,8 +382,6 @@ theorem List.zipWithAppend ∀ (f: a → b → c) (xs2: List a) (ys2: List b) (x
   match xs, ys with
     | [], [] => byComputing
     | [x, ..xs], [y, ..ys] => rewrite List.zipWithAppend f xs2 ys2 xs ys (Nat.succInjective same)
-    | [], [y, ..ys] => Void.impossible arithmetic
-    | [x, ..xs], [] => Void.impossible arithmetic
 
 --| Zipping two lists of the same length, each with one more element on the
 --| end, adds `f` of the two to the end.
@@ -462,7 +460,6 @@ theorem List.all2ReplicateOf ∀ [r: a → b → Prop] (y: b) (xs: List a) (n: N
     List.All2 r xs (List.replicate n y) :=
   match xs, n with
     | [], Zero => Trivial
-    | [], Succ n => (Nat.zeroNotSucc _ same).impossible
     | [x, ..xs], Succ n =>
       Both
         (related x (Inl byComputing))
@@ -475,8 +472,6 @@ theorem List.lengthZipWithEq ∀ (f: a → b → c) (xs: List a) (ys: List b)
     (List.zipWith xs ys f).length = xs.length :=
   match xs, ys with
     | [], [] => byComputing
-    | [], [y, ..ys] => (Nat.zeroNotSucc _ same).impossible
-    | [x, ..xs], [] => (Nat.succNotZero _ same).impossible
     | [x, ..xs], [y, ..ys] => Eq.cong Succ (List.lengthZipWithEq f xs ys (Nat.succInjective same))
 
 --| Where `r` holds of every result of `f` and its first argument, the zip of
@@ -487,8 +482,6 @@ theorem List.all2ZipWithLeft ∀ (f: a → b → c) (r: c → a → Prop) (point
     List.All2 r (List.zipWith xs ys f) xs :=
   match xs, ys with
     | [], [] => Trivial
-    | [], [y, ..ys] => (Nat.zeroNotSucc _ same).impossible
-    | [x, ..xs], [] => (Nat.succNotZero _ same).impossible
     | [x, ..xs], [y, ..ys] => Both (pointwise x y) (List.all2ZipWithLeft f r pointwise xs ys (Nat.succInjective same))
 
 --| Where `r` holds of every result of `f` and its second argument, the zip of
@@ -499,8 +492,6 @@ theorem List.all2ZipWithRight ∀ (f: a → b → c) (r: c → b → Prop) (poin
     List.All2 r (List.zipWith xs ys f) ys :=
   match xs, ys with
     | [], [] => Trivial
-    | [], [y, ..ys] => (Nat.zeroNotSucc _ same).impossible
-    | [x, ..xs], [] => (Nat.succNotZero _ same).impossible
     | [x, ..xs], [y, ..ys] => Both (pointwise x y) (List.all2ZipWithRight f r pointwise xs ys (Nat.succInjective same))
 
 --| A list with no element equal to `x` counts none: `xs.contains x` is
@@ -605,8 +596,6 @@ theorem List.consEqOfEq ∀ (x y: a) (xs ys: List a) (head: x = y) (tail: xs = y
 theorem List.appendCancel ∀ (a c b d: List x) (joined: a ++ b = c ++ d) (lengths: a.length = c.length): a = c ∧ b = d :=
   match a, c with
     | [], [] => (byComputing, joined)
-    | [], [q, ..qs] => Void.impossible (Nat.zeroNotSucc qs.length lengths)
-    | [p, ..ps], [] => Void.impossible (Nat.succNotZero ps.length lengths)
     | [p, ..ps], [q, ..qs] =>
       let headSame: p = q := Eq.cong (.headOr p) joined
       let (restSame, tailSame) := List.appendCancel ps qs b d (Eq.cong (.drop 1) joined) (Eq.cong (n => n - 1) lengths)
@@ -935,12 +924,9 @@ theorem List.eqOfZipCountNeZero ∀ [auto eq: DecEq c] (u v: List c)
     u = v :=
   match u, v with
     | [], [] => byComputing
-    | [], [_, .._] => (Nat.zeroNotSucc _ lengths).impossible
-    | [_, .._], [] => (Nat.succNotZero _ lengths).impossible
     | [x, ..u1], [y, ..v1] =>
       let counted := rewrite List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd) at none
       match e: ((x != y): Bool) with
-        | True => (arithmetic: Void).impossible
         | False =>
           List.consEqOfEq x y u1 v1
             (DecEq.neFalse x y e)
@@ -1002,9 +988,6 @@ theorem List.setNoneMapSomeOfOneApart ∀ [auto eq: DecEq c] (u v: List c)
     (one: (List.zip u v).count (pair => pair.fst != pair.snd) = 1):
     ∃ (i: Nat) => i < u.length ∧ (u.map Some).set i None = (v.map Some).set i None :=
   match u, v with
-    | [], [] => (Nat.zeroNotSucc 0 one).impossible
-    | [], [_, .._] => (Nat.zeroNotSucc _ lengths).impossible
-    | [_, .._], [] => (Nat.succNotZero _ lengths).impossible
     | [x, ..u1], [y, ..v1] =>
       let counted := rewrite List.countCons (List.zip u1 v1) (MkPair x y) (pair => pair.fst != pair.snd) at one
       match e: ((x != y): Bool) with

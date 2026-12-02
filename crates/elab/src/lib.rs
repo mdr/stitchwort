@@ -7412,10 +7412,8 @@ fn without_alternatives(pattern: &Pattern, deleted: &[Span]) -> Option<Pattern> 
 /// constructor that fits, in the order [`impossible_case`] tries them. The
 /// arm's own pattern variables (`bound`) don't count: `| h => absurd h` is
 /// how an arm uses an impossible hypothesis, not a case a hypothesis rules out.
-/// An equation of numbers (`Succ k = 0`) doesn't count yet, though
-/// [`impossible_case`] fills in a case it rules out: the arms written for
-/// such cases across std and the projects are to be deleted with the warning
-/// (SW-5506).
+/// Numbers count as their constructors (`Succ k = 0`), as in
+/// [`impossible_case`].
 fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
     let g = cx.g();
     for level in (0..cx.level()).filter(|level| !bound.contains(level)) {
@@ -7426,7 +7424,7 @@ fn impossible_reason(cx: &mut Ctx, bound: &[usize]) -> Result<Option<String>> {
         let ty = cx.types[level].clone();
         // Shown only once a reason is found: this runs on every arm.
         let shown = |cx: &mut Ctx| cx.show(&cx.types[level].clone());
-        if cases::equates_different_ctors(cx, level, false)? {
+        if cases::equates_different_ctors(cx, level)? {
             let shown = shown(cx);
             let computed = match cases::computed_equation(cx, level)? {
                 Some(eq) => format!(", that is `{eq}`"),
@@ -7480,7 +7478,7 @@ fn empty_data_case(cx: &Ctx, level: usize) -> Result<Option<Term>> {
 fn may_be_impossible(cx: &Ctx, columns: &[usize]) -> Result<bool> {
     let g = cx.g();
     for level in 0..cx.level() {
-        if cases::equates_different_ctors(cx, level, true)? {
+        if cases::equates_different_ctors(cx, level)? {
             return Ok(true);
         }
         if let Value::Data(d, _) = force(&g, cx.types[level].clone())?

@@ -1,0 +1,31 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: warnings
+---
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/unreachable-arm-numbers.sw:11:3 ]
+    │
+ 11 │   | Zero, [_, .._] => (Nat.succNotZero _ h).impossible
+    │   ──────────────────────────┬─────────────────────────  
+    │                             ╰─────────────────────────── here `h` is `Succ tail.length = 0`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/unreachable-arm-numbers.sw:12:3 ]
+    │
+ 12 │   | Succ _, [] => (Nat.zeroNotSucc _ h).impossible
+    │   ────────────────────────┬───────────────────────  
+    │                           ╰───────────────────────── here `h` is `0 = Succ n✝`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯
+[W-UNREACHABLE] Warning: this case can't happen
+    ╭─[ accept/unreachable-arm-numbers.sw:18:3 ]
+    │
+ 18 │   | [_, .._] => (Nat.succNotZero _ h).impossible
+    │   ───────────────────────┬──────────────────────  
+    │                          ╰──────────────────────── here `h` is `Succ tail.length = 0`, which can't hold
+    │ 
+    │ Note: the arm can be deleted
+────╯

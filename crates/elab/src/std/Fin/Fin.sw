@@ -41,8 +41,6 @@ instance Fin.instShow: Show (Fin n) := Show.fromText (i => Nat.toText (Fin.toNat
 theorem Fin.toNatInjective ∀ (i j: Fin n) (h: Fin.toNat i = Fin.toNat j): i = j := match i, j with
   | FZero, FZero => byComputing
   | FSucc i, FSucc j => Eq.cong FSucc (Fin.toNatInjective i j (Nat.succInjective h))
-  | FZero, FSucc j => Void.impossible (Nat.zeroNotSucc (Fin.toNat j) h)
-  | FSucc i, FZero => Void.impossible (Nat.succNotZero (Fin.toNat i) h)
 
 --| `==` on positions: they're equal exactly when their numbers are.
 -- Written by hand: deriving `==` for an indexed family is not supported yet.

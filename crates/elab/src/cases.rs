@@ -1736,10 +1736,9 @@ fn different_ctors(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
 }
 
 /// Whether the variable at `level` has a type that equates two different
-/// constructors, which [`refute_equation`] refutes; with `numbers` false,
-/// not counting an equation whose sides are told apart only as numbers.
-pub(crate) fn equates_different_ctors(cx: &Ctx, level: usize, numbers: bool) -> Result<bool> {
-    Ok(ctor_equation_with(cx, level, numbers)?.is_some_and(|eq| eq.left.0 != eq.right.0))
+/// constructors, numbers included, which [`refute_equation`] refutes.
+pub(crate) fn equates_different_ctors(cx: &Ctx, level: usize) -> Result<bool> {
+    Ok(different_ctors(cx, level)?.is_some())
 }
 
 /// The variable at `level`'s equation with its sides computed, as it would

@@ -5,8 +5,6 @@
 
 theorem Bool.toNatInjective ∀ (a b: Bool) (h: Bool.toNat a = Bool.toNat b): a = b := match a, b with
   | False, False => byComputing
-  | False, True => (Nat.zeroNotSucc 0 h).impossible
-  | True, False => (Nat.succNotZero 0 h).impossible
   | True, True => byComputing
 
 --| Compares booleans, `False` first.

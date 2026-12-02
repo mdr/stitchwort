@@ -10,9 +10,7 @@ theorem Int.natAbsMul ∀ (x y: Int): Int.natAbs (x * y) = Int.natAbs x * Int.na
   | NegSucc m, NegSucc n => byComputing
 
 --| Only 0 has size 0.
-theorem Int.natAbsZero ∀ (x: Int) (h: Int.natAbs x = 0): x = 0 := match x with
-  | OfNat n => Eq.cong OfNat h
-  | NegSucc n => (Nat.succNotZero n h).impossible
+theorem Int.natAbsZero ∀ (x: Int) (h: Int.natAbs x = 0): x = 0 := match x with | OfNat n => Eq.cong OfNat h
 
 --| The size of `x` as an `Int` is `x` or `-x`.
 theorem Int.natAbsCases ∀ (x: Int): (Nat.toInt (Int.natAbs x) = x) ∨ (Nat.toInt (Int.natAbs x) = 0 - x) := match x with
@@ -273,7 +271,6 @@ theorem Int.divExact ∀ (value: Int) (below times: Nat)
     | OfNat n, times =>
       let quotient := Nat.divUnique n (Succ below) times 0 (arithmetic) (rewrite multiple then algebra)
       rewrite quotient then Eq.cong OfNat (rewrite multiple then algebra)
-    | NegSucc m, Zero => Void.impossible (arithmetic [multiple])
     | NegSucc m, Succ times =>
       let whole: m = times * Succ below + below :=
         arithmetic [multiple, (algebra: Succ times * Succ below = times * Succ below + Succ below)]

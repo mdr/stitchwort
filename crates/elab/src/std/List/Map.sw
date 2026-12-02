@@ -383,8 +383,6 @@ theorem List.lengthZipWith3 ∀ (f: a → b → c → e) (xs: List a) (ys: List 
     List.length (List.zipWith3 xs ys zs f) = List.length xs :=
   match xs, ys, zs with
     | [], ys, zs => byComputing
-    | [x, ..xs], [], zs => Void.impossible (Nat.zeroNotSucc (List.length xs) h1)
-    | [x, ..xs], [y, ..ys], [] => Void.impossible (Nat.zeroNotSucc (List.length xs) h2)
     | [x, ..xs], [y, ..ys], [z, ..zs] =>
       rewrite List.lengthZipWith3 f xs ys zs (Nat.succInjective h1) (Nat.succInjective h2)
 
