@@ -1948,6 +1948,19 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   a definition (`crates/rt/src/specialise.rs`, `empty_body`), it runs the
   generic code, which makes a constant factor more calls: `O` bounds still
   hold, but exact counts are those of the specialised code.
+- **A function value** as the result takes the function's parameters too,
+  after the definition's own and before the cost parameters (the order is:
+  own parameters, the function value's, function costs, method costs):
+  `def sumReversed:
+  List Nat → Nat := sumAll ∘ reverseAll` has `sumReversed.time xs`, and
+  `def addTo (n: Nat): Nat → Nat := compose …` has `addTo.time n x`. It is
+  the time of `body x`: a constant (no parameters of its own) isn't a call,
+  so `sumReversed.time xs` is `∘`'s call, `Function.compose.time`, which is
+  1 plus `reverseAll.time xs` plus `sumAll.time (reverseAll xs)`. A
+  definition whose body is a lambda (`def addTo (n: Nat): Nat → Nat := k =>
+  k + n`) has the lambda's parameter among its own, so its call counts 1.
+  A named function passed where a function is taken (`∘`'s two) costs what
+  a call of it does, as below.
 - **A function that can only fail** (D3880, SW-5605): a definition whose
   row has only abilities whose every operation returns `Empty` (`{Fail}`,
   `{Abort}`) is timed up to its first failure, since no handler can resume
@@ -1969,12 +1982,12 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   (`chars.map Color.fromLetter`, `sumBy distanceTo.uncurry`) costs what a
   call of it does, as the lambda `x => Color.fromLetter x` would.
 - `E-NO-TIME` (with the reason) for a theorem, a definition that returns a
-  function or performs an ability that may resume (one with an operation
-  that returns a value, `{IO}`, `{State s}`), or calls a function that
-  isn't its parameter (one taken from data or a record), or a method of a
-  dictionary that is neither its parameter nor a known instance (a
-  superclass taken from one, `ord.eq`), or computes with a quotient
-  without a declared time (below).
+  function that takes a function or performs an ability that may resume
+  (one with an operation that returns a value, `{IO}`, `{State s}`), or
+  calls a function that isn't its parameter (one taken from data or a
+  record), or a method of a dictionary that is neither its parameter nor a
+  known instance (a superclass taken from one, `ord.eq`), or computes with
+  a quotient without a declared time (below).
 
 ### Declared times: `@[time]`
 
@@ -2018,6 +2031,8 @@ theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := 
   `Bag/Time.sw` derives through them: `Bag.entriesTimeBound` (O(d) for d
   distinct items), `Bag.addTimeAtMost` (O(log d)), and
   `Bag.fromListTimeAtMost` and `Bag.fromListTimeBound` (O(n log d)).
+- A definition whose body is a function value (`def f: A → B := …`, no
+  parameters for `A`) can't have a declared time: write its parameters.
 
 ### Lemmas about `{Fail}` computations
 

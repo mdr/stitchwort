@@ -398,6 +398,18 @@ def twiceBump (n: Nat): Nat := twice (k => k + 1) n
 
 def mapWith (f: Nat → Nat) (xs: List Nat): List Nat := xs.map f
 
+def sumAll (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x)
+
+def reverseAll (xs: List Nat): List Nat := xs.reverse
+
+def sumReversed: List Nat → Nat := sumAll ∘ reverseAll
+
+def addTo (n: Nat): Nat → Nat := k => k + n
+
+def bumpTwice (n: Nat): Nat → Nat := bump ∘ bump
+
+def bumpAlias: Nat → Nat := bump
+
 type Color = | Red | Green | Blue
 
 def smaller [auto ord: Ord a] (x: a) (y: a): a := match Ord.compare x y with
@@ -417,6 +429,8 @@ def minNat (xs: List Nat): Nat := minimumFrom 1000 xs
 def minColor (xs: List Color): Color := minimumFrom Blue xs
 
 def smallerDotNat (x: Nat) (y: Nat): Nat := smallerDot x y
+
+def smallerTo [auto ord: Ord a] (x: a): a → a := smaller x
 
 def total (xs: List Nat): Nat := xs.sumBy (x => x)
 
@@ -569,6 +583,34 @@ const SHAPES: &[Pair] = &[
         args: |n| vec![numbers(n)],
         audited: true,
     },
+    // Point-free (L6 of aoc-2026-bounds.md): a constant whose body is a
+    // function value takes the function's parameters, and `∘` is a call
+    // of `Function.compose` over both calls.
+    Pair {
+        f: "CostAuditShapes.sumReversed",
+        time: "CostAuditShapes.sumReversed.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.bumpAlias",
+        time: "CostAuditShapes.bumpAlias.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    // A parameter, then the function it returns: one call on both.
+    Pair {
+        f: "CostAuditShapes.addTo",
+        time: "CostAuditShapes.addTo.time",
+        args: |n| vec![n.to_string(), n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.bumpTwice",
+        time: "CostAuditShapes.bumpTwice.time",
+        args: |n| vec![n.to_string(), n.to_string()],
+        audited: true,
+    },
     // A function parameter passed on to another higher-order function: its
     // cost parameter goes with it.
     Pair {
@@ -584,6 +626,14 @@ const SHAPES: &[Pair] = &[
     Pair {
         f: "CostAuditShapes.smaller 3 {}",
         time: "CostAuditShapes.smaller.time 3 {} Std.Nat.compare.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    // A function value taking a dictionary: the eta parameter comes
+    // before the method's cost parameter.
+    Pair {
+        f: "CostAuditShapes.smallerTo 3 {}",
+        time: "CostAuditShapes.smallerTo.time 3 {} Std.Nat.compare.time",
         args: |n| vec![n.to_string()],
         audited: true,
     },
@@ -875,6 +925,12 @@ def lastSmall (xs: List Nat): {Fail} Nat := xs.foldLeft 0 (acc x => small x)
 def giveUp (n: Nat): {Abort} Nat := if n < 3 then n else Abort.abort()
 
 def mapWith (f: Nat → {Fail} Nat) (xs: List Nat): {Fail} List Nat := xs.map f
+
+def mapOver (f: Nat → {e} Nat) (xs: List Nat): {e} List Nat := xs.map f
+
+def mapAll (f: Nat → {e} Nat): List Nat → {e} List Nat := mapOver f
+
+def allSmallPointFree: List Nat → {Fail} List Nat := mapOver small
 ";
 
 const FAIL_SHAPES: &[Pair] = &[
@@ -948,6 +1004,21 @@ const FAIL_SHAPES: &[Pair] = &[
     Pair {
         f: "CostAuditFail.mapWith CostAuditFail.small {}",
         time: "CostAuditFail.mapWith.time CostAuditFail.small {} CostAuditFail.small.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    // Function values at a failing row: a constant calling `mapOver` at
+    // `Fail`, and `mapAll.failTime`, whose eta parameter `xs` comes
+    // before `f`'s cost parameter.
+    Pair {
+        f: "CostAuditFail.allSmallPointFree",
+        time: "CostAuditFail.allSmallPointFree.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.mapAll CostAuditFail.small {}",
+        time: "CostAuditFail.mapAll.failTime CostAuditFail.small {} CostAuditFail.small.time",
         args: |n| vec![numbers(n)],
         audited: true,
     },

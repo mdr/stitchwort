@@ -92,6 +92,21 @@
 //! is charged by `f.failTime`, made the same way with its row parameters
 //! kept ([`Member::failing`]); at the empty row it equals `f.time`.
 //!
+//! **A function value** (`def f: A → B := g ∘ h`; L6 of
+//! `docs/proposals/aoc-2026-bounds.md`). When a definition's type, past its
+//! arity (the lambdas of its body), still has arrows, `f.time` takes those
+//! eta parameters, and each leaf is costed as the application `leaf x…`. A
+//! constant (arity 0) isn't a call, so it adds no `1 +`: `f.time x` is
+//! `Function.compose`'s time (1 plus both calls), which the runtimes count
+//! as `g ∘ h` applied. A definition with parameters is a call and keeps its
+//! `1 +`. A named function passed as a function argument (`g`, `h`) is
+//! charged as the lambda `x => g … x` ([`Walk::named_cost_function`]).
+//!
+//! **Parameter order.** `f.time` (and `f.failTime`) takes `f`'s own
+//! parameters, then the eta parameters, then a cost parameter for each
+//! function parameter, then one for each dictionary method. A declared
+//! time (below) isn't taken for such a definition.
+//!
 //! **Declared times** (SW-5607, docs/proposals/aoc-2026-bounds.md §3.4). A
 //! definition that lifts a function over a quotient (`Quot.lift f h q`) has
 //! no derived time: the runtime holds some representative of `q`. A theorem
@@ -103,10 +118,10 @@
 //! bound, and callers' times derived through it are bounds too.
 //!
 //! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
-//! definition, or one it calls, whose result is a function or a
-//! computation in a row with an ability that may resume, or that calls a
-//! function it wasn't given as a parameter; one not yet checked. Handled
-//! effects are out of scope (§6.3).
+//! definition, or one it calls, whose result is a function taking a
+//! function, or a computation in a row with an ability that may resume, or
+//! that calls a function it wasn't given as a parameter; one not yet
+//! checked. Handled effects are out of scope (§6.3).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -137,6 +152,10 @@ struct Member {
     time: Option<DefId>,
     /// Its parameters: the original's, from its type.
     params: Vec<(Name, Icit, Rc<Term>, ProofMark)>,
+    /// The parameters of the function value the body evaluates to, after
+    /// the original ones: `def f: A → B := g ∘ h` has none of its own, and
+    /// `f.time` takes the `A` ([`Self::eta`]).
+    eta: Vec<(Name, Icit, Rc<Term>, ProofMark)>,
     /// The parameters that are functions (a helper's `%rec`), each of
     /// which gets a cost parameter after all the original ones, in order.
     functions: Vec<usize>,
@@ -269,7 +288,9 @@ impl Elaborator {
             return None;
         };
         let missing = self.scope.get(&self.time_key(id, failing)).is_none();
-        (rest.is_empty() && missing && self.kernel.def(id).arity() > 0).then_some((id, failing))
+        let def = self.kernel.def(id);
+        let takes = def.arity() > 0 || is_function(def.ty());
+        (rest.is_empty() && missing && takes).then_some((id, failing))
     }
 
     /// The key a definition's time function is in scope under.
@@ -365,6 +386,13 @@ impl Elaborator {
                     self.kernel.def(owner).name()
                 ));
             };
+            if !m.eta.is_empty() {
+                return Err(format!(
+                    "`{}` returns a function: declare its time on a definition that names \
+                     the function's parameters",
+                    self.kernel.def(owner).name()
+                ));
+            }
             let body = self.kernel.def(owner).computing_body().expect("final");
             m.lift = find_lift(body.peel_lams(m.params.len()))?;
             m.declared = Some(time);
@@ -386,6 +414,9 @@ impl Elaborator {
             let tree =
                 self.pure_rows(m, body.peel_lams(m.params.len()).clone(), 0, m.params.len())?;
             collect_callees(self, &tree, &mut callees, &mut bare)?;
+            if !m.eta.is_empty() {
+                collect_leaf_heads(self, &tree, &mut callees)?;
+            }
         }
         // A definition named without arguments is charged only if it is
         // passed as a function, so one whose time can't be made is refused
@@ -404,8 +435,11 @@ impl Elaborator {
                 continue;
             }
             // A method returning a function is charged where it is called,
-            // by its dictionary's cost ([`Walk::method_call_cost`]).
-            if self.interface_member(callee).is_some() && self.member(callee, at_failing).is_err() {
+            // by its dictionary's cost ([`Walk::method_call_cost`]), not by
+            // a time function over its eta parameters.
+            if self.interface_member(callee).is_some()
+                && !(self.member(callee, at_failing)).is_ok_and(|m| m.eta.is_empty())
+            {
                 continue;
             }
             self.time_of(callee, at_failing, making).map_err(|why| {
@@ -485,9 +519,22 @@ impl Elaborator {
             params.push((x.clone(), *icit, dom.clone(), *mark));
             ty = cod.strip_loc();
         }
-        if let Term::Pi(..) = ty {
+        // A function value the body evaluates to (`g ∘ h`): `f.time` is
+        // taken on its arguments too, as if its body were `x => (body) x`.
+        // A lambda body's own parameters are already in the arity.
+        let mut eta = Vec::new();
+        while let Term::Pi(x, icit, dom, cod, mark) = ty {
+            if helper || is_function(dom) {
+                return Err(format!(
+                    "`{name}` returns a function, whose cost depends on where it's called"
+                ));
+            }
+            eta.push((x.clone(), *icit, dom.clone(), *mark));
+            ty = cod.strip_loc();
+        }
+        if !eta.is_empty() && matches!(ty, Term::Sort(_)) {
             return Err(format!(
-                "`{name}` returns a function, whose cost depends on where it's called"
+                "`{name}` returns a type former, which is never computed"
             ));
         }
         // A computation that can only fail is timed up to its first
@@ -507,7 +554,21 @@ impl Elaborator {
             && def
                 .own_run_body()
                 .is_some_and(|run| runs_step(&name, def.arity(), run, &self.kernel));
+        if wrapper && !eta.is_empty() {
+            return Err(format!(
+                "`{name}` is `decreasing` and returns a function, whose cost depends on \
+                 where it's called"
+            ));
+        }
         let declared = self.declared_time(id).filter(|_| !failing);
+        // A declared time's statement (`check_declared`) is over the
+        // definition's own parameters only.
+        if declared.is_some() && !eta.is_empty() {
+            return Err(format!(
+                "`{name}` returns a function: declare its time on a definition that names \
+                 the function's parameters"
+            ));
+        }
         let lift = match declared {
             Some(_) => find_lift(
                 def.computing_body()
@@ -522,9 +583,13 @@ impl Elaborator {
             id,
             time: None,
             params,
+            eta,
             functions,
             methods: Vec::new(),
+            // A constant (arity 0) isn't a call: its time is its value's,
+            // on the eta parameters.
             counted: !wrapper
+                && def.arity() > 0
                 && (!helper || name.ends_with(".%step"))
                 && !self.kernel.env.is_if_glue(id),
             wrapper,
@@ -645,14 +710,17 @@ impl Elaborator {
         let g = &self.ev();
         let n = m.params.len();
         let nat = self.nat()?;
-        let mut binders: Vec<(Name, Icit, Term, ProofMark)> = (m.params.iter())
+        let mut binders: Vec<(Name, Icit, Term, ProofMark)> = (m.params.iter().chain(&m.eta))
             .map(|(x, i, t, mark)| (x.clone(), *i, (**t).clone(), *mark))
             .collect();
         for (j, &k) in m.functions.iter().enumerate() {
             let (x, _, dom, _) = &m.params[k];
             // `dom` is in the context of the parameters before `k`; here it
-            // is after all `n` and the `j` cost parameters before it.
-            let shifted = dom.shift(g, n - k + j, 0).map_err(|d| d.to_string())?;
+            // is after all `n`, the eta parameters and the `j` cost
+            // parameters before it.
+            let shifted = dom
+                .shift(g, n + m.eta.len() - k + j, 0)
+                .map_err(|d| d.to_string())?;
             binders.push((
                 format!("{x}Time").into(),
                 Icit::Explicit,
@@ -662,10 +730,10 @@ impl Elaborator {
         }
         let names = method_names(self, m);
         for (j, &(k, iface, field)) in m.methods.iter().enumerate() {
-            // In the context of the `n` parameters and the cost parameters
-            // before this one: the dictionary is parameter `k`, of type
-            // `iface arg`.
-            let before = m.functions.len() + j;
+            // In the context of the `n` parameters, the eta parameters and
+            // the cost parameters before this one: the dictionary is
+            // parameter `k`, of type `iface arg`.
+            let before = m.eta.len() + m.functions.len() + j;
             let dom = (m.params[k].2)
                 .shift(g, n - k + before, 0)
                 .map_err(|d| d.to_string())?;
@@ -863,7 +931,7 @@ impl Elaborator {
         discovery: Option<&Discovery>,
     ) -> std::result::Result<Term, Why> {
         let tree = self.time_tree(m, group, discovery)?;
-        let mut names: Vec<(Name, Icit, ProofMark)> = (m.params.iter())
+        let mut names: Vec<(Name, Icit, ProofMark)> = (m.params.iter().chain(&m.eta))
             .map(|(x, i, _, mark)| (x.clone(), *i, *mark))
             .collect();
         for &k in &m.functions {
@@ -894,14 +962,15 @@ impl Elaborator {
         let n = m.params.len();
         let c = m.functions.len() + m.methods.len();
         let x = m.extra();
+        let e = m.eta.len();
         let tree = body.peel_lams(n);
-        let tree = if c + x > 0 {
-            tree.shift(&self.ev(), c + x, 0)
+        let tree = if c + x + e > 0 {
+            tree.shift(&self.ev(), c + x + e, 0)
                 .map_err(|d| d.to_string())?
         } else {
             tree.clone()
         };
-        let tree = self.pure_rows(m, tree, c + x, n)?;
+        let tree = self.pure_rows(m, tree, c + x + e, n)?;
         let walk = Walk {
             e: self,
             m,
@@ -1412,6 +1481,45 @@ fn nesting(e: &Elaborator) -> std::result::Result<(), Why> {
 
 const PASS: &str = "time function derivation";
 
+/// The definitions that are the leaves of `tree` (the function values an
+/// eta-expanded definition applies, `bump` in `def f: Nat → Nat := bump`),
+/// which [`collect_callees`] records only as `bare` (made if possible, as
+/// it may be passed as a function); a leaf is called on the eta
+/// parameters, so its time is needed, and the reason if it can't be made.
+fn collect_leaf_heads(
+    e: &Elaborator,
+    tree: &Term,
+    out: &mut Vec<(DefId, bool)>,
+) -> std::result::Result<(), Why> {
+    nesting(e)?;
+    match tree {
+        Term::Loc(_, t) => collect_leaf_heads(e, t, out),
+        Term::Case(_, _, branches) => {
+            for b in branches.iter().filter_map(|b| b.body.as_ref()) {
+                collect_leaf_heads(e, b, out)?;
+            }
+            Ok(())
+        }
+        Term::NumCase(_, arms, default) => {
+            for a in arms.iter() {
+                collect_leaf_heads(e, &a.body, out)?;
+            }
+            collect_leaf_heads(e, default, out)
+        }
+        leaf => {
+            if let (Term::Def(id), args) = spine(leaf)
+                && e.charged_by_time(*id)
+            {
+                let key = (*id, at_failing_row(e, *id, &args));
+                if !out.contains(&key) {
+                    out.push(key);
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
 /// Whether a call of `id` on `args` passes it a row that isn't the empty
 /// one: it is then charged by `id.failTime` ([`pure_glue_rows`] and
 /// [`Walk::callee`] check the row is one that can only fail).
@@ -1551,7 +1659,8 @@ fn collect_callees(
 
 /// Builds one member's time function's tree. Depth `d` is the binders
 /// below the tree's root (fields, `let`s, lambdas); at the root are the
-/// `n` original parameters and then the `c` cost parameters.
+/// `n` original parameters, the eta parameters ([`Member::eta`]), and then
+/// the `c` cost parameters (functions', then methods').
 struct Walk<'a> {
     e: &'a Elaborator,
     m: &'a Member,
@@ -1599,7 +1708,17 @@ impl Walk<'_> {
             }
             leaf if self.m.wrapper => self.wrapper_leaf(leaf, d),
             leaf => {
-                let cost = self.cost(leaf, d)?;
+                // The eta parameters, applied: the cost of the function
+                // value's call on them (`g ∘ h` applied is a call of `∘`).
+                let e = self.m.eta.len();
+                let applied = (self.m.eta.iter().enumerate()).fold(
+                    leaf.clone(),
+                    |f, (i, (_, icit, _, _))| {
+                        let x = Term::Var(d + self.c + (e - 1 - i));
+                        Term::App(Rc::new(f), Rc::new(x), *icit)
+                    },
+                );
+                let cost = self.cost(&applied, d)?;
                 Ok(if self.m.counted {
                     self.plus(Some(number(1)), cost).unwrap()
                 } else {
@@ -1764,7 +1883,9 @@ impl Walk<'_> {
     /// Which original parameter variable `ix` at depth `d` is, if it is
     /// one.
     fn param(&self, ix: usize, d: usize) -> Option<usize> {
-        let r = ix.checked_sub(d)?.checked_sub(self.c)?;
+        let r = (ix.checked_sub(d)?)
+            .checked_sub(self.c)?
+            .checked_sub(self.m.eta.len())?;
         (r < self.n).then(|| self.n - 1 - r)
     }
 
