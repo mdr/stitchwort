@@ -320,7 +320,7 @@ def sameAs (a: Nat) (b: Nat): Bool := a == b
 
 def isIn (x: Nat) (xs: List Nat): Prop := x ∈ xs
 
-def piped (xs: List Nat): Nat := xs |> List.length
+def piped (xs: List Nat): Nat := xs |> Std.List.length
 
 def total (a: Nat) (b: Nat): Nat := a + b
 
@@ -329,6 +329,20 @@ def smaller (a: Nat) (b: Nat): Prop := a < b
 def both (p: Bool) (q: Bool): Bool := p && q
 
 def joined (xs: List Nat) (ys: List Nat): List Nat := xs ++ ys
+
+def atMost (a: Nat) (b: Nat): Prop := a <= b
+
+def greater (a: Nat) (b: Nat): Prop := a > b
+
+def atLeast (a: Nat) (b: Nat): Prop := a >= b
+
+def textLess (a: Text) (b: Text): Prop := a < b
+
+def words (a: Text) (b: Text): Text := a ++ b
+
+def applied (xs: List Nat): Nat := xs |> Std.List.length
+
+def intLess (a: Int) (b: Int): Prop := a < b
 ";
 
 /// The hover on the first `needle` of the operators' source, shifted by
@@ -371,17 +385,9 @@ fn hover_on_an_operator_shows_the_function_it_calls() {
 /// An operator that is no function shows its type and what it means.
 #[test]
 fn hover_on_a_built_in_operator_says_what_it_is() {
-    let hover = operator_hover("|> List", 0);
-    assert!(hover.contains("first explicit argument"), "{hover}");
-    let hover = operator_hover("< b", 0);
-    assert!(hover.contains("Prop"), "{hover}");
-    assert!(hover.contains("Is less than"), "{hover}");
     let hover = operator_hover("&& q", 0);
     assert!(hover.contains("Bool"), "{hover}");
     assert!(hover.contains("both"), "{hover}");
-    let hover = operator_hover("++ ys", 0);
-    assert!(hover.contains("List Nat"), "{hover}");
-    assert!(hover.contains("Joins"), "{hover}");
 }
 
 /// Off the operator, a hover is what it was: the operand's.
@@ -603,4 +609,43 @@ def lengths (xs: List Nat) : Nat := List.length xs
         "{}",
         hover.markdown
     );
+}
+
+/// The comparisons show what they call: the built-in order on `Nat` and
+/// `Int`, `Ord`'s method on any other type; `>` and `>=` say they are `<`
+/// and `<=` turned round (SW-5531).
+#[test]
+fn hover_on_a_comparison_shows_the_order_it_calls() {
+    let hover = operator_hover("< b\n\ndef both", 0);
+    assert!(hover.contains("Std.Nat.LessThan"), "{hover}");
+    let hover = operator_hover("<= b", 0);
+    assert!(hover.contains("Std.Nat.LessEq"), "{hover}");
+    let hover = operator_hover("> b", 0);
+    assert!(hover.contains("Std.Nat.LessThan"), "{hover}");
+    assert!(hover.contains("written for `b < a`"), "{hover}");
+    let hover = operator_hover(">= b", 0);
+    assert!(hover.contains("Std.Nat.LessEq"), "{hover}");
+    assert!(hover.contains("written for `b <= a`"), "{hover}");
+    // `Text` has no built-in order: `Ord`'s method.
+    let hover = operator_hover("< b\n\ndef words", 0);
+    assert!(hover.contains("Std.Ord.lessThan"), "{hover}");
+    let hover = operator_hover("Int): Prop := a <", 16);
+    assert!(hover.contains("Std.Int.LessThan"), "{hover}");
+}
+
+/// `++` shows the append of the operands' type.
+#[test]
+fn hover_on_an_append_shows_the_append_of_its_type() {
+    let hover = operator_hover("++ ys", 0);
+    assert!(hover.contains("Std.List.append"), "{hover}");
+    let hover = operator_hover("++ b", 0);
+    assert!(hover.contains("Std.Text.append"), "{hover}");
+}
+
+/// `|>` shows the function it applies, with its type.
+#[test]
+fn hover_on_a_pipe_shows_the_function_it_applies() {
+    let hover = operator_hover("|> Std", 0);
+    assert!(hover.contains("def Std.List.length"), "{hover}");
+    assert!(hover.contains("first explicit argument"), "{hover}");
 }

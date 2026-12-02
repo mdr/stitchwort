@@ -24,6 +24,17 @@ struct Operator {
     describe: &'static str,
 }
 
+/// In `Operator::calls`: whatever function the elaborator noted, other
+/// than one that another operator calls (`|>` calls what its right side
+/// names, so no list of names says which).
+const ANY_FUNCTION: &str = "*";
+
+/// The functions the operators other than `|>` call, by last component.
+const OTHER_OPERATORS_CALLS: &[&str] = &[
+    "add", "sub", "neg", "intSub", "intNeg", "mul", "div", "intDiv", "mod", "intMod", "lessThan",
+    "LessThan", "lessEq", "LessEq", "holds", "Mem", "contains", "append",
+];
+
 /// The operator `tok` is, if it is one.
 fn operator_of(tok: &Tok) -> Option<Operator> {
     let (calls, describe): (&'static [&'static str], &'static str) = match tok {
@@ -48,11 +59,11 @@ fn operator_of(tok: &Tok) -> Option<Operator> {
             "Remainder; it needs a proof that the divisor is not zero.",
         ),
         Tok::Lt | Tok::Gt => (
-            &["lessThan", "intLessThan"],
+            &["lessThan", "LessThan"],
             "Is less than: `Ord.lessThan`, a proposition.",
         ),
         Tok::Le | Tok::Ge => (
-            &["lessEq", "intLessEq"],
+            &["lessEq", "LessEq"],
             "Is at most: `Ord.lessEq`, a proposition.",
         ),
         Tok::EqEq => (
@@ -71,7 +82,7 @@ fn operator_of(tok: &Tok) -> Option<Operator> {
         ),
         Tok::Bang => (&[], "`!a` (`¬a`): not, on a `Bool` or a proposition."),
         Tok::PlusPlus => (
-            &[],
+            &["append"],
             "Joins two texts (`Text.append`) or two lists (`List.append`).",
         ),
         Tok::DotDotLt => (
@@ -96,7 +107,7 @@ fn operator_of(tok: &Tok) -> Option<Operator> {
             "`g << f` (`g ∘ f`): `Function.compose g f`, `g` after `f`; `f >> g` is the same.",
         ),
         Tok::PipeGt => (
-            &[],
+            &[ANY_FUNCTION],
             "`x |> f a`: `f x a`, the value on the left is the first explicit argument; it is not a function.",
         ),
         _ => return None,
@@ -132,10 +143,14 @@ pub fn hover_for(file: &FileAnswers, text: &str, line: u32, character: u32) -> O
         })
         .cloned();
     if let Some(call) = own
-        && operator
-            .calls
-            .iter()
-            .any(|c| call.name.rsplit('.').next() == Some(*c))
+        && operator.calls.iter().any(|c| {
+            let last = call.name.rsplit('.').next().unwrap_or("");
+            if *c == ANY_FUNCTION {
+                !OTHER_OPERATORS_CALLS.contains(&last)
+            } else {
+                last == *c
+            }
+        })
     {
         let mut shown = hover_of(&LiveRef { range, ..call });
         // The function's own doc says what it does; only how the operator
@@ -143,7 +158,7 @@ pub fn hover_for(file: &FileAnswers, text: &str, line: u32, character: u32) -> O
         let note = match token.tok {
             Tok::Gt => Some("`a > b` is written for `b < a`."),
             Tok::Ge => Some("`a >= b` (`a ≥ b`) is written for `b <= a`."),
-            Tok::EqEq => Some(operator.describe),
+            Tok::EqEq | Tok::PipeGt => Some(operator.describe),
             _ => None,
         };
         if let Some(note) = note {
