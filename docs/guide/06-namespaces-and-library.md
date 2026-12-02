@@ -34,7 +34,7 @@ try: add `import Std (Text)`
 - **Full names.** `Std.Text.toNat` always works.
 - **Syntax.** `+`, `==`, `++`, `if`, literals and `${…}` always mean the library's.
 
-`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Either`, `Map`, `Set`, `Vec`, `Array` and `Float`, need an import even for the type's name.
+`import N (a, b)` brings particular names into scope: `import Std.Fail (fail, need)` lets you write `fail` for `Fail.fail`. A constructor may be named too: beside its type, `import Turns (Move, Clockwise)`, it adds nothing, since importing the type already brings its constructors; alone, `import Turns (Counterclockwise)`, it imports just that constructor, and neither the type nor the type's other constructors. `import N (..)` brings every name declared directly in `N`, at a lower priority than the file's own names and named imports. Types outside the prelude, such as `Either`, `Map`, `Set`, `Bag`, `Vec`, `Array` and `Float`, need an import even for the type's name.
 
 A short name means, first found: a local variable, the file's own declaration, a name imported by name, a name from an `(..)` import, the prelude. So a file can declare its own `length` or `Option` without a clash. "The file's own declaration" means anything its namespace declares, in whichever file: a `closerAhead` in a sibling file beats the one `import Lib (..)` brings, and no warning goes with it. A type mismatch on such a name says which name hid which. Two declarations of one name in a namespace, in any files, are an error at the second one (`E-DUPLICATE`) and nowhere else; a definition named like a constructor of a type in the same namespace is too, since a short name can't mean both. A type and its only constructor may share a name (`type Box = | Box (inner: Nat)`): written as a type, `Box` is the type, and the constructor in a value is `Box.Box`.
 
@@ -363,6 +363,24 @@ test "insertNew: first repeat" := firstRepeat [3, 1, 4, 1, 5] == Some 1 ∧ firs
 ```
 
 `set.insertNew key` is for a search that remembers where it has been: it is `None` when `key` is already in the set, and otherwise `Some` of the set with `key` added, so one call both asks and records.
+
+### Bag
+
+`Bag k` counts things: a multiset, items with how many of each. `xs.toBag` counts a list, `bag.count x` is how many `x` there are (0 for none), `add`, `addCount` and `take` change one item's count, `size` is the number of items in all, `toList` lists them in order with their repeats, `toSet` gives the distinct items, and `mostCommon` finds the item with the largest count (the smallest on a tie, `None` for an empty bag). `bag.counts` is the `Map` of counts, for reading:
+
+<!-- snippet: library.sw#bag -->
+```stitchwort
+def votes: Bag Text := ["tea", "coffee", "tea"].toBag
+
+test "how many" := votes.count "tea" == 2 ∧ votes.count "juice" == 0
+test "in all" := votes.size == 3 ∧ votes.toList == ["coffee", "tea", "tea"]
+test "the most common" := votes.mostCommon == Some "tea"
+test "take one" := (votes.take "tea").count "tea" == 1
+test "taken down to nothing" := (["tea"].toBag.take "tea") == Bag.empty
+test "the same counts" := votes == ["tea", "tea", "coffee"].toBag
+```
+
+A bag never holds a count of 0: taking the last `x` removes it, and taking an `x` the bag doesn't have leaves it as it was. So two bags with the same counts are equal however they were built (`Bag.ext`), and `isEmpty` means there is nothing in it. Each count is backed by a proof that it is at least 1, checked by the compiler and free when the program runs. The library proves what each operation does to the counts (`Bag.countAdd`, `Bag.countTake`, `Bag.countFromList`), that a list's bag holds the list's items (`Bag.toListPerm`), and that taking an item the bag holds makes it smaller (`Bag.sizeTakeLess`, `Bag.sizeTakeMostCommon`), so a loop that takes one item at a time ends by `decreasing bag.size` ([chapter 7](07-recursion.md)). Operations on two bags (`addAll`, `union`, `intersect`, `difference`) are planned.
 
 ### Array
 

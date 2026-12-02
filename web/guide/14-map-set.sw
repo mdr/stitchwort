@@ -1,6 +1,6 @@
 -- `Map` and `Set` keep their keys in order, so listing them is predictable.
 -- They are not in the prelude: import them.
-import Std (Map, Nat, Set)
+import Std (Bag, Map, Nat, Set)
 
 -- Count words: `Map.counts` does it in one call.
 def wordCounts (words: List Text): Map Text Nat := Map.counts words
@@ -27,3 +27,10 @@ test "equal maps" := [("a", 1), ("b", 2)].toMap == [("b", 2), ("a", 1)].toMap
 -- `maxKeyBy` gives just the key. Ties go to the smallest key.
 test "the most common word" := (wordCounts ["b", "a", "b"]).maxBy (word count => count) == Some ("b", 2)
 test "its key" := (wordCounts ["b", "a", "b"]).maxKeyBy (word count => count) == Some "b"
+
+-- A `Bag` counts things, and never holds a count of 0: taking the last one
+-- removes it, so bags with the same counts are equal.
+def votes: Bag Text := ["tea", "coffee", "tea"].toBag
+
+test "a bag" := votes.count "tea" == 2 ∧ votes.mostCommon == Some "tea"
+test "taken to nothing" := votes.take "coffee" == ["tea", "tea"].toBag

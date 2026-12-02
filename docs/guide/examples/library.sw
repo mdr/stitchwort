@@ -1,5 +1,5 @@
 -- Chapter 6: a tour of the standard library.
-import Std (Array, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
+import Std (Array, Bag, Each, Either, Int, List, Map, NonEmptyList, Nat, Option, Result, Set, Text, Vec)
 import Std.Each (each)
 
 -- begin lists
@@ -129,6 +129,17 @@ def firstRepeat (items: List Nat): Option Nat := firstRepeatFrom items Set.empty
 
 test "insertNew: first repeat" := firstRepeat [3, 1, 4, 1, 5] == Some 1 ∧ firstRepeat [3, 1, 4] == None
 -- end set
+
+-- begin bag
+def votes: Bag Text := ["tea", "coffee", "tea"].toBag
+
+test "how many" := votes.count "tea" == 2 ∧ votes.count "juice" == 0
+test "in all" := votes.size == 3 ∧ votes.toList == ["coffee", "tea", "tea"]
+test "the most common" := votes.mostCommon == Some "tea"
+test "take one" := (votes.take "tea").count "tea" == 1
+test "taken down to nothing" := (["tea"].toBag.take "tea") == Bag.empty
+test "the same counts" := votes == ["tea", "tea", "coffee"].toBag
+-- end bag
 
 -- begin nonempty
 def groupAnswers: NonEmptyList (Set Char) := [['a', 'b', 'c'].toSet, ['b', 'c'].toSet, ['c', 'd'].toSet]

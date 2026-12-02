@@ -87,7 +87,7 @@
 </section>
 
 <section data-slug="map-and-set" data-title="Map and Set">
-  <p><code>Map k v</code> and <code>Set k</code> are ordered collections: they keep their keys sorted, so <code>toList</code>, <code>keys</code> and printing come out in a fixed order, and two maps with the same entries are equal. Insert, lookup and remove are logarithmic, and <code>maxBy</code> finds the entry a function rates highest. They live in <code>Std</code> and need an import.</p>
+  <p><code>Map k v</code> and <code>Set k</code> are ordered collections: they keep their keys sorted, so <code>toList</code>, <code>keys</code> and printing come out in a fixed order, and two maps with the same entries are equal. Insert, lookup and remove are logarithmic, and <code>maxBy</code> finds the entry a function rates highest. <code>Bag k</code> counts things, how many of each item, and never holds a count of 0. They live in <code>Std</code> and need an import.</p>
   <pre data-src="14-map-set.sw"></pre>
 </section>
 
