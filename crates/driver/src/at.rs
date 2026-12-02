@@ -346,6 +346,10 @@ pub fn hover_at(
         }
         return Some(hover_of(&r));
     }
+    // A proof tactic's keyword: a hint of what it does.
+    if let Some(shown) = text.and_then(|t| crate::tactic_hover::hover_for(t, line, character)) {
+        return Some(shown);
+    }
     // An operator's own token (a name's is found above): the function it
     // stands for.
     if let Some(shown) =
