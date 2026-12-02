@@ -1142,8 +1142,9 @@ tasks:
     desc: Build web/pkg/ unless it is already built from the current sources
     # Every input build.sh reads, directly or through the scripts it calls:
     # the Cargo workspace (manifests, sources, build scripts, target config),
-    # the scripts themselves, the worker script write-version.sh hashes, and
-    # the AoC, roguelike, sf and book files bundle-projects.sh copies. The guide pages
+    # the scripts themselves, the worker script write-version.sh hashes, the
+    # editor's sources and lockfile web/editor/build.sh bundles, and the AoC,
+    # roguelike, sf and book files bundle-projects.sh copies. The guide pages
     # are served, not bundled, so they are not here.
     sources:
       - Cargo.toml
@@ -1160,6 +1161,8 @@ tasks:
       - web/write-version.sh
       - web/playground-worker.js
       - web/stack-guard.js
+      - web/editor/src/**
+      - web/editor/package-lock.json
       - aoc/stitchwort.yaml
       - aoc/src/**/*.sw
       - aoc/examples/[0-9][0-9][0-9][0-9]/*.txt

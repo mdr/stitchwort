@@ -7,7 +7,7 @@
 namespace Aoc.Year2026.Day02.Proofs
 import Aoc.Year2026.Day02 (..)
 import Aoc.Year2026.Day02.Spec (..)
-import Std (DecEq, Eq, List, Nat, Option, Stream)
+import Std (DecEq, Eq, Fin, Finite, List, Nat, Option, Stream)
 
 --| A waypoint has the colour of its place in the first six.
 theorem colorLaps ∀ (position: Nat): colorAt position = colorAt (position % 6) := calc waypoints.at position
@@ -18,18 +18,17 @@ theorem colorLaps ∀ (position: Nat): colorAt position = colorAt (position % 6)
 theorem distancePositive ∀ (here target: Color): 1 ≤ distanceTo here target := cases here, target
 
 --| From each of the first six waypoints, the search finds the target where
---| `distanceTo` says.
+--| `distanceTo` says, checked by computing.
 theorem firstSixDistance ∀ (place: Nat)
     (small: place < 6) (target: Color):
     (waypointsAfter place).findIndex 6 (== target) = Some (distanceTo (colorAt place) target - 1) :=
-  match place with
-    | 0 => cases target
-    | 1 => cases target
-    | 2 => cases target
-    | 3 => cases target
-    | 4 => cases target
-    | 5 => cases target
-    | Succ (Succ (Succ (Succ (Succ (Succ _))))) => arithmetic [small]
+  let checked :=
+    Finite.check
+      (((at, target)) =>
+        (waypointsAfter at.toNat).findIndex 6 (== target) == Some (distanceTo (colorAt at.toNat) target - 1))
+      byComputing
+      (Fin.ofNatLt 6 place small, target)
+  (rewrite Fin.toNatOfNatLt 6 place small at checked then checked).read
 
 --| A move from a waypoint goes as far as `distanceTo` says from its colour,
 --| and lands on a waypoint of the colour named.

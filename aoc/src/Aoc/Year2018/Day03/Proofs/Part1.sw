@@ -72,8 +72,8 @@ theorem countInPoints ∀ (rect: Rect) (point: Point): rect.points.count (== poi
   rewrite List.countEqDistinct point rect.points (distinctPoints rect), same
 
 --| The coverage holds, for each square inch, how many claims cover it.
-theorem coverageAt ∀ (claims: List Claim) (point: Point): (coverage claims).getOr point 0 = coveredBy claims point :=
-  calc (coverage claims).getOr point 0
+theorem coverageAt ∀ (claims: List Claim) (point: Point): (coverage claims).count point = coveredBy claims point :=
+  calc (coverage claims).count point
     _ = (claims.flatMap .rect.points).count (== point) := Bag.countFromList (claims.flatMap .rect.points) point
     _ = claims.sumBy (.rect.points.count (== point)) := List.countFlatMap .rect.points (== point) claims
     _ = claims.sumBy (claim => Bool.toNat (claim.rect.contains point)) :=
@@ -88,31 +88,28 @@ theorem part1Correct ∀ (claims: List Claim):
     ∃ (inches: List Point) => Overlapping claims inches ∧ solvePart1 claims = inches.length :=
   let covering := coverage claims
   let overOne := (entry: (Point, Nat)) => entry.snd > 1
-  let entries := covering.toList.filter overOne
+  let entries := covering.entries.filter overOne
   let members: ∀ (point: Point) => point ∈ entries.map Pair.fst ↔ coveredBy claims point ≥ 2 := point =>
     {
       forward = member =>
         let (entry, inEntries, isPoint) := List.memMapElim Pair.fst point entries member
-        let (inList, big) := List.memFilter covering.toList overOne inEntries
+        let (inList, big) := List.memFilter covering.entries overOne inEntries
         let (key, count) := entry
-        let found := (Map.memToList covering key count).forward inList
-        let counted := Map.getOrSome covering key count 0 found
+        let (_, counted) := (Bag.memEntries covering key count).forward inList
         rewrite <- isPoint, <- coverageAt claims key, counted then arithmetic,
       backward = twice =>
-        let atLeast: covering.getOr point 0 ≥ 2 := rewrite coverageAt claims point then twice
-        match found: covering.get point with
-          | Some count =>
-            List.memMap entries
-              (point, count)
-              (List.memFilterIntro covering.toList overOne
-                ((Map.memToList covering point count).backward found)
-                (arithmetic))
-              Pair.fst
+        let atLeast: covering.count point ≥ 2 := rewrite coverageAt claims point then twice
+        let listed :=
+          (Bag.memEntries covering point (covering.count point)).backward (arithmetic [atLeast], byComputing)
+        List.memMap entries
+          (point, covering.count point)
+          (List.memFilterIntro covering.entries overOne listed (arithmetic [atLeast]))
+          Pair.fst
     }
   (
     entries.map Pair.fst,
-    (List.distinctMapFilter covering.toList Pair.fst overOne (Map.keysDistinct covering), members),
-    rewrite List.lengthMap entries Pair.fst, List.lengthFilter covering.toList overOne
+    (List.distinctMapFilter covering.entries Pair.fst overOne (Bag.entriesDistinct covering), members),
+    rewrite List.lengthMap entries Pair.fst, List.lengthFilter covering.entries overOne
   )
 
 theorem overlappingLength ∀ (claims: List Claim) (some others: List Point)

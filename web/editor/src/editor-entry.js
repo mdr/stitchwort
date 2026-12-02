@@ -25,6 +25,10 @@ const STD = "stitchwort-std:";
 /** The document of a program that isn't a file of a project. */
 /** The most the page keeps of the worker's check-cache entries (`LAYER_CAP_BYTES`). */
 const CACHE_CAP_BYTES = 192 * 1024 * 1024;
+/** The worker restarts allowed in {@link RESTART_WINDOW_MS}, as the language server's checker budget
+ *  (`crates/lsp/src/lib.rs`, `Budget::RESTARTS`): 5 restarts in 3 minutes, then it stops. */
+const RESTART_BUDGET = 5;
+const RESTART_WINDOW_MS = 3 * 60 * 1000;
 
 export const SINGLE_URI = "file:///playground/main.sw";
 
@@ -177,6 +181,8 @@ export class Editor {
     this.cacheEntries = new Map();
     this.cacheBytes = 0;
     this.stats = { overflows: [], ready: null, crashed: null, restarts: 0, published: [], publishedTotal: 0, isolated: false, firstDiagnostics: null, ticks: 0, idle: false };
+    /** When the worker was last restarted, for the restart budget. */
+    this.restartTimes = [];
     this.projects = [];
     /** The diagnostics the server last published for each document, by uri. */
     this.published = new Map();
@@ -342,16 +348,23 @@ export class Editor {
   /**
    * After a crash the worker's instance can't be trusted: a new worker takes
    * over, given the projects again, and the client opens its documents in it.
+   * The restarts are budgeted as the language server budgets its checker's
+   * (`Budget`, crates/lsp/src/lib.rs): 5 in 3 minutes, then it stays stopped.
    */
   restart(reason) {
     const { stats, options } = this;
+    if (stats.stopped) return;
     stats.crashed = reason;
     console.error("The language server crashed:", reason);
-    if (++stats.restarts > 3) {
+    stats.restarts++;
+    const now = Date.now();
+    this.restartTimes = this.restartTimes.filter((t) => now - t < RESTART_WINDOW_MS);
+    if (this.restartTimes.length >= RESTART_BUDGET) {
       stats.stopped = true;
-      options.onNotice?.(`The language server crashed: ${reason}`);
+      options.onNotice?.("Stitchwort stopped checking after repeated internal errors. Reload the page to start again.");
       return;
     }
+    this.restartTimes.push(now);
     this.respawn();
     options.onNotice?.("The language server crashed and was restarted");
   }

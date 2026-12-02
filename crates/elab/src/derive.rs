@@ -2612,11 +2612,11 @@ mod trace_tests {
 
     #[test]
     fn derive_failure_report_names_declaration_source_and_diagnostic() {
-        let e = Diagnostic::error("E-TYPE", "type mismatch".to_string());
+        let e = Diagnostic::error("E-TYPE-MISMATCH", "type mismatch".to_string());
         let report = derive_failure_report("Main.Cell", "its enum index", &e, &"def Cell.index");
         assert!(report.contains("STITCHWORT_TRACE_DERIVE"));
         assert!(report.contains("its enum index for `Main.Cell`"));
-        assert!(report.contains("E-TYPE"));
+        assert!(report.contains("E-TYPE-MISMATCH"));
         assert!(report.contains("type mismatch"));
         assert!(report.contains("def Cell.index"));
     }
