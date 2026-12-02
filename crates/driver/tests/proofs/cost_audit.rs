@@ -364,7 +364,40 @@ def twice (f: Nat → Nat) (n: Nat): Nat := f (f n)
 def twiceBump (n: Nat): Nat := twice (k => k + 1) n
 
 def mapWith (f: Nat → Nat) (xs: List Nat): List Nat := xs.map f
+
+type Color = | Red | Green | Blue
+
+def smaller [auto ord: Ord a] (x: a) (y: a): a := match Ord.compare x y with
+  | Greater => y
+  | _ => x
+
+def smallerDot [auto ord: Ord a] (x: a) (y: a): a := match ord.compare x y with
+  | Greater => y
+  | _ => x
+
+def minimumFrom [auto ord: Ord a] (first: a) (xs: List a): a := match xs with
+  | [] => first
+  | [x, ..rest] => minimumFrom (smaller first x) rest
+
+def minNat (xs: List Nat): Nat := minimumFrom 1000 xs
+
+def minColor (xs: List Color): Color := minimumFrom Blue xs
+
+def smallerDotNat (x: Nat) (y: Nat): Nat := smallerDot x y
+
+def total (xs: List Nat): Nat := xs.sumBy (x => x)
+
+def sortNat (xs: List Nat): List Nat := xs.sortOn (x => x)
+
+def sortColorDown (xs: List Color): List Color := xs.sortOnDescending (c => c)
 ";
+
+/// `n` colours, cycling.
+fn colors(n: usize) -> String {
+    let names = ["Blue", "Red", "Green"];
+    let all: Vec<&str> = (0..n).map(|k| names[k % 3]).collect();
+    format!("[{}]", all.join(", "))
+}
 
 /// A `decreasing` definition, a mutual pair, a `let` and an `if`, by their
 /// derived time functions.
@@ -505,6 +538,60 @@ const SHAPES: &[Pair] = &[
         f: "CostAuditShapes.mapWith CostAuditShapes.bump {}",
         time: "CostAuditShapes.mapWith.time CostAuditShapes.bump {} CostAuditShapes.bump.time",
         args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    // Dictionary methods (SW-5596): a cost argument per method a
+    // dictionary parameter's calls use, given directly or, at a known
+    // instance (`Nat`'s, a declared type's derived `Ord`), its method's
+    // own time; a dictionary passed on, to the definition itself too.
+    Pair {
+        f: "CostAuditShapes.smaller 3 {}",
+        time: "CostAuditShapes.smaller.time 3 {} Std.Nat.compare.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.smallerDotNat 3 {}",
+        time: "CostAuditShapes.smallerDotNat.time 3 {}",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.minNat",
+        time: "CostAuditShapes.minNat.time",
+        args: |n| vec![format!("(Std.List.reverse {})", numbers(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.minColor",
+        time: "CostAuditShapes.minColor.time",
+        args: |n| vec![colors(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.total",
+        time: "CostAuditShapes.total.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.List.sumBy {} (x => x * 2)",
+        // `x * 2` and `Nat.add` are one native call each (`Nat.add.time`
+        // counts the definition, until stage 4's table of natives).
+        time: "Std.List.sumBy.time {} (x => x * 2) (x => 1) (a b => 1)",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.sortNat",
+        time: "CostAuditShapes.sortNat.time",
+        args: |n| vec![format!("(Std.List.reverse {})", numbers(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.sortColorDown",
+        time: "CostAuditShapes.sortColorDown.time",
+        args: |n| vec![colors(n)],
         audited: true,
     },
 ];
