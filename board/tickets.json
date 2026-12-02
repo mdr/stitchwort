@@ -36636,7 +36636,7 @@
     {
       "id": 5542,
       "title": "Friction from AoC 2026 day 2 proofs: (1) Void.absurd x with a Prop goal gives E-UNIVERSE with a Type: Type note; add a note naming x.impossible; (2) dot calls on a bare constructor of a known type (Red.backFromRed) are E-UNKNOWN-NAME: let a constructor take dot calls as values do; (3) which way a membership's Inl equation points (color = next vs next = color) isn't visible: show it in hover or the goal",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5542",
       "labels": [
@@ -36647,7 +36647,9 @@
       "body": "From the AoC session's 2026 day 2 proofs (24bddafb6), 2 Dec 2026. (2) is user-visible syntax: guide and syntax.md if done.\n\nLane (Opus, 2 Dec): (1) Void.absurd at a proposition was refused by the kernel, not the elaborator (unification solves the result unknown without checking its sort), so the note had to come from a pre-check at the call: E-UNIVERSE naming `x.impossible` (examples/reject/void-absurd-proposition.sw). (2) Constructor dot calls: in resolve_any, a qualifier that names nothing else falls back to a constructor of that short name, with the rest as dot calls; anything else called that keeps the name (orchestrator-level precedence call). constructorDot/constructorPrefix hashes equal; no existing hash moved. Guide 04 and syntax.md updated; the reject example became examples/accept/constructor-dot-call.sw. (3) The AoC proof's wrong-way `rewrite same` showed up as an E-ARITHMETIC 'no fact connects them' note; the note now names the equation in scope that relates the two parts and which way each rewrite turns (examples/reject/arithmetic-rewrite-wrong-way.sw). The ? goal display already showed `same: next = c`, so no change there.\n\nModel result: Opus, worked, 32 min (est. 50). Constructor dot calls only when nothing else has the name (existing meanings kept).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "457f09b6e ca38a2ed4 8e32ebb05 90866bd36 b64a33bd5 70a08430a abbd5f272 e95f8eb23 95411c69a"
+      ]
     },
     {
       "id": 5543,
@@ -36979,7 +36981,7 @@
     {
       "id": 5562,
       "title": "E-REFL notes on a stuck goal list the home's lemmas unordered and long (needed lemma 4th of 12): put first the lemmas mentioning every stuck function",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -36990,7 +36992,9 @@
       "body": "From SW-5554's Bag pilot, 2 Dec 2026.\n\nDone on lane/SW-5570 (05494df4b): lemmas_about ranks by how many stuck functions a lemma mentions, then source order; new reject project abstract-type-lemma-order; the 7 existing 'lemmas about' snapshots unchanged.\n\nModel result: Sonnet, worked, 35 min for SW-5570+5575+5562 together (est. 35).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "05494df4b"
+      ]
     },
     {
       "id": 5563,
@@ -37113,7 +37117,7 @@
     {
       "id": 5570,
       "title": "Small doc fixes from SW-5554: derive_ext.rs's header says there's no definitional proof irrelevance (docs/core.md says conversion has it); abstract-types.md §6a still says 'data all the way down' (now: proof fields and Quot.mk's type/relation are skipped); workflow.md's pre-commit section could say the hook stashes unstaged changes per commit",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5570",
       "labels": [
@@ -37124,7 +37128,9 @@
       "body": "From SW-5554, 2 Dec 2026.\n\nOrchestrator's call: done together with SW-5575 (docs crib) and SW-5562 (E-REFL lemma order) in one Sonnet lane.\n\nDone on lane/SW-5570 (d5dcf29d0): derive_ext header, abstract-types 6a, workflow prek stash (read from prek 0.4.14's binary messages and patch folder).\n\nModel result: Sonnet, worked, 35 min for SW-5570+5575+5562 together (est. 35).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "d7550c83b 036899c4a d5dcf29d0"
+      ]
     },
     {
       "id": 5571,
@@ -37195,7 +37201,7 @@
     {
       "id": 5575,
       "title": "docs/syntax.md crib: 'namespace' comes first and imports follow it (import before namespace is E-NAMESPACE-NOT-FIRST); a std lemma like Nat.mulOne needs import Std (Nat) though the type Nat resolves without it; testing.md: task test:one hides stdout on a pass (--no-capture)",
-      "status": "review",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -37206,7 +37212,9 @@
       "body": "From SW-5557 (Sonnet), 2 Dec 2026: ~10 min lost writing probe files.\n\nDone on lane/SW-5570 (b4e4d63ad): syntax.md crib (namespace first; Nat.mulOne needs import Std (Nat), both checked with a probe) and testing.md (--no-capture).\n\nModel result: Sonnet, worked, 35 min for SW-5570+5575+5562 together (est. 35).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "b4e4d63ad"
+      ]
     },
     {
       "id": 5576,
