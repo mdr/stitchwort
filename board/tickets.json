@@ -1,5 +1,5 @@
 {
-  "next": 5646,
+  "next": 5647,
   "tickets": [
     {
       "id": 47,
@@ -38404,6 +38404,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5646,
+      "title": "Playground: show a project day's code while the compiler downloads: loadProject awaits giveShippedCache (fetching and unpacking the day's check cache, after versionReady) before focusDay shows the file; show the files first, hand the cache over before the first check",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 2 Dec 2026 ~21:35, screenshot of an empty editor beside 'Downloading the compiler: 9.8 of 17.2 MB': 'could we show the code while the progress bar is loading? Or is that awkward'.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
