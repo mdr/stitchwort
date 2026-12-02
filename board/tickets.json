@@ -38223,7 +38223,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.",
+      "body": "From SW-5611 (Opus), 2 Dec 2026; worked round by quantifying over log values.\n\nOvermind lane stopped at a design question (17 min): the unfolding happens at evaluation, not in omega.rs: Nat.log2 is a non-glued def, so log2 (n+1) reduces to Succ (bitLength ((n+1)/2)) before arithmetic sees it. Options: a freeze-set for arithmetic (core, Opus) or opaque Nat.bitLength with unfolding where needed; either may change what arithmetic accepts. Parked for a decision; attempt patch in Overmind's scratchpad.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
