@@ -131,9 +131,18 @@ static SKIPPED_REPEATS: AtomicUsize = AtomicUsize::new(0);
 /// each count from its own `STITCHWORT_DIFFERENTIAL_ONLY` run:
 /// by-computing-deep-count.sw (SW-4896; `count 2000000`) skips 1,
 /// rewrite-deep-folded-goal.sw (SW-1691; a 50,000-cell list) 5 and
-/// rewrite-deep-nested-calls.sw (SW-5120; 50,000 nested calls) 2. So 139 + 8,
-/// and 5 of headroom.
-const MAX_SKIPPED: usize = 152;
+/// rewrite-deep-nested-calls.sw (SW-5120; 50,000 nested calls) 2. So 139 + 8.
+///
+/// The all tier on 1 Dec found 161 (SW-5478): 14 more, all std's, from the
+/// `State` draws added on 30 Nov (SW-5273). `Random.draw`, `drawBelow`,
+/// `drawBetween` and `drawChance` applied to a variable unfold
+/// `Random.next`, a 64-bit xorshift, over the budget as the existing
+/// `Random.next` and `xor64` do (4); the statements of the lemmas
+/// `Random.drawRun`, `drawBelowRun`, `drawBetweenRun`, `drawChanceRun` and
+/// `drawTwice` state a run of those steps, so each type and each type
+/// against itself is over it too (10). They are big by design, not slow in
+/// one evaluator. So 147 + 14, and 5 of headroom.
+const MAX_SKIPPED: usize = 166;
 
 /// Where a skipped comparison is counted: `std` when it involves only std's
 /// definitions, otherwise the example (or `prelude`) being swept.
