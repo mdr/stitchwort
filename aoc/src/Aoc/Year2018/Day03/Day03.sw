@@ -8,7 +8,7 @@
 
 namespace Aoc.Year2018.Day03
 import Aoc.Common (Point)
-import Std (Fail, IO, List, Map, Nat, Parse, Text)
+import Std (Bag, Fail, IO, List, Map, Nat, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let claims := parseClaims IO.readAll()
@@ -53,7 +53,7 @@ def solvePart2 (claims: List Claim): Option Nat :=
   claims.find (.isIntact covering) |> .map .id
 
 --| How many claims cover each square inch; an inch no claim covers is absent.
-def coverage (claims: List Claim): Map Point Nat := claims.flatMap .rect.points |> Map.counts
+def coverage (claims: List Claim): Map Point Nat := claims.flatMap .rect.points |> .toBag |> .counts
 
 --| Whether no other claim covers any of this claim's square inches.
 def Claim.isIntact (claim: Claim) (coverage: Map Point Nat): Bool :=

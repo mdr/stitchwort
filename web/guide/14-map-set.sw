@@ -2,8 +2,8 @@
 -- They are not in the prelude: import them.
 import Std (Bag, Map, Nat, Set)
 
--- Count words: `Map.counts` does it in one call.
-def wordCounts (words: List Text): Map Text Nat := Map.counts words
+-- Count words: `toBag` does it in one call, and its `counts` are a map.
+def wordCounts (words: List Text): Map Text Nat := words.toBag.counts
 
 test "counting" := (wordCounts ["b", "a", "b"]).toList == [("a", 1), ("b", 2)]
 test "lookup" := (wordCounts ["b", "a", "b"]).get "b" == Some 2

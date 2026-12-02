@@ -7,7 +7,7 @@
 --| The tests are in `Aoc.Year2018.Day02.Tests` (Tests/).
 
 namespace Aoc.Year2018.Day02
-import Std (Char, Fail, IO, List, Map, NonEmptyList, Option, Parse, Text)
+import Std (Bag, Char, Fail, IO, List, Map, NonEmptyList, Option, Parse, Text)
 
 def main(): {IO, Fail} () :=
   let boxIds := parseBoxIds IO.readAll()
@@ -27,7 +27,8 @@ def solvePart1 (boxIds: List BoxId): Nat := boxIds.count (.hasLetterTimes 2) * b
 type BoxId = { letters: Text }
 
 --| Whether some letter occurs exactly `times` times in the ID.
-def BoxId.hasLetterTimes (boxId: BoxId) (times: Nat): Bool := times ∈ (boxId.letters.toList |> Map.counts |> .values)
+def BoxId.hasLetterTimes (boxId: BoxId) (times: Nat): Bool :=
+  times ∈ (boxId.letters.toList |> .toBag |> .counts |> .values)
 
 --| The letters the two boxes of prototype fabric have in common: theirs are
 --| the IDs that differ at exactly one position. Each ID is filed under each of

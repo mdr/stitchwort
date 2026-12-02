@@ -10,8 +10,8 @@
 --      elements in another order (`List.permOfSameMembers`).
 --   3. The histogram's keys are the labels, without repeats (a map's keys
 --      are in increasing order: `Map.keysDistinct`), and the value at each
---      label is how many boxes have it (`Map.getOrCounts`), never 0
---      (`Map.countsPositive`).
+--      label is how many boxes have it (`Bag.countFromList`), never 0
+--      (`Bag.positive`).
 --   4. The spec counts each circuit at its first box: those boxes' labels
 --      are the labels too, without repeats, and the size it counts at a
 --      box is how many boxes have that box's label.
@@ -19,7 +19,7 @@
 namespace Aoc.Year2025.Day08.Proofs
 import Aoc.Year2025.Day08 (..)
 import Aoc.Year2025.Day08.Spec (..)
-import Std (And, Bool, DecEq, Eq, List, Map, Nat, Ord, Pair, Void)
+import Std (And, Bag, Bool, DecEq, Eq, List, Map, Nat, Ord, Pair, Void)
 
 -- Order makes no difference to the three largest ----------------------------
 
@@ -34,10 +34,10 @@ theorem threeLargestPerm ∀ (xs ys: List Nat) (p: List.Perm xs ys): threeLarges
 def labelCount (c: Circuits) (n label: Nat): Nat := List.count (List.map (0 ..< n) c.labelOf) (x => x == label)
 
 --| The histogram of the labels.
-def labelCounts (c: Circuits) (n: Nat): Map Nat Nat := Map.counts (List.map (0 ..< n) c.labelOf)
+def labelCounts (c: Circuits) (n: Nat): Map Nat Nat := (List.map (0 ..< n) c.labelOf).toBag.counts
 
 theorem getOrLabelCounts ∀ (c: Circuits) (n label: Nat): Map.getOr (labelCounts c n) label 0 = labelCount c n label :=
-  Map.getOrCounts label (List.map (0 ..< n) c.labelOf)
+  Bag.countFromList (List.map (0 ..< n) c.labelOf) label
 
 --| Each entry of the histogram is a label and its count.
 theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat))
@@ -88,8 +88,8 @@ theorem labelOfKey ∀ (c: Circuits) (n label: Nat)
     (List.memMapAny (Map.toList (labelCounts c n)) Pair.fst label m)
     (e me key =>
       let positive: 0 < e.snd :=
-        Map.countsPositive
-          (List.map (0 ..< n) c.labelOf)
+        Bag.positive
+          (List.map (0 ..< n) c.labelOf).toBag
           e.fst
           e.snd
           ((Map.memToList (labelCounts c n) e.fst e.snd).forward me)

@@ -170,7 +170,7 @@ fn token_type(kind: &str, signature: bool) -> Option<u32> {
 }
 
 /// The length in bytes of the namespace in a qualified name like
-/// `Map.counts` or `Std.List.length` (the text before the last `.`), if the
+/// `Map.size` or `Std.List.length` (the text before the last `.`), if the
 /// name has one: every segment before the last must start with a capital.
 fn qualifier_len(name: &str) -> Option<usize> {
     let last = name.rfind('.')?;
@@ -198,7 +198,7 @@ pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark
             && range[0] == range[2]
             && range[3] > range[1]
         {
-            // `Map.counts` is two tokens: the namespace, then the name it
+            // `Map.size` is two tokens: the namespace, then the name it
             // qualifies, which alone carries what the name resolved to. A
             // leading `.` (a method call, `.groupBy`) stays with its name.
             let mut start = range[1];

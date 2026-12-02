@@ -6,7 +6,7 @@ namespace Aoc.Year2018.Day03.Proofs
 import Aoc.Common (Point)
 import Aoc.Year2018.Day03 (..)
 import Aoc.Year2018.Day03.Spec (..)
-import Std (Bool, Eq, List, Map, Nat)
+import Std (Bag, Bool, Eq, List, Map, Nat)
 
 --| The square inches of a rectangle's row `down`, as `Rect.points` lists them.
 def Rect.row (rect: Rect) (down: Nat): List Point :=
@@ -74,7 +74,7 @@ theorem countInPoints ∀ (rect: Rect) (point: Point): rect.points.count (== poi
 --| The coverage holds, for each square inch, how many claims cover it.
 theorem coverageAt ∀ (claims: List Claim) (point: Point): (coverage claims).getOr point 0 = coveredBy claims point :=
   calc (coverage claims).getOr point 0
-    _ = (claims.flatMap .rect.points).count (== point) := Map.getOrCounts point (claims.flatMap .rect.points)
+    _ = (claims.flatMap .rect.points).count (== point) := Bag.countFromList (claims.flatMap .rect.points) point
     _ = claims.sumBy (.rect.points.count (== point)) := List.countFlatMap .rect.points (== point) claims
     _ = claims.sumBy (claim => Bool.toNat (claim.rect.contains point)) :=
       List.sumByCong claims _ _ (claim => countInPoints claim.rect point)

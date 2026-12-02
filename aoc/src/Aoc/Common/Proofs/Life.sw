@@ -6,7 +6,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (Bool, Eq, List, Map, Nat, Option, Ord, Set)
+import Std (Bag, Bool, Eq, List, Map, Nat, Option, Ord, Set)
 
 --| The count kept for `cell` is the number of live cells that neighbour it,
 --| given that `adjacent a b` is how many times `b` is among `a`'s
@@ -16,7 +16,7 @@ theorem countsActive ∀ [auto ord: Ord c] (neighbours: c → List c) (adjacent:
     (alive: Set c) (cell: c):
     (lifeCounts neighbours alive).getOr cell 0 = alive.count (other => adjacent other cell) :=
   calc (lifeCounts neighbours alive).getOr cell 0
-    _ = (alive.toList.flatMap neighbours).count (== cell) := Map.getOrCounts cell _
+    _ = (alive.toList.flatMap neighbours).count (== cell) := Bag.countFromList _ cell
     _ = alive.toList.sumBy (other => (neighbours other).count (== cell)) :=
       List.countFlatMap neighbours (== cell) alive.toList
     _ = alive.toList.sumBy (other => Bool.toNat (adjacent other cell)) :=
