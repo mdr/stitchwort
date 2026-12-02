@@ -2491,7 +2491,7 @@ fn hover_on_a_set_named_in_a_call_shows_its_members() {
         );
         let shown = hover["contents"]["value"].as_str().unwrap_or_default();
         assert!(
-            shown.contains("rules `Demo.appends`")
+            shown.contains("rules `appends`")
                 && shown.contains("[List.appendAssoc, List.appendNil]"),
             "{shown}"
         );
@@ -2521,7 +2521,7 @@ fn hover_on_a_rule_set_shows_its_members() {
         );
         let shown = hover["contents"]["value"].as_str().unwrap_or_default();
         assert!(
-            shown.contains("rules `Demo.appends`")
+            shown.contains("rules `appends`")
                 && shown.contains("[List.appendAssoc, List.appendNil]")
                 && !shown.contains("()"),
             "{needle}: {shown}"

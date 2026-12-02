@@ -12,6 +12,7 @@ mod compact_text;
 mod comprehension_hover;
 mod doc_links;
 mod examples_wide;
+mod hover_scope;
 mod include;
 mod interface_pass;
 mod lint_fix;

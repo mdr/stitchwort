@@ -66,6 +66,8 @@ pub struct Loc {
 /// A name written in a file, and what it refers to.
 #[derive(Clone, Debug)]
 pub struct LiveRef {
+    /// The declaration's name as the file writes it, for hover.
+    pub written: Option<String>,
     pub range: Range,
     /// The declaration's name, or the local variable's binder.
     pub target: Loc,
@@ -80,7 +82,7 @@ pub struct LiveRef {
     /// For a function, its parameters with their names
     /// (`(low: Nat) -> [n: Nat] -> Nat`).
     pub signature: Option<String>,
-    /// For a function: its header after its name, as its declaration
+    /// For a function: its name as the file writes it, then its header, as its declaration
     /// writes it (`(what: Text): {Parse t} t`), for hover.
     pub header: Option<String>,
     /// The declaration's doc (docs/proposals/documentation.md §4), for hover.
@@ -326,6 +328,7 @@ fn answers_from_with<'t>(
         }
         let mut signature = None;
         let mut header = None;
+        let mut written = None;
         let mut doc = None;
         let mut equations = None;
         let (target, name, kind, ty, unfolded) = match &r.target {
@@ -333,6 +336,7 @@ fn answers_from_with<'t>(
                 let s = &index.symbols[*s];
                 signature = s.signature.clone();
                 header = s.header.clone();
+                written = s.written.clone();
                 equations = s.equations.clone();
                 doc = s.doc.as_ref().map(|d| d.text.clone());
                 let target = Loc {
@@ -363,6 +367,7 @@ fn answers_from_with<'t>(
         };
         let answers = out.entry(at).or_default();
         let found = LiveRef {
+            written,
             range: r.range,
             target,
             name,

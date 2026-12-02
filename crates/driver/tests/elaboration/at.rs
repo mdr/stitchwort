@@ -76,7 +76,7 @@ fn hover_shows_the_type_and_what_a_name_is() {
     assert!(
         hover
             .markdown
-            .contains("def Demo.sum (xs: List Nat) (start: Nat): Nat"),
+            .contains("def sum (xs: List Nat) (start: Nat): Nat"),
         "{}",
         hover.markdown
     );
@@ -205,7 +205,7 @@ def useTwice: Nat := twice 2
     let (line, col) = at_text(source, "twice 2", 1);
     let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
     assert!(
-        hover.markdown.contains("def Demo.twice (n: Nat): Nat"),
+        hover.markdown.contains("def twice (n: Nat): Nat"),
         "{}",
         hover.markdown
     );
@@ -478,4 +478,61 @@ fn every_tactic_keyword_has_a_hint() {
             tactic.word
         );
     }
+}
+
+/// A hover at a declaration's own name, in a namespace, writes a type
+/// synonym and the declaration's own name as the file does (SW-5559):
+/// `Program → Nat` and `def solvePart2`, not `Demo.Day.Program`.
+#[test]
+fn hover_at_a_declaration_writes_synonyms_and_its_own_name_short() {
+    let source = "namespace Demo.Day
+
+type Color = | Red | Blue
+
+type Program = List Color
+
+--| The distance.
+def solvePart2 (program: Program): Nat := program.length
+";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(source, "solvePart2", 1);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
+    assert!(
+        hover
+            .markdown
+            .contains("def solvePart2 (program: Program): Nat"),
+        "{}",
+        hover.markdown
+    );
+    assert!(!hover.markdown.contains("Demo.Day."), "{}", hover.markdown);
+}
+
+/// The same for a function whose parameter has no name (SW-5559).
+#[test]
+fn hover_at_an_unnamed_parameter_function_writes_short_names() {
+    let source = "namespace Demo.Day
+
+type Color = | Red | Blue
+
+type Program = List Color
+
+--| The distance.
+def solvePart3: Program → Nat := List.length
+";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(source, "solvePart3", 1);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
+    assert!(
+        hover.markdown.contains("Program → Nat"),
+        "{}",
+        hover.markdown
+    );
+    assert!(
+        hover.markdown.contains("def `solvePart3`"),
+        "{}",
+        hover.markdown
+    );
+    assert!(!hover.markdown.contains("Demo.Day."), "{}", hover.markdown);
 }

@@ -1625,6 +1625,7 @@ impl Elaborator {
     /// and reach a project's names only qualified
     /// (docs/proposals/multi-file.md §9.1).
     pub fn leave_namespace(&mut self) {
+        self.record_symbol_texts();
         self.unit.namespace_root = String::new();
         self.scope.clear_imports();
         self.unit.module = module::ModuleState::default();

@@ -72,6 +72,8 @@ pub struct IndexFile {
 
 #[derive(Clone, Debug)]
 pub struct Symbol {
+    /// Its name as the file writes it (`NavSymbol::written`), for hover.
+    pub written: Option<String>,
     pub name: String,
     pub kind: &'static str,
     /// Into [`Index::files`].
@@ -89,7 +91,7 @@ pub struct Symbol {
     /// A function's parameters with their names (the elaborator's
     /// `NavSymbol::signature`).
     pub signature: Option<String>,
-    /// A function's header as its declaration writes it, after its name
+    /// A function's name as the file writes it and its header as its declaration writes it
     /// (`NavSymbol::header`).
     pub header: Option<String>,
     /// Its type with an outermost `Not`, if it has one, written as
@@ -574,6 +576,7 @@ pub fn index_data_of(
             }
         }
         symbols.push(Symbol {
+            written: symbol.written.clone(),
             name: symbol.name.clone(),
             kind: symbol.kind,
             file,
