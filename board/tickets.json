@@ -37113,15 +37113,15 @@
     {
       "id": 5570,
       "title": "Small doc fixes from SW-5554: derive_ext.rs's header says there's no definitional proof irrelevance (docs/core.md says conversion has it); abstract-types.md §6a still says 'data all the way down' (now: proof fields and Quot.mk's type/relation are skipped); workflow.md's pre-commit section could say the hook stashes unstaged changes per commit",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5570",
       "labels": [
         "kind:docs",
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-5554, 2 Dec 2026.",
+      "body": "From SW-5554, 2 Dec 2026.\n\nOrchestrator's call: done together with SW-5575 (docs crib) and SW-5562 (E-REFL lemma order) in one Sonnet lane.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37516,9 +37516,9 @@
     {
       "id": 5594,
       "title": "Unification fills an unknown of type Type with a proposition without checking its sort; the kernel then refuses with only a 'Type: Type' note. Check the solution's sort at the elaborator so the error is E-UNIVERSE at the call with a useful note (SW-5542 caught only Void.absurd)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5594",
       "labels": [
         "kind:bug",
         "impact:medium"
