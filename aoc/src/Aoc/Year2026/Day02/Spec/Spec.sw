@@ -50,11 +50,9 @@ def nextOf (position: Nat) (target: Color): Nat := match found: (waypointsAfter 
   | Some ahead => position + ahead + 1
   | None => Void.absurd (alwaysFound position target found)
 
---| Where the robot ends up following the program from a position: the
---| distance it travels from waypoint 0.
-def simulateRobot (position: Nat): Program → Nat
-  | [] => position
-  | [next, ..rest] => simulateRobot (nextOf position next) rest
+--| The waypoint where the robot ends up, following the program from a
+--| position: each instruction's move in turn.
+def simulateRobot (position: Nat) (program: Program): Nat := program.foldLeft position nextOf
 
 --| Each move goes at least as far as any instruction still to come would
 --| have taken the robot from the same waypoint.
