@@ -1,5 +1,5 @@
 {
-  "next": 5604,
+  "next": 5605,
   "tickets": [
     {
       "id": 47,
@@ -37410,7 +37410,7 @@
     {
       "id": 5587,
       "title": "Hover on |> isn't recorded when the pipe goes through the effects path (pipe_call with a performing call): falls back to the description; and in the driver test answers() session, List.length is unknown while Std.List.length resolves (check whether that is right)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5587",
       "labels": [
@@ -37418,10 +37418,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5531, 2 Dec 2026.\n\nLane note: pipe_call (effects.rs) now records the operator after a performing call, as the pure path does; test hover_on_a_pipe_into_a_performing_function_shows_the_function (failed before, passes after). Part 2: List.length unknown in the test session is correct: the test source has no 'import Std (List)' and the rest of a prelude type's namespace needs it (docs/syntax.md, Names); not a bug.\n",
+      "body": "From SW-5531, 2 Dec 2026.\n\nLane note: pipe_call (effects.rs) now records the operator after a performing call, as the pure path does; test hover_on_a_pipe_into_a_performing_function_shows_the_function (failed before, passes after). Part 2: List.length unknown in the test session is correct: the test source has no 'import Std (List)' and the rest of a prelude type's namespace needs it (docs/syntax.md, Names); not a bug.\n\nModel result: Sonnet, worked, 22 min (est. 30). List.length unknown in the test session is correct (no import).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "669593e24 629a7a032 b81084771"
+      ]
     },
     {
       "id": 5588,
@@ -37683,6 +37685,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5594 (Opus), 2 Dec 2026. Also: a (x: _) hole's unknown is recorded as Type 0 by default though it may be a proposition, so recorded types can't drive a solve-time sort check.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5604,
+      "title": "Test helper: at::hover_at (and similar elaboration test helpers) should assert the source elaborates without errors, so a broken test source doesn't look like a missing hover",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:test",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5587 (Sonnet), 2 Dec 2026: ~10 min lost when an import was missing. Also check other operators on the effects path (|> with a lambda) record their hover.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
