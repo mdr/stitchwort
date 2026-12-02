@@ -1,12 +1,14 @@
 --| `Map.Raw k v`: the representation of a `Map` (std/Map/Map.sw), a
 --| weight-balanced binary search tree (Adams's trees, as in Haskell's
 --| `Data.Map`) with the ordering of the keys in the type. The tree carries
---| proofs that its keys are in order (`Map.Tree.Ordered`) and that its stored
---| sizes are right (`Map.Tree.Sized`), erased at run time. Two raw maps with
+--| proofs that its keys are in order (`Map.Tree.Ordered`), that its stored
+--| sizes are right (`Map.Tree.Sized`) and that it is weight-balanced
+--| (`Map.Tree.Balanced`), erased at run time. Two raw maps with
 --| the same entries can be different trees; `Map` is the quotient that
 --| identifies them. What each operation does to the entries, `Map.Raw.Equiv`,
 --| and the lemmas that each operation respects it are in std/Map/Spec.sw.
---| Insertion, lookup and removal take O(log n) comparisons; `size` is O(1).
+--| Insertion, lookup and removal take O(log n) comparisons, since a balanced
+--| tree is O(log n) deep (`Map.Tree.heightLog`); `size` is O(1).
 -- (docs/proposals/interfaces.md §7.5, D169)
 -- (docs/proposals/map-equality.md §8)
 -- docs/proposals/map-set.md.
@@ -289,11 +291,14 @@ def Map.Tree.Balanced: (tree: Map.Tree k v) → Prop
       ∧ (Map.Tree.Balanced l ∧ Map.Tree.Balanced r)
 
 --| A raw map: a tree, the proof that its keys are in order, and the proof
---| that its stored sizes are right (both erased at run time).
+--| that its stored sizes are right, and the proof that it is balanced (all
+--| erased at run time). So every raw map's tree is O(log n) deep
+--| (`Map.Raw.heightLog`).
 type Map.Raw (k: Type) (v: Type) [auto ord: Ord k] = {
   tree: Map.Tree k v,
   ordered: Map.Tree.Ordered ord tree,
-  sized: Map.Tree.Sized tree
+  sized: Map.Tree.Sized tree,
+  balanced: Map.Tree.Balanced tree
 }
 
 -- Proofs: rebalancing, insertion and removal keep the keys in order.
@@ -1380,7 +1385,8 @@ theorem Map.Tree.combineFirst ∀ (value: v) (old: Option v): Map.Tree.combine (
 -- Raw maps
 
 --| The raw map with no entries.
-def Map.Raw.empty [auto ord: Ord k]: Map.Raw k v := { tree = Tip, ordered = Trivial, sized = Trivial }
+def Map.Raw.empty [auto ord: Ord k]: Map.Raw k v :=
+  { tree = Tip, ordered = Trivial, sized = Trivial, balanced = Trivial }
 
 --| `value` at `key`; if `key` has a value already, `f value old` (so
 --| `Map.insertWith counts key 1 Nat.add` counts).
@@ -1388,7 +1394,8 @@ def Map.Raw.empty [auto ord: Ord k]: Map.Raw k v := { tree = Tip, ordered = Triv
 def Map.Raw.insertWith [auto ord: Ord k] (f: v → v → v) (key: k) (value: v) (m: Map.Raw k v): Map.Raw k v := {
   tree = Map.Tree.insertWith f key value m.tree,
   ordered = Map.Tree.insertWithWithin f key value None None m.tree Trivial Trivial m.ordered,
-  sized = Map.Tree.insertWithSized f key value m.tree m.sized
+  sized = Map.Tree.insertWithSized f key value m.tree m.sized,
+  balanced = Map.Tree.insertWithBalanced f key value m.tree m.sized m.balanced
 }
 
 --| `value` at `key`, replacing any value there.
@@ -1417,7 +1424,8 @@ def Map.Raw.contains [auto ord: Ord k] (key: k) (m: Map.Raw k v): Bool := match 
 def Map.Raw.remove [auto ord: Ord k] (key: k) (m: Map.Raw k v): Map.Raw k v := {
   tree = Map.Tree.remove key m.tree,
   ordered = Map.Tree.removeWithin key None None m.tree m.ordered,
-  sized = Map.Tree.removeSized key m.tree m.sized
+  sized = Map.Tree.removeSized key m.tree m.sized,
+  balanced = Map.Tree.removeBalanced key m.tree m.sized m.balanced
 }
 
 --| The value at `key` changed by `f`, which sees `None` when there's none
@@ -1439,6 +1447,13 @@ def Map.Raw.size (m: Map.Raw k v [ord := o]): Nat := Map.Tree.size m.tree
 
 --| Whether the raw map has no entries.
 def Map.Raw.isEmpty (m: Map.Raw k v [ord := o]): Bool := Nat.equal (Map.Raw.size m) 0
+
+--| Every raw map's tree is at most `3 * log2 (size + 1) + 2` levels deep,
+--| whichever tree represents the map: so `get`, `insert` and `remove` walk
+--| O(log n) nodes.
+theorem Map.Raw.heightLog ∀ (m: Map.Raw k v [ord := o]):
+    Map.Tree.height m.tree ≤ 3 * Nat.log2 (Map.Raw.size m + 1) + 2 :=
+  Map.Tree.heightLog m.tree m.sized m.balanced
 
 --| The entries, in key order.
 def Map.Raw.toList (m: Map.Raw k v [ord := o]): List (k, v) := Map.Tree.toListOnto m.tree []
@@ -1462,7 +1477,8 @@ def Map.Raw.foldLeft (f: b → k → v → b) (z: b) (m: Map.Raw k v [ord := o])
 def Map.Raw.map (f: v → w) (m: Map.Raw k v [ord := o]): Map.Raw k w [ord := o] := {
   tree = Map.Tree.map f m.tree,
   ordered = Map.Tree.mapWithin o f None None m.tree m.ordered,
-  sized = Map.Tree.mapSized f m.tree m.sized
+  sized = Map.Tree.mapSized f m.tree m.sized,
+  balanced = Map.Tree.mapBalanced f m.tree m.balanced
 }
 
 --| Every value changed by `f`, which also sees its key; the keys stay.
@@ -1470,7 +1486,8 @@ def Map.Raw.map (f: v → w) (m: Map.Raw k v [ord := o]): Map.Raw k w [ord := o]
 def Map.Raw.mapWithKey (f: k → v → w) (m: Map.Raw k v [ord := o]): Map.Raw k w [ord := o] := {
   tree = Map.Tree.mapWithKey f m.tree,
   ordered = Map.Tree.mapWithKeyWithin o f None None m.tree m.ordered,
-  sized = Map.Tree.mapWithKeySized f m.tree m.sized
+  sized = Map.Tree.mapWithKeySized f m.tree m.sized,
+  balanced = Map.Tree.mapWithKeyBalanced f m.tree m.balanced
 }
 
 --| The entry with the smallest key, O(log n).
@@ -1488,7 +1505,8 @@ def Map.Raw.popMinFrom (m: Map.Raw k v [ord := o]):
     {
       tree = rest,
       ordered = Map.Tree.popMinOrdered o m.tree smallest rest m.ordered found,
-      sized = Map.Tree.popMinSized m.tree smallest rest m.sized found
+      sized = Map.Tree.popMinSized m.tree smallest rest m.sized found,
+      balanced = Map.Tree.popMinBalanced m.tree smallest rest m.sized m.balanced found
     }
   )
 

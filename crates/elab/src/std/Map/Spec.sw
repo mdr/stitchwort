@@ -1903,7 +1903,13 @@ def Map.Raw.fromSorted [auto ord: Ord k] (xs: List (k, v)) (sorted: Map.Spec.Sor
     (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).fst
     (Map.Spec.headKey (Map.Tree.buildFuel (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs).snd)
     (Map.Tree.buildWithin ord (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) None xs sorted).left,
-  sized = Map.Tree.buildSized (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs
+  sized = Map.Tree.buildSized (Map.Spec.countEntries xs) (Map.Spec.countEntries xs) xs,
+  balanced = (Map.Tree.buildBalanced
+    (Map.Spec.countEntries xs)
+    (Map.Spec.countEntries xs)
+    xs
+    (Nat.leRefl (Map.Spec.countEntries xs))
+    (rewrite Map.Spec.countEntriesLength xs then Nat.leRefl (List.length xs))).left
 }
 
 theorem Map.Raw.toListFromSorted ∀ [auto ord: Ord k] (xs: List (k, v))

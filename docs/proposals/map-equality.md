@@ -1053,11 +1053,12 @@ checks the positivity path end to end.
 ### 8.1 Definitions
 
 ```
--- Today's record (with stage 0's `sized`), renamed (§4.3, §12.1).
+-- Today's record (with stage 0's `sized`, and `balanced` since D3882), renamed (§4.3, §12.1).
 type Map.Raw (k: Type) (v: Type) [auto ord: Ord k] =
   { tree: Map.Tree k v
   , ordered: Map.Tree.Ordered ord tree
   , sized: Map.Tree.Sized tree
+  , balanced: Map.Tree.Balanced tree
   }
 
 def Map.Raw.Equiv (a: Map.Raw k v [ord := o]) (b: Map.Raw k v [ord := o]): Prop :=
@@ -1377,18 +1378,19 @@ proof does. Three requirements, and where each stands after stage 0:
    ```
 
 3. **Balance** — needed for the O(log n) bounds, not for correctness (rebalancing keeps order
-   "whatever the sizes say" [checked: `Map.sw:27-30`]). **Not certified**; a hand-built ordered,
-   correctly sized, unbalanced tree is a valid `Map.Raw`.
+   "whatever the sizes say" [checked: `Map.sw:27-30`]). **Certified since D3882** (SW-5612):
+   `Map.Raw`'s erased field `balanced: Map.Tree.Balanced tree` (`Data.Map`'s delta-3 weight
+   balance at every node), so a hand-built unbalanced tree is no longer a valid `Map.Raw`.
 
-**The invariant is settled** (D865): `Map.Raw = { tree, ordered, sized }` (§8.1), exactly stage
-0's record. Balance stays out: it isn't needed for soundness or for any respects proof, and
-certifying it is a follow-up (map-set.md). The complexity claims therefore carry a stated
-assumption (§13.3): **they hold for maps reachable from balanced base cases (`empty`,
-`singleton`, `fromList`) through balance-preserving operations** (every public `Map` operation is
-written to preserve balance, though that is not proved). They don't hold for every value: a raw
-map forged unbalanced and then wrapped stays unbalanced under operations that keep shape, e.g.
-`map id` (`Map.Tree.map` rebuilds the same shape). (Lean's well-formedness includes balance [cited
-by the review]; adding it later changes no API.)
+**The invariant is settled** (D865, extended by D3882): `Map.Raw = { tree, ordered, sized,
+balanced }` (§8.1). D865 kept balance out, since it isn't needed for soundness or for any respects
+proof, and the complexity claims carried an assumption (maps reachable from balanced base cases
+through balance-preserving operations). D3882 (Matt, 2 Dec 2026) added it as a proof field: every
+operation that builds a tree is proved to keep it (`Map.Tree.balanceBalanced`,
+`insertWithBalanced`, `removeBalanced`, `popMinBalanced`, `mapBalanced`, `buildBalanced`, in
+`std/Map/Raw.sw` and `Spec.sw`), and `Map.Raw.heightLog` bounds every representative's height
+by `3 * log2 (size + 1) + 2`. The claims of §13.3 now hold for every value, with no assumption.
+(Lean's well-formedness includes balance too [cited by the review]; the API is unchanged.)
 
 ### 12.2 The observation table
 
@@ -1455,15 +1457,15 @@ Two places need updating:
 
 ### 13.3 Complexity
 
-`n` entries; `c_k`, `c_v` the cost of comparing keys and values. **Balance assumption** (§12.1):
-the map is reachable from balanced base cases through balance-preserving operations; balance is
-not certified, so a forged unbalanced raw map, and anything shape-preserving built from it (`map
-id`), can be slower, never wrong.
+`n` entries; `c_k`, `c_v` the cost of comparing keys and values. **Balance is certified**
+(§12.1, D3882, Matt, 2 Dec 2026): every representative is balanced, and its height is at most
+`3 * log2 (n + 1) + 2` (`Map.Raw.heightLog`), so the logarithmic bounds below need no
+assumption. (Before D3882 they assumed the map was reachable from balanced base cases.)
 
 | Operation | Cost | Condition |
 |---|---|---|
-| `get`, `contains`, `getOr` | O(log n · c_k) | balance assumption |
-| `insert`, `insertWith`, `remove`, `alter`, `adjust` | O(log n · c_k) | balance assumption |
+| `get`, `contains`, `getOr` | O(log n · c_k) | balance certified (`balanced`) |
+| `insert`, `insertWith`, `remove`, `alter`, `adjust` | O(log n · c_k) | balance certified (`balanced`) |
 | `size`, `isEmpty` | O(1) | cached sizes correct: certified (`sized`) |
 | `toList`, `keys`, `values`, `foldLeft`, `map` | O(n) | — |
 | `fromList`, and a rebuilding `toRaw` (`Raw.fromList (toList m)`) | O(n log n · c_k) | O(n) for `toRaw` only with a linear builder for sorted entries, not planned |
@@ -1906,7 +1908,8 @@ printed output.
 - **Stuck transports surprising users** (§9), now from `Quot.ind` as well as `Quot.sound`.
   Mitigated by documentation, `decide`, explicit transport lemmas, and the later constant-motive
   proposal (D924).
-- **Balance is assumed, not certified** (§12.1): only performance depends on it.
+- **Balance was assumed, not certified** (§12.1): only performance depends on it. Certified
+  since D3882 (2 Dec 2026).
 - **Recursive maps** stay unavailable; if a real program needs them before the later design, the
   workaround is an id-keyed table or a tree/forest pair (§11.2).
 - *(Retired by stage 0: "invariant strengthening is real proof work"; `sized` is proved.)*
@@ -1984,6 +1987,9 @@ Draft 2's, final:
   `Quot.sound`), found as D925 says. *Decided.*
 - **D865: The representative invariant** is stage 0's `{ tree, ordered, sized }`; balance is not
   certified, and complexity claims carry the stated assumption (§12.1, §13.3). *Decided.*
+  **Extended by D3882** (Matt, 2 Dec 2026): balance became a fourth erased field, `balanced:
+  Map.Tree.Balanced tree`, proved by every operation, so the claims of §13.3 hold without the
+  assumption (SW-5612).
 - **D866: Unboxing records with one run-time field.** **Not part of this design's stages**: a
   separate, optional optimisation with its own checks (§13.1); the prototype and stage 2 use the
   extra wrapper ("no quotient overhead; one extra pointer per map"). *Decided.* **Built** in its
@@ -2144,10 +2150,10 @@ is proved to keep it (`binSized`, the four rotations, `rebuildSized`, `balanceSi
 O(1). The hand-built map above is now refused (`examples/reject/map-wrong-size.sw`: `E-REFL`,
 "`5` and `1` aren't equal").
 
-**Balance is still not certified.** A hand-built ordered, correctly sized, unbalanced tree is a
-valid `Map`. Every result is still right (the proofs never assume balance), but the O(log n) bound
-holds only for maps built by the library's operations. Balance as a theorem stays a follow-up
-(map-set.md); it is not needed for equality.
+**Balance was still not certified** at stage 0: a hand-built ordered, correctly sized, unbalanced
+tree was a valid `Map`. Every result was still right (the proofs never assume balance), but the
+O(log n) bound held only for maps built by the library's operations. Since D3882 (2 Dec 2026,
+SW-5612) balance is a proof field too (§12.1), and the bound holds for every map.
 
 **Every public observation, by what it depends on** (after the fix; `Map.sw` lines are
 `std/Map/Map.sw`):
