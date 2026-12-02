@@ -24,36 +24,39 @@ const TOLERANCE_PERCENT: u64 = 10;
 /// added this test. To update after a deliberate change:
 /// `IMPORT_COST_PRINT=1 task test:one -- importing_std` prints the counts;
 /// paste them and say in the commit why std got dearer or cheaper.
+// Re-recorded 2 Dec 2026 (SW-5476): new Map/List proofs of 30 Nov (maxKeysBy/minKeysBy,
+// their winner lemmas, Map.invert) made Map dearer; accidental loads (Float's dot
+// `.flatMap`, Int/Range.sw through List's toolkit) were removed.
 const BOUNDS: &[(&str, &str, u64)] = &[
     (
         "List",
         "import Std (List, Nat)\ndef n : Nat := List.length (List.range 0 20)\n",
-        1298093,
+        1376900,
     ),
     (
         "Nat",
         "import Std (Nat)\ndef n : Nat := Nat.gcd (Nat.pow 3 4) (Nat.max 6 9)\n",
-        9416939,
+        9808606,
     ),
     (
         "Int",
         "import Std (Int, Nat)\ndef n : Int := Int.neg 5 + Nat.toInt (Nat.digitCount 12345)\n",
-        9577824,
+        9933005,
     ),
     (
         "Text",
         "import Std (Text, Nat)\ndef t : Text := Text.trim (Nat.toText (Text.length \"x\"))\n",
-        7778858,
+        8112695,
     ),
     (
         "Map",
         "import Std (Map, Nat)\ndef m : Map Nat Nat := Map.insert Map.empty 1 2\n",
-        37376913,
+        41927656,
     ),
     (
         "Float",
         "import Std (Float)\ndef x : Float := Float.ofNat 3 * 0.5 + Float.ofInt (-2)\n",
-        11784036,
+        12117086,
     ),
 ];
 
