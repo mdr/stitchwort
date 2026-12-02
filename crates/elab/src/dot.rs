@@ -1472,6 +1472,22 @@ fn unknown_member(
             format!("its fields are {}", fields.join(", "))
         });
     }
+    // The derived enumeration index is left out of a module that declares
+    // one of its names (docs/proposals/enum-index.md §5.2).
+    if crate::derive_index::NAMES.contains(&field.text.as_str()) {
+        let ty = cx.e.relative_to_root(&ns);
+        let own = crate::derive_index::NAMES
+            .iter()
+            .filter(|n| **n != field.text)
+            .map(|n| format!("{ty}.{n}"))
+            .find(|full| cx.e.unit.module.items.iter().any(|i| &i.name == full));
+        if let Some(own) = own {
+            d = d.with_note(format!(
+                "`{ty}` has no derived `{}` because this module declares its own `{own}`, and a module that does keeps its own names and gets none of the derived ones",
+                field.text
+            ));
+        }
+    }
     // An extension in a namespace this file doesn't import.
     let hidden: Vec<String> = tried
         .iter()

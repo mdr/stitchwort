@@ -410,7 +410,10 @@ impl Elaborator {
         match result {
             Ok(()) => {}
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(e) => refuse(self, format!("deriving it failed: {}", e.message)),
+            Err(e) => {
+                self.trace_derive_failure("`==`", d, &"(source not kept)", &e);
+                refuse(self, format!("deriving it failed: {}", e.message))
+            }
         }
         Ok(())
     }
@@ -935,6 +938,26 @@ impl Elaborator {
                 roots,
             }),
         })
+    }
+
+    /// Reports, under `STITCHWORT_TRACE_DERIVE=1`, a derivation `what` of
+    /// `d` that failed to elaborate, with the source it generated and the
+    /// diagnostic. A derivation that fails on a program the checks above it
+    /// accepted is a compiler bug the program can't see, so the failure is
+    /// otherwise dropped silently (SW-5509).
+    pub(crate) fn trace_derive_failure(
+        &self,
+        what: &str,
+        d: DataId,
+        source: &dyn std::fmt::Debug,
+        e: &Diagnostic,
+    ) {
+        if trace_derive() {
+            eprintln!(
+                "{}",
+                derive_failure_report(self.kernel.data(d).name(), what, e, source)
+            );
+        }
     }
 
     /// Declares `T.%tag : [params] -> T params -> Nat`.
@@ -2567,6 +2590,41 @@ pub(crate) fn let_in(span: Span, x: &str, ty: Option<Expr>, value: Expr, body: E
 
 /// A signature and its equations.
 type Definition = (Decl, Vec<Decl>);
+
+/// What `STITCHWORT_TRACE_DERIVE` prints for a failed derivation.
+fn derive_failure_report(
+    data: &str,
+    what: &str,
+    e: &Diagnostic,
+    source: &dyn std::fmt::Debug,
+) -> String {
+    format!(
+        "STITCHWORT_TRACE_DERIVE: deriving {what} for `{data}` failed ({}): {}\ngenerated source: {source:#?}",
+        e.code, e.message
+    )
+}
+
+#[cfg(test)]
+mod trace_tests {
+    use super::*;
+
+    #[test]
+    fn derive_failure_report_names_declaration_source_and_diagnostic() {
+        let e = Diagnostic::error("E-TYPE", "type mismatch".to_string());
+        let report = derive_failure_report("Main.Cell", "its enum index", &e, &"def Cell.index");
+        assert!(report.contains("STITCHWORT_TRACE_DERIVE"));
+        assert!(report.contains("its enum index for `Main.Cell`"));
+        assert!(report.contains("E-TYPE"));
+        assert!(report.contains("type mismatch"));
+        assert!(report.contains("def Cell.index"));
+    }
+}
+
+/// Whether `STITCHWORT_TRACE_DERIVE=1`, read once.
+fn trace_derive() -> bool {
+    static TRACE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *TRACE.get_or_init(|| std::env::var("STITCHWORT_TRACE_DERIVE").is_ok_and(|v| v == "1"))
+}
 
 /// The source [`Elaborator::eq_source`] generates.
 struct Source {

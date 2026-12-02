@@ -8,4 +8,6 @@ expression: output
  12 │ def first (c: Cell): Nat := c.index
     │                               ──┬──  
     │                                 ╰──── looked in `Cell`
+    │ 
+    │ Note: `Cell` has no derived `index` because this module declares its own `Cell.count`, and a module that does keeps its own names and gets none of the derived ones
 ────╯

@@ -53,7 +53,7 @@ use crate::{Elaborator, Result};
 type Definition = (Decl, Vec<Decl>);
 
 /// The names derived for an enumeration `T`, as `T.name`.
-const NAMES: &[&str] = &[
+pub(crate) const NAMES: &[&str] = &[
     "index",
     "count",
     "fromIndex",
@@ -99,7 +99,12 @@ impl Elaborator {
         let mut result = Ok(());
         for definition in self.index_source(d, ord, finite) {
             self.clear_metas();
-            result = result.and_then(|()| self.definition(&definition.0, &definition.1));
+            if result.is_ok() {
+                result = self.definition(&definition.0, &definition.1);
+                if let Err(e) = &result {
+                    self.trace_derive_failure("the enum index family", d, &definition, e);
+                }
+            }
         }
         self.clear_metas();
         match result {
