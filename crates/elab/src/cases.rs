@@ -1759,14 +1759,37 @@ fn ctor_side(g: &Ev, numbers: bool, v: Value) -> Result<Option<(DataId, usize, V
 /// `Succ`s past this is not refuted (it would be a very long case anyway).
 const PEEL_LIMIT: usize = 256;
 
-/// The fields of two same-constructor sides, `f1` and `f2`, when injectivity
-/// takes them apart into a clash of different constructors: the path to it
-/// (`Succ (Succ a) = 1` is `[Succ's field, Zero against Succ]`).
+/// The most fields [`peel`] looks at in all: past this an equation isn't
+/// refuted, so a big shared structure (`full 28 = full 28` for a tree built
+/// by sharing) costs no more than before.
+const PEEL_BUDGET: usize = 10_000;
+
+/// The fields of two same-constructor sides, `f1` and `f2`, of constructor
+/// `ctor` of `data`, when injectivity takes them apart into a clash of
+/// different constructors: the path to it (`Succ (Succ a) = 1` is `[Succ's
+/// field, Zero against Succ]`). A field whose type mentions an earlier field
+/// is skipped: the helper's `case` on it wouldn't type. `budget` counts the
+/// fields still to look at; at zero the search gives up.
 ///
-/// Depth: at most [`PEEL_LIMIT`] frames, one for each constructor peeled
-/// (`depth` counts them); each frame loops over one constructor's fields.
-fn peel(g: &Ev, f1: &[Value], f2: &[Value], depth: usize) -> Result<Option<Vec<Peeled>>> {
+/// Depth: at most `PEEL_LIMIT + 1` frames, one for each constructor peeled
+/// (`depth` counts them from 0); each frame loops over one constructor's
+/// fields.
+fn peel(
+    g: &Ev,
+    (data, ctor): (DataId, usize),
+    (f1, f2): (&[Value], &[Value]),
+    depth: usize,
+    budget: &mut usize,
+) -> Result<Option<Vec<Peeled>>> {
+    let fields = &g.data(data).ctors()[ctor].fields;
     for (field, (a, b)) in f1.iter().zip(f2).enumerate() {
+        if *budget == 0 {
+            return Ok(None);
+        }
+        *budget -= 1;
+        if (0..field).any(|earlier| fields[field].1.mentions(earlier)) {
+            continue;
+        }
         let (Some((d, c1, g1)), Some((d2, c2, g2))) = (
             ctor_side(g, true, a.clone())?,
             ctor_side(g, true, b.clone())?,
@@ -1781,7 +1804,7 @@ fn peel(g: &Ev, f1: &[Value], f2: &[Value], depth: usize) -> Result<Option<Vec<P
             return Ok(Some(vec![here]));
         }
         if depth < PEEL_LIMIT
-            && let Some(mut rest) = peel(g, &g1, &g2, depth + 1)?
+            && let Some(mut rest) = peel(g, (d, c1), (&g1, &g2), depth + 1, budget)?
         {
             rest.insert(0, here);
             return Ok(Some(rest));
@@ -1801,7 +1824,9 @@ fn different_ctors(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
         return Ok(Some(eq));
     }
     let g = cx.g();
-    match peel(&g, &eq.left.1, &eq.right.1, 0)? {
+    match peel(&g, (eq.d, eq.left.0), (&eq.left.1, &eq.right.1), 0, &mut {
+        PEEL_BUDGET
+    })? {
         Some(path) => {
             eq.peeled = path;
             Ok(Some(eq))
@@ -2047,7 +2072,7 @@ fn contradiction(cx: &mut Ctx, eq: CtorEquation, goal: &Value) -> Result<Term> {
 /// of `d` when `peeled` is empty, and otherwise at the constructors it
 /// lists, each looked at in the field the next level goes into.
 ///
-/// Depth: one frame for each of `peeled`'s levels, at most [`PEEL_LIMIT`].
+/// Depth: one frame for each of `peeled`'s levels, at most `PEEL_LIMIT + 1`.
 fn clash_branches(
     g: &Ev,
     d: DataId,
