@@ -1,5 +1,5 @@
 {
-  "next": 5613,
+  "next": 5614,
   "tickets": [
     {
       "id": 47,
@@ -37736,10 +37736,12 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L3). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L3). Priority goal (Matt, 2 Dec 2026).\n\nMerged parts 1-2 (sortWith O(n log n)); part 3 (sortOn, sortOnDescending) waits for L1 (SW-5596), to be done by L1 or a follow-up. Model result: Opus, worked, 10 min (est. 90).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "05c04d5d5 b75560e88 48d550168 8847875a8"
+      ]
     },
     {
       "id": 5607,
@@ -37760,7 +37762,7 @@
     {
       "id": 5608,
       "title": "AoC bounds L5: size and linear lemmas the days need (lines/chars/trim lengths, zipWithNext, sumBy, any, enum index/count constant time)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5608",
       "labels": [
@@ -37768,10 +37770,12 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L5). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L5). Priority goal (Matt, 2 Dec 2026).\n\nModel result: Sonnet, worked, 10 min (est. 30). sumBy blocked on L1.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "772fc38b6 834f05b6b f21eb6410"
+      ]
     },
     {
       "id": 5609,
@@ -37833,6 +37837,22 @@
       ],
       "epic": "syntax-language",
       "body": "AoC bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §3.4, §4 L9; cost-bounds.md stage 6). D3881 (Matt, 2 Dec 2026): tighten day 1 with stage 6, started in the same wave.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5613,
+      "title": "Small std tidy-ups from the AoC bounds lanes: move Float.Theory.ltPow's users to Nat.ltPowTwo and drop it; move List.lengthMerge to List/SortLemmas.sw and List.lengthLeSumBy out of Bag/Size.sw into List; the cost-pilot's own reverseOntoTimeIs can use std's",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5606 and SW-5608, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
