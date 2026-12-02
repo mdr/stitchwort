@@ -649,3 +649,22 @@ fn hover_on_a_pipe_shows_the_function_it_applies() {
     assert!(hover.contains("def Std.List.length"), "{hover}");
     assert!(hover.contains("first explicit argument"), "{hover}");
 }
+
+/// `|>` into a function that performs still shows the function it applies
+/// (SW-5587): the effects path records the operator too.
+#[test]
+fn hover_on_a_pipe_into_a_performing_function_shows_the_function() {
+    let source = "namespace Demo
+
+import Std (Fail)
+
+def parsed (t: Text): {Fail} Nat := t |> Std.Text.toNatOrFail
+";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(source, "|> Std", 0);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None)
+        .map(|h| h.markdown)
+        .unwrap_or_default();
+    assert!(hover.contains("def Std.Text.toNatOrFail"), "{hover}");
+}
