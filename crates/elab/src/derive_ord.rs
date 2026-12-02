@@ -257,6 +257,7 @@ impl Elaborator {
             Ok(()) => {}
             Err(e) if crate::undo::fatal(&e) => return Err(e),
             Err(e) => {
+                self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
                 for &r in &group {
                     self.tables.no_ord.insert(
                         &self.session.owners,
@@ -304,6 +305,7 @@ impl Elaborator {
             Ok(()) => Ok(()),
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
+                self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
                 self.tables.no_ord.insert(
                     &self.session.owners,
                     d,
@@ -336,6 +338,7 @@ impl Elaborator {
             Ok(()) => Ok(()),
             Err(e) if crate::undo::fatal(&e) => Err(e),
             Err(e) => {
+                self.trace_derive_failure("`Ord`", d, &"(source not kept)", &e);
                 self.tables.no_ord.insert(
                     &self.session.owners,
                     d,

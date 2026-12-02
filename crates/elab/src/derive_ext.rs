@@ -76,11 +76,15 @@ impl Elaborator {
         }
         self.clear_metas();
         let (signature, equation) = self.ext_source(d, &plan.fields[0][0]);
-        let result = self.definition(&signature, &[equation]);
+        let result = self.definition(&signature, std::slice::from_ref(&equation));
         self.clear_metas();
         match result {
             Err(e) if crate::undo::fatal(&e) => Err(e),
-            _ => Ok(()),
+            Err(e) => {
+                self.trace_derive_failure("`T.ext`", d, &(signature, equation), &e);
+                Ok(())
+            }
+            Ok(()) => Ok(()),
         }
     }
 

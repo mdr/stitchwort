@@ -125,7 +125,10 @@ impl Elaborator {
         match result {
             Ok(()) => {}
             Err(e) if crate::undo::fatal(&e) => return Err(e),
-            Err(e) => refuse(self, format!("deriving it failed: {}", e.message)),
+            Err(e) => {
+                self.trace_derive_failure("`Show`", d, &"(source not kept)", &e);
+                refuse(self, format!("deriving it failed: {}", e.message))
+            }
         }
         Ok(())
     }
