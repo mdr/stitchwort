@@ -67,4 +67,4 @@ def Furthest (position: Nat): Program → Prop
 
 --| Part 2: the Elves' trick. The program's instructions in a new order, each
 --| moving the robot as far as any instruction left could, from waypoint 0.
-def Rearranged (program arranged: Program): Prop := List.Perm arranged program ∧ Furthest 0 arranged
+def Rearranged (program arranged: Program): Prop := List.Perm arranged program ∧ Furthest (position := 0) arranged
