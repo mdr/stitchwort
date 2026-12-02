@@ -4619,6 +4619,9 @@ impl Elaborator {
         if let Some((tag, at)) = attributes.walk {
             self.register_walk(id, tag, at)?;
         }
+        if let Some((owner, at)) = &attributes.time {
+            self.declare_time_of(id, owner, *at)?;
+        }
         if self.kernel.def(id).tailrec() {
             self.check_tailrec(id)?;
         }
