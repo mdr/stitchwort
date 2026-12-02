@@ -808,8 +808,8 @@ lanes' friction notes (about 180 entries, over 280 stated minutes).
     definitions that exercise the changed rule.
 13. **Run tests through `task test:one -- -E '…'`**, which builds only the one
     named binary; raw `cargo nextest run -E` builds every test target.
-14. **A foreground wait sets the Bash tool's `timeout` parameter** (about
-    175000 ms) as well as `timeout 170` in the command.
+14. **A foreground wait stays under 110 s** (the Bash tool moves longer ones to the background): `timeout 105` in the command (about
+    110000 ms as the tool's `timeout` parameter).
 15. **Say that `task snap:hashes` builds a release profile** (`cargo nextest
     run --release`, the `library` test binary), so a first run takes about 2
     minutes: start it in the background.
