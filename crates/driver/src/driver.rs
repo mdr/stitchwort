@@ -2302,6 +2302,17 @@ impl Session {
             })
     }
 
+    /// The source file's name and the line (from 1) where the test `name` of
+    /// `namespace` is declared, for a client that jumps to it.
+    pub fn test_place(&self, namespace: &str, name: &str) -> Option<(String, usize)> {
+        let span = self.test_span(namespace, name)?;
+        let file = self.sources.get(span.file);
+        let before = file
+            .text
+            .get(..(span.start as usize).min(file.text.len()))?;
+        Some((file.name.clone(), before.matches('\n').count() + 1))
+    }
+
     /// `results` with the tests that couldn't be checked because they use a
     /// declaration with an error (`Elaborator::broken_tests`, D3523), those
     /// whose name `keep` keeps, each failed saying so: in `results` among

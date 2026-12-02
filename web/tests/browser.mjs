@@ -395,6 +395,39 @@ test("a direct link opens another file of a project at its line", async (page) =
   await page.until(`location.hash === ${JSON.stringify(`#sf/basics:${path}:${at + 2}`)}`, 5000, "the address bar to follow the caret");
 });
 
+test("a test in the Tests view opens its definition when clicked", async (page) => {
+  const lineText = (n) => page.ev(`window.editor.view.state.doc.line(${n}).text`);
+  const clickTest = async (name) => {
+    await page.until(`[...document.querySelectorAll("ul.tests li .testname")].some((b) => b.textContent === ${JSON.stringify(name)})`, 30000, `the test ${name}`);
+    await page.ev(`[...document.querySelectorAll("ul.tests li .testname")].find((b) => b.textContent === ${JSON.stringify(name)}).click()`);
+  };
+  // A single file: a failing test, then a passing one, each from a caret elsewhere.
+  await page.open();
+  await page.untilChecked();
+  await page.pick("ex-tests");
+  await page.untilChecked();
+  await page.tab("tests");
+  await page.until(`document.getElementById("output").dataset.for === window.editor.value`, 30000, "the tests' results");
+  await page.runTests();
+  await page.ev(`(() => { window.editor.focus(); window.editor.setSelectionRange(0, 0); })()`);
+  await clickTest("this one fails");
+  await page.until(`window.editor.view.state.doc.lineAt(window.editor.selectionStart).text.startsWith('test "this one fails"')`, 5000, "the caret on the failing test");
+  assert.equal(await page.ev(`document.querySelector("li.fail .testname").tagName`), "BUTTON", "keyboard accessible");
+  await clickTest("double 3 is 6");
+  await page.until(`window.editor.view.state.doc.lineAt(window.editor.selectionStart).text.startsWith('test "double 3 is 6"')`, 5000, "the caret on the passing test");
+  assert.equal(await page.ev(`!!document.querySelector("#editor .cm-link-line")`), true, "the line is highlighted");
+  // An AoC day: its tests are in another file than the one that opens.
+  await openEntry(page, 1);
+  await page.tab("tests");
+  const path = "src/Aoc/Year2025/Day01/Tests/Examples.sw";
+  const at = readFileSync(join(here, "..", "..", "aoc", path), "utf8").split("\n").findIndex((l) => l.startsWith('test "a blank line"')) + 1;
+  assert.notEqual(await page.ev(`window.editor.path`), path, "the day opens on another file");
+  await clickTest("a blank line");
+  await page.until(`window.editor.path === ${JSON.stringify(path)}`, 30000, "the tests' file");
+  await page.until(`window.editor.view.state.doc.lineAt(window.editor.selectionStart).number === ${at}`, 5000, "the caret on the test");
+  assert.match(await lineText(at), /^test "a blank line"/);
+});
+
 test("moving the caret updates the address bar's line without a history entry", async (page) => {
   await page.open({ hash: `#book/2:${NO_AND_ANYTHING_AT}` });
   await page.until(`document.getElementById("example").value === "book:2" &&
