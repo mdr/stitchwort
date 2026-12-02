@@ -38182,7 +38182,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5630 (Sonnet), 2 Dec 2026; worked around in Map.Raw.fromSorted with Map.Spec.countEntriesLe.",
+      "body": "From SW-5630 (Sonnet), 2 Dec 2026; worked around in Map.Raw.fromSorted with Map.Spec.countEntriesLe.\n\nModel result: Sonnet, worked, 6 min (est. 30). 8 JS snapshots shrank (proof-only helpers: Ordering.index, Map.Spec.headKey, Float key proofs, List.headOr/tailOf).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
