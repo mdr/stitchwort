@@ -211,6 +211,40 @@ fn check_one_namespace() {
     succeeds(&dir, &["check", "Day"]);
 }
 
+/// `check --exact A` checks `A` and what it imports, not the namespaces under
+/// it: an error in `A.B` is left alone unless `A` imports it (SW-5592).
+#[test]
+fn check_exact_leaves_out_the_namespaces_under_a_target() {
+    let a = "namespace A\n\ndef a: Nat := 1\n";
+    let broken = "namespace A.B\n\ndef b: Nat := True\n";
+    let a_uses_b = "namespace A\n\nimport A.B (b)\n\ndef a: Nat := b\n";
+    let dir = project(
+        "exact",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/A.sw", a),
+            ("src/A/B.sw", broken),
+        ],
+    );
+    fails(&dir, &["check", "A"], "E-TYPE-MISMATCH");
+    let checked = stitchwort(&dir, &["check", "--exact", "A"]);
+    assert!(checked.status.success(), "{}", err(&checked));
+    assert!(
+        err(&checked).contains("checked 1 namespace of proj"),
+        "{}",
+        err(&checked)
+    );
+    let dir = project(
+        "exact_imported",
+        &[
+            ("stitchwort.yaml", ""),
+            ("src/A.sw", a_uses_b),
+            ("src/A/B.sw", broken),
+        ],
+    );
+    fails(&dir, &["check", "--exact", "A"], "E-TYPE-MISMATCH");
+}
+
 /// `A`, `A.B`, `A.B.C` and `AB`, each with one theorem and one lint warning
 /// (`bool-compare`), none using another.
 fn nested_namespaces(test: &str) -> PathBuf {

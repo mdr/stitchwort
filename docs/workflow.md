@@ -129,10 +129,16 @@ patch folder here, not from upstream docs. Costs and the limits' reasons:
   check` with the same binary lookup and the check cache, `STITCHWORT_JOBS=2`.
   A std file is checked with `--std`; an `examples/accept/*.sw` file by itself;
   any other file in a project (aoc, tools/fmt, games/rogue, an
-  `examples/projects/accept` project, ...) by its own `namespace`, from the
-  project folder (`check` includes the namespaces under it, so a file in a
-  namespace such as `Syntax` or `Fmt` in tools/fmt checks the whole project,
-  60 to 80 s warm; a leaf namespace takes 1 to 5 s). Not checked: `docs/`,
+  `examples/projects/accept` project, ...) by its own `namespace` alone, from
+  the project folder, with `check --exact` (SW-5592: without the namespaces
+  under it, which a plain `check Syntax` or `check Fmt` includes). Measured
+  on a lane's checkout at load 6 to 10, after a change to the file that adds
+  a definition: `Lexer.sw` 14 s (plain `check Syntax`: over the 90 s cap),
+  `Rules.sw` 39 s (plain: over 90 s). A whitespace-only change leaves the
+  other namespaces cached, so plain `check` took 21 s and 41 s there and
+  `--exact` 30 s and 38 s: the edited namespace's own check is then the
+  cost, which `--exact` can't remove. `FollowsBase.sw` 9 s plain, 15 s
+  `--exact` (noise at that load) Not checked: `docs/`,
   `reject` and `goals` examples, a file with no `namespace`. Errors refuse the
   commit and are printed; open holes (`?`) pass, though aoc's
   `open-goals: error` makes `check` exit 1 on one. Let through with a warning:
