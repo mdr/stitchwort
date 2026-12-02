@@ -799,8 +799,9 @@ impl Playground {
 }
 
 /// The playground's project namespaces are cached in memory: an edit
-/// re-elaborates the namespace and the ones that use it, and replays the
-/// rest, and what it publishes is what a server with no cache publishes.
+/// re-elaborates the namespace and the ones that use it, and the rest stays
+/// checked under them, not even replayed (SW-1382), and what it publishes
+/// is what a server with no cache publishes.
 #[test]
 fn a_playground_project_replays_the_namespaces_an_edit_does_not_touch() {
     std::thread::Builder::new()
@@ -839,7 +840,7 @@ fn replay_body() {
 
     // An edit to B that keeps its type: B is elaborated, D (which uses it)
     // has another key, since the key covers its dependencies, and is
-    // elaborated, and C is replayed.
+    // elaborated, and C, which went under them, isn't touched.
     p.edit_b(2, "namespace B\nimport A (a)\n\ndef b: Nat := a + 2\n");
     let second = std::mem::take(&mut *log.lock().unwrap());
     let events = |name: &str| -> Vec<_> {
@@ -850,7 +851,7 @@ fn replay_body() {
     };
     assert_eq!(events("B"), [Missing, Wrote], "{second:?}");
     assert_eq!(events("D"), [Missing, Wrote], "{second:?}");
-    assert_eq!(events("C"), [Found], "{second:?}");
+    assert_eq!(events("C"), [], "{second:?}");
     assert!(!events("A").contains(&Wrote), "{second:?}");
 
     // An edit that changes what D sees: D's error is published, not a
@@ -1046,9 +1047,13 @@ fn type_into_project(
     )];
     for i in 1..=5 {
         let body = if i == 3 { "\"oops\"" } else { "2" };
+        // Each uses First, so the sweep after an edit of First is what
+        // uses it: what an edit can't affect stays checked under it.
         files.push((
             format!("src/Other{i}.sw"),
-            format!("namespace Other{i}\n\ndef value: Nat := {body}\n"),
+            format!(
+                "namespace Other{i}\n\nimport First (one)\n\ndef value: Nat := {body}\n\ndef more: Nat := one\n"
+            ),
         ));
     }
     let memory = common::cached_memory(STACK);
@@ -1157,8 +1162,8 @@ fn a_key_reads_only_the_changed_file_for_the_project_analysis() {
 
 #[test]
 fn a_burst_of_edits_checks_fewer_namespaces_than_edits_would_sweep() {
-    // The edit's own namespace is checked per key; the other five only
-    // when typing has paused.
+    // The edit's own namespace is checked per key; the other five, which
+    // use it, only when typing has paused.
     let keys = 6;
     std::thread::Builder::new()
         .stack_size(STACK)

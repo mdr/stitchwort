@@ -942,6 +942,151 @@ fn an_edit_checks_again_only_what_uses_it() {
     });
 }
 
+/// Steps `live` until everything is checked, giving the namespaces it
+/// checked and whether each counted as the focus's (to publish).
+fn checked_focus_log(live: &mut LiveProject) -> Vec<(String, bool)> {
+    let mut log = Vec::new();
+    while let Progress::Checked { focus, .. } = live.step().expect("not cancelled") {
+        log.push((live.last_checked().unwrap().to_string(), focus));
+    }
+    log
+}
+
+/// With a focus, the focus's cone (its namespace and what uses it) is kept
+/// on top of the session's stack (SW-1382): the rest of the project is
+/// checked under it, so an edit in the focus re-checks the cone alone,
+/// with nothing else replayed. Moving the focus to C, which nothing uses,
+/// puts C on top in turn.
+#[test]
+fn an_edit_in_the_focus_rechecks_only_its_cone() {
+    with_stack(STACK, || {
+        let nonce = nonce();
+        let order_a = order_a(&nonce);
+        let cache = order_cache(&nonce);
+        let mut live = order_project(order_files(&order_a), &cache);
+        live.set_focus("src/a.sw");
+        let s = |n: &str, focus: bool| (n.to_string(), focus);
+        // A first, published; B, which uses it; then C under them, and the
+        // cone put back on top, not published again.
+        assert_eq!(
+            checked_focus_log(&mut live),
+            [
+                s("Order.A", true),
+                s("Order.B", false),
+                s("Order.C", false),
+                s("Order.A", false),
+                s("Order.B", false),
+            ]
+        );
+        assert!(!live.focus_pending());
+        let stats = |live: &LiveProject| live.session.elab.check_cache_stats();
+
+        live.fresh_answers();
+        let before = stats(&live);
+        let edited = format!("{order_a}\ndef more: Nat := base + 1\n");
+        live.set_text("src/a.sw", Some(edited.clone()));
+        assert!(live.focus_pending());
+        assert_eq!(
+            checked_focus_log(&mut live),
+            [s("Order.A", true), s("Order.B", false)],
+            "C stays below the cone"
+        );
+        let after = stats(&live);
+        assert_eq!(
+            after.namespace_hits, before.namespace_hits,
+            "C not replayed"
+        );
+        // The answers since the last cover A's and B's files, not C's, and
+        // say of them what the whole project's answers say.
+        let focus = live.fresh_answers();
+        let answered: Vec<&Place> = focus.keys().collect();
+        let program = |p: &str| Place::Program(p.to_string());
+        assert_eq!(
+            answered,
+            [
+                &program("src/a.sw"),
+                &program("src/b.sw"),
+                &program("stitchwort.yaml")
+            ]
+        );
+        let all = live.answers();
+        for (place, file) in &focus {
+            assert_eq!(
+                format!("{file:?}"),
+                format!("{:?}", all[place]),
+                "{place:?}"
+            );
+        }
+
+        // The focus moves to C: the next edit there drops everything, C is
+        // checked first, A and B go back under it, and C on top again.
+        let c = ORDER_C.replace("7", "8");
+        live.set_text("src/c.sw", Some(c.clone()));
+        live.set_focus("src/c.sw");
+        assert_eq!(
+            checked_focus_log(&mut live),
+            [
+                s("Order.C", true),
+                s("Order.A", false),
+                s("Order.B", false),
+                s("Order.C", false),
+            ]
+        );
+        let c = ORDER_C.replace("7", "9");
+        live.set_text("src/c.sw", Some(c.clone()));
+        assert_eq!(checked_focus_log(&mut live), [s("Order.C", true)]);
+
+        // What it answers is a fresh check's, but for the names in scope,
+        // which only a focus's files get.
+        let mut files = order_files(&edited);
+        files.insert("src/c.sw".to_string(), c);
+        let mut fresh = order_project(files, &cache);
+        checked_log(&mut fresh);
+        let (mut now, mut then) = (live.answers(), fresh.answers());
+        for answers in [&mut now, &mut then] {
+            answers.retain(|place, _| matches!(place, Place::Program(_)));
+            answers.values_mut().for_each(|file| file.names.clear());
+        }
+        assert_eq!(format!("{now:?}"), format!("{then:?}"));
+        let _ = std::fs::remove_dir_all(&cache);
+    });
+}
+
+/// The answers since the last call (SW-1382) cover every file whose answers
+/// changed: here B, edited to use A's record's generated `ext`, the case
+/// in which a later namespace could add to an earlier one's answers.
+#[test]
+fn fresh_answers_cover_every_file_whose_answers_changed() {
+    with_stack(STACK, || {
+        let nonce = nonce();
+        let cache = order_cache(&nonce);
+        let a = format!("namespace Gen.A\n\ntype Pt = {{ x: Nat }}\n\ndef tag: Nat := {nonce}\n");
+        let b = "namespace Gen.B\n\nimport Gen.A (Pt)\n\ndef origin: Pt := { x = 0 }\n";
+        let files = BTreeMap::from([
+            ("src/a.sw".to_string(), a),
+            ("src/b.sw".to_string(), b.to_string()),
+        ]);
+        let mut live = order_project(files, &cache);
+        live.set_focus("src/b.sw");
+        checked_log(&mut live);
+        live.fresh_answers();
+        let before = live.answers();
+        let uses = format!("{b}\ntheorem same ∀ (p q: Pt) (h: p.x = q.x): p = q := Pt.ext p q h\n");
+        live.set_text("src/b.sw", Some(uses));
+        checked_log(&mut live);
+        let fresh = live.fresh_answers();
+        let all = live.answers();
+        for (place, file) in &all {
+            let shown = format!("{file:?}");
+            match fresh.get(place) {
+                Some(given) => assert_eq!(format!("{given:?}"), shown, "{place:?}"),
+                None => assert_eq!(format!("{:?}", before[place]), shown, "{place:?}"),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&cache);
+    });
+}
+
 /// A namespace the host's stack ran out on (SW-4862) is reported as
 /// `E-RESOURCE`, and so is the one import of it in each namespace that
 /// imports it, in place of the import's names being reported missing

@@ -2,7 +2,7 @@
 //! for the command line and the playground; and as data ([`Index`]), for
 //! the language server.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex};
@@ -57,6 +57,11 @@ pub struct Index {
     /// an outermost `Not` written as `p → Void`, when it has one.
     pub exprs: Vec<(usize, Range, String, Option<String>)>,
     pub diagnostics: Vec<IndexDiagnostic>,
+    /// With [`index_data_within`]'s `within`: the program's files outside
+    /// it whose answers a reference in it adds to (a use of a generated
+    /// declaration, such as a record's `ext`, makes it a symbol at its
+    /// declaration), by path less the root. Empty without `within`.
+    pub outside: Vec<String>,
 }
 
 /// A file of the index.
@@ -439,12 +444,46 @@ pub fn index_data_of(
     diagnostics: &[Diagnostic],
     library: bool,
 ) -> Index {
+    index_data_within(session, root, diagnostics, library, None)
+}
+
+/// [`index_data_of`], with `within`, for the answers of the files it says
+/// alone: the references, local variables and expressions only of those,
+/// and of the other files' declarations only what those refer to (their
+/// types, docs and equations), so that the cost follows the files wanted,
+/// not the session (SW-1382). Every declaration is still there, as a
+/// target.
+pub fn index_data_within(
+    session: &Session,
+    root: &str,
+    diagnostics: &[Diagnostic],
+    library: bool,
+    within: Option<&dyn Fn(FileId) -> bool>,
+) -> Index {
     let std_files = session.elab.std_file_count();
     let user = |file: FileId| file.index() >= std_files;
     let sources = &session.sources;
-    let index = index_of_files(session, &|file| library || user(file), &|file| {
-        library || user(file)
-    });
+    let in_within = |file: FileId| within.is_none_or(|within| within(file));
+    let wanted = |file: FileId| (library || user(file)) && in_within(file);
+    let began = stitchwort_core::budget::Instant::now();
+    let index = index_of_files(session, &wanted, &wanted, within.map(|_| &in_within as _));
+    crate::live::phases::add("answers: navigation index", began.elapsed());
+    // The declarations whose details are worked out: with `within`, those
+    // of its files and those their references name.
+    let mut needed: Vec<bool> = (index.symbols.iter())
+        .map(|s| in_within(s.span.file))
+        .collect();
+    let mut outside: BTreeSet<String> = BTreeSet::new();
+    for r in index.refs.iter().chain(&index.operators) {
+        if let NavTarget::Symbol(s) = r.target {
+            needed[s] = true;
+            let symbol = &index.symbols[s];
+            if symbol.range.is_none() && user(symbol.span.file) && !in_within(symbol.span.file) {
+                let name = &sources.get(symbol.span.file).name;
+                outside.insert(name.strip_prefix(root).unwrap_or(name).to_string());
+            }
+        }
+    }
     let mut lines = Lines::default();
     // A file of the index: a source file, or for the core, one of the files
     // it is made of (the second member; 0 for any other file).
@@ -491,9 +530,27 @@ pub fn index_data_of(
     // The links in the docs of the program's declarations that name a
     // declaration: file, range of the name, and the declaration's full name.
     let mut doc_links: Vec<(usize, Range, String, String)> = Vec::new();
-    for symbol in &index.symbols {
+    for (i, symbol) in index.symbols.iter().enumerate() {
         let file = file_of(symbol.span, &mut files);
         let at = range(&mut lines, sources, symbol.span, last_component(symbol));
+        if !needed[i] {
+            symbols.push(Symbol {
+                name: symbol.name.clone(),
+                kind: symbol.kind,
+                file,
+                range: at,
+                full_range: None,
+                body_error: symbol.body_error,
+                container: symbol.container,
+                ty: None,
+                signature: None,
+                header: None,
+                unfolded: None,
+                doc: None,
+                equations: None,
+            });
+            continue;
+        }
         // The declaration's end can be a `)` the parser dropped, as an
         // expression's can.
         let full_range = symbol.range.map(|full| {
@@ -786,6 +843,7 @@ pub fn index_data_of(
         operators,
         exprs,
         diagnostics: diags,
+        outside: outside.into_iter().collect(),
     }
 }
 
@@ -1038,7 +1096,7 @@ fn core_part(sources: &SourceMap, span: Span) -> Option<(usize, usize)> {
 /// What the index holds for the files of `session` that are the program's
 /// (not the core's or the library's).
 pub fn index_of(session: &Session) -> NavIndex {
-    index_of_files(session, &|_| true, &|_| true)
+    index_of_files(session, &|_| true, &|_| true, None)
 }
 
 /// The operators whose span is a reference to the declaration they stand
@@ -1051,6 +1109,7 @@ fn index_of_files(
     session: &Session,
     wanted: &dyn Fn(FileId) -> bool,
     files_in: &dyn Fn(FileId) -> bool,
+    only: Option<&dyn Fn(FileId) -> bool>,
 ) -> NavIndex {
     let sources = &session.sources;
     // Derived code is elaborated with the spans of the declaration it comes
@@ -1072,7 +1131,9 @@ fn index_of_files(
                             }))
                 })
     };
-    session.elab.navigation_index_for(&written, files_in)
+    session
+        .elab
+        .navigation_index_within(&written, files_in, only)
 }
 
 /// `text` as a JSON string.
