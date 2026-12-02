@@ -37564,9 +37564,9 @@
     {
       "id": 5596,
       "title": "dictionary parameters (an [auto] instance argument such as add: Add a) in time functions: a call through a dictionary method gets E-NO-TIME; give the method's cost as a parameter like a function parameter's",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5596",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -37724,9 +37724,9 @@
     {
       "id": 5606,
       "title": "AoC bounds L3: List.sortWith (merge sort) time ∈ O(n * (n.log2 + 1)), then sortOn/sortOnDescending through the Ord dictionary",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5606",
       "labels": [
         "kind:proof",
         "impact:high"
@@ -37756,9 +37756,9 @@
     {
       "id": 5608,
       "title": "AoC bounds L5: size and linear lemmas the days need (lines/chars/trim lengths, zipWithNext, sumBy, any, enum index/count constant time)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5608",
       "labels": [
         "kind:proof",
         "impact:high"
