@@ -5,7 +5,7 @@ expression: output
 [E-REFL] Error: `byComputing` can't prove this
     ╭─[ reject/map-wrong-size.sw:15:16 ]
     │
- 15 │   sized = Both byComputing (Both Trivial Trivial)
+ 15 │   sized = Both byComputing (Both Trivial Trivial),
     │                ─────┬─────  
     │                     ╰─────── `5` and `1` aren't equal
     │ 
