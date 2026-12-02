@@ -13,6 +13,12 @@ theorem List.mapTimeIs ∀ (xs: List a) (f: a → b) (fTime: a → Nat):
     | [] => byComputing
     | [x, ..rest] => arithmetic [List.mapTimeIs rest f fTime, List.sumByCons rest x fTime]
 
+--| `List.append` walks its left list: one call per element, and one for
+--| `[]`.
+theorem List.appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1 := match xs with
+  | [] => byComputing
+  | [x, ..rest] => arithmetic [List.appendTimeIs rest ys]
+
 --| `List.filterStep`, which keeps an element or not, is one call.
 theorem List.filterStepTimeIs ∀ (x: a) (rest: List a) (keep: Bool): List.filterStep.time x rest keep = 1 :=
   match keep with
@@ -97,6 +103,41 @@ theorem Effect.foldCompStopAtMost ∀ [op: Type] [res: op → Type] [a: Type] (d
     | Effect.Comp.Done x => most x
     | Effect.Comp.Call o rest => arithmetic
 
+--| Folding with a larger cost for the finished case gives a larger cost,
+--| when an operation stops the computation.
+theorem Effect.foldCompStopMono ∀ [op: Type] [res: op → Type] [a: Type] (small large: a → Nat)
+    (comp: Effect.Comp op res a)
+    (le: ∀ (x: a) => small x ≤ large x):
+    Effect.foldComp small (o rest => 0) comp ≤ Effect.foldComp large (o rest => 0) comp :=
+  match comp with
+    | Effect.Comp.Done x => le x
+    | Effect.Comp.Call o rest => arithmetic
+
+--| Folding a sequence, when an operation stops it, folds its first part
+--| with the fold of what follows as the finished case.
+theorem Effect.foldCompStopBind ∀ [op: Type] [res: op → Type] [a b: Type] (done: b → Nat)
+    (comp: Effect.Comp op res a)
+    (next: a → Effect.Comp op res b):
+    Effect.foldComp done (o rest => 0) (Effect.bind comp next)
+      = Effect.foldComp (x => Effect.foldComp done (o rest => 0) (next x)) (o rest => 0) comp :=
+  match comp with
+    | Effect.Comp.Done x => byComputing
+    | Effect.Comp.Call o rest => byComputing
+
+--| Folding a computation with a cost that stops at an operation, when the
+--| finished case costs at most a growing `bound` of the result's size: at
+--| most `bound` of any `n` the folded size is at most.
+theorem Effect.foldCompStopAtMostBy ∀ [op: Type] [res: op → Type] [a: Type] (done size: a → Nat)
+    (bound: Nat → Nat) (n: Nat)
+    (comp: Effect.Comp op res a)
+    (grows: ∀ (i j: Nat) => i ≤ j → bound i ≤ bound j)
+    (most: ∀ (x: a) => done x ≤ bound (size x))
+    (sized: Effect.foldComp size (o rest => 0) comp ≤ n):
+    Effect.foldComp done (o rest => 0) comp ≤ bound n :=
+  match comp with
+    | Effect.Comp.Done x => Nat.leTrans (done x) (bound (size x)) (bound n) (most x) (grows (size x) n sized)
+    | Effect.Comp.Call o rest => arithmetic
+
 --| A sum of `Nat`s that are each at most `k` is at most `k` for each element.
 theorem List.sumByTimesAtMost ∀ (xs: List a) (f: a → Nat) (k: Nat)
     (most: ∀ (x: a) => f x ≤ k):
@@ -106,6 +147,21 @@ theorem List.sumByTimesAtMost ∀ (xs: List a) (f: a → Nat) (k: Nat)
     | [x, ..rest] =>
       let spread: (rest.length + 1) * k = rest.length * k + k := algebra
       arithmetic [List.sumByTimesAtMost rest f k most, List.sumByCons rest x f, most x, spread]
+
+--| A sum of `Nat`s that are each at most `k` times a size and `j` more is
+--| at most `k` times the sizes' sum and `j` for each element.
+theorem List.sumByLinearAtMost ∀ (xs: List a) (f size: a → Nat) (k j: Nat)
+    (most: ∀ (x: a) => f x ≤ k * size x + j):
+    xs.sumBy f ≤ k * xs.sumBy size + j * xs.length :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let ih := List.sumByLinearAtMost rest f size k j most
+      calc [x, ..rest].sumBy f
+        _ = f x + rest.sumBy f := List.sumByCons rest x f
+        _ ≤ k * size x + j + (k * rest.sumBy size + j * rest.length) := arithmetic [most x, ih]
+        _ = k * (size x + rest.sumBy size) + j * (rest.length + 1) := algebra
+        _ = k * [x, ..rest].sumBy size + j * [x, ..rest].length := rewrite List.sumByCons rest x size
 
 --| `List.map` in a use that can only fail calls `f` on each element up to the
 --| first failure, so it makes at most what the pure `List.map` does
@@ -140,3 +196,44 @@ theorem List.mapFailTimeAtMost ∀ [op: Type] [res: op → Type] (xs: List a)
   let sum := List.sumByTimesAtMost xs fTime k most
   let spread: (k + 1) * xs.length = xs.length * k + xs.length := algebra
   arithmetic [List.mapFailTimeLe xs f fTime, sum, spread, Nat.mulComm k xs.length]
+
+--| `List.map` in a use that can only fail gives, if it finishes, a list as
+--| long as `xs`: the fold of its result's length (plus `k`), which is 0 when
+--| it fails, is at most `xs.length + k`.
+--|
+--| Proof idea: induction on `xs`, with `k` growing by one; the first
+--| element's computation and then the rest's are each folded through
+--| `bind` ([`Effect.foldCompStopBind`]), and a stop folds to 0.
+theorem List.lengthMapFail ∀ [op: Type] [res: op → Type] (xs: List a)
+    (f: a → Effect.Comp op res b) (k: Nat):
+    Effect.foldComp (ys => ys.length + k) (o rest => 0) (List.map [e := Effect.Effects.Ops op res] xs f)
+      ≤ xs.length + k :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] =>
+      let after := (y: b) =>
+        Effect.bind (List.map [e := Effect.Effects.Ops op res] rest f) (ys =>
+          (Effect.Comp.Done [y, ..ys]: Effect.Comp op res (List b)))
+      let tail: ∀ (y: b) => Effect.foldComp (ys => ys.length + k) (o rest => 0) (after y) ≤ rest.length + 1 + k := y =>
+        let moved :=
+          Effect.foldCompStopBind (ys => ys.length + k) (List.map [e := Effect.Effects.Ops op res] rest f) (ys =>
+            (Effect.Comp.Done [y, ..ys]: Effect.Comp op res (List b)))
+        let wider :=
+          Effect.foldCompStopMono
+            (ys => [y, ..ys].length + k)
+            (ys => ys.length + (k + 1))
+            (List.map [e := Effect.Effects.Ops op res] rest f)
+            (ys => arithmetic)
+        arithmetic [moved, wider, List.lengthMapFail rest f (k + 1)]
+      calc Effect.foldComp (ys => ys.length + k) (o rest => 0) (List.map [e := Effect.Effects.Ops op res] [x, ..rest] f)
+        _ = Effect.foldComp (ys => ys.length + k) (o rest => 0) (Effect.bind (f x) after) := byComputing
+        _ = Effect.foldComp (y => Effect.foldComp (ys => ys.length + k) (o rest => 0) (after y)) (o rest => 0) (f x) :=
+          Effect.foldCompStopBind (ys => ys.length + k) (f x) after
+        _ ≤ [x, ..rest].length + k :=
+          arithmetic [
+            Effect.foldCompStopAtMost
+              (y => Effect.foldComp (ys => ys.length + k) (o rest => 0) (after y))
+              (rest.length + 1 + k)
+              (f x)
+              tail
+          ]
