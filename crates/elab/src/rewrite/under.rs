@@ -38,7 +38,7 @@ use super::{
     replace_solving_instances, shown,
 };
 use crate::calc::lemma;
-use crate::check::{Ctx, Piped, Result};
+use crate::check::{Ctx, PipeOrigin, Piped, Result};
 use crate::congruence::{self, Lookup};
 
 use crate::lift::replace_with;
@@ -74,7 +74,7 @@ impl Site {
                         Rc::new(rhs.clone()).into(),
                     ),
                     span: rule.proof.span(),
-                    dot: false,
+                    origin: PipeOrigin::Made(super::flip_mismatch),
                 };
                 lemma(cx, Builtin::EqFlipped, &[piped])?
             }

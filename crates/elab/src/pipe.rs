@@ -64,7 +64,7 @@ pub(crate) fn infer_pipe(cx: &mut Ctx, value: &Expr, f: &Expr) -> Result<(Term, 
         term,
         ty,
         span: f.span(),
-        dot: false,
+        origin: crate::check::PipeOrigin::Pipe,
     };
     if let Expr::Lam(..) | Expr::TypedLam(..) = f {
         return lambda(cx, f, piped);

@@ -2875,9 +2875,34 @@ pub(crate) struct Piped {
     /// The right side's span: errors about the value not fitting point at
     /// the function it's piped into.
     pub span: Span,
-    /// A dot call's receiver (`x.f`), not a value before `|>`: only the
-    /// error message differs.
-    pub dot: bool,
+    /// Where the argument came from, which decides how a mismatch is told.
+    pub origin: PipeOrigin,
+}
+
+/// Where a [`Piped`] argument came from.
+#[derive(Clone, Copy)]
+pub(crate) enum PipeOrigin {
+    /// The left side of `x |> f`.
+    Pipe,
+    /// A dot call's receiver (`x.f`).
+    Dot,
+    /// Made by the compiler, never written as a pipe: a mismatch must not
+    /// mention `|>`, so the site supplies its own message from the
+    /// function's parameter type and the argument's type.
+    Made(fn(&Ctx, &Piped, &Value) -> Diagnostic),
+}
+
+/// The message for a [`PipeOrigin::Made`] argument whose site has nothing
+/// more to say than which compiler step passed it.
+pub(crate) fn made_mismatch(cx: &Ctx, piped: &Piped, dom: &Value, step: &str) -> Diagnostic {
+    Diagnostic::error("E-TYPE-MISMATCH", format!("type mismatch in {step}")).with_label(
+        piped.span,
+        format!(
+            "the function takes `{}` here, but the argument has type `{}`",
+            cx.show(dom),
+            cx.show(&piped.ty)
+        ),
+    )
 }
 
 pub fn infer(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
@@ -6480,7 +6505,12 @@ pub(crate) fn function_parts(cx: &mut Ctx, ty: &Value) -> Result<(Value, Closure
 
 /// `x |> f` or `x.f`, where `x`'s type isn't what `f` takes first.
 pub(crate) fn piped_mismatch(cx: &Ctx, piped: &Piped, dom: &Value) -> Diagnostic {
-    let (message, how, before) = if piped.dot {
+    let dot = match piped.origin {
+        PipeOrigin::Made(site) => return site(cx, piped, dom),
+        PipeOrigin::Dot => true,
+        PipeOrigin::Pipe => false,
+    };
+    let (message, how, before) = if dot {
         (
             "the value before `.` doesn't fit the function",
             "dot notation",
@@ -10711,7 +10741,9 @@ fn propagation_plan<'a>(
                 term,
                 ty: doms[i].clone(),
                 span,
-                dot: false,
+                origin: PipeOrigin::Made(|cx, piped, dom| {
+                    made_mismatch(cx, piped, dom, "a call's `_` arguments")
+                }),
             };
             (i, piped)
         })
