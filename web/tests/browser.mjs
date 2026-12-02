@@ -3207,6 +3207,34 @@ test("in a project, an error in the day's program is underlined", async (page) =
   assert.equal(await page.ev(`window.editor.stats.restarts`), 0, "the server didn't crash");
 }, { ms: 280000 });
 
+// SW-1404: an AoC day is opened as files of its project, so an edit of a proof is re-checked through the
+// project session (the whole project's check cache), not as a lone file that is elaborated afresh. A lone
+// file would be published under a name that is not the project's path for the file.
+test("an AoC day opens as project files, and an edit of a proof is checked again at once", async (page) => {
+  await page.open({ hash: "#aoc/2026/day01" });
+  await page.until(`/checked by the kernel|goals? open/.test(document.getElementById("status").textContent)`, 240000, "the first check");
+  await page.until(`window.editor.stats.idle`, 120000, "the day's check to end");
+  const dir = "src/Aoc/Year2026/Day01/";
+  const files = await page.ev(`[...document.querySelectorAll("#filetree .file")].map((f) => f.title)`);
+  assert.ok(files.length > 1, `the day is shown with its project's files: ${files}`);
+  await openFromTree(page, dir + "Proofs/Part1.sw");
+  await page.until(`document.querySelector('#filetabs [aria-selected="true"]').firstChild.textContent === "Proofs/Part1.sw"`, 10000, "the proof file");
+  const published = await page.ev(`[...new Set(window.editor.stats.published.map((p) => p.uri))].filter((u) => u.includes("Year2026/Day01/"))`);
+  assert.ok(published.length > 0 && published.every((u) => u.includes("/Aoc/Year2026/Day01/") || u.includes("Year2026/Day01")), `published under the project's paths: ${published}`);
+  assert.ok(await page.ev(`document.getElementById("check-project") && !document.getElementById("filebar").hidden`), "the page is in project mode");
+  const own = await sourceText(page);
+  const before = await page.ev(`window.editor.stats.publishedTotal`);
+  await page.ev(`window.editor.resetPhases()`);
+  const t = Date.now();
+  await page.setSource(own + "\n-- an edit\n");
+  await page.until(`window.editor.stats.published.some((p) => p.n > ${before} && p.uri.includes("Proofs/Part1.sw"))`, 60000, "diagnostics for the edit");
+  const ms = Date.now() - t;
+  console.log(`    (an edit of Proofs/Part1.sw published after ${ms} ms; phases: ${JSON.stringify(await page.ev(`window.editor.stats.phases`))})`);
+  // Timings are noisy; this bound is several times what the project session takes and well under a lone file's.
+  assert.ok(ms < 2500, `the edit is checked within 2.5 s: ${ms} ms`);
+  assert.equal(await page.ev(`window.editor.stats.restarts`), 0, "the server didn't crash");
+}, { ms: 400000 });
+
 // The page asks the compiler's worker for the project's outline after each
 // pause in typing (index.html's `render`), and the outline parses every file
 // of the project: about 400 ms for the AoC project here. A newer outline used
