@@ -589,7 +589,8 @@ test("every guide example opens, checks, and passes its tests but the failing on
     await page.until(`!document.getElementById("guide").hidden`, 10000, "the guide");
     await page.ev(`document.getElementById("status").textContent = "(changed)"`);
     await page.ev(`document.querySelectorAll("#guide .guide-code button")[${i}].click()`);
-    await page.untilStatus("Checked by the kernel", 60000);
+    // An example about `?` holes ends with open goals, not "Checked by the kernel".
+    await page.until(`/Checked by the kernel|goals? open/.test(document.getElementById("status").textContent)`, 60000, `example ${i} to be checked`);
     const failing = await page.ev(`window.editor.value.includes("wrong on purpose")`);
     await page.tab("tests");
     await page.until(`document.getElementById("run-tests") || /No tests/i.test(document.getElementById("output").innerText)`, 30000, "the tests");
@@ -777,13 +778,16 @@ test("a damaged AoC check-cache file is left out, and the day is checked as with
   overrides.set("/pkg/projects/aoc.cache.webkit/common.cache.gz", "not gzip");
   const m = await firstCheck(page, "#aoc/2026/day01");
   assert.deepEqual(m.shipped.find(([file]) => file === "common.cache.gz"), ["common.cache.gz", -1], "the damaged common file was asked for and refused");
-  // The server goes on to the rest of the project, in order, once the day's own files are done.
-  await page.until(`(window.editor.stats.written ?? []).some((u) => u.startsWith("ns.Aoc.Common+"))`, 60000, "Aoc.Common to be checked and written");
+  // Since SW-5433 the server checks only the open files and what they use, and the day's own entries
+  // replay without Aoc.Common's, so the damaged file costs nothing until the project is checked whole.
+  await page.until(`window.editor.stats.idle`, 120000, "the server to have nothing left to check");
+  assert.deepEqual((await writtenNamespaces(page)).filter((n) => n.startsWith("Aoc.Year2026.Day01")), [], "the day's own entry was replayed");
+  await page.ev(`document.getElementById("check-project").click()`);
+  await page.until(`(window.editor.stats.written ?? []).some((u) => u.startsWith("ns.Aoc.Common+"))`, 240000, "Aoc.Common to be checked and written");
   const written = await writtenNamespaces(page);
   assert.ok(written.includes("Aoc.Common"), `Aoc.Common was checked: written ${written}`);
-  assert.ok(!written.includes("Aoc.Year2026.Day01"), "the day's own entry was replayed");
   assert.match(await page.status(), /checked by the kernel/);
-});
+}, { ms: 300000 });
 
 // SW-5433 (D3845): the playground checks the open files and what they use, not the whole of the AoC project.
 // SCOPE_QUERY='?check=all' runs it as before the change, the whole project from the start (it fails then).
@@ -1133,6 +1137,7 @@ test("a book chapter's error comes first, with its open goals collapsed", async 
   assert.ok(at > 0, text.slice(0, 80));
   await page.setSource(text.replace(line, line.slice(0, -"byComputing".length) + "| x"));
   await page.untilStatus("1 error", 180000);
+  await page.tab("check");
   const shown = await page.ev(`(() => {
     const out = document.getElementById("output");
     const details = out.querySelector("details.goal-details");
@@ -1995,17 +2000,20 @@ test("a repeatedly crashing language server is restarted 5 times, then stops wit
 // and proofs) each say so once, on the import, in place of the import's names being missing.
 test("after the stack runs out in a project, the new worker replays what was checked, and importers say so once", async (page) => {
   overflowingWorker('checking_namespace() === "Aoc.Year2025.Day02"');
+  // The shipped check-cache entries for the day would replay it with nothing to check, so there'd be no
+  // work for the old worker to keep: leave them out, as in the measurement's NOSHIP.
+  for (const dir of ["aoc.cache", "aoc.cache.webkit"]) for (const f of ["common", "2025-day02"]) overrides.set(`/pkg/projects/${dir}/${f}.cache.gz`, "none");
   await page.open();
   await page.untilChecked();
+  const began = Date.now();
   await openDay(page, 2);
   await page.until(DAY2_TABS_READY);
-  const began = Date.now();
-  await page.until(`window.editor.stats.idle || window.editor.stats.restarts > 0`, 240000, "the project's first check to finish");
+  await page.until(`(window.editor.stats.idle && (window.editor.stats.written ?? []).length > 0) || window.editor.stats.restarts > 0`, 240000, "the project's first check to finish");
   const first = Date.now() - began;
-  console.log(`    (the project's first check took ${Math.round(first / 100) / 10} s after its tabs opened)`);
+  console.log(`    (the project's first check took ${Math.round(first / 100) / 10} s from opening the day)`);
   assert.equal(await page.ev(`window.editor.stats.restarts`), 0);
   const kept = await page.ev(`window.editor.cacheEntries.size`);
-  assert.ok(kept > 20, `the page keeps the namespaces' cache entries: ${kept}`);
+  assert.ok(kept > 4, `the page keeps the namespaces' cache entries: ${kept}`);
   const own = await sourceText(page);
   await page.setSource(own + "\n" + CRASH + "\n");
   await page.until(`window.editor.stats.overflows.length > 0`, 120000, "the overflow");
