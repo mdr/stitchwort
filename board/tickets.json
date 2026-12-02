@@ -37698,7 +37698,7 @@
     {
       "id": 5604,
       "title": "Test helper: at::hover_at (and similar elaboration test helpers) should assert the source elaborates without errors, so a broken test source doesn't look like a missing hover",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5604",
       "labels": [
@@ -37709,7 +37709,9 @@
       "body": "From SW-5587 (Sonnet), 2 Dec 2026: ~10 min lost when an import was missing. Also check other operators on the effects path (|> with a lambda) record their hover.\n\nModel result: Sonnet (Overmind), worked, 24 min (est. 20). The new assertion found three broken hover test sources; fixed.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "c4c5447f9 a6cbe3476 7d25b349f dbb985ade"
+      ]
     },
     {
       "id": 5605,
@@ -38035,7 +38037,7 @@
     {
       "id": 5624,
       "title": "docs/syntax.md time section: how to state lemmas about {Fail} computations (quantify over Comp op res, row as [e := Effects.Ops op res]), failTime's hidden implicit arguments, and that dev term --std prints full .time terms (20-30 s each)",
-      "status": "backlog",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
@@ -38046,7 +38048,9 @@
       "body": "From SW-5610 (Sonnet), 2 Dec 2026.\n\nModel result: Sonnet (Overmind), worked, ~2 min (est. 15). Brief's [e := Effects.Ops …] advice didn't hold for user code (E-STD-INTERNAL); doc says so. No syntax.md doc test exists; the example was checked by hand with the CLI.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "a9493c773 9a5d6130a 809f1d881"
+      ]
     },
     {
       "id": 5625,
