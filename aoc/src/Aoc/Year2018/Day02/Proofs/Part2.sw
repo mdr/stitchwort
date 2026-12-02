@@ -8,12 +8,7 @@ import Aoc.Year2018.Day02.Spec (..)
 import Std (Eq, List, Map, NonEmptyList, Option, Text)
 
 theorem boxIdOfLetters ∀ (a b: BoxId) (same: a.letters.toList = b.letters.toList): a = b := match a, b with
-  | { letters = s }, { letters = t } =>
-    let letters: s = t := calc s
-      _ = Text.fromList s.toList := (Text.fromToList s).flipped
-      _ = Text.fromList t.toList := rewrite same
-      _ = t := Text.fromToList t
-    rewrite letters
+  | { letters = s }, { letters = t } => rewrite Text.toListInjective s t same
 
 --| An ID's templates are those with the blank at one of its positions.
 theorem memTemplates ∀ (boxId: BoxId) (template: Template)
