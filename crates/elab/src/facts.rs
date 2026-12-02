@@ -242,6 +242,14 @@ struct Search<'a> {
     /// For the part being tried at the top: each candidate applied whose
     /// premise nothing closed, and that premise.
     premise_failed: Vec<(String, String)>,
+    /// The part [`Search::define`] just bound and its type as given, calls
+    /// kept folded where the reading that gave it kept them: the type it
+    /// is bound with is evaluated again, which unfolds them, and the
+    /// reader picks a test's reading by its function as written (`c == d`
+    /// on `Char` unfolded is `c.code.equal d.code`, which reads as the
+    /// codes' equation, not `c = d`). Taken by the [`Search::add`] that
+    /// follows.
+    written: Option<(usize, Value)>,
 }
 
 /// The facts as they were, to put back after a branch.
@@ -310,6 +318,7 @@ fn facts_goal(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         ancestors: Vec::new(),
         pruned: 0,
         premise_failed: Vec::new(),
+        written: None,
     };
     let mark = cx.mark();
     let found = (|| -> Result<Option<(Term, Txt)>> {
@@ -388,6 +397,12 @@ impl Search<'_> {
     ) -> Result<()> {
         let g = cx.g();
         let ty = cx.types[level].clone();
+        // Its type as given, for taking a conjunction apart and reading a
+        // test: the sides and the test as the reading wrote them.
+        let written = match self.written.take() {
+            Some((l, written)) if l == level => written,
+            _ => ty.clone(),
+        };
         if !is_fact(cx, &ty)? {
             return Ok(());
         }
@@ -417,9 +432,13 @@ impl Search<'_> {
         let at = |cx: &Ctx| Term::Var(cx.level() - 1 - level);
         match force(&g, ty.clone())? {
             Value::Data(d, args) if reg.is_data(Builtin::And, d) && args.len() == 2 => {
+                let sides = match force(&g, written)? {
+                    Value::Data(w, sides) if w == d && sides.len() == 2 => sides,
+                    _ => args.clone(),
+                };
                 for (side, field, part_ty) in [
-                    (Builtin::AndLeft, "left", &args[0]),
-                    (Builtin::AndRight, "right", &args[1]),
+                    (Builtin::AndLeft, "left", &sides[0]),
+                    (Builtin::AndRight, "right", &sides[1]),
                 ] {
                     // Read back here: the left side's parts are bound by now.
                     let (p, q) = (
@@ -474,7 +493,7 @@ impl Search<'_> {
                 }
             }
             Value::Eq(..) => {
-                if let Some(reading) = self.read(cx, level, &ty, depth)? {
+                if let Some(reading) = self.read(cx, level, &written, depth)? {
                     let (proof, part_ty) = reading;
                     let part = self.define(cx, part_ty, proof, wraps)?;
                     self.add(cx, part, text.clone().field("read"), goal, wraps, depth + 1)?;
@@ -518,6 +537,7 @@ impl Search<'_> {
         self.parts += 1;
         let name = format!("{PART}{}", self.parts);
         let ty_term = cx.quote_or_written(&ty)?;
+        let written = ty;
         // Evaluated again from its reading back, so that unknowns solved
         // on the way (an accessor's implicit arguments) are gone from it.
         let ty = cx.eval(&ty_term)?;
@@ -527,6 +547,7 @@ impl Search<'_> {
             proof.clone(),
         ));
         cx.define(Some(&name), name.as_str().into(), ty, ty_term, proof)?;
+        self.written = Some((cx.level() - 1, written));
         Ok(cx.level() - 1)
     }
 
