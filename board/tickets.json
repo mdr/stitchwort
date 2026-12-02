@@ -35553,7 +35553,7 @@
     {
       "id": 5487,
       "title": "Pair eta cleanup in aoc/ outside Year2018: remove pair splits that only existed to make a pair compute (now redundant under eta by shape, SW-1851) in Aoc.Common (GridAround, GridCells), Year2020, 2021, 2024, 2025, and the two NOTES-2020.md lines that describe the workaround; no statement changes; each edited day checks",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5487",
       "labels": [
@@ -35561,7 +35561,7 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Asked by the AoC 2018 session, relaying Matt, 2 Dec 2026: it takes the three Year2018 sites itself. Sonnet.\n\nSites (orchestrator's 1 Dec sweep, confirmed by the AoC 2018 session): Common GridAround.sw:43; GridCells.sw:286, 333, 368, 376; 2020 Day07/Proofs/Part1.sw:130, Day20/Proofs/Monsters.sw:242; 2021 Day09/Proofs/Facts.sw:20, Part1.sw:24, Day11/Proofs/Parts.sw:123; 2024 Day06/Proofs/Sightlines.sw:92, Day09/Proofs/FreeSpace.sw:135, Day16/Proofs/Part2.sw:179, Day17/Proofs/Run.sw:20; 2025 Day08/Proofs/Sizes.sw:47, 93; NOTES-2020.md:205, 487 (line numbers as of 1 Dec). 2018's approach: keep a split where the proof uses the split names; otherwise pair.fst/pair.snd.",
+      "body": "Asked by the AoC 2018 session, relaying Matt, 2 Dec 2026: it takes the three Year2018 sites itself. Sonnet.\n\nSites (orchestrator's 1 Dec sweep, confirmed by the AoC 2018 session): Common GridAround.sw:43; GridCells.sw:286, 333, 368, 376; 2020 Day07/Proofs/Part1.sw:130, Day20/Proofs/Monsters.sw:242; 2021 Day09/Proofs/Facts.sw:20, Part1.sw:24, Day11/Proofs/Parts.sw:123; 2024 Day06/Proofs/Sightlines.sw:92, Day09/Proofs/FreeSpace.sw:135, Day16/Proofs/Part2.sw:179, Day17/Proofs/Run.sw:20; 2025 Day08/Proofs/Sizes.sw:47, 93; NOTES-2020.md:205, 487 (line numbers as of 1 Dec). 2018's approach: keep a split where the proof uses the split names; otherwise pair.fst/pair.snd.\n\nSonnet lane: 7 sites replaced (GridAround, 2020 D07, 2021 D09/D11, 2024 D17, 2025 D08 x2), rest kept (names reused); NOTES-2020 lines updated; namespaces check and audit clean. Model result: Sonnet, worked, 20 min (est. 35)",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

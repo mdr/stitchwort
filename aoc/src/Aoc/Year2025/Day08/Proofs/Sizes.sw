@@ -43,11 +43,9 @@ theorem getOrLabelCounts ∀ (c: Circuits) (n label: Nat): Map.getOr (labelCount
 theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat))
     (m: e ∈ Map.toList (labelCounts c n)):
     e.snd = labelCount c n e.fst :=
-  match e with
-    | (label, v) =>
-      Eq.trans
-        (Eq.flipped (Eq.cong (.getOrElse 0) ((Map.memToList (labelCounts c n) label v).forward m)))
-        (getOrLabelCounts c n label)
+  Eq.trans
+    (Eq.flipped (Eq.cong (.getOrElse 0) ((Map.memToList (labelCounts c n) e.fst e.snd).forward m)))
+    (getOrLabelCounts c n e.fst)
 
 --| A label is counted once at least exactly when some box has it.
 theorem memOfCount ∀ (c: Circuits) (n label: Nat)
@@ -89,9 +87,12 @@ theorem labelOfKey ∀ (c: Circuits) (n label: Nat)
     (Map.toList (labelCounts c n))
     (List.memMapAny (Map.toList (labelCounts c n)) Pair.fst label m)
     (e me key =>
-      let positive: 0 < e.snd := match e with
-        | (k, v) =>
-          Map.countsPositive (List.map (0 ..< n) c.labelOf) k v ((Map.memToList (labelCounts c n) k v).forward me)
+      let positive: 0 < e.snd :=
+        Map.countsPositive
+          (List.map (0 ..< n) c.labelOf)
+          e.fst
+          e.snd
+          ((Map.memToList (labelCounts c n) e.fst e.snd).forward me)
       rewrite <- key then memOfCount c n e.fst (rewrite <- entryCount c n e me then positive))
 
 --| The histogram's values are the counts of its keys.

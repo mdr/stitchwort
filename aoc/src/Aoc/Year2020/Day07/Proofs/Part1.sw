@@ -127,7 +127,7 @@ theorem sourceDirectly ∀ (rules: Rules) (inner source: Colour)
     (member: source ∈ (rules.graph.edges inner).map Pair.fst):
     Spec.Directly rules.all source inner :=
   let (Witness edge (Both inEdges made)) := List.memMapElim Pair.fst source _ member
-  match edge with | (holder, weight) => rewrite <- made then And.left (edgeDirectly rules inner holder weight inEdges)
+  rewrite <- made then And.left (edgeDirectly rules inner edge.fst edge.snd inEdges)
 
 --| The colours the search finds are exactly those that can eventually
 --| contain `inner`.

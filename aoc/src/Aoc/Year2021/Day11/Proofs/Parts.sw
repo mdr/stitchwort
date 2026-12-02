@@ -120,7 +120,7 @@ theorem zerosOfAllFlash ∀ (cavern: Cavern) (k: Nat)
             (cell => flashed cell.fst)
             before.grid.cells
             (List.allOfMem (cell => flashed cell.fst = True) before.grid.cells (cell member =>
-              match cell with | (at, level) => each at level member)))))
+              each cell.fst cell.snd member)))))
 
 --| Not every octopus flashes in step `number` when, if it is step k + 1,
 --| the program's cavern after it is not all 0 (step 0 never counts).

@@ -21,7 +21,7 @@ theorem lowPointsAgree ∀ (map: HeightMap): map.lowPoints = lowPoints map :=
   List.filterCongMem map.cells
     (entry => map.isLowPoint entry.fst entry.snd)
     (entry => map.cells.all (other => not (adjacent entry.fst other.fst) || entry.snd < other.snd))
-    (entry member => match entry with | (position, height) => lowAgrees map position height member)
+    (entry member => lowAgrees map entry.fst entry.snd member)
 
 --| At each cell, lower than its neighbours is lower than every adjacent
 --| location.
