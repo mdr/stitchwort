@@ -166,21 +166,12 @@ fn rewrite_around(tokens: &[Token], index: usize) -> Option<usize> {
     None
 }
 
-/// The hover for a cursor on a proof keyword, or on `at`, `repeatedly` or
-/// `<-` of a `rewrite`, if it is on one.
-pub fn hover_for(text: &str, line: u32, character: u32) -> Option<Hover> {
-    let at = offset_at(text, line, character);
-    let mut sources = SourceMap::new();
-    let id = sources.add("hover", "");
-    let tokens = lex_recovering(id, text).tokens;
-    let index = tokens
-        .iter()
-        .position(|t| t.span.start as usize <= at && at < t.span.end as usize)?;
-    let token = &tokens[index];
-    let mut first = index;
-    let mut last = index;
-    let tactic = match &token.tok {
-        tok if tok.keyword().is_some() => TACTICS.iter().find(|t| Some(t.word) == tok.keyword())?,
+/// If the token at `index` is `repeatedly`, `at` or `<-` meaning what it
+/// does in a `rewrite`: the first and last token it is written with (`<-`
+/// may be a `<` and a `-` together) and its entry in [`REWRITE_WORDS`].
+fn rewrite_word(tokens: &[Token], index: usize) -> Option<(usize, usize, &'static Tactic)> {
+    let token = tokens.get(index)?;
+    match &token.tok {
         Tok::Lower(word) if word == "repeatedly" => {
             let rewrite = index
                 .checked_sub(1)
@@ -189,10 +180,10 @@ pub fn hover_for(text: &str, line: u32, character: u32) -> Option<Hover> {
                 .get(index + 1)
                 .filter(|t| t.tok == Tok::LBracket)
                 .map(|_| rewrite)?;
-            &REWRITE_WORDS[1]
+            Some((index, index, &REWRITE_WORDS[1]))
         }
         Tok::Lower(word) if word == "at" => {
-            let rewrite = rewrite_around(&tokens, index)?;
+            let rewrite = rewrite_around(tokens, index)?;
             // `rewrite at …` and `p.at` are names, and `at` ends a rule
             // only before its target.
             if rewrite + 1 == index
@@ -201,29 +192,58 @@ pub fn hover_for(text: &str, line: u32, character: u32) -> Option<Hover> {
             {
                 return None;
             }
-            &REWRITE_WORDS[0]
+            Some((index, index, &REWRITE_WORDS[0]))
         }
         Tok::LeftArrow => {
-            rewrite_around(&tokens, index)?;
-            &REWRITE_WORDS[2]
+            rewrite_around(tokens, index)?;
+            Some((index, index, &REWRITE_WORDS[2]))
         }
-        Tok::Lt | Tok::Minus => {
+        Tok::Lt => {
             // `<` and `-` written together, with nothing between.
-            let start = if token.tok == Tok::Lt {
-                index
-            } else {
-                index.checked_sub(1)?
-            };
-            let (lt, minus) = (tokens.get(start)?, tokens.get(start + 1)?);
-            if lt.tok != Tok::Lt || minus.tok != Tok::Minus || lt.span.end != minus.span.start {
+            let minus = tokens.get(index + 1)?;
+            if minus.tok != Tok::Minus || token.span.end != minus.span.start {
                 return None;
             }
-            rewrite_around(&tokens, start)?;
-            first = start;
-            last = start + 1;
-            &REWRITE_WORDS[2]
+            rewrite_around(tokens, index)?;
+            Some((index, index + 1, &REWRITE_WORDS[2]))
         }
-        _ => return None,
+        _ => None,
+    }
+}
+
+/// The byte ranges of the words that are keywords only inside a `rewrite`
+/// (`repeatedly`, `at`, `<-`), for the editor's colouring.
+pub fn keyword_spans(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut sources = SourceMap::new();
+    let id = sources.add("tokens", "");
+    let tokens = lex_recovering(id, text).tokens;
+    (0..tokens.len())
+        .filter_map(|i| rewrite_word(&tokens, i))
+        .map(|(first, last, _)| tokens[first].span.start as usize..tokens[last].span.end as usize)
+        .collect()
+}
+
+/// The hover for a cursor on a proof keyword, or on `at`, `repeatedly` or
+/// `<-` of a `rewrite`, if it is on one.
+pub fn hover_for(text: &str, line: u32, character: u32) -> Option<Hover> {
+    let at = offset_at(text, line, character);
+    let mut sources = SourceMap::new();
+    let id = sources.add("hover", "");
+    let tokens = lex_recovering(id, text).tokens;
+    let mut index = tokens
+        .iter()
+        .position(|t| t.span.start as usize <= at && at < t.span.end as usize)?;
+    // The `-` of a written `<-` hovers like the `<`.
+    if tokens[index].tok == Tok::Minus && index > 0 && rewrite_word(&tokens, index - 1).is_some() {
+        index -= 1;
+    }
+    let (first, last, tactic) = match rewrite_word(&tokens, index) {
+        Some(found) => found,
+        None => {
+            let tok = &tokens[index].tok;
+            let word = tok.keyword()?;
+            (index, index, TACTICS.iter().find(|t| t.word == word)?)
+        }
     };
     let (start_line, start_col) = position_at(text, tokens[first].span.start as usize);
     let (end_line, end_col) = position_at(text, tokens[last].span.end as usize);
@@ -231,4 +251,22 @@ pub fn hover_for(text: &str, line: u32, character: u32) -> Option<Hover> {
         range: [start_line, start_col, end_line, end_col],
         markdown: markdown_of(tactic),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keyword_spans;
+
+    fn words(text: &str) -> Vec<&str> {
+        keyword_spans(text).into_iter().map(|r| &text[r]).collect()
+    }
+
+    #[test]
+    fn the_words_are_keywords_only_in_a_rewrite() {
+        let text = "rewrite repeatedly [p, <- q] then a\nrewrite <- p, q at h then t\n";
+        assert_eq!(words(text), ["repeatedly", "<-", "<-", "at"]);
+        let plain =
+            "def f (at repeatedly: Nat): Nat := at + p.at + repeatedly\nrewrite at h then t\n";
+        assert_eq!(words(plain), Vec::<&str>::new());
+    }
 }

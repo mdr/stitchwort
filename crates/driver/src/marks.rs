@@ -185,7 +185,8 @@ fn qualifier_len(name: &str) -> Option<usize> {
 
 /// Every name in the file that resolved to something, and every
 /// declaration, in text order, and the keywords of list comprehensions
-/// (`for`, a generator's `some` and `in`), which only the parser can tell
+/// (`for`, a generator's `some` and `in`) and the words a `rewrite` gives
+/// a meaning to (`repeatedly`, `at`, `<-`), which only the context can tell
 /// from a name or an operator. A name the file's references hold is
 /// coloured by what it refers to; a declaration's own name carries the
 /// `declaration` modifier, a library name `defaultLibrary`.
@@ -249,7 +250,10 @@ pub fn semantic_marks(file: &FileAnswers, place: &Place, text: &str) -> Vec<Mark
             DECLARATION,
         );
     }
-    for span in crate::comprehension_hover::keyword_spans(text) {
+    let spans = crate::comprehension_hover::keyword_spans(text)
+        .into_iter()
+        .chain(crate::tactic_hover::keyword_spans(text));
+    for span in spans {
         let (line, start) = lines.position(span.start);
         let (_, end) = lines.position(span.end);
         push(
