@@ -108,3 +108,32 @@ theorem parseProgramAtMost ∀ (input: Text): parseProgram.time input ≤ 165 * 
 --| `parseProgram` is linear in the input's length.
 theorem parseProgramLinear: parseProgram.time ∈ O (m) where m := input.length :=
   Cost.ofLe _ _ 165 170 (input => parseProgramAtMost input)
+
+--| Sorting does not change how many instructions there are.
+theorem furthestFirstLength ∀ (program: Program): (furthestFirst program).length = program.length :=
+  List.permLength (furthestFirst program) program (List.sortOnPerm program .backFromRed)
+
+--| `solvePart2` takes at most `199 * (n * (n.log2 + 1)) + 13` calls: the sort,
+--| then part 1 on the sorted program, which is as long.
+--|
+--| Proof idea: `solvePart2` is `furthestFirst` then `solvePart1` plus one
+--| call; each bound is known ([`furthestFirstAtMost`], [`part1AtMost`]), and
+--| `n` is at most `n * (n.log2 + 1)`.
+theorem part2AtMost ∀ (program: Program):
+    solvePart2.time program ≤ 199 * (program.length * (program.length.log2 + 1)) + 13 :=
+  let regroup184: 184 * program.length * (program.length.log2 + 1)
+    = 184 * (program.length * (program.length.log2 + 1)) :=
+    algebra
+  let sorted: furthestFirst.time program ≤ 184 * (program.length * (program.length.log2 + 1)) + 6 :=
+    arithmetic [furthestFirstAtMost program, regroup184]
+  let walked := part1AtMost (furthestFirst program)
+  let same := furthestFirstLength program
+  let atLeast: program.length ≤ program.length * (program.length.log2 + 1) :=
+    Nat.leMulPos program.length (program.length.log2 + 1) (arithmetic)
+  calc solvePart2.time program
+    _ = furthestFirst.time program + solvePart1.time (furthestFirst program) + 1 := byComputing
+    _ ≤ 199 * (program.length * (program.length.log2 + 1)) + 13 := arithmetic [sorted, walked, same, atLeast]
+
+--| Part 2 is O(n log n) in the program's length.
+theorem part2Bound: Cost.O (program => program.length * (program.length.log2 + 1)) solvePart2.time :=
+  Cost.ofLe _ _ 199 13 (program => part2AtMost program)
