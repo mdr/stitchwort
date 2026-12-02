@@ -1,5 +1,5 @@
 {
-  "next": 5520,
+  "next": 5521,
   "tickets": [
     {
       "id": 47,
@@ -1173,9 +1173,9 @@
     {
       "id": 1065,
       "title": "Construction privacy / abstract types for invariants (D2171, undecided; D2170 note)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-1065",
       "labels": [
         "design",
         "decision",
@@ -1184,9 +1184,9 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided",
+      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided\n\nMatt, 2 Dec 2026 (via the AoC 2018 session): design note now, on Fable. Worked examples: std Bag (counts + positive proof; 2026 day 1 reached into .counts for lack of entries, SW-5520) and 2025 day 8 Boxes.",
       "created": "2026-11-02",
-      "updated": "2026-11-29",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
@@ -36177,6 +36177,22 @@
       ],
       "epic": "aoc-common",
       "body": "From SW-5512, 2 Dec 2026. Grep's lower bound: Common/Proofs/Placement; 2020 Day16/Proofs/Unique, Day20/Proofs/Orientations; 2024 Day05/Proofs/Part2, Day17/Proofs/Search, Day22/Proofs/Keys, Day22/Proofs/Step, Day24/Proofs/Sums; 2025 Day02/Proofs/Part2, Day04/Proofs/Rounds, Day09/Proofs/Floor; the whole-aoc check's warnings are the real list (Overmind). aoc/ is the AoC session's: offer it there first. Also: %matchN refutation helpers repeat per theorem (same hashes) — look only if prelude size matters.\n\nAoC session (Matt), 2 Dec: go ahead with an orchestrator lane; none of the listed files are in 2018/2026 (theirs). Orchestrator is scanning aoc/ and games/rogue for the real list first (whole check in the background), then a lane deletes the arms.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5520,
+      "title": "Bag.entries: each distinct item with its count, with lemmas; move AoC off .toBag.counts",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, via the AoC 2018 session, 2 Dec 2026: Bag has no function giving each distinct item with its count, so callers reach into the representation (2026 day 1: idCounts = ids.toBag.counts.toList; Ranking.sw works through Map.memToList and Map.keysDistinct on .counts). bag.toList repeats items; toSet drops counts.\nAdd Bag.entries: List (k, Nat), each distinct item once with its count, in item order (name: orchestrator's call, 'entries', since toList is the repeated items; Map's pairs are Map.toList), with lemmas so proofs never need the map: (x, n) ∈ bag.entries ↔ 0 < n ∧ bag.count x = n; (bag.entries.map .fst).Distinct; the entries' items are bag.toSet; sumBy .snd = bag.size; sorted by item. Then move 2026 day 1 (idCounts = ids.toBag.entries; Ranking.sw drops its Map steps) and the other aoc .toBag.counts / .counts.toList uses that read better with it (8 files; coordinate: the AoC session is fixing day 1's pipe meanwhile, so pull first). Also note in the ticket: Matt raised encapsulation of a library type's representation (Bag's counts field); the AoC session is discussing it with him.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
