@@ -36283,7 +36283,7 @@
     {
       "id": 5524,
       "title": "Set lemmas so callers stop borrowing Map's through .items (toList distinct, membership of toList, size after insert); and Bag.sw:180 uses Map.Tree.combine, std's only reach into Map from outside std/Map",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5524",
       "labels": [
@@ -36291,10 +36291,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "From SW-1065, 2 Dec 2026: 14 lines in 7 AoC files reach .items.",
+      "body": "From SW-1065, 2 Dec 2026: 14 lines in 7 AoC files reach .items.\n\nMerged (Overmind's fifth D3866 lane, 21 min): Set.toListDistinct, Set.sizeInsert, Set.sizeRemove in Set/Spec.sw (memToList existed); Map.combine + Map.getInsertWithCombine, so Bag.countAddCount no longer uses Map.Tree.combine (statement same). No AoC file reads .items (7 files; 2024 day 6's foldRepresents helper now over positions, top theorem unchanged). Verified on main: prelude, unreachable arms, Map/Set/Bag tests 76/3/10, six AoC namespaces, 0 .items reads. Model result: Sonnet (Overmind), worked, 21 min (est. 45).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "efb1b0433",
+        "c683cf08e"
+      ]
     },
     {
       "id": 5525,
