@@ -1,5 +1,5 @@
 {
-  "next": 5487,
+  "next": 5488,
   "tickets": [
     {
       "id": 47,
@@ -35542,6 +35542,22 @@
       ],
       "epic": "docs-tutorials",
       "body": "From SW-5473's working friction, 2 Dec 2026. DeepSeek.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5487,
+      "title": "Pair eta cleanup in aoc/ outside Year2018: remove pair splits that only existed to make a pair compute (now redundant under eta by shape, SW-1851) in Aoc.Common (GridAround, GridCells), Year2020, 2021, 2024, 2025, and the two NOTES-2020.md lines that describe the workaround; no statement changes; each edited day checks",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "aoc-common",
+      "body": "Asked by the AoC 2018 session, relaying Matt, 2 Dec 2026: it takes the three Year2018 sites itself. Sonnet.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
