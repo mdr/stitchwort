@@ -2936,6 +2936,44 @@ fn replaced_by_match(cx: &Ctx, a: &Term, b: &Term) -> Option<Term> {
     })
 }
 
+/// A hypothesis in scope, `h: l = r`, whose sides are what `x` and `y`
+/// differ in (one side in each, either way round), said with the way each
+/// rewrite turns: an equation's orientation (`next = color` from the
+/// head case of `∈`) is otherwise only in its type, and a `rewrite` the
+/// wrong way leaves the goal saying one where the facts say the other.
+fn equation_between(cx: &Ctx, x: &Term, y: &Term) -> Option<String> {
+    let g = cx.g();
+    let mentions = |hay: &Term, needle: &Term| {
+        hay.subterms()
+            .any(|(t, binders)| binders == 0 && crate::matching::same(t, needle))
+    };
+    for l in (0..cx.level()).rev() {
+        let Some(name) = cx.name_of_level(l) else {
+            continue;
+        };
+        let Ok(Value::Eq(_, lhs, rhs)) = force(&g, cx.types[l].clone()) else {
+            continue;
+        };
+        let (Some(lhs), Some(rhs)) = (cx.quote_for_note(&lhs), cx.quote_for_note(&rhs)) else {
+            continue;
+        };
+        let apart = |a: &Term, b: &Term| {
+            mentions(x, a) && !mentions(y, a) && mentions(y, b) && !mentions(x, b)
+        };
+        if !apart(&lhs, &rhs) && !apart(&rhs, &lhs) {
+            continue;
+        }
+        let shown = |t: &Term| {
+            stitchwort_core::pretty::term_for_message_in(&g, cx.e, &cx.shown_names(false), t)
+        };
+        let (l, r) = (shown(&lhs), shown(&rhs));
+        return Some(format!(
+            "`{name}: {l} = {r}` relates them: `rewrite {name}` turns `{l}` into `{r}`, and `rewrite <- {name}` turns `{r}` into `{l}`"
+        ));
+    }
+    None
+}
+
 /// A note naming two listed atoms that apply the same function to the same
 /// arguments but one, so no fact can connect them without saying what the
 /// differing arguments are.
@@ -2969,6 +3007,8 @@ fn atoms_differing_in_one_argument(cx: &Ctx, quoter: &Quoter) -> Option<String> 
                     "; these differ because the `match` on `{}` replaced it in one of them. State the fact before the `match`, or split with `if h:` instead",
                     shown(&scrutinee)
                 ));
+            } else if let Some(hint) = equation_between(cx, x, y) {
+                note.push_str(&format!("; {hint}"));
             }
             return Some(note);
         }
