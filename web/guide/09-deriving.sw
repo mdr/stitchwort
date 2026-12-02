@@ -14,3 +14,8 @@ test "ordering" := Ord.compare Low High == Less
 test "sorting" := [High, Low, Medium].sort == [Low, Medium, High]
 test "sorting records" := [b, a].sort == [a, b]
 test "text" := "${Medium} and ${a}" == "Medium and { title = \"fix bug\", priority = 2 }"
+
+-- A type whose constructors have no fields numbers them too, in the same
+-- order, with the way back.
+test "numbering" := Priority.High.index == 2 ∧ Priority.count == 3
+test "and back" := Priority.fromIndex 0 == Some Low ∧ Priority.fromIndex 3 == None

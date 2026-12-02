@@ -40,6 +40,7 @@ mod derive;
 mod derive_decide;
 mod derive_ext;
 mod derive_finite;
+mod derive_index;
 mod derive_induct;
 mod derive_ord;
 mod derive_show;
@@ -3424,6 +3425,7 @@ impl Elaborator {
                 e.derive_data_show(d)?;
                 e.derive_data_ord(d)?;
                 e.derive_data_finite(d)?;
+                e.derive_data_index(d)?;
                 e.derive_nested(d)?;
                 if !operations {
                     e.derive_update_lemmas(d, decl)?;
