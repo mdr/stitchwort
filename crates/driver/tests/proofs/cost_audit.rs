@@ -121,8 +121,8 @@ fn ensure_time(session: &mut Session, time: &str) {
     // Every time function the call names: the one audited, and any passed
     // as a cost.
     for name in time.split(' ') {
-        if let Some(owner) = name.strip_suffix(".time")
-            && let Err(d) = session.elab.make_time(owner)
+        if (name.ends_with(".time") || name.ends_with(".failTime"))
+            && let Err(d) = session.elab.make_time_named(name)
         {
             panic!("`{name}` isn't made: {d:?}");
         }
@@ -200,14 +200,33 @@ fn spine(term: &Term) -> (&Term, Vec<(&Term, Icit)>) {
 /// computed first, uncounted, so only the call itself is measured. Panics
 /// if the call doesn't compute to a value.
 fn count(session: &mut Session, call: &str) -> (u64, String) {
-    let term = elaborate(session, call);
+    // A call that performs abilities can't be an expression on its own: it
+    // is counted as `(u: ()) => call` applied to `()`, which runs it to the
+    // computation it gives (`Done` or a `Call`). Its arguments are then
+    // built inside the count, so they must make no calls.
+    let performs = {
+        let expr = session.parse_expression("audit", call).unwrap();
+        session
+            .elab
+            .infer_expr(&expr)
+            .is_err_and(|d| d.code == "E-ABILITY")
+    };
+    let term = if performs {
+        elaborate(session, &format!("(u: ()) => {call}"))
+    } else {
+        elaborate(session, call)
+    };
+    let unit = performs.then(|| elaborate(session, "()"));
     let g = &session.elab.ev();
     reference::set_plain(true);
     let (head, args) = spine(&term);
     let head = reference::eval(g, &[], head).unwrap();
-    let args: Vec<(Value, Icit)> = (args.into_iter())
+    let mut args: Vec<(Value, Icit)> = (args.into_iter())
         .map(|(a, icit)| (reference::eval(g, &[], a).unwrap(), icit))
         .collect();
+    if let Some(unit) = unit {
+        args.push((reference::eval(g, &[], &unit).unwrap(), Icit::Explicit));
+    }
     let (value, calls) = reference::count_calls(|| {
         args.into_iter()
             .try_fold(head, |f, (a, icit)| reference::apply_icit(g, f, a, icit))
@@ -726,6 +745,169 @@ fn a_row_eliminator_is_free_only_at_the_empty_row_and_exact_arity() {
             "{generic:?}"
         );
     });
+}
+
+/// Functions that can only fail (D3880), timed up to their first failure.
+/// `numbers n` is `[0, …, n - 1]` and `small` fails from 3 on, so sizes 0
+/// to 2 succeed and 5 and 20 fail part-way, at the fourth element.
+const FAIL_SOURCE: &str = "namespace CostAuditFail
+
+import Std (Abort, Fail, List, Nat, Option)
+
+def need1 (o: Option Nat): {Fail} Nat := Fail.need o \"none\"
+
+def small (n: Nat): {Fail} Nat := if n < 3 then n + 1 else Fail.fail \"too big: ${n}\"
+
+def allSmall (xs: List Nat): {Fail} List Nat := xs.map small
+
+def allSmallLambda (xs: List Nat): {Fail} List Nat := xs.map (x => if x < 3 then x * 2 else Fail.fail \"big\")
+
+def sumSmall (xs: List Nat): {Fail} Nat :=
+  let ys := allSmall xs
+  ys.foldLeft 0 (a y => a + y)
+
+def addAll: List Nat → {Fail} Nat
+  | [] => Fail.fail \"empty\"
+  | [x] => small x
+  | [x, ..xs] => small x + addAll xs
+
+def keepBig (xs: List Nat): {Fail} List Nat := xs.filter (x => small x > 1)
+
+def lastSmall (xs: List Nat): {Fail} Nat := xs.foldLeft 0 (acc x => small x)
+
+def giveUp (n: Nat): {Abort} Nat := if n < 3 then n else Abort.abort()
+
+def mapWith (f: Nat → {Fail} Nat) (xs: List Nat): {Fail} List Nat := xs.map f
+";
+
+const FAIL_SHAPES: &[Pair] = &[
+    Pair {
+        f: "CostAuditFail.need1",
+        time: "CostAuditFail.need1.time",
+        args: |n| {
+            vec![if n % 2 == 0 {
+                "(None: Option Nat)".into()
+            } else {
+                format!("(Some {n})")
+            }]
+        },
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.small",
+        time: "CostAuditFail.small.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.allSmall",
+        time: "CostAuditFail.allSmall.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.allSmallLambda",
+        time: "CostAuditFail.allSmallLambda.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.sumSmall",
+        time: "CostAuditFail.sumSmall.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.addAll",
+        time: "CostAuditFail.addAll.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.keepBig",
+        time: "CostAuditFail.keepBig.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.lastSmall",
+        time: "CostAuditFail.lastSmall.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.giveUp",
+        time: "CostAuditFail.giveUp.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    // `map` at the `Fail` row, by its own time there.
+    Pair {
+        f: "Std.List.map {} CostAuditFail.small",
+        time: "Std.List.map.failTime {} CostAuditFail.small CostAuditFail.small.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditFail.mapWith CostAuditFail.small {}",
+        time: "CostAuditFail.mapWith.time CostAuditFail.small {} CostAuditFail.small.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+];
+
+#[test]
+fn a_failing_functions_time_counts_its_calls_up_to_the_failure() {
+    with_pilot(Some(FAIL_SOURCE), |session| {
+        for pair in FAIL_SHAPES {
+            for s in samples(session, pair) {
+                eprintln!(
+                    "{}: counted {}, claimed {} ({})",
+                    s.call, s.counted, s.claimed, s.breakdown
+                );
+            }
+        }
+        let mismatches = audit(session, FAIL_SHAPES);
+        assert!(mismatches.is_empty(), "{mismatches:#?}");
+        // A failure stops the count: the third element's call fails and
+        // the rest of the list costs nothing.
+        let at = |session: &mut Session, call: &str| {
+            time(session, &format!("CostAuditFail.allSmall.time {call}"))
+        };
+        assert!(at(session, "[5, 0, 0, 0, 0, 0]") < at(session, "[0, 0, 0, 0, 0, 0]"));
+        assert_eq!(
+            at(session, "[0, 5, 0]"),
+            at(session, "[0, 5, 0, 0, 0, 0, 0]")
+        );
+    });
+}
+
+/// A row with an ability that may resume has no time function, and a
+/// row eliminator there isn't free.
+#[test]
+fn a_resumable_ability_has_no_time() {
+    with_pilot(
+        Some(
+            "namespace CostAuditResume
+
+import Std (IO, List, Nat)
+
+def shout (n: Nat): {IO} Nat := (IO.print \"x\"; n)
+
+def shoutAll (xs: List Nat): {IO} List Nat := xs.map shout
+",
+        ),
+        |session| {
+            for owner in ["CostAuditResume.shout", "CostAuditResume.shoutAll"] {
+                let made = session.elab.make_time(owner);
+                assert!(
+                    made.as_ref()
+                        .is_err_and(|d| format!("{d:?}").contains("may resume")),
+                    "{owner}: {made:?}"
+                );
+            }
+        },
+    );
 }
 
 const BOUND_LINES: &str = "namespace CostBoundLines

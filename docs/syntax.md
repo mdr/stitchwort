@@ -1947,11 +1947,32 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   a definition (`crates/rt/src/specialise.rs`, `empty_body`), it runs the
   generic code, which makes a constant factor more calls: `O` bounds still
   hold, but exact counts are those of the specialised code.
+- **A function that can only fail** (D3880, SW-5605): a definition whose
+  row has only abilities whose every operation returns `Empty` (`{Fail}`,
+  `{Abort}`) is timed up to its first failure, since no handler can resume
+  it. At a call that may fail, `f.time` follows the callee's outcome, as
+  `Fail.toOption` would read it: if it failed, nothing after it is counted;
+  if it finished, the rest is counted with its value. `Fail.fail msg` costs
+  one call plus building `msg` (an argument, built whether or not anything
+  fails). A handler's own work is outside: `f.time` counts `f`'s calls up to
+  the failure, whoever handles it. So `parseIds.time` is linear in the input
+  for valid and invalid inputs alike, and `[0, 5, 0].map small` (failing at
+  `5`) costs no more than `[0, 5]`. Sequencing at such a row (`Effect.bind`,
+  what the runtimes run there, as it isn't specialised away) is a bounded
+  amount of work per call and counts as none, so counts at this row are
+  right up to a constant factor. An effect-polymorphic definition called at
+  such a row (`input.lines.map (line => … .orFail …)`) is charged by its
+  time there, **`f.failTime`**, which keeps the row parameter and stops at
+  the first failure as above (`List.map.failTime xs f fTime`; at the empty
+  row it equals `f.time`). A definition passed as a function
+  (`chars.map Color.fromLetter`, `sumBy distanceTo.uncurry`) costs what a
+  call of it does, as the lambda `x => Color.fromLetter x` would.
 - `E-NO-TIME` (with the reason) for a theorem, a definition that returns a
-  function or performs abilities (a row with abilities in it, `{Fail}`),
-  or calls a function that isn't its parameter (one taken from data or a
-  record), or a method of a dictionary that is neither its parameter nor a
-  known instance (a superclass taken from one, `ord.eq`).
+  function or performs an ability that may resume (one with an operation
+  that returns a value, `{IO}`, `{State s}`), or calls a function that
+  isn't its parameter (one taken from data or a record), or a method of a
+  dictionary that is neither its parameter nor a known instance (a
+  superclass taken from one, `ord.eq`).
 
 ### Time bounds: `O`
 
