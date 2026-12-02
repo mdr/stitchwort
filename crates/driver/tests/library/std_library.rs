@@ -717,6 +717,15 @@ fn small_programs_load_only_the_library_files_they_can_use() {
     // A program using `Mod` loads it, of course.
     let modular = "import Std (Mod)\ndef x : Mod 10 := Mod.ofNat 3 + Mod.ofNat 9\n";
     assert!(std_loaded_by(modular).contains(&"Mod/Mod.sw".to_string()));
+    // `Bag`'s `count`, `size` and `add` are reached by dot notation only on a
+    // `Bag`, so a program counting with a map and a list doesn't load it;
+    // `xs.toBag` does.
+    let bag = "Bag/Bag.sw".to_string();
+    let counting = std_loaded_by(
+        "import Std (Map)\ndef m (xs: List Nat): Nat := (Map.empty.insert 1 2).size + xs.count (x => x == 1)\n",
+    );
+    assert!(!counting.contains(&bag), "{counting:?}");
+    assert!(std_loaded_by("def b: Nat := [1, 1].toBag.size\n").contains(&bag));
 }
 
 #[test]
