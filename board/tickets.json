@@ -36059,9 +36059,9 @@
     {
       "id": 5513,
       "title": "Compiler-made pipes (Piped with dot: false that the source never wrote: rewrite's EqFlipped flip and others) never report 'the value piped in … |>'; replace SW-5505's message-text match in rewrite.rs flip_failed with a structural marker on the Piped, name the uninferred argument (f), and find the other compiler-made flips",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5513",
       "labels": [
         "kind:cleanup",
         "impact:low"
@@ -36133,7 +36133,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "From Overmind's rolling check, 2 Dec 2026, during the D3866 trial: a lane beside the cycle (load mean 10, peak 16 on 8 cores) pushed it past its cap. Profile first (build of the self-hosted formatter under run and built?); keep what it checks. Don't just raise the cap.",
+      "body": "From Overmind's rolling check, 2 Dec 2026, during the D3866 trial: a lane beside the cycle (load mean 10, peak 16 on 8 cores) pushed it past its cap. Profile first (build of the self-hosted formatter under run and built?); keep what it checks. Don't just raise the cap.\n\nOvermind, 2 Dec 10:10: alone on an idle machine it passes in 48.6 s; ~216 s inside the full quick tier with nothing else running; >300 s with a lane building. So the test isn't slow by itself: it competes with the other build::/running:: tests (cc, linking). Look at what it shares (a per-test build of the self-hosted formatter?) and whether nextest should run it in a test group with fewer threads, or reuse one build.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
