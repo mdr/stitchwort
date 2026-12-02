@@ -1,5 +1,5 @@
 {
-  "next": 5491,
+  "next": 5492,
   "tickets": [
     {
       "id": 47,
@@ -35638,6 +35638,22 @@
       ],
       "epic": "elaborator-kernel",
       "body": "An in-place lambda whose body is a sequence no longer elaborates: `def f(): Nat := (x => (x; 1)) 2` gives E-TYPE-MISMATCH \"expected Nat, but this has type _ 2\"; likewise `(run => (run (); 1)) (u => 2)` and with a named function argument. It elaborated before 1 Dec (it was no_effect::a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn's source; that test was reshaped around it in SW-5480, a76cf7370).\n\nDeepSeek's reading (SW-5480): suspect SW-5435 (1 Dec 17:35): lambda_body_reached makes such a call 'perform what its body does', so the call takes the computation path (comp_app); SW-5451 (in-place lambdas take their argument types) is the other candidate. Reproduce, bisect by reading first, fix, and add the three forms as an accepted example; restore the test's original source as a second case.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5491,
+      "title": "Design note: a derived constructor index for enumerations (T.index, T.count, lemmas tying them to Finite.all)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5491",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw) hand-writes Color.position and hard-codes 6; today an enum derives Finite (Finite.all in declaration order), == and <, but no constructor index; the workaround is (Finite.all: List Color).indexOf color. Sketch to confirm or change: derive T.index: T → Nat and T.count: Nat for field-less data types, with lemmas tying them to Finite.all (Finite.all.get t.index = Some t, t.index < T.count, index injective). Open: names (index/ordinal/position; count/size); an inverse fromIndex (Nat → Option T or Fin T.count → T); types with fields via Finite.all or enums only; cost against docs/proposals/derived-instances-rethink.md; opt-in vs always. Precedents to check with sources: Haskell deriving Enum/Bounded (fromEnum/toEnum), Lean 4 deriving (e.g. toCtorIdx, Fintype/Fin equivs in Mathlib), Rust as-casts of fieldless enums, OCaml ppx. Paper lane: a design note in docs/proposals/, decisions for Matt.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
