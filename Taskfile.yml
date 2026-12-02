@@ -44,12 +44,17 @@ vars:
   # .claude/worktrees/. Every checkout there builds through kache (the
   # compiler cache in the devShell), from .claude/worktrees/.cargo/config.toml,
   # which cargo finds above the checkout; the main checkout doesn't. The
-  # Stitchwort check caches (aoc, games/rogue, tools/fmt) are cloned copy-on-write on APFS (macOS's
-  # /bin/cp -c; the Nix cp has no -c).
+  # Stitchwort check caches (aoc, games/rogue, tools/fmt) are cloned copy-on-write: on macOS
+  # by APFS clones (/bin/cp -c; the Nix cp has no -c), elsewhere by
+  # --reflink=auto, which copies plainly where the file system can't clone
+  # (Overmind runs NixOS, which has no /bin/cp: SW-5507).
   LANE_SETUP: |
     {{.KACHE_CONFIG_SETUP}}
     for d in aoc/.stitchwort games/rogue/.stitchwort tools/fmt/.stitchwort; do
-      if [ -d '{{.ROOT_DIR}}'/"$d" ]; then /bin/cp -c -R '{{.ROOT_DIR}}'/"$d" "$wt/$d"; fi
+      if [ -d '{{.ROOT_DIR}}'/"$d" ]; then
+        if [ "$(uname)" = Darwin ]; then /bin/cp -c -R '{{.ROOT_DIR}}'/"$d" "$wt/$d"
+        else cp --reflink=auto -R '{{.ROOT_DIR}}'/"$d" "$wt/$d"; fi
+      fi
     done
     # Entering the devShell once writes the checkout's .pre-commit-config.yaml
     # (gitignored); without it the pre-commit hook, installed in the shared
