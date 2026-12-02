@@ -1,5 +1,5 @@
 {
-  "next": 5498,
+  "next": 5499,
   "tickets": [
     {
       "id": 47,
@@ -35764,6 +35764,22 @@
       ],
       "epic": "docs-tutorials",
       "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. DeepSeek, docs checked by guide tests.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5498,
+      "title": "Design note: dot calls on function values, looked up in the Function namespace (f.uncurry, g.compose f)",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5498",
+      "labels": [
+        "kind:docs",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2: `[Red, ..program].zipWithNext.sumBy (uncurry distanceTo)`; Matt asked to write `distanceTo.uncurry`, which gives E-NO-NAMESPACE. std's uncurry is top level (std/core/Helpers.sw:21). Function namespace exists since SW-5431. Sketch: a dot call on a function-typed receiver resolves in Function; uncurry (perhaps curry, flip, const) moves or is aliased there: f.uncurry, g.compose f, f.flip. Weigh: clashes with record fields holding functions (r.f x) and method sections (.f); dependent and effectful function types ({e} rows, (x: A) → B x); receiver-first order (Function.compose g f takes g first, so g.compose f reads 'g after f'); precedents checked against sources (Scala f.tupled/andThen, Kotlin, Lean Function.uncurry with dot notation on function types); moving uncurry (a sweep; D2303 says migration cost doesn't count); lint or quick-fix (uncurry f -> f.uncurry?). Paper lane: design note, D questions for Matt.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
