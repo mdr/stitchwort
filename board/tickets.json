@@ -36664,7 +36664,7 @@
     {
       "id": 5545,
       "title": "Four playground browser tests fail on main (DeepSeek's SW-5382 run, twice, also with main's served files): 'every guide example opens…', 'a damaged AoC check-cache file…', 'a book chapter's error comes first…', 'after the stack runs out in a project…' (60 s timeouts and shipped-cache expectations); reproduce and fix or re-baseline. Also the browser suite takes ~13-21 min, not the 35 s docs/testing.md says",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5545",
       "labels": [
@@ -36672,10 +36672,12 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From the SW-5382 batch (DeepSeek), 2 Dec 2026. Not covered by Overmind's rolling check (no browser tier there).",
+      "body": "From the SW-5382 batch (DeepSeek), 2 Dec 2026. Not covered by Overmind's rolling check (no browser tier there).\n\nLane (Sonnet): all four were stale tests, no playground bug. Tests tab is the default (book test now clicks Check); guide example 42 is about ? holes and ends '2 goals open'; since SW-5433 the server no longer checks the rest of the project unasked (damaged-cache test now clicks Check whole project); shipped cache entries replay Day02 so the stack test leaves them out and its >20 entries became >4. Docs time corrected. Each test alone: 4-45 s at load 7-24.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "85030887a"
+      ]
     },
     {
       "id": 5546,
