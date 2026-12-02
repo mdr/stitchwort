@@ -10,10 +10,19 @@
 -- have somewhere to land (SW-1146). The built-in is more general than a
 -- signature can say where noted: the one here is its instance at `Type`.
 
---| The proof that a value equals itself: `byComputing: x = x`. It is checked against
---| the equation it should prove, so `x` and the type come from the expected
---| type, and the two sides must be equal by computation (`2 + 2 = 4` is
---| `byComputing`).
+--| Proves an equation by working out both sides: if they come to the same
+--| value, the equation holds. `[1, 2].length = 2 := byComputing` and
+--| `theorem fourIsFour: 2 + 2 = 4 := byComputing` each work, because both sides
+--| reduce to the same answer. Reach for it when the sides are closed values
+--| (no variables) or a function applied to constructors. It won't work when a
+--| variable is stuck in the way (`n + 0 = n` for an unknown `n` needs `cases`
+--| or `induction` first), or when the sides differ, or when working them out
+--| would take too long.
+--|
+--| Details: `byComputing: x = x`, the proof that a value equals itself. It is
+--| checked against the equation it should prove, so `x` and the type come from
+--| the expected type, and the two sides must be equal by computation (`2 + 2 =
+--| 4` is `byComputing`).
 def byComputing: [a: Type] → [x: a] → x = x
 
 --| Transport along an equality: from `p: x = y`, and `base` for `x`, a value
