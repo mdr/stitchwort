@@ -1,5 +1,5 @@
 {
-  "next": 5531,
+  "next": 5533,
   "tickets": [
     {
       "id": 47,
@@ -1184,7 +1184,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided\n\nMatt, 2 Dec 2026 (via the AoC 2018 session): design note now, on Fable. Worked examples: std Bag (counts + positive proof; 2026 day 1 reached into .counts for lack of entries, SW-5520) and 2025 day 8 Boxes.\n\nMatt, 2 Dec 2026: compare what other languages do (Lean, Rocq, Agda and others in the space). Added to the brief: F*, Dafny, Idris 2, Isabelle/HOL, plus a comparison table.\n\nDesign note merged (docs/proposals/abstract-types.md, Fable). Rec: abstract type T hides building, fields, matching and update outside T's home (declaring namespace and beneath; std: the type's namespace) as E-ABSTRACT; no way in from outside; names only, bodies compute; elaborator-only (kernel unchanged); no derived instances; Text stays open. Hiding doesn't make invariants true: proof fields do (stage 0: Boxes). D3867-D3869 on the decisions page. Stages: 0 Boxes proof field (Sonnet 40), 1 feature (Opus 90), 2 Bag (Sonnet 45), 3 Set, Map, 4 std reports after SW-2037. Model result: Fable, worked, ~10 min (est. 60).\n\nD3867 (Matt, 2 Dec 2026 11:18, decisions page): accept the recommendation: abstract type T hides building, fields, matching and update outside T's home, E-ABSTRACT, no way in from outside. D3868 (do bodies still compute) and D3869 (migrate Bag, Set, Map) still open; stage 1's lane needs D3868.\n\nD3869 (Matt, 2 Dec 2026 11:20): Bag only for now: pilot first, then decide on Set and Map. D3868 under discussion (third option: compute on values, not on variables; Fable check offered).\n\nD3868 (Matt, 2 Dec 2026 11:25): 'Compute on values, not on variables ... sounds like the right balance ... have Fable ponder the question.' His view: whatever callers need is exposed through lemmas, about the abstract type, never implementation details; a missing lemma means upgrading std. Fable follow-up lane started.",
+      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided\n\nMatt, 2 Dec 2026 (via the AoC 2018 session): design note now, on Fable. Worked examples: std Bag (counts + positive proof; 2026 day 1 reached into .counts for lack of entries, SW-5520) and 2025 day 8 Boxes.\n\nMatt, 2 Dec 2026: compare what other languages do (Lean, Rocq, Agda and others in the space). Added to the brief: F*, Dafny, Idris 2, Isabelle/HOL, plus a comparison table.\n\nDesign note merged (docs/proposals/abstract-types.md, Fable). Rec: abstract type T hides building, fields, matching and update outside T's home (declaring namespace and beneath; std: the type's namespace) as E-ABSTRACT; no way in from outside; names only, bodies compute; elaborator-only (kernel unchanged); no derived instances; Text stays open. Hiding doesn't make invariants true: proof fields do (stage 0: Boxes). D3867-D3869 on the decisions page. Stages: 0 Boxes proof field (Sonnet 40), 1 feature (Opus 90), 2 Bag (Sonnet 45), 3 Set, Map, 4 std reports after SW-2037. Model result: Fable, worked, ~10 min (est. 60).\n\nD3867 (Matt, 2 Dec 2026 11:18, decisions page): accept the recommendation: abstract type T hides building, fields, matching and update outside T's home, E-ABSTRACT, no way in from outside. D3868 (do bodies still compute) and D3869 (migrate Bag, Set, Map) still open; stage 1's lane needs D3868.\n\nD3869 (Matt, 2 Dec 2026 11:20): Bag only for now: pilot first, then decide on Set and Map. D3868 under discussion (third option: compute on values, not on variables; Fable check offered).\n\nD3868 (Matt, 2 Dec 2026 11:25): 'Compute on values, not on variables ... sounds like the right balance ... have Fable ponder the question.' His view: whatever callers need is exposed through lemmas, about the abstract type, never implementation details; a missing lemma means upgrading std. Fable follow-up lane started.\n\nD3868 (Matt, 2 Dec 2026 11:43): accept the recommendation: compute on values, not on variables (abstract-types.md §6a). 'Let's proceed with that, and we can use the bag use case as an example of how much friction this adds to better understand this approach.' D3871 (may a lane add a missing lemma itself) open.",
       "created": "2026-11-02",
       "updated": "2026-12-02",
       "commits": [
@@ -2417,7 +2417,7 @@
     {
       "id": 1404,
       "title": "Playground: open AoC days as project files, not lone files (an edit re-checks 0.31 s as part of the project vs 2.2 s alone)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1404",
       "labels": [
@@ -2427,10 +2427,13 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nSW-3114 design (1 Dec): web/index.html:2308 already hands the server the whole project when a day loads, so this may be partly done; its lane checks what's left first.\n\nLane (Sonnet, 2 Dec): already done. A day loads through loadProject (web/index.html) as a project file; no lone-file path for days. Measured in headless Chrome (2026 day 1, Proofs/Part1.sw, one-line edit, machine load ~12): published after 1040-1236 ms, of which the server's three ticks 690 ms, the rest page/timers. Added a browser test (structural: day's files shown as a project tree, published under project paths, project mode on; plus a 2.5 s bound). Further speed-up is SW-1382's. Model result: Sonnet, worked, 25 min (est. 45).",
+      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nSW-3114 design (1 Dec): web/index.html:2308 already hands the server the whole project when a day loads, so this may be partly done; its lane checks what's left first.\n\nLane (Sonnet, 2 Dec): already done. A day loads through loadProject (web/index.html) as a project file; no lone-file path for days. Measured in headless Chrome (2026 day 1, Proofs/Part1.sw, one-line edit, machine load ~12): published after 1040-1236 ms, of which the server's three ticks 690 ms, the rest page/timers. Added a browser test (structural: day's files shown as a project tree, published under project paths, project mode on; plus a 2.5 s bound). Further speed-up is SW-1382's. Model result: Sonnet, worked, 25 min (est. 45).\n\nMerged: no playground change needed; AoC days already open as project files (loadProject). Browser test added: a day opens as project files, an edit of a proof re-checks within 2.5 s (structure first). Measured: 1.04-1.24 s keystroke to diagnostics (lane, load ~12), 1.02 s on main's verify (3 server ticks ~0.5-0.7 s). Verified on main: the browser test after web:pkg. Model result: Sonnet, worked, ~25 min (est. 45).",
       "created": "2026-11-05",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "156238b1b",
+        "b1cd5782b"
+      ]
     },
     {
       "id": 1414,
@@ -36390,6 +36393,38 @@
       ],
       "epic": "test-infra",
       "body": "From Overmind's SW-5524 lane, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5531,
+      "title": "Operator hover follow-ups (SW-5527): resolve <, <=, >, >= to the Ord method and ++ to Text/List.append; keep the operators map in the check cache so replayed library files show the function too; give |> its type; record the operator token's span in Expr::Binary instead of re-lexing",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5527, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5532,
+      "title": "Abstract types stage 1 (D3867, D3868, D3869 Bag pilot): measure first: seal Bag's functions in a scratch std and check the AoC files that use Bag, recording each break (the friction D3868 adds); then abstract type in parser, both formatters and elaborator (E-ABSTRACT, home rule, compute on values not variables per §6a), docs and examples; then mark Bag abstract",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/proposals/abstract-types.md §6a, §7. Matt 2 Dec 2026: use the Bag case to see how much friction this adds.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
