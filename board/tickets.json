@@ -37027,7 +37027,7 @@
     {
       "id": 5565,
       "title": "Cost bounds stage 3: function and dictionary parameters (gTime), time lemmas for List.map/filter/foldl; the O library and syntax (f.time ∈ O(g) where n := …, sums, products, composition, inclusion) and its display in hover and stitchwort doc (D3876)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5565",
       "labels": [
@@ -37035,7 +37035,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nLane (Opus, 2 Dec 16:05-~17:30): stage 3 done on lane/SW-5565. Shape: f.time takes f's parameters, then pTime per function parameter p (p's parameters → Nat). Effect-polymorphic definitions (List.map/filter/foldLeft) are timed in a pure use (row = empty, divergence = Total, row eliminators bindIn/doneIn/... free in derivation and counter, Env::row_glue). Std List/Time.sw: mapTimeIs, mapTimeConstant, filterTimeIs, filterStepTimeIs, foldLeftTimeAtMost, foldLeftTimeIs. Std Cost/Cost.sw: Cost.O + ofLe, ofPointwise, refl, const, trans, linearInSquare, mono, add, addSum, addMax, scale, unscale, compose, comp; Nat.log2 + log2Mono. Syntax f.time ∈ O(g) where n := … (E-COST-BOUND new); hover and doc line 'time O(n * n), n = xs.length, proved'; pilot proves revNaive O(n*n), reverse O(n), map O(n) with constant-cost f. tools/fmt refuses the where form (outside its slices; Slice6a test). Not done: dictionary parameters (a method from a dictionary is still refused). No narrowing.\n\nTests: cost_audit:: (5/5), test:example cost-pilot (7/7), guide quotes + examples, codes::every_code_is_listed + entry_examples_check, fmt golden, Fmt.Tests Slice6a new test, snap:hashes (16/16; prelude + cost-pilot hashes added only), audit of Std.Cost + the new List/Nat theorems (24 passed).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
