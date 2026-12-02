@@ -36478,7 +36478,7 @@
     {
       "id": 5534,
       "title": "Playground test view: clicking a test in the list jumps to its definition in the editor (opens the file, selects the test's line)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5534",
       "labels": [
@@ -36486,10 +36486,13 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026: 'In the Playground test view, it should be possible to navigate from a test in the list to its definition in the editor.'",
+      "body": "Matt, 2 Dec 2026: 'In the Playground test view, it should be possible to navigate from a test in the list to its definition in the editor.'\n\nModel result: Sonnet, worked, 25 min (est. 35). Verified on main: 7 named browser tests incl. the new one and the Tests-view ones.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "1ada3ac3a",
+        "59a214fc2"
+      ]
     },
     {
       "id": 5535,
