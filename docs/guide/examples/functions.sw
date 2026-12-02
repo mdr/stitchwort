@@ -79,6 +79,16 @@ test "dot notation" := (origin.shift 3 (-4)).manhattan == 7
 test "the same call, in full" := Point.manhattan (Point.shift origin 3 (-4)) == 7
 -- end dot
 
+-- begin constructor-dot
+type Key = | BirthYear | IssueYear
+
+def Key.valid (key: Key) (text: Text): Bool := match key with
+  | BirthYear => text.length == 4
+  | IssueYear => text.length == 4
+
+test "a constructor takes dot calls" := BirthYear.valid "2002"
+-- end constructor-dot
+
 -- begin pipes
 def wordLengths (line: Text): List Nat := line |> .split ' ' |> .filter (word => word ≠ "") |> .map .length
 
