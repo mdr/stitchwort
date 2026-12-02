@@ -35287,7 +35287,7 @@
     {
       "id": 5472,
       "title": "stitchwort fmt fails on a comment inside an empty lambda parameter list in a let in type position: (let size := (-- c\\n) => Nat; size ())",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5472",
       "labels": [
@@ -35296,7 +35296,7 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n\nVariant (Overmind, 2 Dec ~04:00, seeds 0x261201aa/0x261201b0 COMMENTS=0.3): non-empty parameter list, shrinks to def annotated(p:Nat):Nat(let size:=(r:-- c\\n P)=>x;p) (parses, doesn't check); same message. Overmind stops reporting this family.\n\nSpeedwell fuzz:fmt hit it too: case 1081179, seed 0x12032 COMMENTS=0.5, 2 Dec 05:23 (stops the formatter fuzzer at ~1M cases, so fixing it matters for long runs).",
+      "body": "Reproducer (stitchwort check accepts it; stitchwort fmt fails \"the output doesn't parse: expected `;` after the value of `let`, but found `)`\"):\n```\nimport Std (Nat)\ndef f: (let size := (-- c\n  ) => Nat; size ()) := 0\n```\nAlso as a parameter type: def f (n: (let size := (-- c\\n  ) => Nat; size ())): Nat := 0. Without the comment it formats; the same let in expression position with the comment formats (6 variants tried). Different trigger from SW-5367 (whose reproducer now formats). Found by Overmind fuzz:fmt SEED=0x2612019e CASES=1000000 COMMENTS=0.3 case 607138 at 54e14d3d1, 2 Dec 2026.\n\nVariant (Overmind, 2 Dec ~04:00, seeds 0x261201aa/0x261201b0 COMMENTS=0.3): non-empty parameter list, shrinks to def annotated(p:Nat):Nat(let size:=(r:-- c\\n P)=>x;p) (parses, doesn't check); same message. Overmind stops reporting this family.\n\nSpeedwell fuzz:fmt hit it too: case 1081179, seed 0x12032 COMMENTS=0.5, 2 Dec 05:23 (stops the formatter fuzzer at ~1M cases, so fixing it matters for long runs).\n\nCause: the printer put an expression let's value below its := when a comment sat inside its lambda. In a declaration's type or decreasing measure no block holds the let, so that line opened a block and swallowed the let's ;. Fix: in_header flag keeps the value on the := line there (crates/fmt rules.rs). Test a_comment_in_a_lambdas_parameters_in_a_let_in_a_type_keeps_the_let_whole; fuzz:fmt SEED=0x12032 COMMENTS=0.5 1.2M cases passes. tools/fmt: lambdas are outside slice 1 (it refuses), so not affected. Not fixed: a comment after => in such a let (body starts a line) is unverified. Model result: Sonnet, worked, 35 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
