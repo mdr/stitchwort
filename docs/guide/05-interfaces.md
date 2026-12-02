@@ -9,7 +9,8 @@ Before writing interfaces of your own, know what you get for free. Every data ty
 - `==` and `!=` (the `DecEq` interface);
 - an order, `<`, `<=`, `Ord.compare`, and so `List.sort` and use as a `Map` key (the `Ord` interface): constructors in the order they're declared, then fields left to right;
 - text for `${…}` (the `Show` interface), in the form you'd write the value in source;
-- if it isn't recursive, a list of all its values, `Finite.all` (the `Finite` interface), which lets a statement about every value be checked by computing it.
+- if it isn't recursive, a list of all its values, `Finite.all` (the `Finite` interface), which lets a statement about every value be checked by computing it;
+- if it's an enumeration (no constructor has fields), each value's number and the way back: `T.index`, `T.count` and `T.fromIndex` (below).
 
 There's no `deriving` clause to write:
 
@@ -41,6 +42,19 @@ def program: Expr := Block [Let "x" (Number 1), Bare (Number 2)]
 test "types that refer to each other" := program == Block [Let "x" (Number 1), Bare (Number 2)]
 test "and their order" := Number 9 < program
 test "and their text" := "${program}" == "Block [Let \"x\" (Number 1), Bare (Number 2)]"
+```
+
+An enumeration numbers its constructors from 0 in the order they're declared, the order `<` uses: `s.index`, the number of constructors `Suit.count`, and `Suit.fromIndex i`, `Some` of the constructor numbered `i` or `None` past the end. Lemmas come with them, ready to use in a proof: `Suit.indexLt` (an index is below the count), `Suit.indexInjective` (the same index means the same value), `Suit.fromIndexIndex` and `Suit.indexFromIndex` (the two ways round), `Suit.fromIndexBelow` (`fromIndex` is `Some` below the count), `Suit.lessIndex` (`a < b ↔ a.index < b.index`) and `Suit.allLength` (`Finite.all` has `count` values). They are proved without splitting into cases, so they hold for an enumeration of any size. A module that declares one of these names for its type itself keeps its own, and the type gets none of them.
+
+<!-- snippet: interfaces.sw#enum-index -->
+```stitchwort
+def Suit.next (s: Suit): Option Suit := Suit.fromIndex ((s.index + 1) % Suit.count)
+
+test "numbered in declared order" := Suit.Hearts.index == 2 ∧ Suit.count == 4
+test "and back" := Suit.fromIndex 3 == Some Spades ∧ Suit.fromIndex 4 == None
+test "round the end" := Suit.Spades.next == Some Clubs
+
+theorem sameSuit ∀ (a b: Suit) (h: a.index = b.index): a = b := Suit.indexInjective a b h
 ```
 
 A type gets none of these when one of its fields can't have it. A function can't be compared, so a record with a function field has no `==`, and the error says why:

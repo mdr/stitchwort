@@ -57,7 +57,7 @@
 </section>
 
 <section data-slug="deriving" data-title="Equality, ordering and text for free">
-  <p>Every type you declare gets <code>==</code>, an ordering (<code>Ord.compare</code>, <code>List.sort</code>) and text for <code>${...}</code>, as long as its fields have them too. There is no <code>deriving</code> clause to write. Write your own instance when you want something different.</p>
+  <p>Every type you declare gets <code>==</code>, an ordering (<code>Ord.compare</code>, <code>List.sort</code>) and text for <code>${...}</code>, as long as its fields have them too. There is no <code>deriving</code> clause to write. Write your own instance when you want something different. A type whose constructors have no fields also numbers them, from 0 in the order they're declared: <code>index</code>, <code>count</code> and <code>fromIndex</code> to go back.</p>
   <pre data-src="09-deriving.sw"></pre>
 </section>
 

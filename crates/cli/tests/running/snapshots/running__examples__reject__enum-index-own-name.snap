@@ -1,0 +1,11 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Cell` has no field or function `index`
+    ╭─[ reject/enum-index-own-name.sw:12:31 ]
+    │
+ 12 │ def first (c: Cell): Nat := c.index
+    │                               ──┬──  
+    │                                 ╰──── looked in `Cell`
+────╯

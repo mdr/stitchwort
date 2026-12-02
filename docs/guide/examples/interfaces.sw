@@ -27,6 +27,16 @@ test "and their order" := Number 9 < program
 test "and their text" := "${program}" == "Block [Let \"x\" (Number 1), Bare (Number 2)]"
 -- end derived-together
 
+-- begin enum-index
+def Suit.next (s: Suit): Option Suit := Suit.fromIndex ((s.index + 1) % Suit.count)
+
+test "numbered in declared order" := Suit.Hearts.index == 2 ∧ Suit.count == 4
+test "and back" := Suit.fromIndex 3 == Some Spades ∧ Suit.fromIndex 4 == None
+test "round the end" := Suit.Spades.next == Some Clubs
+
+theorem sameSuit ∀ (a b: Suit) (h: a.index = b.index): a = b := Suit.indexInjective a b h
+-- end enum-index
+
 -- begin interface
 interface Describe (a: Type) = { describe: a → Text }
 
