@@ -16,7 +16,13 @@
 //! the parameters' types, is left for when the audit runs over std.
 //! [`audit`] takes any session and pair list.
 
-use crate::common::STACK;
+// The plain evaluator builds a time as `Succ`s and adds by recursing down
+// them, so the nesting of a time function's evaluation is about four per
+// unit of the time: `bagOf.time` of 20 numbers is about 8800, so about 35
+// thousand nested calls (over 60 MiB in a debug build), and `distinct.time`
+// of the same list a few more. The sizes are fixed (`SIZES`), so the depth is
+// bounded; the bigger stack gives it four times its need.
+use crate::common::BIG_STACK as STACK;
 use stitchwort_core::machine::TransparencyGuard;
 use stitchwort_core::reference;
 use stitchwort_core::value::Value;
@@ -451,6 +457,8 @@ def sortColorDown (xs: List Color): List Color := xs.sortOnDescending (c => c)
 def countAll (xs: List Nat): Map Nat Nat := xs.foldLeft Map.empty (m x => m.insertWith x 1 Nat.add)
 
 def bagOf (xs: List Nat): Bag Nat := xs.toBag
+
+def distinct (xs: List Nat): List (Nat, Nat) := xs.toBag.entries
 ";
 
 /// `n` colours, cycling.
@@ -793,6 +801,12 @@ const BOUNDS: &[Pair] = &[
         f: "Std.Bag.entries",
         time: "Std.Bag.entries.time",
         args: |n| vec![format!("(CostAuditShapes.bagOf {})", repeats(n))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.distinct",
+        time: "CostAuditShapes.distinct.time",
+        args: |n| vec![numbers(n)],
         audited: true,
     },
 ];
