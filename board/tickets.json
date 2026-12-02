@@ -1,5 +1,5 @@
 {
-  "next": 5553,
+  "next": 5555,
   "tickets": [
     {
       "id": 47,
@@ -36318,7 +36318,7 @@
     {
       "id": 5525,
       "title": "W-UNREACHABLE refuter: peel Succ (Succ a = Succ b gives a = b) so length-guarded or-pattern alternatives like [_] | [_, _] in a length-3 match are refuted too, and the three AoC sites (2020 day 1 :241, 2024 day 23 :131, 2025 day 3 :274) can drop them",
-      "status": "next",
+      "status": "doing",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5525",
       "labels": [
@@ -36706,9 +36706,9 @@
     {
       "id": 5548,
       "title": "Hover a proof tactic (byComputing, rewrite, arithmetic, byFacts, byDecision, byWalking, cases, induction, …) in VS Code and the playground to get a short explanation of what it does and when to reach for it, with a link to its guide section (docs/guide/10-proofs.md)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5548",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -36779,6 +36779,38 @@
       ],
       "epic": "editor-playground",
       "body": "From SW-5546 (Sonnet), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5553,
+      "title": "FORMAT clash guard: two branches that each bump the check cache's FORMAT to the same number merge silently (SW-5546 and SW-5532 both went 50→51, 2 Dec 2026); a test or merge check that the digest pins and FORMAT moved together, or a FORMAT taken from a counter that conflicts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5532's report.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5554,
+      "title": "Abstract types stage 2: mark Bag abstract (the friction pilot D3868 asked for), add the lemmas its users need (toBagNil, toBagCons, singletonAdd; Bag.instOrd reads .counts), the leak reports (T.ext states the fields), then report the friction measured",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
