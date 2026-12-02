@@ -3629,6 +3629,22 @@ test("a link to a line of another file opens it in a tab and the tree, with the 
   assert.equal(await page.ev(`document.querySelector('#filetree [data-folder="src/Aoc/Year2025"]')?.getAttribute("aria-expanded")`), "false");
 }, { ms: 120000 });
 
+test("a line link's short path is relative to the day's folder, and an unknown file says so", async (page) => {
+  await page.open({ hash: "#aoc/2026/day01:Proofs/Part1.sw:15" });
+  await page.until(DAY2_TABS_READY, 60000, "the day's tabs and tree");
+  const part1 = DAY1 + "Proofs/Part1.sw";
+  await page.until(`document.querySelector('#filetabs [aria-selected="true"]')?.dataset.path === ${JSON.stringify(part1)}`, 60000, "the linked file");
+  assert.equal(await sourceText(page), await bundled(page, part1));
+  await untilCaret(page, 10000, "line 15", "t === 15");
+  // The address bar gets the path from the project root, which is what lineHashFor writes.
+  assert.equal(await page.ev(`location.hash`), `#aoc/2026/day01:${part1}:15`);
+  // A path that matches no file says so, and stays on the entry's own file.
+  await page.ev(`location.hash = "#aoc/2026/day01:Proofs/Nope.sw:15"`);
+  await page.until(`/No such file/.test(document.getElementById("link-notice").textContent)`, 10000, "the file notice");
+  assert.match(await page.ev(`document.getElementById("link-notice").textContent`), /No such file: Proofs\/Nope\.sw/);
+  assert.equal(await page.ev(`location.hash`), "#aoc/2026/day01");
+}, { ms: 120000 });
+
 async function main() {
   if (!existsSync(join(root, "pkg", "stitchwort_web_bg.wasm"))) {
     console.error(`${join(root, "pkg")} isn't built: run web/build.sh first, or pass --dir with a built playground.`);
