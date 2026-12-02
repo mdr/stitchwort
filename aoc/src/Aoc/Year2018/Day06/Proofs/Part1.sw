@@ -217,7 +217,7 @@ theorem finiteKeepOwner ∀ (coordinates: List Location) (infinite: Set Location
         | True =>
           match same: found == owner with
             | False => byComputing
-            | True => (finite (rewrite DecEq.sound same at inSet then inSet)).impossible
+            | True => (finite (rewrite same.read at inSet then inSet)).impossible
 
 --| For an owner of something on the edge, `finiteKeep` keeps nothing.
 theorem finiteKeepEdge ∀ (infinite: Set Location) (owner location: Location) (nearest: NearestCoordinate)
@@ -232,7 +232,7 @@ theorem finiteKeepEdge ∀ (infinite: Set Location) (owner location: Location) (
           match same: found == owner with
             | False => byComputing
             | True =>
-              let there: found ∈ infinite := rewrite DecEq.sound same then infiniteOwner
+              let there: found ∈ infinite := rewrite same.read then infiniteOwner
               (Bool.falseNotTrue (rewrite inSet at there then there)).impossible
 
 --| An owner with nothing on the edge is listed once for each location it owns in the box.
