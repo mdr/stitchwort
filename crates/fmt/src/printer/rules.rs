@@ -54,6 +54,10 @@ pub(crate) struct Rules<'a> {
     /// breaks lines: its lambda body or `if` branches stay at the value's
     /// column, where the parser still reads the `let`'s `;`.
     safe_let_value: Option<usize>,
+    /// Set while a declaration's header (parameters and result type) is
+    /// built: no block encloses it, so a line there that starts deeper than
+    /// the declaration opens one.
+    in_header: bool,
     /// How many alternatives (arms, clauses) the node being built is in.
     arm_depth: usize,
     /// Each call's hug (S23), by its first token, for a body after `:=`
@@ -195,6 +199,7 @@ impl<'a> Rules<'a> {
             no_hug: false,
             expr_let: None,
             safe_let_value: None,
+            in_header: false,
             arm_depth: 0,
             hugs: BTreeMap::new(),
             match_hugs: BTreeMap::new(),
@@ -733,7 +738,9 @@ impl<'a> Rules<'a> {
         // arms follow: they would read as its own (SW-3582).
         let arms_follow = usize::from(arms.is_some());
         self.arm_depth += arms_follow;
+        self.in_header = true;
         let header = self.header(&head, &params, result, unfolding);
+        self.in_header = false;
         self.arm_depth -= arms_follow;
         // A comment ending a line inside a parameter or the result type
         // makes the header span lines whatever fits, so the body goes below
@@ -790,7 +797,9 @@ impl<'a> Rules<'a> {
         ));
         if let Some(decreasing) = decreasing {
             // S11: the measure on its own line at 4, `:=` alone below.
+            self.in_header = true;
             let measure = self.el(decreasing);
+            self.in_header = false;
             parts.push(Doc::nest(4, Doc::concat([Doc::HardLine, measure])));
             if let Some(unfolding) = unfolding_below {
                 let unfolding = self.el(unfolding);
@@ -1628,7 +1637,9 @@ impl<'a> Rules<'a> {
                         || self.ends_line_with_comment_before(first)
                 });
             if !starts_below {
-                if comment_inside {
+                // In a header no block holds the `let`: a value starting its
+                // own line there is a block, which takes the `;` (SW-5472).
+                if comment_inside && !self.in_header {
                     // A comment inside the value (SW-5204, SW-5367) breaks
                     // a line in it. Starting the value below at the
                     // indentation in force makes that a line of the block
