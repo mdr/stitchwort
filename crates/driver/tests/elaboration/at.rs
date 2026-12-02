@@ -576,3 +576,31 @@ def solvePart3: Program → Nat := List.length
     );
     assert!(!hover.markdown.contains("Demo.Day."), "{}", hover.markdown);
 }
+
+/// A library function's hover shows its name as the file writes it
+/// (`List.length` under `import Std (List)`, not `Std.List.length`), its
+/// type and its documentation (SW-5577: the playground's test expected the
+/// qualified name, which SW-5559 stopped printing).
+#[test]
+fn hover_on_a_library_function_shows_its_declaration() {
+    let source = "import Std (List)
+
+def lengths (xs: List Nat) : Nat := List.length xs
+";
+    let file = answers(source);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(source, "List.length xs", 6);
+    let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
+    assert!(
+        hover
+            .markdown
+            .contains("def List.length [a: Type] (xs: List a): Nat"),
+        "{}",
+        hover.markdown
+    );
+    assert!(
+        hover.markdown.contains("The number of elements"),
+        "{}",
+        hover.markdown
+    );
+}
