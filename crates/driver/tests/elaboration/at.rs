@@ -392,3 +392,90 @@ fn hover_beside_an_operator_is_the_operand_s() {
     assert!(!hover.contains("Std.Nat.mod"), "{hover}");
     assert!(!hover.contains("Std.Nat.sub"), "{hover}");
 }
+
+const TACTICS_SOURCE: &str = "namespace Demo
+
+theorem swapped ∀ (a b: Nat): (a + b) * 1 = b + a := rewrite Nat.mulOne (a + b), Nat.addComm a b
+
+theorem back ∀ (a b: Nat): a + b = b + a := rewrite <- Nat.addComm b a
+
+theorem fromFact ∀ (xs ys: List Nat) (h: (xs ++ []) ++ ys = [1]): xs ++ ys = [1] :=
+  rewrite repeatedly [List.appendNil] at h then h
+
+theorem small ∀ (x: Nat) (before: x < 5): x + 1 ≤ 5 := arithmetic
+
+def pick (at: Nat): Nat := at + 1
+";
+
+fn tactic_hover(needle: &str, shift: usize) -> String {
+    let file = answers(TACTICS_SOURCE);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(TACTICS_SOURCE, needle, shift);
+    at::hover_at(&file, &place, Some(TACTICS_SOURCE), line, col, None)
+        .map(|h| h.markdown)
+        .unwrap_or_default()
+}
+
+/// A proof tactic's keyword shows what it does, from the one table (SW-5548).
+#[test]
+fn hover_on_a_tactic_keyword_says_what_it_does() {
+    let hover = tactic_hover("rewrite Nat.mulOne", 2);
+    assert!(
+        hover.contains("Rewrites the goal with an equation"),
+        "{hover}"
+    );
+    assert!(hover.contains("Guide: chapter 10"), "{hover}");
+    let hover = tactic_hover("arithmetic", 3);
+    assert!(hover.contains("linear arithmetic"), "{hover}");
+    let hover = tactic_hover("rewrite repeatedly", 0);
+    assert!(
+        hover.contains("Rewrites the goal with an equation"),
+        "{hover}"
+    );
+    // A name inside the tactic keeps its own hover (the hypothesis `h`).
+    let hover = tactic_hover("then h", 5);
+    assert!(hover.contains("local `h`"), "{hover}");
+    assert!(!hover.contains("Rewrites the goal"), "{hover}");
+}
+
+/// `repeatedly`, `<-` and `at` have a line each inside a `rewrite`; a
+/// variable named `at` is just that variable (SW-5548).
+#[test]
+fn hover_on_the_words_of_a_rewrite() {
+    let hover = tactic_hover("at h then", 0);
+    assert!(
+        hover.contains("rewrites the hypothesis named after it instead of the goal"),
+        "{hover}"
+    );
+    let hover = tactic_hover("repeatedly", 2);
+    assert!(hover.contains("until none fits"), "{hover}");
+    let hover = tactic_hover("<- Nat", 0);
+    assert!(hover.contains("from right to left"), "{hover}");
+    let hover = tactic_hover("at + 1", 0);
+    assert!(!hover.contains("hypothesis named after it"), "{hover}");
+    assert!(hover.contains("Nat"), "{hover}");
+    let hover = tactic_hover("(at: Nat)", 1);
+    assert!(!hover.contains("hypothesis named after it"), "{hover}");
+}
+
+/// Every keyword the lexer knows is a tactic with a hint, or is listed as
+/// none, so a new tactic can't be missed (SW-5548).
+#[test]
+fn every_tactic_keyword_has_a_hint() {
+    use stitchwort_driver::tactic_hover::{NOT_TACTICS, TACTICS};
+    for word in stitchwort_syntax::keywords() {
+        let hinted = TACTICS.iter().any(|t| t.word == *word);
+        let excluded = NOT_TACTICS.contains(word);
+        assert!(
+            hinted != excluded,
+            "`{word}` must be in exactly one of TACTICS and NOT_TACTICS (hinted: {hinted})"
+        );
+    }
+    for tactic in TACTICS {
+        assert!(
+            stitchwort_syntax::keywords().contains(&tactic.word),
+            "{}",
+            tactic.word
+        );
+    }
+}
