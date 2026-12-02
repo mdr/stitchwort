@@ -36663,7 +36663,7 @@
     {
       "id": 5546,
       "title": "rewind::an_edit_checks_again_only_what_uses_it and rewind::a_language_servers_check_cancelled_at_each_namespace_rewinds fail on main: after a rewind the library's navigation answers differ (extra operator references in std files); likely SW-5527's operator hover recording operators. Reproduce on main, fix, name the commit that broke it",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5546",
       "labels": [
