@@ -658,6 +658,9 @@ pub struct LiveProject {
     filled_ahead: bool,
     /// What each fill ahead did.
     fills: Vec<crate::parallel::Fill>,
+    /// The caller clears the cancellation flag, not each step
+    /// ([`LiveProject::caller_clears_cancel`]).
+    caller_clears_cancel: bool,
 }
 
 /// Fills the check cache for checking the namespaces named, and what they
@@ -874,7 +877,18 @@ impl LiveProject {
             fill_ahead: None,
             filled_ahead: false,
             fills: Vec::new(),
+            caller_clears_cancel: false,
         }
+    }
+
+    /// Leaves the session's cancellation flag to the caller to clear: a
+    /// step no longer clears it as it begins, so a request made while it
+    /// plans, before it elaborates anything, stops it too. For a caller
+    /// that sets the flag for each edit and clears it as it applies the
+    /// edits waiting (the language server); one that doesn't would see
+    /// every step after a request cancelled.
+    pub fn caller_clears_cancel(&mut self) {
+        self.caller_clears_cancel = true;
     }
 
     /// Fills the check cache in parallel with `fill` once a step has
@@ -1223,7 +1237,7 @@ impl LiveProject {
             .filter(|s| s.unchecked)
             .map(|s| s.name.clone())
             .collect();
-        let checked = self.session.cancellable_at(&mark, |s| {
+        let check = |s: &mut Session| {
             let began = Instant::now();
             let ns = parse_namespace(s, &project, &name, &files);
             phases::add("parse", began.elapsed());
@@ -1273,7 +1287,12 @@ impl LiveProject {
             }
             s.elab.leave_namespace();
             (found, names, false)
-        });
+        };
+        let checked = if self.caller_clears_cancel {
+            self.session.watching_at(&mark, check)
+        } else {
+            self.session.cancellable_at(&mark, check)
+        };
         let (diagnostics, outcome, unchecked) = match checked {
             Ok(((diagnostics, outcome), names, unchecked)) => {
                 self.names.extend(names);
@@ -2022,12 +2041,20 @@ pub struct LiveFile {
     names: Vec<ScopeName>,
     /// The file is left unchecked if named here ([`Exhausted`]), by its name.
     exhausted: std::sync::Arc<Exhausted>,
+    /// [`LiveProject::caller_clears_cancel`], for this file.
+    caller_clears_cancel: bool,
 }
 
 impl LiveFile {
     /// Shares `exhausted` with the host, which names files in it.
     pub fn share_exhausted(&mut self, exhausted: std::sync::Arc<Exhausted>) {
         self.exhausted = exhausted;
+    }
+
+    /// Leaves the cancellation flag to the caller to clear, as
+    /// [`LiveProject::caller_clears_cancel`] does.
+    pub fn caller_clears_cancel(&mut self) {
+        self.caller_clears_cancel = true;
     }
 
     pub fn new(
@@ -2047,6 +2074,7 @@ impl LiveFile {
             diagnostics: Vec::new(),
             names: Vec::new(),
             exhausted: Default::default(),
+            caller_clears_cancel: false,
         }
     }
 
@@ -2077,7 +2105,7 @@ impl LiveFile {
         let (name, text) = (self.name.clone(), self.text.clone());
         phases::begin(&name);
         let skip = self.exhausted.skips(&name, &[(name.clone(), text.clone())]);
-        let loaded = self.session.cancellable_at(&self.base, |s| {
+        let load = |s: &mut Session| {
             if skip {
                 let id = s.sources.add(name.clone(), text.clone());
                 let first_line = Span {
@@ -2088,7 +2116,12 @@ impl LiveFile {
                 return Err(vec![exhausted_diagnostic(Some(first_line))]);
             }
             s.load_file(&name, &text, None)
-        });
+        };
+        let loaded = if self.caller_clears_cancel {
+            self.session.watching_at(&self.base, load)
+        } else {
+            self.session.cancellable_at(&self.base, load)
+        };
         phases::end();
         match loaded {
             Err(Cancelled) => Err(Cancelled),

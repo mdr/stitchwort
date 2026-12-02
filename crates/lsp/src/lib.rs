@@ -3944,6 +3944,13 @@ struct Checker {
     warnings: rename::Warnings,
     /// The projects' in-memory check caches, kept across loads (SW-3072).
     caches: ProjectCaches,
+    /// Where the edits arrive, to see whether any is waiting: set by
+    /// [`Checker::run`] and [`Checker::pump`].
+    waiting: Option<Receiver<Edit>>,
+    /// The workspaces whose answers weren't published because an edit was
+    /// waiting when they were ready ([`Checker::step`]): published once it
+    /// is applied, unless a step of the edited text publishes them first.
+    deferred: BTreeSet<PathBuf>,
 }
 
 /// A panic in the checker: the workspace it was working on, if known.
@@ -4164,6 +4171,8 @@ impl Checker {
             anyway: None,
             warnings: BTreeMap::new(),
             caches: ProjectCaches::default(),
+            waiting: None,
+            deferred: BTreeSet::new(),
         }
     }
 
@@ -4431,6 +4440,7 @@ impl Checker {
     }
 
     fn run_caught(&mut self, edits: &Receiver<Edit>) -> Result<(), Panic> {
+        self.waiting = Some(edits.clone());
         self.reopen()?;
         // An edit received while waiting for a start-up fill, so the
         // pause for typing still comes before the next step.
@@ -4467,6 +4477,7 @@ impl Checker {
                     Err(RecvTimeoutError::Disconnected) => return Ok(()),
                 }
             }
+            self.caught(None, Checker::publish_deferred)?;
             if let Some(key) = self.caught(None, |c| c.next_key())? {
                 if self.caught(Some(&key), |c| c.awaits_fill(&key))? {
                     match edits.recv_timeout(FILL_POLL) {
@@ -4490,6 +4501,20 @@ impl Checker {
                         Err(RecvTimeoutError::Disconnected) => return Ok(()),
                     }
                     continue;
+                }
+                // The server sets the flag after it sends each edit, so it
+                // is cleared here, as the edits are taken in, and not as the
+                // step begins: then an edit sent from now on stops the step
+                // even while it plans, before it elaborates anything.
+                self.cancel.store(false, Ordering::Relaxed);
+                match edits.try_recv() {
+                    Ok(edit) => {
+                        self.apply_caught(edit)?;
+                        carried = true;
+                        continue;
+                    }
+                    Err(TryRecvError::Empty) => {}
+                    Err(TryRecvError::Disconnected) => return Ok(()),
                 }
                 self.step_caught(&key)?;
             }
@@ -4525,7 +4550,8 @@ impl Checker {
         let versions: BTreeMap<String, i32> = (self.versions.iter())
             .filter(|(path, _)| {
                 let key = self.workspace_of(path);
-                self.work.get(&key).is_none_or(|work| !work.focus_pending())
+                !self.deferred.contains(&key)
+                    && self.work.get(&key).is_none_or(|work| !work.focus_pending())
             })
             .filter_map(|(path, v)| Some((Url::from_file_path(path).ok()?.to_string(), *v)))
             .collect();
@@ -4567,9 +4593,15 @@ impl Checker {
     /// applies the edits sent, then checks one namespace, unless it is one
     /// the sweep holds back (`sweep_wait`). Whether there is more to check.
     fn pump(&mut self, edits: &Receiver<Edit>) -> bool {
+        if self.waiting.is_none() {
+            self.waiting = Some(edits.clone());
+        }
+        // Cleared as the edits are taken in, as `run` does.
+        self.cancel.store(false, Ordering::Relaxed);
         while let Ok(edit) = edits.try_recv() {
             self.apply(edit);
         }
+        self.publish_deferred();
         self.caches.restore_pending(&self.options);
         if let Some(key) = self.next_key()
             && self.sweep_wait().is_none()
@@ -4614,6 +4646,11 @@ impl Checker {
                 .outlines = outlines;
         }
         let what = match work {
+            // A cancelled step's namespace is put back first in the plan
+            // (and no edit has been applied since to plan again).
+            Work::Project(p) if progress.is_err() => {
+                p.live.next_namespace().unwrap_or_default().to_string()
+            }
             Work::Project(p) => p.live.last_checked().unwrap_or_default().to_string(),
             Work::File(_) => key.display().to_string(),
         };
@@ -4658,30 +4695,67 @@ impl Checker {
         if let Ok(Progress::Checked { focus, done }) = progress
             && (focus || done)
         {
-            let started = Instant::now();
-            // Those of the namespaces checked since the last publish: the
-            // others' are as published.
-            let answers = match work {
-                Work::Project(p) => p.live.fresh_answers(),
-                Work::File(f) => f.answers(),
-            };
-            let project = matches!(work, Work::Project(_));
-            let answered = started.elapsed();
-            let published = Instant::now();
-            self.publish(key, project, answers);
-            stitchwort_driver::live::phases::add("publish", published.elapsed());
-            self.unanswered = false;
-            // The quiet is counted from the answer: a check slower than it
-            // mustn't let the sweep start the moment it ends.
-            if !done {
-                self.last_edit = Some(Instant::now());
+            if self.waiting.as_ref().is_some_and(|w| !w.is_empty()) {
+                // An edit arrived after the check could be stopped: what it
+                // found may be for text the edit replaces, and published
+                // now would show the client a version it has moved on from.
+                self.deferred.insert(key.to_path_buf());
+                trace(|| "answers deferred: an edit is waiting".to_string());
+            } else {
+                self.answer(key, done);
             }
-            trace(|| {
-                format!(
-                    "answers in {answered:?}, published in {:?}",
-                    started.elapsed()
-                )
-            });
+        }
+    }
+
+    /// Publishes the answers of the workspace `key` not published yet;
+    /// `done` if it is checked to the end.
+    fn answer(&mut self, key: &Path, done: bool) {
+        let Some(work) = self.work.get_mut(key) else {
+            return;
+        };
+        self.deferred.remove(key);
+        let started = Instant::now();
+        // Those of the namespaces checked since the last publish: the
+        // others' are as published.
+        let answers = match work {
+            Work::Project(p) => p.live.fresh_answers(),
+            Work::File(f) => f.answers(),
+        };
+        let project = matches!(work, Work::Project(_));
+        let answered = started.elapsed();
+        let published = Instant::now();
+        self.publish(key, project, answers);
+        stitchwort_driver::live::phases::add("publish", published.elapsed());
+        self.unanswered = false;
+        // The quiet is counted from the answer: a check slower than it
+        // mustn't let the sweep start the moment it ends.
+        if !done {
+            self.last_edit = Some(Instant::now());
+        }
+        trace(|| {
+            format!(
+                "answers in {answered:?}, published in {:?}",
+                started.elapsed()
+            )
+        });
+    }
+
+    /// Publishes the answers deferred ([`Checker::deferred`]) once the
+    /// edits waiting then are applied: those of a workspace whose focus
+    /// must be checked again wait for that check, which publishes them
+    /// with its own.
+    fn publish_deferred(&mut self) {
+        for key in std::mem::take(&mut self.deferred) {
+            match self.work.get(&key) {
+                None => {}
+                Some(work) if work.focus_pending() => {
+                    self.deferred.insert(key);
+                }
+                Some(work) => {
+                    let done = !work.pending();
+                    self.answer(&key, done);
+                }
+            }
         }
     }
 
@@ -5110,6 +5184,7 @@ impl Checker {
         let text = self.source.read(path).unwrap_or_default();
         let mut live = LiveFile::new(session, &name, text, include);
         live.share_exhausted(self.options.exhausted.clone());
+        live.caller_clears_cancel();
         self.work
             .insert(path.to_path_buf(), Work::File(Box::new(live)));
     }
@@ -5180,6 +5255,8 @@ impl Checker {
         let mut live =
             LiveProject::new_except(session, &name, project.config, project.files, &skip);
         live.share_exhausted(self.options.exhausted.clone());
+        // Cleared as the edits waiting are applied (`Checker::run_caught`).
+        live.caller_clears_cancel();
         Some(ProjectWork {
             live,
             sources: project
@@ -6243,6 +6320,67 @@ mod tests {
                 .collect();
             assert_eq!(shown.len(), 1, "shown once: {shown:?}");
             assert!(shown[0].contains("2 namespaces"), "{shown:?}");
+            let _ = std::fs::remove_dir_all(&dir);
+        });
+    }
+
+    /// Answers ready while an edit waits are not published: they may be for
+    /// the text it replaces. Once it is applied, its own check publishes,
+    /// and the client never sees the older version's (SW-5591).
+    #[test]
+    fn answers_ready_while_an_edit_waits_are_not_published() {
+        const STACK: usize = 16 * 1024 * 1024;
+        stitchwort_driver::driver::with_stack(STACK, || {
+            stitchwort_elab::load_std_text().unwrap();
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos());
+            let dir = std::env::temp_dir().join(format!(
+                "stitchwort-lsp-waiting-{}-{nanos}",
+                std::process::id()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("Lone.sw");
+            std::fs::write(&path, "namespace Lone\n").unwrap();
+            let options = Options::new(STACK);
+            let (sender, received) = crossbeam_channel::unbounded();
+            let (to_checker, edits) = crossbeam_channel::unbounded();
+            let mut checker = Checker::new(
+                options,
+                Arc::new(Disk),
+                sender,
+                Arc::default(),
+                Arc::default(),
+            );
+            checker.waiting = Some(edits.clone());
+            checker.apply(Edit::Open {
+                path: path.clone(),
+                text: "namespace Lone\n\ndef broken: Nat := \"a\"\n".to_string(),
+                version: 1,
+            });
+            to_checker
+                .send(Edit::Change {
+                    path: path.clone(),
+                    text: "namespace Lone\n\ndef one: Nat := 1\n".to_string(),
+                    version: 2,
+                })
+                .unwrap();
+            // Checks version 1 with version 2 waiting.
+            let key = checker.next_key().unwrap();
+            checker.step(&key);
+            while checker.pump(&edits) {}
+            let versions: Vec<Option<i64>> = received
+                .try_iter()
+                .filter_map(|m| match m {
+                    Message::Notification(n)
+                        if n.method == notification::PublishDiagnostics::METHOD =>
+                    {
+                        Some(n.params["version"].as_i64())
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(versions, [Some(2)]);
             let _ = std::fs::remove_dir_all(&dir);
         });
     }

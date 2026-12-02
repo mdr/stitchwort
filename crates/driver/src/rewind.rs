@@ -145,10 +145,25 @@ impl Session {
         f: impl FnOnce(&mut Session) -> T,
     ) -> Result<T, Cancelled> {
         self.cancel_flag().store(false, Ordering::Relaxed);
+        self.watching_at(mark, f)
+    }
+
+    /// [`Session::cancellable_at`] without clearing the flag first: for a
+    /// caller that clears it itself when it takes in what a request could
+    /// be for (the language server, as it applies the edits waiting), so
+    /// that one made after that, while the check plans, still stops it.
+    pub fn watching_at<T>(
+        &mut self,
+        mark: &Mark,
+        f: impl FnOnce(&mut Session) -> T,
+    ) -> Result<T, Cancelled> {
         self.elab.kernel.machine.budget.watch_cancel(true);
         let result = f(self);
+        // Read once more at the end: a check replayed from the cache, say,
+        // may run no operation that would have seen the flag.
+        let cancelled = self.elab.kernel.machine.budget.cancel_requested();
         self.elab.kernel.machine.budget.watch_cancel(false);
-        if self.elab.kernel.machine.budget.cancelled() {
+        if cancelled {
             self.rewind(mark);
             return Err(Cancelled);
         }

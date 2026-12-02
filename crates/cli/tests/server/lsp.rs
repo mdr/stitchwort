@@ -1383,30 +1383,34 @@ fn implicit_lambda_parameters_hover_with_their_types() {
 /// so this asserts on that, not on how long anything takes (which varies with
 /// the machine's load). The checks of the rest of the project after an
 /// answer aren't counted: whether the next edit stops one of them depends on
-/// timing (SW-1181).
+/// timing (SW-1181), so the sweep is held back here: the only checks are the
+/// edited namespace's. The newer edit is sent the moment the stale check
+/// starts, which is when it plans, before it elaborates anything: an edit
+/// then must stop it too (SW-5591).
 #[test]
 fn a_newer_edit_cancels_the_check_running() {
     let project = aoc();
     let path = project.join("src/Aoc/Year2025/Day04/Proofs/Rounds.sw");
     let text = std::fs::read_to_string(&path).unwrap();
     let uri = uri(&path);
-    let options = options();
+    let mut options = options();
+    options.sweep_quiet = WAIT;
     let cancellations = options.cancellations.clone();
+    let checks = options.checks.clone();
     let mut client = Client::start_with(options);
     client.open(&uri, &text);
     assert_eq!(client.diagnostics(&uri, 1), Vec::<Value>::new());
-
-    // One check of the namespace, uncached (the text is new).
-    let started = Instant::now();
     client.change(&uri, 2, &format!("{text}\n-- one\n"));
     assert_eq!(client.diagnostics(&uri, 2), Vec::<Value>::new());
-    let one = started.elapsed();
     // Count only what the next two edits cancel.
     let before = cancellations.load(Ordering::SeqCst);
 
-    // An error, then (while its check is running) a fix.
+    // An error, then (as soon as its check starts) a fix.
+    let started = checks.load(Ordering::SeqCst);
     client.change(&uri, 3, &format!("{text}\ndef broken: Nat := \"a\"\n"));
-    std::thread::sleep(one / 4);
+    while checks.load(Ordering::SeqCst) == started {
+        std::thread::yield_now();
+    }
     client.change(&uri, 4, &format!("{text}\n-- two\n"));
     // Panics if version 3's diagnostics (the error) are published first.
     let found = client.diagnostics_checking(&uri, 4, Some(3));
