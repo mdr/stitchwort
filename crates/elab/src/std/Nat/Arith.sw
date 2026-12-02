@@ -828,9 +828,8 @@ theorem Nat.mulAddLtMul ∀ (x y w h: Nat) (hx: x < w) (hy: y < h): y * w + x < 
   _ = w * h := Nat.mulComm h w
 
 --| A cell number names one cell: `y * w + x` with `x < w` determines `y` and
---| `x`. By taking both sides `% w`, which is `x` on each side
---| ([`Nat.modAddMul`], [`Nat.modSmall`]), and then dividing out the common
---| part ([`Nat.quotUnique`]).
+--| `x`. Both sides have the same remainder `x` mod `w` ([`Nat.modAddMul`],
+--| [`Nat.modSmall`]), and then [`Nat.quotUnique`] gives the rows.
 theorem Nat.mulAddInjective ∀ (x1 y1 x2 y2 w: Nat)
     (hx1: x1 < w)
     (hx2: x2 < w)
