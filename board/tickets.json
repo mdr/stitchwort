@@ -35699,7 +35699,7 @@
     {
       "id": 5493,
       "title": "== on Char reads as a.code = b.code, not a = b, so .read and byFacts can't give a Char equation and cases fails on it; proofs fall back to DecEq.sound (2018 day 5 reactsWithIff, day 6 finiteKeep*)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5493",
       "labels": [
@@ -35708,7 +35708,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Decide whether Char's == should read as a = b (it is a one-field type: with eta by shape, a.code = b.code ↔ a = b is provable) or whether .read/byFacts should finish the step. Opus.\n",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Decide whether Char's == should read as a = b (it is a one-field type: with eta by shape, a.code = b.code ↔ a = b is provable) or whether .read/byFacts should finish the step. Opus.\n\nLane (Opus, 2 Dec): reproduced. .read on a Char == already gives a = b on main (also through match same: a == b); the gap was byFacts: a part of a fact (a side of &&) was re-evaluated unfolded, so u.kind == v.kind became u.kind.code.equal v.kind.code and read as the codes' equation. Fixed in crates/elab/src/facts.rs: a part keeps its type as the reading gave it for taking ∧ apart and reading. No std change, no hash moved. cases on an equation fact fails for every type (it splits data, ∨ and Bool only), not Char-specific. AoC: day 5 reactsWithIff forward can be (reacts => byFacts) (or (same.read, opposite.read.read)); day 6 finiteKeep* can use same.read already on main. Example examples/accept/readings-char-equation.sw.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
