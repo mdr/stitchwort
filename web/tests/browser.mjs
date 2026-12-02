@@ -1943,6 +1943,19 @@ test("the engine's stack running out in the language server is reported as E-RES
   assert.equal(await page.ev(`window.editor.stats.restarts`), 0);
 }, { ms: 150000 });
 
+// SW-1981: the worker gets the checker's restart budget (5 in 3 minutes, crates/lsp/src/lib.rs
+// `Budget`), not 3 restarts ever; past it, checking stops with the language server's notice.
+test("a repeatedly crashing language server is restarted 5 times, then stops with a notice", async (page) => {
+  overrides.set("/lsp-worker.js", `self.onmessage = ({ data }) => { if (data.init) postMessage({ crashed: "a test crash" }); };`);
+  await page.open();
+  await page.until(`window.editor?.stats?.stopped === true`, 30000, "the worker to stop");
+  assert.equal(await page.ev(`window.editor.stats.restarts`), 6, "5 restarts, then the crash that stops it");
+  assert.equal(await page.ev(`window.editor.stats.crashed`), "a test crash");
+  assert.match(await page.ev(`document.getElementById("link-notice").textContent`),
+    /^Stitchwort stopped checking after repeated internal errors\. Reload the page to start again\.$/);
+  assert.equal(await page.ev(`document.getElementById("link-notice").hidden`), false);
+}, { ms: 60000 });
+
 // SW-4871: after the engine's stack runs out in a project namespace, the new worker is handed the check
 // cache entries the old one wrote (`editor.cacheEntries`), so it replays the namespaces already checked
 // instead of checking the project again, and the namespaces that import the exhausted one (Day 2's tests
