@@ -36979,7 +36979,7 @@
     {
       "id": 5562,
       "title": "E-REFL notes on a stuck goal list the home's lemmas unordered and long (needed lemma 4th of 12): put first the lemmas mentioning every stuck function",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -36987,7 +36987,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5554's Bag pilot, 2 Dec 2026.",
+      "body": "From SW-5554's Bag pilot, 2 Dec 2026.\n\nDone on lane/SW-5570 (05494df4b): lemmas_about ranks by how many stuck functions a lemma mentions, then source order; new reject project abstract-type-lemma-order; the 7 existing 'lemmas about' snapshots unchanged.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37113,7 +37113,7 @@
     {
       "id": 5570,
       "title": "Small doc fixes from SW-5554: derive_ext.rs's header says there's no definitional proof irrelevance (docs/core.md says conversion has it); abstract-types.md §6a still says 'data all the way down' (now: proof fields and Quot.mk's type/relation are skipped); workflow.md's pre-commit section could say the hook stashes unstaged changes per commit",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5570",
       "labels": [
@@ -37121,7 +37121,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-5554, 2 Dec 2026.\n\nOrchestrator's call: done together with SW-5575 (docs crib) and SW-5562 (E-REFL lemma order) in one Sonnet lane.",
+      "body": "From SW-5554, 2 Dec 2026.\n\nOrchestrator's call: done together with SW-5575 (docs crib) and SW-5562 (E-REFL lemma order) in one Sonnet lane.\n\nDone on lane/SW-5570 (d5dcf29d0): derive_ext header, abstract-types 6a, workflow prek stash (read from prek 0.4.14's binary messages and patch folder).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37195,7 +37195,7 @@
     {
       "id": 5575,
       "title": "docs/syntax.md crib: 'namespace' comes first and imports follow it (import before namespace is E-NAMESPACE-NOT-FIRST); a std lemma like Nat.mulOne needs import Std (Nat) though the type Nat resolves without it; testing.md: task test:one hides stdout on a pass (--no-capture)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -37203,7 +37203,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "From SW-5557 (Sonnet), 2 Dec 2026: ~10 min lost writing probe files.",
+      "body": "From SW-5557 (Sonnet), 2 Dec 2026: ~10 min lost writing probe files.\n\nDone on lane/SW-5570 (b4e4d63ad): syntax.md crib (namespace first; Nat.mulOne needs import Std (Nat), both checked with a probe) and testing.md (--no-capture).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
