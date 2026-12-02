@@ -1,5 +1,5 @@
 {
-  "next": 5542,
+  "next": 5544,
   "tickets": [
     {
       "id": 47,
@@ -36584,6 +36584,38 @@
       ],
       "epic": "syntax-language",
       "body": "D3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot first, then decide on stages 1-4. D3873/D3874 still open (runtime vs definitions; bound form).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5542,
+      "title": "Friction from AoC 2026 day 2 proofs: (1) Void.absurd x with a Prop goal gives E-UNIVERSE with a Type: Type note; add a note naming x.impossible; (2) dot calls on a bare constructor of a known type (Red.backFromRed) are E-UNKNOWN-NAME: let a constructor take dot calls as values do; (3) which way a membership's Inl equation points (color = next vs next = color) isn't visible: show it in hover or the goal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC session's 2026 day 2 proofs (24bddafb6), 2 Dec 2026. (2) is user-visible syntax: guide and syntax.md if done.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5543,
+      "title": "Runtime: append Text in place when the left text is uniquely owned (as Rust String / Swift), so building text in a loop (a left fold of ++) is amortised linear instead of quadratic; check the native and JS backends too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Matt, 2 Dec 2026: 'an interesting feature to support append in place whenever we can for text. Let's have it on the backlog.' Today TextAppend (crates/rt/src/prims.rs) copies both sides into a new flat buffer (Text::join), so both folds are quadratic (SW-5533's measurements: 80,000 parts ~72 s either fold, Text.concat 1.3 s). Related: SW-5537 (profile ++, lint for Text.concat), D3873 (cost theorems describe the runtime or the definitions).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
