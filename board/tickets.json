@@ -35645,7 +35645,7 @@
     {
       "id": 5491,
       "title": "Design note: a derived constructor index for enumerations (T.index, T.count, lemmas tying them to Finite.all)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5491",
       "labels": [
@@ -35653,7 +35653,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw) hand-writes Color.position and hard-codes 6; today an enum derives Finite (Finite.all in declaration order), == and <, but no constructor index; the workaround is (Finite.all: List Color).indexOf color. Sketch to confirm or change: derive T.index: T → Nat and T.count: Nat for field-less data types, with lemmas tying them to Finite.all (Finite.all.get t.index = Some t, t.index < T.count, index injective). Open: names (index/ordinal/position; count/size); an inverse fromIndex (Nat → Option T or Fin T.count → T); types with fields via Finite.all or enums only; cost against docs/proposals/derived-instances-rethink.md; opt-in vs always. Precedents to check with sources: Haskell deriving Enum/Bounded (fromEnum/toEnum), Lean 4 deriving (e.g. toCtorIdx, Fintype/Fin equivs in Mathlib), Rust as-casts of fieldless enums, OCaml ppx. Paper lane: a design note in docs/proposals/, decisions for Matt.\n",
+      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw) hand-writes Color.position and hard-codes 6; today an enum derives Finite (Finite.all in declaration order), == and <, but no constructor index; the workaround is (Finite.all: List Color).indexOf color. Sketch to confirm or change: derive T.index: T → Nat and T.count: Nat for field-less data types, with lemmas tying them to Finite.all (Finite.all.get t.index = Some t, t.index < T.count, index injective). Open: names (index/ordinal/position; count/size); an inverse fromIndex (Nat → Option T or Fin T.count → T); types with fields via Finite.all or enums only; cost against docs/proposals/derived-instances-rethink.md; opt-in vs always. Precedents to check with sources: Haskell deriving Enum/Bounded (fromEnum/toEnum), Lean 4 deriving (e.g. toCtorIdx, Fintype/Fin equivs in Mathlib), Rust as-casts of fieldless enums, OCaml ppx. Paper lane: a design note in docs/proposals/, decisions for Matt.\n\nOpus paper lane, 2 Dec 2026, about 10 min (est. 40). Note: docs/proposals/enum-index.md (commit 25861457e). Recommends deriving T.index (the existing %tag), T.count, T.fromIndex: Nat → Option T and seven lemmas for every enumeration, always, skipped when the module declares one of the names; types with fields get nothing. Measured: the user's cases-proved workaround lemmas are refused past 64 constructors (E-CASES-BUDGET), and a < b ↔ a.position < b.position fails by cases at 6. Questions D3856 (derive for every enum), D3857 (names index/count/fromIndex), D3858 (enumerations only).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
