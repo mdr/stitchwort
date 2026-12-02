@@ -35392,7 +35392,7 @@
     {
       "id": 5477,
       "title": "test:all red: std_library::small_programs_load_only_the_library_files_they_can_use now also loads Int/Range.sw; and library_tests_run_only_under_the_library_target lists compose (composition stage 2 put compose in std); decide per test whether the expectation or the loading is wrong",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5480",
       "labels": [
@@ -35401,10 +35401,12 @@
         "sev:minor"
       ],
       "epic": "std-library",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nFirst half answered and fixed by SW-5476 (List/Toolkit's range syntax made every List import load Int/Range.sw). Remaining: library_tests_run_only_under_the_library_target lists compose.",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nFirst half answered and fixed by SW-5476 (List/Toolkit's range syntax made every List import load Int/Range.sw). Remaining: library_tests_run_only_under_the_library_target lists compose.\n\nSecond half: test expectation updated (compose's test runs under the library target). Model result: DeepSeek, worked, ~30 min for SW-5477/5479/5480 together (est. 30). Verified on main.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "cb190160e"
+      ]
     },
     {
       "id": 5478,
@@ -35426,7 +35428,7 @@
     {
       "id": 5479,
       "title": "test:all red: lint_fix::every_membership_hint_is_accounted_for (projects, lint_fix.rs:1029) fails: likely the new L-COMPOSE lint overlapping membership's lambdas, or the fix report changed; reconcile",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5480",
       "labels": [
@@ -35435,15 +35437,17 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nStale expectation: the membership fix inside a bounded quantifier would add a diagnostic, so lint_fix rightly refuses it; the test now accounts for that refusal. Model result: DeepSeek, worked (with SW-5477/5480). Verified on main.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "898799dae"
+      ]
     },
     {
       "id": 5480,
       "title": "test:all red: no_effect::a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn now sees an L-NAMED-ARGUMENTS hint ('this call passes 2 literals by position'); make the test ignore hints or change its source",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5480",
       "labels": [
@@ -35452,10 +35456,12 @@
         "sev:minor"
       ],
       "epic": "diagnostics",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nNot stale: the test's source no longer elaborated, a regression filed as SW-5490. The test was reshaped to keep its rule ((run => run ()) (u => 2); 1) plus a known-type contrast, and PARSERS names its literals. SW-5490 should restore the original source as a case. Model result: DeepSeek, worked (found the regression; reshaped rather than keeping red, see friction).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "a76cf7370"
+      ]
     },
     {
       "id": 5481,
@@ -35532,7 +35538,7 @@
     {
       "id": 5485,
       "title": "Unifier type_of gives only a constructor's outer shape ([True] is 'a List') and nothing for a variable head, so types_apart can still miss a wrongly typed approximate solution when one side is a variable function (SW-5473's first repro with a local t: List Char → Type still solved ?g := [True]); give type_of the full type where cheap, with that repro as a reject example",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5485",
       "labels": [
@@ -35541,10 +35547,14 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From SW-5473's report, 2 Dec 2026. Opus.\n\n2 Dec 2026, Opus lane: done in 169b68f76. type_of gives a constructor's full type when its fields show every parameter (ctor_type, 3 deep; else the form as before), a compact text is List Char, and first_order takes an argument's type from its head's domain when its own isn't known in full (arg_type). Three reject examples: unify-last-arguments-variable-head (the ticket's repro), -head-domain (a variable inside the argument), -constructor-type (only ctor_type catches it); all three wrongly accepted before (messages showed True.code / b.code). Variables' own types still unknown (the unifier has no context). Fmt.HangProofs --no-cache: 151.18 G instructions before, 150.93 G after (3 runs each). Tests: unify::tests + held_size_is_bounded (45), hash_stability prelude + examples, search_bench inspect test, rejected_examples sweep, tools/fmt check --no-cache: all pass.",
+      "body": "From SW-5473's report, 2 Dec 2026. Opus.\n\n2 Dec 2026, Opus lane: done in 169b68f76. type_of gives a constructor's full type when its fields show every parameter (ctor_type, 3 deep; else the form as before), a compact text is List Char, and first_order takes an argument's type from its head's domain when its own isn't known in full (arg_type). Three reject examples: unify-last-arguments-variable-head (the ticket's repro), -head-domain (a variable inside the argument), -constructor-type (only ctor_type catches it); all three wrongly accepted before (messages showed True.code / b.code). Variables' own types still unknown (the unifier has no context). Fmt.HangProofs --no-cache: 151.18 G instructions before, 150.93 G after (3 runs each). Tests: unify::tests + held_size_is_bounded (45), hash_stability prelude + examples, search_bench inspect test, rejected_examples sweep, tools/fmt check --no-cache: all pass.\n\nModel result: Opus, worked, 17 min (est. 40). unify.rs: ctor_type (a constructor's full type from fields declared with a parameter, 3 deep), Text is List Char, arg_type from the head's domain; apart split into apart + known_apart, still sure-only. Three reject examples (variable-head, head-domain, constructor-type), each wrongly accepted before. Cost -0.17% instructions on Fmt.HangProofs. Gap left: a variable's own type (unifier has no context types). Verified on main: full reject + accepted sweeps, unify, held_size, hash_stability prelude/examples, search test: 68 with DeepSeek's three; tools/fmt check --no-cache: 150.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "a5d843db8",
+        "9b1d1c260",
+        "169b68f76"
+      ]
     },
     {
       "id": 5486,
