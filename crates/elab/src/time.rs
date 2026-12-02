@@ -782,7 +782,7 @@ fn collect_callees(
         };
         for (k, (a, _)) in args.into_iter().enumerate() {
             if positions.get(k) == Some(&true)
-                && let (Term::Def(g), given) = spine(&**a)
+                && let (Term::Def(g), given) = spine(a)
                 && given.iter().all(|(_, icit)| *icit != Icit::Explicit)
                 && e.charged_by_time(*g)
                 && !out.contains(g)
