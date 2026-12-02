@@ -1,5 +1,5 @@
 {
-  "next": 5561,
+  "next": 5567,
   "tickets": [
     {
       "id": 47,
@@ -36318,7 +36318,7 @@
     {
       "id": 5525,
       "title": "W-UNREACHABLE refuter: peel Succ (Succ a = Succ b gives a = b) so length-guarded or-pattern alternatives like [_] | [_, _] in a length-3 match are refuted too, and the three AoC sites (2020 day 1 :241, 2024 day 23 :131, 2025 day 3 :274) can drop them",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5525",
       "labels": [
@@ -36467,7 +36467,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.\n\nNote merged (docs/proposals/cost-bounds.md, Fable). Finding: right fold linear / left fold quadratic holds only for the checker's definitions; on the runtime both are quadratic (++ copies both sides), only Text.concat is linear. Rec: derive f.time (one per call) beside each pure def, bounds as ordinary theorems; native cost table = runtime's, audited against machine instruction counts; stage 0 hand pilot (Sonnet 45). D3872-D3874 on the decisions page. Findings → SW-5535 (Map balance), SW-5536 (steps CLI), SW-5537 (Text ++ perf). Model result: Fable, worked, ~13 min (est. 60).\n\nD3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot (stage 0) first. D3873, D3874 open.\n\nD3873 (Matt, 2 Dec 2026 12:15): accept: cost theorems describe the running program; built-in costs in a std table audited against machine instruction counts. (SW-5543 in-place append would change Text.append's entry.) D3874 open.\n\nD3874 (Matt, 2 Dec 2026 12:16): accept: explicit bounds, exact where they exist, ∃ c d with named measures for public statements; no O notation yet.",
+      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.\n\nNote merged (docs/proposals/cost-bounds.md, Fable). Finding: right fold linear / left fold quadratic holds only for the checker's definitions; on the runtime both are quadratic (++ copies both sides), only Text.concat is linear. Rec: derive f.time (one per call) beside each pure def, bounds as ordinary theorems; native cost table = runtime's, audited against machine instruction counts; stage 0 hand pilot (Sonnet 45). D3872-D3874 on the decisions page. Findings → SW-5535 (Map balance), SW-5536 (steps CLI), SW-5537 (Text ++ perf). Model result: Fable, worked, ~13 min (est. 60).\n\nD3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot (stage 0) first. D3873, D3874 open.\n\nD3873 (Matt, 2 Dec 2026 12:15): accept: cost theorems describe the running program; built-in costs in a std table audited against machine instruction counts. (SW-5543 in-place append would change Text.append's entry.) D3874 open.\n\nD3874 (Matt, 2 Dec 2026 12:16): accept: explicit bounds, exact where they exist, ∃ c d with named measures for public statements; no O notation yet.\n\nMatt, 2 Dec 2026, asked whether deriving f.time beside each pure function hurts compile times. Orchestrator's answer and requirement for stage 2: generate f.time on demand only (when a theorem or hover names it, then cached), as library equations are already (equations.rs:69, D2178: eager 'cost every start'); stage 2's report must measure check time on a few std namespaces and AoC days with and without it. Also D3876 (O contracts, exact counts internal; no @[bound] annotation, the O form marks the contract) open.\n\nD3875 (Matt, 2 Dec 2026 13:48): accept: stages 1-4, one at a time, each merged before the next. D3876 (13:48): accept: public bounds written and shown as f.time ∈ O(…) where n := …, the O form marks the contract (no annotation); exact counts are internal lemmas. Replaces D3874's 'no O'. End-state sketch: https://claude.ai/artifact/XFNueMYtDWwcMdwQvHphHv",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
@@ -36735,9 +36735,9 @@
     {
       "id": 5549,
       "title": "Colour rewrite's contextual words as keywords in VS Code and the playground: 'at' (and 'repeatedly') after a rewrite's rules are white today, read as a variable; mark them through the language server's semantic tokens (they're names elsewhere), and the TextMate grammar where it can tell from context",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5549",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -36823,7 +36823,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.",
+      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.\n\n2 Dec 2026: the AoC session has pushed 2018 days 2 and 4 onto Bag's API (b23649b63); no .counts/.positive left in 2018/2026. Remaining outside users: 2021 day 5 (Day05.sw:60) and Aoc/Common/Life.sw:14, ours to move before or with this merge. Bag.memCountsValuesFromList is now unused in aoc.\n\nPilot done (Opus, ~13 min): Bag abstract; 1 new function (Bag.toMap), 8 lemmas (51 lines), 8 statements restated with no proof changes, no std proof outside Bag.sw changed, AoC moves ~5 min a day (2021 d5, 2024 d11, Common/Life). Report docs/reviews/SW-5554-bag-pilot.md. Findings: rule 3 refuses closed Bag/Map equalities (proof fields, Quot.mk) → fixing in lane; F2 def in home doesn't unfold earlier sealed functions → fixing; E-ABSTRACT lists internals (needs @[internal], SW-2037); lemma notes unordered. Orchestrator's call (follows D3868): generated T.ext of an abstract type is home-only; nested induction through an abstract type deferred to Map's stage. Rule-3 change gets an independent Opus review before merge.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -36923,6 +36923,102 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-1382 stage 2 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5561,
+      "title": "Audit note: when 'no input made the hypotheses true (0 of N cases)', suggest generalising the hypothesis's argument (e.g. state the lemma for any list and filter at the use), as a filtered-map hypothesis on AoC 2018 day 4 did",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "audit-fuzzing",
+      "body": "From the AoC session, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5562,
+      "title": "E-REFL notes on a stuck goal list the home's lemmas unordered and long (needed lemma 4th of 12): put first the lemmas mentioning every stuck function",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5554's Bag pilot, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5563,
+      "title": "Cost bounds stage 1: a call counter in the reference evaluator, and an audit test comparing hand-written time functions (the cost pilot's) with real call counts on sample inputs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5564,
+      "title": "Cost bounds stage 2: derive f.time beside pure definitions with first-order calls (structural, decreasing, mutual), generated on demand only (when named, then cached, as library equations are); measure check time with and without; the pilot switches to derived ones",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5565,
+      "title": "Cost bounds stage 3: function and dictionary parameters (gTime), time lemmas for List.map/filter/foldl; the O library and syntax (f.time ∈ O(g) where n := …, sums, products, composition, inclusion) and its display in hover and stitchwort doc (D3876)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5566,
+      "title": "Cost bounds stage 4: the natives' cost table per D3873 (runtime costs, e.g. Text.append.time a b = a.length + b.length + 1), with a growth audit timing each native at growing sizes on the machine",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
