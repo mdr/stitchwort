@@ -1974,6 +1974,66 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   dictionary that is neither its parameter nor a known instance (a
   superclass taken from one, `ord.eq`).
 
+### Lemmas about `{Fail}` computations
+
+A lemma about `f.failTime` of a function that really fails needs no special
+care: state it about the concrete definition and the elaborator reads the
+row off `f`'s type. Here the std lemma `List.mapFailTimeLe` (a map up to its
+first failure costs at most what the pure map does) is used at `small`:
+
+```
+import Std (Fail, List, Nat)
+
+def small (n: Nat): {Fail} Nat := if n < 3 then n else Fail.fail "too big"
+
+theorem mapSmallAtMost ∀ (xs: List Nat):
+    List.map.failTime xs small (n => small.time n)
+      ≤ xs.sumBy (n => small.time n) + xs.length + 1 :=
+  List.mapFailTimeLe xs small (n => small.time n)
+```
+
+A lemma that holds for every computation that can only fail is stated about
+`Effect.Comp op res b` (a computation whose operations are `op` and whose
+answer to operation `o` has type `res o`), with `[op: Type]` and `[res: op →
+Type]` as implicit parameters, so it covers `{Fail}`, `{Abort}` and the
+others at once. These are written in std, in `crates/elab/src/std/List/Time.sw`
+(`List.mapFailTimeLe`, `List.mapFailTimeAtMost`), and a program uses them as
+above rather than restating them: the row, `Effect.Effects.Ops op res`, is
+internal to std (`E-STD-INTERNAL` where a program names it).
+
+- **`f.failTime` takes the same implicit arguments as `f`** (for
+  `List.map.failTime`: `[a: Type] [e: Effect.Effects] [div: Effect.Divergence]
+  [b: Type]`, then `xs f fTime`), but they don't show at a call. `e` is the
+  row of the function it is given, and `div` its divergence; in a std lemma
+  over `Comp op res`, `e` is `Ops op res`, given as `[e := Effect.Effects.Ops
+  op res]` (an implicit argument given by name with `[name := …]`, as
+  std's `List/Time.sw` does).
+- **When the elaborator can't infer them it silently picks the empty row**,
+  `Total`, and `b := Comp op res Nat` (it takes `f`'s result type, `Comp op
+  res Nat`, for the plain value `b`). Nothing is reported where it is
+  written; the statement means something else and the error appears where it
+  is used. A program that states `List.map.failTime xs f fTime` over a generic
+  `f: Nat → Effect.Comp op res Nat` and proves it with `List.mapFailTimeLe xs
+  f fTime` gets `E-TYPE-MISMATCH`, "the two types differ only in arguments the
+  compiler fills in": the expected type shows `List.map.failTime [Nat]
+  [Empty] [Total] [Comp op res Nat] xs f fTime` and the lemma's
+  `List.map.failTime [Nat] [Ops op res] [Total] [Nat] xs f fTime`. If the
+  brackets in such a mismatch differ, an implicit argument of `failTime` was
+  not inferred. Pass the lemma from std rather than restating it, or, for a
+  concrete function, keep `f` as the definition's own name (so its type gives
+  the row) as in the example above. In std, write `[e := Effect.Effects.Ops
+  op res]` on every `failTime` in the statement and the proof, as
+  `List.mapFailTimeLe` does.
+
+To read what a time function does before writing a lemma about it, print its
+term: `stitchwort dev term --std List.map.failTime` (add `--type` for the
+implicit arguments' names above, `--full` for the arms of its `match`es).
+For a project's definition, name it in full with `--project DIR` instead of
+`--std` (`docs/testing.md`, `dev term`). It loads the library or namespace
+without the check cache, so each run takes 20-30 s for a std time function
+(26 s for `List.map.failTime`, 2 Dec 2026, under load); use it to read one
+derived function, not in a loop.
+
 ### Time bounds: `O`
 
 **`f.time ∈ O(g) where n := …`** (D3876, stage 3) states a bound with its
