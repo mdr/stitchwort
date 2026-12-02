@@ -63,4 +63,4 @@ def KeepsRules (onDuty: Bool): (records: List Record) → Prop
   | [{ time = _, event = BeginsShift _ }, ..rest] => KeepsRules True rest
   | [{ time = sleep, event = FallsAsleep }, { time = wake, event = WakesUp }, ..rest] =>
     onDuty ∧ sleep.hour = 0 ∧ wake.hour = 0 ∧ sleep.sameDay wake ∧ KeepsRules onDuty rest
-  | _ => False
+  | _ => Void
