@@ -1427,12 +1427,14 @@ impl Elaborator {
                     // A replay applies no imports, but a link means what
                     // the file's imports make it mean (two imports of a
                     // name make it ambiguous), as when the namespace is
-                    // elaborated: so they are applied for the links alone.
-                    // Their errors were reported with the entry's.
+                    // elaborated: so they are applied, for the links and,
+                    // as after elaborating, until the namespace is left,
+                    // whose hover texts write names as the file's imports
+                    // allow (`record_symbol_texts`). Their errors were
+                    // reported with the entry's.
                     self.add_file_imports(files, &vec![0; files.len()], false, &mut Vec::new());
                     self.add_file_imports(files, &vec![0; files.len()], true, &mut Vec::new());
                     warnings.extend(self.doc_link_warnings(files));
-                    self.scope.clear_imports();
                     self.commit(transaction);
                     return (warnings, true);
                 }
