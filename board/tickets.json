@@ -36181,7 +36181,7 @@
     {
       "id": 5519,
       "title": "AoC: delete the arms the new W-UNREACHABLE flags for number equations (SW-5512), and a core-warning guard: the_library_has_no_unreachable_arms didn't see core/prelude warnings, which reach every user check",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5519",
       "labels": [
@@ -36189,15 +36189,17 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From SW-5512, 2 Dec 2026. Grep's lower bound: Common/Proofs/Placement; 2020 Day16/Proofs/Unique, Day20/Proofs/Orientations; 2024 Day05/Proofs/Part2, Day17/Proofs/Search, Day22/Proofs/Keys, Day22/Proofs/Step, Day24/Proofs/Sums; 2025 Day02/Proofs/Part2, Day04/Proofs/Rounds, Day09/Proofs/Floor; the whole-aoc check's warnings are the real list (Overmind). aoc/ is the AoC session's: offer it there first. Also: %matchN refutation helpers repeat per theorem (same hashes) — look only if prelude size matters.\n\nAoC session (Matt), 2 Dec: go ahead with an orchestrator lane; none of the listed files are in 2018/2026 (theirs). Orchestrator is scanning aoc/ and games/rogue for the real list first (whole check in the background), then a lane deletes the arms.",
+      "body": "From SW-5512, 2 Dec 2026. Grep's lower bound: Common/Proofs/Placement; 2020 Day16/Proofs/Unique, Day20/Proofs/Orientations; 2024 Day05/Proofs/Part2, Day17/Proofs/Search, Day22/Proofs/Keys, Day22/Proofs/Step, Day24/Proofs/Sums; 2025 Day02/Proofs/Part2, Day04/Proofs/Rounds, Day09/Proofs/Floor; the whole-aoc check's warnings are the real list (Overmind). aoc/ is the AoC session's: offer it there first. Also: %matchN refutation helpers repeat per theorem (same hashes) — look only if prelude size matters.\n\nAoC session (Matt), 2 Dec: go ahead with an orchestrator lane; none of the listed files are in 2018/2026 (theirs). Orchestrator is scanning aoc/ and games/rogue for the real list first (whole check in the background), then a lane deletes the arms.\n\nMerged (cherry-picked from the DeepSeek clone): unreachable arms deleted in 10 aoc files (Common Placement; 2020 d1, d14, d16, d20; 2021 d15; 2024 d23; 2025 d3, d9), 24 lines; at 3 sites only an or-pattern alternative (the rest is needed: SW-5525). Verified: each namespace checked on main. Model result: DeepSeek, worked.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "172998037"
+      ]
     },
     {
       "id": 5520,
       "title": "Bag.entries: each distinct item with its count, with lemmas; move AoC off .toBag.counts",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5520",
       "labels": [
@@ -36205,10 +36207,14 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt, via the AoC 2018 session, 2 Dec 2026: Bag has no function giving each distinct item with its count, so callers reach into the representation (2026 day 1: idCounts = ids.toBag.counts.toList; Ranking.sw works through Map.memToList and Map.keysDistinct on .counts). bag.toList repeats items; toSet drops counts.\nAdd Bag.entries: List (k, Nat), each distinct item once with its count, in item order (name: orchestrator's call, 'entries', since toList is the repeated items; Map's pairs are Map.toList), with lemmas so proofs never need the map: (x, n) ∈ bag.entries ↔ 0 < n ∧ bag.count x = n; (bag.entries.map .fst).Distinct; the entries' items are bag.toSet; sumBy .snd = bag.size; sorted by item. Then move 2026 day 1 (idCounts = ids.toBag.entries; Ranking.sw drops its Map steps) and the other aoc .toBag.counts / .counts.toList uses that read better with it (8 files; coordinate: the AoC session is fixing day 1's pipe meanwhile, so pull first). Also note in the ticket: Matt raised encapsulation of a library type's representation (Bag's counts field); the AoC session is discussing it with him.\n\nLane: Bag.entries + 5 lemmas in Bag.sw, guide and syntax.md lines; 2026 day 1 and 2025 day 8 moved (sizes uses .entries |> .map .snd, proofs Map-free). Left on .counts (need the Map): 2024 day 11 (iterates blinkCounts on a Map), 2021 day 5 (Map.filter), 2018 day 4 (Scores over a Map), 2025 day 8 not in these. Tests: check --std Bag, std test Bag (10 pass), unreachable_arms, hash_stability::prelude (7 added lines), audit Std.Bag 47 pass, guide test, check of Day01 and Day08.",
+      "body": "Matt, via the AoC 2018 session, 2 Dec 2026: Bag has no function giving each distinct item with its count, so callers reach into the representation (2026 day 1: idCounts = ids.toBag.counts.toList; Ranking.sw works through Map.memToList and Map.keysDistinct on .counts). bag.toList repeats items; toSet drops counts.\nAdd Bag.entries: List (k, Nat), each distinct item once with its count, in item order (name: orchestrator's call, 'entries', since toList is the repeated items; Map's pairs are Map.toList), with lemmas so proofs never need the map: (x, n) ∈ bag.entries ↔ 0 < n ∧ bag.count x = n; (bag.entries.map .fst).Distinct; the entries' items are bag.toSet; sumBy .snd = bag.size; sorted by item. Then move 2026 day 1 (idCounts = ids.toBag.entries; Ranking.sw drops its Map steps) and the other aoc .toBag.counts / .counts.toList uses that read better with it (8 files; coordinate: the AoC session is fixing day 1's pipe meanwhile, so pull first). Also note in the ticket: Matt raised encapsulation of a library type's representation (Bag's counts field); the AoC session is discussing it with him.\n\nLane: Bag.entries + 5 lemmas in Bag.sw, guide and syntax.md lines; 2026 day 1 and 2025 day 8 moved (sizes uses .entries |> .map .snd, proofs Map-free). Left on .counts (need the Map): 2024 day 11 (iterates blinkCounts on a Map), 2021 day 5 (Map.filter), 2018 day 4 (Scores over a Map), 2025 day 8 not in these. Tests: check --std Bag, std test Bag (10 pass), unreachable_arms, hash_stability::prelude (7 added lines), audit Std.Bag 47 pass, guide test, check of Day01 and Day08.\n\nMerged: Bag.entries (= counts.toList) with memEntries, entriesDistinct, entriesAscend, memEntriesItems, sumEntries (statements checked against names). 2026 day 1 idCounts = ids.toBag.entries, Ranking.sw Map-free; 2025 day 8 Circuits.sizes and Proofs/Sizes.sw moved. Not moved (need Map ops): 2024 d11, 2021 d5, 2018 d4. Verified on main: prelude, unreachable arms, Bag tests 10/10, AoC checks; guide test. Model result: Sonnet, worked, ~7 min (est. 45).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "541861d50",
+        "63f84ee91",
+        "44353b838"
+      ]
     },
     {
       "id": 5521,
