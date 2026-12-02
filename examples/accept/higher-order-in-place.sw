@@ -40,3 +40,20 @@ def addInPlace (t: Text): {Fail} Nat := ((a b => parse a + parse b) t) t
 
 test "bracketed call performs" :=
   Fail.toOption (() => addBracketed "1") == Some 2 && Fail.toOption (() => addInPlace "1") == Some 2
+
+-- A lambda called in place whose body is a sequence performs what its
+-- lines do: here nothing, so each call is a plain `Nat` (SW-5490).
+def sequenceInPlace: Nat := (x => (x; 1)) 2
+
+def sequenceGivenLambda: Nat := (run => (run (); 1)) (u => 2)
+
+def two (u: ()): Nat := 2
+
+def sequenceGivenFunction: Nat := (run => (run (); 1)) two
+
+test "sequence in place" := sequenceInPlace + sequenceGivenLambda + sequenceGivenFunction == 3
+
+-- A line that performs makes the call perform.
+def sequenceParses (t: Text): {Fail} Nat := (x => (parse x; 1)) t
+
+test "sequence in place performs" := Fail.toOption (() => sequenceParses "2") == None

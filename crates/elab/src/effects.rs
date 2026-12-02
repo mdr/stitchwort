@@ -2786,7 +2786,7 @@ fn call_performs(cx: &Ctx, expr: &Expr, extra: usize, live: bool) -> Result<bool
         }
         other => match lambda_body_reached(other, explicit) {
             // A lambda called in place, `(x => parse x) t`, runs its body.
-            Some(body) => may_perform(cx, body)?,
+            Some(body) => body_performs(cx, body, live)?,
             None => match bracketed_call(cx, other) {
                 // `(f a) b` is the call `f a b`, so it performs what `f`
                 // does given both; `(f a)` alone is judged as a call of
@@ -2820,6 +2820,30 @@ fn bracketed_call<'e>(cx: &Ctx, head: &'e Expr) -> Option<&'e Expr> {
         Expr::Var(name) if crate::defaults::of_name(cx, &name.text).is_some() => None,
         Expr::Var(_) | Expr::Field(..) | Expr::Lam(..) | Expr::TypedLam(..) => Some(inner),
         _ => None,
+    }
+}
+
+/// Whether `body`, the body of a lambda called in place, performs
+/// abilities. A sequence `a; b` is judged by its lines: [`walk`] counts
+/// every sequence as performing, since a block is elaborated as a
+/// computation, but a call of `x => (x; 1)` runs nothing, and checked as
+/// a computation its result type `?t x`, applied to an argument that
+/// isn't a variable, can't be solved (SW-5490).
+fn body_performs(cx: &Ctx, body: &Expr, live: bool) -> Result<bool> {
+    let mut body = body;
+    loop {
+        while let Expr::Bracketed(inner, _) = body {
+            body = inner;
+        }
+        match body {
+            Expr::Seq(first, rest) => {
+                if walk(cx, first, None, live)? {
+                    return Ok(true);
+                }
+                body = rest;
+            }
+            _ => return walk(cx, body, None, live),
+        }
     }
 }
 

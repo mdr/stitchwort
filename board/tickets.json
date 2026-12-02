@@ -35632,7 +35632,7 @@
     {
       "id": 5490,
       "title": "Regression: an in-place lambda whose body is a sequence, (x => (x; 1)) 2, fails with E-TYPE-MISMATCH (since 1 Dec, SW-5435 or SW-5451)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5490",
       "labels": [
@@ -35641,7 +35641,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "An in-place lambda whose body is a sequence no longer elaborates: `def f(): Nat := (x => (x; 1)) 2` gives E-TYPE-MISMATCH \"expected Nat, but this has type _ 2\"; likewise `(run => (run (); 1)) (u => 2)` and with a named function argument. It elaborated before 1 Dec (it was no_effect::a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn's source; that test was reshaped around it in SW-5480, a76cf7370).\n\nDeepSeek's reading (SW-5480): suspect SW-5435 (1 Dec 17:35): lambda_body_reached makes such a call 'perform what its body does', so the call takes the computation path (comp_app); SW-5451 (in-place lambdas take their argument types) is the other candidate. Reproduce, bisect by reading first, fix, and add the three forms as an accepted example; restore the test's original source as a second case.\n",
+      "body": "An in-place lambda whose body is a sequence no longer elaborates: `def f(): Nat := (x => (x; 1)) 2` gives E-TYPE-MISMATCH \"expected Nat, but this has type _ 2\"; likewise `(run => (run (); 1)) (u => 2)` and with a named function argument. It elaborated before 1 Dec (it was no_effect::a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn's source; that test was reshaped around it in SW-5480, a76cf7370).\n\nDeepSeek's reading (SW-5480): suspect SW-5435 (1 Dec 17:35): lambda_body_reached makes such a call 'perform what its body does', so the call takes the computation path (comp_app); SW-5451 (in-place lambdas take their argument types) is the other candidate. Reproduce, bisect by reading first, fix, and add the three forms as an accepted example; restore the test's original source as a second case.\n\nLane (Opus, 2 Dec, 736b09798): cause SW-5435. call_performs judged an in-place lambda's call by may_perform(body), and the walk counts every Seq as performing, so the call took comp_app, where the lambda's result type ?t x applied to a non-variable argument can't be solved. Fix: effects::body_performs judges a sequence body by its lines (only in that branch; the walk's Seq rule and later_may_settle_row untouched). The three forms are in examples/accept/higher-order-in-place.sw (shown failing with main's binary), plus (x => (parse x; 1)) t still performing; the named-function form warns W-NO-EFFECT on the line run (), as it should. no_effect's original source restored as an extra assertion. No existing hash moved. Tests: test:example (8 examples incl. SW-5435/5451's), no_effect:: 14, unify::tests 44, held_size_is_bounded, hash_stability::prelude/examples, recursion:: 3, rejected sweep, tools/fmt check --no-cache: 150 namespaces, all pass.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

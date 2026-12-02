@@ -97,10 +97,9 @@ fn a_unit_line_does_not_warn() {
 #[test]
 fn a_call_of_a_parameter_whose_type_is_not_known_yet_does_not_warn() {
     // The line's type is `run`'s result, and `run`'s type is the unknown the
-    // argument `(u => 2)` fills, so the line may still become a computation.
-    // (The call is the lambda's, not a line inside it: a lambda whose body is
-    // a sequence doesn't elaborate when it is called in place, `(x => (x; 1))
-    // 2`, so a line inside one can't be checked today.)
+    // argument `(u => 2)` fills, so the line may still become a computation:
+    // a line inside the lambda, and the lambda's call as a line.
+    assert!(warnings("def f(): Nat := (run => (run (); 1)) (u => 2)\n").is_empty());
     assert!(warnings("def f(): Nat := ((run => run ()) (u => 2); 1)\n").is_empty());
     // With the argument a function of a known type, the line's type is known
     // and is no computation, so it warns.
