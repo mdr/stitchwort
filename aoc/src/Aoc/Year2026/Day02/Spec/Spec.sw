@@ -10,7 +10,7 @@
 
 namespace Aoc.Year2026.Day02.Spec
 import Aoc.Year2026.Day02 (..)
-import Std (Eq, List, Nat, NonEmptyList, Option, Stream, Void)
+import Std (Eq, Fin, Finite, List, Nat, NonEmptyList, Option, Stream, Void)
 
 --| The waypoints' colours, from waypoint 0, forever.
 def waypoints: Stream Color := Stream.cycle { head = Red, tail = [Orange, Yellow, Green, Blue, Violet] }
@@ -31,21 +31,19 @@ theorem waypointsAfterLaps ∀ (position: Nat): waypointsAfter position = waypoi
           Eq.cong waypoints.at (arithmetic [Nat.divModEq position 6])
         _ = waypoints.at (position % 6 + 1 + ahead) := Stream.cycleAtLaps _ (position / 6) (position % 6 + 1 + ahead))
 
---| Every colour is among the six waypoints after any position: after each
---| of the first six, the search computes to `Some`, and every position is
---| like one of those (`waypointsAfterLaps`).
+--| Every colour is among the six waypoints after any position: every
+--| position is like one of the first six (`waypointsAfterLaps`), and after
+--| each of those the search finds each colour, checked by computing.
 theorem alwaysFound ∀ (position: Nat) (target: Color): (waypointsAfter position).findIndex 6 (== target) ≠ None :=
-  let firstSix: ∀ (place: Nat) (small: place < 6) => (waypointsAfter place).findIndex 6 (== target) ≠ None :=
-    place small =>
-      match place with
-        | 0 => cases target
-        | 1 => cases target
-        | 2 => cases target
-        | 3 => cases target
-        | 4 => cases target
-        | 5 => cases target
-        | Succ (Succ (Succ (Succ (Succ (Succ _))))) => arithmetic [small]
-  rewrite waypointsAfterLaps position then firstSix (position % 6) (Nat.modLess position 6 arithmetic)
+  let small := Nat.modLess position 6 arithmetic
+  let place := Fin.ofNatLt 6 (position % 6) small
+  let found :=
+    Finite.check (((place, target)) => (waypointsAfter place.toNat).findIndex 6 (== target) |> .isSome) byComputing (
+      place,
+      target
+    )
+  missing =>
+    rewrite Fin.toNatOfNatLt 6 (position % 6) small, <- waypointsAfterLaps position, missing at found then byFacts
 
 --| The position of the very next waypoint of the target colour.
 def nextOf (position: Nat) (target: Color): Nat := match found: (waypointsAfter position).findIndex 6 (== target) with
