@@ -296,3 +296,81 @@ theorem List.sortWithTimeBound ∀ (k: Nat):
       = 8 * (k + 1) * (args.fst.length * (args.fst.length.log2 + 1)) :=
       algebra
     arithmetic [bound, regroup])
+
+--| `Ordering.isLessEq` is one call.
+theorem Ordering.isLessEqTimeIs ∀ (order: Ordering): Ordering.isLessEq.time order = 1 := cases order
+
+--| `List.sortBy` is `List.sortWith` by "the comparison's result is at most
+--| `LessEq`", which is one call more per comparison, and one call more.
+theorem List.sortByTimeIs ∀ (xs: List a) (cmp: a → a → Ordering) (cmpTime: a → a → Nat):
+    List.sortBy.time xs cmp cmpTime
+      = List.sortWith.time xs (x y => Ordering.isLessEq (cmp x y)) (x y =>
+        cmpTime x y + Ordering.isLessEq.time (cmp x y))
+        + 1 :=
+  byComputing
+
+--| `List.sortBy` with a comparison that costs at most `k` a call makes at
+--| most `8 * (k + 2) * n * (n.log2 + 1) + 4` calls on a list of `n` elements:
+--| [`List.sortWithTimeAtMost`] with each comparison one call dearer.
+theorem List.sortByTimeAtMost ∀ (xs: List a) (cmp: a → a → Ordering) (cmpTime: a → a → Nat) (k: Nat)
+    (most: ∀ (x y: a) => cmpTime x y ≤ k):
+    List.sortBy.time xs cmp cmpTime ≤ 8 * (k + 2) * xs.length * (xs.length.log2 + 1) + 4 :=
+  let sorted :=
+    List.sortWithTimeAtMost xs
+      (x y => Ordering.isLessEq (cmp x y))
+      (x y => cmpTime x y + Ordering.isLessEq.time (cmp x y))
+      (k + 1)
+      (x y => arithmetic [most x y, Ordering.isLessEqTimeIs (cmp x y)])
+  arithmetic [List.sortByTimeIs xs cmp cmpTime, sorted]
+
+--| `List.sortOn` sorts by a comparison of the keys, which costs the two
+--| keys' and the key `Ord`'s comparison's, and one call more.
+theorem List.sortOnTimeIs ∀ [auto ord: Ord k] (xs: List a) (key: a → k) (keyTime: a → Nat) (compareTime: k → k → Nat):
+    List.sortOn.time xs key keyTime compareTime
+      = List.sortBy.time xs (x y => Ord.compare (key x) (key y)) (x y =>
+        keyTime x + keyTime y + (1 + compareTime (key x) (key y)))
+        + 1 :=
+  byComputing
+
+--| `List.sortOn` with a key costing at most `j` a call and a key comparison
+--| costing at most `c` makes at most `8 * (2 * j + c + 3) * n * (n.log2 + 1) + 5`
+--| calls on a list of `n` elements.
+theorem List.sortOnTimeAtMost ∀ [auto ord: Ord k] (xs: List a) (key: a → k) (keyTime: a → Nat)
+    (compareTime: k → k → Nat) (j c: Nat)
+    (mostKey: ∀ (x: a) => keyTime x ≤ j)
+    (mostCompare: ∀ (x y: k) => compareTime x y ≤ c):
+    List.sortOn.time xs key keyTime compareTime ≤ 8 * (2 * j + c + 3) * xs.length * (xs.length.log2 + 1) + 5 :=
+  let sorted :=
+    List.sortByTimeAtMost xs
+      (x y => Ord.compare (key x) (key y))
+      (x y => keyTime x + keyTime y + (1 + compareTime (key x) (key y)))
+      (2 * j + c + 1)
+      (x y => arithmetic [mostKey x, mostKey y, mostCompare (key x) (key y)])
+  arithmetic [List.sortOnTimeIs xs key keyTime compareTime, sorted]
+
+--| `List.sortOnDescending` is `List.sortOn` with the two keys' roles swapped:
+--| the same cost, and one call more.
+theorem List.sortOnDescendingTimeIs ∀ [auto ord: Ord k] (xs: List a) (key: a → k)
+    (keyTime: a → Nat) (compareTime: k → k → Nat):
+    List.sortOnDescending.time xs key keyTime compareTime
+      = List.sortBy.time xs (x y => Ord.compare (key y) (key x)) (x y =>
+        keyTime y + keyTime x + (1 + compareTime (key y) (key x)))
+        + 1 :=
+  byComputing
+
+--| `List.sortOnDescending` with a key costing at most `j` a call and a key
+--| comparison costing at most `c` makes at most `8 * (2 * j + c + 3) * n *
+--| (n.log2 + 1) + 5` calls on a list of `n` elements, as `List.sortOn` does.
+theorem List.sortOnDescendingTimeAtMost ∀ [auto ord: Ord k] (xs: List a) (key: a → k) (keyTime: a → Nat)
+    (compareTime: k → k → Nat) (j c: Nat)
+    (mostKey: ∀ (x: a) => keyTime x ≤ j)
+    (mostCompare: ∀ (x y: k) => compareTime x y ≤ c):
+    List.sortOnDescending.time xs key keyTime compareTime
+      ≤ 8 * (2 * j + c + 3) * xs.length * (xs.length.log2 + 1) + 5 :=
+  let sorted :=
+    List.sortByTimeAtMost xs
+      (x y => Ord.compare (key y) (key x))
+      (x y => keyTime y + keyTime x + (1 + compareTime (key y) (key x)))
+      (2 * j + c + 1)
+      (x y => arithmetic [mostKey x, mostKey y, mostCompare (key y) (key x)])
+  arithmetic [List.sortOnDescendingTimeIs xs key keyTime compareTime, sorted]
