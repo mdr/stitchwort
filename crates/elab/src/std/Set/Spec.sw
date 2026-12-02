@@ -662,6 +662,19 @@ theorem Set.induction ∀ [auto ord: Ord k] [p: Set k → Prop] (base: p Set.emp
 
 theorem Set.sizeEmpty [auto ord: Ord k]: Set.size (Set.empty: Set k) = 0 := byComputing
 
+--| A set's list of keys has no repeats.
+theorem Set.toListDistinct ∀ (s: Set k [ord := o]): List.Distinct (Set.toList s) := Map.keysDistinct s.items
+
+--| Inserting adds one key unless the set holds it already.
+theorem Set.sizeInsert ∀ [auto ord: Ord k] (s: Set k) (key: k):
+    Set.size (Set.insert s key) = (if key ∈ s then Set.size s else Set.size s + 1) :=
+  Map.sizeInsert s.items key ()
+
+--| Removing takes one key away if the set holds it, and changes nothing otherwise.
+theorem Set.sizeRemove ∀ [auto ord: Ord k] (s: Set k) (key: k):
+    Set.size (Set.remove s key) = (if key ∈ s then Set.size s - 1 else Set.size s) :=
+  Map.sizeRemove s.items key
+
 --| Inserting a new key adds one.
 theorem Set.sizeInsertNew ∀ [auto ord: Ord k] (s: Set k) (key: k)
     (absent: Set.contains s key = False):

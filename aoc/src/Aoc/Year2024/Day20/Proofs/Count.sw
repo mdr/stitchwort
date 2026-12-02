@@ -66,7 +66,7 @@ theorem distinctCounted ∀ (racetrack: Racetrack) (fromStart toEnd: Map Positio
     (countedFrom fromStart toEnd honest length threshold)
     (.start)
     racetrack.track.toList
-    (Map.keysDistinct racetrack.track.items)
+    (Set.toListDistinct racetrack.track)
     (start member =>
       match got: fromStart.get start with
         | Some before =>
@@ -86,7 +86,7 @@ theorem distinctCounted ∀ (racetrack: Racetrack) (fromStart toEnd: Map Positio
 --| A position listed by the track is on it, and the other way round.
 theorem listedOnTrack ∀ (racetrack: Racetrack) (position: Position):
     (position ∈ racetrack.track.toList) ↔ (onTrack racetrack position = True) :=
-  Map.memKeys racetrack.track.items position
+  Set.memToList racetrack.track position
 
 --| Every cheat counted saves at least the threshold.
 theorem countedSound ∀ (racetrack: Racetrack)

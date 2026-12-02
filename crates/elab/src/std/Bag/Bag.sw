@@ -184,8 +184,8 @@ theorem Bag.countAddCount ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat):
   match n with
     | Zero => arithmetic
     | Succ m =>
-      let reached: (bag.addCount x (Succ m)).count x = Map.Tree.combine Nat.add (Succ m) (Map.get bag.counts x) :=
-        rewrite Map.getInsertWith bag.counts x (Succ m) Nat.add
+      let reached: (bag.addCount x (Succ m)).count x = Map.combine Nat.add (Succ m) (Map.get bag.counts x) :=
+        rewrite Map.getInsertWithCombine bag.counts x (Succ m) Nat.add
       rewrite reached then
         match old: Map.get bag.counts x with
           | None => byComputing

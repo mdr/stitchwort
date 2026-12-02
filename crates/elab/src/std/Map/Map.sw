@@ -1338,6 +1338,15 @@ theorem Map.getInsertWith ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v)
     (r => Map.Raw.getInsertWith f key value r)
     m
 
+--| What `Map.insertWith m key value f` stores at `key`, given what was there: `value` when
+--| nothing was, else `f value old` ([`Map.getInsertWithCombine`]).
+def Map.combine (f: v → v → v) (value: v) (old: Option v): v := Map.Tree.combine f value old
+
+--| `insertWith` stores `Map.combine f value old` at the key, `old` being what `get` found before.
+theorem Map.getInsertWithCombine ∀ [auto ord: Ord k] (m: Map k v) (key: k) (value: v) (f: v → v → v):
+    Map.get (Map.insertWith m key value f) key = Some (Map.combine f value (Map.get m key)) :=
+  Map.getInsertWith m key value f
+
 theorem Map.getMap ∀ [auto ord: Ord k] (m: Map k v) (key: k) (f: v → w):
     Map.get (Map.map m f) key = Option.map (Map.get m key) f :=
   Map.indRaw [p := m' => Map.get (Map.map m' f) key = Option.map (Map.get m' key) f] (r => Map.Raw.getMap r key f) m
