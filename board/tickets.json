@@ -1,5 +1,5 @@
 {
-  "next": 5528,
+  "next": 5530,
   "tickets": [
     {
       "id": 47,
@@ -36006,7 +36006,7 @@
     {
       "id": 5509,
       "title": "Derived declarations: report a derivation's elaboration failure (internal error, or STITCHWORT_TRACE_DERIVE) instead of dropping it silently (T.ext, enum index family); and when the clash rule removes the enum family, c.index's 'no field or function' could name the module's own declaration as the reason",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5509",
       "labels": [
@@ -36014,11 +36014,13 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5491, 2 Dec 2026: finding why indexInjective and fromIndexBelow failed took a temporary eprintln (~10 min).",
+      "body": "From SW-5491, 2 Dec 2026: finding why indexInjective and fromIndexBelow failed took a temporary eprintln (~10 min).\n\nMerged: STITCHWORT_TRACE_DERIVE=1 prints a failed derivation (name, type, diagnostic; generated declaration for T.ext and the enum index family, which were the silently dropped ones; Finite/Decidable/Ord/Show/== already recorded a reason). c.index names the module's own declaration when the clash rule removes the family. docs/testing.md section. No debug-build internal error (would need an everything-sweep first). Verified on main: reject+accept sweeps, prelude, trace unit test: 4; clippy. Model result: Sonnet, worked, ~12 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
-        "be9e7f259"
+        "be9e7f259",
+        "5fa7b3f60",
+        "83de314fb"
       ]
     },
     {
@@ -36257,7 +36259,7 @@
     {
       "id": 5523,
       "title": "2025 day 8 Boxes: an invariant as a proof field (sorted: pairs = closestFirst points), restating its theorems for any boxes (abstract-types.md stage 0; needs no decision)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5523",
       "labels": [
@@ -36265,11 +36267,13 @@
         "impact:medium"
       ],
       "epic": "aoc-common",
-      "body": "From SW-1065, 2 Dec 2026. Survey other AoC types whose invariant is kept in a comment.\n\nDone: Boxes.sorted proof field; part1Correct/part2Correct/part2NoBoxesToJoin restated for any boxes. check Aoc.Year2025.Day08 passes; run gives 42315 / 8079278220.",
+      "body": "From SW-1065, 2 Dec 2026. Survey other AoC types whose invariant is kept in a comment.\n\nDone: Boxes.sorted proof field; part1Correct/part2Correct/part2NoBoxesToJoin restated for any boxes. check Aoc.Year2025.Day08 passes; run gives 42315 / 8079278220.\n\nMerged: Boxes = { points, pairs, sorted: pairs = closestFirst points }; part1Correct, part2Correct, part2NoBoxesToJoin now for any boxes (statements checked: instantiating boxes := Boxes.of points gives the old ones; none weaker). Answers unchanged (42315, 8079278220). Survey → SW-5528. Verified: check Aoc.Year2025.Day08 on main. Model result: Sonnet, worked, ~3 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
-        "cb0142d30"
+        "cb0142d30",
+        "3f9cac9d7",
+        "14f7b0d18"
       ]
     },
     {
@@ -36331,6 +36335,38 @@
       ],
       "epic": "editor-playground",
       "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5528,
+      "title": "2025 day 8 Circuits: count = number of distinct labels as a proof field (today a Counted predicate threaded through Proofs/Part2.sw); also candidates Slot (choice ∈ candidates, Aoc.Common.Elimination) and PrefixSums's shape",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "aoc-common",
+      "body": "From SW-5523's survey, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5529,
+      "title": "Eq.subst rejects a dependent-proof motive with 'expected cb' < 10, but this has type cb' < 10' (identical types printed), where the same motive works through J",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5502, 2 Dec 2026; the probe is in its report (Bounded.same).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
