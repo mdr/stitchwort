@@ -38135,7 +38135,7 @@
     {
       "id": 5630,
       "title": "Two reds in Overmind's rolling check of da0d3dcc8: extraction snapshot dictionary.js now emits Std.List.lengthOnto (find why; accept if intended), and std_library::the_library_has_no_unreachable_arms flags std/Map/Spec.sw:1862 (joinBuiltBalanced's (l, []) arm, which the checker proves can't happen)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5630",
       "labels": [
@@ -38143,7 +38143,7 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind, 2 Dec 2026 19:42; last passing c60b8e56a's merge step.",
+      "body": "Overmind, 2 Dec 2026 19:42; last passing c60b8e56a's merge step.\n\nLane: both reds fixed on lane/SW-5630. Red 1: dropped joinBuiltBalanced's impossible arm. Red 2: fromSorted's balanced proof used a rewrite naming List.length, so extraction reached List.lengthOnto; moved into theorem Map.Spec.countEntriesLe. Prelude hashes re-recorded (fromSorted cascade).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
