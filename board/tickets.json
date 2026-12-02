@@ -37466,9 +37466,9 @@
     {
       "id": 5591,
       "title": "LSP: a newer edit doesn't cancel the focus namespace's incremental re-check (~700 ms, carries over cached results), so diagnostics for a superseded version are published; find the phase of LiveProject::step (crates/driver/src/live.rs ~1140) that doesn't poll the cancel flag and poll it; lsp::a_newer_edit_cancels_the_check_running is the regression test (it fails on main when the machine is loaded)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5591",
       "labels": [
         "kind:bug",
         "impact:medium"
