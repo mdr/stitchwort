@@ -35699,9 +35699,9 @@
     {
       "id": 5493,
       "title": "== on Char reads as a.code = b.code, not a = b, so .read and byFacts can't give a Char equation and cases fails on it; proofs fall back to DecEq.sound (2018 day 5 reactsWithIff, day 6 finiteKeep*)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5493",
       "labels": [
         "kind:improvement",
         "impact:medium",
@@ -35716,9 +35716,9 @@
     {
       "id": 5494,
       "title": "Parse.readsFail (and probably Parse.readsOne) aren't @[walk]: passed in a walk's brackets, the walk weakens readsFail with an open spec and leaves a leaf with an unknown fact, blocking byWalking for parsers that call Parse.fail (2018 day 4 readsNap)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5494",
       "labels": [
         "kind:improvement",
         "impact:low",
