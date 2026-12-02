@@ -1,0 +1,2 @@
+# expect-error: E-REFL
+# A function as a quotient's representative: closed computations look past `Quot.mk`'s relation, never its representative, so comparing two would go under their binders (SW-5554).

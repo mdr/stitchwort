@@ -17,7 +17,7 @@ use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
-use stitchwort_core::{DataId, DefId, Ev, Sort, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, QuotForm, Sort, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
@@ -590,13 +590,35 @@ const NORMAL_FORM_CAP: u64 = 1 << 20;
 /// sealed function's argument, an opaque function's call) is refused,
 /// whatever the equation's type: comparing two lambdas goes under their
 /// binders, where a sealed function would compute on a variable.
-fn first_order(term: &Term) -> bool {
-    term.subterms().all(|(t, _)| {
-        matches!(
-            t,
-            Term::Ctor(..) | Term::Nat(_) | Term::Chars(_) | Term::Loc(..)
-        )
-    })
+///
+/// Two parts are not looked at, since nothing about a variable can be
+/// learnt from them (docs/reviews/SW-5554-bag-pilot.md, "Rule 3 on bags"):
+/// a constructor's proof fields (fields whose type is a proposition), which
+/// conversion compares irrelevantly (docs/core.md, rule I), so they never
+/// decide whether two values are equal; and `Quot.mk`'s type and relation,
+/// which are fixed by the type of the value and can't be taken out of it.
+/// Its representative must be first-order data like the rest.
+fn first_order(g: &Ev, term: &Term) -> bool {
+    let mut stack = vec![term];
+    while let Some(t) = stack.pop() {
+        match t {
+            Term::Loc(_, inner) => stack.push(inner),
+            Term::Nat(_) | Term::Chars(_) => {}
+            Term::Ctor(d, c, fields) => {
+                let ctor = &g.data(*d).ctors()[*c];
+                for (k, field) in fields.iter().enumerate() {
+                    if ctor.field_sorts.get(k) != Some(&Sort::Prop) {
+                        stack.push(field);
+                    }
+                }
+            }
+            Term::Quot(QuotForm::Mk, args, ..) if args.len() == QuotForm::Mk.arity() => {
+                stack.push(&args[2]);
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// §6a rule 3: outside an abstract type's home, a closed equation `a = b`
@@ -651,7 +673,7 @@ pub(crate) fn closed_sealed_refl(
         let b = eval(&g, &cx.env, &tb)?;
         for side in [&a, &b] {
             match quote_at_most(&g, cx.level(), side, NORMAL_FORM_CAP)? {
-                Some(normal) if first_order(&normal) => {}
+                Some(normal) if first_order(&g, &normal) => {}
                 _ => return Ok(false),
             }
         }
