@@ -37446,7 +37446,7 @@
     {
       "id": 5589,
       "title": "stitchwort dev term NAME: print a definition's elaborated kernel term (and derived ones like f.time) from the CLI; lanes reading glue or derivations needed a test build to see one",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5589",
       "labels": [
@@ -37457,7 +37457,9 @@
       "body": "From SW-5580, 2 Dec 2026.\n\nModel result: Sonnet (Overmind), worked, 24 min (est. 30). Finding: STITCHWORT_DUMP_KERNEL's doc could point at dev term.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "27dbb5189 633043565 384feba14 a2f426d3b"
+      ]
     },
     {
       "id": 5590,
