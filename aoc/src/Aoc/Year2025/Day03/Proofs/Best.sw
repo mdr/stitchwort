@@ -268,10 +268,9 @@ theorem bestOptimal ∀ (k: Nat): BestBelow k := match k with
   | Zero => bank s h hk =>
     match s with
       | [] => byComputing
-      | [y, ..s] => arithmetic
   | Succ k => bank s h hk =>
     match bank, s with
-      | [] | [_, .._], [] => arithmetic
+      | [], [] => arithmetic
       | [d, ..rest], [y, ..s] => bestOptimalStep k d rest y s (bestOptimal k) h arithmetic
 
 theorem bestOptimalStep ∀ (k: Nat) (d: Battery) (rest: Bank) (y: Battery) (s: Bank)

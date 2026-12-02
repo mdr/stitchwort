@@ -238,7 +238,7 @@ theorem part2Complete ∀ (entries: List Nat) (answer: Nat)
           match triple: findTriple 2020 entries with
             | None =>
               findTripleComplete 2020 entries a b c kept.left (rewrite <- sum3 a b c then kept.right.read) triple
-        | [] | [_] | [_, _] | [_, _, _, _, .._], tooShort => Void.impossible (arithmetic [tooShort])
+        | [_] | [_, _] | [_, _, _, _, .._], tooShort => Void.impossible (arithmetic [tooShort])
 
 --| So part 2 is the puzzle's answer, when there is exactly one.
 theorem part2Correct ∀ (entries: List Nat) (answer: Nat)

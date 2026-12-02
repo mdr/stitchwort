@@ -39,7 +39,6 @@ theorem replicateAgrees ∀ (rules other: List Rule) (count: Nat)
     List.All2 (rule fields => rule ∈ fields) other (List.replicate count rules) :=
   match other, count with
     | [], Zero => Trivial
-    | [], Succ count => (Nat.zeroNotSucc _ same).impossible
     | [rule, ..other], Succ count =>
       Both
         (members rule (Inl byComputing))

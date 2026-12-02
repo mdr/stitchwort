@@ -5,7 +5,7 @@
 namespace Aoc.Year2020.Day14.Proofs
 import Aoc.Year2020.Day14 (..)
 import Aoc.Year2020.Day14 (Spec)
-import Std (Bool, Eq, List, Nat, Void)
+import Std (Bool, Eq, List, Nat)
 
 theorem maskedBits ∀ (mask: List MaskBit) (value: List Bool)
     (same: value.length = mask.length):
@@ -15,8 +15,6 @@ theorem maskedBits ∀ (mask: List MaskBit) (value: List Bool)
   match mask, value with
     | [], [] => byComputing
     | [bit, ..mask], [first, ..value] => rewrite maskedBits mask value (arithmetic) then cases
-    | [], [first, ..value] => Void.impossible arithmetic
-    | [bit, ..mask], [] => Void.impossible arithmetic
 
 --| Part 1's rule is the puzzle's: `applyTo` overwrites each bit as the spec does.
 theorem applyToMasked ∀ (mask: Mask) (value: Nat): mask.applyTo value = Spec.masked mask value :=

@@ -41,8 +41,6 @@ theorem decodedFit ∀ (mask: List MaskBit) (address bits: List Bool)
             | Witness tail (Both inRest built) =>
               match decodedFit mask address tail inRest (arithmetic) with
                 | Both length fit => rewrite <- built then Both (arithmetic) (rewrite fit)
-    | [], [bit, ..address] => Void.impossible arithmetic
-    | [maskBit, ..mask], [] => Void.impossible arithmetic
 
 --| Every list of bits that fits the mask and the address is listed.
 theorem fitDecoded ∀ (mask: List MaskBit) (address bits: List Bool)
@@ -82,10 +80,6 @@ theorem fitDecoded ∀ (mask: List MaskBit) (address bits: List Bool)
             (rest.map (Cons False))
             (rest.map (Cons True))
             (List.memMap rest bits inRest (Cons True))
-    | [], [], [chosen, ..bits] => Void.impossible arithmetic
-    | [], [bit, ..address], bits => Void.impossible arithmetic
-    | [maskBit, ..mask], [], bits => Void.impossible arithmetic
-    | [maskBit, ..mask], [bit, ..address], [] => Void.impossible arithmetic
 
 theorem decodeSound ∀ (mask: Mask) (address target: Nat)
     (member: target ∈ mask.decode address):

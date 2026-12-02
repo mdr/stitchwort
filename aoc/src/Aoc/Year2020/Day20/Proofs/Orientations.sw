@@ -63,7 +63,6 @@ theorem lastDrop ∀ (fallback: a) (row: List a) (k: Nat)
     (sized: row.length = Succ (Succ k)):
     (row.drop 1).last.getOrElse fallback = row.last.getOrElse fallback :=
   match row with
-    | [] => (Nat.zeroNotSucc _ sized).impossible
     | [x] => Void.impossible (Nat.zeroNotSucc _ (Nat.succInjective sized))
     | [x, y, ..rest] => byComputing
 
@@ -113,9 +112,7 @@ theorem lastMemCons ∀ (first: a) (rest: List a): ∃ (last: a) => List.last [f
 theorem consHeadDrop ∀ (fallback: a) (row: List a) (k: Nat)
     (sized: row.length = Succ k):
     [row.headOr fallback, ..row.drop 1] = row :=
-  match row with
-    | [] => (Nat.zeroNotSucc _ sized).impossible
-    | [x, ..xs] => byComputing
+  match row with | [x, ..xs] => byComputing
 
 theorem columnsLastRow ∀ (fallback: a) (width: Nat) (rows: List (List a)) (row: List a)
     (sized: List.AllLength width rows)

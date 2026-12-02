@@ -39,8 +39,6 @@ theorem mapValueAt ∀ [auto eq: DecEq k] (fallback: v) (keys: List k) (values: 
             (key member =>
               valueAtLater fallback first rest value values key (same => fresh (rewrite <- same then member))),
           mapValueAt fallback rest values (Nat.succInjective lengths) distinct
-    | [], [value, ..values], distinct => (Nat.zeroNotSucc _ lengths).impossible
-    | [first, ..rest], [], distinct => (Nat.succNotZero _ lengths).impossible
 
 --| A key's value is related to it as the values are to the keys.
 theorem valueAtRelated ∀ [auto eq: DecEq k] (fallback: v) (related: v → k → Prop):

@@ -68,9 +68,7 @@ theorem cellAt ∀ (tiles: List Point) (r c: Nat)
       isRedOrGreenNear tiles (keyTile floor c r)
 
 --| A cell is 0 exactly when its tile is red or green.
-theorem outsideFlagZero ∀ (b: Bool) (h: outsideFlag b = 0): b = True := match b with
-  | True => byComputing
-  | False => (Nat.succNotZero 0 h).impossible
+theorem outsideFlagZero ∀ (b: Bool) (h: outsideFlag b = 0): b = True := match b with | True => byComputing
 
 --| Every row of the floor is as long as the key columns.
 theorem lengthCellRow ∀ (tiles: List Point) (r: Nat)

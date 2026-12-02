@@ -128,7 +128,6 @@ theorem heightNotZero ∀ (cave: Cave) (rectangle: Rectangle cave): cave.height 
 --| Without rows there is no first row to have a width.
 theorem noRowsNoWidth ∀ (rows: List (List (Fin 10))) (zero: rows.length = 0): firstWidth rows = 0 := match rows with
   | [] => byComputing
-  | [first, ..rest] => arithmetic [zero]
 
 --| A level of the cave is a digit's.
 theorem levelBelow10 ∀ (cave: Cave) (position: Position) (level: Nat)
