@@ -36969,9 +36969,9 @@
     {
       "id": 5563,
       "title": "Cost bounds stage 1: a call counter in the reference evaluator, and an audit test comparing hand-written time functions (the cost pilot's) with real call counts on sample inputs",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5563",
       "labels": [
         "kind:feature",
         "impact:medium"
