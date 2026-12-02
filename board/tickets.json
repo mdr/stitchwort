@@ -36813,7 +36813,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).",
+      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -36837,9 +36837,9 @@
     {
       "id": 5556,
       "title": "Bag.mostCommonAll (bag: Bag k): List k: every item tied for the highest count, in item order (empty for an empty bag), with lemmas stated with count only: membership (x ∈ bag.mostCommonAll ↔ 0 < bag.count x ∧ ∀ y, bag.count y ≤ bag.count x), strictly lower count for a counted item not listed, distinct, nonempty ↔ bag nonempty",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5556",
       "labels": [
         "kind:feature",
         "impact:medium"
