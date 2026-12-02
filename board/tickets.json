@@ -35355,7 +35355,7 @@
     {
       "id": 5476,
       "title": "test:all red: import_cost::importing_std_namespaces_stays_within_recorded_step_counts: Map 43.9M steps vs recorded 37.4M (+18%), Float 15.0M vs 11.8M (+27%); find the change (pair eta's extra conversion work, or a new std proof) and fix or re-record with a reason",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5476",
       "labels": [
@@ -35364,7 +35364,7 @@
         "sev:minor"
       ],
       "epic": "performance",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nSonnet lane: three causes found by bisecting std with the run-time STITCHWORT_STD_DIR against a built older test binary. (1) Float +2.8M: 6da49aa00's lint fix wrote (Float.toInt x).flatMap, a dot call that loads Result/Result.sw and List/Zip, Sort, Take, Option/Lemmas; now Option.flatMap (same term, hash unchanged). (2) Map +2.0M: SW-5411's minUniqueBy/maxUniqueBy proofs (335 lines in List/Membership.sw, a973ad1dc) moved to List/UniqueBy.sw. (3) Int/Range.sw loaded by every List import (SW-5477's first half): List/Toolkit.sw's six CongRange proofs wrote from ..< until (lint sweep, then SW-5401 made a file that writes a range need Int/Range.sw); written List.range from until again. Left: Map 41.9M vs 37.4M recorded (+12%): new Map/List lemmas and functions from 30 Nov (maxKeysBy/minKeysBy +2.9M, Map.invert +0.4M, others); bound not re-recorded, awaiting the orchestrator.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
