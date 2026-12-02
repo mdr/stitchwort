@@ -1,5 +1,5 @@
 {
-  "next": 5499,
+  "next": 5500,
   "tickets": [
     {
       "id": 47,
@@ -35649,9 +35649,9 @@
     {
       "id": 5491,
       "title": "Design note: a derived constructor index for enumerations (T.index, T.count, lemmas tying them to Finite.all)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5491",
       "labels": [
         "kind:docs",
         "impact:medium"
@@ -35780,6 +35780,23 @@
       ],
       "epic": "syntax-language",
       "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2: `[Red, ..program].zipWithNext.sumBy (uncurry distanceTo)`; Matt asked to write `distanceTo.uncurry`, which gives E-NO-NAMESPACE. std's uncurry is top level (std/core/Helpers.sw:21). Function namespace exists since SW-5431. Sketch: a dot call on a function-typed receiver resolves in Function; uncurry (perhaps curry, flip, const) moves or is aliased there: f.uncurry, g.compose f, f.flip. Weigh: clashes with record fields holding functions (r.f x) and method sections (.f); dependent and effectful function types ({e} rows, (x: A) → B x); receiver-first order (Function.compose g f takes g first, so g.compose f reads 'g after f'); precedents checked against sources (Scala f.tupled/andThen, Kotlin, Lean Function.uncurry with dot notation on function types); moving uncurry (a sweep; D2303 says migration cost doesn't count); lint or quick-fix (uncurry f -> f.uncurry?). Paper lane: design note, D questions for Matt.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5499,
+      "title": "Effects check: probe two lambda judgements SW-5490 left: later_may_settle_row (check.rs) counts a lambda argument with a sequence body, f (x => (x; 1)), as settling the row; and both in-place-lambda checks judge the body without the lambda's parameters in scope, so (print => (print \"x\"; 1)) may be judged by the global print's type. Probe first; fix with a repro if either misbehaves",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5490's report, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
