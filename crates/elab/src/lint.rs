@@ -1120,15 +1120,11 @@ impl Elaborator {
                  the quick fix \"Write ∈\" does it",
             )
         } else {
-            let collections = match owner {
-                Some(Container::Bag) => "a set, a map or a bag",
-                _ => "a set or a map",
-            };
-            d.with_note(format!(
-                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on {collections}, \
-                 where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, \"Logic \
-                 notation\"); the quick fix \"Write ∈\" does it",
-            ))
+            d.with_note(
+                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map or \
+                 a bag, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, \
+                 \"Logic notation\"); the quick fix \"Write ∈\" does it",
+            )
         })
     }
 
