@@ -439,12 +439,25 @@ pub fn index_data_of(
     diagnostics: &[Diagnostic],
     library: bool,
 ) -> Index {
+    index_data_within(session, root, diagnostics, library, &|_| true)
+}
+
+/// [`index_data_of`], with the references, local variables and expressions
+/// only of the files `within` says (every declaration is still there, as a
+/// target): for a caller that wants the answers of a few files of a large
+/// session.
+pub fn index_data_within(
+    session: &Session,
+    root: &str,
+    diagnostics: &[Diagnostic],
+    library: bool,
+    within: &dyn Fn(FileId) -> bool,
+) -> Index {
     let std_files = session.elab.std_file_count();
     let user = |file: FileId| file.index() >= std_files;
     let sources = &session.sources;
-    let index = index_of_files(session, &|file| library || user(file), &|file| {
-        library || user(file)
-    });
+    let wanted = |file: FileId| (library || user(file)) && within(file);
+    let index = index_of_files(session, &wanted, &wanted);
     let mut lines = Lines::default();
     // A file of the index: a source file, or for the core, one of the files
     // it is made of (the second member; 0 for any other file).

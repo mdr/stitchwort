@@ -4659,7 +4659,10 @@ impl Checker {
             && (focus || done)
         {
             let started = Instant::now();
+            // The focus's answers alone until the plan is done: the rest of
+            // a project, below the focus, is answered then.
             let answers = match work {
+                Work::Project(p) if !done => p.live.focus_answers(),
                 Work::Project(p) => p.live.answers(),
                 Work::File(f) => f.answers(),
             };

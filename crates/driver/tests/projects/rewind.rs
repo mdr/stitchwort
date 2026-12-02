@@ -995,6 +995,10 @@ fn an_edit_in_the_focus_rechecks_only_its_cone() {
             after.namespace_hits, before.namespace_hits,
             "C not replayed"
         );
+        // What the focus publishes covers the cone's files, not C's.
+        let answered: Vec<Place> = live.focus_answers().into_keys().collect();
+        let program = |p: &str| Place::Program(p.to_string());
+        assert_eq!(answered, [program("src/a.sw"), program("src/b.sw")]);
 
         // The focus moves to C: the next edit there drops everything, C is
         // checked first, A and B go back under it, and C on top again.

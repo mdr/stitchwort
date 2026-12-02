@@ -38,7 +38,7 @@ use stitchwort_syntax::{
 };
 
 use crate::driver::Session;
-use crate::nav::{Index, Range, RefTarget, index_data, index_data_of};
+use crate::nav::{Index, Range, RefTarget, index_data, index_data_within};
 use crate::project::{
     Analysis, Namespace, NamespaceOutcome, NamespaceSources, ParsedFile, analyse, analyse_kept,
     canonical_order, closure, cycle_diagnostic, dependents, namespace_keys, sketch_of,
@@ -1363,14 +1363,34 @@ impl LiveProject {
     /// such as a record's `ext` makes it a symbol, at its declaration).
     pub fn answers(&mut self) -> Answers {
         let began = Instant::now();
-        let answers = self.answers_inner();
+        let answers = self.answers_inner(false);
         phases::add("answers", began.elapsed());
         answers
     }
 
-    fn answers_inner(&mut self) -> Answers {
+    /// [`LiveProject::answers`] for the files of the focus's cone checked
+    /// so far only: what a caller publishes as soon as the focus is
+    /// checked, without indexing the rest of the project below the cone.
+    /// The cone is on top, so what is below it can't add to its answers;
+    /// what the cone adds to the files below (a use of a generated
+    /// declaration) waits for the next [`LiveProject::answers`].
+    pub fn focus_answers(&mut self) -> Answers {
+        let began = Instant::now();
+        let answers = self.answers_inner(true);
+        phases::add("answers", began.elapsed());
+        answers
+    }
+
+    fn answers_inner(&mut self, cone_only: bool) -> Answers {
+        let cone = if cone_only && self.fatal.is_empty() {
+            Some(self.cone().clone())
+        } else {
+            None
+        };
         let (diagnostics, wanted): (Vec<Diagnostic>, BTreeSet<String>) = if self.fatal.is_empty() {
-            let fresh = &self.steps;
+            let fresh: Vec<&Step> = (self.steps.iter())
+                .filter(|s| cone.as_ref().is_none_or(|c| c.contains(&s.name)))
+                .collect();
             (
                 fresh.iter().flat_map(|s| s.diagnostics.clone()).collect(),
                 fresh
@@ -1393,12 +1413,31 @@ impl LiveProject {
             config.lint.apply(&self.session.sources, &mut diagnostics);
         }
         let root = format!("{}/", self.project);
-        let library = !self.library_answered;
-        let index = index_data_of(&self.session, &root, &diagnostics, library);
-        self.library_answered = true;
+        // The library's answers come with the first answers of the whole
+        // project, never with the cone's.
+        let library = !self.library_answered && cone.is_none();
+        let began = Instant::now();
+        let sources = &self.session.sources;
+        let within = |file: stitchwort_syntax::FileId| {
+            cone.is_none() || {
+                let name = &sources.get(file).name;
+                name.strip_prefix(&root).is_some_and(|p| wanted.contains(p))
+            }
+        };
+        let index = index_data_within(&self.session, &root, &diagnostics, library, &within);
+        phases::add("answers: index", began.elapsed());
+        self.library_answered |= library;
+        let began = Instant::now();
         let mut answers = answers_from_with(&index, &wanted, "stitchwort.yaml", |path| {
             self.texts.get(path).map(String::as_str)
         });
+        phases::add("answers: by file", began.elapsed());
+        if cone.is_some() {
+            // It gathers what has no place from every namespace: the
+            // whole project's answers give it.
+            answers.remove(&Place::Program("stitchwort.yaml".to_string()));
+        }
+        let began = Instant::now();
         if (answers.keys())
             .any(|p| matches!(p, Place::Program(path) if self.names.contains_key(path)))
         {
@@ -1413,6 +1452,7 @@ impl LiveProject {
                 file.names.extend(others);
             }
         }
+        phases::add("answers: names", began.elapsed());
         if !library {
             // The index left out the library files' references, bar a few
             // that remain (some 300 of Set.sw's 640, SW-1110); published,
