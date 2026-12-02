@@ -1,5 +1,5 @@
 {
-  "next": 5556,
+  "next": 5557,
   "tickets": [
     {
       "id": 47,
@@ -36830,6 +36830,22 @@
       ],
       "epic": "std-library",
       "body": "Left from SW-5540, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5556,
+      "title": "Bag.mostCommonAll (bag: Bag k): List k: every item tied for the highest count, in item order (empty for an empty bag), with lemmas stated with count only: membership (x ∈ bag.mostCommonAll ↔ 0 < bag.count x ∧ ∀ y, bag.count y ≤ bag.count x), strictly lower count for a counted item not listed, distinct, nonempty ↔ bag nonempty",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt via the AoC session, 2 Dec 2026. AoC 2018 day 4 (Day04.sw:139-153, Proofs/Counting.sw, Part1.sw:131-173, Part2.sw:13-62) reaches through .toBag.counts |> .maxKeysBy and .positive, which abstract Bag (SW-5554) will hide. Lane doesn't touch day 4: the AoC session moves it. Grep other AoC uses of .toBag.counts |> .maxKeysBy and list them in the report. Name: mostCommonAll beside Bag.mostCommon (orchestrator's call). Before SW-5554.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
