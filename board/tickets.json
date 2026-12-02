@@ -36905,7 +36905,7 @@
     {
       "id": 5559,
       "title": "Hover on a declaration in its own file still prints qualified names: in AoC 2026 day 2, hovering solvePart2 at its def shows 'Aoc.Year2026.Day02.Program → Nat' and 'def Aoc.Year2026.Day02.solvePart2' (VS Code and the playground, 2 Dec 2026), though SW-5132/5140/5335 made hovers print names as short as the file's scope allows. Program is a type synonym (type Program = List Color): check synonyms, and the header line's own name",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5559",
       "labels": [
@@ -36913,7 +36913,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026, with screenshots: 'Weren't we working on these definition hovers in VS Code in the playground to make them avoid using like fully qualified names if they don't have to?' Earlier work: SW-5132 (hover and inlay types short), SW-5140 (declaration hovers, signature help, completion), SW-5335 (new types).",
+      "body": "Matt, 2 Dec 2026, with screenshots: 'Weren't we working on these definition hovers in VS Code in the playground to make them avoid using like fully qualified names if they don't have to?' Earlier work: SW-5132 (hover and inlay types short), SW-5140 (declaration hovers, signature help, completion), SW-5335 (new types).\n\n\nLane note (Sonnet): cause was not synonyms. A project's nav index is built after leave_namespace, when no imports or namespace are in scope, so every printed type and name came out qualified (single-file hovers were fine). Fix: Elaborator::record_symbol_texts prints each declaration's type, signature, header and written name when the namespace is left, in its file's scope. Tests: projects hover_scope, elaboration at.rs (two). Commit 5fb55f465.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

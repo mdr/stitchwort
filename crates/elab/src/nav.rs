@@ -76,6 +76,22 @@ pub(crate) struct Recorder {
     /// operation (`a % b`): the operator's own token isn't in the syntax
     /// tree, so the language server finds it in the text.
     pub(crate) operators: Logged<Span, Noted>,
+    /// What a declaration is shown as, by its key, printed while the scope
+    /// of the file that used or declared it was current: a project's
+    /// index is made after its namespaces are left, when no scope is
+    /// (`Elaborator::record_symbol_texts`).
+    pub(crate) texts: Logged<String, GlobalTexts>,
+}
+
+/// What a declaration's hover, signature and completion detail are printed
+/// from: its type, parameters, header and `Not`-unfolded type.
+#[derive(Clone, Default)]
+pub(crate) struct GlobalTexts {
+    ty: Option<String>,
+    signature: Option<String>,
+    header: Option<String>,
+    unfolded: Option<String>,
+    written: Option<String>,
 }
 
 impl Recorder {
@@ -203,6 +219,7 @@ pub(crate) struct Positions {
     expr_unfolded: usize,
     call_defaults: usize,
     operators: usize,
+    texts: usize,
 }
 
 impl Recorder {
@@ -238,7 +255,7 @@ impl Recorder {
     }
 
     /// The logged maps, with what each does in [`Logs`]'s methods.
-    fn logged(&mut self) -> [&mut dyn Logs<Positions = usize>; 8] {
+    fn logged(&mut self) -> [&mut dyn Logs<Positions = usize>; 9] {
         let Recorder {
             refs,
             local_types,
@@ -248,6 +265,7 @@ impl Recorder {
             expr_unfolded,
             call_defaults,
             operators,
+            texts,
             // Lists, cut back by `rewind`, or put back from the mark.
             pending: _,
             locals: _,
@@ -267,6 +285,7 @@ impl Recorder {
             expr_unfolded,
             call_defaults,
             operators,
+            texts,
         ]
     }
 }
@@ -288,6 +307,7 @@ impl Logs for Recorder {
             expr_unfolded: self.expr_unfolded.position(),
             call_defaults: self.call_defaults.position(),
             operators: self.operators.position(),
+            texts: self.texts.position(),
         }
     }
 
@@ -301,8 +321,9 @@ impl Logs for Recorder {
             expr_unfolded,
             call_defaults,
             operators,
+            texts,
         } = at;
-        let [a, b, c, d, e, f, g, h] = self.logged();
+        let [a, b, c, d, e, f, g, h, i] = self.logged();
         a.undo_to(refs)
             + b.undo_to(local_types)
             + c.undo_to(local_unfolded)
@@ -311,6 +332,7 @@ impl Logs for Recorder {
             + f.undo_to(expr_unfolded)
             + g.undo_to(call_defaults)
             + h.undo_to(operators)
+            + i.undo_to(texts)
     }
 
     fn set_generation(&mut self, g: Option<u32>) {
@@ -326,6 +348,7 @@ impl Logs for Recorder {
             + self.expr_unfolded.entries()
             + self.call_defaults.entries()
             + self.operators.entries()
+            + self.texts.entries()
     }
 
     fn bytes(&self) -> usize {
@@ -337,6 +360,7 @@ impl Logs for Recorder {
             + self.expr_unfolded.bytes()
             + self.call_defaults.bytes()
             + self.operators.bytes()
+            + self.texts.bytes()
     }
 
     fn distinct_keys(&self) -> usize {
@@ -348,6 +372,7 @@ impl Logs for Recorder {
             + self.expr_unfolded.distinct_keys()
             + self.call_defaults.distinct_keys()
             + self.operators.distinct_keys()
+            + self.texts.distinct_keys()
     }
 }
 
@@ -423,6 +448,9 @@ pub struct NavIndex {
 pub struct NavSymbol {
     /// Its full name.
     pub name: String,
+    /// Its name as the file that declares or uses it writes it, for hover
+    /// (`solvePart2` where its full name is `Aoc.Year2026.Day02.solvePart2`).
+    pub written: Option<String>,
     pub kind: &'static str,
     /// Its name where it's declared.
     pub span: Span,
@@ -440,10 +468,10 @@ pub struct NavSymbol {
     /// parameters nothing depends on out): for completing the names in a
     /// named argument.
     pub signature: Option<String>,
-    /// For a function: its parameters as its declaration writes them, up to
-    /// the first one without a name of its own, then the rest of the type,
-    /// `(low: Nat) [n: Nat]: Nat → Nat`; for a hover, which puts the kind and
-    /// name before it.
+    /// For a function: its name as this file writes it, then its parameters
+    /// as its declaration writes them, up to the first one without a name of
+    /// its own, then the rest of the type, `range (low: Nat) [n: Nat]: Nat →
+    /// Nat`; for a hover, which puts the kind before it.
     pub header: Option<String>,
     /// Its type with an outermost `Not`, if it has one, written as
     /// `p → Void` (`not_unfolded`), for hover.
@@ -1017,12 +1045,15 @@ impl Elaborator {
                 return;
             }
             typed[i] = true;
-            if let Some((global, _)) = self.scope.get(&nav.outline[i].key) {
+            let key = &nav.outline[i].key;
+            if let Some((global, _)) = self.scope.get(key) {
+                let texts = self.global_texts(key, global);
                 let symbol = &mut symbols[i];
-                symbol.ty = self.global_type(global);
-                symbol.signature = self.global_signature(global);
-                symbol.header = self.global_header(global);
-                symbol.unfolded = self.global_not_unfolded(global);
+                symbol.written = texts.written;
+                symbol.ty = texts.ty;
+                symbol.signature = texts.signature;
+                symbol.header = texts.header;
+                symbol.unfolded = texts.unfolded;
             }
         };
         let in_only = |file: FileId| only.is_none_or(|only| only(file));
@@ -1030,6 +1061,7 @@ impl Elaborator {
             by_span.insert(item.span, symbols.len());
             typed.push(false);
             symbols.push(NavSymbol {
+                written: None,
                 ty: None,
                 signature: None,
                 header: None,
@@ -1118,7 +1150,7 @@ impl Elaborator {
             // and is named after the constructor's symbol.
             let ty_of = || match (field_span, global) {
                 (Some(_), Global::Ctor(d, c)) => self.ctor_field_type(d, c, &last),
-                _ => self.global_type(global),
+                _ => self.global_texts(&noted.key, global).ty,
             };
             let name = match (field_span, global) {
                 (Some(_), Global::Ctor(..)) => by_span.get(&noted.target).map_or_else(
@@ -1138,6 +1170,11 @@ impl Elaborator {
             };
             let index = found.unwrap_or_else(|| {
                 symbols.push(NavSymbol {
+                    written: if field_span.is_none() {
+                        self.global_texts(&noted.key, global).written
+                    } else {
+                        None
+                    },
                     name: name.clone(),
                     kind,
                     span: target,
@@ -1146,17 +1183,17 @@ impl Elaborator {
                     container: None,
                     ty: ty_of(),
                     signature: if field_span.is_none() {
-                        self.global_signature(global)
+                        self.global_texts(&noted.key, global).signature
                     } else {
                         None
                     },
                     header: if field_span.is_none() {
-                        self.global_header(global)
+                        self.global_texts(&noted.key, global).header
                     } else {
                         None
                     },
                     unfolded: if field_span.is_none() {
-                        self.global_not_unfolded(global)
+                        self.global_texts(&noted.key, global).unfolded
                     } else {
                         None
                     },
@@ -1343,17 +1380,19 @@ impl Elaborator {
             }
             let kind = self.global_kind(global);
             let index = *by_span.entry(target).or_insert_with(|| {
+                let texts = self.global_texts(prefix_key, global);
                 symbols.push(NavSymbol {
+                    written: texts.written,
                     name: prefix_key.to_string(),
                     kind,
                     span: target,
                     range: None,
                     body_error: false,
                     container: None,
-                    ty: self.global_type(global),
-                    signature: self.global_signature(global),
-                    header: self.global_header(global),
-                    unfolded: self.global_not_unfolded(global),
+                    ty: texts.ty,
+                    signature: texts.signature,
+                    header: texts.header,
+                    unfolded: texts.unfolded,
                 });
                 symbols.len() - 1
             });
@@ -1596,6 +1635,78 @@ impl Elaborator {
         ))
     }
 
+    /// What `global`, known by `key`, is shown as: as printed when its
+    /// namespace was left ([`Self::record_symbol_texts`]), else now.
+    fn global_texts(&self, key: &str, global: Global) -> GlobalTexts {
+        let recorded =
+            (self.present.nav.as_ref()).and_then(|nav| nav.borrow().texts.get(key).cloned());
+        recorded.unwrap_or_else(|| self.print_global_texts(key, global))
+    }
+
+    fn print_global_texts(&self, key: &str, global: Global) -> GlobalTexts {
+        GlobalTexts {
+            written: Some(self.shortest_written(key)),
+            ty: self.global_type(global),
+            signature: self.global_signature(global),
+            header: self.global_header(global),
+            unfolded: self.global_not_unfolded(global),
+        }
+    }
+
+    /// Prints what the declarations of the namespace just elaborated, and
+    /// those its files use, are shown as, each in the scope of the file
+    /// that declares or first uses it: the index is made after the
+    /// namespace is left, and then no scope says which names are short.
+    pub(crate) fn record_symbol_texts(&mut self) {
+        let Some(nav) = &self.present.nav else {
+            return;
+        };
+        if self.unit.loading_prelude || !self.library_stack_is_empty() {
+            return;
+        }
+        let files: Vec<(usize, FileId)> = (self.unit.module.files.iter().enumerate())
+            .filter_map(|(i, f)| Some((i, f.id?)))
+            .collect();
+        if files.is_empty() {
+            return;
+        }
+        let saved = self.unit.module.file;
+        let mut wanted: Vec<(usize, String, Global, bool)> = Vec::new();
+        {
+            let nav = nav.borrow();
+            let index_of = |file: FileId| files.iter().find(|(_, f)| *f == file).map(|(i, _)| *i);
+            for item in &nav.outline {
+                if let Some(i) = index_of(item.span.file)
+                    && let Some((global, _)) = self.scope.get(&item.key)
+                {
+                    wanted.push((i, item.key.clone(), global, true));
+                }
+            }
+            for (at, noted) in nav.refs.iter() {
+                if let Some(i) = index_of(at.file)
+                    && !noted.key.contains('%')
+                    && !matches!(noted.global, Global::Pending(..) | Global::Failed)
+                {
+                    wanted.push((i, noted.key.clone(), noted.global, false));
+                }
+            }
+        }
+        for (i, key, global, own) in wanted {
+            if !own
+                && (self.present.nav.as_ref())
+                    .is_some_and(|nav| nav.borrow().texts.contains_key(key.as_str()))
+            {
+                continue;
+            }
+            self.unit.module.file = Some(i);
+            let texts = self.print_global_texts(&key, global);
+            if let Some(nav) = &self.present.nav {
+                nav.borrow_mut().texts.insert(key, texts);
+            }
+        }
+        self.unit.module.file = saved;
+    }
+
     /// `term` as this file writes names ([`pretty::term_bounded_in`]).
     fn term_shown(&self, g: &Ev, names: &[Name], term: &Term, limit: usize) -> String {
         pretty::term_bounded_in(g, self, names, term, limit)
@@ -1680,7 +1791,8 @@ impl Elaborator {
             return None;
         }
         let result = self.term_shown(g, &names, &ty, SIGNATURE_LIMIT);
-        Some(format!("{}: {result}", parts.join(" ")))
+        let name = self.shortest_written(&self.def_key(id));
+        Some(format!("{name} {}: {result}", parts.join(" ")))
     }
 
     /// The value of definition `id`'s parameter `i`'s default, if it has

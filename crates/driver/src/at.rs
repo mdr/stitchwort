@@ -289,10 +289,7 @@ pub fn hover_of(r: &LiveRef) -> Hover {
     // in place of the type and the line saying what it is.
     match (&r.header, r.kind) {
         (Some(header), "def" | "theorem" | "instance") => {
-            text.push_str(&format!(
-                "```stitchwort\n{} {} {header}\n```",
-                r.kind, r.name
-            ));
+            text.push_str(&format!("```stitchwort\n{} {header}\n```", r.kind));
             if let Some(unfolded) = &r.unfolded {
                 text.push_str(&format!("\nthat is, {unfolded}"));
             }
@@ -304,7 +301,8 @@ pub fn hover_of(r: &LiveRef) -> Hover {
                     text.push_str(&format!("that is, {unfolded}\n"));
                 }
             }
-            text.push_str(&format!("{} `{}`", r.kind, r.name));
+            let name = r.written.as_ref().unwrap_or(&r.name);
+            text.push_str(&format!("{} `{name}`", r.kind));
         }
     }
     if let Some(doc) = &r.doc {
