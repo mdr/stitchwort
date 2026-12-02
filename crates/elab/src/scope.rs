@@ -1254,22 +1254,32 @@ impl Elaborator {
             // A constructor, as a value of its type, followed by dot calls
             // (`Red.backFromRed` is `Color.backFromRed Red`). Only where
             // nothing else is called `first`: a namespace, type or
-            // definition of that name is read as before.
+            // definition of that name is read as before. And only where the
+            // type has the member: `False.elim` stays an unknown name, whose
+            // notes say what to write (`h.impossible`), not a missing field
+            // of `Bool`.
             Qualifier::Missing => {
                 return match self.resolve_short(first, true) {
                     Resolved::Found {
-                        global: global @ Global::Ctor(..),
+                        global: global @ Global::Ctor(data, _),
                         span,
                         key,
                         level,
                         ..
-                    } => Resolved::Found {
-                        global,
-                        span,
-                        key,
-                        level,
-                        rest: rest.iter().map(|s| s.to_string()).collect(),
-                    },
+                    } if {
+                        let member = Self::member_key(&self.data_key(data), rest[0]);
+                        self.scope.entry(&member).is_some()
+                            || matches!(self.visible_extension(&member), Extension::Found(_))
+                    } =>
+                    {
+                        Resolved::Found {
+                            global,
+                            span,
+                            key,
+                            level,
+                            rest: rest.iter().map(|s| s.to_string()).collect(),
+                        }
+                    }
                     _ => Resolved::Missing,
                 };
             }
