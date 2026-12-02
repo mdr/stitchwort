@@ -38158,7 +38158,7 @@
     {
       "id": 5631,
       "title": "AoC bounds: charge calls of function-valued (point-free) definitions through their time function: accept own + eta arguments at a call (solvePart2 program), and let callee checks take arity-0 definitions with a function type; needed by both days' dayBound",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5631",
       "labels": [
@@ -38169,7 +38169,9 @@
       "body": "From SW-5609's merge lane (Opus), 2 Dec 2026. Today 'applies f to 2 arguments where it takes 1' refuses a time for any caller of solvePart2. Also: named_cost_function refuses a function-valued constant passed as an argument; @[time] on a function-valued definition is refused for now (check_declared would need the eta parameters).\n\nModel result: Opus, worked, 13 min (est. 40). Five audit shapes match the reference counter at sizes 0-20.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "98be0c3a0 d918e2f58 d2f2c98e3 f09cd9f63 79d8d8113"
+      ]
     },
     {
       "id": 5632,
