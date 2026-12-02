@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+assertion_line: 434
+expression: "lines(session, d, f)"
+---
+Main.viaHole 268fdac3768cf3513dbedf57dcd67d308e294e5c02b1034dfb94dc8d5e68e015
+Main.viaLambda 084f634478fe1ae3de6eaef17f4607d205f316f0010164bbc0c81a363ecb596c
