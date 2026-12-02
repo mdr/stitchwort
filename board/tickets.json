@@ -1,5 +1,5 @@
 {
-  "next": 5485,
+  "next": 5487,
   "tickets": [
     {
       "id": 47,
@@ -35509,6 +35509,39 @@
       ],
       "epic": "test-infra",
       "body": "From SW-5474's report, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5485,
+      "title": "Unifier type_of gives only a constructor's outer shape ([True] is 'a List') and nothing for a variable head, so types_apart can still miss a wrongly typed approximate solution when one side is a variable function (SW-5473's first repro with a local t: List Char → Type still solved ?g := [True]); give type_of the full type where cheap, with that repro as a reject example",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5473's report, 2 Dec 2026. Opus.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5486,
+      "title": "docs/testing.md: how to replay one fuzz:elab case (the log names the saved input target/fuzz-elab/SEED-CASE.sw), rerun one search_bench query (use_internal_errors), and run a test binary directly with STITCHWORT_TRACE_UNIFY for a 1 s loop instead of 45 s through test:one",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From SW-5473's working friction, 2 Dec 2026. DeepSeek.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
