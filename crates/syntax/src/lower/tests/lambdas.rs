@@ -339,7 +339,7 @@ fn a_section_at_the_start_of_an_expression_takes_the_whole_expression() {
     );
     let membership = section_shape("(.a !in xs)");
     assert!(
-        membership.starts_with("(\\%section (Std.Bool.not (In("),
+        membership.starts_with("(\\%section (Std.Bool.not (In "),
         "{membership}"
     );
 }
@@ -366,9 +366,9 @@ fn an_operator_section_is_a_lambda_with_the_operand_missing() {
     for (text, want) in cases {
         assert_eq!(section_shape(text), want, "{text}");
     }
-    assert!(section_shape("(in xs)").starts_with("(\\%section (In("));
-    assert!(section_shape("(!in xs)").starts_with("(\\%section (Std.Bool.not (In("));
-    assert!(section_shape("(k in)").starts_with("(\\%section (In("));
+    assert!(section_shape("(in xs)").starts_with("(\\%section (In "));
+    assert!(section_shape("(!in xs)").starts_with("(\\%section (Std.Bool.not (In "));
+    assert!(section_shape("(k in)").starts_with("(\\%section (In "));
 }
 
 #[test]

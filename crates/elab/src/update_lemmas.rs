@@ -223,7 +223,7 @@ impl Elaborator {
             cod: Box::new(cod),
             span,
         };
-        let mut ty = Expr::Binary(BinOp::Eq, Box::new(read), Box::new(expected));
+        let mut ty = Expr::Binary(BinOp::Eq, Box::new(read), Box::new(expected), span);
         for v in values.iter().rev() {
             ty = pi(v, false, Expr::Hole(span), ty);
         }

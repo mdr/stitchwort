@@ -744,7 +744,7 @@ pub(crate) fn op_text(op: BinOp) -> &'static str {
         BinOp::RangeThrough => "..=",
         BinOp::And => "&&",
         BinOp::Or => "||",
-        BinOp::In(_) => "in",
+        BinOp::In => "in",
     }
 }
 
@@ -752,7 +752,7 @@ impl<'a> Group<'a> {
     fn tree(&mut self, cx: &Ctx, expr: &'a Expr, op: &'static str) -> Result<Node> {
         cx.g().machine.budget.nesting(PASS)?;
         match expr {
-            Expr::Binary(o, a, b) if is_arith(*o) => {
+            Expr::Binary(o, a, b, _) if is_arith(*o) => {
                 self.arith = true;
                 match o {
                     BinOp::Add => self.adds = true,
@@ -869,10 +869,10 @@ pub(crate) fn map_leaves(
     ) -> Result<Expr> {
         cx.g().machine.budget.nesting(PASS)?;
         match expr {
-            Expr::Binary(op, a, b) if is_arith(*op) => {
+            Expr::Binary(op, a, b, at) if is_arith(*op) => {
                 let a = tree(cx, a, f)?;
                 let b = tree(cx, b, f)?;
-                Ok(Expr::Binary(*op, Box::new(a), Box::new(b)))
+                Ok(Expr::Binary(*op, Box::new(a), Box::new(b), *at))
             }
             Expr::Neg(inner, span, form) if !any_literal(expr) => {
                 Ok(Expr::Neg(Box::new(tree(cx, inner, f)?), *span, *form))
@@ -881,10 +881,10 @@ pub(crate) fn map_leaves(
         }
     }
     match expr {
-        Expr::Binary(op, a, b) if is_comparison(*op) => {
+        Expr::Binary(op, a, b, at) if is_comparison(*op) => {
             let a = tree(cx, a, f)?;
             let b = tree(cx, b, f)?;
-            Ok(Expr::Binary(*op, Box::new(a), Box::new(b)))
+            Ok(Expr::Binary(*op, Box::new(a), Box::new(b), *at))
         }
         _ => tree(cx, expr, f),
     }
@@ -900,7 +900,7 @@ pub(crate) fn group(cx: &mut Ctx, expr: &Expr, expected: Option<&Value>) -> Resu
     // everything it did undone, the comparison sides are read as `Bool`s,
     // as if written `((m < k): Bool)` (SW-944). If that fails too, the
     // first error is reported.
-    if let Expr::Binary(BinOp::Eq | BinOp::Ne(_), a, b) = expr
+    if let Expr::Binary(BinOp::Eq | BinOp::Ne(_), a, b, _) = expr
         && (is_order(a) || is_order(b))
         && cx.e.decl.late_literals.get() == 0
     {
@@ -991,13 +991,13 @@ fn function_operand_note(cx: &mut Ctx, expr: &Expr, e: Diagnostic) -> Diagnostic
 /// The number of terms in a left-nested chain of one of `+`, `-` or `*`, and
 /// the operator, or `None` if `expr` isn't one.
 fn left_chain(expr: &Expr) -> Option<(BinOp, usize)> {
-    let Expr::Binary(op @ (BinOp::Add | BinOp::Sub | BinOp::Mul), _, _) = expr else {
+    let Expr::Binary(op @ (BinOp::Add | BinOp::Sub | BinOp::Mul), _, _, _) = expr else {
         return None;
     };
     let op = *op;
     let mut terms = 1;
     let mut cur = expr;
-    while let Expr::Binary(o, left, _) = cur {
+    while let Expr::Binary(o, left, _, _) = cur {
         if *o != op {
             return None;
         }
@@ -1061,7 +1061,7 @@ fn prepare<'a>(
         ..Group::default()
     };
     let (top, sides) = match expr {
-        Expr::Binary(op, a, b) if is_comparison(*op) => {
+        Expr::Binary(op, a, b, _) if is_comparison(*op) => {
             g.ordering = matches!(op, BinOp::Lt | BinOp::Le);
             let a = g
                 .tree(cx, a, op_text(*op))
@@ -2201,7 +2201,7 @@ pub(crate) fn has_number(expr: &Expr) -> bool {
             | Expr::Unit(_) => {}
             Expr::App(a, b)
             | Expr::Arrow(a, b)
-            | Expr::Binary(_, a, b)
+            | Expr::Binary(_, a, b, _)
             | Expr::Seq(a, b)
             | Expr::Pipe(a, b)
             | Expr::Tuple(a, b, _) => {

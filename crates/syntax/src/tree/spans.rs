@@ -276,10 +276,10 @@ impl<'a> Walk<'a> {
                 self.expr(a);
                 self.expr(b);
             }
-            Expr::Binary(op, a, b) => {
+            Expr::Binary(op, a, b, at) => {
                 self.tagged(what, expr.span(), why);
-                if let BinOp::In(span) = op {
-                    self.span("BinOp::In", *span);
+                if *op == BinOp::In {
+                    self.span("BinOp::In", *at);
                 }
                 if why == Some(Synthetic::Bounded) && *op == BinOp::And {
                     self.inner(a, Synthetic::Bounded);
@@ -817,10 +817,10 @@ impl<'a> Walk<'a> {
 /// Whether `body` is the lowering's premise for the bounded binder `name`,
 /// `name ∈ c → P` or `name ∈ c ∧ P`: its variable has the binder's span.
 fn bounded_premise(name: &Name, body: &Expr) -> bool {
-    let (Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _)) = body else {
+    let (Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _, _)) = body else {
         return false;
     };
-    matches!(&**premise, Expr::Binary(BinOp::In(_), v, _)
+    matches!(&**premise, Expr::Binary(BinOp::In, v, _, _)
         if matches!(&**v, Expr::Var(v) if v.span == name.span))
 }
 
@@ -838,9 +838,12 @@ fn head(mut expr: &Expr) -> &Expr {
 fn is_chain(a: &Expr, b: &Expr) -> bool {
     fn operands(e: &Expr) -> Option<(Span, Span)> {
         match e {
-            Expr::Binary(BinOp::Eq | BinOp::Ne(_) | BinOp::EqEq | BinOp::Lt | BinOp::Le, l, r) => {
-                Some((l.span(), r.span()))
-            }
+            Expr::Binary(
+                BinOp::Eq | BinOp::Ne(_) | BinOp::EqEq | BinOp::Lt | BinOp::Le,
+                l,
+                r,
+                _,
+            ) => Some((l.span(), r.span())),
             _ => None,
         }
     }
@@ -850,7 +853,7 @@ fn is_chain(a: &Expr, b: &Expr) -> bool {
     loop {
         match first {
             Expr::Let { name, body, .. } if name.text.starts_with(CHAIN) => first = body,
-            Expr::Binary(BinOp::And, l, _) => first = l,
+            Expr::Binary(BinOp::And, l, _, _) => first = l,
             _ => break,
         }
     }

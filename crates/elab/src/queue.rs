@@ -607,7 +607,7 @@ pub(crate) fn syntax(expr: &Expr) -> String {
             Bracket::Round => format!("({} := {})", name.text, syntax(value)),
             Bracket::Square => format!("[{} := {}]", name.text, syntax(value)),
         },
-        Expr::Binary(op, a, b) => format!("{} {} {}", atom(a), op.symbol(), atom(b)),
+        Expr::Binary(op, a, b, _) => format!("{} {} {}", atom(a), op.symbol(), atom(b)),
         Expr::Neg(e, ..) => format!("-{}", atom(e)),
         Expr::Field(recv, name, _) => match &**recv {
             // A method section's lambda's parameter: `.f a`.

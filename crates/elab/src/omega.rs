@@ -212,7 +212,7 @@ pub(crate) fn written(expr: &Expr) -> Option<String> {
             Expr::Field(e, name, _) => format!("{}.{}", go(e, true)?, name.text),
             Expr::App(f, x) => wrap(format!("{} {}", go(f, false)?, go(x, true)?)),
             Expr::Bracketed(e, _) => format!("({})", go(e, false)?),
-            Expr::Binary(op, a, b) => {
+            Expr::Binary(op, a, b, _) => {
                 wrap(format!("{} {} {}", go(a, true)?, op.symbol(), go(b, true)?))
             }
             _ => return None,

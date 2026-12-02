@@ -1160,7 +1160,7 @@ impl Src {
     }
 
     pub(crate) fn eq(&self, a: Expr, b: Expr) -> Expr {
-        Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b))
+        Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b), self.span)
     }
 
     pub(crate) fn arrow(&self, a: Expr, b: Expr) -> Expr {

@@ -142,7 +142,7 @@ fn parses_match_expressions() {
 
     // As an operand.
     let e = rhs("def f (n : Nat) : Nat := 1 + match n with | Zero => 0 | Succ k => k\n");
-    let Expr::Binary(_, _, r) = &e else {
+    let Expr::Binary(_, _, r, _) = &e else {
         panic!("{e:?}")
     };
     assert_eq!(match_parts(r).1.len(), 2);

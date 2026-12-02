@@ -88,7 +88,7 @@ fn constructor_field_expressions() {
     // with a field access after the braces.
     assert!(matches!(
         &rhs("def f : Bool := x == C { }\n"),
-        Expr::Binary(_, _, rhs) if matches!(&**rhs, Expr::CtorFields { .. })
+        Expr::Binary(_, _, rhs, _) if matches!(&**rhs, Expr::CtorFields { .. })
     ));
     assert!(matches!(
         &rhs("def f : T := (C { a = 1 }).a\n"),

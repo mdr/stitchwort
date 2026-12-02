@@ -3128,8 +3128,8 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::Char(c, _) => infer_char(cx, *c),
         Expr::Str(s, _) => infer_text(cx, s),
         Expr::Include(path, span) => infer_include(cx, path, *span),
-        Expr::Binary(BinOp::Append, a, b) => append(cx, expr.span(), a, b),
-        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b) => range(cx, *op, a, b),
+        Expr::Binary(BinOp::Append, a, b, _) => append(cx, expr.span(), a, b),
+        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, _) => range(cx, *op, a, b),
         Expr::Type(i, span) => infer_universe(*i, *span),
         Expr::Prop(_) => Ok((Term::Sort(Sort::Prop), Value::Sort(Sort::Type(0)))),
         Expr::Hole(_) | Expr::Goal(_) | Expr::Missing(_) => infer_hole(cx, expr),
@@ -3142,7 +3142,7 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::Pi { .. } => infer_pi(cx, expr),
         Expr::Arrow(a, b) => infer_arrow(cx, a, b),
         // `x in c`: a proposition, by the type of `c`.
-        Expr::Binary(BinOp::In(op), a, b) => crate::membership::infer_member(cx, *op, a, b),
+        Expr::Binary(BinOp::In, a, b, op) => crate::membership::infer_member(cx, *op, a, b),
         // Arithmetic and comparisons: typed a group at a time.
         Expr::Binary(..) => crate::numbers::group(cx, expr, None),
         Expr::If { .. } => infer_if(cx, expr),
@@ -7616,13 +7616,13 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             crate::numbers::check_decimal(cx, text, negative, &expected)
         }
         // A range checked against `List Int` has `Int` ends, numerals too.
-        (Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b), _)
+        (Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, _), _)
             if is_int_list(cx, &expected)? =>
         {
             let call = range_call(*op, a, b, true);
             check(cx, &call, &expected).map_err(|e| range_error_note(e, *op, a, b, true))
         }
-        (Expr::Binary(BinOp::In(op), a, b), _) => {
+        (Expr::Binary(BinOp::In, a, b, op), _) => {
             crate::membership::check_member(cx, *op, a, b, &expected)
         }
         (Expr::Binary(op, ..), _) if crate::numbers::is_arith(*op) => {
@@ -8407,6 +8407,7 @@ fn range_call(op: BinOp, a: &Expr, b: &Expr, int: bool) -> Expr {
             BinOp::Add,
             Box::new(b.clone()),
             Box::new(Expr::Num(1u32.into(), b.span())),
+            b.span(),
         ),
         _ => b.clone(),
     };
@@ -9235,7 +9236,7 @@ fn check_if_in(
 /// Whether `cond` is `… = True`, an `if h:` guard written as a `Bool` test.
 fn is_true_test(cond: &Expr) -> bool {
     match cond {
-        Expr::Binary(BinOp::Eq, _, rhs) => matches!(&**rhs, Expr::Var(x) if x.text == "True"),
+        Expr::Binary(BinOp::Eq, _, rhs, _) => matches!(&**rhs, Expr::Var(x) if x.text == "True"),
         Expr::Bracketed(inner, _) => is_true_test(inner),
         _ => false,
     }

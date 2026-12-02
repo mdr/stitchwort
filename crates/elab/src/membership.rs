@@ -48,10 +48,10 @@ enum Container {
 /// written `x` can't share.
 pub(crate) fn note_bounded(cx: &Ctx, name: &Name, body: &Expr) {
     let premise = match body {
-        Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _) => premise,
+        Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _, _) => premise,
         _ => return,
     };
-    if let Expr::Binary(BinOp::In(_), elem, range) = &**premise
+    if let Expr::Binary(BinOp::In, elem, range, _) = &**premise
         && let Expr::Var(var) = &**elem
         && var.span == name.span
         && var.text == name.text
@@ -73,10 +73,10 @@ pub(crate) fn note_foldable(cx: &mut Ctx, name: &Name, ty: &Value, body: &Expr) 
         return;
     }
     let premise = match body {
-        Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _) => premise,
+        Expr::Arrow(premise, _) | Expr::Binary(BinOp::And, premise, _, _) => premise,
         _ => return,
     };
-    if let Expr::Binary(BinOp::In(_), elem, range) = &**premise
+    if let Expr::Binary(BinOp::In, elem, range, _) = &**premise
         && let Expr::Var(var) = &**elem
         && var.text == name.text
         && var.span != name.span
@@ -320,7 +320,7 @@ fn list_mem(op: Span, elem: &Expr, container: &Expr) -> Expr {
 fn written_range(container: &Expr) -> Option<(BinOp, &Expr, &Expr)> {
     match container {
         Expr::Bracketed(inner, _) => written_range(inner),
-        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b) => Some((*op, a, b)),
+        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, _) => Some((*op, a, b)),
         _ => None,
     }
 }
@@ -358,6 +358,7 @@ fn range_end(kind: BinOp, b: &Expr) -> Expr {
             BinOp::Add,
             Box::new(b.clone()),
             Box::new(Expr::Num(1u32.into(), b.span())),
+            b.span(),
         ),
         _ => b.clone(),
     }
@@ -394,6 +395,7 @@ fn keys_prop(op: Span, elem: &Expr, container: &Expr) -> Expr {
         BinOp::Eq,
         Box::new(contains(op, elem, container)),
         Box::new(var("Std.Bool.True", op)),
+        op,
     )
 }
 
