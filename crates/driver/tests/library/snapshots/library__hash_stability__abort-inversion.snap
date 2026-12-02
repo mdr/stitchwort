@@ -1,5 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
+assertion_line: 434
 expression: "lines(session, d, f)"
 ---
 data Main.Order a114799b186b4dde65361ee6a46cc07573babdbf994fab981cf168fb2702bfce
@@ -113,10 +114,10 @@ Main.pickOrFailEnough 1a23dec8510071b3f795bc02b5cee9c915c2c481494a5f504514c4ec36
 Main.binOrFail 8a56e88002793b4aa5b8995eeb46bcbede826043eaecd4179d2a7efd12f0c054
 Main.pickFromBinOrFail 6b73d396965bed2ba3117beaae764354bdcef357836a213e0984cc704a69ff7b
 Main.pickFromBinOrFailFound 24892da9ab15db070537b148cc2b61cdeac4b1affc26047831a55ce29d37723f
-Main.warehouse 296dfab515de659069c85ea9b8317fd84b62e97779e934c105929a3cbf39c806
-Main.test "a pick" 0b32a19a6d92b34389fa1b8ec16832113d20e496a7531b07a6faff9da3d2cfcb
-Main.test "not enough" 0cbc0879042dcfeb84c2e2d69eb7f2ce2056eb0ec6aa72ad505bb0800a6994f9
-Main.test "no such bin" dd828b1359f78b203bc035ddf82f612501b56b9b69a8f77957467edc81703ffd
-Main.test "no such item" cd891ba0a1e58aa4156a4530f6e49e57c7a31e03f7ba87ead35067ef35aa86f3
-Main.test "the bin" ddf6c05216d11934ef5f3450eaa6fe350566a259edfef8a6eaa20f7f40ba3008
-Main.test "a failure says why" 6dff4f6565a0c74ebfb1e4c50c053828a50ba3006882c291f702ee0fa352be17
+Main.warehouse e18fc0836b8bdf746d83f0f950a948b5943f243dfe240023df2e8d555eb65462
+Main.test "a pick" 0b0cd9684e6ca0b821f1a76a49bf68064e310846f99386257f4bc00091d61786
+Main.test "not enough" 55a8640baccf2268623123c9192cd0efabbd91a5e70b2cda5ba34adae653a792
+Main.test "no such bin" f96de1832a8d1f46feff99fe0f66fc767874f5ee1276291800888336639165e7
+Main.test "no such item" e6ef4153dc040e99dae51b91a859878c49d9100cbbdd90917f36dcdb12439442
+Main.test "the bin" 894ebf2f55c3b997aefb4838082d201861c7019665da5c14f3ea8fbb1b30f35d
+Main.test "a failure says why" 1beb3a252cb707cca79e7c92131cbd77094a5b09647355e32c624d0bad7481fd

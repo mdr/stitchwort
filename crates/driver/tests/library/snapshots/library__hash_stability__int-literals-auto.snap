@@ -1,5 +1,6 @@
 ---
 source: crates/driver/tests/library/hash_stability.rs
+assertion_line: 434
 expression: "lines(session, d, f)"
 ---
 Main.ints e8e2959b7b167dbb0cfb8bcb036ae6ed302de083217bb306576ad2cbd51f62a0
@@ -8,11 +9,11 @@ Main.single 4d23dfb0587c12043a6787b30cea36d8262b6670a2a51777da524ab701fc686f
 Main.negatives 6a72301dc1478f9ececf58f0b732381bac84024b5ecf6e06998033a23a4ef707
 Main.cells 12c4f003264e93cdeb613c475c09a48fa9d3da6bc41a9f889ddaea7e41d3b517
 Main.moves 1f1b32a6c5ecd90a487dfea6d498d104a8f84a6819540e7cdac495aa132e46b9
-Main.named c522a029df6e768f0fde3faa28db8d040579f18b0e9e83c91a06c19263cefebb
-Main.pairs fc05186a086d82561c42671a9032c828a7a123e3cbe71a8b47ff5f24f7b0564a
+Main.named 6b4ee6d49ee27cfa43977e6eb9087772ad0f17a4ee811566ca38c2fb774a2e69
+Main.pairs d2ade7eced93eafb15008d78a99101e8946ab08f99c2a3b5209d6bb644b6b237
 Main.sorted 6b448e0dc921689a60a00e6252101f1cf88fad4ecf520be8394ac7660748f507
 Main.test "a set at Int" ef1940d1e3f4033b7ba9423666b6c96a6a54b19fe2e2a7e0f0a7afe3e95821d3
 Main.test "negatives" c2c9ae6c37fba295d1e2f9d7cb63d976c1fc85bf3a86ad0a5062038c143fb4cf
 Main.test "tuples" ad9436cbb61cbd7bdd0402b03551a52f53f9cc35f4999a51c7419ea4ca45ed1e
-Main.test "a map at Int" f8249989a28b4e3b41f0e73ef90b11f0dea6ec5f015cb5764ca1a5350190e606
+Main.test "a map at Int" 29f96e9f47889e0cb74ed5056fb9d8e831aa0528492a6b4db6af7a68a9908c77
 Main.test "defaults" 2ad1af634af4e5385a5e37074853cca73c432593d9c7e2da80609f9365962c98
