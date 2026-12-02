@@ -38151,7 +38151,7 @@
     {
       "id": 5631,
       "title": "AoC bounds: charge calls of function-valued (point-free) definitions through their time function: accept own + eta arguments at a call (solvePart2 program), and let callee checks take arity-0 definitions with a function type; needed by both days' dayBound",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -38159,7 +38159,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5609's merge lane (Opus), 2 Dec 2026. Today 'applies f to 2 arguments where it takes 1' refuses a time for any caller of solvePart2. Also: named_cost_function refuses a function-valued constant passed as an argument; @[time] on a function-valued definition is refused for now (check_declared would need the eta parameters).",
+      "body": "From SW-5609's merge lane (Opus), 2 Dec 2026. Today 'applies f to 2 arguments where it takes 1' refuses a time for any caller of solvePart2. Also: named_cost_function refuses a function-valued constant passed as an argument; @[time] on a function-valued definition is refused for now (check_declared would need the eta parameters).\n\nLane (Opus, 2 Dec): calls with own + eta arguments are charged by the callee's time function (charged_by_time accepts function-valued constants; app_cost takes arity + eta; named_cost_function extends to eta when the arity isn't already given). Partial calls refused with the arity reason (were a kernel type mismatch). Audit: 5 new shapes, counts = times at all sizes. Probe: solve.time = 1 + (solvePart1.time p + solvePart2.time p + 1) derives; xs.map solvePart2 derives. Commit f09cd9f63.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
