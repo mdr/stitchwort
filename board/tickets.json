@@ -35665,9 +35665,9 @@
     {
       "id": 5492,
       "title": "f.induct isn't generated for a match with a guarded arm followed by a catch-all ('an alternative's hypothesis isn't v = pattern → Void'), e.g. react in aoc/src/Aoc/Year2018/Day05/React.sw; blocks match induct for a common shape",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5492",
       "labels": [
         "kind:bug",
         "impact:medium",
@@ -35733,9 +35733,9 @@
     {
       "id": 5496,
       "title": "std: three lemma groups from AoC 2018 days 2-3: Text.toList injective; Bool.eqOfIff (replaces Bool.eqOf plus two directions); Nat grid-index facts i < w * h → i / w < h, x < w → y < h → y * w + x < w * h, and injectivity of (x, y) ↦ y * w + x for x < w",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5496",
       "labels": [
         "kind:improvement",
         "impact:low",
