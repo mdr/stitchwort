@@ -37820,15 +37820,15 @@
     {
       "id": 5611,
       "title": "AoC bounds L8: day 1's bounds: parseIds O(L), idCounts and both parts O(n * d) and O(n * n) (D3881), productOfFirstThree O(d), a solve wrapper",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5611",
       "labels": [
         "kind:proof",
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L8). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L8). Priority goal (Matt, 2 Dec 2026).\n\nStarted 19:39, Opus, est. 60 min. Aim straight for O(n log n) (D3882, balance in Map.Raw).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
