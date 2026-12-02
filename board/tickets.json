@@ -1,5 +1,5 @@
 {
-  "next": 5593,
+  "next": 5594,
   "tickets": [
     {
       "id": 47,
@@ -37384,7 +37384,7 @@
     {
       "id": 5586,
       "title": "Record the operator token's span in Expr::Binary at parse time instead of re-lexing to find it (SW-5531 item 4): ~80 match/construct sites in ~30 files, mechanical; BinOp::In(Span) is a model; formatters use the concrete tree, so no formatter sync; hashes must not change",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5586",
       "labels": [
@@ -37392,10 +37392,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5531, 2 Dec 2026.",
+      "body": "From SW-5531, 2 Dec 2026.\n\nModel result: Sonnet (Overmind), worked, 32 min (est. 45). Span stored as Expr::Binary's 4th field; BinOp::In became a unit variant. Using it in hover is SW-5593 (cache format bump).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "d5ad541e6 9f6a5bd0a fcf8805ef 558b1206b"
+      ]
     },
     {
       "id": 5587,
@@ -37491,6 +37493,22 @@
       ],
       "epic": "dev-loop-speed",
       "body": "From SW-5578 step 2, 2 Dec 2026: FollowsBase.sw (own namespace Syntax.FollowsBase) 3.5 s; Lexer.sw (Syntax) 62.9 s; Rules.sw (Fmt) 79.6 s. Passing the file alone gives false errors (it needs its namespace's other files).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5593,
+      "title": "Operator hover stops re-lexing: note_operator records the operator token's span (now in Expr::Binary's 4th field, SW-5586) and operator_hover.rs looks it up instead of lex_recovering; bumps the nav cache format (orchestrator's call: migration cost doesn't count)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5593",
+      "labels": [
+        "kind:cleanup",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5586 (Overmind), 2 Dec 2026: the span is stored but no site uses it yet; the only re-lexing site is crates/driver/src/operator_hover.rs.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
