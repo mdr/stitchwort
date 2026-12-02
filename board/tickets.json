@@ -1,5 +1,5 @@
 {
-  "next": 5489,
+  "next": 5490,
   "tickets": [
     {
       "id": 47,
@@ -35405,9 +35405,9 @@
     {
       "id": 5478,
       "title": "test:all red: differential::the_evaluators_agree_on_the_prelude_and_every_example: 161 comparisons too big to compare (expected at most 152): the oracle compares less than it did; find the new too-big terms (pair eta, composition examples) and raise or re-record with a reason",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5478",
       "labels": [
         "kind:test",
         "impact:low",
@@ -35590,6 +35590,23 @@
       ],
       "epic": "effects-native",
       "body": "From Overmind's red at 2c5041912, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5489,
+      "title": "Audit code that finds a type by name alone (as pretty.rs projection_field did, SW-5475): when a program type shares a name with a std type, eager loading picks the std one; list each lookup, switch to the term's own type where it matters, with a repro per fix",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5475's report, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
