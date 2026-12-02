@@ -1,5 +1,5 @@
 {
-  "next": 5583,
+  "next": 5584,
   "tickets": [
     {
       "id": 47,
@@ -36559,7 +36559,7 @@
     {
       "id": 5538,
       "title": "Enum stepping: a derived total c.after k (k constructors on, wrapping) and c.before k, with lemmas ((c.after k).index = (c.index + k) % T.count; after count = identity; after/before inverse), likely via a T.position: Mod T.count; then Aoc.Common's Direction/Heading turnRight/turnLeft/opposite become after 1/before 1/after 2",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5538",
       "labels": [
@@ -36567,12 +36567,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session, reviewing the AoC 2026 day 2 community thread): stepping round enum constructors 'would be cool'. Precedents: Haskell Enum, mstksg's Finite 6, Factor's <circular>. Evidence: Aoc.Common Grid.sw:28-42 and Plane.sw:104-126 hand-write 4-arm turns. Builds on SW-5491 (enum index); fromIndex is an Option today. Declared enums first (std's own enums don't get the index yet, SW-5510). User-visible: guide and syntax.md.\n\nLane (Sonnet): derived T.after/T.before + 11 lemmas in crates/elab/src/derive_index.rs, proved by new std/Nat/Cycle.sw (Nat.cycle*); module.rs adds that file to a module's needs when it declares an enumeration. Aoc.Common Direction/Heading turns now after 1/before 1/after 2; docs, guide section, examples/accept/enum-step.sw, reject enum-step-own-name.sw; 66 hash snaps and prelude re-recorded. Model result: Sonnet, worked, ~35 min (est. 60).",
+      "body": "Matt, 2 Dec 2026 (via the AoC session, reviewing the AoC 2026 day 2 community thread): stepping round enum constructors 'would be cool'. Precedents: Haskell Enum, mstksg's Finite 6, Factor's <circular>. Evidence: Aoc.Common Grid.sw:28-42 and Plane.sw:104-126 hand-write 4-arm turns. Builds on SW-5491 (enum index); fromIndex is an Option today. Declared enums first (std's own enums don't get the index yet, SW-5510). User-visible: guide and syntax.md.\n\nLane (Sonnet): derived T.after/T.before + 11 lemmas in crates/elab/src/derive_index.rs, proved by new std/Nat/Cycle.sw (Nat.cycle*); module.rs adds that file to a module's needs when it declares an enumeration. Aoc.Common Direction/Heading turns now after 1/before 1/after 2; docs, guide section, examples/accept/enum-step.sw, reject enum-step-own-name.sw; 66 hash snaps and prelude re-recorded. Model result: Sonnet, worked, ~35 min (est. 60).\n\nModel result: Sonnet, worked, 23 min (est. 60). Orchestrator's call: one own-names list of 21 (declaring any keeps all of them).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
         "89415dcc2",
-        "b57b5d43e"
+        "b57b5d43e",
+        "7c4596c2e f5e3bd4fa b57b5d43e 89415dcc2 6b09f7da6 fb9fd26d9"
       ]
     },
     {
@@ -37008,7 +37009,7 @@
     {
       "id": 5564,
       "title": "Cost bounds stage 2: derive f.time beside pure definitions with first-order calls (structural, decreasing, mutual), generated on demand only (when named, then cached, as library equations are); measure check time with and without; the pilot switches to derived ones",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5564",
       "labels": [
@@ -37016,10 +37017,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nOrchestrator's calls (2 Dec 2026): (1) higher-order callees derived internally with cost parameters appended; the public shape is stage 3's to settle (D3876 context). (2) The counter counts by the cost model (decreasing per step; types and type formers free); stage 1's numbers for if/decreasing change, e.g. keepSmall at 20: 141 → 101. (3) Definitions follow their kernel bodies (List.length n+1 vs the runtime loop's n+2); stage 4's cost table can charge runtime bodies. Independent Opus review running before merge.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nOrchestrator's calls (2 Dec 2026): (1) higher-order callees derived internally with cost parameters appended; the public shape is stage 3's to settle (D3876 context). (2) The counter counts by the cost model (decreasing per step; types and type formers free); stage 1's numbers for if/decreasing change, e.g. keepSmall at 20: 141 → 101. (3) Definitions follow their kernel bodies (List.length n+1 vs the runtime loop's n+2); stage 4's cost table can charge runtime bodies. Independent Opus review running before merge.\n\nModel result: Opus, worked, 56 min (est. 75). Opus review: no soundness issue; SW-5580-5582 filed. Guard tests (3 bare body reads, 5 unguarded recursions in time.rs) fixed in SW-5580's lane.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "601f46442 ca44b509f 19bd7a7c4 ee36cb91b 24ed5999e 75202ce2c"
+      ]
     },
     {
       "id": 5565,
@@ -37244,7 +37247,7 @@
         "impact:medium"
       ],
       "epic": "dev-loop-speed",
-      "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.",
+      "body": "D3877 (Matt, 2 Dec 2026 15:13): 'accept the recommendation. Measure cost per commit to see if we can afford it.' Step 1: measure on ~10 real recent commits (lane-style: an AoC day, a std file, an example, a Rust-only merge), warm and cold cache, at normal lane load; report per-commit seconds before switching anything on. Step 2 only if affordable. Hooks live in flake.nix (git-hooks.nix) + dev/hooks/; docs/workflow.md 'Pre-commit hook'.\n\nStep 1 done (Sonnet, 30 min, est. 35): docs/reviews/SW-5578-commit-check-cost.md. D3879 asks Matt to switch both hooks on with limits.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37309,6 +37312,22 @@
       ],
       "epic": "syntax-language",
       "body": "SW-5564 review findings 4-8 and code quality.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5583,
+      "title": "A release binary reading an older std at run time panics ('the prelude doesn't declare what the compiler needs: Function.compose') instead of a clear error naming the mismatch",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5578, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
