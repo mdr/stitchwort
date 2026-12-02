@@ -6,7 +6,7 @@
 --| The tests are in `Aoc.Year2026.Day02.Tests` (Tests/).
 
 namespace Aoc.Year2026.Day02
-import Std (Char, Fail, IO, List, Stream, Text, Void)
+import Std (Char, Fail, IO, List, Text)
 
 def main(): {IO, Fail} () :=
   let program := IO.readAll() |> parseProgram
@@ -31,9 +31,6 @@ def Color.fromLetter: Char → {Fail} Color
   | 'v' => Violet
   | letter => Fail.fail "a program is colour letters (roygbv), not '${letter}'"
 
---| The waypoints, from the red one the robot starts at, forever.
-def waypoints: Stream Color := Stream.cycle { head = Red, tail = [Orange, Yellow, Green, Blue, Violet] }
-
 --| Where a colour comes in each run of six waypoints, red first.
 def Color.position: Color → Nat
   | Red => 0
@@ -43,27 +40,10 @@ def Color.position: Color → Nat
   | Blue => 4
   | Violet => 5
 
---| The waypoints after one of this colour, the next first. Every waypoint of
---| a colour has the same ones after it.
-def waypointsAfter (here: Color): Stream Color := waypoints.drop (here.position + 1)
-
---| Every colour is among the six waypoints after any waypoint. Each case
---| computes the search to `Some`, which the `()` shows can't be `None`; the
---| checker fills in the targets left out.
-theorem alwaysFound ∀ (here target: Color) (missing: (waypointsAfter here).findIndex 6 (== target) = None): Void :=
-  match here, target, missing with
-    | Red, Red, ()
-    | Orange, Red, ()
-    | Yellow, Red, ()
-    | Green, Red, ()
-    | Blue, Red, ()
-    | Violet, Red, ()
-
 --| How far the robot travels from a waypoint of one colour to the next
---| waypoint of the target colour: 1 to 6.
-def distanceTo (here target: Color): Nat := match found: (waypointsAfter here).findIndex 6 (== target) with
-  | Some index => index + 1
-  | None => Void.absurd (alwaysFound here target found)
+--| waypoint of the target colour: 1 to 6, a whole run when they match. The
+--| `+ 5` is `- 1` round the run of six, kept from going below zero.
+def distanceTo (here target: Color): Nat := (target.position + 5 - here.position) % 6 + 1
 
 --| How far the robot travels following the program from a waypoint of this colour.
 def travel (here: Color): Program → Nat
