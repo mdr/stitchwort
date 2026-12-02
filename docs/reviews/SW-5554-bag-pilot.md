@@ -12,9 +12,11 @@ planned) and 8 short lemmas. No std proof outside `Bag.sw` changed, and inside i
 proof got longer. Outside std, every break was a field read (`.counts`, `.positive`),
 fixed by the same word swapped (`.toMap`, `.toMapPositive`), plus one lemma step in 5
 proofs. No AoC proof stopped computing because a variable bag no longer unfolds. The
-two real costs are both in stage 1's machinery, not in the approach: an equation
-*between bags* can't be proved by computing even when it is closed (F1), and a `def` in
-the home doesn't see earlier sealed functions (F2).
+two real costs were both in stage 1's machinery, not in the approach: an equation
+*between bags* couldn't be proved by computing even when it is closed (F1), and a `def`
+in the home didn't see earlier sealed functions (F2). Both are fixed in this lane
+(second round, below), and a generated `T.ext` is now `E-ABSTRACT` outside its home
+(D3868, the orchestrator's call).
 
 ## What changed in std
 
@@ -46,7 +48,7 @@ the home doesn't see earlier sealed functions (F2).
 
 | Where | Before | After | Why |
 | --- | --- | --- | --- |
-| `examples/accept/bag.sw` `drained` | `["tea"].toBag.take "tea" = Bag.empty := byComputing` | `rewrite Bag.toBagCons "tea" [], Bag.toBagNil then Bag.takeAdd Bag.empty "tea"` | F1: closed, but its type is `Bag` |
+| `examples/accept/bag.sw` `drained` | `["tea"].toBag.take "tea" = Bag.empty := byComputing` | `rewrite Bag.toBagCons "tea" [], Bag.toBagNil then Bag.takeAdd Bag.empty "tea"`; `byComputing` again after the F1 fix | F1: closed, but its type is `Bag` |
 | `Aoc.Common.Proofs.countsActive` | one `calc` step | two steps (`Bag.getOrToMap` first) | `map.getOr x 0` no longer unfolds to `count` |
 | 2021 day 5 `containsTwice` | `:= Bag.countFromList listed p` | `rewrite Bag.getOrToMap … then Bag.countFromList …` | same |
 | 2024 day 11 `representsCounts` | one rewrite | plus `Bag.toListToMap` | `toMap.toList` no longer unfolds to `entries` |
@@ -100,7 +102,8 @@ treat a quotient's `Quot.mk` as a constructor. Whether that reopens the review's
 hole needs an Opus look: a proof field's lambda is never eliminated into data, so I
 think it doesn't [inferred]. Set and Map have the same shape, so stage 3 would meet
 this at once (only one such closed theorem in the repo today, in
-`examples/accept/quot-protomap.sw`, on a type of its own).
+`examples/accept/quot-protomap.sw`, on a type of its own). **Fixed in this lane**: see
+"Rule 3 on bags".
 
 **F2 (medium, a stage 1 bug): inside the home, a `def`'s body doesn't unfold the
 home's earlier sealed functions; a `theorem` does.** Probe (a program project, scratch):
@@ -114,8 +117,22 @@ def T.inDef (a b: T) (h: a.n = b.n): a.get = b.get := h             -- E-TYPE-MI
 ```
 
 §6a rule 1 says each `def` gets the earlier functions in its `unfolding` list. Here
-`Bag.decEq` hit it: it had to be rewritten to go through `toMap` everywhere. Worth a
-ticket, with `T.inDef` as the accept example.
+`Bag.decEq` hit it: it had to be rewritten to go through `toMap` everywhere.
+
+**Fixed in this lane.** The body itself was elaborated with the list. The failure was
+in the `f.unfold` equation the stage 1 review's F2 fix generates for each sealed
+definition (`opaque_unfold`, `opaque.rs`). It states `f x = f.%body x` with
+`f.%body` a *transparent* copy of the body. A transparent definition can't unfold
+opaque ones, so a body that type-checks only with `T.get` unfolded fails as the copy,
+and that error was reported against the `def`. Now, when the sealed definition has an
+`unfolding` list, its copy is opaque with the same list, and the equation unfolds both.
+The copy is in the home, so it is sealed like the home's other functions, and later home
+declarations see through it. Outside, `.unfold` is refused anyway. Definitions without
+a list (every one outside a home) are unchanged. Accept example:
+`examples/accept/abstract-type-home-def.sw` (`T.inDef`, and a `def` with a local
+`byComputing` on `a.get = a.n`). Both failed with the pre-fix binary on the same
+source: E-TYPE-MISMATCH and E-REFL. `Bag.decEq` keeps its `toMap` form, which reads
+better anyway.
 
 **F3 (low): the E-ABSTRACT function list shows internals.** "a `Bag` is made, read and
 changed with its functions: `Bag.Positive`, …, `Bag.example`, …, `Bag.lessOne`". These
@@ -146,24 +163,90 @@ functions first would have put it first [inferred].
     the home. That matters for stage 3: `type Dir = | Dir (entries: Map Text Dir)` would
     lose its induction once Map is abstract [inferred from the Box probe].
 
-**Decision for Matt:** generated `T.ext` of an abstract type: home-only, like
-`f.unfold`? [rec: yes. Its statement names fields, which §6a's completeness rule item 5
-says the API must never do. The home writes its own `T.ext` in terms of its functions,
-as `Bag.ext` does.] Nested induction through an abstract type: [rec: no change until
-Map's stage; then the home exports an `All`-style lemma per container, decided with
-stage 3, since `Map` is the only container anyone nests through.]
+**Decided (orchestrator, following D3868), and implemented:** outside its home, a
+`T.ext` whose statement names one of `T`'s fields is `E-ABSTRACT` ("`Pt` is abstract:
+`Pt.ext` states its fields, so it can't be used outside `Probe.Home`"), whether named
+or reached by dot notation (`a.ext b …`). The test is the statement, not where `T.ext`
+came from. The generated one always names the fields, and a hand-written one stated
+with the type's functions (`Bag.ext`) stays API. Inside the home it is usable as before.
+Reject example: `examples/projects/reject/abstract-type-ext`; `docs/syntax.md` and
+`docs/codes/E-ABSTRACT.md` say so. Nested induction waits for Map's stage.
+
+## Rule 3 on bags (second round)
+
+**The change** (`first_order`, `crates/elab/src/abstract_types.rs`). A side's normal
+form still has to be constructors and literals all the way down, with two parts left
+unread:
+
+- the fields of a constructor whose type is a proposition (`field_sorts` is `Prop`):
+  Bag's `positive`, `Map.Raw`'s `ordered` and `sized`;
+- `Quot.mk`'s type and relation. Its representative is checked like the rest.
+
+Everything else stays refused: a lambda in a data field, a type, a stuck call. The
+comparison itself is unchanged (`conv` with the reached sealed functions transparent),
+and so is the generated helper the kernel checks.
+
+**Why it's safe.** The danger rule 3 guards against (the stage 1 review's F1) is an
+equation that holds only because comparing its sides went under a binder with sealed
+functions unfolded. That turns a fact about a *variable* into a theorem the caller can
+take apart (`Eq.cong (x => Fns.first x t) leak`). The two parts now unread can't carry
+such a fact out:
+
+- **Proof fields.** Conversion compares proofs by rule I (`docs/core.md`, "Proof
+  irrelevance"): any two proofs of one proposition are equal, by their types alone. So a
+  proof field never decides whether two values are equal. Nothing is compared under its
+  binders, sealed functions or not. And `E-PROP-ELIM` keeps a proof from being eliminated
+  into data, so what a caller can get out of `a = b` through a proof field is again a
+  proof, equal to any other.
+- **`Quot.mk`'s type and relation.** The equation's two sides were elaborated against
+  its stated type with the sealed functions stuck, so each side's quotient type (`A` and
+  `R`) is fixed by that type and the first-order data around it. Two quotient values of
+  the same type have convertible `A` and `R` without unfolding anything; comparing them
+  again can't make unequal sides equal. Nor can a caller take `A` or `R` back out of a
+  value: `Quot.lift` gives only the representative, which is still checked. So
+  `Quot (Tally -> Nat) R` with two lambdas as representatives is refused, as before.
+
+The kernel is untouched: it checks the generated helper under today's rules, so the
+worst a bug here could do is let a caller depend on the representation, never prove
+something false (§5.3).
+
+**The three leak projects still fail, each for its old reason:**
+
+- `abstract-type-leak-list`: the two lambdas are elements of a `List` in a data field.
+- `abstract-type-leak-synonym`: the lambda is a data field behind a synonym.
+- `abstract-type-leak-opaque`: the normal form is a stuck call of the caller's own
+  opaque `hold`, not a constructor.
+
+A fourth project covers the new route: `abstract-type-leak-quot`, two lambdas as
+quotient representatives, refused with E-REFL. A record with a lambda in a *proof* field
+beside data (`{ n = Tally.empty.yeses, fact = t => byComputing } = { n = 0, fact = … }`)
+is now accepted. That is the intended case: `n` is compared as data, and `fact` says
+nothing.
+
+**What it proves now** (`examples/accept/abstract-bag-closed.sw`): `[7].toBag.take 7 =
+Bag.empty`, `[3, 1].toBag = (Bag.empty.add 3).add 1`, and a closed `Map`:
+`[1, 3, 3].toBag.toMap = Map.fromList [(1, 1), (3, 2)]`. `drained` in
+`examples/accept/bag.sw` is back to `byComputing`.
+
+**What it still doesn't.** Equal bags built in different orders can have different
+trees, so `[1, 2].toBag = [2, 1].toBag := byComputing` fails, though
+`[5, 1, 4, 2, 3, 9, 7].toBag = [9, 7, 5, 4, 3, 2, 1].toBag` passes. Conversion compares
+a map's representative tree, not its contents. That is today's behaviour for any `Map`,
+not new here. `(… == …) = True` works. A rule-3 fallback through a type's `DecEq`
+(decide `a == b` on the closed values, then use its proof) would cover it. I'd file that
+as a follow-up rather than build it here.
 
 ## Is compute-on-values workable for Set and Map?
 
-Yes, with F1 fixed first, as far as this pilot can tell [inferred from Bag]:
+Yes, as far as this pilot can tell, now that F1 is fixed [inferred from Bag]:
 
 - **Set** is Bag's shape: one field (`items: Map k Unit`), and 14 AoC lines borrow Map
   lemmas through it (`keysDistinct`, `memKeys`, `sizeInsert`). Each is a missing Set
   lemma, all in proofs, no programs, so there is less to move than Bag had. The proofs
   should stay one step longer at most, as here.
 - **Map** is harder. Its functions are written over a quotient, so on variables they
-  were already stuck in `Quot.lift` (§2.3); sealing them loses little. But closed
-  equations *at* Map are where F1 bites. Nesting through `Map` (`Map Text Dir`) loses
+  were already stuck in `Quot.lift` (§2.3); sealing them loses little. Closed
+  equations *at* Map compute when the trees agree (above). Nesting through `Map` (`Map Text Dir`) loses
   induction (above). The five quotient examples move or keep a copy (§5.5).
 - The completeness checklist held. The lemmas Bag lacked were exactly the "case
   equations" (`toBagNil`, `toBagCons`), the "defining equations" (`singletonAdd`), and
@@ -185,3 +268,16 @@ All in the worktree, one at a time, with `STITCHWORT_JOBS=2` and `nice`:
 - `task audit:touched -- Std.Bag`: 60 theorems and 19 generated lemmas, 0 failed.
 - `std_library::the_library_has_no_unreachable_arms`: passed.
 - `task test:example NAME=abstract-type,bag,map-set`: 7 tests passed.
+
+Second round (rule 3, F2, `T.ext`), with the rebuilt binary:
+
+- `check` of the examples `abstract-bag-closed`, `abstract-type-home-def` and `bag`;
+  the reject projects `abstract-type-ext`, `abstract-type-leak-quot` and the three
+  older leak projects (each still E-REFL); `check --std Bag/Bag.sw`.
+- `task test:example NAME=abstract-type,abstract-bag,bag,map-set` (with new snapshots
+  recorded) and `NAME=opaque,abstract`: 7 passed each.
+- `hash_stability::prelude` re-recorded (only `Std.Bag.*` and `Std.List.toBag` moved);
+  `task snap:hashes NAME=abstract-bag-closed,abstract-type,bag,lint-membership,map-set`.
+- `check` of 2018 days 2, 4 and 6, 2020 day 10, 2021 day 5, 2024 days 1 and 11, 2025
+  day 8 and 2026 day 1; `task audit:touched -- Std.Bag` (79 passed).
+- `cargo clippy --release -p stitchwort-elab`: clean.
