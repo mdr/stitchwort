@@ -136,11 +136,7 @@ def solvePart1 (naps: List Nap): {Fail} Nat :=
 --| The minute of the midnight hour that falls within the most of these naps.
 --| Fails if every nap is empty, or on a tie.
 def mostAsleepMinute (naps: NonEmptyList Nap): {Fail} Minute :=
-  naps.flatMap .minutes
-    |> .toBag
-    |> .counts
-    |> .maxKeysBy (_ count => count)
-    |> theOne "minutes tie for the most asleep"
+  naps.flatMap .minutes |> .toBag |> .mostCommonAll |> theOne "minutes tie for the most asleep"
 
 --| Strategy 2: of all guards, the one most often asleep on the same minute,
 --| times that minute. Fails if nobody slept, or on a tie.
@@ -148,8 +144,7 @@ def solvePart2 (naps: List Nap): {Fail} Nat :=
   let (guard, minute) :=
     [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
       |> .toBag
-      |> .counts
-      |> .maxKeysBy (_ count => count)
+      |> .mostCommonAll
       |> theOne "guard and minute pairs tie for the most asleep"
   guard.value * minute.value
 

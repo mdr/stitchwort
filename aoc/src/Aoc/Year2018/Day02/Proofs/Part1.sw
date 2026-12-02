@@ -8,9 +8,18 @@ import Std (Bag, List)
 
 --| For a nonzero `times`, an ID has a letter `times` times exactly when
 --| some letter occurs `times` times. `times ≠ 0` is needed: every absent
---| letter occurs 0 times, but the counts only hold letters that occur.
+--| letter occurs 0 times, but the bag's entries only hold letters that occur.
 theorem hasLetterTimesCorrect ∀ (boxId: BoxId) (times: Nat)
     (nonzero: times ≠ 0):
     boxId.hasLetterTimes times ↔ HasLetterTimes boxId times :=
-  let counted := Bag.memCountsValuesFromList boxId.letters.toList times nonzero
-  { forward = found => counted.forward found.read, backward = some => counted.backward some }
+  let letters := boxId.letters.toList
+  {
+    forward = found =>
+      let ((letter, count), listed, isTimes) := List.memMapElim .snd times letters.toBag.entries found.read
+      let (_, counted) := (Bag.memEntries letters.toBag letter count).forward listed
+      (letter, rewrite <- Bag.countFromList letters letter, counted then isTimes),
+    backward = (letter, occurs) =>
+      let counted: letters.toBag.count letter = times := rewrite Bag.countFromList letters letter then occurs
+      let listed := (Bag.memEntries letters.toBag letter times).backward (arithmetic [nonzero], counted)
+      List.memMap letters.toBag.entries (letter, times) listed .snd
+  }

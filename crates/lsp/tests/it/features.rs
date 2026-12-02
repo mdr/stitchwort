@@ -2870,3 +2870,24 @@ fn semantic_tokens_colour_the_names_a_comprehension_binds() {
         );
     });
 }
+
+/// SW-5549: `at` after a rewrite's rules and `<-` in a rule are keywords;
+/// `at` as a name elsewhere is not.
+#[test]
+fn semantic_tokens_mark_a_rewrites_contextual_words_and_only_those() {
+    big_stack(|| {
+        let text = "namespace Demo\n\nimport Std (Nat)\n\ndef plusOne (at: Nat): Nat := at + 1\n\ntheorem swapped (a b: Nat) (h: a + b = 5): b + a = 5 :=\n  rewrite Nat.addComm a b at h then h\n\ntheorem back (a b: Nat) (h: b + a = 5): a + b = 5 :=\n  rewrite <- Nat.addComm a b at h then h\n";
+        let seen = decoded_tokens(text);
+        let keywords: Vec<(u64, &str)> = seen
+            .iter()
+            .filter(|(_, _, ty, _)| ty == "keyword")
+            .map(|(line, name, ..)| (*line, name.as_str()))
+            .collect();
+        assert_eq!(keywords, [(7, "at"), (10, "<-"), (10, "at")], "{seen:?}");
+        assert!(
+            seen.iter()
+                .any(|(line, n, ty, _)| *line == 4 && n == "at" && ty == "variable"),
+            "{seen:?}"
+        );
+    });
+}
