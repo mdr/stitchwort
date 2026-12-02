@@ -1,5 +1,5 @@
 {
-  "next": 5577,
+  "next": 5578,
   "tickets": [
     {
       "id": 47,
@@ -37208,6 +37208,22 @@
       "commits": [
         "509ac8b33 d17d3c60e 3fb1c04fb c07bc7dcb"
       ]
+    },
+    {
+      "id": 5577,
+      "title": "Playground: hovering a library function (List.length in 'List.length xs') shows no tooltip after SW-5559/SW-5574; browser test 'hovering a name shows its declaration and its documentation' times out waiting for the library function's tooltip (its first, user-name hover passes)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5577",
+      "labels": [
+        "kind:bug",
+        "impact:high"
+      ],
+      "epic": "editor-playground",
+      "body": "Batch verifiers 2 Dec 2026 14:50 and 15:15 on main. Passed at 13:30 before SW-5559 (b124vro5h). Single-file playground session; library files replay from the shipped cache.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
     }
   ]
 }
