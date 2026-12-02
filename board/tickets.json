@@ -37564,7 +37564,7 @@
     {
       "id": 5596,
       "title": "dictionary parameters (an [auto] instance argument such as add: Add a) in time functions: a call through a dictionary method gets E-NO-TIME; give the method's cost as a parameter like a function parameter's",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5596",
       "labels": [
@@ -37572,7 +37572,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5565 (Opus), 2 Dec 2026.\n\nAoC bounds chain lane L1 (SW-5602): instance methods (Ord.compare, Add.add) refused as 'returns a function'; blocks sortOn, the Bag and sumBy. Priority.",
+      "body": "From SW-5565 (Opus), 2 Dec 2026.\n\nAoC bounds chain lane L1 (SW-5602): instance methods (Ord.compare, Add.add) refused as 'returns a function'; blocks sortOn, the Bag and sumBy. Priority.\n\nDone (Opus, 17:50-18:10, est. 45): a dictionary parameter gives f.time a cost parameter per method used (compareTime, addTime), after the function parameters', found by a fixed-point walk; a known instance passes its field's cost (Nat.compare.time, derived Ord). sumBy, sortOn, sortOnDescending, Map.Tree/Raw.insertWith derive; Bag/Map wait for the quotient (L4). Superclass from a parameter (x == y under Ord) refused. Audit shapes in cost_audit.rs; cost_audit:: and test:example cost-pilot pass.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
