@@ -1,5 +1,5 @@
 {
-  "next": 5526,
+  "next": 5528,
   "tickets": [
     {
       "id": 47,
@@ -6612,9 +6612,9 @@
     {
       "id": 1981,
       "title": "[DeepSeek] Playground worker: the same restart budget and notice wording as the language server",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
         "lsp",
         "kind:improvement",
@@ -6623,7 +6623,7 @@
       "epic": "editor-playground",
       "body": "From docs/proposals/lsp-failure-policy.md. Stage 7, after SW-1948. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the playground gives up after 3 restarts (web/editor/src/editor-entry.js:248) while the language server's budget is 5 (crates/lsp/src/lib.rs:1149).\n\nTriage (D3799, 2026-11-29): Same restart budget and notice wording as the server. Size S. Evidence: web/editor/src/editor-entry.js:318 gives up after 3 restarts; crates/lsp/src/lib.rs budget is 5",
       "created": "2026-11-07",
-      "updated": "2026-11-29",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
@@ -33555,9 +33555,9 @@
     {
       "id": 5379,
       "title": "Playground browser tests pick AoC days by dropdown index, which goes stale when a new day is added at the top; look them up by name",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
         "kind:test",
         "impact:low"
@@ -33565,7 +33565,7 @@
       "epic": "editor-playground",
       "body": "From SW-5373's lane (1 Dec 2026): adding AoC 2026 day 1 at the top of the picker shifted openDay's index and the 2024 day 1 test's (9 → 10), breaking four browser tests; fixed by hand in c8a31dc2b. Look days up by year and day (the manifest or the option text) in web/tests/browser.mjs.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
@@ -33587,9 +33587,9 @@
     {
       "id": 5381,
       "title": "Playground line links take the full path (src/Aoc/Year2026/Day01/Proofs/Part1.sw); a short path not in the manifest silently opens the day's main file instead of saying so or resolving it",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -33598,15 +33598,15 @@
       "epic": "editor-playground",
       "body": "From SW-5376's lane (1 Dec 2026): #aoc/2026/day01:Proofs/Part1.sw:15 opens Day01.sw with no message; lineHashFor writes the path from the project root. Accept a path relative to the day's folder, or say the file wasn't found.",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
       "id": 5382,
       "title": "task web:pkg doesn't rebuild the editor bundle (web/dist/editor.bundle.js) when web/editor/src changes: its sources list leaves web/editor out",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -33615,7 +33615,7 @@
       "epic": "editor-playground",
       "body": "1 Dec 2026, verifying SW-5376: after editor-entry.js changed (10:11), web:pkg called the bundle current (built 10:05), so the browser tests ran the old editor and two tree tests failed with the pre-fix symptom. Add web/editor/src/** and web/editor/package-lock.json to web:pkg's sources (Taskfile.yml, around line 1134).",
       "created": "2026-12-01",
-      "updated": "2026-12-01",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
@@ -36296,6 +36296,37 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5519 (DeepSeek), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5526,
+      "title": "Release the playground (D3870): today's language work; then check SW-5373 on the live site",
+      "status": "doing",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:release"
+      ],
+      "epic": "editor-playground",
+      "body": "D3870 (Matt, 2 Dec 2026): 'yes, release now'. Workflow run 46868925430 started 11:12. The previous release was 1 Dec 19:04 (run 46722208992, 4555a7af6), not 27 Nov as I first told Matt; 301 commits since.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5527,
+      "title": "VS Code: hovering an operator (%, -, ==, ∈, |>, …) shows its type and documentation, like hovering a function (today it shows only the result type, e.g. Nat)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5527",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
