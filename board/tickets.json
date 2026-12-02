@@ -1,5 +1,5 @@
 {
-  "next": 5614,
+  "next": 5615,
   "tickets": [
     {
       "id": 47,
@@ -37061,7 +37061,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nFrom SW-5596 (2 Dec 2026): Nat.add.time named directly counts the definition's calls (grows with n) though the runtime does one native op and derived times charge 1; stage 4 should make a native's .time its charge.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37576,7 +37576,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5565 (Opus), 2 Dec 2026.\n\nAoC bounds chain lane L1 (SW-5602): instance methods (Ord.compare, Add.add) refused as 'returns a function'; blocks sortOn, the Bag and sumBy. Priority.",
+      "body": "From SW-5565 (Opus), 2 Dec 2026.\n\nAoC bounds chain lane L1 (SW-5602): instance methods (Ord.compare, Add.add) refused as 'returns a function'; blocks sortOn, the Bag and sumBy. Priority.\n\nModel result: Opus, worked, 21 min (est. 45). Not done: superclass dictionaries (ord.eq), a method passed as a function value (Mul.mul in List.product).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37746,9 +37746,9 @@
     {
       "id": 5607,
       "title": "AoC bounds L4: time through a quotient: declared, proved size bounds for Map.toList, Map.insertWith, Map.empty; Bag.fromList and Bag.entries bounds (H(s) = s per D3881)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5607",
       "labels": [
         "kind:proof",
         "impact:high"
@@ -37804,7 +37804,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L7). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L7). Priority goal (Matt, 2 Dec 2026).\n\nAlso do SW-5606's part 3: sortOn / sortOnDescending time ∈ O(n * (n.log2 + 1)) from List.sortWithTimeAtMost (SortTime.sw), now that SW-5596 derives them; day 2 needs sortOn.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37853,6 +37853,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5606 and SW-5608, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5614,
+      "title": "Time functions: superclass dictionaries from a parameter (x == y under [auto ord: Ord a] through Ord.eq) as their own cost parameter; and a dictionary method passed as a function value (Mul.mul in List.product) charged 1 at the passing site",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5596 (Opus), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
