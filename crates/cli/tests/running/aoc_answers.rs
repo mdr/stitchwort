@@ -97,6 +97,7 @@ const ANSWERS: &[(&str, &str, &str, &str)] = &[
     ("2025", "08", "42315", "8079278220"),
     ("2025", "09", "4756718172", "1665679194"),
     ("2026", "01", "39288496", "102181716"),
+    ("2026", "02", "3341", "5497"),
 ];
 
 /// Days whose `main` takes minutes, left out of the runs over every day: each
@@ -488,6 +489,11 @@ fn year2025_day09() {
 #[test]
 fn year2026_day01() {
     check("2026", "01");
+}
+
+#[test]
+fn year2026_day02() {
+    check("2026", "02");
 }
 
 /// Each day run from the check cache a whole project `check` wrote, as

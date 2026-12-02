@@ -60,28 +60,13 @@ theorem getOrBumps ∀ (width: Nat) (points: List Point) (counts: Array Nat) (i:
           List.countCons rest point (inch => cell width inch == i) then
         arithmetic
 
---| An inch within `width` columns and `height` rows has its place in the
---| fabric's array.
-theorem cellInside ∀ (width height: Nat) (point: Point)
-    (across: point.x < width)
-    (down: point.y < height):
-    point.y * width + point.x < width * height :=
-  let k := height - Succ point.y
-  let tall: height = Succ point.y + k := arithmetic [down]
-  let expand: width * (Succ point.y + k) = point.y * width + width + k * width := algebra
-  rewrite tall then arithmetic [expand, across]
-
 --| Inches within `width` columns have different places in the array.
 theorem cellInjective ∀ (width: Nat) (p q: Point)
     (pAcross: p.x < width)
     (qAcross: q.x < width)
     (same: p.y * width + p.x = q.y * width + q.x):
     p = q :=
-  let rows: p.y = q.y := calc p.y
-    _ = (p.y * width + p.x) / width := (Nat.mulAddDivSmall p.y width p.x pAcross).flipped
-    _ = (q.y * width + q.x) / width := Eq.cong (n => n / width) same
-    _ = q.y := Nat.mulAddDivSmall q.y width q.x qAcross
-  let columns: p.x = q.x := rewrite rows at same then arithmetic [same]
+  let (columns, rows) := Nat.mulAddInjective p.x p.y q.x q.y width pAcross qAcross same
   match p, q with | { x = px, y = py }, { x = qx, y = qy } => rewrite rows, columns
 
 def fabricWidth (claims: List Claim): Nat := claims.map .rect.right |> .foldLeft 0 Nat.max
@@ -114,7 +99,7 @@ theorem fabricAt ∀ (claims: List Claim) (point: Point)
   let blank: Array Nat := Array.replicate (width * height) 0
   let place := point.y * width + point.x
   let inside: place < blank.size :=
-    rewrite Array.sizeReplicate (width * height) 0 then cellInside width height point across down
+    rewrite Array.sizeReplicate (width * height) 0 then Nat.mulAddLtMul point.x point.y width height across down
   let sameCell: ∀ (other: Point) (member: other ∈ points) => (cell width other == place) = (other == point) :=
     other member =>
       let (claim, inClaims, inPoints) := (List.memFlatMap .rect.points other claims).forward member
@@ -177,19 +162,7 @@ def inchAt (width i: Nat): Point := { x = i % width, y = i / width }
 --| An index within an array of `width * height` places is an inch within
 --| `width` columns and `height` rows.
 theorem inchAtInside ∀ (width height i: Nat) (below: i < width * height): i / width < height ∧ i % width < width :=
-  match width with
-    | Succ more =>
-      let columns := Nat.modLess i (Succ more) (arithmetic)
-      let split := Nat.divModEq i (Succ more)
-      let rows: i / Succ more < height := match c: i / Succ more < height with
-        | True => arithmetic
-        | False =>
-          let k := i / Succ more - height
-          let e: i / Succ more = height + k := arithmetic
-          let expand: i / Succ more * Succ more = height * Succ more + k * Succ more := algebra [Succ more * e]
-          let turned: Succ more * height = height * Succ more := Nat.mulComm (Succ more) height
-          arithmetic
-      (rows, columns)
+  match width with | Succ more => (Nat.divLtOfLtMul i (Succ more) height below, Nat.modLess i (Succ more) (arithmetic))
 
 --| Part 1 is correct: the array's cells with a count above 1 are, index by
 --| index, the inches within the fabric covered by two or more claims, and no
@@ -200,7 +173,7 @@ theorem inchAtInside ∀ (width height i: Nat) (below: i < width * height): i / 
 --| inches. Listed as `inches`, they are distinct since `inchAt` is
 --| injective (`i` is `i / width * width + i % width`), and every inch covered
 --| twice is among them: it lies in a claim, so within the fabric, so it is
---| `inchAt` of its own place (`cellInside`).
+--| `inchAt` of its own place (`Nat.mulAddLtMul`).
 theorem part1ArrayCorrect ∀ (claims: List Claim):
     ∃ (inches: List Point) => Overlapping claims inches ∧ solvePart1Array claims = inches.length :=
   let width := fabricWidth claims
@@ -242,7 +215,7 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
       backward = many =>
         let (across, down) := coveredInside claims point (arithmetic [many])
         let place := point.y * width + point.x
-        let inside := cellInside width height point across down
+        let inside := Nat.mulAddLtMul point.x point.y width height across down
         let found: inchAt width place = point :=
           let columns: place % width = point.x := Nat.modUnique place width point.y point.x across byComputing
           let rows: place / width = point.y := Nat.mulAddDivSmall point.y width point.x across
