@@ -1073,7 +1073,10 @@ impl Elaborator {
             Global::Ctor(d, _) if self.abstract_outside(d).is_some() => Some((d, Use::Build)),
             Global::Def(id) => match self.abstract_field(id) {
                 Some((d, _)) if self.abstract_outside(d).is_some() => Some((d, Use::Read(""))),
-                _ => None,
+                _ => match self.abstract_ext(id) {
+                    Some(d) if self.abstract_outside(d).is_some() => Some((d, Use::Ext)),
+                    _ => None,
+                },
             },
             _ => None,
         }

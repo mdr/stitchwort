@@ -89,6 +89,9 @@ pub(crate) enum Use<'a> {
     Match,
     /// `{ x | f = … }`.
     Update,
+    /// `T.ext`, whose statement names T's fields: the one generated for a
+    /// record, or one the home wrote that way.
+    Ext,
 }
 
 impl Elaborator {
@@ -375,8 +378,40 @@ impl Elaborator {
             Some((d, field)) if self.abstract_outside(d).is_some() => {
                 Err(self.abstract_error(d, span, Use::Read(&field)))
             }
-            _ => Ok(()),
+            _ => match self.abstract_ext(id) {
+                Some(d) if self.abstract_outside(d).is_some() => {
+                    Err(self.abstract_error(d, span, Use::Ext))
+                }
+                _ => Ok(()),
+            },
         }
+    }
+
+    /// The abstract type `T` if `id` is `T.ext` and its statement names one
+    /// of `T`'s fields, as the extensionality lemma generated for a record
+    /// does (`x.f = y.f` for each field): outside the home no caller can
+    /// state those hypotheses, so it is as hidden as the fields. A `T.ext`
+    /// the home states with its functions (`Bag.ext`, in counts) is API.
+    pub(crate) fn abstract_ext(&self, id: DefId) -> Option<DataId> {
+        if self.tables.abstract_homes.is_empty() {
+            return None;
+        }
+        let def = self.kernel.def(id);
+        if !def.theorem() {
+            return None;
+        }
+        let path = display(def.path());
+        let owner = path.strip_suffix(".ext")?;
+        let d = (self.tables.abstract_homes.keys().copied())
+            .find(|&d| display(&self.data_key(d)) == owner)?;
+        def.ty()
+            .subterms()
+            .any(|(t, _)| match t {
+                Term::Proj(e, ..) => *e == d,
+                Term::Def(f) => self.abstract_field(*f).is_some_and(|(e, _)| e == d),
+                _ => false,
+            })
+            .then_some(d)
     }
 
     /// `E-ABSTRACT` if `d` is abstract and the declaration being elaborated
@@ -417,6 +452,13 @@ impl Elaborator {
             Use::Update => (
                 format!("`{short}` is abstract: its fields can't be updated outside `{home}`"),
                 format!("changes a `{short}`'s representation"),
+            ),
+            Use::Ext => (
+                format!(
+                    "`{short}` is abstract: `{short}.ext` states its fields, so it can't be used \
+                     outside `{home}`"
+                ),
+                format!("compares `{short}`s field by field"),
             ),
         };
         let functions = self.abstract_functions(d);

@@ -1556,17 +1556,25 @@ theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
   (`{ tally | yes = 0 }`), and taking one apart with `match`, a pattern
   (`let { yes, .. } := tally`) or `cases`. The message lists the type's
   functions, and says that if none fits, a function is missing from the
-  home.
+  home. So is a `T.ext` whose hypotheses name the fields, as the one
+  generated for a record does (`a.yes = b.yes`): the home states its own
+  with its functions if callers need one (`Bag.ext`, in counts).
 - **Sealed functions** (D3868, compute on values, not on variables): every
   `def` in the home is opaque, and unfolds the home's earlier ones. Outside
   the home, naming one in `unfolding` or using its generated equations
   (`f.unfold`, `f.eqK`, `f.induct`) is `E-ABSTRACT`, so a proof about a
   variable uses the home's lemmas, and `byComputing` on a variable is
   stuck (`E-REFL`, whose notes list the lemmas). A **closed** equation (no
-  variables, its type data all the way down, such as `Nat` or `List Bool`)
-  still computes: `byComputing` proves `(count [True, False]).yeses = 1`
-  with a generated helper theorem that unfolds the sealed functions it
-  reaches. Running a program ignores all of this.
+  variables) whose two sides compute to data still computes: `byComputing`
+  proves `(count [True, False]).yeses = 1` and `[7].toBag.take 7 =
+  Bag.empty` with a generated helper theorem that unfolds the sealed
+  functions it reaches. Data is constructors and literals all the way down;
+  a proof field is skipped (any two proofs are equal), and a quotient's
+  `Quot.mk` counts by its representative, which must be data too. A function
+  anywhere else is refused, since comparing two would go under their
+  binders. Two values equal as bags or maps but built in different orders
+  can still differ by computing (their trees differ): compare those with
+  `==`. Running a program ignores all of this.
 - No derived `Eq`, `Show`, `Ord`, `Finite` or `Decide` instances: the home
   declares those it wants, with its own functions.
 - The flag is in no content hash; it is in the namespace's interface, so a
