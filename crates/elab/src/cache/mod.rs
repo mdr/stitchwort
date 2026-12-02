@@ -100,7 +100,7 @@ use stitchwort_syntax::{Diagnostic, Label, Severity};
 
 /// The version of the entry format, part of every key: a change to what an
 /// entry holds or how it is written bumps it, and old entries are misses.
-pub const FORMAT: u32 = 50;
+pub const FORMAT: u32 = 51;
 
 const MAGIC: &[u8; 8] = b"SWCHECK\0";
 
@@ -3631,27 +3631,31 @@ impl Elaborator {
                     return Err("navigation left something unfinished".to_string());
                 }
                 e.w.bool(true);
-                let mut refs: Vec<(&Span, &Noted)> =
-                    nav.refs.iter().filter(|(at, _)| own(&at.file)).collect();
-                refs.sort_by_key(|(at, _)| (at.file.index(), at.start, at.end));
-                e.w.usize(refs.len());
-                let mut prev = 0;
-                for (at, noted) in refs {
-                    e.span_after(*at, &mut prev);
-                    e.str(&noted.key);
-                    // A target in another unit's file is kept by the name
-                    // of its declaration, where it is found when the entry
-                    // is replayed (§4.3).
-                    let by_name = !own(&noted.target.file)
-                        && self.scope.get(&noted.key).map(|(_, s)| s) == Some(noted.target);
-                    e.w.bool(by_name);
-                    if !by_name {
-                        e.span_after(noted.target, &mut at.start.clone());
-                    }
-                    e.global(self, noted.global);
-                    e.w.bool(noted.dot.is_some());
-                    if let Some(dot) = &noted.dot {
-                        e.str(dot);
+                // The references, then the operations' functions: both
+                // are kept as the references are.
+                for logged in [&nav.refs, &nav.operators] {
+                    let mut refs: Vec<(&Span, &Noted)> =
+                        logged.iter().filter(|(at, _)| own(&at.file)).collect();
+                    refs.sort_by_key(|(at, _)| (at.file.index(), at.start, at.end));
+                    e.w.usize(refs.len());
+                    let mut prev = 0;
+                    for (at, noted) in refs {
+                        e.span_after(*at, &mut prev);
+                        e.str(&noted.key);
+                        // A target in another unit's file is kept by the name
+                        // of its declaration, where it is found when the entry
+                        // is replayed (§4.3).
+                        let by_name = !own(&noted.target.file)
+                            && self.scope.get(&noted.key).map(|(_, s)| s) == Some(noted.target);
+                        e.w.bool(by_name);
+                        if !by_name {
+                            e.span_after(noted.target, &mut at.start.clone());
+                        }
+                        e.global(self, noted.global);
+                        e.w.bool(noted.dot.is_some());
+                        if let Some(dot) = &noted.dot {
+                            e.str(dot);
+                        }
                     }
                 }
                 let mut exprs: Vec<(&Span, &String)> = nav
@@ -4092,6 +4096,8 @@ enum Target {
 
 struct NavEntry {
     refs: Vec<(Span, String, Target, GlobalEntry, Option<String>)>,
+    /// The functions operations were elaborated to, kept as `refs` are.
+    operators: Vec<(Span, String, Target, GlobalEntry, Option<String>)>,
     exprs: Vec<(Span, String)>,
     expr_unfolded: Vec<(Span, String)>,
     call_defaults: Vec<(Span, String)>,
@@ -4634,7 +4640,11 @@ impl Elaborator {
         let globals = rest.changed.iter().map(|(_, g, _)| g);
         let globals = globals.chain(rest.new.iter().map(|(_, g, _, _)| g));
         let globals = globals.chain(&rest.early);
-        let globals = globals.chain(rest.nav.iter().flat_map(|n| n.refs.iter().map(|r| &r.3)));
+        let globals = globals.chain(
+            rest.nav
+                .iter()
+                .flat_map(|n| n.refs.iter().chain(&n.operators).map(|r| &r.3)),
+        );
         for g in globals {
             if let GlobalEntry::Ability(d) | GlobalEntry::Op(d, _) = g
                 && !abilities.contains(d)
@@ -4651,7 +4661,7 @@ impl Elaborator {
                 .chain(rest.new.iter().map(|(k, _, _, _)| k.as_str()))
                 .chain(early.iter().map(|(k, _, _)| k.as_str()))
                 .collect();
-            for (_, key, target, _, _) in &nav.refs {
+            for (_, key, target, _, _) in nav.refs.iter().chain(&nav.operators) {
                 if matches!(target, Target::Key)
                     && !own.contains(key.as_str())
                     && self.scope.get(key).is_none()
@@ -5445,6 +5455,27 @@ impl Elaborator {
                     },
                 );
             }
+            for (at, key, target, g, dot) in entry.operators {
+                let global = global(self, g);
+                let target = match target {
+                    Target::Span(span) => span,
+                    Target::Key => {
+                        self.scope
+                            .get(&key)
+                            .expect("checked when read (`decode`)")
+                            .1
+                    }
+                };
+                nav.borrow_mut().operators.insert(
+                    at,
+                    Noted {
+                        key,
+                        target,
+                        global,
+                        dot,
+                    },
+                );
+            }
             let mut nav = nav.borrow_mut();
             for (at, ty) in entry.exprs {
                 nav.expr_types.insert(at, ty);
@@ -5548,6 +5579,7 @@ fn read_tables(b: &mut Body, files: usize, early: usize) -> Read<Rest> {
     if b.r.bool()? {
         let mut nav = NavEntry {
             refs: Vec::new(),
+            operators: Vec::new(),
             exprs: Vec::new(),
             expr_unfolded: Vec::new(),
             call_defaults: Vec::new(),
@@ -5559,19 +5591,26 @@ fn read_tables(b: &mut Body, files: usize, early: usize) -> Read<Rest> {
             named: Vec::new(),
             fields: Vec::new(),
         };
-        let n = b.count()?;
-        let mut prev = 0;
-        for _ in 0..n {
-            let at = b.span_after(&mut prev)?;
-            let key = b.string()?;
-            let target = if b.r.bool()? {
-                Target::Key
-            } else {
-                Target::Span(b.span_after(&mut at.start.clone())?)
-            };
-            let global = b.global(files)?;
-            let dot = if b.r.bool()? { Some(b.string()?) } else { None };
-            nav.refs.push((at, key, target, global, dot));
+        for operations in [false, true] {
+            let n = b.count()?;
+            let mut prev = 0;
+            for _ in 0..n {
+                let at = b.span_after(&mut prev)?;
+                let key = b.string()?;
+                let target = if b.r.bool()? {
+                    Target::Key
+                } else {
+                    Target::Span(b.span_after(&mut at.start.clone())?)
+                };
+                let global = b.global(files)?;
+                let dot = if b.r.bool()? { Some(b.string()?) } else { None };
+                let found = (at, key, target, global, dot);
+                if operations {
+                    nav.operators.push(found);
+                } else {
+                    nav.refs.push(found);
+                }
+            }
         }
         let n = b.count()?;
         let mut prev = 0;
