@@ -3,11 +3,12 @@
 # for the crates under crates/ whose .rs files the merge changes, so a merge
 # that doesn't build is refused (55eda57f8 on main didn't).
 #
-# git runs pre-merge-commit for a merge without conflicts, and pre-commit
-# (at the commit that finishes the merge) for one that had them: the hook is
-# installed at both stages and does nothing unless MERGE_HEAD exists, so an
-# ordinary commit isn't checked. "Changed by the merge" is the index against
-# HEAD (our side).
+# git runs pre-merge-commit for a merge without conflicts (MERGE_HEAD isn't
+# written yet then), and pre-commit, at the commit that finishes the merge, for
+# one that had them. flake.nix installs the script for both: at pre-merge-commit
+# as it is, at pre-commit with `--if-merging`, which does nothing unless
+# MERGE_HEAD exists, so an ordinary commit isn't checked. "Changed by the
+# merge" is the index against HEAD (our side).
 #
 # More than 90 s (HOOK_BUDGET), or no cargo on PATH, lets the merge through
 # with a warning. `git commit --no-verify` (or `git merge --no-verify`) skips it.
@@ -17,7 +18,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 # shellcheck source=run-limited.sh
 . "$here/run-limited.sh"
 
-git rev-parse -q --verify MERGE_HEAD >/dev/null || exit 0
+if [ "${1:-}" = --if-merging ]; then
+  git rev-parse -q --verify MERGE_HEAD >/dev/null || exit 0
+fi
 root=$(git rev-parse --show-toplevel)
 
 crates=()

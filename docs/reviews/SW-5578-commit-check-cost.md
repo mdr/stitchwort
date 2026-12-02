@@ -104,3 +104,41 @@ worktree's `target` (debug profile, kache on), merge commits of 29 Nov to
   with a cold per-worktree `target` (kache), under 2 s when nothing changed. It
   found a real break at 55eda57f8, which is evidence for it. Cap at 90 s too.
   Run it only when the merge touches `crates/**/*.rs`.
+
+## Step 2: what was built and measured (D3879)
+
+`dev/hooks/stitchwort-check` (pre-commit) and `dev/hooks/cargo-check-merge`
+(`pre-merge-commit`, and `pre-commit` for a conflicted merge, which git runs
+instead), declared in `flake.nix`; the rules are in `docs/workflow.md`, "Pre-commit
+hook". Real commits and merges in the lane worktree (git's own hook run, whole
+`git commit` or `git merge` wall time, load 4 to 7):
+
+| Case | Result | Time s |
+|---|---|---|
+| AoC proof file with `1 = 2 := byComputing` | refused, error printed | 0.8 |
+| same file with a hole `:= ?` | passed (aoc's `open-goals: error` exits 1; the hook lets goals-only output through) | 0.8 |
+| std `Bag/Bag.sw` with a false theorem | refused (`E-STD-BROKEN`, `E-REFL`) | 5.6 |
+| same with a true theorem | passed | 5.6 |
+| `examples/accept/bag.sw`, false then true | refused, passed | 6.4, 0.6 |
+| `examples/projects/accept/cost-pilot` `Lists.sw`, false then true | refused, passed | 1.9, 0.6 |
+| tools/fmt `Syntax/FollowsBase.sw` (namespace `Syntax.FollowsBase`) | passed | 3.5 (first), 4.1 |
+| tools/fmt `Syntax/Lexer.sw` (namespace `Syntax`, so the project) | passed | 62.9 |
+| tools/fmt `Fmt/Rules.sw` (namespace `Fmt`) | passed | 79.6 |
+| clean merge whose Rust doesn't compile (`crates/host`) | refused, 3.2 s, cargo's errors printed | 3.2 |
+| clean merge of a docs-only branch | passed, nothing run | 0.2 |
+| conflicted merge, resolved to a duplicate definition | refused at the pre-commit stage | 0.8 |
+| the same, resolved correctly | passed | 0.7 |
+
+Limits found:
+
+- A namespace argument always includes the namespaces under it, so a file in
+  tools/fmt's `Syntax` or `Fmt` costs 60 to 80 s, inside the 90 s cap. `check`
+  has no "this namespace only" option, and a file argument misreports a file that
+  uses its namespace's other files (`needs import Syntax (..)`), so it can't stand
+  in for it. A "this namespace only" flag in `check` would remove the case.
+- prek at the `pre-merge-commit` stage and `MERGE_HEAD`: git hasn't written
+  `MERGE_HEAD` yet for a clean merge, so the script can't require it there
+  (a first version did and passed a broken merge); only the pre-commit
+  hook does.
+- Both hooks are `verbose`, so every commit prints "cargo check (merge) ...
+  Passed" (0.03 s when it isn't a merge).

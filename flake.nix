@@ -387,7 +387,12 @@
       devShells = forAllSystems (
         pkgs:
         let
-          # The pre-commit hook (D3681, SW-3952): formatting only, run by prek.
+          # The merge check's wrapper: the dev shell's toolchain on PATH, the
+          # script run from the checkout (see `cargo-check-merge` below).
+          cargoCheckMerge = pkgs.writeShellScript "cargo-check-merge" ''
+            PATH=${toolchainFor pkgs}/bin:$PATH exec ${pkgs.bash}/bin/bash dev/hooks/cargo-check-merge "$@"
+          '';
+          # The pre-commit hook (D3681, SW-3952), run by prek.
           # Entering the shell installs it (`shellHook`, below) and writes the
           # gitignored `.pre-commit-config.yaml`. Deliberately not in `checks`:
           # `nix flake check` doesn't run it.
@@ -434,25 +439,30 @@
                 language = "system";
                 verbose = true;
               };
-              # `cargo check` of the crates a merge changes. Both stages: git
-              # runs pre-merge-commit only for a merge without conflicts, and
-              # pre-commit for one with (the script does nothing without
-              # MERGE_HEAD). `stages` is git-hooks.nix's
-              # modules/hook.nix:192-198, with "pre-merge-commit" in
-              # modules/supported-hooks.nix:11; pre-commit.nix:532 installs a
-              # shim per stage. always_run: the script reads the merge's
-              # changed files itself, since prek's file list at a merge stage
-              # isn't relied on.
+              # `cargo check` of the crates a merge changes. git runs
+              # pre-merge-commit only for a merge without conflicts, and
+              # pre-commit for one with, so there are two hooks on one script;
+              # the pre-commit one does nothing without MERGE_HEAD. `stages` is
+              # git-hooks.nix's modules/hook.nix:192-198, with
+              # "pre-merge-commit" in modules/supported-hooks.nix:11;
+              # pre-commit.nix:532 installs a shim per stage. always_run: the
+              # script reads the merge's changed files itself.
               cargo-check-merge = {
                 enable = true;
                 name = "cargo check (merge)";
-                entry = "${pkgs.writeShellScript "cargo-check-merge" ''
-                  PATH=${toolchainFor pkgs}/bin:$PATH exec ${pkgs.bash}/bin/bash dev/hooks/cargo-check-merge
-                ''}";
-                stages = [
-                  "pre-commit"
-                  "pre-merge-commit"
-                ];
+                entry = "${cargoCheckMerge}";
+                stages = [ "pre-merge-commit" ];
+                always_run = true;
+                pass_filenames = false;
+                language = "system";
+                verbose = true;
+              };
+              cargo-check-conflicted-merge = {
+                enable = true;
+                name = "cargo check (merge with conflicts)";
+                entry = "${cargoCheckMerge}";
+                args = [ "--if-merging" ];
+                stages = [ "pre-commit" ];
                 always_run = true;
                 pass_filenames = false;
                 language = "system";
