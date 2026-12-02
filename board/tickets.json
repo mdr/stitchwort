@@ -35843,9 +35843,9 @@
     {
       "id": 5501,
       "title": "Design note: a std Bag (multiset) with one representation per bag (no stored zero counts)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5501",
       "labels": [
         "kind:docs",
         "impact:medium"
