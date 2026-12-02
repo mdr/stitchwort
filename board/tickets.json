@@ -37039,7 +37039,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nLane done 17:08 (62 min, est. 90); independent Opus review started (docs/reviews/SW-5565-cost-stage3-review.md). Questions for Matt after the review: O(n) spacing, * for products, tools/fmt scope of 'where' after a statement.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nLane done 17:08 (62 min, est. 90); independent Opus review started (docs/reviews/SW-5565-cost-stage3-review.md). Questions for Matt after the review: O(n) spacing, * for products, tools/fmt scope of 'where' after a statement.\n\nOpus review (docs/reviews/SW-5565-cost-stage3-review.md): merge after fixes; P1 hover hides fixed where-parameters, P2 lowerIn wrongly free, P3 row_glue_cost checks too little; resumed for fixes. Orchestrator's call on the lane's questions: O (n * n) spacing as house style, * for products, 'where' stays outside tools/fmt slices.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37468,7 +37468,7 @@
     {
       "id": 5591,
       "title": "LSP: a newer edit doesn't cancel the focus namespace's incremental re-check (~700 ms, carries over cached results), so diagnostics for a superseded version are published; find the phase of LiveProject::step (crates/driver/src/live.rs ~1140) that doesn't poll the cancel flag and poll it; lsp::a_newer_edit_cancels_the_check_running is the regression test (it fails on main when the machine is loaded)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5591",
       "labels": [
@@ -37479,7 +37479,9 @@
       "body": "From SW-5590 (Sonnet), 2 Dec 2026: traces with STITCHWORT_LSP_TRACE=1 show only a ~216 ms sweep step is ever cancelled; version 3's re-check of Day04.Proofs ran ~700 ms to completion and published after version 4 arrived ~100 ms in. Attempts to make the test reliable without a fix failed; chain patch in the lane's scratch (lane-5590/chain.patch, may be cleaned). Opus: concurrency in the live checker.\n\nModel result: Opus, worked, 27 min (est. 45). Cause: each step cleared the cancel flag after planning, losing an edit that arrived in the gap; now the checker clears it before taking edits, and answers ready while an edit waits are deferred.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "8c11b989e a3ec19ab7 9b07a8490 ae2ee22b5 84c78d061"
+      ]
     },
     {
       "id": 5592,
