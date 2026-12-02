@@ -1,5 +1,5 @@
 {
-  "next": 5591,
+  "next": 5592,
   "tickets": [
     {
       "id": 47,
@@ -37446,7 +37446,7 @@
     {
       "id": 5590,
       "title": "Two server tests fail on main after today's merges: lsp::aoc_navigation_matches_check_index (lsp.rs:1067: hover now 'def label …' (SW-5559 short names) vs check --index 'def Std.Parse.label …'); lsp::a_newer_edit_cancels_the_check_running (lsp.rs:1371: 'the stale check should have been cancelled', 0 vs 1; likely the check now finishes before the newer edit arrives, after SW-1382/SW-5579's speed-ups)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5590",
       "labels": [
@@ -37454,7 +37454,25 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Batch verifier 2 Dec 2026 ~16:40. For the first, decide which side should change: the test compares hover with the check index; the hover's written name is now short by design, so compare the qualified name the index has with the hover's target, not its header text. For the second, reproduce first; if the check is now too fast to be cancelled, make the test's check slower (bigger file) rather than weakening what it checks.\n\nLane: test 1 (aoc_navigation_matches_check_index) fixed in 090b97c28: compares names as the file shortens them. Test 2 (a_newer_edit_cancels_the_check_running) not fixed: the focus namespace's ~700 ms re-check is not cancelled by a newer edit, so the test cannot be made to cancel by a slower program; reported to the orchestrator with traces.",
+      "body": "Batch verifier 2 Dec 2026 ~16:40. For the first, decide which side should change: the test compares hover with the check index; the hover's written name is now short by design, so compare the qualified name the index has with the hover's target, not its header text. For the second, reproduce first; if the check is now too fast to be cancelled, make the test's check slower (bigger file) rather than weakening what it checks.\n\nLane: test 1 (aoc_navigation_matches_check_index) fixed in 090b97c28: compares names as the file shortens them. Test 2 (a_newer_edit_cancels_the_check_running) not fixed: the focus namespace's ~700 ms re-check is not cancelled by a newer edit, so the test cannot be made to cancel by a slower program; reported to the orchestrator with traces.\n\nModel result: Sonnet, partly: navigation test fixed; cancellation test traced to a real server gap (SW-5591), not fixed. 21 min (est. 35).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": [
+        "12a870d2f 95c3d4fba 090b97c28 4e9e33fee"
+      ]
+    },
+    {
+      "id": 5591,
+      "title": "LSP: a newer edit doesn't cancel the focus namespace's incremental re-check (~700 ms, carries over cached results), so diagnostics for a superseded version are published; find the phase of LiveProject::step (crates/driver/src/live.rs ~1140) that doesn't poll the cancel flag and poll it; lsp::a_newer_edit_cancels_the_check_running is the regression test (it fails on main when the machine is loaded)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5590 (Sonnet), 2 Dec 2026: traces with STITCHWORT_LSP_TRACE=1 show only a ~216 ms sweep step is ever cancelled; version 3's re-check of Day04.Proofs ran ~700 ms to completion and published after version 4 arrived ~100 ms in. Attempts to make the test reliable without a fix failed; chain patch in the lane's scratch (lane-5590/chain.patch, may be cleaned). Opus: concurrency in the live checker.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
