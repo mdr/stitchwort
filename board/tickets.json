@@ -35741,7 +35741,7 @@
     {
       "id": 5496,
       "title": "std: three lemma groups from AoC 2018 days 2-3: Text.toList injective; Bool.eqOfIff (replaces Bool.eqOf plus two directions); Nat grid-index facts i < w * h → i / w < h, x < w → y < h → y * w + x < w * h, and injectivity of (x, y) ↦ y * w + x for x < w",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5496",
       "labels": [
@@ -35750,10 +35750,13 @@
         "sev:minor"
       ],
       "epic": "std-library",
-      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Then point the AoC session at them (2018 day 2 boxIdOfLetters, day 3 countInPoints, fabricAt, inchAtInside, cellInside, cellInjective). Sonnet or DeepSeek.\n",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Then point the AoC session at them (2018 day 2 boxIdOfLetters, day 3 countInPoints, fabricAt, inchAtInside, cellInside, cellInjective). Sonnet or DeepSeek.\n\nMerged: Text.toListInjective (std/Text/Text.sw, beside toFromList; core files can't be checked with --std), Bool.eqOfIff, Nat.divLtOfLtMul, Nat.mulAddLtMul, Nat.mulAddInjective (Nat/Arith.sw). Statements checked by the orchestrator. Bool.eqOf kept (used by Fin, Divides, List.Membership). Model result: DeepSeek, worked, ~35 min (est. 30). Verified on main: hash_stability prelude (five lines added), import_cost, small_programs_load_only; check --std of the three files. Lane: audit:touched Std.Nat/Text/Bool clean.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "9ac79c5bd",
+        "340e1039e"
+      ]
     },
     {
       "id": 5497,
