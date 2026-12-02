@@ -342,6 +342,23 @@ sketches predicted; here the prediction to test is "about 80 proof lines for §8
 and text statements, no new tactic needed". If the pilot needs much more, or stalls on
 nonlinear arithmetic, that is the finding, and stages 2 onward wait.
 
+**Stage 1, done (SW-5563).** `reference::count_calls` counts the calls an evaluation on
+the reference evaluator makes, in §6.1's unit: one per definition applied to all its
+arguments that computes; a native counts one whatever its definition does (today only
+the number natives are natives to the counter); a lifted helper (`.%` in its name) is
+part of its caller's call; a definition with no parameters is a value; a proof is never
+computed. The audit (`crates/driver/tests/proofs/cost_audit.rs`, list `PAIRS`) runs each
+function on the plain evaluator at sizes 0, 1, 2, 5 and 20, its arguments computed
+first and uncounted, and checks the count equals the time function [measured]:
+`revNaiveTime`, `reverseTime`, `reverseOntoTime` and `appendTime` match exactly at every
+size (231 calls for `revNaive` at 20). The text folds are left to stage 4: their time
+functions charge `++` the runtime's cost, while the counter sees `Text.append` computed
+by its definition (`Text.toList` twice and a `List.append` walk), so at 20 parts it
+counts 301 calls for `concatRight` against 2,141 claimed, and 2,041 for the left fold
+against 2,181. An off-by-one `revNaiveTime` fails the audit (the negative test). Stage 2
+builds the pair list from the derived `f.time`s and the arguments from the parameters'
+types; `audit` takes any session and list.
+
 ## 10. Questions for Matt
 
 **D3872: build cost bounds by deriving `f.time`, starting with the hand pilot?**

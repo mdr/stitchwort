@@ -10,6 +10,7 @@ mod diagnostics;
 mod call_fields;
 mod common;
 mod conv_shortcut;
+mod cost_audit;
 mod counterexamples;
 mod decision_search;
 mod decreasing_fallback;

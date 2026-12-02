@@ -36975,7 +36975,7 @@
     {
       "id": 5563,
       "title": "Cost bounds stage 1: a call counter in the reference evaluator, and an audit test comparing hand-written time functions (the cost pilot's) with real call counts on sample inputs",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5563",
       "labels": [
@@ -36983,7 +36983,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nStage 1 done (lane, 2 Dec): reference::count_calls in crates/core/src/reference.rs; audit in crates/driver/tests/proofs/cost_audit.rs (PAIRS). revNaiveTime, reverseTime, reverseOntoTime, appendTime equal the counted calls exactly at sizes 0, 1, 2, 5, 20. Text folds left to stage 4 (counter sees Text.append by its definition: 301 vs 2,141 claimed for concatRight at 20). Off-by-one revNaiveTime fails the audit (negative test). ~12 min.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
