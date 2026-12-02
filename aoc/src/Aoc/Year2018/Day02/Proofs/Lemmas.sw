@@ -12,7 +12,7 @@ theorem getGroupByMulti ∀ [auto ord: Ord k] (xs: List a) (keys: a → List k) 
     Map.lookupWithOntoGroupAll key None xs keys
 
 --| A group `groupByMulti` files under `key` holds exactly the elements with `key` among their keys.
-theorem memGroupByMulti ∀ [auto ord: Ord k] (xs: List a) (keys: a → List k) (key: k) (group: NonEmptyList a)
+theorem memGroupByMulti ∀ [auto ord: Ord k] [xs: List a] [keys: a → List k] [key: k] [group: NonEmptyList a]
     (filed: (groupByMulti xs keys).get key = Some group) (x: a):
     x ∈ group.toList ↔ x ∈ xs ∧ key ∈ keys x :=
   let elements: group.toList = [for y in xs, kk in keys y, if Map.Spec.sameKey key kk => y] :=
@@ -38,24 +38,21 @@ theorem groupByMultiHas ∀ [auto ord: Ord k] (xs: List a) (keys: a → List k) 
 
 --| A group `groupByMulti` files has no element twice, when the list has none
 --| and no element has a key twice.
-theorem distinctGroupByMulti ∀ [auto ord: Ord k] (xs: List a) (keys: a → List k) (key: k) (group: NonEmptyList a)
+theorem distinctGroupByMulti ∀ [auto ord: Ord k] [xs: List a] [keys: a → List k] [key: k] [group: NonEmptyList a]
     (distinct: List.Distinct xs)
-    (distinctKeys: ∀ (x: a) => x ∈ xs → List.Distinct (keys x))
+    (distinctKeys: ∀ (x ∈ xs) => List.Distinct (keys x))
     (filed: (groupByMulti xs keys).get key = Some group):
     List.Distinct group.toList :=
   let elements: group.toList = [for y in xs, kk in keys y, if Map.Spec.sameKey key kk => y] :=
     List.toListOfNonEmpty _ group (rewrite <- getGroupByMulti xs keys key then filed)
-  Eq.subst
-    (list => List.Distinct list)
-    elements.flipped
-    (List.distinctFlatMapFilterMapIf xs keys
-      (y kk => Map.Spec.sameKey key kk)
-      (y kk => y)
-      (y => y)
-      distinct
-      distinctKeys
-      (x _ k1 k2 _ _ same1 same2 _ =>
-        calc k1
-          _ = key := (Map.Spec.sameKeySound key k1 same1).flipped
-          _ = k2 := Map.Spec.sameKeySound key k2 same2)
-      (x _ kk _ _ => byComputing))
+  rewrite <- elements at List.distinctFlatMapFilterMapIf xs keys
+    (y kk => Map.Spec.sameKey key kk)
+    (y kk => y)
+    (y => y)
+    distinct
+    distinctKeys
+    (x _ k1 k2 _ _ same1 same2 _ =>
+      calc k1
+        _ = key := (Map.Spec.sameKeySound key k1 same1).flipped
+        _ = k2 := Map.Spec.sameKeySound key k2 same2)
+    (x _ kk _ _ => byComputing)

@@ -24,7 +24,7 @@ import Aoc.Common.Proofs (
 )
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
-import Std (Bool, DecEq, Eq, List, Map, Nat, NonEmptyList, Option, Set, Void, byDecision)
+import Std (Bool, DecEq, List, Map, Nat, NonEmptyList, Option, Set, Void)
 
 --| Whether `findNearestCoordinate` names `coordinate` as the location's owner.
 def ownerIs (coordinates: List Location) (coordinate location: Location): Bool :=
@@ -83,13 +83,8 @@ theorem memFiniteCoordinates ∀ (coordinates: NonEmptyList Location) (coordinat
   {
     forward = listed =>
       let (member, kept) := List.memFilter coordinates.toList _ listed
-      (member, there => Bool.falseNotTrue (rewrite there at kept then kept)),
-    backward = (member, finite) =>
-      let absent: (edgeOwners coordinates).contains coordinate = False :=
-        match found: (edgeOwners coordinates).contains coordinate with
-          | True => (finite found).impossible
-          | False => byComputing
-      List.memFilterIntro coordinates.toList _ member (rewrite absent)
+      (member, there => byFacts),
+    backward = (member, finite) => List.memFilterIntro coordinates.toList _ member (cases)
   }
 
 --| A coordinate with nothing on the edge has its area's size for its count.
@@ -285,13 +280,13 @@ theorem areaNotInfinite ∀ (coordinates: List Location) (owner: Location) (size
   let (location, owns, missing) := infinite listed
   missing ((members location).backward owns)
 
---| `solvePart1`'s answer is the largest finite area.
+--| Part 1's answer is the size of the largest finite area.
 --|
 --| The answer is the largest of the counts of the coordinates with nothing
 --| on the edge, and such a coordinate's count is its area
 --| (`finiteCountArea`); an owner of something on the edge has an infinite
 --| area (`edgeOwnerInfinite`), so isn't a finite area.
-theorem part1Some ∀ (coordinates: NonEmptyList Location) (size: Nat)
+theorem part1Correct ∀ (coordinates: NonEmptyList Location) (size: Nat)
     (solved: solvePart1 coordinates = Some size):
     LargestFiniteArea coordinates.toList size :=
   let (most, atMost) :=
@@ -317,12 +312,6 @@ theorem part1Some ∀ (coordinates: NonEmptyList Location) (size: Nat)
         arithmetic
   )
 
---| Part 1's answer is the size of the largest finite area.
-theorem part1Correct ∀ (coordinates: NonEmptyList Location) (size: Nat)
-    (solved: solvePart1 coordinates = Some size):
-    LargestFiniteArea coordinates.toList size :=
-  part1Some coordinates size solved
-
 --| Part 1 has no answer exactly when every area is infinite. An empty area
 --| (two coordinates at the same place) is finite, of size 0, so it gives
 --| the answer 0.
@@ -338,15 +327,10 @@ theorem part1None ∀ (coordinates: NonEmptyList Location):
           let (edge, onEdge, owns) := (memEdgeOwners coordinates coordinate).forward infinite
           edgeOwnerInfinite coordinates coordinate edge onEdge owns
         else
-          (List.maximumNone
-            ((finiteCoordinates coordinates).map (finiteCount coordinates))
-            (rewrite solvePart1Steps coordinates at none then none)
-            (finiteCount coordinates coordinate)
-            (List.memMap
-              (finiteCoordinates coordinates)
-              coordinate
-              ((memFiniteCoordinates coordinates coordinate).backward (member, infinite))
-              (finiteCount coordinates))).impossible,
+          let listed := (memFiniteCoordinates coordinates coordinate).backward (member, infinite)
+          (List.maximumNone _
+            (rewrite solvePart1Steps coordinates at none then none) _
+            (List.memMap (finiteCoordinates coordinates) coordinate listed (finiteCount coordinates))).impossible,
     backward = all =>
       match found: solvePart1 coordinates with
         | None => byComputing

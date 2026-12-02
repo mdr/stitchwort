@@ -7,7 +7,7 @@ import Aoc.Common (..)
 import Aoc.Common.Proofs (CoordsBetween, distanceSymm, distanceThrough)
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
-import Std (Bool, DecEq, Eq, List, Nat, Void)
+import Std (DecEq, List, Nat)
 
 -- Owners
 
@@ -15,16 +15,7 @@ import Std (Bool, DecEq, Eq, List, Nat, Void)
 theorem nearestToMinAll ∀ (coordinates: List Location) (coordinate location: Location)
     (found: findNearestCoordinate coordinates location = Unique coordinate):
     List.minAllBy coordinates (.distance location) = [coordinate] :=
-  (List.minUniqueByAllBy coordinates (.distance location) coordinate).forward
-    (match m: List.minUniqueBy coordinates (.distance location) with
-      | Some only =>
-        let same: only = coordinate :=
-          Eq.cong
-            (match
-              | Unique c => c
-              | Tied => only)
-            found
-        rewrite same)
+  (List.minUniqueByAllBy coordinates (.distance location) coordinate).forward cases
 
 --| If `minAllBy` keeps only one coordinate, it is the named owner.
 theorem minAllToNearest ∀ (coordinates: List Location) (coordinate location: Location)
@@ -52,8 +43,7 @@ theorem nearestToOwns ∀ (coordinates: List Location) (coordinate location: Loc
   let counted: (List.minAllBy coordinates (.distance location)).count (== coordinate)
     = coordinates.count (== coordinate) :=
     List.minAllByCount coordinates (.distance location) coordinate kept
-  let once: [coordinate].count (== coordinate) = 1 :=
-    rewrite List.countCons [] coordinate (== coordinate), DecEq.refl coordinate
+  let once: [coordinate].count (== coordinate) = 1 := rewrite DecEq.refl coordinate
   (
     rewrite m, once at counted then counted.flipped,
     other otherIn apart =>
@@ -65,9 +55,7 @@ theorem nearestToOwns ∀ (coordinates: List Location) (coordinate location: Loc
             y yIn => arithmetic [least y yIn]
           )
         let inOne: other ∈ [coordinate] := rewrite m at alsoKept then alsoKept
-        match inOne with
-          | Inl isIt => (apart isIt.flipped).impossible
-          | Inr nowhere => nowhere.impossible
+        cases inOne
   )
 
 --| An owner is named.
@@ -86,8 +74,7 @@ theorem ownsToNearest ∀ (coordinates: List Location) (coordinate location: Loc
     )
   let onlyIt: ∀ (z ∈ List.minAllBy coordinates (.distance location)) => z = coordinate := z zIn =>
     let (zMember, zLeast) := (List.memMinAllBy coordinates (.distance location) z).forward zIn
-    if same: z = coordinate then same
-    else (arithmetic [nearer z zMember same, zLeast coordinate member]: Void).impossible
+    if same: z = coordinate then same else arithmetic [nearer z zMember same, zLeast coordinate member]
   let counted: (List.minAllBy coordinates (.distance location)).count (== coordinate) = 1 :=
     rewrite List.minAllByCount coordinates (.distance location) coordinate kept then once
   let m: List.minAllBy coordinates (.distance location) = [coordinate] :=
@@ -103,7 +90,7 @@ theorem ownsToNearest ∀ (coordinates: List Location) (coordinate location: Loc
             arithmetic
         let atOnce: [coordinate, coordinate, ..rest].count (== coordinate) = 1 :=
           rewrite aIs, bIs at counted then counted
-        (arithmetic: Void).impossible
+        arithmetic
   minAllToNearest coordinates coordinate location m
 
 --| `findNearestCoordinate` names an owner exactly when the spec says it owns the location.

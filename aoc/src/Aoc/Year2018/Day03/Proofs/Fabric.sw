@@ -88,31 +88,15 @@ def fabricWidth (claims: List Claim): Nat := claims.map .rect.right |> .foldLeft
 
 def fabricHeight (claims: List Claim): Nat := claims.map .rect.bottom |> .foldLeft 0 Nat.max
 
---| A claim covers an inch that at least one claim covers.
-theorem coveredSomewhere ∀ (claims: List Claim) (point: Point)
-    (some: 0 < coveredBy claims point):
-    ∃ (claim: Claim) => claim ∈ claims ∧ claim.rect.contains point :=
-  match f: claims.find (.rect.contains point) with
-    | Some claim =>
-      let (passes, member) := List.findSome claims (.rect.contains point) claim f
-      (claim, member, passes)
-    | None =>
-      let none := List.countNone claims (.rect.contains point) (claim member =>
-        match e: claim.rect.contains point with
-          | False => byComputing
-          | True => (List.findNoneNotMem claims (.rect.contains point) claim e member f).impossible)
-      (arithmetic [some, none]: Void).impossible
-
 --| Every inch some claim covers is within the fabric.
 theorem coveredInside ∀ (claims: List Claim) (point: Point)
     (some: 0 < coveredBy claims point):
     point.x < fabricWidth claims ∧ point.y < fabricHeight claims :=
-  let (claim, member, inClaim) := coveredSomewhere claims point some
-  let (_, (right, (_, bottom))) := inClaim
+  let (claim, member, inClaim) := List.existsOfCountPositive claims (.rect.contains point) some
   let wide := List.leFoldMax (claims.map .rect.right) claim.rect.right 0 (List.memMap claims claim member .rect.right)
   let tall :=
     List.leFoldMax (claims.map .rect.bottom) claim.rect.bottom 0 (List.memMap claims claim member .rect.bottom)
-  (arithmetic [right, wide], arithmetic [bottom, tall])
+  arithmetic
 
 --| Within the fabric, the array holds how many claims cover each inch.
 --|
@@ -158,33 +142,17 @@ theorem part2ArraySound ∀ (claims: List Claim) (id: Nat)
     (found: solvePart2Array claims = Some id):
     ∃ (place: Nat) (claim: Claim) => Intact claims place claim ∧ claim.id = id :=
   let fabric := Fabric.of claims
-  let intact: Claim → Bool := .rect.points.all (point => fabric.at point == 1)
-  match c: claims.find intact with
+  let alone: Claim → Bool := .rect.points.all (point => fabric.at point == 1)
+  match c: claims.find alone with
     | Some claim =>
-      let (passes, member) := List.findSome claims intact claim c
+      let (passes, member) := List.findSome claims alone claim c
       let (place, atPlace) := List.getOfMem claims claim member
-      let apart: Intact claims place claim := (
-        atPlace,
-        other otherClaim point different atOther inClaim inOther =>
-          let once :=
-            (List.allReads claim.rect.points (inch => fabric.at inch == 1)).forward passes point
-              ((memPoints claim.rect point).backward inClaim)
-          let twice: 2 ≤ coveredBy claims point :=
-            List.countTwoPlaces claims
-              (.rect.contains point)
-              place
-              other
-              claim
-              otherClaim
-              (same => different same.flipped)
-              atPlace
-              atOther
-              inClaim
-              inOther
-          let (across, down) := coveredInside claims point (arithmetic [twice])
-          rewrite fabricAt claims point across down at once then (arithmetic: Void)
-      )
-      (place, claim, apart, Option.someInjective found)
+      let intact := intactOfOnce claims place claim atPlace (point inClaim =>
+        let once := passes.read point ((memPoints claim.rect point).backward inClaim)
+        let some := List.countPositive claims (.rect.contains point) claim member inClaim
+        let (across, down) := coveredInside claims point some
+        rewrite fabricAt claims point across down at once then arithmetic)
+      (place, claim, intact, Option.someInjective found)
 
 --| Part 2 is complete, as for the map version (`part2Complete`): an intact
 --| claim has a count of 1 at every inch it contains, so `find` would have
@@ -193,26 +161,18 @@ theorem part2ArrayComplete ∀ (claims: List Claim)
     (none: solvePart2Array claims = None)
     (place: Nat) (claim: Claim):
     ¬Intact claims place claim :=
-  (atPlace, apart) =>
+  intact =>
     let fabric := Fabric.of claims
-    let intact: Claim → Bool := .rect.points.all (point => fabric.at point == 1)
-    let member := List.memOfGet claims place claim atPlace
-    let passes: intact claim :=
-      (List.allReads claim.rect.points (point => fabric.at point == 1)).backward (point inPoints =>
-        let inClaim := (memPoints claim.rect point).forward inPoints
-        let once: 0 < coveredBy claims point := List.countPositive claims (.rect.contains point) claim member inClaim
-        let notTwice: ¬(2 ≤ coveredBy claims point) := twice =>
-          let (other, otherClaim, different, atOther, inOther) :=
-            List.otherPlace claims (.rect.contains point) place claim atPlace inClaim twice
-          apart other otherClaim point different atOther inClaim inOther
-        let (across, down) := coveredInside claims point once
-        rewrite fabricAt claims point across down then arithmetic)
-    match c: claims.find intact with | None => List.findNoneNotMem claims intact claim passes member c
+    let alone: Claim → Bool := .rect.points.all (point => fabric.at point == 1)
+    let member := List.memOfGet claims place claim intact.left
+    let passes: alone claim := point inPoints =>
+      let once := intactCoveredOnce claims place claim point intact ((memPoints claim.rect point).forward inPoints)
+      let (across, down) := coveredInside claims point (arithmetic [once])
+      rewrite fabricAt claims point across down, once
+    match c: claims.find alone with | None => List.findNoneNotMem claims alone claim passes member c
 
 --| The inch whose count the array keeps at index `i`.
 def inchAt (width i: Nat): Point := { x = i % width, y = i / width }
-
-theorem mulSplit ∀ (q h k w: Nat) (e: q = h + k): q * w = h * w + k * w := rewrite e then algebra
 
 --| An index within an array of `width * height` places is an inch within
 --| `width` columns and `height` rows.
@@ -222,14 +182,13 @@ theorem inchAtInside ∀ (width height i: Nat) (below: i < width * height): i / 
       let columns := Nat.modLess i (Succ more) (arithmetic)
       let split := Nat.divModEq i (Succ more)
       let rows: i / Succ more < height := match c: i / Succ more < height with
-        | True => arithmetic [c]
+        | True => arithmetic
         | False =>
           let k := i / Succ more - height
-          let e: i / Succ more = height + k := arithmetic [c]
-          let expand: i / Succ more * Succ more = height * Succ more + k * Succ more :=
-            mulSplit (i / Succ more) height k (Succ more) e
+          let e: i / Succ more = height + k := arithmetic
+          let expand: i / Succ more * Succ more = height * Succ more + k * Succ more := algebra [Succ more * e]
           let turned: Succ more * height = height * Succ more := Nat.mulComm (Succ more) height
-          (arithmetic [split, expand, turned, below]: Void).impossible
+          arithmetic
       (rows, columns)
 
 --| Part 1 is correct: the array's cells with a count above 1 are, index by
@@ -273,10 +232,7 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
         let columns: a % width = b % width := Eq.cong Point.x same
         calc a
           _ = a / width * width + a % width := Nat.divModEq a width
-          _ = b / width * width + b % width :=
-            Eq.trans
-              (Eq.cong (row => row * width + a % width) rows)
-              (Eq.cong (column => b / width * width + column) columns)
+          _ = b / width * width + b % width := rewrite columns, rows
           _ = b := (Nat.divModEq b width).flipped))
   let members: ∀ (point: Point) => point ∈ inches ↔ coveredBy claims point ≥ 2 := point =>
     {

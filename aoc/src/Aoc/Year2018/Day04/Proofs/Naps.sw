@@ -119,8 +119,7 @@ theorem reconstructNapsRecorded ∀ (records: List Record) (naps: List Nap)
 --| same midnight hour, is read as the nap between them.
 theorem runsNap ∀ (guard: GuardId) (sleep wake: Timestamp) (rest: List Record)
     (sleepHour: sleep.hour = 0)
-    (wakeHour: wake.hour = 0)
-    (sameDay: sleep.sameDay wake = True):
+    (wakeHour: wake.hour = 0) (sameDay: sleep.sameDay wake):
     Parse.Runs (() => nap guard) [{ time = sleep, event = FallsAsleep }, { time = wake, event = WakesUp }] rest {
       guard,
       asleep = sleep.minute,
@@ -140,17 +139,32 @@ theorem runsNap ∀ (guard: GuardId) (sleep wake: Timestamp) (rest: List Record)
       wake _
       (Eq.flipped (List.appendNil _))
       (Parse.runsOne _ _ _ wake _ byComputing)
-      (Parse.runsIf _ _ _ [] rest _
-        (outside => rewrite sleepHour, wakeHour at outside then (Bool.falseNotTrue outside).impossible)
-        (inside =>
-          Parse.runsIf _ _ _ [] rest _
-            (apart => rewrite sameDay at apart then (Bool.falseNotTrue apart).impossible)
-            (together => Parse.runsPure _ rest))))
+      (Parse.runsIf _ _ _ [] rest _ (outside => arithmetic) (inside =>
+        Parse.runsIf _ _ _ [] rest _ (apart => byFacts) (together => Parse.runsPure _ rest))))
 
 --| No nap starts at a `begins shift` record.
 theorem declinesNapShift ∀ (guard: GuardId) (time: Timestamp) (began: GuardId) (rest: List Record):
     Parse.Declines (() => nap guard) [{ time, event = BeginsShift began }, ..rest] :=
   Parse.declinesBind _ _ _ (Parse.declinesOne _ _ _ rest byComputing)
+
+--| The start of a log of one `begins shift` record, for
+--| `declinesNapShiftExample`.
+def shiftStart: Parse.State Record := {
+  at = { rest = [{ time = midnight, event = BeginsShift (GuardId 10) }], offset = 0, left = 1 },
+  furthest = 0,
+  expected = [],
+  messages = []
+}
+
+--| The first minute of 1518-11-01's midnight hour.
+def midnight: Timestamp := { year = 1518, month = 11, day = 1, hour = 0, minute = Minute 0 }
+
+--| `declinesNapShift`'s hypotheses can hold together: from the start of a
+--| log that opens with a shift, no nap is read.
+theorem declinesNapShiftExample: Parse.runFrom shiftStart (() =>
+      (Parse.optional (() => nap (GuardId 10)), Parse.mark()))
+      = Ok (None, shiftStart.at) :=
+  declinesNapShift (GuardId 10) midnight (GuardId 10) [] shiftStart byComputing byComputing
 
 --| No nap starts at the end of the log.
 theorem declinesNapEnd ∀ (guard: GuardId): Parse.Declines (() => nap guard) [] :=
@@ -249,9 +263,7 @@ theorem keepsRulesShiftNext ∀ (records: List Record) (keeps: KeepsRules False 
   match records with
     | [] => Inl byComputing
     | [{ time, event = BeginsShift guard }, ..more] => Inr (time, guard, more, byComputing)
-    | [{ time = sleep, event = FallsAsleep }, { time = wake, event = WakesUp }, ..rest] =>
-      let (onDuty, _) := keeps
-      (Bool.falseNotTrue onDuty).impossible
+    | [{ time = sleep, event = FallsAsleep }, { time = wake, event = WakesUp }, ..rest] => byFacts
 
 --| A log that keeps the rules is never refused: it gives the naps it
 --| records.

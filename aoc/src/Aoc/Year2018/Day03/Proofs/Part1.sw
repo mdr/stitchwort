@@ -22,10 +22,8 @@ theorem memPoints ∀ (rect: Rect) (point: Point): point ∈ rect.points ↔ rec
         point
         (0 ..< rect.size.width)
         inRow
-    let downBounds := List.memRangeBounds down 0 rect.size.height inDowns
-    let acrossBounds := List.memRangeBounds across 0 rect.size.width inAcross
-    rewrite <- made then (arithmetic, arithmetic, arithmetic, arithmetic),
-  backward = (left, (right, (top, bottom))) =>
+    rewrite <- made then arithmetic,
+  backward = inside =>
     let column := point.x - rect.corner.x
     let row := point.y - rect.corner.y
     let rebuilt: { x = rect.corner.x + column, y = rect.corner.y + row } = point := match point with
@@ -35,8 +33,8 @@ theorem memPoints ∀ (rect: Rect) (point: Point): point ∈ rect.points ↔ rec
     rewrite <- rebuilt then
       List.memFlatMapIntro rect.row row _
         (0 ..< rect.size.height)
-        (List.memRangeOf row 0 rect.size.height (arithmetic))
-        (List.memMap (0 ..< rect.size.width) column (List.memRangeOf column 0 rect.size.width (arithmetic)) (across =>
+        (arithmetic)
+        (List.memMap (0 ..< rect.size.width) column (arithmetic) (across =>
           { x = rect.corner.x + across, y = rect.corner.y + row }))
 }
 
@@ -66,9 +64,11 @@ theorem distinctPoints ∀ (rect: Rect): List.Distinct rect.points :=
 --| at all.
 theorem countInPoints ∀ (rect: Rect) (point: Point): rect.points.count (== point) = Bool.toNat (rect.contains point) :=
   let same: List.contains rect.points point = rect.contains point :=
-    Bool.eqOf _ _
-      (listed => (memPoints rect point).forward ((List.memContains rect.points point).forward listed))
-      (inside => (List.memContains rect.points point).backward ((memPoints rect point).backward inside))
+    Bool.eqOf
+      (point ∈ rect.points)
+      (rect.contains point)
+      (listed => (memPoints rect point).forward listed.read)
+      (inside => (memPoints rect point).backward inside)
   rewrite List.countEqDistinct point rect.points (distinctPoints rect), same
 
 --| The coverage holds, for each square inch, how many claims cover it.
@@ -94,11 +94,10 @@ theorem part1Correct ∀ (claims: List Claim):
       forward = member =>
         let (entry, inEntries, isPoint) := List.memMapElim Pair.fst point entries member
         let (inList, big) := List.memFilter covering.toList overOne inEntries
-        match entry, inList, big, isPoint with
-          | (key, count), inList, big, isPoint =>
-            let found := (Map.memToList covering key count).forward inList
-            let counted := Map.getOrSome covering key count 0 found
-            rewrite <- isPoint, <- coverageAt claims key, counted then arithmetic,
+        let (key, count) := entry
+        let found := (Map.memToList covering key count).forward inList
+        let counted := Map.getOrSome covering key count 0 found
+        rewrite <- isPoint, <- coverageAt claims key, counted then arithmetic,
       backward = twice =>
         let atLeast: covering.getOr point 0 ≥ 2 := rewrite coverageAt claims point then twice
         match found: covering.get point with

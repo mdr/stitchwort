@@ -12,7 +12,7 @@
 
 namespace Aoc.Common.Proofs
 import Aoc.Common (..)
-import Std (And, Bool, Eq, Int, List, Nat, NonEmptyList, Option, Or, Void)
+import Std (Eq, Int, List, Nat, NonEmptyList, Option)
 
 -- Iterating a step that has a period
 
@@ -59,11 +59,7 @@ theorem headingTurnedMod ∀ (heading: Heading) (quarters: Nat):
 theorem headingTurnedFour ∀ (heading: Heading): Nat.iterate 4 Heading.turnRight heading = heading :=
   headingTurnRightFour heading
 
-theorem memHeadings ∀ (heading: Heading): heading ∈ headings := match heading with
-  | North => Inl byComputing
-  | East => Inr (Inl byComputing)
-  | South => Inr (Inr (Inl byComputing))
-  | West => Inr (Inr (Inr (Inl byComputing)))
+theorem memHeadings ∀ (heading: Heading): heading ∈ headings := cases
 
 theorem headingToDirectionToHeading ∀ (heading: Heading): heading.toDirection.toHeading = heading := cases
 
@@ -175,13 +171,7 @@ theorem headingOppositeCoords ∀ [auto frame: Frame f] (heading: Heading):
 --| A step along a heading then a step along the opposite one returns.
 theorem coordsStepOpposite ∀ [auto frame: Frame f] (coords: Coords f) (heading: Heading):
     (coords.step heading).step heading.opposite = coords :=
-  coordsExt _ _
-    (match heading with
-      | North | East | South => arithmetic
-      | West => arithmetic)
-    (match heading with
-      | North | East | South => arithmetic
-      | West => arithmetic)
+  match heading with | North | East | South | West => coordsExt _ _ (arithmetic) (arithmetic)
 
 theorem coordsMovedZero ∀ [auto frame: Frame f] (coords: Coords f) (heading: Heading):
     coords.moved heading 0 = coords :=
@@ -429,16 +419,16 @@ theorem boxAroundHigh ∀ (points: NonEmptyList (Coords f)):
   rewrite boxAroundEq points then (byComputing, byComputing)
 
 --| The box around some points holds each of them.
-theorem boxAroundContains ∀ (points: NonEmptyList (Coords f)) (p: Coords f):
-    p ∈ points.toList → (Box.around points).contains p = True :=
-  mem =>
-    let lowX := NonEmptyList.minimumOfLe points (.x) p mem
-    let lowY := NonEmptyList.minimumOfLe points (.y) p mem
-    let highX := NonEmptyList.maximumOfGe points (.x) p mem
-    let highY := NonEmptyList.maximumOfGe points (.y) p mem
-    let (lowXIs, lowYIs) := boxAroundLow points
-    let (highXIs, highYIs) := boxAroundHigh points
-    arithmetic
+theorem boxAroundContains ∀ (points: NonEmptyList (Coords f)) (p: Coords f)
+    (mem: p ∈ points.toList):
+    (Box.around points).contains p = True :=
+  let lowX := NonEmptyList.minimumOfLe points (.x) p mem
+  let lowY := NonEmptyList.minimumOfLe points (.y) p mem
+  let highX := NonEmptyList.maximumOfGe points (.x) p mem
+  let highY := NonEmptyList.maximumOfGe points (.y) p mem
+  let (lowXIs, lowYIs) := boxAroundLow points
+  let (highXIs, highYIs) := boxAroundHigh points
+  arithmetic
 
 --| Minimality: a box that holds every point holds the corners of the box around them, so the box around
 --| them is inside any other that holds them.
@@ -468,9 +458,7 @@ def IntBetween (p q c: Int): Prop := (p ≤ q ∧ q ≤ c) ∨ (c ≤ q ∧ q �
 
 --| On a line, going by way of a point between costs nothing extra.
 theorem intThrough ∀ (p q c: Int) (between: IntBetween p q c): (p - c).natAbs = (p - q).natAbs + (q - c).natAbs :=
-  match between with
-    | Inl (lower, upper) => arithmetic
-    | Inr (lower, upper) => arithmetic
+  arithmetic
 
 --| `q` lies between `p` and `c` on both axes: on a shortest path from `p` to `c`.
 def CoordsBetween (p q c: Coords f): Prop := IntBetween p.x q.x c.x ∧ IntBetween p.y q.y c.y
@@ -488,15 +476,7 @@ theorem clampIntBetween ∀ (v low high c: Int)
     (above: low ≤ c)
     (below: c ≤ high):
     IntBetween v (clampInt v low high) c :=
-  match l: v < low with
-    | True => Inl (arithmetic, arithmetic)
-    | False =>
-      match h: high < v with
-        | True => Inr (arithmetic, arithmetic)
-        | False =>
-          match o: v <= c with
-            | True => Inl (arithmetic, arithmetic)
-            | False => Inr (arithmetic, arithmetic)
+  cases
 
 --| The clamped place lies between the place and every place in the box.
 theorem boxClampThrough ∀ (box: Box f) (coords c: Coords f) (inside: box.contains c):
@@ -509,12 +489,7 @@ theorem boxClampThrough ∀ (box: Box f) (coords c: Coords f) (inside: box.conta
 
 --| A clamped value is in the range, when the range isn't empty.
 theorem clampIntIn ∀ (v low high: Int) (nonempty: low ≤ high): low ≤ clampInt v low high ∧ clampInt v low high ≤ high :=
-  match l: v < low with
-    | True => (arithmetic, arithmetic)
-    | False =>
-      match h: high < v with
-        | True => (arithmetic, arithmetic)
-        | False => (arithmetic, arithmetic)
+  cases
 
 --| The clamped place is in the box, when the box isn't empty.
 theorem boxClampContains ∀ (box: Box f) (coords: Coords f)
@@ -529,12 +504,7 @@ theorem clampIntOut ∀ (v low high: Int)
     (nonempty: low ≤ high)
     (outside: (low <= v && v <= high) = False):
     (clampInt v low high = low ∨ clampInt v low high = high) ∧ 1 ≤ (v - clampInt v low high).natAbs :=
-  match l: v < low with
-    | True => (Inl byComputing, arithmetic)
-    | False =>
-      match h: high < v with
-        | True => (Inr byComputing, arithmetic)
-        | False => (arithmetic: Void).impossible
+  cases
 
 --| Clamping a place outside a non-empty box lands on the box's edge, at
 --| least a step away: the place is outside the range on one axis, where
@@ -547,17 +517,13 @@ theorem boxClampOnEdge ∀ (box: Box f) (coords: Coords f)
   let apart := distanceAbs coords (box.clamp coords)
   match xIn: (box.low.x <= coords.x && coords.x <= box.high.x) with
     | False =>
-      let (atEnd, step) := clampIntOut coords.x box.low.x box.high.x nonempty.left xIn
-      match atEnd with
-        | Inl atLow => ((boxOnEdge box _).backward (inBox, Inl atLow), arithmetic)
-        | Inr atHigh => ((boxOnEdge box _).backward (inBox, Inr (Inl atHigh)), arithmetic)
+      let atEnd := clampIntOut coords.x box.low.x box.high.x nonempty.left xIn
+      arithmetic
     | True =>
       match yIn: (box.low.y <= coords.y && coords.y <= box.high.y) with
         | False =>
-          let (atEnd, step) := clampIntOut coords.y box.low.y box.high.y nonempty.right yIn
-          match atEnd with
-            | Inl atLow => ((boxOnEdge box _).backward (inBox, Inr (Inr (Inl atLow))), arithmetic)
-            | Inr atHigh => ((boxOnEdge box _).backward (inBox, Inr (Inr (Inr atHigh))), arithmetic)
+          let atEnd := clampIntOut coords.y box.low.y box.high.y nonempty.right yIn
+          arithmetic
 
 --| A step along the `x` axis is as long as its size.
 theorem distanceShiftX ∀ (p: Coords f) (k: Int): p.distance { x = p.x + k, y = p.y } = k.natAbs :=

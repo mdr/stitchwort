@@ -4,25 +4,22 @@
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
 import Aoc.Year2018.Day05.Spec (..)
-import Std (Bool, DecEq, Eq, List, Relation)
+import Std (DecEq, Relation)
 
 --| `reactsWith` tests what the puzzle calls reacting.
 theorem reactsWithIff ∀ (unit other: Unit): unit.reactsWith other ↔ Reacts unit other := {
-  forward = (reacts => (DecEq.sound (Bool.andLeft reacts), DecEq.neTrue (Bool.andRight reacts))),
-  backward = (reacts =>
-    let (same, opposite) := reacts
-    rewrite same, DecEq.refl other.kind then DecEq.trueOfNe opposite)
+  forward = ((same, opposite) => (DecEq.sound same, DecEq.neTrue opposite)),
+  backward = ((same, opposite) => (same, opposite))
 }
 
 --| Units that `reactsWith` says don't react, don't.
 theorem notReacts ∀ (unit other: Unit) (calm: unit.reactsWith other = False): ¬Reacts unit other := reacts =>
-  Bool.falseNotTrue (calm.flipped.trans ((reactsWithIff unit other).backward reacts))
+  let tested: unit.reactsWith other := (reactsWithIff unit other).backward reacts
+  byFacts
 
 --| The rest of a fully reacted polymer is fully reacted.
 theorem fullyReactedTail ∀ (unit: Unit) (rest: Polymer) (fully: FullyReacted [unit, ..rest]): FullyReacted rest :=
-  match rest, fully with
-    | [], _ => Std.Unit.Trivial
-    | [other, ..more], fully => fully.right
+  cases rest then fully.right
 
 --| No reaction is left in what `react` gives.
 --|
@@ -55,7 +52,7 @@ theorem reactReaches ∀ (polymer: Polymer): Reaches polymer (react polymer) := 
   | [] => Relation.reachesRefl Step []
   | [unit, ..rest] =>
     let lifted: Reaches [unit, ..rest] [unit, ..react rest] :=
-      Relation.reachesMap Step Step (p => [unit, ..p]) (a b step => stepCons unit a b step) (reactReaches rest)
+      Relation.reachesMap Step Step (p => [unit, ..p]) (stepCons unit) (reactReaches rest)
     match found: react rest with
       | [] => lifted
       | [next, ..remaining] =>
@@ -84,7 +81,7 @@ theorem fullyReactedNoPair ∀ (before after: Polymer) (unit other: Unit)
 theorem fullyReactedIffNormal ∀ (polymer: Polymer): FullyReacted polymer ↔ Relation.Normal Step polymer := {
   forward = (fully result step =>
     let (before, after, unit, other, shape, reacts, _) := step
-    fullyReactedNoPair before after unit other (rewrite Eq.flipped shape then fully) reacts),
+    fullyReactedNoPair before after unit other (rewrite <- shape then fully) reacts),
   backward = (normal =>
     rewrite Relation.reachesFromNormal Step normal (reactReaches polymer) then reactFullyReacted polymer)
 }

@@ -21,7 +21,7 @@ import Aoc.Common.Proofs (
 )
 import Aoc.Year2018.Day06 (..)
 import Aoc.Year2018.Day06.Spec (..)
-import Std (Add, Bool, Eq, Int, List, Nat, NonEmptyList, Void)
+import Std (Eq, Int, List, Nat, NonEmptyList)
 
 -- Part 2
 
@@ -54,27 +54,23 @@ theorem regionInSearchBox ∀ (coordinates: NonEmptyList Location) (limit: Nat) 
       let (left, right) :=
         Int.withinReach coordinates.toList
           (.x)
-          box.low.x
-          box.high.x
-          x
-          limit
-          (arithmetic)
-          (p member =>
-            let (lowX, highX, _, _) := inBox p member
-            (lowX, highX))
-          (arithmetic)
+          (low := box.low.x)
+          (high := box.high.x)
+          (v := x)
+          (limit := limit)
+          (nonempty := arithmetic)
+          (inRange := (p member => arithmetic [inBox p member]))
+          (under := arithmetic)
       let (top, bottom) :=
         Int.withinReach coordinates.toList
           (.y)
-          box.low.y
-          box.high.y
-          y
-          limit
-          (arithmetic)
-          (p member =>
-            let (_, _, lowY, highY) := inBox p member
-            (lowY, highY))
-          (arithmetic)
+          (low := box.low.y)
+          (high := box.high.y)
+          (v := y)
+          (limit := limit)
+          (nonempty := arithmetic)
+          (inRange := (p member => arithmetic [inBox p member]))
+          (under := arithmetic)
       (boxContains (searchBox coordinates limit) { x, y }).backward (left, right, top, bottom)
 
 --| Counting the search box's locations in the region, row by row, is the

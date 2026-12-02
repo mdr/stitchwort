@@ -14,12 +14,13 @@ theorem pairScores ∀ (naps: List Nap):
       minute)) =>
       timesAsleep naps guard minute) :=
   let pairs := [for nap in naps, minute in nap.minutes => (nap.guard, minute)]
-  Both
+  (
     ((guard, minute) count counted =>
-      Eq.trans (pairsCount naps guard minute).flipped (Map.countsGet pairs (guard, minute) count counted).flipped)
+      Eq.trans (pairsCount naps guard minute).flipped (Map.countsGet pairs (guard, minute) count counted).flipped),
     ((guard, minute) missing =>
       let counted := Map.getOrCounts (guard, minute) pairs
       rewrite missing at counted then rewrite <- pairsCount naps guard minute, counted.flipped)
+  )
 
 --| The answer is the lone guard and minute pair asleep most often: the
 --| tally's lone winner beats every other pair (`onlyWinnerBeats`).
@@ -39,7 +40,7 @@ theorem part2Correct ∀ (naps: List Nap) (answer: Nat)
         minute,
         (Result.okInjective solved).flipped,
         (other otherMinute differs =>
-          onlyWinnerBeats tally _ _ scores (guard, minute) mostOften positive (other, otherMinute) differs),
+          onlyWinnerBeats scores (guard, minute) mostOften positive (other, otherMinute) differs),
         positive
       )
 
@@ -56,11 +57,10 @@ theorem part2Fails ∀ (naps: List Nap):
     forward = (message, failed) =>
       (answer, (best, bestMinute, _, beatsAll, positive)) =>
         match mostOften: tally.maxKeysBy (_ count => count) with
-          | [] => positiveWins tally _ _ scores (best, bestMinute) positive mostOften
-          | [first, second, ..rest] =>
-            tiedNoneBeats tally _ _ scores first second rest mostOften (best, bestMinute) ((other,
-              otherMinute) differs =>
-              beatsAll other otherMinute differs),
+          | [] => positiveWins scores (best, bestMinute) positive mostOften
+          | [first, second, ..rest] => tiedNoneBeats scores mostOften (best, bestMinute) ((other,
+            otherMinute) differs =>
+            beatsAll other otherMinute differs),
     backward = noAnswer =>
       match result: Fail.toResult (() => solvePart2 naps) with
         | Ok answer => (noAnswer (answer, part2Correct naps answer result)).impossible

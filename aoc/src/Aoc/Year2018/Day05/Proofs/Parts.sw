@@ -11,7 +11,7 @@
 namespace Aoc.Year2018.Day05.Proofs
 import Aoc.Year2018.Day05 (..)
 import Aoc.Year2018.Day05.Spec (..)
-import Std (Bool, Eq, List, Option, Relation)
+import Std (List, Relation)
 
 --| Part 1's answer is the length of the fully reacted polymer the input
 --| reaches, whichever order the reactions happen in.
@@ -39,13 +39,13 @@ theorem removingStep ∀ (polymer result: Polymer) (kind: Char)
     List.filterAppend before after keep
   rewrite shape, left, whole, rest then
     match kept: unit.kind != kind with
-      | False => Inr (rewrite Eq.flipped reacts.left, kept)
+      | False => Inr (rewrite <- reacts.left, kept)
       | True => Inl (
         List.filter before keep,
         List.filter after keep,
         unit,
         other,
-        (rewrite Eq.flipped reacts.left, kept: List.filter before keep
+        (rewrite <- reacts.left, kept: List.filter before keep
           ++ [unit, ..List.filterStep other (List.filter after keep) (other.kind != kind)]
           = List.filter before keep ++ [unit, other, ..List.filter after keep]),
         reacts,
@@ -78,7 +78,7 @@ theorem part2Correct ∀ (polymer: Polymer) (length: Nat)
   let kinds := List.unique (polymer.map .kind)
   let lengthWithout := (kind: Char) => (react (Removing (react polymer) kind)).length
   let (least, below) := List.minimumSome (kinds.map lengthWithout) length solved
-  let (kind, (kindIn, isLength)) := List.memMapElim lengthWithout length kinds least
+  let (kind, kindIn, isLength) := List.memMapElim lengthWithout length kinds least
   (
     (
       kind,
@@ -86,12 +86,12 @@ theorem part2Correct ∀ (polymer: Polymer) (length: Nat)
       (List.memUnique kind (polymer.map .kind)).forward kindIn,
       reactReaches (Removing polymer kind),
       reactFullyReacted (Removing polymer kind),
-      rewrite Eq.flipped (removingAfterReacting polymer kind) then isLength
+      rewrite <- removingAfterReacting polymer kind then isLength
     ),
     other result otherIn reaches done =>
       let same := reactIsTheFullyReacted (Removing polymer other) result reaches done
       let inList := List.memMap kinds other ((List.memUnique other (polymer.map .kind)).backward otherIn) lengthWithout
-      rewrite same, Eq.flipped (removingAfterReacting polymer other) then below (lengthWithout other) inList
+      rewrite same, <- removingAfterReacting polymer other then below (lengthWithout other) inList
   )
 
 --| Part 2 has an answer for every polymer with a unit in it.
@@ -104,10 +104,6 @@ theorem part2None ∀ (polymer: Polymer): solvePart2 polymer = None ↔ polymer 
         let lengthWithout := (kind: Char) => (react (Removing reacted kind)).length
         let kinds := List.unique ([unit, ..rest].map .kind)
         let kindIn := (List.memUnique unit.kind ([unit, ..rest].map .kind)).backward (Inl byComputing)
-        (List.minimumNone
-          (kinds.map lengthWithout)
-          none
-          (lengthWithout unit.kind)
-          (List.memMap kinds unit.kind kindIn lengthWithout)).impossible),
+        (List.minimumNone _ none _ (List.memMap kinds unit.kind kindIn lengthWithout)).impossible),
   backward = (empty => rewrite empty)
 }

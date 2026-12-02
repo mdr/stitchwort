@@ -11,12 +11,6 @@ import Std (List, Map)
 --| letter occurs 0 times, but the counts only hold letters that occur.
 theorem hasLetterTimesCorrect ∀ (boxId: BoxId) (times: Nat)
     (nonzero: times ≠ 0):
-    boxId.hasLetterTimes times = True ↔ HasLetterTimes boxId times :=
-  let letters := boxId.letters.toList
-  let values := (Map.counts letters).values
-  {
-    forward = found =>
-      (Map.memCountsValues letters times nonzero).forward ((List.memContains values times).forward found),
-    backward = some =>
-      (List.memContains values times).backward ((Map.memCountsValues letters times nonzero).backward some)
-  }
+    boxId.hasLetterTimes times ↔ HasLetterTimes boxId times :=
+  let counted := Map.memCountsValues boxId.letters.toList times nonzero
+  { forward = found => counted.forward found.read, backward = some => counted.backward some }
