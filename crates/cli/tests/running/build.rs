@@ -1625,6 +1625,72 @@ fn fmt_fixture(work: &Path) {
     }
 }
 
+/// What one `fmt ARGS` printed on standard output and on standard error
+/// (without lints), and its exit code.
+type FmtAnswer = (String, String, Option<i32>);
+
+/// Each of `cases` as `fmt ARGS` in a fresh fixture folder for `runner`, run
+/// by `stitchwort run` (`exe` is `None`) or by the built executable. The
+/// cases don't depend on one another, so they run at once.
+fn fmt_answers(
+    work: &Path,
+    runner: &str,
+    exe: Option<&Path>,
+    cases: &[Vec<&str>],
+) -> Vec<FmtAnswer> {
+    let folder = work.join(runner);
+    fmt_fixture(&folder);
+    std::fs::write(
+        folder.join("list.txt"),
+        "src/a.sw\n\nsrc/bad.sw\nsrc/deep/c.sw\n",
+    )
+    .expect("write the list");
+    std::thread::scope(|scope| {
+        let handles: Vec<_> = cases
+            .iter()
+            .map(|args| {
+                let folder = &folder;
+                scope.spawn(move || {
+                    let output = match exe {
+                        Some(exe) => {
+                            let mut command = Command::new(exe);
+                            command.args(args).current_dir(folder);
+                            run_with_input(command, b"")
+                        }
+                        // On the machine: a plain `run` compiles the
+                        // formatter's native code again on every call (about
+                        // 20 s each), and the `native` executable already
+                        // covers native code.
+                        None => {
+                            let mut all = vec![
+                                "run",
+                                "--machine",
+                                "--cache-dir",
+                                CACHE,
+                                "--project",
+                                FMT,
+                                "Fmt.Twin.main",
+                                "--",
+                            ];
+                            all.extend(args);
+                            stitchwort(folder, &all, b"")
+                        }
+                    };
+                    (
+                        text(&output.stdout),
+                        without_lints(&text(&output.stderr)),
+                        output.status.code(),
+                    )
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|handle| handle.join().expect("a case ran"))
+            .collect()
+    })
+}
+
 /// The self-hosted formatter's command line (`Fmt.Twin.main`, `fmt --stage
 /// text FILE...`) as `stitchwort run` and as a built executable do it, on a
 /// folder of Stitchwort files: it prints each file formatted on standard
@@ -1635,6 +1701,11 @@ fn fmt_fixture(work: &Path) {
 /// the usage line, and `--help` 0. (Under its old stand-in, the toy
 /// formatter, this also covered `--check`, in-place rewriting and walking
 /// folders, which the self-hosted formatter's command line doesn't do.)
+///
+/// The time goes to checking the formatter and compiling its native code,
+/// then to the start-up of each `run` (a few seconds to load the check
+/// cache), so the machine build goes first, filling the check cache, and the
+/// native build and every command line run at once after it (SW-5517).
 #[test]
 fn fmt_answers_for_a_folder_of_files_under_run_and_built() {
     if !have_cc() {
@@ -1643,124 +1714,109 @@ fn fmt_answers_for_a_folder_of_files_under_run_and_built() {
     let work = work_dir("fmt");
     let bin = work.join("bin");
     std::fs::create_dir_all(&bin).expect("make the folder");
-    let target = "Fmt.Twin.main";
-    let mut builds: Vec<(&str, Vec<&str>)> = vec![("machine", vec!["--machine"])];
-    if cfg!(feature = "native") {
-        builds.push(("native", vec!["--native"]));
-    }
-    let mut runners: Vec<(String, Option<PathBuf>)> = vec![("run".into(), None)];
-    for (name, flags) in &builds {
+    let build = |name: &str, flag: &str| -> PathBuf {
         let exe = bin.join(name);
-        let mut args = vec!["build", target, "--project", FMT, "--cache-dir", CACHE];
-        args.extend(flags);
-        args.extend(["-o", exe.to_str().expect("a path")]);
+        let args = [
+            "build",
+            "Fmt.Twin.main",
+            "--project",
+            FMT,
+            "--cache-dir",
+            CACHE,
+            flag,
+            "-o",
+            exe.to_str().expect("a path"),
+        ];
         let output = stitchwort(&work, &args, b"");
         assert!(
             output.status.success(),
-            "build failed: {}",
+            "{name} build failed: {}",
             text(&output.stderr)
         );
-        runners.push((name.to_string(), Some(exe)));
-    }
-    for (runner, exe) in runners {
-        let folder = work.join(&runner);
-        fmt_fixture(&folder);
-        // `fmt ARGS` in `folder`: what it printed, and its exit code.
-        let fmt = |args: &[&str]| -> (String, String, Option<i32>) {
-            let output = match &exe {
-                Some(exe) => {
-                    let mut command = Command::new(exe);
-                    command.args(args).current_dir(&folder);
-                    run_with_input(command, b"")
-                }
-                // On the machine: a plain `run` compiles the formatter's
-                // native code again on every call (about 20 s each), and the
-                // `native` executable above already covers native code.
-                None => {
-                    let mut all = vec![
-                        "run",
-                        "--machine",
-                        "--cache-dir",
-                        CACHE,
-                        "--project",
-                        FMT,
-                        target,
-                        "--",
-                    ];
-                    all.extend(args);
-                    stitchwort(&folder, &all, b"")
-                }
-            };
+        exe
+    };
+    let cases: Vec<Vec<&str>> = vec![
+        vec!["--stage", "text", "src/a.sw", "src/b.sw", "src/deep/c.sw"],
+        vec!["src/a.sw"],
+        vec!["src/bad.sw", "src/b.sw"],
+        vec!["src/missing.sw", "src/a.sw"],
+        vec!["--batch", "list.txt"],
+        vec!["--wide", "src"],
+        vec!["--help"],
+    ];
+    let machine = build("machine", "--machine");
+    let runners: Vec<(&str, Vec<FmtAnswer>)> = std::thread::scope(|scope| {
+        let native = cfg!(feature = "native").then(|| {
+            scope.spawn(|| {
+                let exe = build("native", "--native");
+                ("native", fmt_answers(&work, "native", Some(&exe), &cases))
+            })
+        });
+        let mut all = vec![
+            ("run", fmt_answers(&work, "run", None, &cases)),
             (
-                text(&output.stdout),
-                without_lints(&text(&output.stderr)),
-                output.status.code(),
-            )
-        };
-        let before_a = std::fs::read_to_string(folder.join("src/a.sw")).expect("read a.sw");
-        let refusal = "[E-PARSE] Error: expected a parameter such as `(x: Nat)`, or `:` and the \
-                       definition's type, but found `:=`";
-        let parse_error = "[E-PARSE] Error: expected a parameter";
+                "machine",
+                fmt_answers(&work, "machine", Some(&machine), &cases),
+            ),
+        ];
+        all.extend(native.map(|handle| handle.join().expect("the native runner ran")));
+        all
+    });
 
-        let (out, err, code) = fmt(&["--stage", "text", "src/a.sw", "src/b.sw", "src/deep/c.sw"]);
+    let refusal = "[E-PARSE] Error: expected a parameter such as `(x: Nat)`, or `:` and the \
+                   definition's type, but found `:=`";
+    let parse_error = "[E-PARSE] Error: expected a parameter";
+    let block = |path: &str, status: u32, body: &str, message: &str| {
+        format!(
+            "\u{1e}{path}\n\u{1f}{status}\u{1f}{}\u{1f}{message}\n{body}",
+            body.chars().count()
+        )
+    };
+    for (runner, answers) in runners {
+        let at = |index: usize| {
+            let (out, err, code) = &answers[index];
+            (out.as_str(), err.as_str(), *code)
+        };
         assert_eq!(
-            (out.as_str(), err.as_str(), code),
+            std::fs::read_to_string(work.join(runner).join("src/a.sw")).expect("read a.sw"),
+            UNTIDY,
+            "{runner}: nothing written"
+        );
+        assert_eq!(
+            at(0),
             (&format!("{TIDY}{TIDY}{TIDY}")[..], "", Some(0)),
             "{runner}: formatted, on standard output"
         );
         assert_eq!(
-            std::fs::read_to_string(folder.join("src/a.sw")).expect("read a.sw"),
-            before_a,
-            "{runner}: nothing written"
-        );
-
-        let (out, err, code) = fmt(&["src/a.sw"]);
-        assert_eq!(
-            (out.as_str(), err.as_str(), code),
+            at(1),
             (TIDY, "", Some(0)),
             "{runner}: the text stage is the default"
         );
 
-        let (out, err, code) = fmt(&["src/bad.sw", "src/b.sw"]);
-        assert_eq!((out.as_str(), code), (TIDY, Some(2)), "{runner}: a refusal");
+        let (out, err, code) = at(2);
+        assert_eq!((out, code), (TIDY, Some(2)), "{runner}: a refusal");
         assert!(err.starts_with(parse_error), "{runner}: refusal says {err}");
 
-        let (out, err, code) = fmt(&["src/missing.sw", "src/a.sw"]);
-        assert_eq!(
-            (out.as_str(), code),
-            (TIDY, Some(2)),
-            "{runner}: unreadable"
-        );
+        let (out, err, code) = at(3);
+        assert_eq!((out, code), (TIDY, Some(2)), "{runner}: unreadable");
         assert!(
             err.starts_with("src/missing.sw: "),
             "{runner}: unreadable says {err}"
         );
 
-        std::fs::write(
-            folder.join("list.txt"),
-            "src/a.sw\n\nsrc/bad.sw\nsrc/deep/c.sw\n",
-        )
-        .expect("write the list");
-        let (out, err, code) = fmt(&["--batch", "list.txt"]);
-        let block = |path: &str, status: u32, body: &str, message: &str| {
-            format!(
-                "\u{1e}{path}\n\u{1f}{status}\u{1f}{}\u{1f}{message}\n{body}",
-                body.chars().count()
-            )
-        };
         let expected = block("src/a.sw", 0, TIDY, "")
             + &block("src/bad.sw", 2, "", refusal)
             + &block("src/deep/c.sw", 0, TIDY, "");
         assert_eq!(
-            (out, err.as_str(), code),
-            (expected, "", Some(0)),
+            at(4),
+            (&expected[..], "", Some(0)),
             "{runner}: a batch answers for every path, a refusal inside its block"
         );
 
-        let (out, err, code) = fmt(&["--wide", "src"]);
-        assert_eq!((out.as_str(), code), ("", Some(2)), "{runner}: bad flag");
+        let (out, err, code) = at(5);
+        assert_eq!((out, code), ("", Some(2)), "{runner}: bad flag");
         assert!(err.contains("usage: fmt"), "{runner}: usage, got {err}");
-        let (out, _, code) = fmt(&["--help"]);
+        let (out, _, code) = at(6);
         assert_eq!(code, Some(0), "{runner}: --help");
         assert!(out.starts_with("usage: fmt"), "{runner}: help, got {out}");
     }
