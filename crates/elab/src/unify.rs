@@ -3248,7 +3248,8 @@ fn first_order(
     // function of another type (SW-4564).
     learn_types(g, level, &left, &right)?;
     let types_agree = learn_types(g, level, x, y)?;
-    if apart(g, level, x, y)? || apart(g, level, &left, &right)? {
+    let arg_types = (arg_type(g, x, &left, *i1)?, arg_type(g, y, &right, *i2)?);
+    if known_apart(g, level, arg_types)? || apart(g, level, &left, &right)? {
         return Ok(false);
     }
     // `x` and `y` needn't have one type here, so two proofs are equal by
@@ -3322,7 +3323,16 @@ enum Known {
 /// forms (and a function type's domain and codomain), and those differ. Only
 /// a guard: `false` whenever either type is unknown.
 fn apart(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool> {
-    let (Some(ta), Some(tb)) = (type_of(g, a)?, type_of(g, b)?) else {
+    known_apart(g, level, (type_of(g, a)?, type_of(g, b)?))
+}
+
+/// [`apart`], on what's known of the two types.
+fn known_apart(
+    g: &Unifier<'_>,
+    level: usize,
+    types: (Option<Known>, Option<Known>),
+) -> Result<bool> {
+    let (Some(ta), Some(tb)) = types else {
         return Ok(false);
     };
     match (ta, tb) {
@@ -3332,6 +3342,24 @@ fn apart(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool> {
         }
         (Known::Form(fa), Known::Form(fb)) => Ok(fa != fb),
     }
+}
+
+/// What's known of the type of `x`, the argument `f` is applied to: its own
+/// ([`type_of`]) if that's in full, else the domain of `f`'s type, when
+/// that's known. A variable has no type of its own here, but in `?p [b]`,
+/// with `?p: List Bool → Type`, `[b]` is a `List Bool` (SW-5485).
+fn arg_type(g: &Unifier<'_>, x: &Value, f: &Value, icit: Icit) -> Result<Option<Known>> {
+    let own = type_of(g, x)?;
+    if matches!(own, Some(Known::Type(_))) {
+        return Ok(own);
+    }
+    if let Some(Known::Type(ty)) = type_of(g, f)?
+        && let Value::Pi(_, i, dom, ..) = force(g, ty)?
+        && i == icit
+    {
+        return Ok(Some(Known::Type((*dom).clone())));
+    }
+    Ok(own)
 }
 
 /// Whether types `a` and `b` surely differ: their forms do, or, for `depth`
@@ -3389,14 +3417,35 @@ fn form(g: &Ev, ty: &Value) -> Result<Option<Rigid>> {
     Ok(rigid_head(g, &ty).filter(|r| *r != Rigid::Var))
 }
 
-/// What's known of `v`'s type without a context: a constructor's, a
-/// number's, a type's, a function's form; a definition's, or an unknown's
-/// recorded one ([`stitchwort_core::globals::Meta::ty`]), applied to its
-/// arguments. `None` for a variable, or anything else.
+/// What's known of `v`'s type without a context: a constructor's
+/// ([`ctor_type`], else its form), a number's, a text's, a type's, a
+/// function's form; a definition's, or an unknown's recorded one
+/// ([`stitchwort_core::globals::Meta::ty`]), applied to its arguments.
+/// `None` for a variable, or anything else.
 fn type_of(g: &Unifier<'_>, v: &Value) -> Result<Option<Known>> {
+    type_within(g, v, CTOR_TYPE_DEPTH)
+}
+
+/// How deep [`ctor_type`] looks into fields for a constructor's
+/// parameters: `[[True]]` is a `List (List Bool)`, two levels.
+const CTOR_TYPE_DEPTH: usize = 3;
+
+/// [`type_of`], looking at most `depth` constructors deep.
+fn type_within(g: &Unifier<'_>, v: &Value, depth: usize) -> Result<Option<Known>> {
     let v = force(g, v.clone())?;
     let (ty, args) = match &v {
-        Value::Ctor(d, ..) => return Ok(Some(Known::Form(Rigid::Data(*d)))),
+        Value::Ctor(d, c, fields) => {
+            return Ok(Some(match ctor_type(g, *d, *c, fields, depth)? {
+                Some(ty) => Known::Type(ty),
+                None => Known::Form(Rigid::Data(*d)),
+            }));
+        }
+        Value::Chars(_) => {
+            return Ok(g.env.builtins().text.as_ref().map(|text| {
+                let char = Value::Data(text.char, Vec::new().into());
+                Known::Type(Value::Data(text.list, vec![char].into()))
+            }));
+        }
         Value::Nat(_) | Value::NatAdd(..) => {
             return Ok(g.env.builtins().nat.map(|d| Known::Form(Rigid::Data(d))));
         }
@@ -3454,6 +3503,46 @@ fn type_of(g: &Unifier<'_>, v: &Value) -> Result<Option<Known>> {
         }
     }
     Ok(Some(Known::Type(ty)))
+}
+
+/// The type of constructor `c` of `d` with `fields`, in full, when its
+/// fields show every parameter: each parameter is the type of a field
+/// declared with exactly that parameter as its type, so `[True]`, whose
+/// head is declared `A`, is a `List Bool` (SW-5485). `None` for a type with
+/// indices, or when a parameter has no such field (`Nil`) or that field's
+/// type isn't known in full (a variable).
+fn ctor_type(
+    g: &Unifier<'_>,
+    d: stitchwort_core::DataId,
+    c: usize,
+    fields: &[Value],
+    depth: usize,
+) -> Result<Option<Value>> {
+    let data = g.data(d);
+    let n = data.params().len();
+    if depth == 0 || !data.indices().is_empty() {
+        return Ok(None);
+    }
+    let Some(ctor) = data.ctors().get(c) else {
+        return Ok(None);
+    };
+    let mut params: Vec<Option<Value>> = vec![None; n];
+    // Field `j`'s type is in the context of the parameters then fields
+    // `0..j`, so its `Var(k)` is parameter `n - 1 - (k - j)` when `k ≥ j`.
+    for (j, ((_, ty), field)) in ctor.fields.iter().zip(fields).enumerate() {
+        if let Term::Var(k) = ty.strip_loc()
+            && *k >= j
+            && *k - j < n
+            && params[n - 1 - (*k - j)].is_none()
+            && let Some(Known::Type(t)) = type_within(g, field, depth - 1)?
+        {
+            params[n - 1 - (*k - j)] = Some(t);
+        }
+    }
+    Ok(params
+        .into_iter()
+        .collect::<Option<Vec<_>>>()
+        .map(|params| Value::Data(d, params.into())))
 }
 
 /// The same field of two records of a type with parameters, whose records
