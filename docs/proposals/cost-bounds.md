@@ -359,6 +359,21 @@ against 2,181. An off-by-one `revNaiveTime` fails the audit (the negative test).
 builds the pair list from the derived `f.time`s and the arguments from the parameters'
 types; `audit` takes any session and list.
 
+**Stage 2, done (SW-5564).** `f.time` is derived from the kernel's checked body
+(`crates/elab/src/time.rs`): `f`'s case tree, each leaf `1 +` the times of the calls on
+the path, `f`'s group mirrored as a group so the kernel's termination check accepts it
+as it accepts `f`. It is made when a declaration names it (before that declaration is
+checked), then kept in scope; a session that names none pays nothing (`check --std
+--no-cache List` 4.73 s before, 4.81 s after, and the pilot 2.46 s and 2.34 s, within
+noise) [measured]. Two counter changes go with it, so the two agree: a `decreasing`
+definition is counted as it runs, one call per step (the counter runs its step body;
+the derivation charges `f.%step` and gives its `%rec` a cost parameter), and types and
+type formers are free (the checker computes them, a program never does). A function
+parameter gets a cost parameter, last, but a program may only name `f.time` for a
+first-order `f`; what `f` calls may be higher-order where `f` passes lambdas (`if h:`
+is `Decidable.elim` with two). The audit (pilot lists, the text folds by their
+definitions, and `decreasing`, mutual, `let` and `if` shapes) matches at every size.
+
 ## 10. Questions for Matt
 
 **D3872: build cost bounds by deriving `f.time`, starting with the hand pilot?**
