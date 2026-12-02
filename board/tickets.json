@@ -35999,7 +35999,7 @@
     {
       "id": 5509,
       "title": "Derived declarations: report a derivation's elaboration failure (internal error, or STITCHWORT_TRACE_DERIVE) instead of dropping it silently (T.ext, enum index family); and when the clash rule removes the enum family, c.index's 'no field or function' could name the module's own declaration as the reason",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5509",
       "labels": [
@@ -36010,7 +36010,9 @@
       "body": "From SW-5491, 2 Dec 2026: finding why indexInjective and fromIndexBelow failed took a temporary eprintln (~10 min).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "be9e7f259"
+      ]
     },
     {
       "id": 5510,
