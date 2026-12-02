@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNIVERSE] Error: universe mismatch
+   ╭─[ reject/void-absurd-proposition.sw:8:37 ]
+   │
+ 8 │ theorem never ∀ (x: Void): 1 = 2 := Void.absurd x
+   │                                     ──────┬──────  
+   │                                           ╰──────── `Void.absurd` gives a value of a type of data, but `1 = 2` is a proposition
+   │ 
+   │ Note: for a proposition, write `x.impossible` (`Void.impossible`)
+───╯
