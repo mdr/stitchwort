@@ -42,6 +42,50 @@ impl Env {
         &self.datas
     }
 
+    /// Whether `id` is the glue of an `if` or a comparison, which the runtimes
+    /// compile away, so it is no call of its own: what it calls is part of the
+    /// call that reached it, as for a lifted helper. That is `Bool.ifThenElse`
+    /// and `Decidable.elim` (a branch on the test), `Decidable.holds` (a
+    /// decision is stored as its test), `Bool.not` (the opposite test), and a
+    /// decision procedure that builds its decision directly, without a case
+    /// (`Nat.decLessThan m n := { holds = Nat.leq (Succ m) n, … }`), which the
+    /// runtimes inline. So `if n < 3 then a else b` costs the `Nat.leq` and
+    /// the branch taken, and `n == 0` costs the `Nat.equal`. One with a case
+    /// tree (`Bool.decEq`) stays a call. Shared by the counter and the derived
+    /// time functions (`reference::count_calls` and `crates/elab/src/time.rs`), which must agree.
+    pub fn is_if_glue(&self, id: DefId) -> bool {
+        let registry = self.registry();
+        let named = [
+            crate::registry::Builtin::IfThenElse,
+            crate::registry::Builtin::ElimDec,
+            crate::registry::Builtin::Holds,
+            crate::registry::Builtin::BoolNot,
+        ];
+        if named.iter().any(|&b| registry.def(b) == Some(id)) {
+            return true;
+        }
+        let def = self.def(id);
+        let Some(decidable) = registry.data(crate::registry::Builtin::Decidable) else {
+            return false;
+        };
+        let Some(body) = def.body() else {
+            return false;
+        };
+        let mut ty = def.ty().strip_loc();
+        for _ in 0..def.arity() {
+            match ty {
+                crate::term::Term::Pi(_, _, _, cod, _) => ty = cod.strip_loc(),
+                _ => return false,
+            }
+        }
+        def.arity() > 0
+            && matches!(ty, crate::term::Term::Data(d, _) if *d == decidable)
+            && !matches!(
+                body.peel_lams(def.arity()).strip_loc(),
+                crate::term::Term::Case(..) | crate::term::Term::NumCase(..)
+            )
+    }
+
     pub fn def(&self, id: DefId) -> &Def {
         &self.defs[id.0]
     }

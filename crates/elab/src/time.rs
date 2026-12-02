@@ -9,8 +9,13 @@
 //! where `T` sums the calls `e` makes, arguments included, in a strict
 //! evaluation: a `let` adds its value's time once and keeps the `let` so
 //! later costs can use it; a constructor, a projection or a cast adds its
-//! parts'; a variable, a literal, a type, a proof or a lambda adds
-//! nothing (a closure is charged where it is called). A call of `g` with
+//! parts'; a variable, a literal, a type, a proof, an argument for a proof
+//! parameter, a constant (computed once by the runtimes, so no use of it
+//! pays) or a lambda adds nothing (a closure is charged where it is
+//! called). The glue of an `if` or a comparison (`Env::is_if_glue`:
+//! `Bool.ifThenElse`, `Decidable.elim`, a decision built without a case)
+//! is compiled away by the runtimes, so like a helper it adds only what it
+//! calls. A call of `g` with
 //! all its arguments adds `g.time` on them (made first, on demand), a
 //! native adds 1 (stage 4 gives natives the runtime's charges), and a
 //! member of `f`'s own group adds that member's `.time`, so the time
@@ -323,7 +328,9 @@ impl Elaborator {
             time: None,
             params,
             functions,
-            counted: !wrapper && (!helper || name.ends_with(".%step")),
+            counted: !wrapper
+                && (!helper || name.ends_with(".%step"))
+                && !self.kernel.env.is_if_glue(id),
             wrapper,
         })
     }
@@ -424,6 +431,23 @@ fn is_function(ty: &Term) -> bool {
         t = cod.strip_loc();
     }
     arrows > 0 && !matches!(t, Term::Sort(_))
+}
+
+/// Which of the first `n` parameters of a definition of type `ty` are
+/// proofs.
+fn proof_params(ty: &Term, n: usize) -> Vec<bool> {
+    let mut out = Vec::with_capacity(n);
+    let mut t = ty.strip_loc();
+    while out.len() < n {
+        match t {
+            Term::Pi(_, _, _, cod, mark) => {
+                out.push(mark.is_proof());
+                t = cod.strip_loc();
+            }
+            _ => out.push(false),
+        }
+    }
+    out
 }
 
 /// `ty`, a `Pi`, with its final codomain replaced by `nat` (closed).
@@ -638,6 +662,11 @@ impl Walk<'_> {
             return Ok(Callee::Free);
         }
         if g.env.builtins().has_native(id) {
+            // A native `if` glue's work is the test the runtime makes,
+            // charged where the test is computed.
+            if g.env.is_if_glue(id) {
+                return Ok(Callee::Free);
+            }
             return Ok(Callee::Native);
         }
         if let Some(m) = self.group.iter().find(|m| m.id == id) {
@@ -749,6 +778,7 @@ impl Walk<'_> {
         let (head, args) = spine(term);
         let arg_terms = || args.iter().map(|(a, _)| &***a);
         if let Some((names, body, ty)) = annotated_lambda(term, args.len()) {
+            let marks: Vec<ProofMark> = names.iter().map(|(_, _, mark)| *mark).collect();
             // `(x => b: (x: A) → B) a`, which `if h: p` elaborates to: the
             // arguments' calls, then the body's with `x` bound to `a`, as
             // `(x => cost of b: (x: A) → Nat) a`.
@@ -762,7 +792,13 @@ impl Walk<'_> {
                 Term::Ann(Rc::new(lam), Rc::new(with_codomain(ty, &nat))),
                 |f, (a, icit)| Term::App(Rc::new(f), (*a).clone(), *icit),
             );
-            let args_cost = self.costs(arg_terms(), d)?;
+            // An argument for a proof parameter is erased: never computed.
+            let args_cost = self.costs(
+                (args.iter().zip(&marks))
+                    .filter(|(_, mark)| !mark.is_proof())
+                    .map(|((a, _), _)| &***a),
+                d,
+            )?;
             return Ok(self.plus(args_cost, Some(call)));
         }
         match head {
@@ -780,20 +816,23 @@ impl Walk<'_> {
                         def.arity()
                     ));
                 }
+                // An argument for a proof parameter is erased: never computed.
+                let erased = proof_params(def.ty(), args.len());
+                let computed = |skip: &[usize]| -> Vec<&Term> {
+                    (args.iter().enumerate())
+                        .filter(|(k, _)| !erased[*k] && !skip.contains(k))
+                        .map(|(_, (a, _))| &***a)
+                        .collect()
+                };
                 let callee = self.callee(*id)?;
                 match callee {
-                    Callee::Free => self.costs(arg_terms(), d),
+                    Callee::Free => self.costs(computed(&[]).into_iter(), d),
                     Callee::Native => {
-                        let args = self.costs(arg_terms(), d)?;
+                        let args = self.costs(computed(&[]).into_iter(), d)?;
                         Ok(self.plus(args, Some(number(1))))
                     }
                     Callee::Time(time, functions) => {
-                        let args_cost = self.costs(
-                            (args.iter().enumerate())
-                                .filter(|(k, _)| !functions.contains(k))
-                                .map(|(_, (a, _))| &***a),
-                            d,
-                        )?;
+                        let args_cost = self.costs(computed(&functions).into_iter(), d)?;
                         let mut call = args.iter().fold(Term::Def(time), |f, (a, icit)| {
                             Term::App(Rc::new(f), (*a).clone(), *icit)
                         });
@@ -828,8 +867,8 @@ impl Walk<'_> {
                 let mut rest = Vec::new();
                 for (a, icit) in &args {
                     match body.strip_loc() {
-                        Term::Lam(_, _, b, _) if rest.is_empty() => {
-                            if self.cost(a, d)?.is_some() {
+                        Term::Lam(_, _, b, mark) if rest.is_empty() => {
+                            if !mark.is_proof() && self.cost(a, d)?.is_some() {
                                 return Err("it applies a lambda in place to an argument that \
                                             makes calls"
                                     .into());

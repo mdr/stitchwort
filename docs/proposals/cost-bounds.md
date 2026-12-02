@@ -374,6 +374,35 @@ first-order `f`; what `f` calls may be higher-order where `f` passes lambdas (`i
 is `Decidable.elim` with two). The audit (pilot lists, the text folds by their
 definitions, and `decreasing`, mutual, `let` and `if` shapes) matches at every size.
 
+**Stage 2 follow-up (SW-5580, SW-5581): costs are what the runtimes charge** (D3873,
+applied by the orchestrator). Three places where the counter, the derivation or a
+reader disagreed (docs/reviews/SW-5564-time-review.md, findings 1 to 3) now follow the
+runtimes [measured by the audit's new shapes]:
+
+- *Constants* are computed once by every runtime: the machine computes one at its
+  first use and keeps it (`crates/rt/src/machine.rs`, `Instr::Global` and
+  `Ret::Const`), native code does the same (`crates/native/src/n1.rs`, `global`), and
+  JavaScript computes it when the module loads (`Convention::Value`,
+  `crates/js/src/codegen.rs`; a case tree or a mutual member is a thunk run per use,
+  an exception rare enough to leave). So a use costs nothing and computing it is
+  outside every `f.time`; the counter now computes a constant's value uncounted.
+  `useFive n := add five (add five n)`, with `five := add 2 3`: 5, was counted 9.
+- *Proof arguments* are erased: the counter computes an argument for a proof parameter,
+  and any application of a proof, uncounted, and the derivation skips arguments in
+  proof positions. `withProof n := needsProof (double n) (Nat.leAddRight (double n) 1)`:
+  4, was counted 6.
+- *An `if`* is a branch on its test: the JavaScript backend compiles
+  `Bool.ifThenElse` and `Decidable.elim` as conditionals (`Gen::conditional`,
+  `crates/js/src/expr.rs`) and inlines a decision that builds its record
+  (`unfolds_decision`); the machine lowers `Bool.ifThenElse` to `Expr::If`
+  (`crates/rt/src/lower.rs`, `if_`) and its optimiser inlines `Decidable.holds`,
+  `Nat.decLessThan` and `Decidable.elim`, storing a decision as its test
+  (`crates/rt/src/opt.rs`, module doc). So that glue (`Env::is_if_glue`) is no call:
+  `if b then 1 else 2` costs 1 (was 2), `if n < 3 then 1 else 2` 2 (was 5: `elim`,
+  `decLessEq`, `holds` and `leq`), `n == 0` 2 (was 4), and `keepSmall` on five small
+  numbers 11 (was 26). A `match` on a `Bool` and the `if` making the same choice
+  both cost 1.
+
 ## 10. Questions for Matt
 
 **D3872: build cost bounds by deriving `f.time`, starting with the hand pilot?**
