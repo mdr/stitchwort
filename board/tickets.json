@@ -1,5 +1,5 @@
 {
-  "next": 5530,
+  "next": 5531,
   "tickets": [
     {
       "id": 47,
@@ -36231,9 +36231,9 @@
     {
       "id": 5521,
       "title": "docs/testing.md recommends task snap:one, which builds the whole workspace's test targets (and its memguard outlived a timeout kill, blocking the build lock); point lanes at test:one with INSTA_UPDATE=always instead; and note check --expand-walk rewrites the file in place",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5530",
       "labels": [
         "kind:docs",
         "impact:low"
@@ -36371,6 +36371,22 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5502, 2 Dec 2026; the probe is in its report (Bounded.same).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5530,
+      "title": "A lane whose worktree is fast-forwarded after worktree:new keeps the old pre-commit hook script (.pre-commit-config.yaml bakes a nix store path at nix develop time), so it ran SW-5514's pre-fix hook; rerun the hook install after the lane reaches its final start commit, or have the hook config point at the repo script",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5530",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From Overmind's SW-5524 lane, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
