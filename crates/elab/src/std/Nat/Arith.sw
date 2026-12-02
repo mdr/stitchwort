@@ -812,6 +812,42 @@ theorem Nat.divMonoLeft ∀ (a b d: Nat) (below: a ≤ b): a / d ≤ b / d := ma
 theorem Nat.mulAddDivSmall ∀ (row width column: Nat) (small: column < width): (row * width + column) / width = row :=
   Nat.divUnique (row * width + column) width row column small byComputing
 
+--| A cell number below the grid's size has its row below the height: dividing
+--| a number below `w * h` by `w` gives less than `h`.
+theorem Nat.divLtOfLtMul ∀ (i w h: Nat) (below: i < w * h): i / w < h := Nat.ltOfNotLe h (i / w) (notLe =>
+  Bool.falseNotTrue
+    (Eq.trans
+      (Eq.trans (Eq.cong (t => Nat.leq t i) (Nat.mulComm h w)) (Nat.leqFalseOfLess i (w * h) below)).flipped
+      (Nat.mulLeOfLeDiv h i w notLe)))
+
+--| The cell number of a cell inside the grid is inside the grid's size:
+--| `y * w + x` is below `w * h` when `x < w` and `y < h`.
+theorem Nat.mulAddLtMul ∀ (x y w h: Nat) (hx: x < w) (hy: y < h): y * w + x < w * h := calc y * w + x
+  _ < y * w + w := Nat.ltAddCong (y * w) x w hx
+  _ ≤ h * w := Nat.nextMultipleLe y h w hy
+  _ = w * h := Nat.mulComm h w
+
+--| A cell number names one cell: `y * w + x` with `x < w` determines `y` and
+--| `x`. By taking both sides `% w`, which is `x` on each side
+--| ([`Nat.modAddMul`], [`Nat.modSmall`]), and then dividing out the common
+--| part ([`Nat.quotUnique`]).
+theorem Nat.mulAddInjective ∀ (x1 y1 x2 y2 w: Nat)
+    (hx1: x1 < w)
+    (hx2: x2 < w)
+    (e: y1 * w + x1 = y2 * w + x2):
+    x1 = x2 ∧ y1 = y2 :=
+  (
+    calc x1
+      _ = x1 % w := (Nat.modSmall x1 w hx1).flipped
+      _ = (x1 + y1 * w) % w := (Nat.modAddMul x1 y1 w).flipped
+      _ = (y1 * w + x1) % w := Eq.cong (t => t % w) (Nat.addComm x1 (y1 * w))
+      _ = (y2 * w + x2) % w := Eq.cong (t => t % w) e
+      _ = (x2 + y2 * w) % w := Eq.cong (t => t % w) (Nat.addComm (y2 * w) x2)
+      _ = x2 % w := Nat.modAddMul x2 y2 w
+      _ = x2 := Nat.modSmall x2 w hx2,
+    Nat.quotUnique w y1 x1 y2 x2 hx1 hx2 e
+  )
+
 test "Nat.divMonoLeft" := 7 / 2 ≤ 9 / 2 ∧ 7 / 0 ≤ 9 / 0
 test "Nat.mulAddDivSmall" := (3 * 10 + 4) / 10 == 3
 test "Nat.mulAddDivMatch" := (3 * 10 + 4 == 34) == (34 % 10 == 4 && 3 == 34 / 10)

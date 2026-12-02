@@ -5,6 +5,13 @@
 
 theorem Text.toFromList ∀ (cs: List Char): Text.toList (Text.fromList cs) = cs := byComputing
 
+--| Two texts with the same characters are the same text: [`Text.toList`]
+--| loses nothing.
+theorem Text.toListInjective ∀ (a b: Text) (same: Text.toList a = Text.toList b): a = b := calc a
+  _ = Text.fromList (Text.toList a) := (Text.fromToList a).flipped
+  _ = Text.fromList (Text.toList b) := Eq.cong Text.fromList same
+  _ = b := Text.fromToList b
+
 --| The character at index `index`, counting from 0, or `None` past the end: as
 --| [`List.get`] on [`Text.toList`] ([`Text.getToList`]).
 def Text.get (text: Text) (index: Nat): Option Char := text.toList.get index

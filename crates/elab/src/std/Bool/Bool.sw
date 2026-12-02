@@ -39,6 +39,11 @@ theorem Bool.eqOf ∀ (a b: Bool) (f: a = True → b = True) (g: b = True → a 
   | False, True => cases
   | False, False => byComputing
 
+--| Two `Bool`s equal as propositions are equal: `a = True ↔ b = True` gives
+--| `a = b`, so a caller holding the two directions as one `↔` needs no
+--| repacking for [`Bool.eqOf`].
+theorem Bool.eqOfIff ∀ (a b: Bool) (same: a = True ↔ b = True): a = b := Bool.eqOf a b same.forward same.backward
+
 --| A `Bool` that isn't `True` is `False`: `Not (a <= b)` is `Not (Nat.leq a b = True)`,
 --| and [`Nat.leqFalse`] takes it from there.
 theorem Bool.falseOfNotTrue ∀ (x: Bool) (h: x ≠ True): x = False := match x with
