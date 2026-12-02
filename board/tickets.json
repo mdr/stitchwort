@@ -37963,7 +37963,7 @@
     {
       "id": 5620,
       "title": "recursion::self_recursion_is_guarded_or_stated fails on main: new unguarded self-recursion in cost_bounds.rs is_projection, time.rs known_dictionary / pure_glue_rows / with_codomain_after (and any from SW-5605), type_arguments.rs plainly_proposition: add a guard or a // Depth: reason each",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5620",
       "labels": [
@@ -37971,15 +37971,17 @@
         "impact:medium"
       ],
       "epic": "test-infra",
-      "body": "Overmind's rolling check of c60b8e56a, 2 Dec 2026 18:46. Last passing: 9d3d3fece.",
+      "body": "Overmind's rolling check of c60b8e56a, 2 Dec 2026 18:46. Last passing: 9d3d3fece.\n\nModel result: Sonnet, worked, 14 min for SW-5620 + SW-5621 (est. 15 + 20). 3 recursions became loops, 3 got the elaborator nesting budget, 1 false positive stated.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "bf6297d24 03cde2f6d 33f606f56 d3f53872b"
+      ]
     },
     {
       "id": 5621,
       "title": "Compiler-tree span check: a statement 'X.time ∈ Cost.O (…) where n := …' lowered its ∈ and Cost.O … with spans matching no tree node (16 hits); fixed in the SW-5620 lane (size lets take the bound's own span)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "",
       "labels": [
@@ -37990,7 +37992,9 @@
       "body": "Overmind's rolling check of c60b8e56a, tree step, 2 Dec 2026 18:55; last passing 9d3d3fece. Fixed on lane/SW-5620 (1f13e3b79).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "12dad181a 1f13e3b79"
+      ]
     }
   ]
 }
