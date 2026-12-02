@@ -36909,7 +36909,7 @@
     {
       "id": 5558,
       "title": "Learner-friendly docs for byComputing and byDecision (their hover is their std doc): say in plain words what each proves, when to reach for it, and a tiny example, matching SW-5548's tactic hints",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5558",
       "labels": [
@@ -36917,7 +36917,7 @@
         "impact:low"
       ],
       "epic": "docs-tutorials",
-      "body": "Matt asked for tactic hints including 'by computing' (2 Dec 2026); SW-5548 left these two to their std docs, which are technical (Builtins.sw:13).",
+      "body": "Matt asked for tactic hints including 'by computing' (2 Dec 2026); SW-5548 left these two to their std docs, which are technical (Builtins.sw:13).\n\nDocs rewritten (Builtins.sw byComputing, Decidable.sw byDecision); hash_stability::prelude passes unchanged.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
