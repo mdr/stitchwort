@@ -15,7 +15,7 @@ def waypoints: Stream Color := Stream.cycle { head = Red, tail = [Orange, Yellow
 
 --| The waypoints after one of this colour, the next first. Every waypoint of
 --| a colour has the same ones after it.
-def waypointsAfter (here: Color): Stream Color := waypoints.drop (here.position + 1)
+def waypointsAfter (here: Color): Stream Color := waypoints.drop (here.index + 1)
 
 --| Every colour is among the six waypoints after any waypoint: in each of
 --| the 36 cases the search computes to `Some`.

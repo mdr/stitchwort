@@ -14,7 +14,7 @@ theorem costIsTokens ∀ (aPresses bPresses: Nat): cost aPresses bPresses = toke
 --| presses that win; when it finds none, none win.
 theorem cramerFewest ∀ (machine: Machine)
     (nonzero: machine.determinant ≠ 0):
-    IsFewest machine ((machine.onlyPresses nonzero).map (((aPresses, bPresses)) => tokens aPresses bPresses)) :=
+    IsFewest machine ((machine.onlyPresses nonzero).map tokens.uncurry) :=
   match found: machine.onlyPresses nonzero with
     | Some (aPresses, bPresses) =>
       Both

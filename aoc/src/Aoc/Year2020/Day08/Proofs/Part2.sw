@@ -68,19 +68,13 @@ theorem part2Rules ∀ (program: Program) (answer: Int)
     (solved: Fail.toResult (() => solvePart2 program) = Ok answer):
     Spec.Part2 program answer :=
   let ran: Fail.toResult (() =>
-    (program.instructions.withIndex.findMap (((position, instruction)) =>
-          program.code.terminatesRepaired position instruction)).orFail
+    (program.instructions.withIndex.findMap program.code.terminatesRepaired.uncurry).orFail
         "no repair of one jmp or nop makes the boot code terminate")
     = Ok answer :=
     solved
-  match f: program.instructions.withIndex.findMap (((position, instruction)) =>
-    program.code.terminatesRepaired position instruction) with
+  match f: program.instructions.withIndex.findMap program.code.terminatesRepaired.uncurry with
     | Some found =>
-      match List.memOfFindMap
-        (((position, instruction)) => program.code.terminatesRepaired position instruction)
-        program.instructions.withIndex
-        found
-        f with
+      match List.memOfFindMap program.code.terminatesRepaired.uncurry program.instructions.withIndex found f with
         | Witness (position, instruction) (Both member made) =>
           let listed := (List.memWithIndex program.instructions position instruction).forward member
           Witness position

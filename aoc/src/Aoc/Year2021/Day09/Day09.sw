@@ -48,8 +48,7 @@ def HeightMap.isLowPoint (map: HeightMap) (position: Position) (height: Nat): Bo
   position.neighbours.all (next => map.heightAt next |> .all (other => height < other))
 
 --| The low points, each with its height.
-def HeightMap.lowPoints (map: HeightMap): List (Position, Nat) :=
-  map.cells.filter (((position, height)) => map.isLowPoint position height)
+def HeightMap.lowPoints (map: HeightMap): List (Position, Nat) := map.cells.filter map.isLowPoint.uncurry
 
 def solvePart1 (map: HeightMap): Nat := map.lowPoints.sumBy (((_, height)) => height + 1)
 

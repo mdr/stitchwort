@@ -18,8 +18,7 @@ theorem part1Correct ∀ (map: HeightMap): solvePart1 map = part1 map :=
 
 --| The program's low points are the spec's.
 theorem lowPointsAgree ∀ (map: HeightMap): map.lowPoints = lowPoints map :=
-  List.filterCongMem map.cells
-    (entry => map.isLowPoint entry.fst entry.snd)
+  List.filterCongMem map.cells map.isLowPoint.uncurry
     (entry => map.cells.all (other => not (adjacent entry.fst other.fst) || entry.snd < other.snd))
     (entry member => lowAgrees map entry.fst entry.snd member)
 

@@ -119,5 +119,5 @@ def Code.terminatesRepaired (code: Code) (position: Nat) (instruction: Instructi
 
 def solvePart2 (program: Program): {Fail} Int :=
   let code := program.code
-  program.instructions.withIndex.findMap (((position, instruction)) => code.terminatesRepaired position instruction)
+  program.instructions.withIndex.findMap code.terminatesRepaired.uncurry
     |> .orFail "no repair of one jmp or nop makes the boot code terminate"

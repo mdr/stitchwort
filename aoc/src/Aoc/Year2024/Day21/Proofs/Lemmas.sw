@@ -18,12 +18,11 @@ def lastFrom (from: k): List k → k
 
 --| Adding up over each key and the next is `costFrom`.
 theorem sumByPairs ∀ (cost: k → k → Nat) (from: k) (keys: List k):
-    [from, ..keys].zipWithNext.sumBy (((before, after)) => cost before after) = costFrom cost from keys :=
+    [from, ..keys].zipWithNext.sumBy cost.uncurry = costFrom cost from keys :=
   match keys with
     | [] => byComputing
     | [to, ..rest] =>
-      rewrite List.sumByCons [to, ..rest].zipWithNext (MkPair from to) (((before, after)) => cost before after),
-          sumByPairs cost to rest
+      rewrite List.sumByCons [to, ..rest].zipWithNext (MkPair from to) cost.uncurry, sumByPairs cost to rest
 
 --| Pressing one list then another: the second starts from the first's last key.
 theorem costFromAppend ∀ (cost: k → k → Nat) (from: k) (first second: List k):

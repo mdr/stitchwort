@@ -32,20 +32,11 @@ def Color.fromLetter: Char → {Fail} Color
   | 'v' => Violet
   | letter => Fail.fail "a program is colour letters (roygbv), not '${letter}'"
 
---| Where a colour comes in each run of six waypoints, red first.
-def Color.position: Color → Nat
-  | Red => 0
-  | Orange => 1
-  | Yellow => 2
-  | Green => 3
-  | Blue => 4
-  | Violet => 5
-
 --| How far the robot travels from a waypoint of one colour to the next
---| waypoint of the target colour. Colours come in runs of six, so the
---| target is later in this run, or else in the next run.
+--| waypoint of the target colour. The waypoints come in runs of the colours
+--| in order, so the target is later in this run, or else in the next run.
 def distanceTo (here target: Color): Nat :=
-  if here.position < target.position then target.position - here.position else target.position + 6 - here.position
+  if here.index < target.index then target.index - here.index else target.index + Color.count - here.index
 
 --| The distance the program takes the robot, starting at a red waypoint: the
 --| sum of its moves, each from one waypoint's colour to the next's.

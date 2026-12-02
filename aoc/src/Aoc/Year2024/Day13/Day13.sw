@@ -70,7 +70,7 @@ def Machine.onlyPresses (machine: Machine) (nonzero: machine.determinant ≠ 0):
   let prize := machine.prize
   let aPresses := (prize.x * machine.buttonB.y - prize.y * machine.buttonB.x) / machine.determinant
   let bPresses := (machine.buttonA.x * prize.y - machine.buttonA.y * prize.x) / machine.determinant
-  Option.map2 (a b => (a, b)) aPresses.toNatChecked bPresses.toNatChecked |> .filter (((a, b)) => machine.wins a b)
+  Option.map2 (a b => (a, b)) aPresses.toNatChecked bPresses.toNatChecked |> .filter machine.wins.uncurry
 
 --| The fewest tokens over every press count up to `limit` for each button.
 def Machine.searchTokens (machine: Machine) (limit: Nat): Option Nat :=
