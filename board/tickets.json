@@ -35933,7 +35933,7 @@
     {
       "id": 5506,
       "title": "Impossible cases not left out of a two-scrutinee match when a hypothesis relates them (remaining.length = moves)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5506",
       "labels": [
@@ -35942,10 +35942,14 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "From the AoC 2018 session (Matt), 2 Dec 2026: in aoc/src/Aoc/Year2026/Day02/Proofs/Part2.sw rearrangeFromCorrect, `match moves, remaining with` with `length: remaining.length = moves` in scope: the cases Zero, [_, .._] and Succ _, [] are E-NONEXHAUSTIVE, though List.length is structural (core/Data.sw:85) so length computes to Succ (List.length _) = Zero and should be ruled out as syntax.md's 'Impossible cases' describes. Written out as arithmetic [length], they don't warn W-UNREACHABLE. Suspects: the hypothesis's direction (scrutinee on the right of =) or the order of refining two scrutinees. Reproduce with a minimal example first (both directions, one and two scrutinees).\n\nLane (Opus, 2 Dec 09:16-09:30): cause was numbers, not direction or order. ctor_equation saw only Value::Ctor sides; a Nat side forces to Value::Nat/NatAdd, so Succ (List.length rest) = 0 never counted. Fixed in 802d2a1a5 for the refuting paths (refute_equation, may_be_impossible); W-UNREACHABLE deliberately not extended to number equations: it would fire in std core (Ordering.indexInjective, Bool.toNatInjective) and on ~100 arms across std/aoc/tools/fmt, a sweep for a follow-up. Example examples/accept/impossible-cases-numbers.sw; Day02 checks with the two arms removed (patch in the lane's scratch).",
+      "body": "From the AoC 2018 session (Matt), 2 Dec 2026: in aoc/src/Aoc/Year2026/Day02/Proofs/Part2.sw rearrangeFromCorrect, `match moves, remaining with` with `length: remaining.length = moves` in scope: the cases Zero, [_, .._] and Succ _, [] are E-NONEXHAUSTIVE, though List.length is structural (core/Data.sw:85) so length computes to Succ (List.length _) = Zero and should be ruled out as syntax.md's 'Impossible cases' describes. Written out as arithmetic [length], they don't warn W-UNREACHABLE. Suspects: the hypothesis's direction (scrutinee on the right of =) or the order of refining two scrutinees. Reproduce with a minimal example first (both directions, one and two scrutinees).\n\nLane (Opus, 2 Dec 09:16-09:30): cause was numbers, not direction or order. ctor_equation saw only Value::Ctor sides; a Nat side forces to Value::Nat/NatAdd, so Succ (List.length rest) = 0 never counted. Fixed in 802d2a1a5 for the refuting paths (refute_equation, may_be_impossible); W-UNREACHABLE deliberately not extended to number equations: it would fire in std core (Ordering.indexInjective, Bool.toNatInjective) and on ~100 arms across std/aoc/tools/fmt, a sweep for a follow-up. Example examples/accept/impossible-cases-numbers.sw; Day02 checks with the two arms removed (patch in the lane's scratch).\n\nMerged. Cause: ctor_equation saw only constructor values, and a number computes to a compact Nat, so Succ (length rest) = 0 never counted as different constructors (not direction or scrutinee order). cases.rs reads a number side as Zero/Succ on the ruling-out paths only (decomposition and the contradiction closer unchanged); coverage waits on number equations. W-UNREACHABLE still ignores them → SW-5512 (orchestrator's call). Example impossible-cases-numbers (6 decls fail on old binary). Verified on main: full reject + accepted sweeps, hash_stability prelude/examples/projects, all of proofs binary: 181; tools/fmt check --no-cache: 150. Model result: Opus, worked, 15 min (est. 45). Day 2 patch handed to the AoC session.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "061406ca5",
+        "bb52bd69d",
+        "802d2a1a5"
+      ]
     },
     {
       "id": 5507,
