@@ -1,5 +1,5 @@
 {
-  "next": 5620,
+  "next": 5621,
   "tickets": [
     {
       "id": 47,
@@ -37954,6 +37954,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5620,
+      "title": "recursion::self_recursion_is_guarded_or_stated fails on main: new unguarded self-recursion in cost_bounds.rs is_projection, time.rs known_dictionary / pure_glue_rows / with_codomain_after (and any from SW-5605), type_arguments.rs plainly_proposition: add a guard or a // Depth: reason each",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5620",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind's rolling check of c60b8e56a, 2 Dec 2026 18:46. Last passing: 9d3d3fece.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
