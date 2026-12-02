@@ -2609,6 +2609,13 @@ impl Elaborator {
                         name.text
                     ),
                 });
+                // A dot call on a function looks in `Function` (D3859).
+                if found.len() == 1 && namespace == "Std.Function" {
+                    d = d.with_note(format!(
+                        "on a function `f`, the dot call `f.{}` needs no import",
+                        name.text
+                    ));
+                }
             }
         }
         d

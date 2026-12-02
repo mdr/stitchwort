@@ -12,7 +12,7 @@
 
 namespace Aoc.Year2024.Day13
 import Aoc.Common (Coords, Unoriented)
-import Std (Fail, IO, Int, List, Nat, Option, Parse, Text, uncurry)
+import Std (Fail, IO, Int, List, Nat, Option, Parse, Text)
 import Std.Parse (nat, newline, sections, text)
 
 def main(): {IO, Fail} () :=
@@ -84,7 +84,7 @@ def Machine.fewestTokensWithin (machine: Machine) (limit: Nat): Option Nat :=
   if nonzero: machine.determinant ≠ 0 then
     machine.onlyPresses nonzero
       |> .filter (((aPresses, bPresses)) => aPresses ≤ limit && bPresses ≤ limit)
-      |> .map (uncurry tokens)
+      |> .map tokens.uncurry
   else machine.searchTokens limit
 
 --| How many presses of a button that moves the claw `step` move it exactly
@@ -118,7 +118,7 @@ def Machine.collinearTokens (machine: Machine): Option Nat :=
 
 --| The fewest tokens that win, with no limit on presses.
 def Machine.fewestTokens (machine: Machine): Option Nat :=
-  if nonzero: machine.determinant ≠ 0 then machine.onlyPresses nonzero |> .map (uncurry tokens)
+  if nonzero: machine.determinant ≠ 0 then machine.onlyPresses nonzero |> .map tokens.uncurry
   else machine.collinearTokens
 
 --| Part 2's prize, 10000000000000 further along both axes.

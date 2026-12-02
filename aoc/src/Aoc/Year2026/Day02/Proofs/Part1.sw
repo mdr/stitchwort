@@ -5,7 +5,7 @@
 namespace Aoc.Year2026.Day02.Proofs
 import Aoc.Year2026.Day02 (..)
 import Aoc.Year2026.Day02.Spec (..)
-import Std (Eq, List, uncurry)
+import Std (Eq, List)
 
 --| The arithmetic gives the distance the search finds.
 theorem distanceAgrees ∀ (here target: Color): distanceTo here target = walkedDistance here target := cases here, target
@@ -14,7 +14,7 @@ theorem distanceAgrees ∀ (here target: Color): distanceTo here target = walked
 --| by induction on the program, each move's arithmetic agreeing with the
 --| walk's search (`distanceAgrees`).
 theorem movesAgree ∀ (here: Color) (program: Program):
-    [here, ..program].zipWithNext.sumBy (uncurry distanceTo) = walked here program :=
+    [here, ..program].zipWithNext.sumBy distanceTo.uncurry = walked here program :=
   match program with
     | [] => byComputing
     | [next, ..rest] => rewrite List.sumByCons, distanceAgrees here next, movesAgree next rest

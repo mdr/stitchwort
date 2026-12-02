@@ -6,7 +6,7 @@
 --| The tests are in `Aoc.Year2026.Day02.Tests` (Tests/).
 
 namespace Aoc.Year2026.Day02
-import Std (Char, Fail, IO, List, Text, uncurry)
+import Std (Char, Fail, IO, List, Text)
 
 def main(): {IO, Fail} () :=
   let program := IO.readAll() |> parseProgram
@@ -48,4 +48,4 @@ def distanceTo (here target: Color): Nat :=
 
 --| The distance the program takes the robot, starting at a red waypoint: the
 --| sum of its moves, each from one waypoint's colour to the next's.
-def solvePart1 (program: Program): Nat := [Red, ..program].zipWithNext.sumBy (uncurry distanceTo)
+def solvePart1 (program: Program): Nat := [Red, ..program].zipWithNext.sumBy distanceTo.uncurry

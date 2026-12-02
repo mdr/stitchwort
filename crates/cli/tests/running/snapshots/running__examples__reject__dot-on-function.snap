@@ -1,13 +1,13 @@
 ---
-source: crates/cli/tests/examples.rs
+source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-NO-NAMESPACE] Error: `f` is a function, which has no namespace to look `.size` up in
-   ╭─[ reject/dot-on-function.sw:4:34 ]
+[E-UNKNOWN-FIELD] Error: `Function` has no field or function `flipped`
+   ╭─[ reject/dot-on-function.sw:6:74 ]
    │
- 4 │ def twice (f: Nat → Nat): Nat := f.size
-   │                                  ───┬──  
-   │                                     ╰──── `.size` needs a value of a named type
+ 6 │ theorem flippedEverywhere ∀ (h: ∀ (n: Nat) => n + 0 = n): 3 = 3 + 0 := h.flipped
+   │                                                                          ───┬───  
+   │                                                                             ╰───── looked in `Function`
    │ 
-   │ Note: dot notation finds a function by the type of the value before the `.`: a data type, a record, a definition of a type, or an equality
+   │ Note: `h` is a proof for every `n`: to use `.flipped` on what it gives, apply it first, `(h n).flipped`
 ───╯

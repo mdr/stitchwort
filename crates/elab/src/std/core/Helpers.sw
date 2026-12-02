@@ -14,14 +14,6 @@ def List.concatMap: (xs: List a) → (f: a → List b) → List b
 --| (`List.somes` is that).
 def id (x: a): a := x
 
---| `f` applied to the two parts of a pair: `uncurry (+) (2, 3)` is `5`. It lets a
---| two-argument function take the pairs a list holds, as in
---| `pairs.map (uncurry Connection.between)`; where the parts deserve names in
---| the body, a lambda `(((first, second)) => …)` reads better.
-def uncurry (f: a → b → c) (pair: (a, b)): c := f pair.fst pair.snd
-
-test "uncurry" := uncurry (+) (2, 3) == 5 ∧ uncurry (a b => a) (True, 4) == True
-
 test "id" := id 3 == 3 ∧ id True == True
 
 -- Lemmas the rest of the prelude uses. (Sorting and the lemmas around it are
