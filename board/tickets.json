@@ -35411,7 +35411,7 @@
     {
       "id": 5478,
       "title": "test:all red: differential::the_evaluators_agree_on_the_prelude_and_every_example: 161 comparisons too big to compare (expected at most 152): the oracle compares less than it did; find the new too-big terms (pair eta, composition examples) and raise or re-record with a reason",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5478",
       "labels": [
@@ -35420,10 +35420,14 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nCause: SW-5273's Random draws (30 Nov): 14 new distinct skips, all std (Random.draw/drawBelow/drawBetween/drawChance applied to a variable, 4; types of drawRun, drawBelowRun, drawBetweenRun, drawChanceRun, drawTwice and each against itself, 10). 161 - 14 = 147 = the previous 139 + 8. Big by design (64-bit xorshift unfolded); MAX_SKIPPED 152 -> 166. Verified with STITCHWORT_DIFFERENTIAL_ONLY=random-seed (20 skips, 75 s).",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nCause: SW-5273's Random draws (30 Nov): 14 new distinct skips, all std (Random.draw/drawBelow/drawBetween/drawChance applied to a variable, 4; types of drawRun, drawBelowRun, drawBetweenRun, drawChanceRun, drawTwice and each against itself, 10). 161 - 14 = 147 = the previous 139 + 8. Big by design (64-bit xorshift unfolded); MAX_SKIPPED 152 -> 166. Verified with STITCHWORT_DIFFERENTIAL_ONLY=random-seed (20 skips, 75 s).\n\nModel result: Sonnet, worked, 10 min (est. 35). The 14 new skips are std's Random draws (SW-5273, 30 Nov): four draw functions on a variable unfold the 64-bit xorshift, ten are the draw lemmas' types; big by design, no performance gap. MAX_SKIPPED 152 -> 166 with the list in its doc comment; docs/testing.md's stale (60) updated. Verified on main: the differential test sliced to random-seed.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "b52975dd3",
+        "5c4d67ce4",
+        "bf910469d"
+      ]
     },
     {
       "id": 5479,
