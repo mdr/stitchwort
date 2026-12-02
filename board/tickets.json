@@ -1173,7 +1173,7 @@
     {
       "id": 1065,
       "title": "Construction privacy / abstract types for invariants (D2171, undecided; D2170 note)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-1065",
       "labels": [
@@ -1189,7 +1189,9 @@
       "updated": "2026-12-02",
       "commits": [
         "51b0b36e0",
-        "4ef746540"
+        "4ef746540",
+        "641389ca5",
+        "e7b7c8c91"
       ]
     },
     {
@@ -36234,7 +36236,7 @@
     {
       "id": 5521,
       "title": "docs/testing.md recommends task snap:one, which builds the whole workspace's test targets (and its memguard outlived a timeout kill, blocking the build lock); point lanes at test:one with INSTA_UPDATE=always instead; and note check --expand-walk rewrites the file in place",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5530",
       "labels": [
@@ -36242,10 +36244,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-5494, 2 Dec 2026 (~10 min lost).",
+      "body": "From SW-5494, 2 Dec 2026 (~10 min lost).\n\nMerged (Overmind's sixth D3866 lane, 2 min, with SW-5530/5521 together). SW-5530: the hook entry is dev/hooks/stitchwort-fmt-check in the checkout, not a store copy, so a moved worktree runs its own script; verified refusing an unformatted .sw. SW-5521: testing.md points lanes at test:one with INSTA_UPDATE=always; .snap.new and --expand-walk notes. Verified on main: generated config names the repo script. Model result: Sonnet (Overmind), worked, 2 min (est. 30).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "c0dc8dfa9",
+        "eafb47a73"
+      ]
     },
     {
       "id": 5522,
@@ -36336,7 +36341,7 @@
     {
       "id": 5527,
       "title": "VS Code: hovering an operator (%, -, ==, ∈, |>, …) shows its type and documentation, like hovering a function (today it shows only the result type, e.g. Nat)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5527",
       "labels": [
@@ -36344,10 +36349,14 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'\n\nProgress: hover on an operator token resolves the function the elaborator built (Nat.mod, Nat.add, Nat.sub, Decidable.holds; ∈ was already List.Mem); built-ins show type and a fixed line. Elab notes operations by whole-operation span (Recorder.operators), driver finds the token in the text (operator_hover.rs). Playground shares crates/lsp so gets it. Not done: library files replayed from the check cache, <, <=, ++ and the rest have no resolved function (type and description only).",
+      "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'\n\nProgress: hover on an operator token resolves the function the elaborator built (Nat.mod, Nat.add, Nat.sub, Decidable.holds; ∈ was already List.Mem); built-ins show type and a fixed line. Elab notes operations by whole-operation span (Recorder.operators), driver finds the token in the text (operator_hover.rs). Playground shares crates/lsp so gets it. Not done: library files replayed from the check cache, <, <=, ++ and the rest have no resolved function (type and description only).\n\nMerged: hover on +, -, *, /, % (Nat/Int/Float) shows the function the elaborator chose with its doc; == shows Decidable.holds; ∈ as before; built-ins (=, ≠, &&, ||, ¬, ++, |>, ranges) show type + a fixed line. Recorder.operators kept apart from refs (no rename effect). Playground shares hover_at. Follow-ups → SW-5531. Verified on main: driver elaboration hover/operator/at, lsp hover, prelude: 45; clippy. Model result: Sonnet, worked, ~23 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "156bd3eaf",
+        "2728a25ad",
+        "b8e9dccff"
+      ]
     },
     {
       "id": 5528,
@@ -36384,7 +36393,7 @@
     {
       "id": 5530,
       "title": "A lane whose worktree is fast-forwarded after worktree:new keeps the old pre-commit hook script (.pre-commit-config.yaml bakes a nix store path at nix develop time), so it ran SW-5514's pre-fix hook; rerun the hook install after the lane reaches its final start commit, or have the hook config point at the repo script",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5530",
       "labels": [
@@ -36392,10 +36401,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From Overmind's SW-5524 lane, 2 Dec 2026.",
+      "body": "From Overmind's SW-5524 lane, 2 Dec 2026.\n\nMerged (Overmind's sixth D3866 lane, 2 min, with SW-5530/5521 together). SW-5530: the hook entry is dev/hooks/stitchwort-fmt-check in the checkout, not a store copy, so a moved worktree runs its own script; verified refusing an unformatted .sw. SW-5521: testing.md points lanes at test:one with INSTA_UPDATE=always; .snap.new and --expand-walk notes. Verified on main: generated config names the repo script. Model result: Sonnet (Overmind), worked, 2 min (est. 30).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "c0dc8dfa9",
+        "dc521837c"
+      ]
     },
     {
       "id": 5531,
@@ -36424,7 +36436,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/abstract-types.md §6a, §7. Matt 2 Dec 2026: use the Bag case to see how much friction this adds.",
+      "body": "docs/proposals/abstract-types.md §6a, §7. Matt 2 Dec 2026: use the Bag case to see how much friction this adds.\n\nD3871 (Matt, 2 Dec 2026 11:43): accept: a lane may add a missing lemma about an abstract type itself, if stated with the type's public functions only, placed in the type's std file, and listed in its report for statement review; it stops and reports if the fact needs a new function or the representation. Applies to the Bag pilot (stage 2).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
