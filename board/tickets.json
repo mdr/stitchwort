@@ -37484,7 +37484,7 @@
     {
       "id": 5592,
       "title": "stitchwort check: a flag to check one namespace without the namespaces under it, so the commit hook's check of a tools/fmt file in Syntax or Fmt takes seconds, not 60-80 s (the whole project)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5592",
       "labels": [
