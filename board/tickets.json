@@ -37656,7 +37656,7 @@
     {
       "id": 5602,
       "title": "Priority goal (Matt, 2 Dec 2026): Big-O bounds for AoC 2026 days 1 and 2. Paper lane first: map every function the two solutions call to what its bound needs (effects like Fail, dictionaries for sortOn, Bag/Map costs, natives like Text.lines/toNat/trim/chars and % -), state the target theorems, and plan the shortest chain of lanes",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5602",
       "labels": [
@@ -37664,7 +37664,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026: 'the big goal I'd like to do is add Big O bounds for my 2026 Day One and Two Advent of Code solutions. Can you treat that as the priority goal and everything else can contribute towards that?'",
+      "body": "Matt, 2 Dec 2026: 'the big goal I'd like to do is add Big O bounds for my 2026 Day One and Two Advent of Code solutions. Can you treat that as the priority goal and everything else can contribute towards that?'\n\nLane done 2 Dec (~15 min, est. 40): docs/proposals/aoc-2026-bounds.md. Blockers: {Fail} time (all parses, day 1's parts), dictionary methods (SW-5596), merge sort n log n proof, Map is a quotient (no exact Map time; declared size bound needed) then balance (stage 6), point-free solvePart2 has no .time. Questions: Q-FAIL (time to first failure, rec yes), Q-MAP (prove day 1 at O(n*d) now, tighten with stage 6). Chain L1-L8 390 min est (~200 likely), L9 balance +135-225.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
