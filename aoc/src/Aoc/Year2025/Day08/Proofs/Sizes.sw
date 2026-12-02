@@ -8,10 +8,9 @@
 --      (`List.sortEqOfPerm`, by `Ord.reverse`).
 --   2. Two lists without repeats and with the same members are the same
 --      elements in another order (`List.permOfSameMembers`).
---   3. The histogram's keys are the labels, without repeats (a map's keys
---      are in increasing order: `Map.keysDistinct`), and the value at each
---      label is how many boxes have it (`Bag.countFromList`), never 0
---      (`Bag.positive`).
+--   3. The histogram's entries (`Bag.entries`) name the labels, without
+--      repeats (`Bag.entriesDistinct`), and the count at each label is how
+--      many boxes have it (`Bag.countFromList`), never 0 (`Bag.memEntries`).
 --   4. The spec counts each circuit at its first box: those boxes' labels
 --      are the labels too, without repeats, and the size it counts at a
 --      box is how many boxes have that box's label.
@@ -19,7 +18,7 @@
 namespace Aoc.Year2025.Day08.Proofs
 import Aoc.Year2025.Day08 (..)
 import Aoc.Year2025.Day08.Spec (..)
-import Std (And, Bag, Bool, DecEq, Eq, List, Map, Nat, Ord, Pair, Void)
+import Std (And, Bag, Bool, DecEq, Eq, List, Nat, Ord, Pair, Void)
 
 -- Order makes no difference to the three largest ----------------------------
 
@@ -33,19 +32,14 @@ theorem threeLargestPerm ∀ (xs ys: List Nat) (p: List.Perm xs ys): threeLarges
 --| How many of the boxes 0 to n - 1 have the label.
 def labelCount (c: Circuits) (n label: Nat): Nat := List.count (List.map (0 ..< n) c.labelOf) (x => x == label)
 
---| The histogram of the labels.
-def labelCounts (c: Circuits) (n: Nat): Map Nat Nat := (List.map (0 ..< n) c.labelOf).toBag.counts
-
-theorem getOrLabelCounts ∀ (c: Circuits) (n label: Nat): Map.getOr (labelCounts c n) label 0 = labelCount c n label :=
-  Bag.countFromList (List.map (0 ..< n) c.labelOf) label
+--| The histogram of the labels: each label once, with its count.
+def labelCounts (c: Circuits) (n: Nat): List (Nat, Nat) := (List.map (0 ..< n) c.labelOf).toBag.entries
 
 --| Each entry of the histogram is a label and its count.
-theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat))
-    (m: e ∈ Map.toList (labelCounts c n)):
-    e.snd = labelCount c n e.fst :=
-  Eq.trans
-    (Eq.flipped (Eq.cong (.getOrElse 0) ((Map.memToList (labelCounts c n) e.fst e.snd).forward m)))
-    (getOrLabelCounts c n e.fst)
+theorem entryCount ∀ (c: Circuits) (n: Nat) (e: (Nat, Nat)) (m: e ∈ labelCounts c n): e.snd = labelCount c n e.fst :=
+  let bag := (List.map (0 ..< n) c.labelOf).toBag
+  let (_, counted) := (Bag.memEntries bag e.fst e.snd).forward m
+  Eq.trans counted.flipped (Bag.countFromList (List.map (0 ..< n) c.labelOf) e.fst)
 
 --| A label is counted once at least exactly when some box has it.
 theorem memOfCount ∀ (c: Circuits) (n label: Nat)
@@ -67,38 +61,31 @@ theorem countOfMem ∀ (c: Circuits) (n label: Nat)
 --| The histogram's keys are the labels.
 theorem keyOfLabel ∀ (c: Circuits) (n label: Nat)
     (m: label ∈ List.map (List.range 0 n) c.labelOf):
-    label ∈ Map.keys (labelCounts c n) :=
-  let positive: 0 < Map.getOr (labelCounts c n) label 0 :=
-    rewrite getOrLabelCounts c n label then countOfMem c n label m
-  match g: Map.get (labelCounts c n) label with
-    | Some v =>
-      List.memMap
-        (Map.toList (labelCounts c n))
-        (label, v)
-        ((Map.memToList (labelCounts c n) label v).backward g)
-        Pair.fst
+    label ∈ List.map (labelCounts c n) Pair.fst :=
+  let bag := (List.map (0 ..< n) c.labelOf).toBag
+  List.memMap
+    (labelCounts c n)
+    (label, labelCount c n label)
+    ((Bag.memEntries bag label (labelCount c n label)).backward (countOfMem c n label m, Bag.countFromList _ label))
+    Pair.fst
 
 theorem labelOfKey ∀ (c: Circuits) (n label: Nat)
-    (m: label ∈ Map.keys (labelCounts c n)):
+    (m: label ∈ List.map (labelCounts c n) Pair.fst):
     label ∈ List.map (List.range 0 n) c.labelOf :=
   List.anyElim
     ((e: (Nat, Nat)) => e.fst = label)
     (label ∈ List.map (0 ..< n) c.labelOf)
-    (Map.toList (labelCounts c n))
-    (List.memMapAny (Map.toList (labelCounts c n)) Pair.fst label m)
+    (labelCounts c n)
+    (List.memMapAny (labelCounts c n) Pair.fst label m)
     (e me key =>
-      let positive: 0 < e.snd :=
-        Bag.positive
-          (List.map (0 ..< n) c.labelOf).toBag
-          e.fst
-          e.snd
-          ((Map.memToList (labelCounts c n) e.fst e.snd).forward me)
+      let positive: 0 < e.snd := ((Bag.memEntries (List.map (0 ..< n) c.labelOf).toBag e.fst e.snd).forward me).left
       rewrite <- key then memOfCount c n e.fst (rewrite <- entryCount c n e me then positive))
 
---| The histogram's values are the counts of its keys.
-theorem valuesAreCounts ∀ (c: Circuits) (n: Nat): c.sizes n = List.map (Map.keys (labelCounts c n)) (labelCount c n) :=
-  rewrite List.mapMap (Map.toList (labelCounts c n)) (labelCount c n) Pair.fst then
-    List.mapCongMem (Map.toList (labelCounts c n)) Pair.snd (e => labelCount c n e.fst) (entryCount c n)
+--| The histogram's counts are those of its labels.
+theorem valuesAreCounts ∀ (c: Circuits) (n: Nat):
+    c.sizes n = List.map (List.map (labelCounts c n) Pair.fst) (labelCount c n) :=
+  rewrite List.mapMap (labelCounts c n) (labelCount c n) Pair.fst then
+    List.mapCongMem (labelCounts c n) Pair.snd (e => labelCount c n e.fst) (entryCount c n)
 
 -- The spec's first boxes -----------------------------------------------------
 
@@ -186,12 +173,12 @@ theorem sizesPerm ∀ (c: Circuits) (n: Nat):
     List.Perm (c.sizes n) (circuitSizes n (a b => c.labelOf a == c.labelOf b)) :=
   rewrite valuesAreCounts c n, circuitSizesAreCounts c n then
     List.permMap
-      (Map.keys (labelCounts c n))
+      (List.map (labelCounts c n) Pair.fst)
       (List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf)
       (List.permOfSameMembers
-        (Map.keys (labelCounts c n))
+        (List.map (labelCounts c n) Pair.fst)
         (List.map (List.filter (0 ..< n) (firstBox c)) c.labelOf)
-        (Map.keysDistinct (labelCounts c n))
+        (Bag.entriesDistinct (List.map (0 ..< n) c.labelOf).toBag)
         (firstsDistinct c n 0)
         (label m => firstOfLabel c n label (labelOfKey c n label m))
         (label m => keyOfLabel c n label (labelOfFirst c n label m)))

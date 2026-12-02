@@ -10,7 +10,7 @@
 namespace Aoc.Year2026.Day01.Proofs
 import Aoc.Year2026.Day01 (..)
 import Aoc.Year2026.Day01.Spec (..)
-import Std (Bag, Bool, DecEq, Eq, List, Map, Nat, Ord, Ordering, Pair)
+import Std (Bag, Bool, DecEq, Eq, List, Nat, Ord, Ordering, Pair)
 
 -- Std candidates: facts about `List.Pairwise` -------------------------------
 
@@ -92,21 +92,16 @@ def Ranks (ids: List ContainerId) (ranked: List (ContainerId, Nat)): Prop :=
 
 theorem idCountsRanks ∀ (ids: List ContainerId): Ranks ids (idCounts ids) :=
   let bag := ids.toBag
-  let counts := bag.counts
   (
     (id count listed =>
-      let found := (Map.memToList counts id count).forward listed
-      let same := Eq.trans (Bag.countSome bag id count found).flipped (Bag.countFromList ids id)
-      let positive := bag.positive id count found
+      let (positive, counted) := (Bag.memEntries bag id count).forward listed
+      let same := Eq.trans counted.flipped (Bag.countFromList ids id)
       (List.memOfCountPositive id ids (rewrite <- same then positive), same)),
     (id inIds =>
       let occurs := List.countPositive ids (== id) id inIds (DecEq.refl id)
-      let counted: counts.getOr id 0 = occurrences ids id := Bag.countFromList ids id
-      let found: Map.get counts id = Some (occurrences ids id) := match g: Map.get counts id with
-        | Some n => rewrite Eq.trans (Bag.countSome bag id n g).flipped (Bag.countFromList ids id)
-        | None => rewrite <- counted at occurs then (Nat.lessIrrefl 0 occurs).impossible
-      (Map.memToList counts id _).backward found),
-    Map.keysDistinct counts
+      let counted: bag.count id = occurrences ids id := Bag.countFromList ids id
+      (Bag.memEntries bag id (occurrences ids id)).backward (occurs, counted)),
+    Bag.entriesDistinct bag
   )
 
 --| Any reordering of `idCounts` is a ranking.
