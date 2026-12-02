@@ -54,24 +54,25 @@ theorem straightShapes ∀ (lines: List Line):
 
 --| The counts of `listed` keep a point when it is listed at least twice.
 theorem containsTwice ∀ (listed: List Point) (p: Point):
-    Map.contains (listed.toBag.counts |> .filter (_ times => 2 ≤ times)) p = (2 ≤ listed.count (== p)) :=
-  let counted: listed.toBag.counts.getOr p 0 = listed.count (== p) := Bag.countFromList listed p
+    Map.contains (listed.toBag.toMap |> .filter (_ times => 2 ≤ times)) p = (2 ≤ listed.count (== p)) :=
+  let counted: listed.toBag.toMap.getOr p 0 = listed.count (== p) :=
+    rewrite Bag.getOrToMap listed.toBag p then Bag.countFromList listed p
   rewrite <- counted then
-    match e: Map.get (listed.toBag.counts) p with
-      | None => rewrite Map.getFilter (listed.toBag.counts) p (_ times => 2 ≤ times), e
-      | Some times => rewrite Map.getFilter (listed.toBag.counts) p (_ times => 2 ≤ times), e then cases
+    match e: Map.get (listed.toBag.toMap) p with
+      | None => rewrite Map.getFilter (listed.toBag.toMap) p (_ times => 2 ≤ times), e
+      | Some times => rewrite Map.getFilter (listed.toBag.toMap) p (_ times => 2 ≤ times), e then cases
 
 --| The points listed at least twice in `listed`: the keys of the counts
 --| that are at least 2.
 theorem countedTwice ∀ (listed: List Point):
-    List.NumberWith (listed.toBag.counts |> .count (_ times => 2 ≤ times)) (p => 2 ≤ listed.count (== p)) :=
-  let twice := listed.toBag.counts |> .filter (_ times => 2 ≤ times)
+    List.NumberWith (listed.toBag.toMap |> .count (_ times => 2 ≤ times)) (p => 2 ≤ listed.count (== p)) :=
+  let twice := listed.toBag.toMap |> .filter (_ times => 2 ≤ times)
   Witness twice.keys
     (Both
       (Map.keysDistinct twice)
       (Both
         (p => rewrite <- containsTwice listed p then Map.memKeys twice p)
-        (rewrite <- Map.sizeFilter (listed.toBag.counts) (_ times => 2 ≤ times) then
+        (rewrite <- Map.sizeFilter (listed.toBag.toMap) (_ times => 2 ≤ times) then
           Eq.flipped (Eq.trans (Map.sizeToList twice) (Eq.flipped (List.lengthMap (Map.toList twice) Pair.fst))))))
 
 -- Each line's points.

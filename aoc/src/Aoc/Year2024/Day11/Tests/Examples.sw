@@ -42,7 +42,7 @@ test "a long number splits" := changeStone 2097446912 == [20974, 46912]
 test "the spec agrees on the edge cases" :=
   [0, 1, 10, 99, 999, 1000, 1001, 100000, 2097446912].all (stone => change stone == changeStone stone)
 
-test "counts merge equal stones" := blinkCounts [0, 0, 10].toBag.counts |> .toList == [(0, 1), (1, 3)]
+test "counts merge equal stones" := blinkCounts [0, 0, 10].toBag.toMap |> .toList == [(0, 1), (1, 3)]
 test "no blinks" := countAfter 0 [3, 3, 3] == 3
 test "no stones" := countAfter 75 [] == 0
 

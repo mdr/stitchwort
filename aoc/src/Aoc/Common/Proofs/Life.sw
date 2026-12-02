@@ -16,6 +16,7 @@ theorem countsActive ∀ [auto ord: Ord c] (neighbours: c → List c) (adjacent:
     (alive: Set c) (cell: c):
     (lifeCounts neighbours alive).getOr cell 0 = alive.count (other => adjacent other cell) :=
   calc (lifeCounts neighbours alive).getOr cell 0
+    _ = (alive.toList.flatMap neighbours).toBag.count cell := Bag.getOrToMap _ cell
     _ = (alive.toList.flatMap neighbours).count (== cell) := Bag.countFromList _ cell
     _ = alive.toList.sumBy (other => (neighbours other).count (== cell)) :=
       List.countFlatMap neighbours (== cell) alive.toList
