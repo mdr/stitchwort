@@ -36315,14 +36315,14 @@
     {
       "id": 5526,
       "title": "Release the playground (D3870): today's language work; then check SW-5373 on the live site",
-      "status": "doing",
+      "status": "done",
       "agent": "",
       "where": "",
       "labels": [
         "kind:release"
       ],
       "epic": "editor-playground",
-      "body": "D3870 (Matt, 2 Dec 2026): 'yes, release now'. Workflow run 46868925430 started 11:12. The previous release was 1 Dec 19:04 (run 46722208992, 4555a7af6), not 27 Nov as I first told Matt; 301 commits since.",
+      "body": "D3870 (Matt, 2 Dec 2026): 'yes, release now'. Workflow run 46868925430 started 11:12. The previous release was 1 Dec 19:04 (run 46722208992, 4555a7af6), not 27 Nov as I first told Matt; 301 commits since.\n\nReleased: workflow run 46868925430 succeeded 11:27; https://mdr.github.io/stitchwort/ answers 200. Built from main at 11:12 (bc4d29263-era; SW-5509/5523/5502 pushed later and are not in it).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
