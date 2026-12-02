@@ -36636,7 +36636,7 @@
     {
       "id": 5542,
       "title": "Friction from AoC 2026 day 2 proofs: (1) Void.absurd x with a Prop goal gives E-UNIVERSE with a Type: Type note; add a note naming x.impossible; (2) dot calls on a bare constructor of a known type (Red.backFromRed) are E-UNKNOWN-NAME: let a constructor take dot calls as values do; (3) which way a membership's Inl equation points (color = next vs next = color) isn't visible: show it in hover or the goal",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5542",
       "labels": [
@@ -36644,7 +36644,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC session's 2026 day 2 proofs (24bddafb6), 2 Dec 2026. (2) is user-visible syntax: guide and syntax.md if done.",
+      "body": "From the AoC session's 2026 day 2 proofs (24bddafb6), 2 Dec 2026. (2) is user-visible syntax: guide and syntax.md if done.\n\nLane (Opus, 2 Dec): (1) Void.absurd at a proposition was refused by the kernel, not the elaborator (unification solves the result unknown without checking its sort), so the note had to come from a pre-check at the call: E-UNIVERSE naming `x.impossible` (examples/reject/void-absurd-proposition.sw). (2) Constructor dot calls: in resolve_any, a qualifier that names nothing else falls back to a constructor of that short name, with the rest as dot calls; anything else called that keeps the name (orchestrator-level precedence call). constructorDot/constructorPrefix hashes equal; no existing hash moved. Guide 04 and syntax.md updated; the reject example became examples/accept/constructor-dot-call.sw. (3) The AoC proof's wrong-way `rewrite same` showed up as an E-ARITHMETIC 'no fact connects them' note; the note now names the equation in scope that relates the two parts and which way each rewrite turns (examples/reject/arithmetic-rewrite-wrong-way.sw). The ? goal display already showed `same: next = c`, so no change there.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
