@@ -497,9 +497,9 @@ tasks:
       Runs `stitchwort dev cache-compare A B` (SW-4839): the entries only in
       A, only in B, and how many are the same, with the build prefix and the
       build-specific scan and ran entries left out. Exit status 1 if they
-      differ. The binary is target/release/stitchwort (build it first).
+      differ. The binary is target/<triple>/release on Linux (build it first).
     cmds:
-      - '{{.ROOT_DIR}}/target/release/stitchwort dev cache-compare {{.CLI_ARGS}}'
+      - '{{.SW}} dev cache-compare {{.CLI_ARGS}}'
 
   trace:resource:
     desc: 'Where a resource error is raised: a trusted backtrace (task trace:resource -- FILE.sw)'

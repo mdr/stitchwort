@@ -8,7 +8,8 @@
 # written (`DELIBERATELY_UNFORMATTED` in crates/fmt/src/lib.rs), which
 # `stitchwort fmt --check` skips by itself when they are named.
 #
-# Runs the release CLI of this worktree (or clone) if it has one, else of the
+# Runs the release CLI (target/release/stitchwort, or target/<triple>/release/
+# on Linux) of this worktree (or clone) if it has one, else of the
 # main checkout (a worktree's common git dir is its .git), else of any folder
 # above this one (a scratch clone lives under the main checkout's
 # .claude/worktrees/); with none, warns and lets the commit through (the hook
@@ -20,21 +21,29 @@ set -eu
 
 root=$(git rev-parse --show-toplevel)
 common=$(git rev-parse --path-format=absolute --git-common-dir)
-bin=
-if [ -x "$root/target/release/stitchwort" ]; then
-  bin="$root/target/release/stitchwort"
-fi
+# The release CLI inside a checkout: target/release (macOS) or target/<triple>/
+# release (Linux, where the devShell sets CARGO_BUILD_TARGET to the musl
+# target; SW-5514). Prints nothing when there is none.
+find_bin() {
+  local t=$1/target cand
+  for cand in "$t/release/stitchwort" \
+    ${CARGO_BUILD_TARGET:+"$t/$CARGO_BUILD_TARGET/release/stitchwort"} \
+    "$t"/*/release/stitchwort; do
+    if [ -x "$cand" ]; then echo "$cand"; return; fi
+  done
+}
+bin=$(find_bin "$root")
 dir=$root
 for next in "$(dirname "$common")" "$root"; do
   dir=$next
   while [ -n "$dir" ] && [ -z "$bin" ]; do
-    [ -x "$dir/target/release/stitchwort" ] && bin="$dir/target/release/stitchwort"
+    bin=$(find_bin "$dir")
     [ "$dir" = / ] && break
     dir=$(dirname "$dir")
   done
 done
 if [ -z "$bin" ]; then
-  echo "stitchwort-fmt: no target/release/stitchwort in this checkout, the main one or a folder above; skipping the .sw format check" >&2
+  echo "stitchwort-fmt: no release stitchwort (target/release or target/<triple>/release) in this checkout, the main one or a folder above; skipping the .sw format check" >&2
   exit 0
 fi
 

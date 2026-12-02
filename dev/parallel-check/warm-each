@@ -11,7 +11,8 @@
 # namespace, user s, sys s, max RSS bytes, std files (comma-separated).
 set -euo pipefail
 project=$1 graph=$2 cache=$3 out=$4
-sw=${SW:-$(cd "$(dirname "$0")/../.." && pwd)/target/release/stitchwort}
+root=$(cd "$(dirname "$0")/../.." && pwd)
+sw=${SW:-$root/target/${CARGO_BUILD_TARGET:+$CARGO_BUILD_TARGET/}release/stitchwort}
 mkdir -p "$out"
 : > "$out/warm-each.tsv"
 cd "$project"
