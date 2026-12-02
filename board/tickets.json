@@ -35628,9 +35628,9 @@
     {
       "id": 5490,
       "title": "Regression: an in-place lambda whose body is a sequence, (x => (x; 1)) 2, fails with E-TYPE-MISMATCH (since 1 Dec, SW-5435 or SW-5451)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5490",
       "labels": [
         "kind:bug",
         "impact:medium",
