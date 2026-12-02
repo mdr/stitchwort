@@ -992,7 +992,7 @@ fn same_term_fixes_in_a_theorem_statement_are_applied() {
 const MEMBERSHIP_CASES: &str = "\
 namespace MembershipCases
 
-import Std (Nat, Set, List, Eq, Bool)
+import Std (Nat, Set, Bag, List, Eq, Bool)
 
 theorem nothingSeen ∀ (z: Nat): z = z :=
   let none: ∀ (y: Nat) => Set.contains Set.empty y = True → y ∈ [] := y contained => cases
@@ -1006,6 +1006,11 @@ theorem spread ∀ (xs: List Nat) (y: Nat)
 theorem inProof ∀ (xs: List Nat) (y: Nat) (held: y ∈ xs): y ∈ xs :=
   let again: List.Mem y xs := held
   again
+
+theorem bagged ∀ (b: Bag Nat) (y: Nat) (held: Bag.contains b y = True): y = y :=
+  byComputing
+
+def seenBag (b: Bag Nat) (y: Nat): Bool := b.contains y
 ";
 
 /// Every membership hint the fix is asked for ends as applied, skipped or
@@ -1027,6 +1032,11 @@ fn every_membership_hint_is_accounted_for() {
             .get("src/cases.sw")
             .map_or(MEMBERSHIP_CASES, |t| t.as_str());
         assert!(text.contains("again: y ∈ xs"), "{text}");
+        assert!(text.contains("held: y ∈ b"), "{text}");
+        assert!(
+            text.contains("def seenBag (b: Bag Nat) (y: Nat): Bool := y ∈ b"),
+            "{text}"
+        );
         // `nothingSeen`'s membership is the conclusion of a bounded
         // quantifier, `∀ (y: Nat) => y ∈ Set.empty → y ∈ []` once fixed, which
         // `L-BOUNDED-FORALL` wants written `∀ ((y: Nat) ∈ Set.empty) => y ∈ []`.
@@ -1040,6 +1050,8 @@ fn every_membership_hint_is_accounted_for() {
             [
                 ("membership", Some("spread")),
                 ("membership", Some("inProof")),
+                ("membership", Some("bagged")),
+                ("membership", Some("seenBag")),
             ]
         );
         let refused: Vec<(&str, Option<&str>)> = (report.refused.iter())

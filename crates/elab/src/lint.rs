@@ -470,8 +470,9 @@ pub const LINTS: &[Lint] = &[
         class: FixClass::SameTerm,
         looks: "statements, definitions' and theorems' bodies, and tests",
         fix: Some("Write ∈"),
-        doc: "`List.Mem x xs`, a set's or a map's `s.contains x = True`, and a `Bool` test \
-              `s.contains x` on a set or a map are `x ∈ s` (and `x ∉ s` for their negations)",
+        doc: "`List.Mem x xs`, a set's, a map's or a bag's `s.contains x = True`, and a `Bool` \
+              test `s.contains x` on a set, a map or a bag are `x ∈ s` (and `x ∉ s` for their \
+              negations)",
     },
     Lint {
         name: "membership-list",
@@ -1034,11 +1035,12 @@ impl Elaborator {
     }
 
     /// Which library `contains` the call of a membership names, if any:
-    /// `Set.contains`, `Map.contains` or `List.contains`.
+    /// `Set.contains`, `Map.contains`, `Bag.contains` or `List.contains`.
     fn contains_owner(&self, m: &Membership) -> Option<Container> {
         [
             (Container::Set, "Set.contains"),
             (Container::Map, "Map.contains"),
+            (Container::Bag, "Bag.contains"),
             (Container::List, "List.contains"),
         ]
         .into_iter()
@@ -1053,10 +1055,10 @@ impl Elaborator {
     }
 
     /// The membership lint for `expr`, written the long way: `List.Mem x
-    /// xs`; a set's or a map's `s.contains x = True`; a `Bool` test
-    /// `s.contains x` on a set or a map (the same term as `x ∈ s`), or on a
-    /// list (convertible: `x ∈ xs` there is decided by `List.decMem`); each
-    /// also under `!`. Whether a `contains` is a `Bool` test is the
+    /// xs`; a set's, a map's or a bag's `s.contains x = True`; a `Bool` test
+    /// `s.contains x` on a set, a map or a bag (the same term as `x ∈ s`), or
+    /// on a list (convertible: `x ∈ xs` there is decided by `List.decMem`);
+    /// each also under `!`. Whether a `contains` is a `Bool` test is the
     /// checker's note, since `x ∈ s` is a proposition where nothing asks for
     /// a `Bool`.
     fn membership_lint(&self, m: &Membership, expr: &Expr) -> Option<Diagnostic> {
@@ -1068,6 +1070,7 @@ impl Elaborator {
             return None;
         }
         let as_bool = (self.goals.borrow().lint_facts.bool_membership).contains(&expr.span());
+        let owner = self.contains_owner(m);
         let (code, written) = match m.form {
             MemberForm::Mem => {
                 if !(m.head.text.ends_with("Mem")
@@ -1078,7 +1081,7 @@ impl Elaborator {
                 (MEMBERSHIP, "List.Mem x xs")
             }
             MemberForm::ContainsTrue => {
-                if as_bool || self.contains_owner(m)? == Container::List {
+                if as_bool || owner? == Container::List {
                     // `xs.contains x = True` is not `List.Mem x xs`; they
                     // are equal by `List.memContains`.
                     return None;
@@ -1089,7 +1092,7 @@ impl Elaborator {
                 if !as_bool {
                     return None;
                 }
-                match self.contains_owner(m)? {
+                match owner? {
                     Container::List => (MEMBERSHIP_LIST, "c.contains x"),
                     _ => (MEMBERSHIP, "c.contains x"),
                 }
@@ -1117,11 +1120,15 @@ impl Elaborator {
                  the quick fix \"Write ∈\" does it",
             )
         } else {
-            d.with_note(
-                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set or a map, \
+            let collections = match owner {
+                Some(Container::Bag) => "a set, a map or a bag",
+                _ => "a set or a map",
+            };
+            d.with_note(format!(
+                "`x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on {collections}, \
                  where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, \"Logic \
                  notation\"); the quick fix \"Write ∈\" does it",
-            )
+            ))
         })
     }
 
@@ -2360,6 +2367,7 @@ enum Container {
     List,
     Set,
     Map,
+    Bag,
 }
 
 /// A membership written the long way, possibly under `!` or `¬`, which

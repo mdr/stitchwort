@@ -218,6 +218,8 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
                 "(h: x ∈ s): x ∈ s := h",
                 "(h: x ∉ s): x ∉ s := h",
                 "(h: k ∈ m): k ∈ m := h",
+                "(h: x ∈ b): x ∈ b := h",
+                "(h: x ∉ b): x ∉ b := h",
                 "(h: x ∈ xs ++ ys): x ∈ xs ++ ys := h",
                 "Bool := x ∈ s\n",
                 "Bool := x ∉ s\n",
@@ -226,6 +228,8 @@ fn the_value_lints_fix_to_what_they_say_and_check_again() {
                 "xs.filter (x => x ∈ s)",
                 "xs.filter (x => x ∉ m)",
                 "Bool := x ∈ s\n",
+                "Bool := x ∈ b\n",
+                "Bool := x ∉ b\n",
                 "Bool := x + 1 ∈ s\n",
             ]
             .as_slice(),
