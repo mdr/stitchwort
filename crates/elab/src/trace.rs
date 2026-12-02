@@ -71,6 +71,13 @@ pub fn wanted() -> bool {
     unify_switch().on || rows_switch().on
 }
 
+/// Whether the unifier's trace is on for some declaration: nested
+/// comparisons then keep their depth ([`Nested`]).
+#[inline]
+pub(crate) fn unify_wanted() -> bool {
+    unify_switch().on
+}
+
 /// Whether the unifier's trace is on, for the declaration being checked.
 #[inline]
 pub(crate) fn unify_on() -> bool {

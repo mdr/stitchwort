@@ -44,6 +44,39 @@ in [../proposals/README.md](../proposals/README.md).
 
 ---
 
+## 2 Dec 2026
+
+### SW-5474: the unifier's nested-call level 3,632 -> 2,848 bytes of stack; the playground-guard nesting test passes again
+
+- **Status:** kept (Opus lane). Robustness on deep input, not speed: the
+  same steps, results and hashes, and the same trace.
+- **Problem.** The all tier at 54e14d3d1 failed
+  `nesting::nested_calls_of_one_definition_unify_under_the_playground_guard`
+  (88 levels under the 320 KiB guard) with E-RESOURCE. 1 Dec's merges had
+  grown the unifier's recursion, one level per nested call compared by its
+  arguments, by 384 bytes (12%).
+- **How measured.** `task stack:peak -- check nest.sw` (the test's program),
+  release, arm64 prologues; the level's frames
+  (`unify_shapes`, `run_tasks`, `same_heads`, `unify_step`,
+  `unify_step_rest`, `run`, `nested`) summed. 16f08bd58 (before the day's
+  unifier changes) against e8fe77281 and the fix. All measured.
+- **Frames** (bytes; 16f08bd58 / e8fe77281 / fix): `unify_shapes` 992 /
+  1,104 / 1,056 (the first with `nested` out of line, 128, the others
+  with it inlined); `run_tasks` 752 / 976 / 752 (the fix's has
+  `unify_step` inlined); `same_heads` 448 / 512 / 480; `unify_step` 432 /
+  480 / inlined; `unify_step_rest` 368 / 432 / 432; `run` 128 throughout.
+  A level: 3,248 / 3,632 / 2,848.
+- **Causes and changes.** The unifier trace (SW-5462) kept its state in
+  `run_tasks`'s frame (a depth list, a copy of the pair, counters), and
+  its `Nested` guard sat in every inlined `nested`: the state is now a
+  boxed `RunTrace` made only when the trace is on, with its work out of
+  line, and `nested` takes the guard only in a cold copy of its own. The
+  fallback for arguments' unknowns (SW-5454) added two calls to
+  `unify_step`: the rules for calls are now one out-of-line
+  `calls_step`.
+- **Not done.** No nesting threshold remeasured beyond the one test.
+- **Links.** SW-5474, SW-5462, SW-5454, SW-3180.
+
 ## 30 Nov 2026
 
 ### SW-5423: the six `check-closed-*` benchmarks re-recorded; std grew, the elaborator didn't (1 Dec 2026)

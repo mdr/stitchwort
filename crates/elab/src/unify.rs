@@ -213,7 +213,22 @@ fn unify_in(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool>
 /// caller that wants `true` or `false`, answers for itself, so a pair stuck
 /// on a pending unknown in it fails it, as it always has; the comparison
 /// around it decides whether the whole pair waits ([`unify_waiting`]).
+///
+/// Inlined where it's called, under every level of a nested comparison, so
+/// the trace's guard is in a copy of its own.
 fn nested<T>(g: &Unifier<'_>, f: impl FnOnce() -> Result<T>) -> Result<T> {
+    if crate::trace::unify_wanted() {
+        return nested_traced(g, f);
+    }
+    let _waiting = Scoped::set(&g.attempt.waiting, None);
+    f()
+}
+
+/// [`nested`] with `STITCHWORT_TRACE_UNIFY` set: the trace counts the
+/// nesting.
+#[cold]
+#[inline(never)]
+fn nested_traced<T>(g: &Unifier<'_>, f: impl FnOnce() -> Result<T>) -> Result<T> {
     let _traced = crate::trace::Nested::enter();
     let _waiting = Scoped::set(&g.attempt.waiting, None);
     f()
@@ -468,41 +483,35 @@ fn run_outermost(g: &Unifier<'_>, work: Vec<Task>) -> Result<bool> {
 }
 
 /// [`run`]'s work list, taken to the end or to the first pair that differs.
+///
+/// Every level of a nested comparison stands on this frame (calls compared
+/// by their arguments), so what only the trace needs is boxed in
+/// [`RunTrace`] and its work is out of line.
 #[inline]
 fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
     // Only with the proof counters on: pairs of proofs whose tasks aren't
     // done (`close_proof_pairs`).
     let mut proof_pairs: Vec<(usize, usize)> = Vec::new();
-    // Only with `STITCHWORT_TRACE_UNIFY` on: how deep each task on the list
-    // is, so the trace reads as the tree of comparisons.
-    let traced = crate::trace::unify_on();
-    let base = if traced {
-        crate::trace::base_depth()
+    let mut traced = if crate::trace::unify_on() {
+        Some(RunTrace::start())
     } else {
-        0
+        None
     };
-    let mut depths: Vec<usize> = Vec::new();
     loop {
         if !proof_pairs.is_empty() {
             close_proof_pairs(g, &mut proof_pairs, work.len());
         }
         let Some(task) = work.pop() else { break };
-        let depth = if traced {
-            depths.resize(work.len() + 1, base);
-            depths.pop().unwrap_or(base)
-        } else {
-            0
-        };
+        if let Some(t) = &mut traced {
+            t.popped(work.len());
+        }
         // A pair of calls compared to the end without failing.
         if let Task::Open(..) = task {
             continue;
         }
         g.machine.budget.step()?;
-        if traced {
-            crate::trace::set_here(depth);
-            if let Task::Values(level, a, b) = &task {
-                crate::trace::compare(g, depth, *level, a, b);
-            }
+        if let Some(t) = &traced {
+            t.compare(g, &task);
         }
         // The pairs of values are the common task, and the one through
         // which a comparison recurses (calls compared by their arguments):
@@ -510,11 +519,8 @@ fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
         let same = match task {
             Task::Values(level, a, b) => {
                 if !open_calls(g, level, (&a, &b), &mut work)? {
-                    if traced {
-                        crate::trace::resolved(
-                            depth,
-                            "different (known from an earlier comparison)",
-                        );
+                    if let Some(t) = &traced {
+                        t.known_different();
                     }
                     record_different(g, &work);
                     return Ok(false);
@@ -523,26 +529,13 @@ fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
                 if proofs && !flexible_head(g, &a) && !flexible_head(g, &b) {
                     proof_pairs.push((work.len(), g.store.meta_trail.borrow().len()));
                 }
-                let before = work.len();
-                let shown = traced.then(|| (a.clone(), b.clone()));
+                if let Some(t) = &mut traced {
+                    t.comparing(&a, &b, work.len());
+                }
                 let stepped = unify_step(g, level, &a, &b, &mut work)?;
                 let same = stepped || values_differ(g, level, a, b, &mut work)?;
-                if let Some((a, b)) = shown {
-                    let how = if !same {
-                        "different"
-                    } else if stepped && work.len() > before {
-                        "equal if their parts are"
-                    } else if stepped {
-                        "equal"
-                    } else if work.len() > before {
-                        "stuck: compared again or put aside"
-                    } else {
-                        "equal (set aside)"
-                    };
-                    crate::trace::resolved(depth, how);
-                    if !stepped && same && work.len() > before {
-                        crate::trace::put_aside(g, depth, level, &a, &b);
-                    }
+                if let Some(t) = &mut traced {
+                    t.compared(g, level, stepped, same, work.len());
                 }
                 if proofs && !same {
                     proof_counts::record(g, proof_counts::Kind::UnifyDifferentProofs, 1);
@@ -551,8 +544,8 @@ fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
             }
             task => other_task(g, task, &mut work)?,
         };
-        if traced {
-            depths.resize(work.len(), depth + 1);
+        if let Some(t) = &mut traced {
+            t.pushed(work.len());
         }
         if !same {
             record_different(g, &work);
@@ -560,6 +553,97 @@ fn run_tasks(g: &Unifier<'_>, mut work: Vec<Task>) -> Result<bool> {
         }
     }
     Ok(true)
+}
+
+/// What [`run_tasks`] keeps for `STITCHWORT_TRACE_UNIFY`, made only when
+/// the trace is on.
+struct RunTrace {
+    /// The depth of the run's first pair.
+    base: usize,
+    /// How deep each task on the list is, so the trace reads as the tree
+    /// of comparisons.
+    depths: Vec<usize>,
+    /// The depth of the task being done.
+    depth: usize,
+    /// The pair of values being compared, and how long the work list was
+    /// before its comparison added to it.
+    shown: Option<(Value, Value, usize)>,
+}
+
+impl RunTrace {
+    #[cold]
+    #[inline(never)]
+    fn start() -> Box<RunTrace> {
+        Box::new(RunTrace {
+            base: crate::trace::base_depth(),
+            depths: Vec::new(),
+            depth: 0,
+            shown: None,
+        })
+    }
+
+    /// A task taken off a list now `left` long.
+    #[cold]
+    #[inline(never)]
+    fn popped(&mut self, left: usize) {
+        self.depths.resize(left + 1, self.base);
+        self.depth = self.depths.pop().unwrap_or(self.base);
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn compare(&self, g: &Unifier<'_>, task: &Task) {
+        crate::trace::set_here(self.depth);
+        if let Task::Values(level, a, b) = task {
+            crate::trace::compare(g, self.depth, *level, a, b);
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn known_different(&self) {
+        crate::trace::resolved(self.depth, "different (known from an earlier comparison)");
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn comparing(&mut self, a: &Value, b: &Value, before: usize) {
+        self.shown = Some((a.clone(), b.clone(), before));
+    }
+
+    /// The pair [`RunTrace::comparing`] kept, compared: equal by a rule
+    /// (`stepped`) or not, and `same` in the end, with the work list now
+    /// `after` long.
+    #[cold]
+    #[inline(never)]
+    fn compared(&mut self, g: &Unifier<'_>, level: usize, stepped: bool, same: bool, after: usize) {
+        let Some((a, b, before)) = self.shown.take() else {
+            return;
+        };
+        let how = if !same {
+            "different"
+        } else if stepped && after > before {
+            "equal if their parts are"
+        } else if stepped {
+            "equal"
+        } else if after > before {
+            "stuck: compared again or put aside"
+        } else {
+            "equal (set aside)"
+        };
+        crate::trace::resolved(self.depth, how);
+        if !stepped && same && after > before {
+            crate::trace::put_aside(g, self.depth, level, &a, &b);
+        }
+    }
+
+    /// The tasks the one done added, on a list now `len` long, are a level
+    /// below it.
+    #[cold]
+    #[inline(never)]
+    fn pushed(&mut self, len: usize) {
+        self.depths.resize(len, self.depth + 1);
+    }
 }
 
 /// [`run`] before comparing `a` and `b`, if they're calls whose comparison
@@ -1847,19 +1931,38 @@ fn unify_step(
     if let Some(answer) = by_rule_i(g, level, a, b)? {
         return Ok(answer);
     }
+    if let Some(answer) = calls_step(g, level, a, b, work)? {
+        return Ok(answer);
+    }
+    unify_step_rest(g, level, a, b, work)
+}
+
+/// [`unify_step`]'s rules for calls: two calls of one definition, as they
+/// are or once a solved unknown at a head is replaced by its solution
+/// ([`same_calls`]); otherwise, a fallback for unknowns in arguments that
+/// comparing the unfoldings won't solve ([`fill_after_meeting`]). The
+/// answer, or `None` to go on to the other rules.
+#[inline(never)]
+fn calls_step(
+    g: &Unifier<'_>,
+    level: usize,
+    a: &Value,
+    b: &Value,
+    work: &mut Vec<Task>,
+) -> Result<Option<bool>> {
     if let (Value::Call(i1, _, _), Value::Call(i2, _, _)) = (a, b)
         && i1 == i2
         && let Some(answer) = same_calls(g, level, a, b, work)?
     {
-        return Ok(answer);
+        return Ok(Some(answer));
     }
     if let Some((a, b)) = solved_calls(g, a, b)?
         && let Some(answer) = same_calls(g, level, &a, &b, work)?
     {
-        return Ok(answer);
+        return Ok(Some(answer));
     }
     fill_after_meeting(g, level, a, b, work)?;
-    unify_step_rest(g, level, a, b, work)
+    Ok(None)
 }
 
 // Filling arguments the unfoldings leave unknown (SW-5454).
