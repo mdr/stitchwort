@@ -629,7 +629,7 @@ fn hover_shows_the_doc() {
     );
     let g = hover_text(&mut client, 9, "g +");
     // A plain `--` note above it is no doc (SW-1044).
-    assert!(g.ends_with("def `Main.g`"), "{g}");
+    assert!(g.ends_with("def `g`"), "{g}");
     assert!(!g.contains("Plain note"), "{g}");
     // A library name outside the core: the doc above `List.filterMap`.
     let filter_map = hover_text(&mut client, 9, "List.filterMap");
@@ -685,30 +685,30 @@ fn hover_shows_the_parameters_by_name() {
     // No parameter named: the type alone, with what it is.
     let plain = shown(&mut client, 16, "plain");
     assert!(
-        plain.starts_with("```stitchwort\nNat → Nat\n```\ndef `Main.plain`"),
+        plain.starts_with("```stitchwort\nNat → Nat\n```\ndef `plain`"),
         "{plain}"
     );
     let mixed = shown(&mut client, 17, "mixed");
     assert!(
-        mixed.starts_with("```stitchwort\ndef Main.mixed (a: Nat): Nat → Nat\n```"),
+        mixed.starts_with("```stitchwort\ndef mixed (a: Nat): Nat → Nat\n```"),
         "{mixed}"
     );
     let keep = shown(&mut client, 13, "keep");
     assert!(
-        keep.starts_with("```stitchwort\ntheorem Main.keep (n: Nat) (h: n = n): n = n\n```"),
+        keep.starts_with("```stitchwort\ntheorem keep (n: Nat) (h: n = n): n = n\n```"),
         "{keep}"
     );
     // A library function.
     let satisfy = shown(&mut client, 18, "Parse.satisfy");
     assert!(
-        satisfy.starts_with("```stitchwort\ndef Std.Parse.satisfy [t: Type] (what: Text) (passes: t → Bool): {Parse t} t\n```"),
+        satisfy.starts_with("```stitchwort\ndef Parse.satisfy [t: Type] (what: Text) (passes: t → Bool): {Parse t} t\n```"),
         "{satisfy}"
     );
     let length = shown(&mut client, 19, "List.length");
     assert!(length.starts_with("```stitchwort\ndef "), "{length}");
     let pick = shown(&mut client, 20, "pick");
     assert!(
-        pick.starts_with("```stitchwort\ndef Main.pick [a: Type] (xs: List a): Nat\n```"),
+        pick.starts_with("```stitchwort\ndef pick [a: Type] (xs: List a): Nat\n```"),
         "{pick}"
     );
     client.shutdown();
@@ -906,7 +906,7 @@ impl IndexJson {
         (place, range.clone())
     }
 
-    /// A function's hover header, `def Std.Parse.label [a: Type] (what: Text): …`.
+    /// A function's hover header, `def Parse.label [a: Type] (what: Text): …`.
     fn hover_header(&self, r: &Value) -> Option<String> {
         let s = &self.0["symbols"][r["symbol"].as_u64()? as usize];
         let kind = s["kind"].as_str()?;
@@ -1830,7 +1830,7 @@ fn a_recursive_call_of_a_decreasing_function_navigates_to_it() {
         assert_eq!(definition["range"]["start"]["character"], 4, "{definition}");
         let hover = client.at("textDocument/hover", &uri, line as u32, ch);
         let text = hover["contents"]["value"].as_str().unwrap();
-        assert!(text.contains("def Main.down (n: Nat)"), "{text}");
+        assert!(text.contains("def down (n: Nat)"), "{text}");
     }
     let refs = client.at("textDocument/references", &uri, 0, 5);
     let found: Vec<u64> = refs
@@ -2968,7 +2968,7 @@ fn parameter_defaults_show_in_hover_and_completion() {
     let hover = client.at("textDocument/hover", &uri, 1, 20);
     let shown = hover["contents"]["value"].as_str().unwrap();
     assert!(
-        shown.contains("def Main.range (start: Nat) (stop: Nat) (step: Nat := 1): List Nat"),
+        shown.contains("def range (start: Nat) (stop: Nat) (step: Nat := 1): List Nat"),
         "{hover}"
     );
 
