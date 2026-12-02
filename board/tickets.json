@@ -37820,7 +37820,7 @@
     {
       "id": 5611,
       "title": "AoC bounds L8: day 1's bounds: parseIds O(L), idCounts and both parts O(n * d) and O(n * n) (D3881), productOfFirstThree O(d), a solve wrapper",
-      "status": "next",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
@@ -37828,7 +37828,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L8). Priority goal (Matt, 2 Dec 2026).",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L8). Priority goal (Matt, 2 Dec 2026).\n\nLane (Opus, 2 Dec 19:40-20:05): all five targets proved at O(n log n) / O(m log m), in aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw (Day01.sw unchanged): parseIdsLinear O(m), idCountsBound O(n*(n.log2+1)), productOfFirstThreeLinear O(d), part1Bound/part2Bound O(n*(n.log2+1)), dayBound O(m*(m.log2+1)) for a solve wrapper. Std gained Nat.compareTimeAtMost, Nat.mulLog2Mono, Nat.log2LeMulLog2, Nat.mulLog2Succ, List.appendTimeIs, List.sumByLinearAtMost, Effect.foldCompStopMono, Effect.foldCompStopBind, Effect.foldCompStopAtMostBy, List.lengthMapFail, Text.lengthEndLine, Text.sumLengthLinesFrom, Text.sumLengthLines, Char.digitValueTimeAtMost, Text.readDigitsTimeAtMost, Text.toNatTimeAtMost, Text.appendTimeIs.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
