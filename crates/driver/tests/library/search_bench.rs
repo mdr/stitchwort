@@ -493,6 +493,17 @@ fn proof_use_of_flipped_run_searches_without_internal_errors() {
     assert!(errors.is_empty(), "{errors:#?}");
 }
 
+/// `Bool.inspect`'s use in `Text.linesFrom.induct`, against
+/// `Doc.Proofs.readsMaybeNil`, once made the evaluator project a field of a
+/// constructor (SW-5473).
+#[test]
+fn proof_use_of_inspect_in_lines_from_searches_without_internal_errors() {
+    let errors = use_internal_errors("Std.Text.linesFrom.induct", "Std.Bool.inspect", &|path| {
+        path == "Std.Doc.Proofs.readsMaybeNil"
+    });
+    assert!(errors.is_empty(), "{errors:#?}");
+}
+
 /// Draft 1's hand queries and draft 3's others (§6.3), through the command's
 /// own path (`Session::search`): where each one's lemma must rank.
 #[test]

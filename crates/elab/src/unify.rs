@@ -3231,8 +3231,10 @@ fn apart(g: &Unifier<'_>, level: usize, a: &Value, b: &Value) -> Result<bool> {
     }
 }
 
-/// Whether types `a` and `b` surely differ: their forms do, or (for
-/// `depth` levels of function types) their domains or codomains do.
+/// Whether types `a` and `b` surely differ: their forms do, or, for `depth`
+/// levels, two function types' domains or codomains do, or two applications
+/// of one data type have arguments that do. An argument that isn't a type (a
+/// number, a constructor) has no form, so it never counts.
 fn types_apart(g: &Unifier<'_>, level: usize, a: &Value, b: &Value, depth: usize) -> Result<bool> {
     let a = force(g, a.clone())?;
     let b = force(g, b.clone())?;
@@ -3252,6 +3254,22 @@ fn types_apart(g: &Unifier<'_>, level: usize, a: &Value, b: &Value, depth: usize
                 &c2.apply(g, fresh)?,
                 depth - 1,
             )?);
+    }
+    // Two applications of one data type differ when an argument does:
+    // `List Char` and `List Told` (SW-5473), which `first_order` would
+    // otherwise pair, solving a `Char` unknown with a `Told`.
+    if let (Value::Data(d1, args1), Value::Data(d2, args2)) = (&a, &b)
+        && d1 == d2
+    {
+        if depth == 0 {
+            return Ok(false);
+        }
+        for (x, y) in args1.iter().zip(args2.iter()) {
+            if types_apart(g, level, x, y, depth - 1)? {
+                return Ok(true);
+            }
+        }
+        return Ok(false);
     }
     Ok(match (form(g, &a)?, form(g, &b)?) {
         (Some(fa), Some(fb)) => fa != fb,
