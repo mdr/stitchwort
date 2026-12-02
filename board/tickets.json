@@ -1,5 +1,5 @@
 {
-  "next": 5507,
+  "next": 5508,
   "tickets": [
     {
       "id": 47,
@@ -35673,7 +35673,7 @@
     {
       "id": 5492,
       "title": "f.induct isn't generated for a match with a guarded arm followed by a catch-all ('an alternative's hypothesis isn't v = pattern → Void'), e.g. react in aoc/src/Aoc/Year2018/Day05/React.sw; blocks match induct for a common shape",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5492",
       "labels": [
@@ -35682,10 +35682,16 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Opus.\n\nLane (Opus, 2 Dec): reproduced (collapse, a minimal react). f.induct now splits a lifted match's guarded alternative on its Bool condition (Bool.inspect); later alternatives' hypotheses about it (c = False) proved from Void or from the failure along the equation by J with %field projections. Second fix: match induct accepts a goal that is a stuck call of a → Prop definition (FullyReacted (react polymer)). Examples function-induct-guarded-catchall, match-induct-guarded-alternative (fail on main). React.sw: both reactFullyReacted and reactReaches check with match induct (scratch patch, aoc/ not committed). Proposition guards in a lifted match still give no f.induct. Commits 76d97ec00, 25ce8b212.",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Opus.\n\nLane (Opus, 2 Dec): reproduced (collapse, a minimal react). f.induct now splits a lifted match's guarded alternative on its Bool condition (Bool.inspect); later alternatives' hypotheses about it (c = False) proved from Void or from the failure along the equation by J with %field projections. Second fix: match induct accepts a goal that is a stuck call of a → Prop definition (FullyReacted (react polymer)). Examples function-induct-guarded-catchall, match-induct-guarded-alternative (fail on main). React.sw: both reactFullyReacted and reactReaches check with match induct (scratch patch, aoc/ not committed). Proposition guards in a lifted match still give no f.induct. Commits 76d97ec00, 25ce8b212.\n\nMerged. Lifted-match guarded alternatives: AltHyp tags; guard split by Bool.inspect; later alternatives' c = False hypotheses proved along the equation. match induct's goal check uses cases::is_proposition (stuck call of a → Prop definition). Generated statement checked by the orchestrator (collapse.induct: each case = its equation's premises + the recursive-call IH). Orchestrator fixup: // Depth: comment on alt_leaf's one-level self-call (recursion audit). Verified on main: examples reject + accepted sweeps, function_induct/function_equations/match_induct, hash_stability prelude/examples, recursion:: — 28 + 3. Model result: Opus, worked, 32 min (est. 50). Follow-ups SW-5503 (proposition guards), SW-5504 (patlet::proposition). React.sw patch handed to the AoC session.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "67d050b5e",
+        "1da0ffe6b",
+        "25ce8b212",
+        "76d97ec00",
+        "2d7166a15"
+      ]
     },
     {
       "id": 5493,
@@ -35929,6 +35935,23 @@
       ],
       "epic": "elaborator-kernel",
       "body": "From the AoC 2018 session (Matt), 2 Dec 2026: in aoc/src/Aoc/Year2026/Day02/Proofs/Part2.sw rearrangeFromCorrect, `match moves, remaining with` with `length: remaining.length = moves` in scope: the cases Zero, [_, .._] and Succ _, [] are E-NONEXHAUSTIVE, though List.length is structural (core/Data.sw:85) so length computes to Succ (List.length _) = Zero and should be ruled out as syntax.md's 'Impossible cases' describes. Written out as arithmetic [length], they don't warn W-UNREACHABLE. Suspects: the hypothesis's direction (scrutinee on the right of =) or the order of refining two scrutinees. Reproduce with a minimal example first (both directions, one and two scrutinees).\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5507,
+      "title": "task worktree:new fails on Linux (Overmind): LANE_SETUP hard-codes macOS /bin/cp -c",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "test-infra",
+      "body": "Found 2 Dec 2026 by Overmind (NixOS) starting the first D3866 lane: task worktree:new made the worktree and kache config, then failed with 'stat /bin/cp: no such file or directory' (exit 127). LANE_SETUP in Taskfile.yml hard-codes macOS /bin/cp -c -R (APFS clone) for the AoC, roguelike and tools/fmt check caches, so on Linux the lane gets no cloned caches and the pre-commit hook step after it doesn't run. Fix: use cp -c on Darwin and cp --reflink=auto -R elsewhere (or a portable helper); keep the clone fast on macOS. Test: run the task's script on both (or simulate by PATH on macOS).\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
