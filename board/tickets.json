@@ -35304,7 +35304,7 @@
     {
       "id": 5473,
       "title": "test:all red: search_bench::proof_uses_find_their_lemma_among_the_first_ten hits 'internal error: projecting field 0 of a constructor' (crates/core/src/value.rs:3978) checking Std.Bool.inspect (used in Std.Text.linesFrom.induct) against Std.Doc.Proofs.readsMaybeNil: an internal error in evaluation, likely pair eta (SW-1851) projecting from a constructor; reproduce, find the term, fix",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5473",
       "labels": [
@@ -35313,10 +35313,12 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nLane (Opus, 2 Dec, ~30 min of 60 est.): cause is the unifier, not eta. first_order (?m … x = f … y) paired List Char-typed and List Told-typed arguments because types_apart compared only outermost forms (List = List); a Char unknown got MaybeGap, and afresh's re-evaluation projected Char.code from a Told constructor. Pair eta by shape (SW-1851) only made the ill-typed solution panic where it used to stay stuck. Fix: types_apart compares the arguments of two applications of one data type (unify.rs). Tests: search_bench::proof_use_of_inspect_in_lines_from_searches_without_internal_errors (fails before, ~30 s), examples/reject/unify-last-arguments-data-arguments-differ.sw (before: the message showed the bad solution True.code = True.code).",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nLane (Opus, 2 Dec, ~30 min of 60 est.): cause is the unifier, not eta. first_order (?m … x = f … y) paired List Char-typed and List Told-typed arguments because types_apart compared only outermost forms (List = List); a Char unknown got MaybeGap, and afresh's re-evaluation projected Char.code from a Told constructor. Pair eta by shape (SW-1851) only made the ill-typed solution panic where it used to stay stuck. Fix: types_apart compares the arguments of two applications of one data type (unify.rs). Tests: search_bench::proof_use_of_inspect_in_lines_from_searches_without_internal_errors (fails before, ~30 s), examples/reject/unify-last-arguments-data-arguments-differ.sw (before: the message showed the bad solution True.code = True.code).\n\nModel result: Opus, worked, 30 min for both (est. 60). Cause: unify.rs first_order's types_apart compared only outer shapes, so search solved a Char unknown with a Told; pair eta turned the stuck .code into a panic. Fix: types_apart compares a data type's arguments (sure-different only). Repro tests: search_bench::proof_use_of_inspect_in_lines_from_searches_without_internal_errors, examples/reject/unify-last-arguments-data-arguments-differ.sw. Verified on main: full reject + accepted sweeps, unify, held_size, recursion, hash_stability prelude/examples, the search test, nesting: 77; tools/fmt check --no-cache: 150. Follow-up SW-5485.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "2082182a8 cc325c4bd 009ad9dae 550dd1077"
+      ]
     },
     {
       "id": 5474,
@@ -35450,7 +35452,7 @@
     {
       "id": 5481,
       "title": "fuzz:elab internal error: 'variable at level 18446744073709551615 read back with 0 in scope' (value.rs:5545, a level of -1 quoted outside its context) on a mutation of accept/field-defaults.sw",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5473",
       "labels": [
@@ -35459,10 +35461,12 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reproduce: task fuzz:elab CASES=15000 SEED=0x12021 (case 14082, rng state 0x83f960a481f82f4c, from accept/field-defaults.sw); FUZZ_CASE-style replay if the harness offers one. Found overnight 2 Dec 2026 at 54e14d3d1 (D3854). Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-replay.log. Possibly related to SW-5473 (also an internal error in evaluation after the day's eta/inference merges).\n\nLane (Opus, 2 Dec): defaults::construct put unused() in env for a field no later field type mentions, but ctor_with_defaults evaluates the result indices in that env; a field only the result mentions (Floor [n] [m] {below: Tower m, name := …}: Tower (Succ n)) gave a wrong type and the mismatch message panicked reading the placeholder. Fix keeps such fields, as check.rs's plain path already did. Test: examples/accept/field-default-index-field.sw (panics before). Not related to SW-5473 beyond both being internal errors.",
+      "body": "Reproduce: task fuzz:elab CASES=15000 SEED=0x12021 (case 14082, rng state 0x83f960a481f82f4c, from accept/field-defaults.sw); FUZZ_CASE-style replay if the harness offers one. Found overnight 2 Dec 2026 at 54e14d3d1 (D3854). Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-replay.log. Possibly related to SW-5473 (also an internal error in evaluation after the day's eta/inference merges).\n\nLane (Opus, 2 Dec): defaults::construct put unused() in env for a field no later field type mentions, but ctor_with_defaults evaluates the result indices in that env; a field only the result mentions (Floor [n] [m] {below: Tower m, name := …}: Tower (Succ n)) gave a wrong type and the mismatch message panicked reading the placeholder. Fix keeps such fields, as check.rs's plain path already did. Test: examples/accept/field-default-index-field.sw (panics before). Not related to SW-5473 beyond both being internal errors.\n\nFixed with SW-5473 (same lane): defaults.rs construct stored a placeholder for a field only the result type mentions; now kept. Repro examples/accept/field-default-index-field.sw. Verified as SW-5473.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "2082182a8 cc325c4bd 009ad9dae 550dd1077"
+      ]
     },
     {
       "id": 5482,
@@ -35557,7 +35561,7 @@
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "Asked by the AoC 2018 session, relaying Matt, 2 Dec 2026: it takes the three Year2018 sites itself. Sonnet.",
+      "body": "Asked by the AoC 2018 session, relaying Matt, 2 Dec 2026: it takes the three Year2018 sites itself. Sonnet.\n\nSites (orchestrator's 1 Dec sweep, confirmed by the AoC 2018 session): Common GridAround.sw:43; GridCells.sw:286, 333, 368, 376; 2020 Day07/Proofs/Part1.sw:130, Day20/Proofs/Monsters.sw:242; 2021 Day09/Proofs/Facts.sw:20, Part1.sw:24, Day11/Proofs/Parts.sw:123; 2024 Day06/Proofs/Sightlines.sw:92, Day09/Proofs/FreeSpace.sw:135, Day16/Proofs/Part2.sw:179, Day17/Proofs/Run.sw:20; 2025 Day08/Proofs/Sizes.sw:47, 93; NOTES-2020.md:205, 487 (line numbers as of 1 Dec). 2018's approach: keep a split where the proof uses the split names; otherwise pair.fst/pair.snd.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
