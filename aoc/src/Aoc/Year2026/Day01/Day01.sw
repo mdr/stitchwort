@@ -26,7 +26,7 @@ def solvePart1 (ids: List ContainerId): {Fail} Nat := idCounts ids |> .sortOnDes
 def solvePart2 (ids: List ContainerId): {Fail} Nat := idCounts ids |> .sortOn .snd |> productOfFirstThree
 
 --| Each different ID with how often it occurs.
-def idCounts (ids: List ContainerId): List (ContainerId, Nat) := ids.toBag.counts |> .toList
+def idCounts (ids: List ContainerId): List (ContainerId, Nat) := ids.toBag.counts.toList
 
 --| The product of the first three IDs of a ranking. Ties among those three
 --| don't change the product; a tie between the third and the fourth does,
