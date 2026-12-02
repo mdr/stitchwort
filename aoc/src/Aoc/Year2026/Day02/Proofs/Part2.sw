@@ -63,7 +63,7 @@ theorem furthestFirstSorted ∀ (program: Program):
 --| The program put furthest-first is one the Elves' trick allows.
 theorem furthestFirstRearranged ∀ (program: Program): Rearranged program (furthestFirst program) := (
   List.sortOnPerm program .backFromRed,
-  sortedFurthest 0 (furthestFirst program) (furthestFirstSorted program) (_ _ => arithmetic)
+  sortedFurthest (position := 0) (furthestFirst program) (furthestFirstSorted program) (_ _ => arithmetic)
 )
 
 --| Two furthest-first orders of the same instructions are the same order:
@@ -100,11 +100,12 @@ theorem furthestUnique ∀ (position: Nat) (a b: Program)
 --| is where the robot ends up following it.
 theorem part2Correct ∀ (program arranged: Program)
     (rearranged: Rearranged program arranged):
-    solvePart2 program = simulateRobot 0 arranged :=
+    solvePart2 program = simulateRobot (position := 0) arranged :=
   let (ours, oursFurthest) := furthestFirstRearranged program
   let (theirs, theirsFurthest) := rearranged
   let same :=
-    furthestUnique 0
+    furthestUnique
+      (position := 0)
       (furthestFirst program)
       arranged
       (List.permTrans _ _ _ ours (List.permSym _ _ theirs))

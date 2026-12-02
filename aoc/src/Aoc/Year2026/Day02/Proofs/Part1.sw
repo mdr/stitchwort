@@ -62,6 +62,6 @@ theorem movesAgree ∀ (position: Nat) (program: Program):
       rewrite List.sumByCons then rewrite landed at later then arithmetic [moved, later]
 
 --| Part 1's answer is where the robot ends up, starting at waypoint 0.
-theorem part1Correct ∀ (program: Program): solvePart1 program = simulateRobot 0 program :=
-  let fromStart := movesAgree 0 program
+theorem part1Correct ∀ (program: Program): solvePart1 program = simulateRobot (position := 0) program :=
+  let fromStart := movesAgree (position := 0) program
   arithmetic [fromStart]
