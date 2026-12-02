@@ -36165,15 +36165,15 @@
     {
       "id": 5519,
       "title": "AoC: delete the arms the new W-UNREACHABLE flags for number equations (SW-5512), and a core-warning guard: the_library_has_no_unreachable_arms didn't see core/prelude warnings, which reach every user check",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": ".claude/worktrees/scratch-sw-5519",
       "labels": [
         "kind:cleanup",
         "impact:low"
       ],
       "epic": "aoc-common",
-      "body": "From SW-5512, 2 Dec 2026. Grep's lower bound: Common/Proofs/Placement; 2020 Day16/Proofs/Unique, Day20/Proofs/Orientations; 2024 Day05/Proofs/Part2, Day17/Proofs/Search, Day22/Proofs/Keys, Day22/Proofs/Step, Day24/Proofs/Sums; 2025 Day02/Proofs/Part2, Day04/Proofs/Rounds, Day09/Proofs/Floor; the whole-aoc check's warnings are the real list (Overmind). aoc/ is the AoC session's: offer it there first. Also: %matchN refutation helpers repeat per theorem (same hashes) — look only if prelude size matters.",
+      "body": "From SW-5512, 2 Dec 2026. Grep's lower bound: Common/Proofs/Placement; 2020 Day16/Proofs/Unique, Day20/Proofs/Orientations; 2024 Day05/Proofs/Part2, Day17/Proofs/Search, Day22/Proofs/Keys, Day22/Proofs/Step, Day24/Proofs/Sums; 2025 Day02/Proofs/Part2, Day04/Proofs/Rounds, Day09/Proofs/Floor; the whole-aoc check's warnings are the real list (Overmind). aoc/ is the AoC session's: offer it there first. Also: %matchN refutation helpers repeat per theorem (same hashes) — look only if prelude size matters.\n\nAoC session (Matt), 2 Dec: go ahead with an orchestrator lane; none of the listed files are in 2018/2026 (theirs). Orchestrator is scanning aoc/ and games/rogue for the real list first (whole check in the background), then a lane deletes the arms.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
