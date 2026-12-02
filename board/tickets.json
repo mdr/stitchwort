@@ -36993,7 +36993,7 @@
     {
       "id": 5564,
       "title": "Cost bounds stage 2: derive f.time beside pure definitions with first-order calls (structural, decreasing, mutual), generated on demand only (when named, then cached, as library equations are); measure check time with and without; the pilot switches to derived ones",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5564",
       "labels": [
@@ -37001,7 +37001,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nProgress (lane, 15:17): f.time derived on demand in crates/elab/src/time.rs from the kernel body (case tree kept, leaf = 1 + calls on the path); decreasing counted one call per step (counter runs the step body, time functions charge f.%step); counter and derivation both leave types and type formers free. Audit: pilot lists + derived text folds + decreasing/mutual/let/if shapes all equal the counter at sizes 0-20. Pilot switched; std hashes unchanged (hash_stability::prelude passes).\n\nDone (lane, 15:24): commits on lane/SW-5564. Tests: cost_audit::* (4), test:example cost-pilot, hash_stability::prelude (std unchanged), codes::every_code_is_listed, codes::entry_examples_check, guide::the_guide_quotes_its_examples_and_the_compiler, check_cache deferred-equation tests (2), function_equations::library_equations_come_out_the_same_whoever_asks: all pass. Check time unchanged within noise.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
