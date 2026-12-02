@@ -37568,7 +37568,7 @@
     {
       "id": 5596,
       "title": "dictionary parameters (an [auto] instance argument such as add: Add a) in time functions: a call through a dictionary method gets E-NO-TIME; give the method's cost as a parameter like a function parameter's",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5596",
       "labels": [
@@ -37579,7 +37579,9 @@
       "body": "From SW-5565 (Opus), 2 Dec 2026.\n\nAoC bounds chain lane L1 (SW-5602): instance methods (Ord.compare, Add.add) refused as 'returns a function'; blocks sortOn, the Bag and sumBy. Priority.\n\nModel result: Opus, worked, 21 min (est. 45). Not done: superclass dictionaries (ord.eq), a method passed as a function value (Mul.mul in List.product).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "8a7e86cd1 eb65e8c22 b9eb68043 ced8d6612 4a02a1181"
+      ]
     },
     {
       "id": 5597,
