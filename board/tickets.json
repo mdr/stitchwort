@@ -1,5 +1,5 @@
 {
-  "next": 5522,
+  "next": 5523,
   "tickets": [
     {
       "id": 47,
@@ -36067,7 +36067,7 @@
     {
       "id": 5513,
       "title": "Compiler-made pipes (Piped with dot: false that the source never wrote: rewrite's EqFlipped flip and others) never report 'the value piped in … |>'; replace SW-5505's message-text match in rewrite.rs flip_failed with a structural marker on the Piped, name the uninferred argument (f), and find the other compiler-made flips",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5513",
       "labels": [
@@ -36075,10 +36075,12 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From the SW-5505 review, 2 Dec 2026: flip_failed matches error.message.starts_with(\"the value piped in\"), which breaks silently if the wording changes, and any type mismatch in the flip is relabelled as an uninferred function.",
+      "body": "From the SW-5505 review, 2 Dec 2026: flip_failed matches error.message.starts_with(\"the value piped in\"), which breaks silently if the wording changes, and any type mismatch in the flip is relabelled as an uninferred function.\n\nMerged (Overmind's third D3866 lane): Piped.dot → origin: PipeOrigin (Pipe, Dot, Made(callback)); piped_mismatch says 'piped'/|> only for Pipe/Dot; compiler-made sites (check.rs _ args, calc.rs combine, rewrite.rs EqFlipped, rewrite/under.rs) give their own wording; flip_failed's text match gone; rewrite's flip_mismatch keeps SW-5505's wording only when an unknown is applied to arguments. No second reject example (other sites unreachable from source). Not done: naming the argument f. Verified on main: full reject + accepted sweeps, rewrite/calc proofs, prelude: 12; clippy. Model result: Sonnet (Overmind), worked, 40 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "4a20900a5"
+      ]
     },
     {
       "id": 5514,
@@ -36213,6 +36215,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-5494, 2 Dec 2026 (~10 min lost).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5522,
+      "title": "The != reading: opposite.read gives (a == b) = False and needs .read.read for a ≠ b, and the message says 'add .read' to a term that has it; and cases on h: (a == b) = True could point to .read and rewrite",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5493, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
