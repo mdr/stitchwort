@@ -36434,9 +36434,9 @@
     {
       "id": 5531,
       "title": "Operator hover follow-ups (SW-5527): resolve <, <=, >, >= to the Ord method and ++ to Text/List.append; keep the operators map in the check cache so replayed library files show the function too; give |> its type; record the operator token's span in Expr::Binary instead of re-lexing",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5531",
       "labels": [
         "kind:improvement",
         "impact:low"
@@ -37268,9 +37268,9 @@
     {
       "id": 5580,
       "title": "f.time follows the runtime (D3873's principle) for constants and if-glue: (a) a constant (no parameters) is charged as the runtime computes it: check whether JS/native compute top-level constants once, and make counter and derivation agree with that; (b) if/==/< glue: Decidable.elim compiles to a branch (crates/js/src/expr.rs:361), so 'if n < 3' should cost the comparison, not 5 calls; make derivation, counter and docs/syntax.md's 'Time functions' agree; add each shape to cost_audit SHAPES",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5580",
       "labels": [
         "kind:improvement",
         "impact:medium"
@@ -37284,15 +37284,15 @@
     {
       "id": 5581,
       "title": "Cost counter counts calls inside proof arguments (reference.rs Term::App evaluates every argument) while f.time correctly doesn't (proofs are erased): skip proof arguments in the counter; add a shape with a call in a proof argument to cost_audit",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5580",
       "labels": [
         "kind:bug",
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "SW-5564 review finding 2.",
+      "body": "SW-5564 review finding 2.\n\nFolded into SW-5580's lane (both change the counter in reference.rs).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
