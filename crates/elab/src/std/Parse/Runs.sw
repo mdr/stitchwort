@@ -2524,8 +2524,6 @@ theorem Parse.runsRepeatFrom ∀ (p: () → {Parse t} a) (extra: Nat) (rest: Lis
   match count, required, runs with
     | Zero, [], runs => state starts honest =>
       Parse.runsRepeatOptional p rest extra optional found optionalRuns state starts honest
-    | Zero, [step, ..steps], runs => state starts honest => Void.impossible (arithmetic [counted])
-    | Succ more, [], runs => state starts honest => Void.impossible (arithmetic [counted])
     | Succ more, [(read, v), ..steps], Both runsP later => state starts honest =>
       let value: found.reverse ++ [v, ..(Parse.stepValues steps ++ Parse.stepValues optional)]
         = [v, ..found].reverse ++ (Parse.stepValues steps ++ Parse.stepValues optional) :=

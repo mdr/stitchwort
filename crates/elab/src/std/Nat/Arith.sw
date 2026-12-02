@@ -608,7 +608,6 @@ theorem Nat.addSelfNotSelf ∀ (a: Nat) (h: 1 ≤ a) (e: a + a = a): Void :=
       (Nat.leCongLeft (a + 1) (Succ a) (a + a) (Nat.addOne a) (Nat.leAddCong a 1 a h)))
 
 theorem Nat.doubleNotOne ∀ (k: Nat) (e: k + k = 1): Void := match k with
-  | Zero => Nat.zeroNotSucc 0 e
   | Succ k => Nat.succNotZero (k + k) (Eq.trans (Nat.addSucc k k).flipped (Nat.succInjective e))
 
 theorem Nat.posOfDouble ∀ (k n: Nat) (e: k + k = n) (h: 1 ≤ n): 1 ≤ k := match k with
@@ -788,9 +787,7 @@ theorem Nat.addNeZeroLeft ∀ (a b: Nat) (nonzero: (a == 0) = False): (a + b == 
   | Succ k => byComputing
 
 --| A sum is 0 only when both terms are.
-theorem Nat.addEqZero ∀ (a b: Nat) (h: a + b = 0): (a = 0) ∧ (b = 0) := match a with
-  | Zero => Both byComputing h
-  | Succ a => Void.impossible (Nat.succNotZero (a + b) h)
+theorem Nat.addEqZero ∀ (a b: Nat) (h: a + b = 0): (a = 0) ∧ (b = 0) := match a with | Zero => Both byComputing h
 
 theorem Nat.eqIsEqualExample: (Succ 4 == Succ 2) = (4 == 2) := Eq.trans (Nat.eqIsEqual 5 3) (Nat.eqIsEqual 4 2).flipped
 

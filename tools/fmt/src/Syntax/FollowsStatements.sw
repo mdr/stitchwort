@@ -295,18 +295,6 @@ theorem followsLocalDefMatch ∀ (attributes twinAttributes: List Attributes)
           Parse.followsDone (alikeLocalDef attributes twinAttributes attributeses header twinHeader _ _ parts)
         | Arms arms, Arms armsTwin =>
           Parse.followsDone (alikeLocalDef attributes twinAttributes attributeses header twinHeader _ _ parts)
-        | Primitive, Assigned colonEqTwin valueTwin =>
-          let clash := primitive
-          cases
-        | Primitive, Arms armsTwin =>
-          let clash := primitive
-          cases
-        | Assigned colonEq value, Primitive =>
-          let clash := primitive
-          cases
-        | Arms arms, Primitive =>
-          let clash := primitive
-          cases
         | Assigned colonEq value, Arms armsTwin =>
           let clash := primitive
           cases

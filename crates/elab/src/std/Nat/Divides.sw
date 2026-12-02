@@ -126,14 +126,12 @@ theorem Nat.divLt ∀ (n k: Nat) (h0: 0 < n) (h1: 1 < k): n / k < n := match n w
 theorem Nat.mulEqZero ∀ (m n: Nat) (h: m * n = 0): (m = 0) ∨ (n = 0) := match m, n with
   | Zero, n => Inl byComputing
   | Succ m, Zero => Inr byComputing
-  | Succ m, Succ n => arithmetic [Nat.leMulPos (Succ m) (Succ n) (arithmetic)]
 
 --| A square is 0 only for 0.
 theorem Nat.mulSelfZero ∀ (n: Nat) (h: n * n = 0): n = 0 := match Nat.mulEqZero n n h with | Inl z | Inr z => z
 
 --| A square is 1 only for 1.
 theorem Nat.mulSelfOne ∀ (n: Nat) (square: n * n = 1): n = 1 := match n with
-  | 0 => Void.impossible arithmetic
   | 1 => byComputing
   | Succ (Succ more) =>
     Void.impossible (arithmetic [Nat.leMulRight 2 (Succ (Succ more)) (Succ (Succ more)) (arithmetic)])

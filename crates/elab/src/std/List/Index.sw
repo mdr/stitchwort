@@ -108,8 +108,6 @@ theorem List.extGetOr ∀ (d: a) (xs ys: List a)
     xs = ys :=
   match xs, ys with
     | [], [] => byComputing
-    | [], [y, ..ys] => Void.impossible (Nat.zeroNotSucc (List.length ys) e)
-    | [x, ..xs], [] => Void.impossible (Nat.succNotZero (List.length xs) e)
     | [x, ..xs], [y, ..ys] =>
       Eq.trans
         (Eq.cong (z => [z, ..xs]) (h 0 byComputing))

@@ -4,9 +4,7 @@
 -- `Bool.toNatAnd` states its result with.
 
 --| A `Bool` whose `toNat` is 0 is `False`.
-theorem Bool.toNatEqZero ∀ (b: Bool) (h: Bool.toNat b = 0): b = False := match b with
-  | False => byComputing
-  | True => (Nat.succNotZero 0 h).impossible
+theorem Bool.toNatEqZero ∀ (b: Bool) (h: Bool.toNat b = 0): b = False := match b with | False => byComputing
 
 --| `toNat` of a conjunction: the second `Bool`'s count, kept only when the
 --| first holds.

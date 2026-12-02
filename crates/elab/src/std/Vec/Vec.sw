@@ -172,8 +172,6 @@ theorem Vec.toListFromListN ∀ (n: Nat) (xs: List a) (ok: List.length xs = n): 
   match n, xs with
     | Zero, [] => byComputing
     | Succ k, [x, ..xs] => Eq.cong (Cons x) (Vec.toListFromListN k xs (Nat.succInjective ok))
-    | Zero, [x, ..xs] => Void.impossible (Nat.succNotZero (List.length xs) ok)
-    | Succ k, [] => (Nat.zeroNotSucc k ok).impossible
 
 theorem Vec.toListFromList ∀ (xs: List a): Vec.toList (Vec.fromList xs) = xs :=
   Vec.toListFromListN (List.length xs) xs byComputing

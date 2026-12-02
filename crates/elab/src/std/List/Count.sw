@@ -163,7 +163,6 @@ theorem List.countNone ∀ (xs: List a) (p: a → Bool) (none: ∀ (x ∈ xs) =>
 
 theorem List.anyEmpty ∀ (xs: List a) (p: a → Bool) (empty: List.length xs = 0): List.any xs p = False := match xs with
   | [] => byComputing
-  | [x, ..rest] => Void.impossible (Nat.succNotZero (List.length rest) empty)
 
 --| The length of a `flatMap` is the sum of the lengths of the lists it joins.
 theorem List.lengthFlatMap ∀ (f: a → List b) (xs: List a):

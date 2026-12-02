@@ -36043,7 +36043,7 @@
     {
       "id": 5512,
       "title": "W-UNREACHABLE for arms ruled out by an equation of numbers (Succ k = 0), and a sweep deleting the arms it flags (std core Compare.sw Ordering.indexInjective, Ord.sw Bool.toNatInjective, ~93 zeroNotSucc/succNotZero arms across std, aoc/, tools/fmt, examples)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5512",
       "labels": [
@@ -36051,7 +36051,7 @@
         "impact:medium"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5506, 2 Dec 2026: since SW-5506, leaving such an arm out is accepted, but a written one doesn't warn (impossible_reason passes numbers=false). Orchestrator's call (the rule is syntax.md's own; this closes the gap): turn it on, delete the flagged arms. Arms with Succ a = Succ b underneath still need writing. Whole-project measurement (std audit, aoc/ and rogue checks) goes to the verifier/Overmind, not the lane; aoc/ part coordinated with the AoC session.",
+      "body": "From SW-5506, 2 Dec 2026: since SW-5506, leaving such an arm out is accepted, but a written one doesn't warn (impossible_reason passes numbers=false). Orchestrator's call (the rule is syntax.md's own; this closes the gap): turn it on, delete the flagged arms. Arms with Succ a = Succ b underneath still need writing. Whole-project measurement (std audit, aoc/ and rogue checks) goes to the verifier/Overmind, not the lane; aoc/ part coordinated with the AoC session.\n\nLane (Opus, 2 Dec): impossible_reason counts number equations (the numbers flag on equates_different_ctors is gone). Deleted 43 std arms (incl. core Compare.sw 4, Ord.sw 2), 4 in tools/fmt Syntax/FollowsStatements.sw (BodyTag clashes), 1 in examples/accept/match-not-in-goal.sw (already warned as Succ n = 0). New example accept/unreachable-arm-numbers.sw (no warning on main's binary). Prelude hashes move for the edited theorems only. aoc/ left alone; candidate files for the AoC session: Common/Proofs/Placement, 2020 Day16 Unique, Day20 Orientations, 2024 Day05 Part2, Day17 Search, Day22 Keys+Step, Day24 Sums, 2025 Day02 Part2, Day04 Rounds, Day09 Floor (grep only; arms using arithmetic aren't found by grep).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

@@ -4,7 +4,6 @@
 -- It warns, showing the goal where the expression was looked for. Written as
 -- the goal shows it, or with the equation used, it doesn't warn.
 import Std (Bool, Nat)
-import Std.Void (impossible)
 
 def double (n: Nat): Nat := n + n
 
@@ -17,8 +16,7 @@ theorem found ∀ (n: Nat): double n = n + n := match h: n + n with
   | Succ k => byComputing
 
 theorem equationUsed ∀ (n: Nat): n = n := match h: Succ n with
-  | Zero => impossible (Nat.succNotZero n h)
-  | Succ k => byComputing
+  | Succ k => (Nat.succInjective h).trans (Nat.succInjective h).flipped
 
 -- Nothing in the goal or in `b`'s type could be a `Bool`, so the expression
 -- isn't computed (SW-1096). It might have computed to the variable `b`, and

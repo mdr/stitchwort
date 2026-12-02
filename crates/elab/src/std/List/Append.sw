@@ -290,9 +290,7 @@ theorem List.anyAppend ∀ (xs ys: List a) (p: a → Bool):
 
 theorem List.anyAppendExample: List.any (List.append [1, 2] [3]) (x => x == 3) = (False ∨ True) := byComputing
 
-theorem List.lengthZero ∀ (xs: List a) (h: List.length xs = 0): xs = [] := match xs with
-  | [] => byComputing
-  | [y, ..ys] => Void.impossible (Nat.succNotZero (List.length ys) h)
+theorem List.lengthZero ∀ (xs: List a) (h: List.length xs = 0): xs = [] := match xs with | [] => byComputing
 
 theorem List.transposeNNil ∀ (n: Nat): List.transposeN n ([]: List (List a)) = List.replicate n [] := match n with
   | Zero => byComputing
@@ -354,7 +352,6 @@ theorem List.transposeNCons ∀ (heads: List a) (h: Nat) (cols: List (List a))
     List.transposeN h [heads, ..cols] = List.zipWith heads (List.transposeN h cols) Cons :=
   match heads, h with
     | [], Zero => byComputing
-    | [], Succ m => (Nat.zeroNotSucc m hl).impossible
     | [x, ..xs], Succ m =>
       Eq.cong
         (Cons [x, ..List.filterMap cols (.get 0)])
