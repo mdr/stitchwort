@@ -37079,7 +37079,7 @@
     {
       "id": 5568,
       "title": "Playground re-check after an edit still takes ~1 s (an edit of an AoC proof file: 3 ticks of ~460 ms in the browser test's phases); SW-1382's native gains (~85 ms) didn't show there: profile where the playground's ticks go",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5568",
       "labels": [
@@ -37087,7 +37087,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1382's verification, 2 Dec 2026: 'an edit of Proofs/Part1.sw published after 973 ms; phases ticks 3, tickMs 459'.",
+      "body": "From SW-1382's verification, 2 Dec 2026: 'an edit of Proofs/Part1.sw published after 973 ms; phases ticks 3, tickMs 459'.\n\nProfiled (docs/reviews/SW-5568-playground-recheck.md): of ~970 ms, 500 ms is @codemirror/lsp-client's fixed autoSync debounce, ~415 is one real re-elaboration of the Proofs namespace (wasm ~1.5x native), 31 a replay. Fixed the debounce (30 ms): 973 -> ~600 ms measured. Program-file edit in wasm: ~105 ms tick, as native.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

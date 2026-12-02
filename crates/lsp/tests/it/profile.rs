@@ -46,7 +46,10 @@ fn body() {
     for d in ["src", "inputs", "examples"] {
         walk(&root.join(d), &root, &mut files);
     }
-    let day = "src/Aoc/Year2025/Day02/Day02.sw";
+    // SW5568_FILE: another file of `aoc/` to edit (the playground's measurement, SW-5568).
+    let day =
+        std::env::var("SW5568_FILE").unwrap_or_else(|_| "src/Aoc/Year2025/Day02/Day02.sw".into());
+    let day = day.as_str();
     let own = files[day].clone();
     let memory = Arc::new(stitchwort_lsp::Memory::default());
     memory.add(MemoryProject {
@@ -89,9 +92,9 @@ fn body() {
             ticks += 1;
             tt.push(t1.elapsed().as_secs_f64());
             if first_pub.is_none()
-                && out
-                    .iter()
-                    .any(|m| m.contains("publishDiagnostics") && m.contains("Day02.sw"))
+                && out.iter().any(|m| {
+                    m.contains("publishDiagnostics") && m.contains(day.rsplit('/').next().unwrap())
+                })
             {
                 first_pub = Some(t.elapsed());
             }
