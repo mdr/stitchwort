@@ -93,7 +93,7 @@ theorem Maze.holdsListed ∀ (maze: Maze) (reindeer: Reindeer)
         position
         ({ position, facing }: Reindeer)
         maze.openTiles.toList
-        (Map.memKeysOfContains maze.openTiles.items position holds)
+        ((Set.memToList maze.openTiles position).backward holds)
         (List.memMap headings facing (headingsComplete facing) (way => ({ position, facing = way }: Reindeer)))
 
 --| What `forward` gives stands on an open tile...

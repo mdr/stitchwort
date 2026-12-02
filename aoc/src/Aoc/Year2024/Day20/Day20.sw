@@ -88,7 +88,7 @@ def Racetrack.graph (racetrack: Racetrack): Graph Position := {
   edges = racetrack.edges,
   states = racetrack.track.toList,
   listed = position next weight edge =>
-    Map.memKeysOfContains racetrack.track.items next (racetrack.edgeOnTrack position next weight edge)
+    (Set.memToList racetrack.track next).backward (racetrack.edgeOnTrack position next weight edge)
 }
 
 --| The fewest picoseconds from the start to each track position.

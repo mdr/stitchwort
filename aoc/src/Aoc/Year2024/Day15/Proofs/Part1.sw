@@ -69,9 +69,9 @@ theorem moveCount ∀ (warehouse: Warehouse) (direction: Direction):
               (warehouse.boxes.size + 1)
               free
               found
-          rewrite Map.sizeRemove (Map.insert warehouse.boxes.items free ()) (warehouse.robot.step direction),
+          rewrite Set.sizeRemove (Set.insert warehouse.boxes free) (warehouse.robot.step direction),
               nextAfterInsert warehouse.boxes free (warehouse.robot.step direction) facts.right,
-              Map.sizeInsert warehouse.boxes.items free (),
+              Set.sizeInsert warehouse.boxes free,
               And.left facts then
             arithmetic
 

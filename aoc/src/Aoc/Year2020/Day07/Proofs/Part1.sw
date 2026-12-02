@@ -160,7 +160,7 @@ theorem part1Rules ∀ (rules: Rules): Spec.Part1 rules.all (solvePart1 rules) :
   let outside := rules.outside shinyGold
   Witness outside.toList
     (Both
-      (Map.keysDistinct outside.items)
+      (Set.toListDistinct outside)
       (Both
         (colour =>
           {
@@ -169,4 +169,4 @@ theorem part1Rules ∀ (rules: Rules): Spec.Part1 rules.all (solvePart1 rules) :
             backward = can =>
               (Set.memToList outside colour).backward ((outsideCanContain rules shinyGold colour).backward can)
           })
-        (Map.lengthKeys outside.items).flipped))
+        (Set.sizeToList outside)))

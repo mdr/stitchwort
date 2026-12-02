@@ -52,15 +52,15 @@ theorem representsCong ∀ [sightlines: Sightlines] [has other: Position → Boo
     Represents sightlines other :=
   row column => rewrite <- same { row, column } then represents row column
 
---| Folding `add` over entries adds each of their keys.
-theorem foldRepresents ∀ (entries: List (Position, ())) (sightlines: Sightlines) (has: Position → Bool)
+--| Folding `add` over positions adds each of them.
+theorem foldRepresents ∀ (keys: List Position) (sightlines: Sightlines) (has: Position → Bool)
     (represents: Represents sightlines has):
-    Represents (Map.Spec.foldLeft (acc key unit => Sightlines.add acc key) sightlines entries) (position =>
-      has position || entries.any (entry => isAt entry.fst.row entry.fst.column position)) :=
-  match entries with
+    Represents (List.foldLeft keys sightlines Sightlines.add) (position =>
+      has position || keys.any (key => isAt key.row key.column position)) :=
+  match keys with
     | [] => row column => representsCong (position => Eq.flipped (Bool.orFalse (has position))) represents row column
-    | [(key, unit), ..rest] => row column =>
-      let hasRest := (position: Position) => rest.any (entry => isAt entry.fst.row entry.fst.column position)
+    | [key, ..rest] => row column =>
+      let hasRest := (position: Position) => rest.any (other => isAt other.row other.column position)
       representsCong
         (position => orShift (isAt key.row key.column position) (has position) (hasRest position))
         (foldRepresents rest
@@ -77,23 +77,19 @@ theorem isAtSound ∀ (key position: Position) (here: isAt key.row key.column po
   let Both sameRow sameColumn := here
   positionExt position key sameRow.read sameColumn.read
 
---| A set has a position when one of its entries is at it.
+--| A set has a position when one of its positions is at it.
 theorem containsEntries ∀ (obstructions: Set Position) (position: Position):
-    (False || obstructions.items.toList.any (entry => isAt entry.fst.row entry.fst.column position))
-      = (position ∈ obstructions) :=
+    (False || obstructions.toList.any (key => isAt key.row key.column position)) = (position ∈ obstructions) :=
   match has: obstructions.contains position with
-    | True => Witness (position, ()) (Both ((Set.containsToList obstructions position).forward has) (isAtSelf position))
+    | True => Witness position (Both ((Set.memToList obstructions position).backward has) (isAtSelf position))
     | False =>
-      match found: (Map.toList obstructions.items).any (entry => isAt entry.fst.row entry.fst.column position) with
+      match found: obstructions.toList.any (key => isAt key.row key.column position) with
         | False => byComputing
         | True =>
-          let Witness entry (Both inList hit) := found
-          match entry with
-            | (key, unit) =>
-              let entryIs: (key, unit) = (position, ()) := rewrite isAtSound key position hit, Set.unitEq unit ()
-              Eq.flipped
-                (Eq.trans has.flipped
-                  ((Set.containsToList obstructions position).backward (rewrite <- entryIs then inList)))
+          let Witness key (Both inList hit) := found
+          Eq.flipped
+            (Eq.trans has.flipped
+              ((Set.memToList obstructions position).forward (rewrite isAtSound key position hit then inList)))
 
 theorem emptyRepresents: Represents ({ byRow = Map.empty, byColumn = Map.empty }: Sightlines) (position => False) :=
   row column => Both byComputing byComputing
@@ -101,20 +97,10 @@ theorem emptyRepresents: Represents ({ byRow = Map.empty, byColumn = Map.empty }
 --| The program's sightlines represent its obstructions.
 theorem ofRepresents ∀ (obstructions: Set Position):
     Represents (Sightlines.of obstructions) (position => position ∈ obstructions) :=
-  let folded: Sightlines.of obstructions
-    = Map.Spec.foldLeft
-      (acc key unit => Sightlines.add acc key)
-      ({ byRow = Map.empty, byColumn = Map.empty }: Sightlines)
-      (Map.toList obstructions.items) :=
-    Map.foldLeftToList
-      (acc key unit => Sightlines.add acc key)
-      ({ byRow = Map.empty, byColumn = Map.empty }: Sightlines)
-      obstructions.items
-  rewrite folded then
+  rewrite Set.foldLeftToList obstructions ({ byRow = Map.empty, byColumn = Map.empty }: Sightlines) Sightlines.add then
     representsCong
       (containsEntries obstructions)
-      (foldRepresents
-        (Map.toList obstructions.items)
+      (foldRepresents obstructions.toList
         ({ byRow = Map.empty, byColumn = Map.empty }: Sightlines)
         (position => False)
         emptyRepresents)

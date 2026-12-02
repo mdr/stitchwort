@@ -125,7 +125,7 @@ theorem threeListed ∀ (set: Set Computer)
       → second ≠ third
       → goal):
     goal :=
-  let distinct: List.Distinct set.toList := Map.keysDistinct set.items
+  let distinct: List.Distinct set.toList := Set.toListDistinct set
   let sized: set.toList.length = 3 := rewrite <- Set.sizeToList set then three
   match keys: set.toList with
     | [_] | [_, _] | [_, _, _, _, .._] => Void.impossible (arithmetic [sized])
