@@ -37145,7 +37145,7 @@
     {
       "id": 5574,
       "title": "Re-checks after an edit (rewind) print hover texts differently from a fresh check after SW-5559 + SW-1382: a type reads 'Gap.A.two = 2' after a rewind and 'two = 2' fresh; rewind::an_importer_is_checked_against_a_broken_declarations_stand_in and rewind::repeated_edits_of_an_early_namespace_rewind_exactly fail on main",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5574",
       "labels": [
@@ -37153,7 +37153,7 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "From the batch verifier, 2 Dec 2026 ~14:40. SW-5559 records texts eagerly at leave_namespace (Elaborator::record_symbol_texts, nav.texts); SW-1382's rewind/fresh_answers path likely replays without re-recording or keeps stale ones.",
+      "body": "From the batch verifier, 2 Dec 2026 ~14:40. SW-5559 records texts eagerly at leave_namespace (Elaborator::record_symbol_texts, nav.texts); SW-1382's rewind/fresh_answers path likely replays without re-recording or keeps stale ones.\n\n\nLane (Opus), 2 Dec 14:38: cause was the check cache's replay path (elaborate_namespace_cached) clearing the file's imports right after its doc links, before leave_namespace ran record_symbol_texts; after a rewind the namespaces are replayed from the cache, so B's texts were printed with no imports (Gap.A.two). Fix: the replay leaves the imports for leave_namespace to clear, as elaborating does. Both failing tests shown failing before, passing after; rest of rewind::, hover_scope::, navigation::, doc_links::, live_references pass.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
