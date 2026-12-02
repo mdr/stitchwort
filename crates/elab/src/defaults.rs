@@ -551,8 +551,14 @@ pub(crate) fn construct(
                 terms.push((term, cx.level()));
             }
             let (last, at) = terms.last().expect("just pushed");
+            // The result's indices are evaluated in `env` too
+            // (`ctor_with_defaults`), so a field only they mention is kept.
+            let k = ctor.fields.len();
             env.push(
-                if kernel::later_types_mention(&ctor.fields, i) || needed.contains(&i) {
+                if kernel::later_types_mention(&ctor.fields, i)
+                    || needed.contains(&i)
+                    || ctor.result.iter().any(|r| r.mentions(k - 1 - i))
+                {
                     cx.eval(&last.shift(&g, cx.level() - at, 0)?)?
                 } else {
                     unused()

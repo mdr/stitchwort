@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+data Main.Tower 340808395a637f7f8ddac3bedb24b56bee2e62ef9874a0a483e7c9e3dcd16456
+Main.Tower.name 96fc340e3fb03127fe2714d4ed71be45e7fd8ad187d225b9600116908d993b57
+Main.Tower.Ground.name%default 1b858d336ef7b8715b60849dd1a41491e4db7552ea2a4c0eb9f9ccf1443507ce
+Main.Tower.Floor.name%default b6f2d25f5e2b9484f8f21e3be6e03790374f20e28b6fed4d13494158127557c6
+Main.floor 403ebc3cd5293b2469e4a5a55b5b1ce84598fa4f91d363b34f2b4171903d6a44
+Main.nameOf eedf1171af81cffcf997a20fc2ec0024612853b3f61c740e08830e89b22202ef
+Main.test "the default fills in" 719dca5ab661bfe79720f861b231daae1445feb0020ce49807752931ee9a5463
