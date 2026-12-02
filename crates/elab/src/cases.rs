@@ -1678,6 +1678,20 @@ struct CtorEquation {
     d: DataId,
     left: (usize, Vec<Value>),
     right: (usize, Vec<Value>),
+    /// For an equation whose sides start with the same constructor (`Succ a
+    /// = Succ b`) but clash once injectivity has peeled it: the data types
+    /// and left constructors of the fields reached, outermost first, the
+    /// last one's sides differing. Empty when the sides differ at the top.
+    peeled: Vec<Peeled>,
+}
+
+/// One level of a peeled equation ([`CtorEquation::peeled`]): the field of
+/// the level above that the equation went into, and the data type and left
+/// constructor found there.
+struct Peeled {
+    field: usize,
+    d: DataId,
+    left: usize,
 }
 
 fn ctor_equations(cx: &Ctx, levels: &[usize]) -> Result<Vec<CtorEquation>> {
@@ -1704,24 +1718,13 @@ fn ctor_equation_with(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<Ct
     let Value::Eq(ty, l, r) = force(&g, cx.types[level].clone())? else {
         return Ok(None);
     };
-    let nat = g.env.builtins().nat;
-    let side = |v: Value| -> Option<(DataId, usize, Vec<Value>)> {
-        match v {
-            Value::Ctor(d, c, fields) => Some((d, c, fields.to_vec())),
-            v if numbers => {
-                let (c, fields) = stitchwort_core::native::split_value(&v)?;
-                Some((nat?, c, fields))
-            }
-            _ => None,
-        }
-    };
     let (Some((d, c1, f1)), Some((d2, c2, f2))) = (
-        side(force(&g, (*l).clone())?),
-        side(force(&g, (*r).clone())?),
+        ctor_side(&g, numbers, (*l).clone())?,
+        ctor_side(&g, numbers, (*r).clone())?,
     ) else {
         return Ok(None);
     };
-    if d != d2 || g.data(d).sort() == Sort::Prop || !g.data(d).indices().is_empty() {
+    if d != d2 {
         return Ok(None);
     }
     Ok(Some(CtorEquation {
@@ -1730,13 +1733,106 @@ fn ctor_equation_with(cx: &Ctx, level: usize, numbers: bool) -> Result<Option<Ct
         d,
         left: (c1, f1),
         right: (c2, f2),
+        peeled: Vec::new(),
     }))
 }
 
+/// `v` computed to a constructor of a data type that isn't a proposition or
+/// an indexed family: its data type, constructor and fields. With `numbers`,
+/// a number counts as `Zero` or `Succ` of one.
+fn ctor_side(g: &Ev, numbers: bool, v: Value) -> Result<Option<(DataId, usize, Vec<Value>)>> {
+    let found = match force(g, v)? {
+        Value::Ctor(d, c, fields) => Some((d, c, fields.to_vec())),
+        v if numbers => match stitchwort_core::native::split_value(&v) {
+            Some((c, fields)) => g.env.builtins().nat.map(|nat| (nat, c, fields)),
+            None => None,
+        },
+        _ => None,
+    };
+    Ok(
+        found
+            .filter(|(d, _, _)| g.data(*d).sort() != Sort::Prop && g.data(*d).indices().is_empty()),
+    )
+}
+
+/// The most constructors [`peel`] takes apart on one path: a count of
+/// `Succ`s past this is not refuted (it would be a very long case anyway).
+const PEEL_LIMIT: usize = 256;
+
+/// The most fields [`peel`] looks at in all: past this an equation isn't
+/// refuted, so a big shared structure (`full 28 = full 28` for a tree built
+/// by sharing) costs no more than before.
+const PEEL_BUDGET: usize = 10_000;
+
+/// The fields of two same-constructor sides, `f1` and `f2`, of constructor
+/// `ctor` of `data`, when injectivity takes them apart into a clash of
+/// different constructors: the path to it (`Succ (Succ a) = 1` is `[Succ's
+/// field, Zero against Succ]`). A field whose type mentions an earlier field
+/// is skipped: the helper's `case` on it wouldn't type. `budget` counts the
+/// fields still to look at; at zero the search gives up.
+///
+/// Depth: at most `PEEL_LIMIT + 1` frames, one for each constructor peeled
+/// (`depth` counts them from 0); each frame loops over one constructor's
+/// fields.
+fn peel(
+    g: &Ev,
+    (data, ctor): (DataId, usize),
+    (f1, f2): (&[Value], &[Value]),
+    depth: usize,
+    budget: &mut usize,
+) -> Result<Option<Vec<Peeled>>> {
+    let fields = &g.data(data).ctors()[ctor].fields;
+    for (field, (a, b)) in f1.iter().zip(f2).enumerate() {
+        if *budget == 0 {
+            return Ok(None);
+        }
+        *budget -= 1;
+        if (0..field).any(|earlier| fields[field].1.mentions(earlier)) {
+            continue;
+        }
+        let (Some((d, c1, g1)), Some((d2, c2, g2))) = (
+            ctor_side(g, true, a.clone())?,
+            ctor_side(g, true, b.clone())?,
+        ) else {
+            continue;
+        };
+        if d != d2 {
+            continue;
+        }
+        let here = Peeled { field, d, left: c1 };
+        if c1 != c2 {
+            return Ok(Some(vec![here]));
+        }
+        if depth < PEEL_LIMIT
+            && let Some(mut rest) = peel(g, (d, c1), (&g1, &g2), depth + 1, budget)?
+        {
+            rest.insert(0, here);
+            return Ok(Some(rest));
+        }
+    }
+    Ok(None)
+}
+
 /// The variable at `level`'s equation, if its sides compute to different
-/// constructors, numbers included ([`ctor_equation_with`]).
+/// constructors, numbers included ([`ctor_equation_with`]), or to the same
+/// constructor with fields that [`peel`] into different ones.
 fn different_ctors(cx: &Ctx, level: usize) -> Result<Option<CtorEquation>> {
-    Ok(ctor_equation_with(cx, level, true)?.filter(|eq| eq.left.0 != eq.right.0))
+    let Some(mut eq) = ctor_equation_with(cx, level, true)? else {
+        return Ok(None);
+    };
+    if eq.left.0 != eq.right.0 {
+        return Ok(Some(eq));
+    }
+    let g = cx.g();
+    match peel(&g, (eq.d, eq.left.0), (&eq.left.1, &eq.right.1), 0, &mut {
+        PEEL_BUDGET
+    })? {
+        Some(path) => {
+            eq.peeled = path;
+            Ok(Some(eq))
+        }
+        None => Ok(None),
+    }
 }
 
 /// Whether the variable at `level` has a type that equates two different
@@ -1918,7 +2014,9 @@ fn contradiction(cx: &mut Ctx, eq: CtorEquation, goal: &Value) -> Result<Term> {
     // takes the helper below like any other type's; that is how the lemma
     // itself is proved, by `()`.
     let false_not_true = g.env.registry().def(Builtin::FalseNotTrue);
-    let void_proof = if let (true, Some(lemma)) = (eq.d == bool_data, false_not_true) {
+    let void_proof = if let (true, Some(lemma), true) =
+        (eq.d == bool_data, false_not_true, eq.peeled.is_empty())
+    {
         // `Bool.falseNotTrue h`, or for `h: True = False`, of `h` turned
         // round by `J (y q => y = True) byComputing h`.
         let tru = builtin_ctor(cx, Builtin::True)?;
@@ -1953,19 +2051,7 @@ fn contradiction(cx: &mut Ctx, eq: CtorEquation, goal: &Value) -> Result<Term> {
         let unit = builtin_data(cx, Builtin::Unit)?;
         let void = builtin_data(cx, Builtin::Void)?;
         let trivial = builtin_ctor(cx, Builtin::Trivial)?;
-        let data = g.data(eq.d);
-        let branches: Vec<Branch> = data
-            .ctors()
-            .iter()
-            .enumerate()
-            .map(|(c, ctor)| Branch {
-                names: ctor.fields.iter().map(|(n, _)| n.clone()).collect(),
-                body: Some(Rc::new(Term::data(
-                    if c == eq.left.0 { unit } else { void },
-                    Vec::new(),
-                ))),
-            })
-            .collect();
+        let branches = clash_branches(&g, eq.d, eq.left.0, &eq.peeled, unit, void);
         let left = force(&g, cx.types[eq.level].clone())?;
         let Value::Eq(_, l, _) = left else {
             unreachable!("an equation")
@@ -1979,6 +2065,40 @@ fn contradiction(cx: &mut Ctx, eq: CtorEquation, goal: &Value) -> Result<Term> {
         )
     };
     absurd(cx, void_proof, goal)
+}
+
+/// The branches of a helper that is `Unit` on values shaped like the left
+/// side of an equation and `Void` elsewhere: `Unit` at constructor `left`
+/// of `d` when `peeled` is empty, and otherwise at the constructors it
+/// lists, each looked at in the field the next level goes into.
+///
+/// Depth: one frame for each of `peeled`'s levels, at most `PEEL_LIMIT + 1`.
+fn clash_branches(
+    g: &Ev,
+    d: DataId,
+    left: usize,
+    peeled: &[Peeled],
+    unit: DataId,
+    void: DataId,
+) -> Vec<Branch> {
+    g.data(d)
+        .ctors()
+        .iter()
+        .enumerate()
+        .map(|(c, ctor)| {
+            let body = match peeled.split_first() {
+                Some((next, rest)) if c == left => {
+                    let inner = clash_branches(g, next.d, next.left, rest, unit, void);
+                    Term::Case(ctor.fields.len() - 1 - next.field, next.d, inner.into())
+                }
+                _ => Term::data(if c == left { unit } else { void }, Vec::new()),
+            };
+            Branch {
+                names: ctor.fields.iter().map(|(n, _)| n.clone()).collect(),
+                body: Some(Rc::new(body)),
+            }
+        })
+        .collect()
 }
 
 /// The lemma refuting `eq` when it's an equation of two different

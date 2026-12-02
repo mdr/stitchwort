@@ -940,8 +940,6 @@ theorem List.setNoneMapSomeSamePosition ∀ (u v: List c) (i j: Nat)
     i = j :=
   match u, v, i, j with
     | [x, .._], [y, .._], Zero, Zero => byComputing
-    | [x, .._], [y, .._], Zero, Succ _ => (Option.noneNotSome y (Eq.cong (.headOr None) same)).impossible
-    | [x, .._], [y, .._], Succ _, Zero => (Option.noneNotSome x (Eq.cong (.headOr None) same).flipped).impossible
     | [x, ..u1], [y, ..v1], Succ i1, Succ j1 =>
       Eq.cong Succ (List.setNoneMapSomeSamePosition u1 v1 i1 j1 inU (List.consTailEq _ _ _ _ same))
     | [x, .._], [], Zero, _ => (List.consNotNil _ _ same).impossible

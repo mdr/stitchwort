@@ -128,7 +128,6 @@ theorem threeListed ∀ (set: Set Computer)
   let distinct: List.Distinct set.toList := Set.toListDistinct set
   let sized: set.toList.length = 3 := rewrite <- Set.sizeToList set then three
   match keys: set.toList with
-    | [_] | [_, _] | [_, _, _, _, .._] => Void.impossible (arithmetic [sized])
     | [first, second, third] =>
       let (Both firstOut (Both secondOut unused)) := distinct
       found first second third
