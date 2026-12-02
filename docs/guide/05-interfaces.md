@@ -57,6 +57,19 @@ test "round the end" := Suit.Spades.next == Some Clubs
 theorem sameSuit ∀ (a b: Suit) (h: a.index = b.index): a = b := Suit.indexInjective a b h
 ```
 
+An enumeration also steps round its constructors: `s.after k` is the constructor `k` places on, `s.before k` the one `k` places back, and both wrap round the end, so there's always an answer and `k` can be any number. `s.after k` has index `(s.index + k) % Suit.count` (`Suit.afterIndex`). The lemmas are `Suit.afterCount` (a whole turn is no step), `Suit.afterZero`, `Suit.afterAfter` (`(s.after j).after k = s.after (j + k)`), `Suit.afterMod` (only `k % Suit.count` matters), `Suit.beforeAfter` and `Suit.afterBefore` (one undoes the other), `Suit.beforeZero` and `Suit.beforeIndex`. A turn of a compass is then `h.after 1`, `h.before 1` and `h.after 2`.
+
+<!-- snippet: interfaces.sw#enum-step -->
+```stitchwort
+def Suit.previous (s: Suit): Suit := s.before 1
+
+test "a step on" := Suit.Clubs.after 2 == Hearts
+test "wraps round" := Suit.Spades.after 1 == Clubs ∧ Suit.Clubs.before 1 == Spades
+test "more than a turn" := Suit.Diamonds.after 9 == Hearts
+
+theorem backAgain ∀ (s: Suit): s.after 3 |>.before 3 = s := Suit.beforeAfter s 3
+```
+
 A type gets none of these when one of its fields can't have it. A function can't be compared, so a record with a function field has no `==`, and the error says why:
 
 <!-- snippet: errors/no-instance.sw -->

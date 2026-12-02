@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Cell` has no field or function `before`
+    ╭─[ reject/enum-step-own-name.sw:10:35 ]
+    │
+ 10 │ def previous (c: Cell): Cell := c.before 1
+    │                                   ───┬──  
+    │                                      ╰──── looked in `Cell`
+    │ 
+    │ Note: `Cell` has no derived `before` because this module declares its own `Cell.after`, and a module that does keeps its own names and gets none of the derived ones
+────╯
