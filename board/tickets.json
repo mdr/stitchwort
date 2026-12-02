@@ -37748,7 +37748,7 @@
     {
       "id": 5607,
       "title": "AoC bounds L4: time through a quotient: declared, proved size bounds for Map.toList, Map.insertWith, Map.empty; Bag.fromList and Bag.entries bounds (H(s) = s per D3881)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5607",
       "labels": [
@@ -37756,7 +37756,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).\n\nD3881 (Matt, 2 Dec 2026 17:56): accept: prove day 1 at O(n·d) now (H(s) = s), tighten to O(n log n) with stage 6.",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).\n\nD3881 (Matt, 2 Dec 2026 17:56): accept: prove day 1 at O(n·d) now (H(s) = s), tighten to O(n log n) with stage 6.\n\nLane (Opus, 2 Dec 18:12-19:20): done. Mechanism: @[time \"f\"] on a theorem whose statement must convert with a generated obligation (derived time with the Quot.lift's function applied to every representative r, same: q = Quot.mk r, ≤ the declared function); E-TIME-BOUND otherwise. Map.toList.time = 2*size+5, Map.insertWith.time = (3*log2(size+1)+3)*(max cost+35)+4 (through Map.Raw.heightLog, D3882), Map.empty derives. Bag/Time.sw: Bag.entriesTimeBound O(d), Bag.addTimeAtMost O(log d), Bag.fromListTimeAtMost and Bag.fromListTimeBound O(n*(log2 d+1)). Audit cost_audit::declared_times_bound_the_calls_counted passes; prelude hashes additions only (72). Day 1: idCounts.time derives; solvePart1 performs {Fail} so has no time. Commits 9f3364e54, 74fe9e254, d175effb7.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
