@@ -38010,7 +38010,7 @@
     {
       "id": 5622,
       "title": "arithmetic compares time atoms syntactically (binder names like _ => vs letter =>, hidden row arguments), so the same cost written two ways isn't recognised; normalise atoms up to conversion, or document the byComputing calc workaround",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5622",
       "labels": [
@@ -38018,7 +38018,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5610 (Sonnet), 2 Dec 2026.\n\nOvermind lane stopped at a design question (27 min): atoms already compare up to α and filled-in implicits (matching::same); the real miss is η: arithmetic's conv fallback (omega.rs fn atom) says no for (l => f.time l) vs f.time though byComputing proves them equal. Orchestrator's call: option B, find why conv says no (kernel-adjacent, Opus), A (η-reduce atom keys) only if B is deliberate.",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026.\n\nOvermind lane stopped at a design question (27 min): atoms already compare up to α and filled-in implicits (matching::same); the real miss is η: arithmetic's conv fallback (omega.rs fn atom) says no for (l => f.time l) vs f.time though byComputing proves them equal. Orchestrator's call: option B, find why conv says no (kernel-adjacent, Opus), A (η-reduce atom keys) only if B is deliberate.\n\nOpus lane, 2 Dec 2026 (20:10-20:26): root cause is not η. The fact's atom value held unknowns for List.map.failTime's implicit type arguments (`?0 xs`, `?1 xs`), solved by then; the kernel's `conv` doesn't look through solved unknowns, so it said no. The read-backs fill them in (so `matching::same` and the unification fallback, which needs an unsolved unknown, both missed too). Fix in omega.rs `same_atom` (shared with ring.rs): when `conv` says no for two atoms of the same shape, compare their read-backs evaluated. No kernel change. Example examples/accept/arithmetic-eta-atom.sw (failed before, passes after) + hash snapshot; Day02 parseProgramAtMost workaround removed. Commit 2a748a7aa.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
