@@ -37776,7 +37776,7 @@
     {
       "id": 5609,
       "title": "AoC bounds L6: time for point-free definitions (solvePart2 := solvePart1 ∘ furthestFirst gives E-UNKNOWN-FIELD, not a time function)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5609",
       "labels": [
