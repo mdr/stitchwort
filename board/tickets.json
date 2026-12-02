@@ -1,5 +1,5 @@
 {
-  "next": 5545,
+  "next": 5546,
   "tickets": [
     {
       "id": 47,
@@ -36310,7 +36310,7 @@
     {
       "id": 5525,
       "title": "W-UNREACHABLE refuter: peel Succ (Succ a = Succ b gives a = b) so length-guarded or-pattern alternatives like [_] | [_, _] in a length-3 match are refuted too, and the three AoC sites (2020 day 1 :241, 2024 day 23 :131, 2025 day 3 :274) can drop them",
-      "status": "review",
+      "status": "next",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5525",
       "labels": [
@@ -36318,7 +36318,7 @@
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5519 (DeepSeek), 2 Dec 2026.",
+      "body": "From SW-5519 (DeepSeek), 2 Dec 2026.\n\nOpus review (2 Dec 2026): don't merge yet. (1) High: peel goes into a field whose type depends on an earlier field (Dyn = MkDyn (tag: Tag) (value: tag.carrier)); the motive's case is ill-typed → false W-UNREACHABLE and a newly refused program (main fills from v: Void): skip fields whose declared type mentions an earlier field. (2) High: peel is bounded by depth, not work: h: full 28 = full 28 (a shared binary tree) hangs >90 s vs 0.85 s on main; and it forces folded calls: budget the nodes visited or memoise visited pairs. (3) Low: Depth comments off by one (257 frames). Clean: field indexing, Unit/Void motive, literals and Succ chains, other callers of ctor_side, the 5 std deletions (Compare 2, Zip 2, Int/Lemmas 1) and 2 AoC. Fix lane next (Sonnet, from origin/lane/SW-5525), with both probes as accepted examples.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -36632,6 +36632,22 @@
       ],
       "epic": "test-infra",
       "body": "From SW-5525 (Overmind), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5545,
+      "title": "Four playground browser tests fail on main (DeepSeek's SW-5382 run, twice, also with main's served files): 'every guide example opens…', 'a damaged AoC check-cache file…', 'a book chapter's error comes first…', 'after the stack runs out in a project…' (60 s timeouts and shipped-cache expectations); reproduce and fix or re-baseline. Also the browser suite takes ~13-21 min, not the 35 s docs/testing.md says",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From the SW-5382 batch (DeepSeek), 2 Dec 2026. Not covered by Overmind's rolling check (no browser tier there).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
