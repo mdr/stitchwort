@@ -3403,33 +3403,30 @@ impl<'g> Printer<'g> {
         let def = self.g.def(id);
         let name = def.name.to_string();
         let (owner, field) = name.rsplit_once('.')?;
-        // An accessor is declared at its type's declaration.
-        let (ix, data) = self
-            .g
-            .env
-            .datas()
-            .iter()
-            .enumerate()
-            .find(|(_, d)| &*d.name == owner && (d.record || d.span == def.span))?;
+        // A projection takes the record as its only explicit argument.
+        let mut ty = def.ty.strip_loc();
+        while let Term::Pi(_, Icit::Implicit, _, b, _) = ty {
+            ty = b.strip_loc();
+        }
+        let Term::Pi(_, Icit::Explicit, dom, _, _) = ty else {
+            return None;
+        };
+        let Term::Data(ix, _) = dom.strip_loc() else {
+            return None;
+        };
+        // The owner is the argument's type, not the first type of that name:
+        // a library type of the same name may be loaded too. An accessor is
+        // declared at its type's declaration.
+        let data = self.g.data(*ix);
+        if &*data.name != owner || !(data.record || data.span == def.span) {
+            return None;
+        }
         let is_field = !data.ctors.is_empty()
             && data
                 .ctors
                 .iter()
                 .all(|c| c.fields.iter().any(|(f, _)| &**f == field));
-        if !is_field {
-            return None;
-        }
-        // A projection takes the record as its only explicit argument.
-        let mut ty = self.g.def(id).ty.strip_loc();
-        while let Term::Pi(_, Icit::Implicit, _, b, _) = ty {
-            ty = b.strip_loc();
-        }
-        let takes_record = matches!(
-            ty,
-            Term::Pi(_, Icit::Explicit, dom, _, _)
-                if matches!(dom.strip_loc(), Term::Data(d, _) if *d == DataId(ix))
-        );
-        takes_record.then(|| field.to_string())
+        is_field.then(|| field.to_string())
     }
 
     /// `if p then a else b`, or `if h: p then a else b` where a branch uses

@@ -35349,7 +35349,7 @@
     {
       "id": 5475,
       "title": "test:all red: std_library::lazy_loading_changes_nothing_for_the_rejected_examples: reject/eta-by-shape-recursive.sw's errors differ between lazy and eager loading (E-REFL text); pair eta (SW-1851) area",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5475",
       "labels": [
@@ -35358,7 +35358,7 @@
         "sev:minor"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nCause: Printer::projection_field looked up the owner data by name (first match); eager loading has std's Stream first. Fixed to use the def's argument type. Test lazy_loading_prints_a_user_type_named_like_a_library_type_the_same.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

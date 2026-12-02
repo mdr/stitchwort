@@ -1052,7 +1052,11 @@ fn name(source: &Source) -> &str {
 /// sample chosen by name), all of them in the all tier
 /// ([`tier_sample_by`]); the AoC project only in the all tier.
 fn assert_lazy_is_eager(sources: Vec<Source>) {
-    let sources = tier_sample_by(sources, 8, name);
+    assert_lazy_is_eager_on_all(tier_sample_by(sources, 8, name));
+}
+
+/// [`assert_lazy_is_eager`] on exactly these sources, with no sampling.
+fn assert_lazy_is_eager_on_all(sources: Vec<Source>) {
     // Each worker keeps one eager session (loading the whole library takes a
     // second or two) and rewinds it before each source: the rewind tests
     // check that this is exactly a fresh eager session.
@@ -1106,6 +1110,19 @@ fn lazy_loading_changes_nothing_for_the_rejected_examples() {
     sources.extend(example_files("soundness"));
     assert!(!sources.is_empty());
     assert_lazy_is_eager(sources);
+}
+
+/// A type of the program that shares its name with a library type
+/// (`Stream`) prints its projections the same whether or not the library
+/// type is loaded (SW-5475).
+#[test]
+fn lazy_loading_prints_a_user_type_named_like_a_library_type_the_same() {
+    let sources: Vec<Source> = example_files("reject")
+        .into_iter()
+        .filter(|s| name(s) == "reject/eta-by-shape-recursive.sw")
+        .collect();
+    assert_eq!(sources.len(), 1);
+    assert_lazy_is_eager_on_all(sources);
 }
 
 #[test]
