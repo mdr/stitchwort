@@ -37806,7 +37806,7 @@
     {
       "id": 5610,
       "title": "AoC bounds L7: day 2's bounds: parse O(L), distanceTo O(1), part 1 O(n), furthestFirst and part 2 O(n log n), a solve wrapper O(L log L)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5610",
       "labels": [
@@ -37819,7 +37819,8 @@
       "updated": "2026-12-02",
       "commits": [
         "e0d013c89 eefb7e97e 9644b1dc6 afa3ea788 c3c51ea40",
-        "0436f1f1b c6deaac1c c846ff9f4 daa640d04 e0d013c89 eefb7e97e 9644b1dc6 afa3ea788 c3c51ea40"
+        "0436f1f1b c6deaac1c c846ff9f4 daa640d04 e0d013c89 eefb7e97e 9644b1dc6 afa3ea788 c3c51ea40",
+        "a6cc28c33 862affad5 6027c2917 5f34676b7 9c08d9e8e 0436f1f1b c6deaac1c c846ff9f4 daa640d04 e0d013c89 eefb7e97e 9644b1dc6 afa3ea788 c3c51ea40"
       ]
     },
     {
@@ -38176,7 +38177,7 @@
     {
       "id": 5632,
       "title": "JS extraction's reachability scan (crates/rt/src/specialise.rs, scan) follows proof terms inside a run body: a rewrite naming List.length in a proof-only field pulled List.length/lengthOnto into dictionary.js as dead code; erase proofs (proof-only fields, Prop arguments) before scanning",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5632",
       "labels": [
@@ -38187,7 +38188,9 @@
       "body": "From SW-5630 (Sonnet), 2 Dec 2026; worked around in Map.Raw.fromSorted with Map.Spec.countEntriesLe.\n\nModel result: Sonnet, worked, 6 min (est. 30). 8 JS snapshots shrank (proof-only helpers: Ordering.index, Map.Spec.headKey, Float key proofs, List.headOr/tailOf).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "d7f850a2c 90d1a53c7 b4deca820 8bff76f63 207235e9c 919e2df6a"
+      ]
     },
     {
       "id": 5633,
