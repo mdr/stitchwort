@@ -719,7 +719,14 @@ Import what you use: std's theorems live in namespaces that need an import
 
   Several guarded arms above one arm give it one such hypothesis each,
   never more cases (`examples/accept/match-induct-guarded-overlap.sw`,
-  `match-induct-guarded-overlap-several.sw`).
+  `match-induct-guarded-overlap-several.sw`). The same holds for a guarded
+  alternative of a `match` on an expression (`match f rest with | [y,
+  ..more] if x == y => … | kept => …`): the catch-all's case binds
+  `notAlt1: ∀ (y: Nat) (more: List Nat) => f rest = [y, ..more] → (x ==
+  y) = False`; to use it, `match hs: f rest with` and pass `notAlt1 y
+  more byComputing` (`examples/accept/function-induct-guarded-catchall.sw`,
+  `match-induct-guarded-alternative.sw`). A guard written as a
+  proposition there gives no `f.induct` yet.
 - **Arms have equations.** Every `def` with arms gets `f.eq1`, `f.eq2`, …
   (one for each arm, in the order written): the call on that arm's patterns
   equals its body. An arm an earlier arm overlaps takes a hypothesis for

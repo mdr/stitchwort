@@ -1055,9 +1055,29 @@ enum Step {
         col_tys: Vec<Term>,
         eq: Option<usize>,
         hyp: Option<usize>,
+        /// What each of the alternative's hypotheses after `hyp` says
+        /// (the helper's equation's), for `f.induct`'s proof of it.
+        alt_hyps: Vec<AltHyp>,
         proof: Term,
         result: Term,
     },
+}
+
+/// What one of a lifted `match`'s alternative's hypotheses says, by the
+/// helper's rows, which are the alternatives in order (`f.induct`'s proof
+/// establishes each at its leaves, SW-5492).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum AltHyp {
+    /// An earlier alternative `row` it overlaps: `(vars) → v = p → … →
+    /// Void`, or for a guarded one, ending in its condition's failure.
+    Overlap { row: usize, guarded: bool },
+    /// An earlier guarded alternative `row` that takes every value this
+    /// one does: its condition fails at this one's variables.
+    NotGuard { row: usize },
+    /// The alternative's own condition, the last hypothesis.
+    Guard,
+    /// Anything else (`notListed`).
+    Other,
 }
 
 /// How two proofs of an `if`'s condition are equal: `Bool.uniqueEq l r`
@@ -1111,6 +1131,8 @@ struct HelperEq {
     /// a hidden lemma (`decl`) for the branches' proofs to use.
     split: bool,
     decl: std::cell::Cell<Option<DefId>>,
+    /// What each hypothesis after the variables says.
+    hyps: Vec<AltHyp>,
 }
 
 /// Where a variable a `match` below a lifted `match`'s alternative splits
@@ -1824,6 +1846,7 @@ impl BranchLib {
                 hyp,
                 proof,
                 result,
+                ..
             } => {
                 let proof = proof.shift(g, top - after, 0)?;
                 // (Every one a catch-all: no hypothesis, no `col_tys`.)
@@ -4329,6 +4352,7 @@ impl Elaborator {
                         col_tys,
                         eq: call.eq,
                         hyp,
+                        alt_hyps: he.hyps.clone(),
                         proof,
                         result: result.clone(),
                     });
@@ -4598,6 +4622,17 @@ impl Elaborator {
         let Some(rhs) = s.rhs.clone() else {
             return skip(refined_reason(false));
         };
+        let hyps = (s.hyps.iter())
+            .map(|h| match h {
+                Hyp::Overlap { row, guarded, .. } => AltHyp::Overlap {
+                    row: *row,
+                    guarded: *guarded,
+                },
+                Hyp::NotGuard { row, .. } => AltHyp::NotGuard { row: *row },
+                Hyp::Guard => AltHyp::Guard,
+                Hyp::Listed { .. } => AltHyp::Other,
+            })
+            .collect();
         let depth = s.binders.len();
         let body = Term::Eq(None, Rc::new(s.lhs.clone()), Rc::new(rhs.clone()));
         let ty = pi_over(&s.binders, body.clone());
@@ -4616,6 +4651,7 @@ impl Elaborator {
             ty,
             split,
             decl: std::cell::Cell::new(None),
+            hyps,
         })
     }
 
