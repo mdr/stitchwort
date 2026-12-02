@@ -468,6 +468,11 @@ impl Elaborator {
     /// the terms the elaborator builds for a row: `Plus` of each ability,
     /// ending in the empty row's `NoOp`.
     fn failing_ops(&self, op: &Term, res: &Term) -> bool {
+        // A row nests one `Plus` per ability written, which is unbounded.
+        // Out of stack counts as "not only failing", the cautious answer.
+        if self.kernel.machine.budget.nesting("elaborator").is_err() {
+            return false;
+        }
         let registry = self.kernel.env.registry();
         let (op_head, op_args) = spine(op.strip_loc());
         let (res_head, res_args) = spine(res.strip_loc());
@@ -523,6 +528,9 @@ impl Elaborator {
     /// Whether every leaf of the case tree `tree` is a data type with no
     /// constructors.
     fn all_leaves_empty(&self, tree: &Term) -> bool {
+        if self.kernel.machine.budget.nesting("elaborator").is_err() {
+            return false;
+        }
         match tree.strip_loc() {
             Term::Case(_, _, branches) => (branches.iter()).all(|b| {
                 b.body
@@ -761,6 +769,7 @@ impl Elaborator {
     /// (`Ord.fromCompare`), without computing any field: so a field that
     /// is a named function stays that function, whose time is known.
     fn known_dictionary(&self, dict: &Term) -> Option<Vec<Rc<Term>>> {
+        self.kernel.machine.budget.nesting("elaborator").ok()?;
         let g = &self.ev();
         let mut t = dict.clone();
         for _ in 0..64 {
@@ -901,6 +910,8 @@ impl Elaborator {
 impl Elaborator {
     /// [`pure_glue_rows`], for the audit's tests: which of `args` are rows,
     /// or why a call of the eliminator `id` on them isn't free.
+    // Depth: none; this calls the free function `pure_glue_rows`, which
+    // doesn't call itself (a loop over `args`).
     pub fn pure_glue_rows(
         &self,
         id: DefId,
@@ -1065,19 +1076,21 @@ fn with_codomain(ty: &Term, nat: &Term) -> Term {
 /// (closed): the type of a cost function for a call with that many
 /// arguments.
 fn with_codomain_after(ty: &Term, arrows: usize, nat: &Term) -> Term {
-    if arrows == 0 {
-        return nat.clone();
+    let mut binders = Vec::new();
+    let mut t = ty.strip_loc();
+    while binders.len() < arrows {
+        let Term::Pi(x, i, dom, cod, mark) = t else {
+            break;
+        };
+        binders.push((x, i, dom, mark));
+        t = cod.strip_loc();
     }
-    match ty.strip_loc() {
-        Term::Pi(x, i, dom, cod, mark) => Term::Pi(
-            x.clone(),
-            *i,
-            dom.clone(),
-            Rc::new(with_codomain_after(cod, arrows - 1, nat)),
-            *mark,
-        ),
-        _ => nat.clone(),
-    }
+    binders
+        .into_iter()
+        .rev()
+        .fold(nat.clone(), |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, dom.clone(), Rc::new(cod), *mark)
+        })
 }
 
 /// The head and arguments of an application, locations and annotations
