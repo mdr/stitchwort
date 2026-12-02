@@ -22,9 +22,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use stitchwort_core::DefId;
 use stitchwort_core::collections::{HashMap, HashSet};
 use stitchwort_core::pretty::{Declaration, NameScope};
+use stitchwort_core::{DataId, DefId};
 use stitchwort_syntax::ast::{self, Import};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -1048,7 +1048,30 @@ impl Elaborator {
             Resolved::Found { key, .. } if self.proof_private_elsewhere(key).is_some() => {
                 Resolved::Missing
             }
+            Resolved::Found { global, .. } if self.abstract_global(global).is_some() => {
+                Resolved::Missing
+            }
             found => found,
+        }
+    }
+
+    /// The abstract type whose representation `global` is, if the
+    /// declaration being elaborated is outside its home: one of its
+    /// constructors, or one of its fields (`abstract_types.rs`); with what
+    /// naming it does. [`Self::resolve`] doesn't find these, and
+    /// [`Self::unknown`] says why.
+    fn abstract_global(
+        &self,
+        global: Global,
+    ) -> Option<(DataId, crate::abstract_types::Use<'static>)> {
+        use crate::abstract_types::Use;
+        match global {
+            Global::Ctor(d, _) if self.abstract_outside(d).is_some() => Some((d, Use::Build)),
+            Global::Def(id) => match self.abstract_field(id) {
+                Some((d, _)) if self.abstract_outside(d).is_some() => Some((d, Use::Read(""))),
+                _ => None,
+            },
+            _ => None,
         }
     }
 
@@ -2087,6 +2110,9 @@ impl Elaborator {
                     .type_and_constructor(&keys)
                     .expect("a `new` type's pair");
                 let (global, span) = self.scope.stored(ctor_key).expect("in scope");
+                if let Some((d, what)) = self.abstract_global(*global) {
+                    return Err(self.abstract_error(d, name.span, what));
+                }
                 Ok((*global, *span, ctor_key.to_string()))
             }
             Resolved::Ambiguous(keys, level) => Err(self.ambiguous(name, &keys, level)),
@@ -2346,6 +2372,17 @@ impl Elaborator {
             && let Some(owner) = self.proof_private_elsewhere(key)
         {
             return self.proof_private_error(name.span, key, owner);
+        }
+        if let Resolved::Found { global, .. } = self.resolve_any(&name.text)
+            && let Some((d, what)) = self.abstract_global(global)
+        {
+            return match (what, global) {
+                (crate::abstract_types::Use::Read(_), Global::Def(id)) => {
+                    let field = self.abstract_field(id).map(|(_, f)| f).unwrap_or_default();
+                    self.abstract_error(d, name.span, crate::abstract_types::Use::Read(&field))
+                }
+                _ => self.abstract_error(d, name.span, what),
+            };
         }
         if let Some(context) = &self.unit.file_mode
             && name.text.contains('.')

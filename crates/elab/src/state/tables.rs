@@ -82,6 +82,13 @@ pub(crate) struct Tables {
     /// Why a `Prop` record has no derived decision (`derive_decide.rs`), for
     /// the note when one is wanted.
     pub(crate) no_decide: OwnedBy<DataId, String>,
+    /// Each `abstract type`'s home, as a key prefix without its dot: the
+    /// namespace it was declared in (`Aoc.Year2025.Day08`), or in the
+    /// library the type's own key (`Bag`). Declarations whose keys are
+    /// under it may use the type's representation (`abstract.rs`). Not in
+    /// any content hash; in the declaring unit's interface digest, as
+    /// everything here is.
+    pub(crate) abstract_homes: OwnedBy<DataId, String>,
     /// The `D.All` generated for each container of the program a nested
     /// type is in, by container (`derive_induct.rs`).
     pub(crate) generated_alls: OwnedBy<DataId, DefId>,
@@ -160,6 +167,7 @@ pub(crate) struct Mark {
     no_ord: OwnedMark,
     no_finite: OwnedMark,
     no_decide: OwnedMark,
+    abstract_homes: OwnedMark,
     generated_alls: OwnedMark,
     match_columns: OwnedMark,
     readings: OwnedMark,
@@ -192,6 +200,7 @@ pub(crate) struct Delta {
     no_ord: Vec<(DataId, String)>,
     no_finite: Vec<(DataId, String)>,
     no_decide: Vec<(DataId, String)>,
+    abstract_homes: Vec<(DataId, String)>,
     generated_alls: Vec<(DataId, DefId)>,
     match_columns: Vec<(DefId, Rc<MatchColumns>)>,
     readings: Vec<(DefId, Rc<ReadingInfo>)>,
@@ -279,6 +288,7 @@ impl Tables {
             no_ord,
             no_finite,
             no_decide,
+            abstract_homes,
             generated_alls,
             match_columns,
             readings,
@@ -311,6 +321,7 @@ impl Tables {
             no_ord: no_ord.mark(ids),
             no_finite: no_finite.mark(ids),
             no_decide: no_decide.mark(ids),
+            abstract_homes: abstract_homes.mark(ids),
             generated_alls: generated_alls.mark(ids),
             match_columns: match_columns.mark(ids),
             readings: readings.mark(ids),
@@ -344,6 +355,7 @@ impl Tables {
             no_ord,
             no_finite,
             no_decide,
+            abstract_homes,
             generated_alls,
             match_columns,
             readings,
@@ -375,6 +387,7 @@ impl Tables {
         no_ord.rewind(&m.no_ord);
         no_finite.rewind(&m.no_finite);
         no_decide.rewind(&m.no_decide);
+        abstract_homes.rewind(&m.abstract_homes);
         generated_alls.rewind(&m.generated_alls);
         match_columns.rewind(&m.match_columns);
         readings.rewind(&m.readings);
@@ -417,6 +430,7 @@ impl Tables {
             no_ord,
             no_finite,
             no_decide,
+            abstract_homes,
             generated_alls,
             match_columns,
             readings,
@@ -475,6 +489,7 @@ impl Tables {
         no_ord.encode_since(&m.no_ord, e)?;
         no_finite.encode_since(&m.no_finite, e)?;
         no_decide.encode_since(&m.no_decide, e)?;
+        abstract_homes.encode_since(&m.abstract_homes, e)?;
         generated_alls.encode_since(&m.generated_alls, e)?;
         abilities.encode_since(&m.abilities, e)?;
         // A lifted helper's rows here are its own (`lifted`,
@@ -531,6 +546,7 @@ impl Tables {
         let no_ord = OwnedBy::decode(b)?;
         let no_finite = OwnedBy::decode(b)?;
         let no_decide = OwnedBy::decode(b)?;
+        let abstract_homes = OwnedBy::decode(b)?;
         let generated_alls = OwnedBy::decode(b)?;
         let abilities = GrowVec::decode(b)?;
         let lifted = GrowVec::decode(b)?;
@@ -559,6 +575,7 @@ impl Tables {
             no_ord,
             no_finite,
             no_decide,
+            abstract_homes,
             generated_alls,
             match_columns,
             readings,
@@ -590,6 +607,7 @@ impl Tables {
             no_ord,
             no_finite,
             no_decide,
+            abstract_homes,
             generated_alls,
             match_columns,
             readings,
@@ -623,6 +641,7 @@ impl Tables {
             no_ord: d_no_ord,
             no_finite: d_no_finite,
             no_decide: d_no_decide,
+            abstract_homes: d_abstract_homes,
             generated_alls: d_generated_alls,
             match_columns: d_match_columns,
             readings: d_readings,
@@ -649,6 +668,7 @@ impl Tables {
         no_ord.replay(d_no_ord, owners);
         no_finite.replay(d_no_finite, owners);
         no_decide.replay(d_no_decide, owners);
+        abstract_homes.replay(d_abstract_homes, owners);
         generated_alls.replay(d_generated_alls, owners);
         match_columns.replay(d_match_columns, owners);
         readings.replay(d_readings, owners);
@@ -683,6 +703,7 @@ impl Tables {
             no_ord,
             no_finite,
             no_decide,
+            abstract_homes,
             generated_alls,
             match_columns,
             readings,
@@ -708,6 +729,7 @@ impl Tables {
         no_ord.dump("no_ord", out);
         no_finite.dump("no_finite", out);
         no_decide.dump("no_decide", out);
+        abstract_homes.dump("abstract_homes", out);
         generated_alls.dump("generated_all", out);
         match_columns.dump("match columns", out);
         readings.dump("reading", out);
@@ -803,6 +825,7 @@ impl Tables {
             no_ord: _,
             no_finite: _,
             no_decide: _,
+            abstract_homes: _,
             generated_alls: _,
             match_columns: _,
             readings: _,

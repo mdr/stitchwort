@@ -1103,7 +1103,10 @@ fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool)
                     }
                 }
                 match found {
-                    Some((Global::Def(id), _)) => return Ok(Lookup::Found(h, id, shown_key)),
+                    Some((Global::Def(id), _)) => {
+                        cx.e.check_abstract_def(id, field.span)?;
+                        return Ok(Lookup::Found(h, id, shown_key));
+                    }
                     Some((Global::Unchecked(item), _)) => {
                         return Err(cx.e.unchecked(
                             &AstName {

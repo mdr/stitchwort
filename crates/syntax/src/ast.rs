@@ -1617,6 +1617,10 @@ pub enum Decl {
         /// `type GuardId = new Nat`: a record of one field, `value`, whose
         /// constructor is named as the type (docs/proposals/microtypes-2.md).
         new_type: Option<NewType>,
+        /// `abstract type`: outside the type's home, its constructors,
+        /// fields and patterns can't be written, and the home's functions
+        /// compute only on closed values (docs/proposals/abstract-types.md).
+        is_abstract: bool,
         /// The attributes written before the declaration.
         attrs: Vec<Attribute>,
         span: Span,
