@@ -121,6 +121,35 @@ impl Env {
         last.into_iter().any(is).then_some(RowGlue::Last)
     }
 
+    /// Whether `id` is part of the machinery that sequences a computation
+    /// or moves it between rows: `Effect.bind` (what `bindIn` is at a row
+    /// with abilities), `translate` (what `widenIn` is there) and the
+    /// signature maps they take. The derived time functions time code at a
+    /// row whose abilities can only fail (`Fail`, `Abort`; D3880), where
+    /// each is a bounded amount of work per call of the program's own, so
+    /// they and the counter both charge none of it, as for the row
+    /// eliminators ([`Self::row_glue`]); a count there is right up to a
+    /// constant factor. What `next` does in `bind comp next` is still
+    /// counted.
+    pub fn is_effect_plumbing(&self, id: DefId) -> bool {
+        use crate::registry::Builtin;
+        let registry = self.registry();
+        [
+            Builtin::Bind,
+            Builtin::Translate,
+            Builtin::SigInject,
+            Builtin::SigReply,
+            Builtin::SigId,
+            Builtin::SigCompose,
+            Builtin::SigLeft,
+            Builtin::SigRight,
+            Builtin::SigCase,
+            Builtin::SigFromNo,
+        ]
+        .into_iter()
+        .any(|b| registry.def(b) == Some(id))
+    }
+
     pub fn def(&self, id: DefId) -> &Def {
         &self.defs[id.0]
     }
