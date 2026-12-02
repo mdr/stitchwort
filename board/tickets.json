@@ -1,5 +1,5 @@
 {
-  "next": 5630,
+  "next": 5631,
   "tickets": [
     {
       "id": 47,
@@ -38128,6 +38128,22 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5624, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5630,
+      "title": "Two reds in Overmind's rolling check of da0d3dcc8: extraction snapshot dictionary.js now emits Std.List.lengthOnto (find why; accept if intended), and std_library::the_library_has_no_unreachable_arms flags std/Map/Spec.sw:1862 (joinBuiltBalanced's (l, []) arm, which the checker proves can't happen)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5630",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind, 2 Dec 2026 19:42; last passing c60b8e56a's merge step.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
