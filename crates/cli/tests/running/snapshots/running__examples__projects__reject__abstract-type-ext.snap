@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Tally` is abstract: `Tally.ext` states its fields, so it can't be used outside `Counts`
+   ╭─[ abstract-type-ext/src/voting.sw:6:58 ]
+   │
+ 6 │ theorem sameTally ∀ (a b: Tally) (same: a = b): a = b := Tally.ext a b ? ?
+   │                                                          ────┬────  
+   │                                                              ╰────── compares `Tally`s field by field
+   │ 
+   │ Note 1: outside `Counts`, a `Tally` is made, read and changed with its functions: `Tally.empty`, `Tally.vote`, `Tally.yeses`
+   │ 
+   │ Note 2: if none of them does what you need, a function is missing from `Tally`'s library: add it in `Counts`, stated with `Tally`'s functions only
+───╯

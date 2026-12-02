@@ -281,6 +281,7 @@ impl Elaborator {
         let display = crate::scope::display(&key).to_string();
         let span = def.span();
         let def_ty = def.ty().clone();
+        let list: Vec<DefId> = def.unfolding().iter().copied().collect();
         let arity = def.arity();
         // The parameters the body's lambdas bind, as far as the type shows
         // them (a synonym for a function type shows none).
@@ -320,6 +321,16 @@ impl Elaborator {
             span,
         )?;
         kernel::mark_folded(&mut self.kernel, copy);
+        // A sealed definition's body may type-check only with the home's
+        // earlier sealed definitions unfolded (`a.n = b.n` given for
+        // `a.get = b.get`), so its copy unfolds the same ones, and is
+        // opaque to be allowed to; the equation unfolds both. In the home,
+        // the copy is sealed like any of its definitions, so later
+        // declarations there see through it.
+        if !list.is_empty() {
+            kernel::mark_opaque(&mut self.kernel, copy);
+            kernel::set_unfolding(&mut self.kernel, copy, &list);
+        }
         kernel::define_group(&mut self.kernel, &self.tables, &[(copy, (*body).clone())])?;
         let ty = pis(
             &binders,
@@ -341,7 +352,8 @@ impl Elaborator {
             span,
         )?;
         kernel::mark_opaque(&mut self.kernel, unfold);
-        kernel::set_unfolding(&mut self.kernel, unfold, &[f]);
+        let unfolds: &[DefId] = if list.is_empty() { &[f] } else { &[f, copy] };
+        kernel::set_unfolding(&mut self.kernel, unfold, unfolds);
         let names: Vec<(Name, Icit)> = binders.iter().map(|b| (b.name.clone(), b.icit)).collect();
         kernel::define_group(
             &mut self.kernel,

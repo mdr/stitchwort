@@ -69,8 +69,9 @@ theorem weighBlinkCounts ∀ (weight: Nat → Nat) (counts: Map Nat Nat):
 def Represents (counts: Map Nat Nat) (stones: List Nat): Prop :=
   ∀ (weight: Nat → Nat) => weigh weight counts.toList = stones.sumBy weight
 
-theorem representsCounts ∀ (stones: List Nat): Represents stones.toBag.counts stones := weight =>
-  rewrite weighSumBy weight (Map.toList stones.toBag.counts) then Bag.sumByCounts stones weight
+theorem representsCounts ∀ (stones: List Nat): Represents stones.toBag.toMap stones := weight =>
+  rewrite weighSumBy weight (Map.toList stones.toBag.toMap), Bag.toListToMap stones.toBag then
+    Bag.sumByCounts stones weight
 
 --| A blink on the counts stands for a blink on the line.
 theorem representsBlink ∀ (counts: Map Nat Nat) (stones: List Nat)
@@ -103,6 +104,6 @@ theorem sumCounts ∀ (entries: List (Nat, Nat)): (entries.map Pair.snd).sum = w
 --| The program's count is the length of the puzzle's line, after any number
 --| of blinks.
 theorem countCorrect ∀ (blinks: Nat) (stones: List Nat): countAfter blinks stones = (blinkTimes blinks stones).length :=
-  rewrite sumCounts (blinks.iterate blinkCounts stones.toBag.counts).toList,
-      representsAfter blinks stones.toBag.counts stones (representsCounts stones) (stone => 1),
+  rewrite sumCounts (blinks.iterate blinkCounts stones.toBag.toMap).toList,
+      representsAfter blinks stones.toBag.toMap stones (representsCounts stones) (stone => 1),
       List.sumByOne (blinkTimes blinks stones)

@@ -1,16 +1,18 @@
 --| `Bag k`: a multiset, items with how many of each: `[3, 1, 3].toBag` holds
---| one 1 and two 3s. It is a record around the `Map` of counts
---| (`bag.counts`) and a proof that every count in it is at least 1, so "none
---| of x" is said one way only, by having no entry for `x`. Bags with the same
---| count of every item are therefore equal ([`Bag.ext`]), and `==`,
---| `isEmpty` and `size` mean what they say. The proof is erased when the
---| program runs, as `Mod`'s is.
+--| one 1 and two 3s. Bags with the same count of every item are equal
+--| ([`Bag.ext`]), and `==`, `isEmpty` and `size` mean what they say.
 --|
 --| Build one with `xs.toBag` (or `Bag.fromList xs`), change it with `add`,
 --| `addCount` and `take`, and read it with `count` (0 for an item that isn't
---| there), `size`, `mostCommon`, `toList`, `entries` and `toSet`. A loop that takes one
---| item at a time ends by `decreasing bag.size`, with [`Bag.sizeTakeLess`]
---| or [`Bag.sizeTakeMostCommon`] as the proof.
+--| there), `size`, `mostCommon`, `toList`, `entries`, `toSet` and `toMap`. A
+--| loop that takes one item at a time ends by `decreasing bag.size`, with
+--| [`Bag.sizeTakeLess`] or [`Bag.sizeTakeMostCommon`] as the proof.
+--|
+--| `Bag` is abstract: outside `Std.Bag` it is used only through these
+--| functions and their lemmas, which compute on values but not on variables
+--| (docs/syntax.md, "Abstract types"). Inside, it is a `Map` of counts and a
+--| proof that each is at least 1, so "none of x" is said one way only, by
+--| having no entry; the proof is erased when the program runs.
 --|
 --| Planned, to be written with their first user: `addAll` (counts added),
 --| `union` (the larger count of each item, so it agrees with `Set.union` on
@@ -24,7 +26,7 @@ import Std (Eq)
 def Bag.Positive (counts: Map k Nat [ord := o]): Prop := ∀ (x: k) (n: Nat) => Map.get counts x = Some n → 0 < n
 
 --| A multiset of items, ordered by the items: `Bag Text` counts texts.
-type Bag (k: Type) [auto ord: Ord k] = {
+abstract type Bag (k: Type) [auto ord: Ord k] = {
   counts: Map k Nat [ord := ord],
   positive: Bag.Positive counts
 }
@@ -134,6 +136,13 @@ def Bag.toSet (bag: Bag k [ord := o]): Set k [ord := o] := bag.counts.keySet
 --| [`Bag.memEntriesItems`] and [`Bag.sumEntries`], never the map. O(d).
 def Bag.entries (bag: Bag k [ord := o]): List (k, Nat) := bag.counts.toList
 
+--| Each item the bag holds, mapped to its count, which is never 0:
+--| `[3, 1, 3].toBag.toMap` is `Map.fromList [(1, 1), (3, 2)]`. For code that
+--| works on maps (`Map.filter`, `Map.values`, a fold over a map); a proof
+--| reads it through [`Bag.getToMap`], [`Bag.getToMapNone`],
+--| [`Bag.getOrToMap`] and [`Bag.toListToMap`]. O(1).
+def Bag.toMap (bag: Bag k [ord := o]): Map k Nat [ord := o] := bag.counts
+
 --| An item with the largest count, the smallest such item on a tie, or
 --| `None` for an empty bag: `[2, 1, 2, 1].toBag.mostCommon` is `Some 1`
 --| ([`Bag.mostCommonPresent`], [`Bag.mostCommonMax`], [`Bag.mostCommonNone`]). O(d).
@@ -150,7 +159,7 @@ def Bag.mostCommonAll (bag: Bag k [ord := o]): List k := bag.counts.maxKeysBy (x
 -- Equality, order and printing
 
 --| Bags with the same map of counts are equal: their proofs are too.
-theorem Bag.sameCounts ∀ (a b: Bag k [ord := o]) (same: a.counts = b.counts): a = b := match a, b with
+theorem Bag.sameCounts ∀ (a b: Bag k [ord := o]) (same: a.toMap = b.toMap): a = b := match a, b with
   | { counts = ca, positive = pa }, { counts = cb, positive = pb } =>
     let ext :=
       J
@@ -163,15 +172,16 @@ theorem Bag.sameCounts ∀ (a b: Bag k [ord := o]) (same: a.counts = b.counts): 
 
 --| `==`: the same count of every item, decided by comparing the maps of counts.
 def Bag.decEq (a b: Bag k [ord := o]): Decidable (a = b) :=
-  Decidable.elim (Map.decEq a.counts b.counts) (same => Decidable.yes (Bag.sameCounts a b same)) (differ =>
-    Decidable.no (same => differ (Eq.cong Bag.counts same)))
+  Decidable.elim (Map.decEq a.toMap b.toMap) (same => Decidable.yes (Bag.sameCounts a b same)) (differ =>
+    Decidable.no (same => differ (Eq.cong Bag.toMap same)))
 
 --| `==` on bags: the same count of every item ([`Bag.ext`]).
 instance Bag.instDecEq: DecEq (Bag k [ord := o]) := { decide = Bag.decEq }
 
 --| Bags in the order of their maps of counts (`Map.instOrd`): the
---| (item, count) lists, lexicographically.
-instance Bag.instOrd: Ord (Bag k [ord := o]) := Ord.byKey ((bag: Bag k [ord := o]) => bag.counts) Bag.sameCounts
+--| (item, count) lists, lexicographically. Through `Bag.toMap`, not the
+--| field, so that outside `Std.Bag` it computes on values only.
+instance Bag.instOrd: Ord (Bag k [ord := o]) := Ord.byKey ((bag: Bag k [ord := o]) => bag.toMap) Bag.sameCounts
 
 --| `Bag.fromList [1, 3, 3]`: the items in order with their repeats, as source.
 instance Bag.instShow [auto show: Show k]: Show (Bag k [ord := o]) :=
@@ -179,11 +189,46 @@ instance Bag.instShow [auto show: Show k]: Show (Bag k [ord := o]) :=
 
 -- What the changes do to the counts
 
---| A bag's count is its map's entry, or 0 without one.
+--| A bag's count is its map's entry.
 theorem Bag.countSome ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat)
-    (found: Map.get bag.counts x = Some n):
+    (found: bag.toMap.get x = Some n):
     bag.count x = n :=
   Map.getOrSome bag.counts x n 0 found
+
+--| Every count in `toMap` is at least 1.
+theorem Bag.toMapPositive ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat) (found: bag.toMap.get x = Some n): 0 < n :=
+  bag.positive x n found
+
+--| Reading `toMap` with 0 for a missing item is `count`.
+theorem Bag.getOrToMap ∀ [auto ord: Ord k] (bag: Bag k) (x: k): bag.toMap.getOr x 0 = bag.count x := byComputing
+
+--| `toMap`'s entry of `x` is `n` exactly when `n` is `x`'s count and not 0.
+theorem Bag.getToMap ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat):
+    bag.toMap.get x = Some n ↔ 0 < n ∧ bag.count x = n :=
+  {
+    forward = found => Both (Bag.toMapPositive bag x n found) (Bag.countSome bag x n found),
+    backward = (Both positive counted) =>
+      match g: bag.toMap.get x with
+        | None =>
+          let zero: bag.count x = 0 := Map.getOrNone bag.counts x 0 g
+          Void.impossible (arithmetic [positive, counted, zero])
+        | Some m => Eq.cong Some (Eq.trans (Bag.countSome bag x m g).flipped counted)
+  }
+
+--| `toMap` has no entry for `x` exactly when the bag holds no `x`.
+theorem Bag.getToMapNone ∀ [auto ord: Ord k] (bag: Bag k) (x: k): bag.toMap.get x = None ↔ bag.count x = 0 := {
+  forward = missing => Map.getOrNone bag.counts x 0 missing,
+  backward = zero =>
+    match g: bag.toMap.get x with
+      | None => byComputing
+      | Some m =>
+        let positive := Bag.toMapPositive bag x m g
+        let counted := Bag.countSome bag x m g
+        Void.impossible (arithmetic [positive, counted, zero])
+}
+
+--| `toMap`'s entries are the bag's `entries`.
+theorem Bag.toListToMap ∀ (bag: Bag k [ord := o]): bag.toMap.toList = bag.entries := byComputing
 
 theorem Bag.countEmpty ∀ [auto ord: Ord k] (x: k): (Bag.empty: Bag k).count x = 0 := byComputing
 
@@ -235,7 +280,7 @@ theorem Bag.countAddAny ∀ [auto ord: Ord k] (bag: Bag k) (x y: k):
 
 theorem Bag.getSame ∀ [auto ord: Ord k] (a b: Bag k) (x: k)
     (same: a.count x = b.count x):
-    Map.get a.counts x = Map.get b.counts x :=
+    a.toMap.get x = b.toMap.get x :=
   match ga: Map.get a.counts x, gb: Map.get b.counts x with
     | None, None => byComputing
     | Some n, Some m => Eq.cong Some same
@@ -291,6 +336,21 @@ theorem Bag.countFromList ∀ [auto ord: Ord k] (xs: List k) (y: k): xs.toBag.co
     _ = List.occurrences xs (== y) := byComputing
     _ = xs.count (== y) := (List.countOccurrences xs (== y)).flipped
 
+--| The empty list's bag is empty.
+theorem Bag.toBagNil ∀ [auto ord: Ord k]: ([]: List k).toBag = Bag.empty := byComputing
+
+--| A list's bag is its tail's bag with its head added.
+theorem Bag.toBagCons ∀ [auto ord: Ord k] (x: k) (xs: List k): [x, ..xs].toBag = xs.toBag.add x :=
+  Bag.ext [x, ..xs].toBag (xs.toBag.add x) (y =>
+    rewrite Bag.countFromList [x, ..xs] y,
+        Bag.countAddAny xs.toBag x y,
+        Bag.countFromList xs y,
+        List.countCons xs x (== y) then
+      arithmetic)
+
+--| The bag with one `x` is the empty bag with `x` added.
+theorem Bag.singletonAdd ∀ [auto ord: Ord k] (x: k): Bag.singleton x = Bag.empty.add x := byComputing
+
 -- The entries
 
 --| An entry is in `entries` exactly when its count is the bag's count of
@@ -342,7 +402,7 @@ theorem Bag.occurrencesReplicate ∀ (x: k) (p: k → Bool) (n: Nat):
 
 --| What passes a test in `bag.toList`: each entry's count, where its item passes.
 theorem Bag.occurrencesToList ∀ (bag: Bag k [ord := o]) (p: k → Bool):
-    List.occurrences bag.toList p = List.sumBy bag.counts.toList (entry => entry.snd * Bool.toNat (p entry.fst)) :=
+    List.occurrences bag.toList p = List.sumBy bag.entries (entry => entry.snd * Bool.toNat (p entry.fst)) :=
   calc List.occurrences bag.toList p
     _ = List.sumBy bag.counts.toList (entry => List.occurrences (List.replicate entry.snd entry.fst) p) :=
       List.occurrencesFlatMap (entry => List.replicate entry.snd entry.fst) p bag.counts.toList
@@ -372,16 +432,16 @@ theorem Bag.occurrencesFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (
 --| Weighing a bag's counts by `f`: each count times `f` of its item, added up.
 --| `n` more of `x` adds `n * f x`, whether `x` is new or already there.
 theorem Bag.weightAddCount ∀ [auto ord: Ord k] (bag: Bag k) (x: k) (n: Nat) (f: k → Nat):
-    List.sumBy (bag.addCount x n).counts.toList (entry => entry.snd * f entry.fst)
-      = n * f x + List.sumBy bag.counts.toList (entry => entry.snd * f entry.fst) :=
+    List.sumBy (bag.addCount x n).entries (entry => entry.snd * f entry.fst)
+      = n * f x + List.sumBy bag.entries (entry => entry.snd * f entry.fst) :=
   match n with
     | Zero => arithmetic
     | Succ m => Map.weightInsertWith bag.counts x (Succ m) f
 
 --| Adding a list's items one at a time to a bag adds `xs.sumBy f` to its weight.
 theorem Bag.weightFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (f: k → Nat):
-    List.sumBy (List.foldLeft xs bag (b x => b.add x)).counts.toList (entry => entry.snd * f entry.fst)
-      = List.sumBy xs f + List.sumBy bag.counts.toList (entry => entry.snd * f entry.fst) :=
+    List.sumBy (List.foldLeft xs bag (b x => b.add x)).entries (entry => entry.snd * f entry.fst)
+      = List.sumBy xs f + List.sumBy bag.entries (entry => entry.snd * f entry.fst) :=
   match xs with
     | [] => arithmetic
     | [x, ..rest] =>
@@ -390,14 +450,14 @@ theorem Bag.weightFoldAdd ∀ [auto ord: Ord k] (xs: List k) (bag: Bag k) (f: k 
 --| Weighing the counts of `xs.toBag` by `f` is summing `f` over `xs`: each
 --| count times `f` of its item, added up, equals `xs.sumBy f`.
 theorem Bag.sumByCounts ∀ [auto ord: Ord k] (xs: List k) (f: k → Nat):
-    List.sumBy xs.toBag.counts.toList (entry => entry.snd * f entry.fst) = List.sumBy xs f :=
+    List.sumBy xs.toBag.entries (entry => entry.snd * f entry.fst) = List.sumBy xs f :=
   Eq.trans (Bag.weightFoldAdd xs Bag.empty f) (arithmetic)
 
 --| A nonzero number is among the counts of `xs.toBag` exactly when some
 --| element occurs that many times.
 theorem Bag.memCountsValuesFromList ∀ [auto ord: Ord k] (xs: List k) (n: Nat)
     (nonzero: n ≠ 0):
-    n ∈ xs.toBag.counts.values ↔ ∃ (x: k) => xs.count (== x) = n :=
+    n ∈ xs.toBag.toMap.values ↔ ∃ (x: k) => xs.count (== x) = n :=
   {
     forward = member =>
       let (x, found) := (Map.memValues xs.toBag.counts n).forward member

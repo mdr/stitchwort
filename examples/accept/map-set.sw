@@ -98,7 +98,7 @@ def stored: Map Nat (Nat → Nat) := match runState Map.empty (u => functions) w
 test "functions as state" := stored.keys == [1] ∧ Option.map (stored.get 1) (f => f 2) == Some 3
 
 -- Later additions: counting with a bag, groupBy, unionWith, ordered lookups, keySet and Set.isSubset.
-test "counts" := ["b", "a", "b"].toBag.counts.toList == [("a", 1), ("b", 2)]
+test "counts" := ["b", "a", "b"].toBag.entries == [("a", 1), ("b", 2)]
 test "groupBy" :=
   ([1, 2, 3, 4, 5].groupBy (n => n % 2)).map (group => group.toList) |> .toList == [(0, [2, 4]), (1, [1, 3, 5])]
 test "unionWith" :=

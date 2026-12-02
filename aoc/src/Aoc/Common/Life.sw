@@ -11,7 +11,7 @@ import Std (Bag, Bool, List, Map, Nat, Ord, Set)
 
 --| For each cell next to a live one, how many live cells it neighbours.
 def lifeCounts [auto ord: Ord c] (neighbours: c → List c) (alive: Set c): Map c Nat :=
-  alive.toList.flatMap neighbours |> .toBag |> .counts
+  alive.toList.flatMap neighbours |> .toBag |> .toMap
 
 --| The live cells after one generation. `survives alive count` says
 --| whether a cell that is (or isn't) `alive` and has `count` live

@@ -1,0 +1,19 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-REFL] Error: `byComputing` can't prove this
+    ╭─[ abstract-type-leak-quot/src/voting.sw:11:105 ]
+    │
+ 11 │ theorem leak: ({ q = Quot.mk (t => (t.vote True).yeses) }: Box) = { q = Quot.mk (t => t.yeses + 1) } := byComputing
+    │                                                                                                         ─────┬─────  
+    │                                                                                                              ╰─────── `{ q = Quot.mk (t => (t.vote True).yeses) }` and `{ q = Quot.mk (t => t.yeses + 1) }` aren't equal
+    │ 
+    │ Note 1: `byComputing` proves `a = b` only when both sides compute to the same value
+    │ 
+    │ Note 2: `Tally.yeses` and `Tally.vote` are functions of the abstract type `Tally`. Outside `Counts` they compute only on values with no variables in them
+    │ 
+    │ Note 3: lemmas about `Tally.yeses` and `Tally.vote`: `Tally.yesesVoteTrue`
+    │ 
+    │ Note 4: if none says what you need, a lemma is missing: add it in `Counts`, stated with `Tally`'s functions only
+────╯

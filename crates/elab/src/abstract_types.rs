@@ -17,7 +17,7 @@ use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
 use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
-use stitchwort_core::{DataId, DefId, Ev, Sort, Term, Value};
+use stitchwort_core::{DataId, DefId, Ev, QuotForm, Sort, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::Elaborator;
@@ -89,6 +89,9 @@ pub(crate) enum Use<'a> {
     Match,
     /// `{ x | f = … }`.
     Update,
+    /// `T.ext`, whose statement names T's fields: the one generated for a
+    /// record, or one the home wrote that way.
+    Ext,
 }
 
 impl Elaborator {
@@ -375,8 +378,40 @@ impl Elaborator {
             Some((d, field)) if self.abstract_outside(d).is_some() => {
                 Err(self.abstract_error(d, span, Use::Read(&field)))
             }
-            _ => Ok(()),
+            _ => match self.abstract_ext(id) {
+                Some(d) if self.abstract_outside(d).is_some() => {
+                    Err(self.abstract_error(d, span, Use::Ext))
+                }
+                _ => Ok(()),
+            },
         }
+    }
+
+    /// The abstract type `T` if `id` is `T.ext` and its statement names one
+    /// of `T`'s fields, as the extensionality lemma generated for a record
+    /// does (`x.f = y.f` for each field): outside the home no caller can
+    /// state those hypotheses, so it is as hidden as the fields. A `T.ext`
+    /// the home states with its functions (`Bag.ext`, in counts) is API.
+    pub(crate) fn abstract_ext(&self, id: DefId) -> Option<DataId> {
+        if self.tables.abstract_homes.is_empty() {
+            return None;
+        }
+        let def = self.kernel.def(id);
+        if !def.theorem() {
+            return None;
+        }
+        let path = display(def.path());
+        let owner = path.strip_suffix(".ext")?;
+        let d = (self.tables.abstract_homes.keys().copied())
+            .find(|&d| display(&self.data_key(d)) == owner)?;
+        def.ty()
+            .subterms()
+            .any(|(t, _)| match t {
+                Term::Proj(e, ..) => *e == d,
+                Term::Def(f) => self.abstract_field(*f).is_some_and(|(e, _)| e == d),
+                _ => false,
+            })
+            .then_some(d)
     }
 
     /// `E-ABSTRACT` if `d` is abstract and the declaration being elaborated
@@ -417,6 +452,13 @@ impl Elaborator {
             Use::Update => (
                 format!("`{short}` is abstract: its fields can't be updated outside `{home}`"),
                 format!("changes a `{short}`'s representation"),
+            ),
+            Use::Ext => (
+                format!(
+                    "`{short}` is abstract: `{short}.ext` states its fields, so it can't be used \
+                     outside `{home}`"
+                ),
+                format!("compares `{short}`s field by field"),
             ),
         };
         let functions = self.abstract_functions(d);
@@ -590,13 +632,41 @@ const NORMAL_FORM_CAP: u64 = 1 << 20;
 /// sealed function's argument, an opaque function's call) is refused,
 /// whatever the equation's type: comparing two lambdas goes under their
 /// binders, where a sealed function would compute on a variable.
-fn first_order(term: &Term) -> bool {
-    term.subterms().all(|(t, _)| {
-        matches!(
-            t,
-            Term::Ctor(..) | Term::Nat(_) | Term::Chars(_) | Term::Loc(..)
-        )
-    })
+///
+/// Two parts are not looked at, since nothing about a variable can be
+/// learnt from them (docs/reviews/SW-5554-bag-pilot.md, "Rule 3 on bags"):
+/// a constructor's proof fields (fields whose type is a proposition), which
+/// conversion compares irrelevantly (docs/core.md, rule I), so they never
+/// decide whether two values are equal; and `Quot.mk`'s type and relation.
+/// Those can differ from the type's until the home's functions unfold
+/// (`examples/projects/accept/abstract-type-quot-relation`), so comparing
+/// them may compute under their binders, but nothing reads them back out
+/// of a value (`Quot.lift` and `Quot.ind` see only the representative)
+/// and both sides of the equation have one type, so whatever that
+/// comparison computes stays inside this equation, which holds whenever
+/// the home type-checks. The representative must be first-order data like
+/// the rest.
+fn first_order(g: &Ev, term: &Term) -> bool {
+    let mut stack = vec![term];
+    while let Some(t) = stack.pop() {
+        match t {
+            Term::Loc(_, inner) => stack.push(inner),
+            Term::Nat(_) | Term::Chars(_) => {}
+            Term::Ctor(d, c, fields) => {
+                let ctor = &g.data(*d).ctors()[*c];
+                for (k, field) in fields.iter().enumerate() {
+                    if ctor.field_sorts.get(k) != Some(&Sort::Prop) {
+                        stack.push(field);
+                    }
+                }
+            }
+            Term::Quot(QuotForm::Mk, args, ..) if args.len() == QuotForm::Mk.arity() => {
+                stack.push(&args[2]);
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 /// §6a rule 3: outside an abstract type's home, a closed equation `a = b`
@@ -651,7 +721,7 @@ pub(crate) fn closed_sealed_refl(
         let b = eval(&g, &cx.env, &tb)?;
         for side in [&a, &b] {
             match quote_at_most(&g, cx.level(), side, NORMAL_FORM_CAP)? {
-                Some(normal) if first_order(&normal) => {}
+                Some(normal) if first_order(&g, &normal) => {}
                 _ => return Ok(false),
             }
         }

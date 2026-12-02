@@ -1,0 +1,2 @@
+# expect-error: E-ABSTRACT
+# Tally's generated extensionality lemma used outside its home, Counts: its hypotheses are its fields (SW-5554).
