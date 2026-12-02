@@ -580,7 +580,7 @@ impl Elaborator {
             if self.is_sealed(id) {
                 sealed.push(id);
             }
-            if let Some(body) = def.body() {
+            if let Some(body) = def.computing_body() {
                 stack.extend(crate::lift::defs(body));
             }
         }
@@ -595,6 +595,7 @@ impl Elaborator {
 /// never goes under a binder, so a closed computation of one says nothing
 /// about a variable.
 fn plain_data(g: &Ev, ty: &Value, depth: usize) -> Result<bool> {
+    // Depth: one frame per nested type argument, and `depth` stops it at 17.
     if depth > 16 {
         return Ok(false);
     }
