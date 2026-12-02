@@ -3,7 +3,8 @@
 --| the program names in turn.
 --|
 --| The proofs (Proofs/) show that `solvePart1`, which works each step out
---| by arithmetic, gives the distance this walk covers.
+--| by arithmetic, gives the distance this walk covers, and that `solvePart2`
+--| walks it for the one rearrangement the Elves' trick allows.
 
 namespace Aoc.Year2026.Day02.Spec
 import Aoc.Year2026.Day02 (..)
@@ -30,3 +31,13 @@ def walkedDistance (here target: Color): Nat := match found: (waypointsAfter her
 def walked (here: Color): Program → Nat
   | [] => 0
   | [next, ..rest] => walkedDistance here next + walked next rest
+
+--| Each move goes at least as far as any instruction still to come would
+--| have taken the robot from the same waypoint.
+def Furthest (here: Color): Program → Prop
+  | [] => True
+  | [next, ..rest] => (∀ (other ∈ rest) => walkedDistance here other ≤ walkedDistance here next) ∧ Furthest next rest
+
+--| Part 2: the Elves' trick. The program's instructions in a new order, each
+--| moving the robot as far as any instruction left could, from a red waypoint.
+def Rearranged (program arranged: Program): Prop := List.Perm arranged program ∧ Furthest Red arranged
