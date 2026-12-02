@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.cart 6d5f04ae91b127fcbb7f816d9cb2559c03c265a2ef6258fcc2825252dcfdf0b1
+Main.pay 01d98458060a2576bf7f5829d28f7dc8ca2cf9caec2cfc46fcb82963a973d793
+Main.pay.eq.ifTrue f8be00dcd6c3826b4e79d3e329035cbe781c40735f86d5dfd159966072f8d95e
+Main.pay.eq.ifFalse 9ff64c46f0afc778d292a5530bf86fa328a66542c13c74ecd2e8b92d31487afb
+Main.test "paying for what the bag holds" dd70859319c8a945f08ffe7f7f3ce2b24e30aa60d1656f3ed1df30cf0d96123c
+Main.inCartPresent d0c037c3138af89f31fb299cac3c138edb236969610893a0934dd3320fc17161
+Main.presentInCart b9585b826a5482d1e9b3f14f82502a6e5e58730a99ab352c6576fcd8e17bcd38
+Main.breadInCart fdc5083badc384c9d414c21c039e61656ca3fb9d62f56605cecc2ce83519d097

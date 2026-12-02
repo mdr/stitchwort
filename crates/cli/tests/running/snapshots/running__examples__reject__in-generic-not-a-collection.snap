@@ -2,12 +2,12 @@
 source: crates/cli/tests/running/examples.rs
 expression: output
 ---
-[E-TYPE-MISMATCH] Error: `in` needs a list, a set or a map on its right
+[E-TYPE-MISMATCH] Error: `in` needs a list, a set, a map or a bag on its right
    ╭─[ reject/in-generic-not-a-collection.sw:7:33 ]
    │
  7 │ theorem bad ∀ (key: Nat): key ∈ byDecision
    │                                 ─────┬────  
    │                                      ╰────── this is a `[p: Prop] → [auto h: p] → p`
    │ 
-   │ Note: `x in xs` is `List.Mem x xs` on a list, and `s.contains x = True` on a set or a map (its keys)
+   │ Note: `x in xs` is `List.Mem x xs` on a list, and `s.contains x = True` on a set, a map (its keys) or a bag
 ───╯

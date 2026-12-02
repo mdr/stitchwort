@@ -3,11 +3,11 @@
 //!
 //! It's a proposition, chosen by the type of `c`:
 //! - on a list, `List.Mem x c` (element first, D1199);
-//! - on a `Set` or a `Map`, `c.contains x = True`.
+//! - on a `Set`, a `Map` or a `Bag`, `c.contains x = True`.
 //!
 //! Where a `Bool` is expected it's decided, as `a <= b` is: on a list by
-//! `List.decMem` (an instance, so `if h: x in xs` works too), and on a set
-//! or a map it's `c.contains x` itself. `x !in c` is parsed as `!(x in c)`,
+//! `List.decMem` (an instance, so `if h: x in xs` works too), and on a set,
+//! a map or a bag it's `c.contains x` itself. `x !in c` is parsed as `!(x in c)`,
 //! so it follows `!`'s two readings.
 //!
 //! A `Bool` test on a written range (`x in a ..< b`) is
@@ -37,7 +37,7 @@ enum Container {
     /// A list of a `new` type, as a range over one is (`List.inRange` is
     /// `Nat`'s, so a written range of these is tested by walking it).
     NewList,
-    /// A `Set`, or a `Map` (its keys).
+    /// A `Set`, a `Map` (its keys) or a `Bag`.
     Keys,
 }
 
@@ -99,8 +99,13 @@ fn element_type(cx: &mut Ctx, container: &Expr, ty: &Value) -> Option<bool> {
         };
         let g = cx.g();
         let reg = g.env.registry();
-        let is_set = matches!(cx.e.named("Std.Set"), Some((Global::Data(set), _)) if *set == d);
-        if !(reg.is_data(Builtin::List, d) || reg.loaded_data(Builtin::Map) == Some(d) || is_set) {
+        let named =
+            |name: &str| matches!(cx.e.named(name), Some((Global::Data(found), _)) if *found == d);
+        if !(reg.is_data(Builtin::List, d)
+            || reg.loaded_data(Builtin::Map) == Some(d)
+            || named("Std.Set")
+            || named("Std.Bag"))
+        {
             return None;
         }
         let elem = cx.quote_folded(params.first()?).ok()?;
@@ -129,7 +134,7 @@ fn range_note(cx: &Ctx, container: &Expr, error: Diagnostic) -> Diagnostic {
             .any(|(_, r, _)| *r == range);
     if bounded {
         error.with_note(
-            "in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a set or a map",
+            "in a bounded binder `(x ∈ c)`, `c` is what `x` ranges over: a list, a set, a map or a bag",
         )
     } else {
         error
@@ -244,6 +249,7 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
                 }
             } else if g.env.registry().loaded_data(Builtin::Map) == Some(*d)
                 || matches!(cx.e.named("Std.Set"), Some((Global::Data(set), _)) if set == d)
+                || matches!(cx.e.named("Std.Bag"), Some((Global::Data(bag), _)) if bag == d)
             {
                 Some(Container::Keys)
             } else {
@@ -262,18 +268,18 @@ fn container_kind(cx: &mut Ctx, container: &Expr) -> Result<Container> {
         Some(kind) => Ok(kind),
         None => Err(Diagnostic::error(
             "E-TYPE-MISMATCH",
-            "`in` needs a list, a set or a map on its right",
+            "`in` needs a list, a set, a map or a bag on its right",
         )
         .with_label(
             container.span(),
             match shown {
                 Some(ty) => format!("this is a `{ty}`"),
-                None => "this isn't a list, a set or a map".to_string(),
+                None => "this isn't a list, a set, a map or a bag".to_string(),
             },
         )
         .with_note(
-            "`x in xs` is `List.Mem x xs` on a list, and `s.contains x = True` on a set or a \
-             map (its keys)",
+            "`x in xs` is `List.Mem x xs` on a list, and `s.contains x = True` on a set, a map \
+             (its keys) or a bag",
         )),
     }
 }
