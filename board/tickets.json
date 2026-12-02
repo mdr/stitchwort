@@ -36593,9 +36593,9 @@
     {
       "id": 5541,
       "title": "Cost bounds stage 0: hand pilot (D3872): write T functions by hand for three std functions (List.reverse naive and accumulator, one more), prove explicit bounds by induction, compare with the evaluator's call counts; measure proof length against the ~80-line prediction (docs/proposals/cost-bounds.md stage 0)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5541",
       "labels": [
         "kind:proof",
         "impact:medium"
