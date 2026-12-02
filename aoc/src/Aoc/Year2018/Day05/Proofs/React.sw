@@ -26,16 +26,13 @@ theorem fullyReactedTail ∀ (unit: Unit) (rest: Polymer) (fully: FullyReacted [
 --| By induction on the polymer: the tail's result is fully reacted, so a
 --| collapse leaves the rest of it, still fully reacted, and otherwise the
 --| head doesn't react with its new neighbour.
-theorem reactFullyReacted ∀ (polymer: Polymer): FullyReacted (react polymer) := match polymer with
-  | [] => Std.Unit.Trivial
-  | [unit, ..rest] =>
-    let tail := reactFullyReacted rest
+theorem reactFullyReacted ∀ (polymer: Polymer): FullyReacted (react polymer) := match induct (react polymer) with
+  | eq1 => Std.Unit.Trivial
+  | eq2Cons _ _ next remaining isCons _ ih => fullyReactedTail next remaining (rewrite isCons at ih)
+  | eq2Alt2 unit rest apart ih =>
     match found: react rest with
       | [] => Std.Unit.Trivial
-      | [next, ..remaining] =>
-        match r: unit.reactsWith next with
-          | True => fullyReactedTail next remaining tail
-          | False => (notReacts unit next r, tail)
+      | [next, ..remaining] => (notReacts unit next (apart next remaining found), ih)
 
 --| A reaction in a polymer is still one with a unit in front.
 theorem stepCons ∀ (unit: Unit) (polymer result: Polymer)
@@ -48,20 +45,15 @@ theorem stepCons ∀ (unit: Unit) (polymer result: Polymer)
 --|
 --| By induction on the polymer: the tail's reactions happen with the head
 --| in front, and then, if the head reacts with its new neighbour, one more.
-theorem reactReaches ∀ (polymer: Polymer): Reaches polymer (react polymer) := match polymer with
-  | [] => Relation.reachesRefl Step []
-  | [unit, ..rest] =>
-    let lifted: Reaches [unit, ..rest] [unit, ..react rest] :=
-      Relation.reachesMap Step Step (p => [unit, ..p]) (stepCons unit) (reactReaches rest)
-    match found: react rest with
-      | [] => lifted
-      | [next, ..remaining] =>
-        match r: unit.reactsWith next with
-          | True =>
-            let last: Step [unit, next, ..remaining] remaining :=
-              ([], remaining, unit, next, byComputing, (reactsWithIff unit next).forward r, byComputing)
-            Relation.reachesTail Step lifted last
-          | False => lifted
+theorem reactReaches ∀ (polymer: Polymer): Reaches polymer (react polymer) := match induct (react polymer) with
+  | eq1 => Relation.reachesRefl Step []
+  | eq2Cons unit rest next remaining isCons reacts ih =>
+    let lifted: Reaches [unit, ..rest] [unit, next, ..remaining] :=
+      rewrite <- isCons then Relation.reachesMap Step Step (p => [unit, ..p]) (stepCons unit) ih
+    let last: Step [unit, next, ..remaining] remaining :=
+      ([], remaining, unit, next, byComputing, (reactsWithIff unit next).forward reacts, byComputing)
+    Relation.reachesTail Step lifted last
+  | eq2Alt2 unit rest _ ih => Relation.reachesMap Step Step (p => [unit, ..p]) (stepCons unit) ih
 
 --| No reacting pair sits anywhere in a fully reacted polymer.
 theorem fullyReactedNoPair ∀ (before after: Polymer) (unit other: Unit)
