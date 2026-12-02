@@ -13,6 +13,7 @@ test "slicing" := scores.take 2 == [7, 3] ∧ scores.drop 3 == [3, 5]
 test "zipping" := List.zipWith [1, 2, 3] [4, 5, 6] (a b => a * b) == [4, 10, 18]
 test "ranges" := 0 ..< 4 == [0, 1, 2, 3] ∧ 2 ..= 5 == [2, 3, 4, 5]
 test "with an index" := ["a", "b"].withIndex == [(0, "a"), (1, "b")]
+test "every order" := [1, 2, 3].permutations.length == 6 ∧ [1, 2].permutations == [[1, 2], [2, 1]]
 test "maximum of an empty list" := ([]: List Nat).maximum == None
 -- end lists
 
