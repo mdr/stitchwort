@@ -2294,9 +2294,9 @@
     {
       "id": 1382,
       "title": "LSP: each edit re-checks a whole file (1.46 s natively on a 226-line AoC day, 2.15 s in wasm); check only what the edit can change",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-1382",
       "labels": [
         "lsp",
         "perf",
@@ -2306,7 +2306,7 @@
       "epic": "performance",
       "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.",
       "created": "2026-11-05",
-      "updated": "2026-12-01",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
@@ -36416,9 +36416,9 @@
     {
       "id": 5532,
       "title": "Abstract types stage 1 (D3867, D3868, D3869 Bag pilot): measure first: seal Bag's functions in a scratch std and check the AoC files that use Bag, recording each break (the friction D3868 adds); then abstract type in parser, both formatters and elaborator (E-ABSTRACT, home rule, compute on values not variables per §6a), docs and examples; then mark Bag abstract",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5532",
       "labels": [
         "kind:feature",
         "impact:medium"
