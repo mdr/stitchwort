@@ -36879,9 +36879,9 @@
     {
       "id": 5557,
       "title": "Hover a lemma name inside a rewrite (Nat.mulOne, List.appendNil): no reference is recorded for it, so hovering it shows nothing; record the reference so hover, go-to-definition and find-references work there",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5557",
       "labels": [
         "kind:bug",
         "impact:medium"
@@ -36993,9 +36993,9 @@
     {
       "id": 5564,
       "title": "Cost bounds stage 2: derive f.time beside pure definitions with first-order calls (structural, decreasing, mutual), generated on demand only (when named, then cached, as library equations are); measure check time with and without; the pilot switches to derived ones",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5564",
       "labels": [
         "kind:feature",
         "impact:medium"
