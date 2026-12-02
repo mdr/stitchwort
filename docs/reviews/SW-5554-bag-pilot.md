@@ -198,13 +198,24 @@ such a fact out:
   binders, sealed functions or not. And `E-PROP-ELIM` keeps a proof from being eliminated
   into data, so what a caller can get out of `a = b` through a proof field is again a
   proof, equal to any other.
-- **`Quot.mk`'s type and relation.** The equation's two sides were elaborated against
-  its stated type with the sealed functions stuck, so each side's quotient type (`A` and
-  `R`) is fixed by that type and the first-order data around it. Two quotient values of
-  the same type have convertible `A` and `R` without unfolding anything; comparing them
-  again can't make unequal sides equal. Nor can a caller take `A` or `R` back out of a
-  value: `Quot.lift` gives only the representative, which is still checked. So
-  `Quot (Tally -> Nat) R` with two lambdas as representatives is refused, as before.
+- **`Quot.mk`'s type and relation.** (Corrected after the independent review,
+  `docs/reviews/SW-5554-rule3-review.md`, R1.) The relation in a computed value is
+  whatever the home's function put there. It need only be convertible to the type's
+  relation with the home's functions unfolded, so comparing two sides may compute under
+  the relation's binders with sealed functions transparent. The review's `relUnfolds`
+  shows it: a home `wrap` builds `Quot.mk t` at `Quot Tally SameY2` and returns it as
+  `Quot Tally SameY`. `relUnfolds` is accepted, and is now
+  `examples/projects/accept/abstract-type-quot-relation`. That comparison doesn't leak,
+  for two reasons:
+  - Nothing reads `A` or `R` back out of a quotient value: `Quot.lift`, `Quot.ind` and
+    `Quot.sound` see only the representative, which is still checked as data.
+  - The two sides of the equation have one type, so `a = b` can't be turned into
+    `R1 = R2`.
+
+  So whatever the comparison computes stays inside this one closed equation about
+  values, which holds whenever the home type-checks. No fact about a variable reaches
+  the caller, which is how the orchestrator reads D3868. `Quot (Tally -> Nat) R` with
+  two lambdas as representatives is refused, as before.
 
 The kernel is untouched: it checks the generated helper under today's rules, so the
 worst a bug here could do is let a caller depend on the representation, never prove
@@ -218,7 +229,9 @@ something false (§5.3).
   opaque `hold`, not a constructor.
 
 A fourth project covers the new route: `abstract-type-leak-quot`, two lambdas as
-quotient representatives, refused with E-REFL. A record with a lambda in a *proof* field
+quotient representatives, refused with E-REFL. The quotient is inside a record (the
+review's `repInBox`, R3), so `first_order` is what refuses it; as a bare quotient type
+it was refused earlier, by the plain-data check. A record with a lambda in a *proof* field
 beside data (`{ n = Tally.empty.yeses, fact = t => byComputing } = { n = 0, fact = … }`)
 is now accepted. That is the intended case: `n` is compared as data, and `fact` says
 nothing.

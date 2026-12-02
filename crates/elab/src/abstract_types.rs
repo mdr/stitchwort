@@ -637,9 +637,15 @@ const NORMAL_FORM_CAP: u64 = 1 << 20;
 /// learnt from them (docs/reviews/SW-5554-bag-pilot.md, "Rule 3 on bags"):
 /// a constructor's proof fields (fields whose type is a proposition), which
 /// conversion compares irrelevantly (docs/core.md, rule I), so they never
-/// decide whether two values are equal; and `Quot.mk`'s type and relation,
-/// which are fixed by the type of the value and can't be taken out of it.
-/// Its representative must be first-order data like the rest.
+/// decide whether two values are equal; and `Quot.mk`'s type and relation.
+/// Those can differ from the type's until the home's functions unfold
+/// (`examples/projects/accept/abstract-type-quot-relation`), so comparing
+/// them may compute under their binders, but nothing reads them back out
+/// of a value (`Quot.lift` and `Quot.ind` see only the representative)
+/// and both sides of the equation have one type, so whatever that
+/// comparison computes stays inside this equation, which holds whenever
+/// the home type-checks. The representative must be first-order data like
+/// the rest.
 fn first_order(g: &Ev, term: &Term) -> bool {
     let mut stack = vec![term];
     while let Some(t) = stack.pop() {
