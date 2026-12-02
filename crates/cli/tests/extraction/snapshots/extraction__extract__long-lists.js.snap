@@ -772,32 +772,6 @@ const $Std$dNat$ddecLessThan = (v0, v1) => $Std$dNat$dleq((v0 + 1n), v1);
 const $Std$dNat$ddivFuel = (fuel, n, d) => { if (d === 0n) return 0n; const q = n / d; return q < fuel ? q : fuel; };
 const $Std$dNat$ddiv = (v0, v1) => $Std$dNat$ddivFuel(v0, v0, v1);
 const $Std$dNat$dmod = (v0, v1) => $Std$dNat$dsub(v0, $Std$dNat$dmul($Std$dNat$ddiv(v0, v1), v1));
-const $Std$dList$dheadOr = (v1, v2) => {
-  switch (v1.tag) {
-    case "Nil": {
-      return v2;
-    }
-    case "Cons": {
-      const v3 = v1.head;
-      const v4 = v1.tail;
-      return v3;
-    }
-  }
-  throw new Error("unreachable");
-};
-const $Std$dList$dtailOf = (v1) => {
-  switch (v1.tag) {
-    case "Nil": {
-      return { tag: "Nil" };
-    }
-    case "Cons": {
-      const v2 = v1.head;
-      const v3 = v1.tail;
-      return v3;
-    }
-  }
-  throw new Error("unreachable");
-};
 const $Std$dList$ddecCons = (v1, v2, v3, v4, v5, v6) => (v5.tag === "True" ? v6 : { tag: "False" });
 const $Std$dList$ddecEq = (v1, v2, v3) => {
   let s1 = v1, s2 = v2, s3 = v3;

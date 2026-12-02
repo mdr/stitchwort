@@ -863,20 +863,6 @@ const $Std$dChar$dtoNat = (v0) => {
 };
 const $Std$dNat$ddivFuel = (fuel, n, d) => { if (d === 0n) return 0n; const q = n / d; return q < fuel ? q : fuel; };
 const $Std$dNat$ddiv = (v0, v1) => $Std$dNat$ddivFuel(v0, v0, v1);
-const $Std$dOrdering$dindex = (v0) => {
-  switch (v0.tag) {
-    case "Less": {
-      return 0n;
-    }
-    case "Equal": {
-      return 1n;
-    }
-    case "Greater": {
-      return 2n;
-    }
-  }
-  throw new Error("unreachable");
-};
 const $Std$dOrdering$ddecEq = (v0, v1) => {
   switch (v0.tag) {
     case "Less": {
@@ -1353,26 +1339,6 @@ const $Std$dMap$dSpec$disLess$d$gmatch1 = (v0) => {
   throw new Error("unreachable");
 };
 const $Std$dMap$dSpec$disLess = (v1, v2, v3) => $Std$dMap$dSpec$disLess$d$gmatch1($Std$dOrd$d$gcompare(v1)(v2)(v3));
-const $Std$dMap$dSpec$dheadKey = (v2) => {
-  switch (v2.tag) {
-    case "Nil": {
-      return { tag: "None" };
-    }
-    case "Cons": {
-      const v3 = v2.head;
-      const v4 = v2.tail;
-      switch (v3.tag) {
-        case "MkPair": {
-          const v5 = v3.fst;
-          const v6 = v3.snd;
-          return { tag: "Some", value: v5 };
-        }
-      }
-      throw new Error("unreachable");
-    }
-  }
-  throw new Error("unreachable");
-};
 const $Std$dMap$dTree$djoinBuilt$d$gmatch1 = (v2, v3, v4) => {
   switch (v4.tag) {
     case "Nil": {

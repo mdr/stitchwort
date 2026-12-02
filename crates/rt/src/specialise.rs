@@ -935,12 +935,34 @@ fn scan(
                         found.push((id, variant));
                     }
                 }
-                pending.extend(args);
+                // Erased arguments (proofs, types) don't run, so what they
+                // mention isn't used.
+                let mask = match def_shape(sp.g, id, false) {
+                    Ok(shape) if !shape.partial => shape.mask().to_vec(),
+                    _ => Vec::new(),
+                };
+                pending.extend(
+                    args.into_iter()
+                        .enumerate()
+                        .filter(|(i, _)| !mask.get(*i).copied().unwrap_or(false))
+                        .map(|(_, a)| a),
+                );
                 continue;
             }
         }
         if let Term::Def(id) = term {
             found.push((*id, false));
+        }
+        if let Term::Ctor(d, c, fields) = term {
+            let erased = &sp.g.data(*d).ctors()[*c].field_erased;
+            pending.extend(
+                fields
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !erased.get(*i).copied().unwrap_or(false))
+                    .map(|(_, f)| &**f),
+            );
+            continue;
         }
         term.for_each_child(|child, _| pending.push(child));
     }

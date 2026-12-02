@@ -288,6 +288,21 @@ fn unfolded_helpers_are_not_emitted() {
     }
 }
 
+/// A function mentioned only in a proof (a proof field's statement and the
+/// proof built for it) is erased at run time, so it isn't emitted (SW-5632).
+#[test]
+fn proof_only_helpers_are_not_emitted() {
+    let examples = examples();
+    let (_, _, session) = examples.get("proof-only-helpers.sw");
+    let output = stitchwort_js::generate(&session.elab.backend(), session.elab.options.limits)
+        .expect("extraction succeeds");
+    assert!(
+        !output.js.contains("onlyInProof"),
+        "`onlyInProof` is emitted though only a proof mentions it:\n{}",
+        output.js
+    );
+}
+
 /// The generated declarations type-check. The `tsc` runs, one per example,
 /// take about 10 s, so this is in the broad tier and `generated_code_is_stable`
 /// in the quick tier.

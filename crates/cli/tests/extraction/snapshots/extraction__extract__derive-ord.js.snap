@@ -790,20 +790,6 @@ const $Std$dOrdering$dandThen = (v0, v1) => {
   }
   throw new Error("unreachable");
 };
-const $Std$dOrdering$dindex = (v0) => {
-  switch (v0.tag) {
-    case "Less": {
-      return 0n;
-    }
-    case "Equal": {
-      return 1n;
-    }
-    case "Greater": {
-      return 2n;
-    }
-  }
-  throw new Error("unreachable");
-};
 const $Std$dOrdering$ddecEq = (v0, v1) => {
   switch (v0.tag) {
     case "Less": {
