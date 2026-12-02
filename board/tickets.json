@@ -1,5 +1,5 @@
 {
-  "next": 5552,
+  "next": 5553,
   "tickets": [
     {
       "id": 47,
@@ -36752,6 +36752,22 @@
       ],
       "epic": "diagnostics",
       "body": "Matt's idea via the AoC session, 2 Dec 2026: AoC 2026 day 2's simulateRobot was program.foldLeft position nextOf (21c3bdc83; proofs unchanged). A rough scan finds ~20 left-fold shapes: aoc 2021 d10 completionTotal, 2021 d16 versionSum, 2024 d21 cost/lastFrom; std NonEmptyList.reverseOnto/lastFrom, List.runsCount, List.mergeRuns, Text.wordsFrom, Map.Spec.lastOr; tools/fmt lastArg, lastToken, shapesLast, lastTrails, bumpAll (some false matches; right folds not counted). Std helpers may be recursive on purpose for proofs: judge each. User-visible (a new lint): guide and docs/codes entry.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5552,
+      "title": "nav.rs canonical_dump doesn't list Recorder.operators, so dump comparisons can't see them; and a note (or a test) that a new logged Recorder map needs three things: rewind logs, canonical_dump, and the cache entry's write/read/replay (SW-5527 missed the cache)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5546 (Sonnet), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
