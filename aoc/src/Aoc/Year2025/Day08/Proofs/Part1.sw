@@ -123,13 +123,14 @@ theorem tellersAgree ∀ (n: Nat) (connections: List (Nat, Nat)) (same1 same2: N
 --| Part 1 is right: for every list of boxes and every k, the program's
 --| answer is the product of the three largest circuits after the first k
 --| connections, whatever test is used to tell the circuits.
-theorem part1Correct ∀ (k: Nat) (points: List Point) (sameCircuit: Nat → Nat → Bool)
-    (tells: Tells points.length (firstConnections k points) sameCircuit):
-    solvePart1 k (Boxes.of points) = threeLargestProduct (circuitSizes points.length sameCircuit) :=
+theorem part1Correct ∀ (k: Nat) (boxes: Boxes) (sameCircuit: Nat → Nat → Bool)
+    (tells: Tells boxes.points.length (firstConnections k boxes.points) sameCircuit):
+    solvePart1 k boxes = threeLargestProduct (circuitSizes boxes.points.length sameCircuit) :=
+  let points := boxes.points
   let n := points.length
   let joined := joinAll (Circuits.separate n) (firstConnections k points)
-  calc solvePart1 k (Boxes.of points)
-    _ = threeLargestProduct (joined.sizes n) := rewrite <- joinedIsJoinAll k points
+  calc solvePart1 k boxes
+    _ = threeLargestProduct (joined.sizes n) := rewrite boxes.sorted, <- joinedIsJoinAll k points
     _ = threeLargestProduct (circuitSizes n (a b => joined.labelOf a == joined.labelOf b)) :=
       threeLargestPerm
         (joined.sizes n)
