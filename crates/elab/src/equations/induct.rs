@@ -2448,6 +2448,8 @@ impl Elaborator {
                 Rc::new(c.shift(g, 1, 0)?),
                 Rc::new(blib.bool_value(false)),
             );
+            // Depth: one level; the call passes `Some` guard, so it skips
+            // this branch.
             let yes = self.alt_leaf(x, splits, a, nodes, cur + 1, Some(Term::Var(0)))?;
             x.failed.push(Failed {
                 alt: a,
