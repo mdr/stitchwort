@@ -6617,7 +6617,7 @@
     {
       "id": 1981,
       "title": "[DeepSeek] Playground worker: the same restart budget and notice wording as the language server",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -6626,10 +6626,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/lsp-failure-policy.md. Stage 7, after SW-1948. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the playground gives up after 3 restarts (web/editor/src/editor-entry.js:248) while the language server's budget is 5 (crates/lsp/src/lib.rs:1149).\n\nTriage (D3799, 2026-11-29): Same restart budget and notice wording as the server. Size S. Evidence: web/editor/src/editor-entry.js:318 gives up after 3 restarts; crates/lsp/src/lib.rs budget is 5",
+      "body": "From docs/proposals/lsp-failure-policy.md. Stage 7, after SW-1948. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the playground gives up after 3 restarts (web/editor/src/editor-entry.js:248) while the language server's budget is 5 (crates/lsp/src/lib.rs:1149).\n\nTriage (D3799, 2026-11-29): Same restart budget and notice wording as the server. Size S. Evidence: web/editor/src/editor-entry.js:318 gives up after 3 restarts; crates/lsp/src/lib.rs budget is 5\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-11-07",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "f890262fd"
+      ]
     },
     {
       "id": 1984,
@@ -33560,7 +33562,7 @@
     {
       "id": 5379,
       "title": "Playground browser tests pick AoC days by dropdown index, which goes stale when a new day is added at the top; look them up by name",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -33568,10 +33570,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5373's lane (1 Dec 2026): adding AoC 2026 day 1 at the top of the picker shifted openDay's index and the 2024 day 1 test's (9 → 10), breaking four browser tests; fixed by hand in c8a31dc2b. Look days up by year and day (the manifest or the option text) in web/tests/browser.mjs.",
+      "body": "From SW-5373's lane (1 Dec 2026): adding AoC 2026 day 1 at the top of the picker shifted openDay's index and the 2024 day 1 test's (9 → 10), breaking four browser tests; fixed by hand in c8a31dc2b. Look days up by year and day (the manifest or the option text) in web/tests/browser.mjs.\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-12-01",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "7fc8d8879"
+      ]
     },
     {
       "id": 5380,
@@ -33592,7 +33596,7 @@
     {
       "id": 5381,
       "title": "Playground line links take the full path (src/Aoc/Year2026/Day01/Proofs/Part1.sw); a short path not in the manifest silently opens the day's main file instead of saying so or resolving it",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -33601,15 +33605,17 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5376's lane (1 Dec 2026): #aoc/2026/day01:Proofs/Part1.sw:15 opens Day01.sw with no message; lineHashFor writes the path from the project root. Accept a path relative to the day's folder, or say the file wasn't found.",
+      "body": "From SW-5376's lane (1 Dec 2026): #aoc/2026/day01:Proofs/Part1.sw:15 opens Day01.sw with no message; lineHashFor writes the path from the project root. Accept a path relative to the day's folder, or say the file wasn't found.\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-12-01",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "f20609182"
+      ]
     },
     {
       "id": 5382,
       "title": "task web:pkg doesn't rebuild the editor bundle (web/dist/editor.bundle.js) when web/editor/src changes: its sources list leaves web/editor out",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -33618,10 +33624,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "1 Dec 2026, verifying SW-5376: after editor-entry.js changed (10:11), web:pkg called the bundle current (built 10:05), so the browser tests ran the old editor and two tree tests failed with the pre-fix symptom. Add web/editor/src/** and web/editor/package-lock.json to web:pkg's sources (Taskfile.yml, around line 1134).",
+      "body": "1 Dec 2026, verifying SW-5376: after editor-entry.js changed (10:11), web:pkg called the bundle current (built 10:05), so the browser tests ran the old editor and two tree tests failed with the pre-fix symptom. Add web/editor/src/** and web/editor/package-lock.json to web:pkg's sources (Taskfile.yml, around line 1134).\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-12-01",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "3a21c5445"
+      ]
     },
     {
       "id": 5383,
