@@ -1,5 +1,5 @@
 {
-  "next": 5533,
+  "next": 5534,
   "tickets": [
     {
       "id": 47,
@@ -36425,6 +36425,22 @@
       ],
       "epic": "syntax-language",
       "body": "docs/proposals/abstract-types.md §6a, §7. Matt 2 Dec 2026: use the Bag case to see how much friction this adds.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5533,
+      "title": "Design note: proving running-time (big-O) bounds in Stitchwort: cost model, f.time derivation, big-O in std, built-in costs, a pilot (feasibility)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": ".claude/worktrees/SW-5533",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
