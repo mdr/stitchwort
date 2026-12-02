@@ -170,7 +170,9 @@ pub(crate) fn check_induct(cx: &mut Ctx, expr: &Expr, goal: &Value) -> Result<Te
     let span = written;
     let g = cx.g();
     let base = cx.level();
-    if !crate::patlet::proposition(cx, goal)? {
+    // By its type, so a stuck call of a definition into `Prop`
+    // (`FullyReacted (react polymer)`) is one.
+    if !crate::cases::is_proposition(cx, goal)? {
         return Err(Diagnostic::error(
             "E-MATCH-MOTIVE",
             "`match induct` proves a proposition, and this isn't one",
