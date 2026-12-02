@@ -36083,9 +36083,9 @@
     {
       "id": 5514,
       "title": "Overmind (NixOS, musl): the release binary is target/x86_64-unknown-linux-musl/release/stitchwort, so the pre-commit hook skips the .sw format check; new worktrees' first build was cold (16.5 min) despite kache; no /bin/sleep",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5514",
       "labels": [
         "kind:bug",
         "impact:medium"
