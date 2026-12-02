@@ -51,8 +51,8 @@ use std::sync::LazyLock;
 
 use num_bigint::{BigInt, BigUint, Sign};
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::value::{Elim, Head, conv, force};
-use stitchwort_core::{DataId, DefId, Limits, Term, Value};
+use stitchwort_core::value::{Elim, Head, force};
+use stitchwort_core::{DataId, DefId, Term, Value};
 use stitchwort_syntax::ast::{self, Expr};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -944,22 +944,15 @@ impl Reader {
                 return Ok(self.index[i]);
             }
         }
-        let g = cx.g();
+        let mut resolved = None;
         for (i, a) in self.atoms.iter().enumerate() {
-            if a.sort != sort {
-                continue;
-            }
-            let _op = g.machine.budget.attempt(Limits {
-                work: 20_000,
-                stack: 128 * 1024,
-                size: 10_000,
-                frames: 10_000,
-                native_frames: 10_000,
-            });
-            if conv(&g, cx.level(), &a.value, &value) == Ok(true) {
+            if a.sort == sort
+                && crate::omega::same_atom(cx, (&a.value, &a.term), (&value, &term), &mut resolved)
+            {
                 return Ok(self.index[i]);
             }
         }
+        let g = cx.g();
         let forced = force(&g, value.clone())?;
         let unsupported = match def_args(&forced) {
             Some((id, _)) if id == lib.sub => Some(SUBTRACTION),

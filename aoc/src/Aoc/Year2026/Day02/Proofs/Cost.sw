@@ -86,15 +86,8 @@ theorem fromLetterAtMost ∀ (letter: Char): Color.fromLetter.time letter ≤ 10
 theorem parseProgramAtMost ∀ (input: Text): parseProgram.time input ≤ 165 * input.length + 170 :=
   let trimmed := Text.trimTimeLe input
   let size := Text.lengthTrim input
-  let mapped: List.map.failTime input.trim.chars Color.fromLetter Color.fromLetter.time
-    ≤ (100 + 1) * input.trim.chars.length + 1 :=
-    List.mapFailTimeAtMost input.trim.chars Color.fromLetter Color.fromLetter.time 100 fromLetterAtMost
-  calc parseProgram.time input
-    _ = 1
-        + (Text.trim.time input
-          + Text.chars.time input.trim
-          + List.map.failTime input.trim.chars Color.fromLetter Color.fromLetter.time) := byComputing
-    _ ≤ 165 * input.length + 170 := arithmetic [trimmed, size, mapped]
+  let mapped := List.mapFailTimeAtMost input.trim.chars Color.fromLetter Color.fromLetter.time 100 fromLetterAtMost
+  arithmetic [trimmed, size, mapped]
 
 --| `parseProgram` is linear in the input's length.
 theorem parseProgramLinear: parseProgram.time ∈ O (m) where m := input.length :=
