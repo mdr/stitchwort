@@ -155,6 +155,12 @@ theorem Nat.log2Mono ∀ (a b: Nat) (h: a ≤ b): Nat.log2 a ≤ Nat.log2 b :=
   let more := Nat.bitLengthMono a b h
   (arithmetic [more]: Nat.bitLength a - 1 ≤ Nat.bitLength b - 1)
 
+--| One more adds at most one to the logarithm.
+theorem Nat.log2Succ ∀ (n: Nat): Nat.log2 (n + 1) ≤ Nat.log2 n + 1 :=
+  let double: Nat.pow 2 (Nat.bitLength n + 1) = Nat.pow 2 (Nat.bitLength n) * 2 := byComputing
+  let bits := Nat.bitLengthLeOfLt (n + 1) (Nat.bitLength n + 1) (arithmetic [Nat.ltPowBitLength n, double])
+  (arithmetic [bits]: Nat.bitLength (n + 1) - 1 ≤ Nat.bitLength n - 1 + 1)
+
 --| A power of two at most `n` has its exponent at most `n.log2`.
 theorem Nat.leLog2OfPowLe ∀ (e n: Nat) (h: Nat.pow 2 e ≤ n): e ≤ Nat.log2 n :=
   let below := Nat.ltPowBitLength n

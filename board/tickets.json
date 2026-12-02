@@ -1,5 +1,5 @@
 {
-  "next": 5625,
+  "next": 5628,
   "tickets": [
     {
       "id": 47,
@@ -37698,9 +37698,9 @@
     {
       "id": 5604,
       "title": "Test helper: at::hover_at (and similar elaboration test helpers) should assert the source elaborates without errors, so a broken test source doesn't look like a missing hover",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5604",
       "labels": [
         "kind:test",
         "impact:low"
@@ -37758,7 +37758,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).\n\nD3881 (Matt, 2 Dec 2026 17:56): accept: prove day 1 at O(n·d) now (H(s) = s), tighten to O(n log n) with stage 6.",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).\n\nD3881 (Matt, 2 Dec 2026 17:56): accept: prove day 1 at O(n·d) now (H(s) = s), tighten to O(n log n) with stage 6.\n\nLane done 19:15 (63 min, est. 60): @[time \"f\"] declared-and-proved times through a quotient (E-TIME-BOUND); Map.toList/insertWith declared, Bag.fromList O(n·(log2 d + 1)); idCounts.time derives. Conflicts with main in time.rs: lane resumed to merge main. Orchestrator's call: the attribute's name and E-TIME-BOUND are the plan's §3.4 mechanism (rode on D3881), wording mine; mention to Matt.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37792,7 +37792,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L6). Priority goal (Matt, 2 Dec 2026).\n\n2 Dec 19:35 (Opus, merge lane): merged main into lane/SW-5609 (6d2000575). Conflicts in time.rs, cost_audit.rs, syntax.md, E-NO-TIME.md resolved keeping both sides. Parameter order: own, eta, function costs, method costs. Named function arguments: main's `named_cost_function` kept (x => cost of g … x, counts as the runtime), the branch's `named_function_cost` dropped. Interface methods ending in a function are still charged by their dictionary (else prelude hashes gained Add.add.time, Ord.compare.time). New audit shapes: smallerTo (eta + method cost), allSmallPointFree and mapAll.failTime (eta at a failing row). Tests: cost_audit:: 9/9, recursion guard, examples cost-pilot + cost-fail-time-named, codes:: 5/5, hash_stability::prelude pass; solvePart2.time derives.\n",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L6). Priority goal (Matt, 2 Dec 2026).\n\nModel result: Sonnet (Overmind), worked, 68 min (est. 25; build waits under load). Conflicts with main (SW-5596, SW-5605, SW-5620 in time.rs): an Opus lane on Speedwell merges main into it.\n\n2 Dec 19:35 (Opus, merge lane): merged main into lane/SW-5609 (6d2000575). Conflicts in time.rs, cost_audit.rs, syntax.md, E-NO-TIME.md resolved keeping both sides. Parameter order: own, eta, function costs, method costs. Named function arguments: main's `named_cost_function` kept (x => cost of g … x, counts as the runtime), the branch's `named_function_cost` dropped. Interface methods ending in a function are still charged by their dictionary (else prelude hashes gained Add.add.time, Ord.compare.time). New audit shapes: smallerTo (eta + method cost), allSmallPointFree and mapAll.failTime (eta at a failing row). Tests: cost_audit:: 9/9, recursion guard, examples cost-pilot + cost-fail-time-named, codes:: 5/5, hash_stability::prelude pass; solvePart2.time derives.\n\n2 Dec 19:45: merged main again for SW-5607 (declared times). Eta parameters sit after the own ones in `time_tree` too (before costs and the declared time's r/same); a declared time on a function-valued definition is refused, since check_declared's statement covers own parameters only. Same tests rerun.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38042,6 +38042,54 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5610 (Sonnet), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5625,
+      "title": "Audit stack overflow: def distinct (xs) := xs.toBag.entries overflows the cost audit thread's stack making or evaluating distinct.time",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5607 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5626,
+      "title": "Declared times (@[time]): one Quot.lift per declaration, at the body's root; a lift under a match or binder needs more",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5607 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5627,
+      "title": "docs: a definition name can't have three parts (def Map.toList.time doesn't parse); std files load only when referenced, so declared times must live in the defining file; test evaluators keep abstract types' definitions sealed (unseal for runtime-cost tests)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5607 (Opus), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
