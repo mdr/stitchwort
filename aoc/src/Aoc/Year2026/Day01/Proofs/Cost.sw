@@ -8,6 +8,7 @@ namespace Aoc.Year2026.Day01.Proofs
 import Aoc.Year2026.Day01 (..)
 import Std (Bag, Bool, Cost, Decidable, Effect, Fail, List, Nat, Pair, Text)
 import Std.Cost (O)
+import Std.Nat (log2)
 
 --| `productOfFirstThree` takes at most `4 * d + 20` calls on a ranking of
 --| `d` entries: the test for a tie walks the rest of the ranking, at 3 calls
@@ -116,20 +117,20 @@ theorem part2AtMost ∀ (ids: List ContainerId): solvePart2.time ids ≤ 343 * (
     _ ≤ 343 * (n * (n.log2 + 1)) + 41 := arithmetic [idCountsAtMost ids, sorted, regroup, smaller, same, pick, linear]
 
 --| Counting the IDs is O(n log n).
-theorem idCountsBound: idCounts.time ∈ O (n * (n.log2 + 1)) where n := ids.length :=
-  Cost.ofLe _ _ 275 15 (ids => idCountsAtMost ids)
+theorem idCountsBound: idCounts.time ∈ O (n * log2 n) where n := ids.length :=
+  Cost.ofLe _ _ 550 290 (ids => arithmetic [idCountsAtMost ids, Nat.mulLog2SuccLe ids.length])
 
 --| Taking the first three of a ranking is linear in its length.
 theorem productOfFirstThreeLinear: productOfFirstThree.time ∈ O (d) where d := ranked.length :=
   Cost.ofLe _ _ 4 20 (ranked => productOfFirstThreeAtMost ranked)
 
 --| Part 1 is O(n log n) in the number of IDs.
-theorem part1Bound: solvePart1.time ∈ O (n * (n.log2 + 1)) where n := ids.length :=
-  Cost.ofLe _ _ 343 41 (ids => part1AtMost ids)
+theorem part1Bound: solvePart1.time ∈ O (n * log2 n) where n := ids.length :=
+  Cost.ofLe _ _ 686 384 (ids => arithmetic [part1AtMost ids, Nat.mulLog2SuccLe ids.length])
 
 --| Part 2 is O(n log n) in the number of IDs.
-theorem part2Bound: solvePart2.time ∈ O (n * (n.log2 + 1)) where n := ids.length :=
-  Cost.ofLe _ _ 343 41 (ids => part2AtMost ids)
+theorem part2Bound: solvePart2.time ∈ O (n * log2 n) where n := ids.length :=
+  Cost.ofLe _ _ 686 384 (ids => arithmetic [part2AtMost ids, Nat.mulLog2SuccLe ids.length])
 
 --| `parseIds` takes at most `73 * m + 66` calls on `m` characters, whether
 --| it finishes or fails.
@@ -225,5 +226,5 @@ theorem parseIdsLinear: parseIds.time ∈ O (m) where m := input.length :=
 
 --| The whole day, parsing then both parts, is O(m log m) in the input's
 --| length.
-theorem dayBound: solve.time ∈ O (m * (m.log2 + 1)) where m := input.length :=
-  Cost.unscale _ _ 3 (Cost.ofLe _ _ 711 1521 (input => arithmetic [solveAtMost input]))
+theorem dayBound: solve.time ∈ O (m * log2 m) where m := input.length :=
+  Cost.unscale _ _ 5 (Cost.ofLe _ _ 853 3652 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length]))

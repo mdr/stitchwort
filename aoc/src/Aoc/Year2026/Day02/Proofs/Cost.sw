@@ -6,6 +6,7 @@ namespace Aoc.Year2026.Day02.Proofs
 import Aoc.Year2026.Day02 (..)
 import Std (Char, Cost, Effect, Fail, Function, List, Nat, Pair, Text)
 import Std.Cost (O)
+import Std.Nat (log2)
 
 --| `distanceTo` takes at most 8 calls, whichever colours it is given.
 theorem distanceToAtMost ∀ (here target: Color): distanceTo.time here target ≤ 8 := cases here, target
@@ -58,12 +59,12 @@ theorem furthestFirstAtMost ∀ (program: Program):
   arithmetic [sorted]
 
 --| `furthestFirst`, the sort by `backFromRed`, is O(n log n).
-theorem furthestFirstBound: furthestFirst.time ∈ O (n * (n.log2 + 1)) where n := program.length :=
-  Cost.ofLe _ _ 176 6 (program =>
+theorem furthestFirstBound: furthestFirst.time ∈ O (n * log2 n) where n := program.length :=
+  Cost.ofLe _ _ 352 182 (program =>
     let regroup: 176 * program.length * (program.length.log2 + 1)
       = 176 * (program.length * (program.length.log2 + 1)) :=
       algebra
-    arithmetic [furthestFirstAtMost program, regroup])
+    arithmetic [furthestFirstAtMost program, regroup, Nat.mulLog2SuccLe program.length])
 
 --| Reading one letter takes at most 100 calls, whichever character it is:
 --| the six colours one call, anything else the failure message's building.
@@ -119,8 +120,8 @@ theorem part2AtMost ∀ (program: Program):
     _ ≤ 199 * (program.length * (program.length.log2 + 1)) + 13 := arithmetic [sorted, walked, same, atLeast]
 
 --| Part 2 is O(n log n) in the program's length.
-theorem part2Bound: Cost.O (program => program.length * (program.length.log2 + 1)) solvePart2.time :=
-  Cost.ofLe _ _ 199 13 (program => part2AtMost program)
+theorem part2Bound: Cost.O (program => program.length * log2 program.length) solvePart2.time :=
+  Cost.ofLe _ _ 398 212 (program => arithmetic [part2AtMost program, Nat.mulLog2SuccLe program.length])
 
 --| The day's work without its printing (`main` reads and prints, so it has no
 --| time function): parse the program, then both parts.
@@ -174,5 +175,5 @@ theorem solveAtMost ∀ (input: Text): solve.time input ≤ input.length * (inpu
 
 --| The whole day, parsing then both parts, is O(m log m) in the input's
 --| length.
-theorem dayBound: solve.time ∈ O (m * (m.log2 + 1)) where m := input.length :=
-  Cost.ofLe _ _ 379 196 (input => arithmetic [solveAtMost input])
+theorem dayBound: solve.time ∈ O (m * log2 m) where m := input.length :=
+  Cost.ofLe _ _ 758 575 (input => arithmetic [solveAtMost input, Nat.mulLog2SuccLe input.length])
