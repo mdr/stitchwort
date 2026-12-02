@@ -1,5 +1,5 @@
 {
-  "next": 5628,
+  "next": 5630,
   "tickets": [
     {
       "id": 47,
@@ -37706,7 +37706,7 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-5587 (Sonnet), 2 Dec 2026: ~10 min lost when an import was missing. Also check other operators on the effects path (|> with a lambda) record their hover.",
+      "body": "From SW-5587 (Sonnet), 2 Dec 2026: ~10 min lost when an import was missing. Also check other operators on the effects path (|> with a lambda) record their hover.\n\nModel result: Sonnet (Overmind), worked, 24 min (est. 20). The new assertion found three broken hover test sources; fixed.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38043,7 +38043,7 @@
         "impact:low"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5610 (Sonnet), 2 Dec 2026.",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026.\n\nModel result: Sonnet (Overmind), worked, ~2 min (est. 15). Brief's [e := Effects.Ops …] advice didn't hold for user code (E-STD-INTERNAL); doc says so. No syntax.md doc test exists; the example was checked by hand with the CLI.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -38092,6 +38092,38 @@
       ],
       "epic": "syntax-language",
       "body": "From SW-5607 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5628,
+      "title": "failTime's implicit row arguments, when not inferred, silently default to the empty row (and b := the function's Comp result): the statement means something else and E-TYPE-MISMATCH appears only at the proof; report uninferred row arguments where the statement is written",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5624 (Sonnet on Overmind) and SW-5610, 2 Dec 2026; documented in docs/syntax.md 'Lemmas about {Fail} computations'.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5629,
+      "title": "Programs can't state a generic lemma over every failing computation (Comp op res): the row Effect.Effects.Ops is std-internal (E-STD-INTERNAL); decide whether users get a way to name it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5624, 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
