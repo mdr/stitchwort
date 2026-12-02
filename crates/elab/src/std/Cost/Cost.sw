@@ -135,3 +135,10 @@ theorem Cost.comp ∀ [r: Type] (g: Nat → Nat) (t small large: r → Nat)
     t
     h
     (Cost.ofPointwise (y => g (large y)) (y => g (small y)) (y => mono (small y) (large y) (le y)))
+
+--| A bound `n * (n.log2 + 1)` is a bound `n * n.log2`: the `+ 1` only guards
+--| the sizes 0 and 1 (`Nat.mulLog2SuccLe`), so it doesn't change the class.
+theorem Cost.logLinearOfSucc ∀ [s: Type] (size t: s → Nat)
+    (h: Cost.O (x => size x * (Nat.log2 (size x) + 1)) t):
+    Cost.O (x => size x * Nat.log2 (size x)) t :=
+  Cost.trans _ _ _ h (Cost.ofLe _ _ 2 1 (x => Nat.mulLog2SuccLe (size x)))

@@ -179,6 +179,24 @@ theorem Nat.log2LeMulLog2 ∀ (n: Nat): n.log2 ≤ n * (n.log2 + 1) := match n w
     let once := Nat.leMulRight 1 (k + 1) (Nat.log2 (k + 1) + 1) (arithmetic)
     arithmetic [once]
 
+--| `n * (n.log2 + 1)` is in `O(n * n.log2)`: it is at most twice
+--| `n * n.log2`, plus one for the sizes 0 and 1, where `n.log2` is 0. The
+--| `+ 1` only guards that, so a cost bound may be stated as `n * n.log2`.
+--|
+--| From 2 on, `n.log2 ≥ 1` (`2 ^ 1 ≤ n`), so `n ≤ n * n.log2`.
+theorem Nat.mulLog2SuccLe ∀ (n: Nat): n * (n.log2 + 1) ≤ 2 * (n * n.log2) + 1 := match c: n ≤ 1 with
+  | True =>
+    match n with
+      | 0 => arithmetic
+      | 1 => byComputing
+      | Succ (Succ k) => arithmetic [c]
+  | False =>
+    let one: 1 ≤ Nat.log2 n := Nat.leLog2OfPowLe 1 n (arithmetic [c])
+    let linear := Nat.leMulRight 1 (Nat.log2 n) n one
+    let spread: n * (n.log2 + 1) = n * n.log2 + n := algebra
+    let swap: n.log2 * n = n * n.log2 := algebra
+    arithmetic [linear, spread, swap]
+
 --| One more item adds at most a constant factor to `n * (n.log2 + 1)`, so a
 --| bound in `n + 1` is one in `n`.
 theorem Nat.mulLog2Succ ∀ (n: Nat): (n + 1) * (Nat.log2 (n + 1) + 1) ≤ 3 * (n * (n.log2 + 1)) + 2 :=
