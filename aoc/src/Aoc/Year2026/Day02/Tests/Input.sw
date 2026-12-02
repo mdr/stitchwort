@@ -8,3 +8,4 @@ import Std (Fail, Result, Text)
 def inputProgram: Text := include "../../../../../inputs/2026/day02.txt"
 
 test "real input, part 1" := trySolve1 inputProgram == Ok 3341
+test "real input, part 2" := trySolve2 inputProgram == Ok 5497
