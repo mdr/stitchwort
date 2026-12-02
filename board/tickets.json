@@ -1,5 +1,5 @@
 {
-  "next": 5548,
+  "next": 5549,
   "tickets": [
     {
       "id": 47,
@@ -36680,6 +36680,22 @@
       ],
       "epic": "performance",
       "body": "From SW-1382 stage 0, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5548,
+      "title": "Hover a proof tactic (byComputing, rewrite, arithmetic, byFacts, byDecision, byWalking, cases, induction, …) in VS Code and the playground to get a short explanation of what it does and when to reach for it, with a link to its guide section (docs/guide/10-proofs.md)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 2 Dec 2026: 'if you hovered a sort of proof tactic keyword like by computing or by rewriting or arithmetic, that it told you what that tactic was doing. A little sort of hint ... to help you learn what these things are.' Today hover on a tactic gives nothing. Same path as SW-5527's operator hover (crates/driver/src/at.rs hover_at, shared by the playground). One source of truth for the text, ideally the tactics' own doc strings, so the guide, hover and completion agree; a test that every tactic has one.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
