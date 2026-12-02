@@ -35405,7 +35405,7 @@
     {
       "id": 5478,
       "title": "test:all red: differential::the_evaluators_agree_on_the_prelude_and_every_example: 161 comparisons too big to compare (expected at most 152): the oracle compares less than it did; find the new too-big terms (pair eta, composition examples) and raise or re-record with a reason",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5478",
       "labels": [
@@ -35414,7 +35414,7 @@
         "sev:minor"
       ],
       "epic": "audit-fuzzing",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nCause: SW-5273's Random draws (30 Nov): 14 new distinct skips, all std (Random.draw/drawBelow/drawBetween/drawChance applied to a variable, 4; types of drawRun, drawBelowRun, drawBetweenRun, drawChanceRun, drawTwice and each against itself, 10). 161 - 14 = 147 = the previous 139 + 8. Big by design (64-bit xorshift unfolded); MAX_SKIPPED 152 -> 166. Verified with STITCHWORT_DIFFERENTIAL_ONLY=random-seed (20 skips, 75 s).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
