@@ -1,5 +1,5 @@
 {
-  "next": 5541,
+  "next": 5542,
   "tickets": [
     {
       "id": 47,
@@ -36452,7 +36452,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.\n\nNote merged (docs/proposals/cost-bounds.md, Fable). Finding: right fold linear / left fold quadratic holds only for the checker's definitions; on the runtime both are quadratic (++ copies both sides), only Text.concat is linear. Rec: derive f.time (one per call) beside each pure def, bounds as ordinary theorems; native cost table = runtime's, audited against machine instruction counts; stage 0 hand pilot (Sonnet 45). D3872-D3874 on the decisions page. Findings → SW-5535 (Map balance), SW-5536 (steps CLI), SW-5537 (Text ++ perf). Model result: Fable, worked, ~13 min (est. 60).",
+      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.\n\nNote merged (docs/proposals/cost-bounds.md, Fable). Finding: right fold linear / left fold quadratic holds only for the checker's definitions; on the runtime both are quadratic (++ copies both sides), only Text.concat is linear. Rec: derive f.time (one per call) beside each pure def, bounds as ordinary theorems; native cost table = runtime's, audited against machine instruction counts; stage 0 hand pilot (Sonnet 45). D3872-D3874 on the decisions page. Findings → SW-5535 (Map balance), SW-5536 (steps CLI), SW-5537 (Text ++ perf). Model result: Fable, worked, ~13 min (est. 60).\n\nD3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot (stage 0) first. D3873, D3874 open.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
@@ -36568,6 +36568,22 @@
       ],
       "epic": "std-library",
       "body": "Matt, 2 Dec 2026 (via the AoC session): 'definitely ... just a very useful gadget'. Uses: AoC 2026 day 2 brute force (720 orders), 2015 days 9 and 13, 2016 day 21; specs saying 'the best over all orders', checked by computing on small cases. User-visible: guide and syntax.md.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5541,
+      "title": "Cost bounds stage 0: hand pilot (D3872): write T functions by hand for three std functions (List.reverse naive and accumulator, one more), prove explicit bounds by induction, compare with the evaluator's call counts; measure proof length against the ~80-line prediction (docs/proposals/cost-bounds.md stage 0)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot first, then decide on stages 1-4. D3873/D3874 still open (runtime vs definitions; bound form).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
