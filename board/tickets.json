@@ -1,5 +1,5 @@
 {
-  "next": 5508,
+  "next": 5511,
   "tickets": [
     {
       "id": 47,
@@ -35653,7 +35653,7 @@
     {
       "id": 5491,
       "title": "Design note: a derived constructor index for enumerations (T.index, T.count, lemmas tying them to Finite.all)",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5491",
       "labels": [
@@ -35661,13 +35661,16 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw) hand-writes Color.position and hard-codes 6; today an enum derives Finite (Finite.all in declaration order), == and <, but no constructor index; the workaround is (Finite.all: List Color).indexOf color. Sketch to confirm or change: derive T.index: T → Nat and T.count: Nat for field-less data types, with lemmas tying them to Finite.all (Finite.all.get t.index = Some t, t.index < T.count, index injective). Open: names (index/ordinal/position; count/size); an inverse fromIndex (Nat → Option T or Fin T.count → T); types with fields via Finite.all or enums only; cost against docs/proposals/derived-instances-rethink.md; opt-in vs always. Precedents to check with sources: Haskell deriving Enum/Bounded (fromEnum/toEnum), Lean 4 deriving (e.g. toCtorIdx, Fintype/Fin equivs in Mathlib), Rust as-casts of fieldless enums, OCaml ppx. Paper lane: a design note in docs/proposals/, decisions for Matt.\n\nOpus paper lane, 2 Dec 2026, about 10 min (est. 40). Note: docs/proposals/enum-index.md (commit 25861457e). Recommends deriving T.index (the existing %tag), T.count, T.fromIndex: Nat → Option T and seven lemmas for every enumeration, always, skipped when the module declares one of the names; types with fields get nothing. Measured: the user's cases-proved workaround lemmas are refused past 64 constructors (E-CASES-BUDGET), and a < b ↔ a.position < b.position fails by cases at 6. Questions D3856 (derive for every enum), D3857 (names index/count/fromIndex), D3858 (enumerations only).\n\nMerged (docs/proposals/enum-index.md). Rec: every enumeration derives index (the existing %tag, named), count, fromIndex: Nat → Option T (via %all.get), seven lemmas; types with fields nothing new; a module defining a name keeps its own. D3856-D3858 on the decisions page, 2 Dec. Model result: Opus, worked, 7 min (est. 40). Findings: cases can't prove a < b ↔ f a < f b over a 6-constructor enum; a 100-constructor enum's derivation costs 2.9M steps.\n\nD3856 (Matt, 2 Dec 2026 08:22, decisions page): accepted the recommendation: every enumeration gets index, count and fromIndex with lemmas, always derived. D3857 (names) and D3858 (enums only) still open.\n\nD3857 and D3858 (Matt, 2 Dec 2026 08:22, decisions page): accepted: names index, count, fromIndex; enumerations only. All three answered; implementation lane next (Opus: derivation in the elaborator, generated lemmas, guide + syntax.md + tour; then the AoC session can drop 2026 day 2's table).\n\nImplementation (Opus lane, 2 Dec 2026, about 50 min, est. 90): commit 73ad77232. crates/elab/src/derive_index.rs derives T.index (%tag), T.count, T.fromIndex (a match on the number, not %all.get: List.get isn't in the core) and the seven lemmas for every enumeration declared in a program, without the cases tactic (checked at 100 constructors). Clash rule: a module declaring any of the ten names keeps its own and gets none (examples/reject/enum-index-own-name.sw). Skipped: std's own enums (lazy-loading index, as T.ext), enums with parameters, groups; lessIndex needs the derived Ord, allLength the derived Finite. Cost in steps per enum: 6 ctors 61K -> 83K (+35%), 30: 346K -> 430K (+24%), 100: 2.91M -> 3.29M (+13%); over the note's 'under a fifth' for small enums. Prelude hash unchanged; 60 example/project hash snapshots gain 710 lines, 0 removed. Day 2 drops Color.position on a scratch copy (checked + tests pass). Docs: guide ch. 5, syntax.md, web/guide/09-deriving.",
+      "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw) hand-writes Color.position and hard-codes 6; today an enum derives Finite (Finite.all in declaration order), == and <, but no constructor index; the workaround is (Finite.all: List Color).indexOf color. Sketch to confirm or change: derive T.index: T → Nat and T.count: Nat for field-less data types, with lemmas tying them to Finite.all (Finite.all.get t.index = Some t, t.index < T.count, index injective). Open: names (index/ordinal/position; count/size); an inverse fromIndex (Nat → Option T or Fin T.count → T); types with fields via Finite.all or enums only; cost against docs/proposals/derived-instances-rethink.md; opt-in vs always. Precedents to check with sources: Haskell deriving Enum/Bounded (fromEnum/toEnum), Lean 4 deriving (e.g. toCtorIdx, Fintype/Fin equivs in Mathlib), Rust as-casts of fieldless enums, OCaml ppx. Paper lane: a design note in docs/proposals/, decisions for Matt.\n\nOpus paper lane, 2 Dec 2026, about 10 min (est. 40). Note: docs/proposals/enum-index.md (commit 25861457e). Recommends deriving T.index (the existing %tag), T.count, T.fromIndex: Nat → Option T and seven lemmas for every enumeration, always, skipped when the module declares one of the names; types with fields get nothing. Measured: the user's cases-proved workaround lemmas are refused past 64 constructors (E-CASES-BUDGET), and a < b ↔ a.position < b.position fails by cases at 6. Questions D3856 (derive for every enum), D3857 (names index/count/fromIndex), D3858 (enumerations only).\n\nMerged (docs/proposals/enum-index.md). Rec: every enumeration derives index (the existing %tag, named), count, fromIndex: Nat → Option T (via %all.get), seven lemmas; types with fields nothing new; a module defining a name keeps its own. D3856-D3858 on the decisions page, 2 Dec. Model result: Opus, worked, 7 min (est. 40). Findings: cases can't prove a < b ↔ f a < f b over a 6-constructor enum; a 100-constructor enum's derivation costs 2.9M steps.\n\nD3856 (Matt, 2 Dec 2026 08:22, decisions page): accepted the recommendation: every enumeration gets index, count and fromIndex with lemmas, always derived. D3857 (names) and D3858 (enums only) still open.\n\nD3857 and D3858 (Matt, 2 Dec 2026 08:22, decisions page): accepted: names index, count, fromIndex; enumerations only. All three answered; implementation lane next (Opus: derivation in the elaborator, generated lemmas, guide + syntax.md + tour; then the AoC session can drop 2026 day 2's table).\n\nImplementation (Opus lane, 2 Dec 2026, about 50 min, est. 90): commit 73ad77232. crates/elab/src/derive_index.rs derives T.index (%tag), T.count, T.fromIndex (a match on the number, not %all.get: List.get isn't in the core) and the seven lemmas for every enumeration declared in a program, without the cases tactic (checked at 100 constructors). Clash rule: a module declaring any of the ten names keeps its own and gets none (examples/reject/enum-index-own-name.sw). Skipped: std's own enums (lazy-loading index, as T.ext), enums with parameters, groups; lessIndex needs the derived Ord, allLength the derived Finite. Cost in steps per enum: 6 ctors 61K -> 83K (+35%), 30: 346K -> 430K (+24%), 100: 2.91M -> 3.29M (+13%); over the note's 'under a fifth' for small enums. Prelude hash unchanged; 60 example/project hash snapshots gain 710 lines, 0 removed. Day 2 drops Color.position on a scratch copy (checked + tests pass). Docs: guide ch. 5, syntax.md, web/guide/09-deriving.\n\nImplementation merged (derive_index.rs): index (= %tag), count, fromIndex (a match on the number; List.get isn't core), seven lemmas as in the note, statements checked by the orchestrator. Clash rule: a module declaring any of the ten names keeps its own. Left out: std's enums (SW-5510), parameterised and mutual types. No existing hash moved; 60 hash snapshots gained 710 lines. Cost +35% steps at 6 constructors, +24% at 30, +13% at 100, over the note's 'under a fifth': orchestrator's call, accepted (ms per enum); trim is SW-5508. 2026 day 2 can drop Color.position (checked on a scratch copy). Verified on main: examples sweeps, guide quotes, web guide examples, recursion, hash_stability prelude/examples/projects: 11. Model result: Opus, worked, 35 min (est. 90). Follow-ups SW-5508, SW-5509, SW-5510.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
         "d01c01e9c",
         "3e3c5a99c",
-        "25861457e"
+        "25861457e",
+        "c2612c739",
+        "82e0ad7b4",
+        "73ad77232"
       ]
     },
     {
@@ -35952,6 +35955,54 @@
       ],
       "epic": "test-infra",
       "body": "Found 2 Dec 2026 by Overmind (NixOS) starting the first D3866 lane: task worktree:new made the worktree and kache config, then failed with 'stat /bin/cp: no such file or directory' (exit 127). LANE_SETUP in Taskfile.yml hard-codes macOS /bin/cp -c -R (APFS clone) for the AoC, roguelike and tools/fmt check caches, so on Linux the lane gets no cloned caches and the pre-commit hook step after it doesn't run. Fix: use cp -c on Darwin and cp --reflink=auto -R elsewhere (or a portable helper); keep the clone fast on macOS. Test: run the task's script on both (or simulate by PATH on macOS).\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5508,
+      "title": "Derived enum index family: cheaper fromIndexBelow and indexFromIndex (Succ chain ~27K steps at 30 constructors; plain _ cut indexFromIndex 60K→39K)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-5491, 2 Dec 2026: the family costs +35% steps at 6 constructors, +24% at 30, +13% at 100 (note estimated under a fifth). Orchestrator's call: accepted as is (a few ms per enum); this ticket trims it. Profile first.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5509,
+      "title": "Derived declarations: report a derivation's elaboration failure (internal error, or STITCHWORT_TRACE_DERIVE) instead of dropping it silently (T.ext, enum index family); and when the clash rule removes the enum family, c.index's 'no field or function' could name the module's own declaration as the reason",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From SW-5491, 2 Dec 2026: finding why indexInjective and fromIndexBelow failed took a temporary eprintln (~10 min).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5510,
+      "title": "Std's own enumerations get the derived index family (and T.ext) once the lazy-loading index knows derived names",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-5491, 2 Dec 2026. Also: rewrite 2024 day 6 and Aoc.Common's grid with the family (note's follow-up; coordinate aoc/ with the AoC session).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
