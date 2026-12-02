@@ -1532,17 +1532,23 @@ impl<'e> Ctx<'e> {
     pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
         let expected_shown = self.show_expected(expected);
         let found_shown = self.show(found);
-        if let (Ok(Value::Sort(_)), Ok(Value::Sort(_))) = (
+        if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
             force(&self.g(), expected.clone()),
             force(&self.g(), found.clone()),
         ) {
+            let note = if (e == Sort::Prop) != (f == Sort::Prop) {
+                "`Prop` and `Type` are separate universes: a proposition isn't a type of data, \
+                 and a type of data isn't a proposition"
+            } else {
+                "`Type n` lives in `Type (n+1)`; allowing `Type: Type` would make the logic inconsistent"
+            };
             return self
                 .error(
                     "E-UNIVERSE",
                     "universe mismatch",
                     format!("expected something of type `{expected_shown}`, but this has type `{found_shown}`"),
                 )
-                .with_note("`Type n` lives in `Type (n+1)`; allowing `Type: Type` would make the logic inconsistent");
+                .with_note(note);
         }
         // Two types that print the same may differ only in something the
         // compiler fills in (an implicit argument, a proof): show those.
