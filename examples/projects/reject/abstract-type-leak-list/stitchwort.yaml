@@ -1,0 +1,3 @@
+# expect-error: E-REFL
+# Functions inside closed data are compared under their binders: with the
+# sealed functions unfolded that would prove a fact about every Tally (D3868).

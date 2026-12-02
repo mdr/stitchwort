@@ -4320,7 +4320,10 @@ impl Elaborator {
                 out.push((item, d));
             }
             out.extend(self.unit.warnings.drain(..).map(|w| (item, w)));
-            if let Decl::Signature { name, .. } = signature
+            if let Decl::Signature {
+                name, unfolding, ..
+            } = signature
+                && unfolding.is_empty()
                 && let Err(d) = self.opaque_unfold(name, *id)
             {
                 out.push((item, d));
@@ -4346,7 +4349,9 @@ impl Elaborator {
             let Some(id) = self.lookup_def(&key) else {
                 continue;
             };
-            let kind = if *opaque {
+            // A sealed definition (`abstract_types.rs`) is opaque with no
+            // `opaque` written.
+            let kind = if *opaque || self.kernel.def(id).opaque() {
                 equations::Kind::Opaque
             } else {
                 equations::Kind::Plain

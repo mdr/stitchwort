@@ -269,7 +269,7 @@ impl Elaborator {
         let def = g.def(f);
         if !def.opaque()
             || def.theorem()
-            || !def.unfolding().is_empty()
+            || !self.unfolds_only_sealed(f)
             || def.state() != State::Final
         {
             return Ok(());

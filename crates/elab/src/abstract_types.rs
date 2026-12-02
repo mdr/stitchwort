@@ -16,7 +16,7 @@ use std::rc::Rc;
 use stitchwort_core::budget::ResourceError;
 use stitchwort_core::collections::HashSet;
 use stitchwort_core::globals::State;
-use stitchwort_core::value::{conv, eval, force, quote_as_written};
+use stitchwort_core::value::{conv, eval, force, quote_as_written, quote_at_most};
 use stitchwort_core::{DataId, DefId, Ev, Sort, Term, Value};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -45,10 +45,17 @@ fn missing_lemma(lemmas: &[String], home: &str, types: &[String]) -> String {
     } else {
         "if none says what you need, a lemma is missing"
     };
-    format!(
-        "{start}: add it in `{home}`, stated with {}'s functions only",
-        crate::opaque::join_and(types, "and")
-    )
+    let list = crate::opaque::join_and(types, "and");
+    let functions = match types.len() {
+        1 => format!("{list}'s functions"),
+        _ => format!("the functions of {list}"),
+    };
+    format!("{start}: add it in `{home}`, stated with {functions} only")
+}
+
+/// "type" or "types", for the quoted names `types`.
+fn type_word(types: &[String]) -> &'static str {
+    if types.len() == 1 { "type" } else { "types" }
 }
 
 /// Whether key `key` names an equation generated for a definition
@@ -191,7 +198,7 @@ impl Elaborator {
     /// equations.
     pub(crate) fn unfold_sealed_error(&self, id: DefId, home: &str, span: Span) -> Diagnostic {
         let shown = in_home(self.kernel.def(id).path(), home).to_string();
-        let types = self.home_types(home);
+        let types = self.own_types(home, &[id]);
         let lemmas = self.lemmas_about(id, home);
         let mut d = Diagnostic::error(
             "E-ABSTRACT",
@@ -199,8 +206,9 @@ impl Elaborator {
         )
         .with_label(span, "unfolds it")
         .with_note(format!(
-            "`{home}` declares the abstract type {}, so outside it its functions compute only \
+            "`{home}` declares the abstract {} {}, so outside it its functions compute only \
              on values with no variables in them",
+            type_word(&types),
             crate::opaque::join_and(&types, "and")
         ));
         if !lemmas.is_empty() {
@@ -249,16 +257,17 @@ impl Elaborator {
             let names: Vec<String> = (mine.iter())
                 .map(|&id| format!("`{}`", in_home(self.kernel.def(id).path(), &home)))
                 .collect();
-            let types = self.home_types(&home);
+            let types = self.own_types(&home, &mine);
             let (are, compute) = match names.len() {
                 1 => ("is a function", "it computes"),
                 _ => ("are functions", "they compute"),
             };
             notes.push(format!(
-                "{} {are} of the abstract type {}. Outside `{home}` {compute} only on values \
+                "{} {are} of the abstract {} {}. Outside `{home}` {compute} only on values \
                  with no variables in them",
                 crate::opaque::join_and(&names, "and"),
-                crate::opaque::join_and(&types, "or"),
+                type_word(&types),
+                crate::opaque::join_and(&types, "and"),
             ));
             let mut lemmas: Vec<String> = Vec::new();
             for &id in &mine {
@@ -280,13 +289,31 @@ impl Elaborator {
         notes
     }
 
-    /// The abstract types `home` declares, quoted, by their short names.
-    fn home_types(&self, home: &str) -> Vec<String> {
-        let mut types: Vec<String> = (self.tables.abstract_homes.iter())
+    /// The abstract types of `home` that the sealed definitions `ids` are
+    /// functions of (`Tally` for `Tally.vote`), quoted, by their short
+    /// names; every abstract type of `home` for one under none of them.
+    fn own_types(&self, home: &str, ids: &[DefId]) -> Vec<String> {
+        let keys: Vec<String> = (self.tables.abstract_homes.iter())
             .filter(|(_, h)| h.as_str() == home)
-            .map(|(d, _)| format!("`{}`", crate::scope::short(&self.data_key(*d))))
+            .map(|(d, _)| display(&self.data_key(*d)).to_string())
+            .collect();
+        let mut types: Vec<&String> = Vec::new();
+        for &id in ids {
+            let path = display(self.kernel.def(id).path());
+            let own = keys.iter().find(|k| {
+                path.strip_prefix(k.as_str())
+                    .is_some_and(|rest| rest.starts_with('.'))
+            });
+            match own {
+                Some(k) => types.push(k),
+                None => types.extend(&keys),
+            }
+        }
+        let mut types: Vec<String> = (types.into_iter())
+            .map(|k| format!("`{}`", crate::scope::short(k)))
             .collect();
         types.sort();
+        types.dedup();
         types
     }
 
@@ -478,6 +505,16 @@ impl Elaborator {
         out
     }
 
+    /// Whether `f`'s `unfolding` list is empty, or only the sealed
+    /// definitions its home gives it (§6a rule 1): then it has an `unfold`
+    /// equation and its arms' equations, as an `opaque def` with no clause
+    /// does. Those name only functions, never a type the equation's sides
+    /// would need unfolded to agree.
+    pub(crate) fn unfolds_only_sealed(&self, f: DefId) -> bool {
+        let list = self.kernel.def(f).unfolding();
+        list.is_empty() || (self.is_sealed(f) && list.iter().all(|&g| self.is_sealed(g)))
+    }
+
     /// The sealed definitions that computing `roots` can reach, through the
     /// bodies of the definitions they call (a theorem's proof is never
     /// looked at), sorted; `None` if they reach a definition with no body
@@ -545,11 +582,28 @@ fn plain_data(g: &Ev, ty: &Value, depth: usize) -> Result<bool> {
     Ok(true)
 }
 
+/// The most nodes a side's normal form may have for rule 3 to look at it.
+const NORMAL_FORM_CAP: u64 = 1 << 20;
+
+/// Whether normal form `term` is first-order data (§6a rule 3): constructors
+/// and literals all the way down. A lambda, a type or a stuck call (a
+/// sealed function's argument, an opaque function's call) is refused,
+/// whatever the equation's type: comparing two lambdas goes under their
+/// binders, where a sealed function would compute on a variable.
+fn first_order(term: &Term) -> bool {
+    term.subterms().all(|(t, _)| {
+        matches!(
+            t,
+            Term::Ctor(..) | Term::Nat(_) | Term::Chars(_) | Term::Loc(..)
+        )
+    })
+}
+
 /// §6a rule 3: outside an abstract type's home, a closed equation `a = b`
-/// (no variable or unknown in either side, its type data all the way down)
-/// that computing proves only through sealed definitions is proved by a
-/// generated helper that unfolds every sealed definition the two sides
-/// reach. `None` if it isn't such an equation, or they differ even so.
+/// (no variable or unknown in either side) whose sides, computed with the
+/// sealed definitions unfolded, are equal first-order data
+/// ([`first_order`]), is proved by a generated helper that unfolds every
+/// sealed definition the two sides reach. `None` if it isn't such an equation, or they differ even so.
 /// Elsewhere sealed definitions stay stuck, so a proof about a variable
 /// uses the home's lemmas.
 pub(crate) fn closed_sealed_refl(
@@ -595,6 +649,12 @@ pub(crate) fn closed_sealed_refl(
     let same = budget.aside(budget.limits(), || {
         let a = eval(&g, &cx.env, &ta)?;
         let b = eval(&g, &cx.env, &tb)?;
+        for side in [&a, &b] {
+            match quote_at_most(&g, cx.level(), side, NORMAL_FORM_CAP)? {
+                Some(normal) if first_order(&normal) => {}
+                _ => return Ok(false),
+            }
+        }
         conv(&g, cx.level(), &a, &b)
     });
     g.machine.glue.set(was);
