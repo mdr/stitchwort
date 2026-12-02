@@ -37750,7 +37750,7 @@
     {
       "id": 5607,
       "title": "AoC bounds L4: time through a quotient: declared, proved size bounds for Map.toList, Map.insertWith, Map.empty; Bag.fromList and Bag.entries bounds (H(s) = s per D3881)",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5607",
       "labels": [
@@ -37758,10 +37758,12 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).\n\nD3881 (Matt, 2 Dec 2026 17:56): accept: prove day 1 at O(n·d) now (H(s) = s), tighten to O(n log n) with stage 6.\n\nLane done 19:15 (63 min, est. 60): @[time \"f\"] declared-and-proved times through a quotient (E-TIME-BOUND); Map.toList/insertWith declared, Bag.fromList O(n·(log2 d + 1)); idCounts.time derives. Conflicts with main in time.rs: lane resumed to merge main. Orchestrator's call: the attribute's name and E-TIME-BOUND are the plan's §3.4 mechanism (rode on D3881), wording mine; mention to Matt.",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L4). Priority goal (Matt, 2 Dec 2026).\n\nD3881 (Matt, 2 Dec 2026 17:56): accept: prove day 1 at O(n·d) now (H(s) = s), tighten to O(n log n) with stage 6.\n\nLane done 19:15 (63 min, est. 60): @[time \"f\"] declared-and-proved times through a quotient (E-TIME-BOUND); Map.toList/insertWith declared, Bag.fromList O(n·(log2 d + 1)); idCounts.time derives. Conflicts with main in time.rs: lane resumed to merge main. Orchestrator's call: the attribute's name and E-TIME-BOUND are the plan's §3.4 mechanism (rode on D3881), wording mine; mention to Matt.\n\nModel result: Opus, worked, 63 + 16 min (est. 60 + 20). Verifier: 15 named tests, examples (two reject snapshots re-recorded: the attribute list now names time), days 1-2 check.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "58e257634 d1da338be c901c352f 434b43b9c 0acbe501d d175effb7 74fe9e254 9f3364e54"
+      ]
     },
     {
       "id": 5608,
