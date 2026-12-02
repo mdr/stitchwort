@@ -38003,9 +38003,9 @@
     {
       "id": 5622,
       "title": "arithmetic compares time atoms syntactically (binder names like _ => vs letter =>, hidden row arguments), so the same cost written two ways isn't recognised; normalise atoms up to conversion, or document the byComputing calc workaround",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5622",
       "labels": [
         "kind:improvement",
         "impact:medium"
