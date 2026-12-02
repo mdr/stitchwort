@@ -230,9 +230,9 @@ theorem part1ArrayCorrect ∀ (claims: List Claim):
     (distinctInches, members),
     calc solvePart1Array claims
       _ = counts.toList.count big := byComputing
-      _ = counts.toList.sumBy (covering => Bool.toNat (big covering)) := List.countSumBy counts.toList big
+      _ = counts.toList.sumBy (Bool.toNat ∘ big) := List.countSumBy counts.toList big
       _ = (0 ..< counts.toList.length).sumBy (i => Bool.toNat (big (counts.toList.getOr i 0))) :=
-        List.sumByGetOr counts.toList 0 (covering => Bool.toNat (big covering))
+        List.sumByGetOr counts.toList 0 (Bool.toNat ∘ big)
       _ = (0 ..< cells).sumBy (i => Bool.toNat (big (counts.toList.getOr i 0))) := rewrite size
       _ = (0 ..< cells).sumBy (i => Bool.toNat (twice (inchAt width i))) := List.sumByCongRange _ _ 0 cells atIndex
       _ = (0 ..< cells).count (i => twice (inchAt width i)) :=

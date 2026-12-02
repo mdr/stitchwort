@@ -43,7 +43,7 @@ def point(): {Parse Char} Point := { x = Parse.nat(), y = (Parse.char ','; Parse
 def size(): {Parse Char} Size := { width = Parse.nat(), height = (Parse.char 'x'; Parse.nat()) }
 
 --| The square inches within two or more claims.
-def solvePart1 (claims: List Claim): Nat := coverage claims |> .count (_ covering => covering > 1)
+def solvePart1 (claims: List Claim): Nat := (coverage claims).entries.count (.snd > 1)
 
 --| The ID of the claim that overlaps no other. A claim covers its own square
 --| inches, so it is intact when each of them is covered exactly once. `None`
@@ -52,12 +52,12 @@ def solvePart2 (claims: List Claim): Option Nat :=
   let covering := coverage claims
   claims.find (.isIntact covering) |> .map .id
 
---| How many claims cover each square inch; an inch no claim covers is absent.
-def coverage (claims: List Claim): Map Point Nat := claims.flatMap .rect.points |> .toBag |> .counts
+--| How many claims cover each square inch.
+def coverage (claims: List Claim): Bag Point := claims.flatMap .rect.points |> .toBag
 
 --| Whether no other claim covers any of this claim's square inches.
-def Claim.isIntact (claim: Claim) (coverage: Map Point Nat): Bool :=
-  claim.rect.points.all (point => coverage.getOr point 0 == 1)
+def Claim.isIntact (claim: Claim) (coverage: Bag Point): Bool :=
+  claim.rect.points.all (point => coverage.count point == 1)
 
 --| The square inches a rectangle covers, each named by its top-left corner,
 --| row by row.
