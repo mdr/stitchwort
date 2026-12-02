@@ -36178,9 +36178,9 @@
     {
       "id": 5517,
       "title": "build::fmt_answers_for_a_folder_of_files_under_run_and_built takes ~216 s on a quiet Overmind (the quick tier's slowest) and timed out at 300 s beside an Overmind lane (6d719aab7): find where the time goes and shorten it",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5517",
       "labels": [
         "kind:perf",
         "impact:medium"
