@@ -37454,7 +37454,7 @@
         "impact:low"
       ],
       "epic": "dev-loop-speed",
-      "body": "From SW-5580, 2 Dec 2026.",
+      "body": "From SW-5580, 2 Dec 2026.\n\nModel result: Sonnet (Overmind), worked, 24 min (est. 30). Finding: STITCHWORT_DUMP_KERNEL's doc could point at dev term.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37774,9 +37774,9 @@
     {
       "id": 5609,
       "title": "AoC bounds L6: time for point-free definitions (solvePart2 := solvePart1 ∘ furthestFirst gives E-UNKNOWN-FIELD, not a time function)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind lane/SW-5609",
       "labels": [
         "kind:feature",
         "impact:high"
