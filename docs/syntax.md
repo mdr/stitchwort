@@ -1929,6 +1929,17 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   and `List.map.time xs f fTime` is `(xs.map fTime).sum + xs.length + 1`
   (`List.mapTimeIs`). Where `f.time` passes a lambda on, its cost is a lambda
   returning the lambda's body's cost; where it passes its own `f`, `fTime`.
+- **A dictionary's methods** (`[auto ord: Ord k]`, then `Ord.compare x y`
+  or `ord.compare x y`; `acc + f x` in a definition generic over `Add`) get
+  a cost parameter each, named after the method (`compareTime: k → k →
+  Nat`, `addTime`), after the function parameters' (SW-5596). Only the
+  methods the definition calls, or passes the dictionary on to a definition
+  that calls, get one. A call `Ord.compare x y` costs 1 (the method) plus
+  `compareTime x y`. At a known instance the caller passes the instance's
+  method's own time, so `List.sortOn.time xs key keyTime Nat.compare.time`,
+  and a definition that sorts `Nat`s, or a type with a derived `Ord`, has no
+  cost parameter for it. `List.sumBy.time xs f fTime addTime` is the same
+  with `Add`.
 - **An effect-polymorphic definition** (`List.map`, whose `f` may perform
   abilities) is timed in a pure use, as the runtimes run it: its row is the
   empty one, and the row's plumbing (`bindIn`, `doneIn` and the like, which
@@ -1939,7 +1950,8 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
 - `E-NO-TIME` (with the reason) for a theorem, a definition that returns a
   function or performs abilities (a row with abilities in it, `{Fail}`),
   or calls a function that isn't its parameter (one taken from data or a
-  record).
+  record), or a method of a dictionary that is neither its parameter nor a
+  known instance (a superclass taken from one, `ord.eq`).
 
 ### Time bounds: `O`
 

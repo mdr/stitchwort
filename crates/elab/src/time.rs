@@ -30,9 +30,26 @@
 //! parameters and `Nat` for its result: what one call of `p` costs. A call
 //! `p a` adds `pTime a`. A caller passes, for a lambda, a lambda returning
 //! its body's cost, and for its own function parameter, that one's cost
-//! parameter. A call of a function that is neither (one from data, a
-//! dictionary's method) is refused. So `List.map.time xs f fTime` is
-//! `xs.sumBy fTime + xs.length + 1` (std `List.mapTimeIs`).
+//! parameter. A call of a function that is neither (one from data) is
+//! refused. So `List.map.time xs f fTime` is `xs.sumBy fTime + xs.length +
+//! 1` (std `List.mapTimeIs`).
+//!
+//! **Dictionary methods** (SW-5596, docs/proposals/aoc-2026-bounds.md
+//! §3.3). A method is a projection of its dictionary, so a call
+//! `Ord.compare [k] ord x y` costs one call of the method (its `.%`
+//! projection, `ord.compare`, none) and then whatever the dictionary's
+//! field costs on `x y`. For a dictionary parameter that is a cost
+//! parameter, `compareTime: k → k → Nat`, one for each method the
+//! definition calls on it or passes it on to a callee that does, after the
+//! function parameters' (by parameter, then field: [`Member::methods`],
+//! found by walking the body until nothing new turns up, which a group
+//! needs). For a known instance (`Nat`'s, a type's derived `Ord`), it is
+//! the field itself, found by unfolding the instance to its record
+//! ([`Elaborator::known_dictionary`]) without computing the field: a named
+//! function's time on the arguments (`Nat.compare.time`), a lambda's
+//! body's cost, or another dictionary's method's. A caller passes the
+//! same for a callee's method cost parameters. A dictionary that is
+//! neither (a superclass taken from a parameter, one from data) is refused.
 //!
 //! **Effect rows.** An effect-polymorphic definition (`List.map`, whose
 //! `f: a → {e} b`) is timed in a pure use, as the runtimes specialise it
@@ -67,12 +84,13 @@
 //! wasn't given as a parameter; one not yet checked. Handled effects are
 //! out of scope (§6.3).
 
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use num_bigint::BigUint;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::term::{Branch, NumArm};
-use stitchwort_core::{DefId, Icit, Name, ProofMark, Term};
+use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term};
 use stitchwort_syntax::ast::{self, Decl};
 use stitchwort_syntax::{Diagnostic, Span};
 
@@ -94,16 +112,35 @@ struct Member {
     /// The parameters that are functions (a helper's `%rec`), each of
     /// which gets a cost parameter after all the original ones, in order.
     functions: Vec<usize>,
+    /// The dictionary methods it calls, its callees' included: each gets
+    /// a cost parameter after the functions', in this order (by
+    /// parameter, then field). Found by walking the body ([`Discovery`]).
+    methods: Vec<Method>,
     /// It is a call in the counter's unit: its time adds 1.
     counted: bool,
     /// A `decreasing` definition's wrapper over its `f.%go`.
     wrapper: bool,
 }
 
+/// A method of a dictionary parameter that a time function takes the cost
+/// of: the parameter's position, its interface, and the method's field.
+pub(crate) type Method = (usize, DataId, usize);
+
+/// What a walk in search of a group's methods ([`Elaborator::fix_methods`])
+/// finds: the methods a member needs a cost parameter for, and the
+/// definitions whose time functions it reaches but that aren't made yet
+/// (through a known instance's method, which no body names).
+#[derive(Default)]
+struct Discovery {
+    wanted: RefCell<Vec<Method>>,
+    missing: RefCell<Vec<DefId>>,
+}
+
 /// How a call to `id` is charged: by its time function (with the
-/// positions of its function parameters), or as one native call.
+/// positions of its function parameters and the methods it takes the cost
+/// of), or as one native call.
 enum Callee {
-    Time(DefId, Vec<usize>),
+    Time(DefId, Vec<usize>, Vec<Method>),
     Native,
     Free,
 }
@@ -222,6 +259,11 @@ impl Elaborator {
             if ids.contains(&callee) || !self.charged_by_time(callee) {
                 continue;
             }
+            // A method returning a function is charged where it is called,
+            // by its dictionary's cost ([`Walk::method_call_cost`]).
+            if self.interface_member(callee).is_some() && self.member(callee).is_err() {
+                continue;
+            }
             self.time_of(callee, making).map_err(|why| {
                 format!(
                     "it calls `{}`, whose time isn't made: {why}",
@@ -230,19 +272,35 @@ impl Elaborator {
             })?;
         }
         // The bodies first with a stand-in for each member's time function,
-        // so that a refusal leaves no declared definition without a body.
-        for m in &mut members {
-            m.time = Some(DefId(usize::MAX));
+        // so that a refusal leaves no declared definition without a body;
+        // these walks also find the methods each member takes the cost of,
+        // and the time functions a known instance's method reaches.
+        loop {
+            let missing = self.fix_methods(&mut members)?;
+            if missing.is_empty() {
+                break;
+            }
+            for callee in missing {
+                self.time_of(callee, making).map_err(|why| {
+                    format!(
+                        "it calls `{}` through an instance, whose time isn't made: {why}",
+                        self.kernel.def(callee).name()
+                    )
+                })?;
+            }
         }
         for m in &members {
-            self.time_body(m, &members)?;
+            self.caches
+                .time_methods
+                .borrow_mut()
+                .insert(m.id, m.methods.clone());
         }
         for m in &mut members {
             m.time = Some(self.declare_time(m)?);
         }
         let mut bodies = Vec::new();
         for m in &members {
-            bodies.push((m.time.unwrap(), self.time_body(m, &members)?));
+            bodies.push((m.time.unwrap(), self.time_body(m, &members, None)?));
         }
         kernel::define_group(&mut self.kernel, &self.tables, &bodies)
             .map_err(|d| format!("the kernel refused it: {}", d.message))?;
@@ -325,6 +383,7 @@ impl Elaborator {
             time: None,
             params,
             functions,
+            methods: Vec::new(),
             counted: !wrapper
                 && (!helper || name.ends_with(".%step"))
                 && !self.kernel.env.is_if_glue(id),
@@ -353,6 +412,28 @@ impl Elaborator {
                 ProofMark::NotProof,
             ));
         }
+        let names = method_names(self, m);
+        for (j, &(k, iface, field)) in m.methods.iter().enumerate() {
+            // In the context of the `n` parameters and the cost parameters
+            // before this one: the dictionary is parameter `k`, of type
+            // `iface arg`.
+            let before = m.functions.len() + j;
+            let dom = (m.params[k].2)
+                .shift(g, n - k + before, 0)
+                .map_err(|d| d.to_string())?;
+            let Term::Data(_, args) = dom.strip_loc() else {
+                return Err("a dictionary parameter's type isn't its interface".into());
+            };
+            let arg = args.first().ok_or("an interface without a parameter")?;
+            let dict = Term::Var(n - 1 - k + before);
+            let (ty, arrows) = self.method_type(iface, field, arg, &dict)?;
+            binders.push((
+                names[j].clone(),
+                Icit::Explicit,
+                with_codomain_after(&ty, arrows, &nat),
+                ProofMark::NotProof,
+            ));
+        }
         // A pure use: the row parameters' constants in the later types, so
         // a function parameter's `{e} b` is `b` ([`Self::pure_rows`]).
         for (pos, binder) in binders.iter_mut().enumerate() {
@@ -377,11 +458,16 @@ impl Elaborator {
 
     /// `m`'s time function's body: its parameters and cost parameters
     /// bound, then `m`'s case tree with each leaf's cost.
-    fn time_body(&self, m: &Member, group: &[Member]) -> std::result::Result<Term, Why> {
+    fn time_body(
+        &self,
+        m: &Member,
+        group: &[Member],
+        discovery: Option<&Discovery>,
+    ) -> std::result::Result<Term, Why> {
         let def = self.kernel.def(m.id);
         let body = def.computing_body().cloned().expect("final");
         let n = m.params.len();
-        let c = m.functions.len();
+        let c = m.functions.len() + m.methods.len();
         let tree = body.peel_lams(n);
         let tree = if c > 0 {
             tree.shift(&self.ev(), c, 0).map_err(|d| d.to_string())?
@@ -395,6 +481,7 @@ impl Elaborator {
             group,
             n,
             c,
+            discovery,
         };
         let tree = walk.tree(&tree, 0)?;
         let mut names: Vec<(Name, Icit, ProofMark)> = (m.params.iter())
@@ -407,10 +494,199 @@ impl Elaborator {
                 ProofMark::NotProof,
             ));
         }
+        for x in method_names(self, m) {
+            names.push((x, Icit::Explicit, ProofMark::NotProof));
+        }
         Ok(names.into_iter().rev().fold(tree, |body, (x, i, mark)| {
             Term::Lam(x, i, Rc::new(body), mark)
         }))
     }
+
+    /// Walks each member's body until the methods every member takes the
+    /// cost of are settled: a member's own calls of its dictionaries'
+    /// methods, and those of the members and callees it passes the
+    /// dictionaries to, which may be found only once another member's are.
+    /// Returns the definitions whose time functions the walks reached
+    /// unmade (made by the caller, which then walks again).
+    fn fix_methods(&self, members: &mut [Member]) -> std::result::Result<Vec<DefId>, Why> {
+        for m in members.iter_mut() {
+            m.time.get_or_insert(DefId(usize::MAX));
+        }
+        loop {
+            let mut changed = false;
+            let mut missing = Vec::new();
+            for i in 0..members.len() {
+                let found = Discovery::default();
+                self.time_body(&members[i], members, Some(&found))?;
+                for w in found.wanted.into_inner() {
+                    if !members[i].methods.contains(&w) {
+                        members[i].methods.push(w);
+                        changed = true;
+                    }
+                }
+                members[i].methods.sort_by_key(|&(k, _, field)| (k, field));
+                for id in found.missing.into_inner() {
+                    if !missing.contains(&id) {
+                        missing.push(id);
+                    }
+                }
+            }
+            if !changed || !missing.is_empty() {
+                return Ok(missing);
+            }
+        }
+    }
+
+    /// The methods `id`'s time function, already made, takes the cost of:
+    /// remembered when it was made, or found again the same way.
+    fn methods_of(&self, id: DefId) -> std::result::Result<Vec<Method>, Why> {
+        if let Some(methods) = self.caches.time_methods.borrow().get(&id) {
+            return Ok(methods.clone());
+        }
+        let ids: Vec<DefId> = match self.kernel.def(id).group() {
+            Some(group) => group.to_vec(),
+            None => vec![id],
+        };
+        let mut members = Vec::new();
+        for &m in &ids {
+            members.push(self.member(m)?);
+        }
+        if !self.fix_methods(&mut members)?.is_empty() {
+            return Err(format!(
+                "`{}`'s callees' times aren't made",
+                self.kernel.def(id).name()
+            ));
+        }
+        let mut cache = self.caches.time_methods.borrow_mut();
+        for m in &members {
+            cache.insert(m.id, m.methods.clone());
+        }
+        Ok(cache[&id].clone())
+    }
+
+    /// If `id` is an interface's method (`Ord.compare`) or its record's own
+    /// projection (`Ord.%compare`): the interface, the field, and whether a
+    /// call of it is counted (a method is; a `.%` projection isn't).
+    fn interface_member(&self, id: DefId) -> Option<(DataId, usize, bool)> {
+        self.tables.interfaces.iter().find_map(|(d, info)| {
+            if let Some(field) = info.methods.iter().position(|m| *m == id) {
+                Some((*d, field, true))
+            } else {
+                let field = info.projections.iter().position(|p| *p == id)?;
+                Some((*d, field, false))
+            }
+        })
+    }
+
+    /// The type of field `field` of the dictionary `dict` of `iface arg`
+    /// (both terms in the same context), with the number of arguments a
+    /// call of it takes: its field type's arrows, which a cost function
+    /// takes the same of.
+    fn method_type(
+        &self,
+        iface: DataId,
+        field: usize,
+        arg: &Term,
+        dict: &Term,
+    ) -> std::result::Result<(Term, usize), Why> {
+        let g = &self.ev();
+        let method = self.tables.interfaces[&iface].methods[field];
+        // `[a: Type] → [auto d: I a] → T`.
+        let Term::Pi(_, _, _, rest, _) = self.kernel.def(method).ty().strip_loc() else {
+            return Err("a method's type".into());
+        };
+        let Term::Pi(_, _, _, result, _) = rest.strip_loc() else {
+            return Err("a method's type".into());
+        };
+        let dict = dict.shift(g, 1, 0).map_err(|d| d.to_string())?;
+        let ty = (result.instantiate(g, &dict))
+            .and_then(|t| t.instantiate(g, arg))
+            .map_err(|d| d.to_string())?;
+        let field_ty = &self.kernel.data(iface).ctors()[0].fields[field].1;
+        let mut arrows = 0;
+        let mut t = field_ty.strip_loc();
+        while let Term::Pi(_, _, _, cod, _) = t {
+            arrows += 1;
+            t = cod.strip_loc();
+        }
+        Ok((ty, arrows))
+    }
+
+    /// The fields of the dictionary `dict`, if it computes to a record by
+    /// unfolding instances and the definitions they are built with
+    /// (`Ord.fromCompare`), without computing any field: so a field that
+    /// is a named function stays that function, whose time is known.
+    fn known_dictionary(&self, dict: &Term) -> Option<Vec<Rc<Term>>> {
+        let g = &self.ev();
+        let mut t = dict.clone();
+        for _ in 0..64 {
+            let (head, args) = spine(t.strip_loc());
+            let args: Vec<Rc<Term>> = args.into_iter().map(|(a, _)| a.clone()).collect();
+            let next = match head {
+                Term::Ctor(_, _, fields) if args.is_empty() => return Some(fields.clone()),
+                Term::Def(id) => {
+                    let def = self.kernel.def(*id);
+                    if def.proof() || args.len() != def.arity() {
+                        return None;
+                    }
+                    let whole = def.computing_body()?;
+                    if whole.count_lams() < args.len() {
+                        return None;
+                    }
+                    // The last parameter first: argument `j` is outside
+                    // the `j` parameters before it, still bound.
+                    let mut body = whole.peel_lams(args.len()).clone();
+                    for (j, a) in args.iter().enumerate().rev() {
+                        body = body.instantiate(g, &a.shift(g, j, 0).ok()?).ok()?;
+                    }
+                    body
+                }
+                Term::Let(_, _, v, b, _, _) if args.is_empty() => b.instantiate(g, v).ok()?,
+                Term::Lam(_, _, b, _) if !args.is_empty() => {
+                    let body = b.instantiate(g, &args[0]).ok()?;
+                    args[1..].iter().fold(body, |f, a| {
+                        Term::App(Rc::new(f), a.clone(), Icit::Explicit)
+                    })
+                }
+                Term::Proj(_, i, r) if args.is_empty() => {
+                    Term::clone(self.known_dictionary(r)?.get(*i)?)
+                }
+                _ => return None,
+            };
+            t = next;
+        }
+        None
+    }
+}
+
+/// The names of `m`'s methods' cost parameters: `compareTime`, or with the
+/// dictionary's name first where two dictionaries' methods share a field
+/// name (`ordACompareTime`).
+fn method_names(e: &Elaborator, m: &Member) -> Vec<Name> {
+    let field_name = |&(_, iface, field): &Method| -> String {
+        e.kernel.data(iface).ctors()[0].fields[field].0.to_string()
+    };
+    m.methods
+        .iter()
+        .map(|method| {
+            let f = field_name(method);
+            let shared = (m.methods.iter())
+                .filter(|other| field_name(other) == f)
+                .count()
+                > 1;
+            let mut chars = f.chars();
+            let name = match chars.next() {
+                Some(c) if shared => format!(
+                    "{}{}{}Time",
+                    m.params[method.0].0,
+                    c.to_uppercase(),
+                    chars.as_str()
+                ),
+                _ => format!("{f}Time"),
+            };
+            name.into()
+        })
+        .collect()
 }
 
 impl Elaborator {
@@ -605,6 +881,25 @@ fn with_codomain(ty: &Term, nat: &Term) -> Term {
         })
 }
 
+/// `ty` with what follows its first `arrows` arrows replaced by `nat`
+/// (closed): the type of a cost function for a call with that many
+/// arguments.
+fn with_codomain_after(ty: &Term, arrows: usize, nat: &Term) -> Term {
+    if arrows == 0 {
+        return nat.clone();
+    }
+    match ty.strip_loc() {
+        Term::Pi(x, i, dom, cod, mark) => Term::Pi(
+            x.clone(),
+            *i,
+            dom.clone(),
+            Rc::new(with_codomain_after(cod, arrows - 1, nat)),
+            *mark,
+        ),
+        _ => nat.clone(),
+    }
+}
+
 /// The head and arguments of an application, locations and annotations
 /// peeled off the head.
 fn spine(term: &Term) -> (&Term, Vec<(&Rc<Term>, Icit)>) {
@@ -726,6 +1021,9 @@ struct Walk<'a> {
     group: &'a [Member],
     n: usize,
     c: usize,
+    /// Set while the group's methods are being found: what the walk needs
+    /// is recorded there, and the terms it builds are thrown away.
+    discovery: Option<&'a Discovery>,
 }
 
 impl Walk<'_> {
@@ -762,7 +1060,7 @@ impl Walk<'_> {
                     Rc::new(self.tree(default, d)?),
                 ))
             }
-            leaf if self.m.wrapper => self.wrapper_leaf(leaf),
+            leaf if self.m.wrapper => self.wrapper_leaf(leaf, d),
             leaf => {
                 let cost = self.cost(leaf, d)?;
                 Ok(if self.m.counted {
@@ -777,20 +1075,25 @@ impl Walk<'_> {
     /// A `decreasing` wrapper's leaf, `f.%go fuel x… proof`: its fuelled
     /// helper's time on the same arguments. The fuel's measure isn't
     /// charged: at run time `f` runs its step directly.
-    fn wrapper_leaf(&self, leaf: &Term) -> std::result::Result<Term, Why> {
+    fn wrapper_leaf(&self, leaf: &Term, d: usize) -> std::result::Result<Term, Why> {
         let (head, args) = spine(leaf.strip_loc());
         let Term::Def(go) = head else {
             return Err("its `decreasing` body isn't a call of its fuelled helper".into());
         };
-        let Callee::Time(time, functions) = self.callee(*go)? else {
+        let Callee::Time(time, functions, methods) = self.callee(*go)? else {
             return Err("its `decreasing` body isn't a call of its fuelled helper".into());
         };
         if !functions.is_empty() {
             return Err("its fuelled helper takes a function".into());
         }
-        Ok(args.into_iter().fold(Term::Def(time), |f, (a, icit)| {
-            Term::App(Rc::new(f), a.clone(), icit)
-        }))
+        let mut call = (args.iter()).fold(Term::Def(time), |f, (a, icit)| {
+            Term::App(Rc::new(f), (*a).clone(), *icit)
+        });
+        for (k, iface, field) in methods {
+            let given = self.method_cost(iface, field, args[k].0, d)?;
+            call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
+        }
+        Ok(call)
     }
 
     /// How a call of `id` is charged.
@@ -809,14 +1112,26 @@ impl Walk<'_> {
             return Ok(Callee::Native);
         }
         if let Some(m) = self.group.iter().find(|m| m.id == id) {
-            return Ok(Callee::Time(m.time.unwrap(), m.functions.clone()));
+            return Ok(Callee::Time(
+                m.time.unwrap(),
+                m.functions.clone(),
+                m.methods.clone(),
+            ));
         }
         match self.e.scope.get(&self.e.time_key(id)) {
             Some((Global::Def(t), _)) => {
                 let functions = (self.e.member(id)?).functions;
-                Ok(Callee::Time(t, functions))
+                Ok(Callee::Time(t, functions, self.e.methods_of(id)?))
             }
-            _ => Err(format!("`{}`'s time isn't made", def.name())),
+            _ => match self.discovery {
+                // Reached through a known instance's method, which the
+                // definition doesn't name: made before the walk is repeated.
+                Some(found) if self.e.charged_by_time(id) => {
+                    found.missing.borrow_mut().push(id);
+                    Ok(Callee::Free)
+                }
+                _ => Err(format!("`{}`'s time isn't made", def.name())),
+            },
         }
     }
 
@@ -850,6 +1165,109 @@ impl Walk<'_> {
     fn cost_var(&self, k: usize, d: usize) -> Option<Term> {
         let j = self.m.functions.iter().position(|&f| f == k)?;
         Some(Term::Var(d + self.c - 1 - j))
+    }
+
+    /// The cost function of a call of field `field` of the dictionary
+    /// `dict`, of interface `iface`, at depth `d`. For a dictionary
+    /// parameter, its method's cost parameter (wanted, while discovering).
+    /// For a known instance, a lambda over the method's arguments returning
+    /// the cost of the field applied to them: its named function's time, a
+    /// lambda's body's cost, or another dictionary's method's.
+    fn method_cost(
+        &self,
+        iface: DataId,
+        field: usize,
+        dict: &Term,
+        d: usize,
+    ) -> std::result::Result<Term, Why> {
+        let method_name = || {
+            let name = self
+                .e
+                .kernel
+                .def(self.e.tables.interfaces[&iface].methods[field])
+                .name();
+            name.to_string()
+        };
+        if let Term::Var(ix) = dict.strip_loc() {
+            let k = self.param(*ix, d).ok_or_else(|| {
+                format!(
+                    "it calls `{}` on a dictionary that isn't its parameter or a known \
+                     instance",
+                    method_name()
+                )
+            })?;
+            let method = (k, iface, field);
+            return match self.m.methods.iter().position(|w| *w == method) {
+                Some(j) => Ok(Term::Var(d + self.c - 1 - (self.m.functions.len() + j))),
+                None => match self.discovery {
+                    Some(found) => {
+                        found.wanted.borrow_mut().push(method);
+                        Ok(number(0))
+                    }
+                    None => Err(format!("`{}`'s cost isn't a parameter", method_name())),
+                },
+            };
+        }
+        let fields = self.e.known_dictionary(dict).ok_or_else(|| {
+            format!(
+                "it calls `{}` on a dictionary that isn't its parameter or a known instance",
+                method_name()
+            )
+        })?;
+        let value = fields
+            .get(field)
+            .ok_or("a dictionary without the method's field")?;
+        let field_ty = &self.e.kernel.data(iface).ctors()[0].fields[field].1;
+        let mut binders = Vec::new();
+        let mut t = field_ty.strip_loc();
+        while let Term::Pi(x, i, _, cod, mark) = t {
+            binders.push((x.clone(), *i, *mark));
+            t = cod.strip_loc();
+        }
+        let m = binders.len();
+        let value = value.shift(&self.e.ev(), m, 0).map_err(|d| d.to_string())?;
+        let applied = (binders.iter().enumerate()).fold(value, |f, (j, (_, icit, _))| {
+            Term::App(Rc::new(f), Rc::new(Term::Var(m - 1 - j)), *icit)
+        });
+        let cost = (self.cost(&applied, d + m)?).unwrap_or_else(|| number(0));
+        Ok(binders
+            .into_iter()
+            .rev()
+            .fold(cost, |b, (x, i, mark)| Term::Lam(x, i, Rc::new(b), mark)))
+    }
+
+    /// A call of an interface's method or projection on its dictionary and
+    /// the method's arguments (`Ord.compare [k] ord x y`): the dictionary's
+    /// and the arguments' calls, one for the method if it is counted (its
+    /// `.%` projection isn't), and the cost of the field on the arguments.
+    fn method_call_cost(
+        &self,
+        (iface, field, counted): (DataId, usize, bool),
+        args: &[(&Rc<Term>, Icit)],
+        d: usize,
+    ) -> std::result::Result<Option<Term>, Why> {
+        let (ty, arrows) = self.e.method_type(iface, field, args[0].0, args[1].0)?;
+        let rest = &args[2..];
+        if rest.len() != arrows {
+            return Err(format!(
+                "it applies a dictionary's method to {} arguments where it takes {arrows}",
+                rest.len()
+            ));
+        }
+        let given = self.method_cost(iface, field, args[1].0, d)?;
+        let given = match given {
+            Term::Lam(..) => Term::Ann(
+                Rc::new(given),
+                Rc::new(with_codomain_after(&ty, arrows, &self.e.nat()?)),
+            ),
+            other => other,
+        };
+        let call = rest.iter().fold(given, |f, (a, icit)| {
+            Term::App(Rc::new(f), (*a).clone(), *icit)
+        });
+        let args_cost = self.costs(args[1..].iter().map(|(a, _)| &***a), d)?;
+        let own = counted.then(|| number(1));
+        Ok(self.plus(args_cost, self.plus(own, Some(call))))
     }
 
     /// The calls a strict evaluation of `term` makes, at depth `d`: `None`
@@ -949,6 +1367,11 @@ impl Walk<'_> {
                 if let Some(glue) = self.e.kernel.env.row_glue(*id) {
                     return self.row_glue_cost(glue, *id, &args, d);
                 }
+                if args.len() > 2
+                    && let Some(method) = self.e.interface_member(*id)
+                {
+                    return self.method_call_cost(method, &args, d);
+                }
                 if args.len() != def.arity() {
                     return Err(format!(
                         "it applies `{}` to {} arguments where it takes {}: a partly \
@@ -973,13 +1396,17 @@ impl Walk<'_> {
                         let args = self.costs(computed(&[]).into_iter(), d)?;
                         Ok(self.plus(args, Some(number(1))))
                     }
-                    Callee::Time(time, functions) => {
+                    Callee::Time(time, functions, methods) => {
                         let args_cost = self.costs(computed(&functions).into_iter(), d)?;
                         let mut call = args.iter().fold(Term::Def(time), |f, (a, icit)| {
                             Term::App(Rc::new(f), (*a).clone(), *icit)
                         });
                         for &k in &functions {
                             let given = self.cost_function(args[k].0, d)?;
+                            call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
+                        }
+                        for (k, iface, field) in methods {
+                            let given = self.method_cost(iface, field, args[k].0, d)?;
                             call = Term::App(Rc::new(call), Rc::new(given), Icit::Explicit);
                         }
                         Ok(self.plus(args_cost, Some(call)))
