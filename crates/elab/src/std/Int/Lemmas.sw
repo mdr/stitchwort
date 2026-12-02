@@ -192,9 +192,6 @@ theorem Int.mulEqZero ∀ (a b: Int) (h: a * b = 0): (a = 0) ∨ (b = 0) := matc
     match Nat.mulEqZero (Succ m) n (Int.negOfNatZero (Succ m * n) h) with
       | Inl z => Void.impossible (arithmetic [z])
       | Inr z => Inr (Eq.cong OfNat z)
-  | NegSucc m, NegSucc n =>
-    match Nat.mulEqZero (Succ m) (Succ n) (Int.ofNatInjective (Succ m * Succ n) 0 h) with
-      | Inl z | Inr z => Void.impossible (arithmetic [z])
 
 --| A nonzero factor cancels (Lean's `Int.mul_left_cancel`).
 theorem Int.mulCancelLeft ∀ (c a b: Int) (nonzero: c ≠ 0) (h: c * a = c * b): a = b :=

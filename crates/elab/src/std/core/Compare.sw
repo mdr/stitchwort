@@ -33,8 +33,6 @@ theorem Ordering.greaterNotEqual: Greater ≠ Equal
 theorem Ordering.indexInjective ∀ (c d: Ordering) (h: Ordering.index c = Ordering.index d): c = d := match c, d with
   | Less, Less => byComputing
   | Equal, Equal => byComputing
-  | Equal, Greater => Void.impossible (Nat.zeroNotSucc 0 (Nat.succInjective h))
-  | Greater, Equal => Void.impossible (Nat.succNotZero 0 (Nat.succInjective h))
   | Greater, Greater => byComputing
 
 theorem Ordering.andThenEqual ∀ (c d: Ordering) (h: Ordering.andThen c d = Equal): (c = Equal) ∧ (d = Equal) :=
