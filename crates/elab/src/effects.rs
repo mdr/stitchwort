@@ -3788,7 +3788,7 @@ pub fn comp_call(
     expected: Option<&Value>,
 ) -> Result<(Term, Value)> {
     if let Expr::Pipe(value, f) = expr {
-        return pipe_call(cx, value, f, row, expected);
+        return pipe_call(cx, expr.span(), value, f, row, expected);
     }
     // `o.orAbort` with no arguments is a call that performs, not a field of
     // an effectful receiver: elaborated as calls are (SW-217).
@@ -4478,6 +4478,7 @@ fn written_outside(cx: &Ctx, term: &Term, base: usize) -> Result<Option<crate::d
 /// runs `x`, then `body` with `y` bound to its result.
 fn pipe_call(
     cx: &mut Ctx,
+    at: stitchwort_syntax::Span,
     value: &Expr,
     f: &Expr,
     row: &Row,
@@ -4516,7 +4517,11 @@ fn pipe_call(
                 // The call performs operations: `f value …`, with `value`
                 // already run.
                 let call = crate::pipe::as_call(value, f);
-                comp_call(cx, &call, row, None)?
+                let found = comp_call(cx, &call, row, None)?;
+                if let (Term::Def(id), _) = found.0.spine() {
+                    cx.e.note_operator(at, *id);
+                }
+                found
             } else {
                 let (term, ty) = infer(cx, &pipe)?;
                 let (term, ty) = insert(cx, term, ty)?;

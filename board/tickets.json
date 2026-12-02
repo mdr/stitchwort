@@ -37410,7 +37410,7 @@
     {
       "id": 5587,
       "title": "Hover on |> isn't recorded when the pipe goes through the effects path (pipe_call with a performing call): falls back to the description; and in the driver test answers() session, List.length is unknown while Std.List.length resolves (check whether that is right)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5587",
       "labels": [
@@ -37418,7 +37418,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5531, 2 Dec 2026.",
+      "body": "From SW-5531, 2 Dec 2026.\n\nLane note: pipe_call (effects.rs) now records the operator after a performing call, as the pure path does; test hover_on_a_pipe_into_a_performing_function_shows_the_function (failed before, passes after). Part 2: List.length unknown in the test session is correct: the test source has no 'import Std (List)' and the rest of a prelude type's namespace needs it (docs/syntax.md, Names); not a bug.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
