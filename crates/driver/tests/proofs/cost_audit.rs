@@ -410,6 +410,16 @@ def bumpTwice (n: Nat): Nat → Nat := bump ∘ bump
 
 def bumpAlias: Nat → Nat := bump
 
+def bumpAliasTwice (n: Nat): Nat := bumpAlias (bumpAlias n)
+
+def sumReversedTwice (xs: List Nat): Nat := sumReversed xs + sumReversed (reverseAll xs)
+
+def aliasOfAlias: List Nat → Nat := sumReversed
+
+def sumEachReversed (xss: List (List Nat)): List Nat := xss.map sumReversed
+
+def foldBumpTwice (xs: List Nat): Nat := xs.foldLeft 0 bumpTwice
+
 type Color = | Red | Green | Blue
 
 def smaller [auto ord: Ord a] (x: a) (y: a): a := match Ord.compare x y with
@@ -609,6 +619,40 @@ const SHAPES: &[Pair] = &[
         f: "CostAuditShapes.bumpTwice",
         time: "CostAuditShapes.bumpTwice.time",
         args: |n| vec![n.to_string(), n.to_string()],
+        audited: true,
+    },
+    // Calls of function values (SW-5631): a constant's value is computed
+    // once, so the call costs the closure's calls on the arguments, its
+    // time function on own and eta arguments; passed as a function, the
+    // same per call.
+    Pair {
+        f: "CostAuditShapes.bumpAliasTwice",
+        time: "CostAuditShapes.bumpAliasTwice.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.sumReversedTwice",
+        time: "CostAuditShapes.sumReversedTwice.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.aliasOfAlias",
+        time: "CostAuditShapes.aliasOfAlias.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.sumEachReversed",
+        time: "CostAuditShapes.sumEachReversed.time",
+        args: |n| vec![format!("[{}, {}]", numbers(n), numbers(n / 2))],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.foldBumpTwice",
+        time: "CostAuditShapes.foldBumpTwice.time",
+        args: |n| vec![numbers(n)],
         audited: true,
     },
     // A function parameter passed on to another higher-order function: its
