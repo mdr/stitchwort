@@ -3079,7 +3079,7 @@ test("hovering a name shows its declaration and its documentation", async (page)
   await mouse(page, await whereIs(page, "double (double n)", 1));
   await page.until(`!!document.querySelector(".cm-tooltip-hover")`, 30000, "the tooltip of a documented declaration");
   const tip = (await tooltips(page)).join("\n");
-  assert.match(tip, /^def Main\.double \(n: Nat\): Nat\s+Twice n\. Not shown\.\s+Nor this paragraph\.$/);
+  assert.match(tip, /^def double \(n: Nat\): Nat\s+Twice n\. Not shown\.\s+Nor this paragraph\.$/);
   // A library function: its qualified name, its type, and what its documentation says.
   await mouse(page, await whereIs(page, "List.length xs", 6));
   await page.until(`document.querySelector(".cm-tooltip-hover")?.innerText.includes("Std.List.length")`, 30000, "the library function's tooltip");
