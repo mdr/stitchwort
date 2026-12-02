@@ -831,7 +831,7 @@ fn named_kind(cx: &Ctx, target: &ast::Name) -> Result<NamedSplit> {
              computed from them, write `match e with`",
         ));
     };
-    classify(cx, level).map_err(|why| {
+    let split = classify(cx, level).map_err(|why| {
         Diagnostic::error(
             "E-CASES",
             format!("`{}` can't be split: {why}", target.text),
@@ -841,7 +841,11 @@ fn named_kind(cx: &Ctx, target: &ast::Name) -> Result<NamedSplit> {
             "`cases x then t` splits data into its constructors (a `Bool` into `True` and \
                  `False`) and an `∨` hypothesis into its two sides",
         )
-    })
+    })?;
+    if let NamedSplit::Data(_, d) = split {
+        cx.e.check_abstract(d, target.span, crate::abstract_types::Use::Match)?;
+    }
+    Ok(split)
 }
 
 /// How the value at `level` splits, or why it can't.
@@ -3775,6 +3779,8 @@ fn visible_condition(cx: &Ctx, run: &Run, goal: &Value) -> Result<Option<Atom>> 
 /// per constructor, each going on with this `cases`. `fallback`: the goal
 /// isn't stuck on it (§6.1.3), which the diagnostics say.
 fn split_on(cx: &mut Ctx, run: &Rc<Run>, atom: Atom, goal: &Value, fallback: bool) -> Result<Term> {
+    // An abstract type is taken apart only in its home, by `cases` too.
+    cx.e.check_abstract(atom.d, cx.span, crate::abstract_types::Use::Match)?;
     let g = cx.g();
     let data = g.data(atom.d);
     let shown = cx.show(&atom.value);

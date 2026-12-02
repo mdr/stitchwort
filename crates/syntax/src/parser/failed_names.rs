@@ -58,7 +58,9 @@ fn declared_names_of(group: &[Token]) -> Vec<Name> {
     if group.first().map(|t| &t.tok) == Some(&Tok::KwExport) {
         i = 1;
     }
-    if group.get(i).map(|t| &t.tok) == Some(&Tok::KwOpaque) {
+    if group.get(i).map(|t| &t.tok) == Some(&Tok::KwOpaque)
+        || matches!(group.get(i).map(|t| &t.tok), Some(Tok::Lower(w)) if w == "abstract")
+    {
         i += 1;
     }
     let Some(keyword) = group.get(i).map(|t| &t.tok) else {

@@ -1,0 +1,3 @@
+# expect-error: E-REFL
+# A closed equation of type Nat whose sides stay stuck on an opaque call:
+# comparing its lambda arguments would compute on a variable Tally (D3868).

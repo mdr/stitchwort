@@ -154,6 +154,23 @@ impl Parser<'_> {
                 Ok(self.definition(start, false, true)?.kind)
             }
             Some(Tok::KwDef | Tok::KwTheorem) => Ok(self.definition(start, false, false)?.kind),
+            // `abstract type T … = …` (docs/proposals/abstract-types.md):
+            // `abstract` is a word only at the start of a declaration,
+            // before `type`, so a variable called `abstract` still reads as
+            // one elsewhere.
+            Some(Tok::Lower(w)) if w == "abstract" && self.peek_at(1) == Some(&Tok::KwType) => {
+                self.bump();
+                let kind = self.data()?;
+                match kind {
+                    NodeKind::RecordType | NodeKind::DataType | NodeKind::NewType => Ok(kind),
+                    _ => Err(error(start, "a type synonym can't be `abstract`")
+                        .with_note(
+                            "`abstract` hides a record's fields or a data type's constructors; \
+                             a synonym has neither, it is another name for its type",
+                        )
+                        .into()),
+                }
+            }
             Some(Tok::Lower(w))
                 if w == "rules" && matches!(self.peek_at(1), Some(Tok::Lower(_))) =>
             {

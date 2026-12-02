@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Tally` is abstract: it can't be built by hand outside `Counts`
+   ╭─[ abstract-type-build/src/voting.sw:6:22 ]
+   │
+ 6 │ def zero: Tally := { yes = 0, no = 0 }
+   │                      ───────┬───────  
+   │                             ╰───────── builds a `Tally` from its representation
+   │ 
+   │ Note 1: outside `Counts`, a `Tally` is made, read and changed with its functions: `Tally.empty`, `Tally.vote`, `Tally.yeses`
+   │ 
+   │ Note 2: if none of them does what you need, a function is missing from `Tally`'s library: add it in `Counts`, stated with `Tally`'s functions only
+───╯

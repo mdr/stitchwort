@@ -81,9 +81,17 @@ impl Elaborator {
 
     /// Marks the just-declared definition `id` opaque if it's written
     /// `opaque def`. A theorem isn't marked: rule F seals it.
+    /// So is a definition in an abstract type's home, sealed
+    /// ([`Elaborator::seals`]).
     pub(crate) fn mark_opaque_signature(&mut self, signature: &Decl, id: DefId) {
-        if let Decl::Signature { opaque, .. } = signature
-            && *opaque
+        if let Decl::Signature {
+            opaque,
+            theorem,
+            instance,
+            synonym,
+            ..
+        } = signature
+            && (*opaque || (!*theorem && !*instance && !*synonym && self.seals(id)))
         {
             kernel::mark_opaque(&mut self.kernel, id);
         }
@@ -101,12 +109,22 @@ impl Elaborator {
         let Decl::Signature {
             name: def_name,
             unfolding,
+            instance,
             ..
         } = signature
         else {
             return Ok(());
         };
+        // In an abstract type's home, a definition or theorem unfolds the
+        // home's sealed definitions before it, as if they weren't sealed.
+        let sealed = match *instance {
+            false => self.sealed_before(id, ids),
+            true => Vec::new(),
+        };
         if unfolding.is_empty() {
+            if !sealed.is_empty() {
+                kernel::set_unfolding(&mut self.kernel, id, &sealed);
+            }
             return Ok(());
         }
         let mut found = Vec::new();
@@ -149,7 +167,16 @@ impl Elaborator {
                 .with_label(name.span, "nothing to unfold")
                 .with_note(format!("remove `{}` from `unfolding`", name.text)));
             }
+            let here = self.kernel.def(id).path().to_string();
+            if let Some(home) = self.sealed_outside_from(other, &here) {
+                return Err(self.unfold_sealed_error(other, &home, name.span));
+            }
             found.push(other);
+        }
+        for other in sealed {
+            if !found.contains(&other) {
+                found.push(other);
+            }
         }
         kernel::set_unfolding(&mut self.kernel, id, &found);
         Ok(())
@@ -242,7 +269,7 @@ impl Elaborator {
         let def = g.def(f);
         if !def.opaque()
             || def.theorem()
-            || !def.unfolding().is_empty()
+            || !self.unfolds_only_sealed(f)
             || def.state() != State::Final
         {
             return Ok(());
@@ -588,7 +615,11 @@ pub(crate) fn opaque_notes(e: &Elaborator, ids: &[DefId]) -> Vec<String> {
     let g = &e.ev();
     let (theorems, ids): (Vec<DefId>, Vec<DefId>) =
         ids.iter().partition(|id| g.def(**id).theorem());
-    let mut notes = Vec::new();
+    // An abstract type's functions, sealed outside its home: no `unfolding`
+    // reaches them, only its lemmas (`abstract_types.rs`).
+    let (sealed, ids): (Vec<DefId>, Vec<DefId>) =
+        ids.iter().partition(|id| e.sealed_outside(**id).is_some());
+    let mut notes = e.sealed_notes(&sealed);
     if !theorems.is_empty() {
         let quoted: Vec<String> = theorems
             .iter()
@@ -687,7 +718,7 @@ fn local_owner(g: &Ev, tables: &crate::state::Tables, id: DefId) -> Option<Optio
     }))
 }
 
-fn join_and(items: &[String], word: &str) -> String {
+pub(crate) fn join_and(items: &[String], word: &str) -> String {
     match items {
         [] => String::new(),
         [one] => one.clone(),

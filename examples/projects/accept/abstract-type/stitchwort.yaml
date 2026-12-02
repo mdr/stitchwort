@@ -1,0 +1,3 @@
+# An abstract type (docs/proposals/abstract-types.md): `Counts` declares it and uses
+# its insides; `Voting` uses only its functions and lemmas, and computes with it on
+# values.

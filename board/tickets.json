@@ -36436,7 +36436,7 @@
     {
       "id": 5532,
       "title": "Abstract types stage 1 (D3867, D3868, D3869 Bag pilot): measure first: seal Bag's functions in a scratch std and check the AoC files that use Bag, recording each break (the friction D3868 adds); then abstract type in parser, both formatters and elaborator (E-ABSTRACT, home rule, compute on values not variables per §6a), docs and examples; then mark Bag abstract",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5532",
       "labels": [
@@ -36444,7 +36444,7 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/abstract-types.md §6a, §7. Matt 2 Dec 2026: use the Bag case to see how much friction this adds.\n\nD3871 (Matt, 2 Dec 2026 11:43): accept: a lane may add a missing lemma about an abstract type itself, if stated with the type's public functions only, placed in the type's std file, and listed in its report for statement review; it stops and reports if the fact needs a new function or the representation. Applies to the Bag pilot (stage 2).",
+      "body": "docs/proposals/abstract-types.md §6a, §7. Matt 2 Dec 2026: use the Bag case to see how much friction this adds.\n\nD3871 (Matt, 2 Dec 2026 11:43): accept: a lane may add a missing lemma about an abstract type itself, if stated with the type's public functions only, placed in the type's std file, and listed in its report for statement review; it stops and reports if the fact needs a new function or the representation. Applies to the Bag pilot (stage 2).\nStage 1 (lane, 2 Dec 2026, Opus): the feature is built on lane/SW-5532 (242632853, 2c7f51987). abstract type on records, data types and new types (E-PARSE on a synonym); E-ABSTRACT outside the home on building, field reads, patterns, cases, updates, unfolding of a sealed function and its generated equations; every def in a home opaque, unfolding the home's earlier ones; §6a rule 3 as a lifted helper theorem (byComputing on a closed plain-data equation) whose unfolding list is the sealed functions reached; no derived instances; homes in the interface digest (FORMAT 51), in no content hash (hash_stability::prelude unchanged). Examples: examples/projects/accept/abstract-type, reject/abstract-type-* (7). Docs: syntax.md, guide ch. 6, docs/codes/E-ABSTRACT.md. Not done: the Bag pilot (stage 2) and the leak reports. Departures from the note are in the lane report.\nReview fixes (7513ca6b6): F1 rule 3 now accepts only computed first-order values (leak-{list,synonym,opaque} reject projects); F2 sealed functions keep unfold/eqN/induct in the home (abstract-type-equations); F5 notes name the function's own type. F3, F4 left for the orchestrator to file.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

@@ -1,0 +1,14 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+data Tr.Tree 75e62eccb50b715f2cccdaba4c8d7684c22ae6e240f5672d13b4890f78583919
+Tr.Tree.size 57d632ea2f4faec7e33e06202939a4dd14eaea19135fa44cfc9d0684cd215f77
+Tr.Tree.size.%body ca7c003fb1318e32940156a60472469d83ebd7367fbe50b2e84548e936974c54
+Tr.Tree.size.unfold da8045f885649fb87616327f68b9edd703dcc0e57619edcf2880b71786813700
+Tr.Tree.size.eq1 22665499f36aeb1d3a0b0a963e719df4191edf0866462b2b1ab64426ee63545f
+Tr.Tree.size.eq2 55ddeac91a586737202e2edd6af314803fc98eb39a8ac414e6d8d3fd0073a47d
+Tr.Tree.size.induct 1ff7fa6c0502b8759d4a3e0c3ee5b6d81bf7b40a68bce4f4525f92cfe64c553f
+Tr.Tree.sizeNode a5bc41182a567bb1bd23dbcb3105cb71bc4e14a7cfa4f3b53895ca6355f3dff6
+Tr.Tree.sizeLeaf e25b8aec3c2849dea4886b0f8b1ae5ed33e307dee2e69a3d9f12e982706b2e15
+Tr.Tree.sizePositive 87a8b4adde283cace5fb14aeac3a6f1f84c7150b59fbfcdd5f1a28341747c4ab

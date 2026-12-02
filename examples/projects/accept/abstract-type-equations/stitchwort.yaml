@@ -1,0 +1,2 @@
+# In its home, a sealed function written with clauses keeps its generated
+# equations (`eqN`, `induct`, `unfold`): proofs there unfold on variables.

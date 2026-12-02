@@ -30,6 +30,7 @@ use stitchwort_core::{DataId, DefId, Icit, Name, Sort, Term, Value};
 use stitchwort_syntax::ast::{self, Expr, Pattern};
 use stitchwort_syntax::{Diagnostic, Span};
 
+use crate::abstract_types::Use;
 use crate::check::{Ctx, check, infer, insert};
 use crate::{CtorPattern, Elaborator, Result, auto, error};
 
@@ -60,6 +61,16 @@ impl Elaborator {
         }
         // A `new` type's order is stated with its `ext` (`derive_ord.rs`).
         let new_type = self.kernel.data(d).new_type();
+        if self.is_abstract(d) {
+            return self.unnoted(|e| {
+                e.no_derived_instances(d);
+                e.derive_nested(d)?;
+                if !interface {
+                    e.derive_record_ext(d)?;
+                }
+                Ok(())
+            });
+        }
         self.unnoted(|e| {
             if new_type {
                 e.derive_record_ext(d)?;
@@ -1138,6 +1149,15 @@ fn queue_literal(cx: &mut Ctx, fields: &[(ast::Name, Expr)], expected: &Value) -
     )
 }
 
+/// Where a literal's or update's fields are written, for an error about
+/// them all: from the first field's name to the last's value.
+pub(crate) fn fields_span(cx: &Ctx, fields: &[(ast::Name, Expr)]) -> Span {
+    match (fields.first(), fields.last()) {
+        (Some((first, _)), Some((_, last))) => first.span.to(last.span()),
+        _ => cx.span,
+    }
+}
+
 /// A record literal or update, checked against `expected`.
 pub(crate) fn check_record(
     cx: &mut Ctx,
@@ -1269,6 +1289,7 @@ fn changing_update(
     let Value::Data(d, wanted) = force(&g, expected.clone())? else {
         return Ok(None);
     };
+    cx.e.check_abstract(d, fields_span(cx, fields), Use::Update)?;
     let data = g.data(d);
     if !data.record()
         || data.params().is_empty()
@@ -1351,6 +1372,7 @@ fn literal(
     fields: &[(ast::Name, Expr)],
 ) -> Result<Term> {
     let g = cx.g();
+    cx.e.check_abstract(d, fields_span(cx, fields), Use::Build)?;
     check_field_names(&g, d, fields.iter().map(|(n, _)| n))?;
     fields.iter().for_each(|(n, _)| cx.e.note_field(d, n));
     let ctor = &g.data(d).ctors()[0];
@@ -1439,6 +1461,7 @@ fn update(
 ) -> Result<Term> {
     let g = cx.g();
     let (d, params) = record_type(cx, ty, "this update")?;
+    cx.e.check_abstract(d, fields_span(cx, fields), Use::Update)?;
     let uses = param_uses(&g, d, fields);
     let new_ty = match &result {
         Some(new) => Value::Data(d, new.clone().into()),

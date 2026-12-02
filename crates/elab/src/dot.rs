@@ -402,6 +402,10 @@ fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Res
             let span = dotted(recv).map_or(field.span, |(_, span)| span.to(field.span));
             return Err(cx.e.proof_private_error(span, &key, owner));
         }
+        if let Some((f, home)) = cx.e.sealed_equation(id) {
+            let span = dotted(recv).map_or(field.span, |(_, span)| span.to(field.span));
+            return Err(cx.e.unfold_sealed_error(f, &home, span));
+        }
         cx.e.note_dot(field, id);
         let head = (Term::Def(id), crate::kernel::def_ty(&cx.g(), id)?);
         let (term, ty) = crate::check::apply_args(cx, head, args)?;
@@ -1103,7 +1107,10 @@ fn find_in_view(cx: &Ctx, recv: &Expr, field: &AstName, mut ty: Ty, quiet: bool)
                     }
                 }
                 match found {
-                    Some((Global::Def(id), _)) => return Ok(Lookup::Found(h, id, shown_key)),
+                    Some((Global::Def(id), _)) => {
+                        cx.e.check_abstract_def(id, field.span)?;
+                        return Ok(Lookup::Found(h, id, shown_key));
+                    }
                     Some((Global::Unchecked(item), _)) => {
                         return Err(cx.e.unchecked(
                             &AstName {

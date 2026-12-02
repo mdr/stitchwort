@@ -2318,7 +2318,7 @@ impl Elaborator {
                 "an instance's arms have no equations: write the method as a named `def` the \
                  instance points to, which gets them",
             )
-        } else if !unfolding.is_empty() || !self.kernel.def(f).unfolding().is_empty() {
+        } else if !unfolding.is_empty() || !self.unfolds_only_sealed(f) {
             Some(
                 "an `opaque` definition with an `unfolding` clause has no equations, as it has no `unfold`",
             )
@@ -6399,7 +6399,10 @@ impl Elaborator {
                 ..
             }
         );
-        let opaque = matches!(signature, Decl::Signature { opaque: true, .. });
+        // A sealed definition (`abstract_types.rs`) is opaque with no
+        // `opaque` written.
+        let opaque = matches!(signature, Decl::Signature { opaque: true, .. })
+            || self.kernel.def(id).opaque();
         // In the defining file's scope (its imports, the library's names,
         // the library's full names), whoever asks: a program, `search`, or
         // another library file (SW-1068).

@@ -1,0 +1,15 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-ABSTRACT] Error: `Tally.empty` is sealed: it can't be unfolded outside `Counts`
+   ╭─[ abstract-type-unfold-equation/src/voting.sw:6:54 ]
+   │
+ 6 │ theorem emptyYeses: Tally.empty.yeses = 0 := rewrite Tally.empty.unfold
+   │                                                      ─────────┬────────  
+   │                                                               ╰────────── unfolds it
+   │ 
+   │ Note 1: `Counts` declares the abstract type `Tally`, so outside it its functions compute only on values with no variables in them
+   │ 
+   │ Note 2: there's no lemma about this yet: add it in `Counts`, stated with `Tally`'s functions only
+───╯

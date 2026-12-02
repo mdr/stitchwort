@@ -103,6 +103,11 @@ pub(crate) struct Draft {
     /// named; recorded by the helper's parameter positions once it is
     /// lifted ([`MatchColumns`]).
     pub columns: Option<(Vec<usize>, Vec<Option<usize>>)>,
+    /// For a closed computation through sealed definitions, outside their
+    /// abstract types' homes (`abstract_types.rs`, §6a rule 3): those it
+    /// reaches. The helper, a proof by `byComputing`, is opaque and unfolds
+    /// them.
+    pub unfolding: Option<Rc<[DefId]>>,
 }
 
 /// A lifted `match`'s helper's parameters that it matches, one for each
@@ -320,6 +325,42 @@ pub(crate) fn draft_with(
         update: None,
         motive_later,
         columns,
+        unfolding: None,
+    });
+    Ok(call)
+}
+
+/// A helper proving the closed equation `goal` by `byComputing`, opaque and
+/// unfolding `unfolding` (§6a rule 3, `abstract_types.rs`): its call, a
+/// frozen metavariable until the owner's body is done, as for [`draft`].
+pub(crate) fn draft_unfolding(cx: &Ctx, goal: &Value, unfolding: Rc<[DefId]>) -> Result<Term> {
+    let goal = cx.quote_folded(goal)?;
+    let meta = cx.metas().new_meta(cx.span);
+    cx.metas().freeze_meta(meta);
+    let base = cx.level();
+    let mut call = Term::Meta(meta);
+    for level in spine(&cx.env[..base], &cx.lets) {
+        call = Term::app(call, Term::Var(base - 1 - level));
+    }
+    cx.e.attempt.drafts.borrow_mut().push(Draft {
+        meta,
+        span: cx.span,
+        env: cx.env.clone(),
+        types: cx.types.clone(),
+        names: cx.names.clone(),
+        base,
+        extra: Vec::new(),
+        body: Term::Refl,
+        goal,
+        kinds: cx.kinds.clone(),
+        lets: cx.lets.clone(),
+        order: cx.order.clone(),
+        local: None,
+        in_body: false,
+        update: None,
+        motive_later: false,
+        columns: None,
+        unfolding: Some(unfolding),
     });
     Ok(call)
 }
@@ -1290,6 +1331,17 @@ impl Elaborator {
                 // Opaque with its owner's `unfolding` clause, if it has one
                 // (`opaque.rs`).
                 self.opaque_helper(id);
+                if let Some(sealed) = &d.unfolding {
+                    let mut list = self.kernel.def(id).unfolding().to_vec();
+                    list.extend(
+                        sealed
+                            .iter()
+                            .filter(|s| !list.contains(s))
+                            .collect::<Vec<_>>(),
+                    );
+                    kernel::mark_opaque(&mut self.kernel, id);
+                    kernel::set_unfolding(&mut self.kernel, id, &list);
+                }
                 if let Some(update) = &d.update {
                     let shown = self.update_shown(d, &ordered[i], update);
                     if let Some(shown) = shown {
