@@ -36593,7 +36593,7 @@
     {
       "id": 5541,
       "title": "Cost bounds stage 0: hand pilot (D3872): write T functions by hand for three std functions (List.reverse naive and accumulator, one more), prove explicit bounds by induction, compare with the evaluator's call counts; measure proof length against the ~80-line prediction (docs/proposals/cost-bounds.md stage 0)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5541",
       "labels": [
@@ -36601,10 +36601,14 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot first, then decide on stages 1-4. D3873/D3874 still open (runtime vs definitions; bound form).\n\nD3873 (runtime costs) and D3874 (explicit bounds, no O) decided 2 Dec 2026; the pilot follows both.\n\nStage 0 pilot done (lane): examples/projects/accept/cost-pilot (Lists.sw, Texts.sw), every statement in section 8 proved plus left fold and concat; about 36 compact proof lines, no new tactic (arithmetic with Nat.mulSucc/mulDistribLeft/Right facts, structural induction by match). Model result: Sonnet, worked, ~10 min (est. 45).",
+      "body": "D3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot first, then decide on stages 1-4. D3873/D3874 still open (runtime vs definitions; bound form).\n\nD3873 (runtime costs) and D3874 (explicit bounds, no O) decided 2 Dec 2026; the pilot follows both.\n\nStage 0 pilot done (lane): examples/projects/accept/cost-pilot (Lists.sw, Texts.sw), every statement in section 8 proved plus left fold and concat; about 36 compact proof lines, no new tactic (arithmetic with Nat.mulSucc/mulDistribLeft/Right facts, structural induction by match). Model result: Sonnet, worked, ~10 min (est. 45).\n\nModel result: Sonnet, worked, 10 min (est. 45). All §8 statements proved, ~36 compact proof lines (~70 after fmt) vs ~80 predicted; no new tactic; nonlinear steps via arithmetic + Nat.mulDistrib facts. Gaps: nothing ties hand-written time to the program (stage 1's call-count audit); no Text.totalLength in std; a Nat ring normaliser would make the nonlinear steps one-shot. Verified on main: cost-pilot example + hash snapshot. Stages 1-4 go/no-go → D3875.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "221bc2802",
+        "a3b083bfe",
+        "186ca9917"
+      ]
     },
     {
       "id": 5542,
