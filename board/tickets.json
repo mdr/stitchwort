@@ -37466,7 +37466,7 @@
     {
       "id": 5591,
       "title": "LSP: a newer edit doesn't cancel the focus namespace's incremental re-check (~700 ms, carries over cached results), so diagnostics for a superseded version are published; find the phase of LiveProject::step (crates/driver/src/live.rs ~1140) that doesn't poll the cancel flag and poll it; lsp::a_newer_edit_cancels_the_check_running is the regression test (it fails on main when the machine is loaded)",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5591",
       "labels": [
@@ -37474,7 +37474,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5590 (Sonnet), 2 Dec 2026: traces with STITCHWORT_LSP_TRACE=1 show only a ~216 ms sweep step is ever cancelled; version 3's re-check of Day04.Proofs ran ~700 ms to completion and published after version 4 arrived ~100 ms in. Attempts to make the test reliable without a fix failed; chain patch in the lane's scratch (lane-5590/chain.patch, may be cleaned). Opus: concurrency in the live checker.",
+      "body": "From SW-5590 (Sonnet), 2 Dec 2026: traces with STITCHWORT_LSP_TRACE=1 show only a ~216 ms sweep step is ever cancelled; version 3's re-check of Day04.Proofs ran ~700 ms to completion and published after version 4 arrived ~100 ms in. Attempts to make the test reliable without a fix failed; chain patch in the lane's scratch (lane-5590/chain.patch, may be cleaned). Opus: concurrency in the live checker.\n\nProgress (Opus lane, 2 Dec 17:00): cause found. The check itself does poll the flag (a v3 check was stopped 159 ms into elaboration); the edit that's lost arrives while the step plans (~30 ms) or between the checker taking in edits and the step starting, and Session::cancellable_at clears the flag as the elaboration begins, so the request is forgotten and v3 runs to the end and publishes. (The trace also named a cancelled step by the namespace checked before it, hence 'Day04.Spec' in SW-5590's reading.) Fix: the checker clears the flag as it takes in edits and LiveProject/LiveFile no longer clear it in the server (caller_clears_cancel, Session::watching_at); watching_at reads the flag once more at the end; answers ready while an edit waits are deferred, not published. Test sends v4 the moment v3's step starts (Options::checks), sweep held back: fails on the old code (v3 published), passes 3/3 after.\n\nDone (Opus lane, 2 Dec 17:20), commit ae2ee22b5. Tests run: lsp::a_newer_edit_cancels_the_check_running fails before (v3 published), passes 3/3 after plus once more; new unit test stitchwort-lsp tests::answers_ready_while_an_edit_waits_are_not_published fails without the guard ([Some(1), Some(2)]) and passes; lsp:: cancel/supersede tests (3), lsp::aoc_navigation_matches_check_index, projects rewind:: (10 incl. fresh_answers) and references::live_references_carry_the_flags pass. Model result: Opus, worked, ~37 min (est. 45).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
