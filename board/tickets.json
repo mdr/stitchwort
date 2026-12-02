@@ -2417,7 +2417,7 @@
     {
       "id": 1404,
       "title": "Playground: open AoC days as project files, not lone files (an edit re-checks 0.31 s as part of the project vs 2.2 s alone)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1404",
       "labels": [
@@ -2427,7 +2427,7 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nSW-3114 design (1 Dec): web/index.html:2308 already hands the server the whole project when a day loads, so this may be partly done; its lane checks what's left first.",
+      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nSW-3114 design (1 Dec): web/index.html:2308 already hands the server the whole project when a day loads, so this may be partly done; its lane checks what's left first.\n\nLane (Sonnet, 2 Dec): already done. A day loads through loadProject (web/index.html) as a project file; no lone-file path for days. Measured in headless Chrome (2026 day 1, Proofs/Part1.sw, one-line edit, machine load ~12): published after 1040-1236 ms, of which the server's three ticks 690 ms, the rest page/timers. Added a browser test (structural: day's files shown as a project tree, published under project paths, project mode on; plus a 2.5 s bound). Further speed-up is SW-1382's. Model result: Sonnet, worked, 25 min (est. 45).",
       "created": "2026-11-05",
       "updated": "2026-12-02",
       "commits": []
