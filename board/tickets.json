@@ -36673,7 +36673,7 @@
     {
       "id": 5545,
       "title": "Four playground browser tests fail on main (DeepSeek's SW-5382 run, twice, also with main's served files): 'every guide example opens…', 'a damaged AoC check-cache file…', 'a book chapter's error comes first…', 'after the stack runs out in a project…' (60 s timeouts and shipped-cache expectations); reproduce and fix or re-baseline. Also the browser suite takes ~13-21 min, not the 35 s docs/testing.md says",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5545",
       "labels": [
@@ -36681,11 +36681,12 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "From the SW-5382 batch (DeepSeek), 2 Dec 2026. Not covered by Overmind's rolling check (no browser tier there).\n\nLane (Sonnet): all four were stale tests, no playground bug. Tests tab is the default (book test now clicks Check); guide example 42 is about ? holes and ends '2 goals open'; since SW-5433 the server no longer checks the rest of the project unasked (damaged-cache test now clicks Check whole project); shipped cache entries replay Day02 so the stack test leaves them out and its >20 entries became >4. Docs time corrected. Each test alone: 4-45 s at load 7-24.",
+      "body": "From the SW-5382 batch (DeepSeek), 2 Dec 2026. Not covered by Overmind's rolling check (no browser tier there).\n\nLane (Sonnet): all four were stale tests, no playground bug. Tests tab is the default (book test now clicks Check); guide example 42 is about ? holes and ends '2 goals open'; since SW-5433 the server no longer checks the rest of the project unasked (damaged-cache test now clicks Check whole project); shipped cache entries replay Day02 so the stack test leaves them out and its >20 entries became >4. Docs time corrected. Each test alone: 4-45 s at load 7-24.\n\nModel result: Sonnet, worked (all four tests stale, not playground bugs), 26 min (est. ?).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
-        "85030887a"
+        "85030887a",
+        "7abd63691 65fe12c7a 85030887a 73b346837"
       ]
     },
     {
@@ -36828,7 +36829,7 @@
     {
       "id": 5554,
       "title": "Abstract types stage 2: mark Bag abstract (the friction pilot D3868 asked for), add the lemmas its users need (toBagNil, toBagCons, singletonAdd; Bag.instOrd reads .counts), the leak reports (T.ext states the fields), then report the friction measured",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5554",
       "labels": [
@@ -36836,10 +36837,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.\n\n2 Dec 2026: the AoC session has pushed 2018 days 2 and 4 onto Bag's API (b23649b63); no .counts/.positive left in 2018/2026. Remaining outside users: 2021 day 5 (Day05.sw:60) and Aoc/Common/Life.sw:14, ours to move before or with this merge. Bag.memCountsValuesFromList is now unused in aoc.\n\nPilot done (Opus, ~13 min): Bag abstract; 1 new function (Bag.toMap), 8 lemmas (51 lines), 8 statements restated with no proof changes, no std proof outside Bag.sw changed, AoC moves ~5 min a day (2021 d5, 2024 d11, Common/Life). Report docs/reviews/SW-5554-bag-pilot.md. Findings: rule 3 refuses closed Bag/Map equalities (proof fields, Quot.mk) → fixing in lane; F2 def in home doesn't unfold earlier sealed functions → fixing; E-ABSTRACT lists internals (needs @[internal], SW-2037); lemma notes unordered. Orchestrator's call (follows D3868): generated T.ext of an abstract type is home-only; nested induction through an abstract type deferred to Map's stage. Rule-3 change gets an independent Opus review before merge.\n\nIndependent rule-3 review (Opus, docs/reviews/SW-5554-rule3-review.md): no leak; R1 Quot relation justification wrong (fixing + relUnfolds example), R3 leak-quot test didn't exercise first_order (fixing). Orchestrator's call: D3868 is read as the outcome (no fact about a variable reaches the caller), not the procedure (a sealed function never runs on a variable).",
+      "body": "docs/proposals/abstract-types.md stage 2; D3868/D3869/D3871 (Matt, 2 Dec 2026: Bag only, pilot first; use it to see how much friction compute-on-values adds).\n\nMerge only after the AoC session says 2018 day 4 is moved onto Bag.mostCommonAll (SW-5556) and pushed: day 4 reaches into Bag and breaks once it's abstract. The lane's report should list every other aoc/ and games/ use of Bag internals (.counts, .positive, Bag.mk) that abstract Bag breaks.\n\n2 Dec 2026: the AoC session has pushed 2018 days 2 and 4 onto Bag's API (b23649b63); no .counts/.positive left in 2018/2026. Remaining outside users: 2021 day 5 (Day05.sw:60) and Aoc/Common/Life.sw:14, ours to move before or with this merge. Bag.memCountsValuesFromList is now unused in aoc.\n\nPilot done (Opus, ~13 min): Bag abstract; 1 new function (Bag.toMap), 8 lemmas (51 lines), 8 statements restated with no proof changes, no std proof outside Bag.sw changed, AoC moves ~5 min a day (2021 d5, 2024 d11, Common/Life). Report docs/reviews/SW-5554-bag-pilot.md. Findings: rule 3 refuses closed Bag/Map equalities (proof fields, Quot.mk) → fixing in lane; F2 def in home doesn't unfold earlier sealed functions → fixing; E-ABSTRACT lists internals (needs @[internal], SW-2037); lemma notes unordered. Orchestrator's call (follows D3868): generated T.ext of an abstract type is home-only; nested induction through an abstract type deferred to Map's stage. Rule-3 change gets an independent Opus review before merge.\n\nIndependent rule-3 review (Opus, docs/reviews/SW-5554-rule3-review.md): no leak; R1 Quot relation justification wrong (fixing + relUnfolds example), R3 leak-quot test didn't exercise first_order (fixing). Orchestrator's call: D3868 is read as the outcome (no fact about a variable reaches the caller), not the procedure (a sealed function never runs on a variable).\n\nModel result: Opus, worked (fixes round + review fixes), ~40 min.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "261a42966 ff11eeeea 207fafb89 941be8ace 45885e0fc a3e36e2d3 73faca8a3 b3db8af42 3087551b1 90b5f4ee5 14efe2c3d 38c2075dd 38eb55cf6 640a2cad7 f8dfce171"
+      ]
     },
     {
       "id": 5555,
@@ -36879,7 +36882,7 @@
     {
       "id": 5557,
       "title": "Hover a lemma name inside a rewrite (Nat.mulOne, List.appendNil): no reference is recorded for it, so hovering it shows nothing; record the reference so hover, go-to-definition and find-references work there",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5557",
       "labels": [
@@ -36890,7 +36893,9 @@
       "body": "From SW-5548 (Sonnet), 2 Dec 2026.\n\nModel result: Sonnet, worked (not a bug: SW-5548's test source lacked import Std, so lemmas didn't resolve; two regression tests added), 15 min (est. 30). Brief took the ticket's premise as fact; should have said reproduce first.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "29edf37a6 5efacde5d b274c9e1e"
+      ]
     },
     {
       "id": 5558,
@@ -36977,7 +36982,7 @@
     {
       "id": 5563,
       "title": "Cost bounds stage 1: a call counter in the reference evaluator, and an audit test comparing hand-written time functions (the cost pilot's) with real call counts on sample inputs",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5563",
       "labels": [
@@ -36985,10 +36990,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nStage 1 done (lane, 2 Dec): reference::count_calls in crates/core/src/reference.rs; audit in crates/driver/tests/proofs/cost_audit.rs (PAIRS). revNaiveTime, reverseTime, reverseOntoTime, appendTime equal the counted calls exactly at sizes 0, 1, 2, 5, 20. Text folds left to stage 4 (counter sees Text.append by its definition: 301 vs 2,141 claimed for concatRight at 20). Off-by-one revNaiveTime fails the audit (negative test). ~12 min.",
+      "body": "docs/proposals/cost-bounds.md §9; D3872-D3876 (Matt, 2 Dec 2026). One stage at a time, each merged before the next.\n\nStage 1 done (lane, 2 Dec): reference::count_calls in crates/core/src/reference.rs; audit in crates/driver/tests/proofs/cost_audit.rs (PAIRS). revNaiveTime, reverseTime, reverseOntoTime, appendTime equal the counted calls exactly at sizes 0, 1, 2, 5, 20. Text folds left to stage 4 (counter sees Text.append by its definition: 301 vs 2,141 claimed for concatRight at 20). Off-by-one revNaiveTime fails the audit (negative test). ~12 min.\n\nModel result: Opus, worked, 12 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "03e7e463f b2f12c458 0f54b150c 1fb5fd168"
+      ]
     },
     {
       "id": 5564,
@@ -37153,7 +37160,7 @@
     {
       "id": 5574,
       "title": "Re-checks after an edit (rewind) print hover texts differently from a fresh check after SW-5559 + SW-1382: a type reads 'Gap.A.two = 2' after a rewind and 'two = 2' fresh; rewind::an_importer_is_checked_against_a_broken_declarations_stand_in and rewind::repeated_edits_of_an_early_namespace_rewind_exactly fail on main",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5574",
       "labels": [
@@ -37161,10 +37168,12 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "From the batch verifier, 2 Dec 2026 ~14:40. SW-5559 records texts eagerly at leave_namespace (Elaborator::record_symbol_texts, nav.texts); SW-1382's rewind/fresh_answers path likely replays without re-recording or keeps stale ones.\n\n\nLane (Opus), 2 Dec 14:38: cause was the check cache's replay path (elaborate_namespace_cached) clearing the file's imports right after its doc links, before leave_namespace ran record_symbol_texts; after a rewind the namespaces are replayed from the cache, so B's texts were printed with no imports (Gap.A.two). Fix: the replay leaves the imports for leave_namespace to clear, as elaborating does. Both failing tests shown failing before, passing after; rest of rewind::, hover_scope::, navigation::, doc_links::, live_references pass.",
+      "body": "From the batch verifier, 2 Dec 2026 ~14:40. SW-5559 records texts eagerly at leave_namespace (Elaborator::record_symbol_texts, nav.texts); SW-1382's rewind/fresh_answers path likely replays without re-recording or keeps stale ones.\n\n\nLane (Opus), 2 Dec 14:38: cause was the check cache's replay path (elaborate_namespace_cached) clearing the file's imports right after its doc links, before leave_namespace ran record_symbol_texts; after a rewind the namespaces are replayed from the cache, so B's texts were printed with no imports (Gap.A.two). Fix: the replay leaves the imports for leave_namespace to clear, as elaborating does. Both failing tests shown failing before, passing after; rest of rewind::, hover_scope::, navigation::, doc_links::, live_references pass.\n\nModel result: Opus, worked, 13 min (est. 30). Cause: cache replay cleared imports before leave_namespace recorded hover texts.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "a6a537464 2ae94d9f2 aa2c87ba8 6a57c9c0d"
+      ]
     },
     {
       "id": 5575,
@@ -37185,7 +37194,7 @@
     {
       "id": 5576,
       "title": "Abstract types (SW-5532) fail two repo guards: body_reads_tests::bare_body_reads_are_pinned (new bare Def::body() read in abstract_types.rs) and recursion::self_recursion_is_guarded_or_stated (abstract_types.rs:plain_data unguarded)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5576",
       "labels": [
@@ -37193,10 +37202,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Overmind rolling check, b23649b63 rerun, 2 Dec 2026 14:43; last passing 633f9eb0b. Main now also has SW-5554's changes to abstract_types.rs (first_order).",
+      "body": "Overmind rolling check, b23649b63 rerun, 2 Dec 2026 14:43; last passing 633f9eb0b. Main now also has SW-5554's changes to abstract_types.rs (first_order).\n\nModel result: Sonnet, worked, 6 min (est. 20). Also fixed three guard misses from SW-5563/SW-5525 (rename, /// Depth: accepted).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "509ac8b33 d17d3c60e 3fb1c04fb c07bc7dcb"
+      ]
     }
   ]
 }
