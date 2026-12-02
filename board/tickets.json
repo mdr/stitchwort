@@ -35287,9 +35287,9 @@
     {
       "id": 5472,
       "title": "stitchwort fmt fails on a comment inside an empty lambda parameter list in a let in type position: (let size := (-- c\\n) => Nat; size ())",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5472",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -35457,9 +35457,9 @@
     {
       "id": 5482,
       "title": "fuzz:elab stack overflow (SIGABRT) in mutated_examples_check_without_internal_errors, seed 0x12031, after case 17970: find the case and the unguarded recursion",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5482",
       "labels": [
         "kind:bug",
         "impact:medium",
