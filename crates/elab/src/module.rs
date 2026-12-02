@@ -2157,6 +2157,19 @@ impl Elaborator {
         {
             needs.files.insert(lemmas);
         }
+        // An enumeration's derived `T.after` and `T.before` (`derive_index.rs`)
+        // are proved with the cycle lemmas, which no source reference names.
+        if own.is_none()
+            && let Some(index) = &library
+            && let Some(cycle) = index.owner(CYCLE_LEMMAS).filter(|&f| f != 0)
+            && items.iter().any(|item| {
+                matches!(item.decl, Decl::Data { params, indices, ctors, record: false, interface: false, new_type: None, .. }
+                    if params.is_empty() && indices.is_empty()
+                        && !ctors.is_empty() && ctors.iter().all(|c| c.fields.is_empty()))
+            })
+        {
+            needs.files.insert(cycle);
+        }
         self.unit.module.referenced = referenced;
         self.unit.module.file = None;
         if let Some(f) = own {
@@ -4235,6 +4248,9 @@ pub(crate) static RANGE: std::sync::LazyLock<[ast::Name; 2]> = std::sync::LazyLo
 
 /// A lemma of the `Int` range's lemma file, which `arithmetic` reads ranges with.
 const INT_RANGE_LEMMAS: &str = "Std.Int.memRangeBounds";
+
+/// A lemma of `Nat/Cycle.sw`, which an enumeration's derived stepping uses.
+const CYCLE_LEMMAS: &str = "Std.Nat.cycleIndex";
 
 /// The variables a pattern binds.
 fn pattern_binders<'a>(pattern: &'a Pattern, out: &mut Vec<&'a str>) {

@@ -16,7 +16,20 @@
 //! theorem Color.indexInjective ∀ (a b: Color) (h: a.index = b.index): a = b
 //! theorem Color.lessIndex ∀ (a b: Color): a < b ↔ a.index < b.index
 //! theorem Color.allLength: (Finite.all: List Color).length = Color.count
+//!
+//! def Color.after (c: Color) (k: Nat): Color := Color.%at ((c.index + k) % Color.count)
+//! def Color.before (c: Color) (k: Nat): Color := c.after (Color.count - k % Color.count)
+//! theorem Color.afterIndex ∀ (c: Color) (k: Nat): (c.after k).index = (c.index + k) % Color.count
+//! theorem Color.afterCount, afterZero, afterAfter, afterMod, beforeIndex,
+//!   beforeZero, beforeAfter, afterBefore   -- stepping round, by `Nat/Cycle.sw`
 //! ```
+//!
+//! `Color.%at: Nat → Color` reads a number as a constructor (the first for
+//! numbers at or past the count, which `after` never reaches), so that
+//! stepping is total. Its two facts, `%atIndex` (below the count, the index
+//! of `%at i` is `i`) and `%atIndexOf` (`%at c.index = c`), are all that the
+//! std lemmas `Nat.cycle*` need: they do the arithmetic once, for any type
+//! with such an index, and each derived lemma is one application of one.
 //!
 //! The index is the tag the derived `==` and `<` already compare
 //! (`derive.rs`, `derive_ord.rs`), in declaration order, so `lessIndex` is
@@ -38,7 +51,7 @@
 //! parameters or indices, on its own (not defined together with other
 //! types); not for the library's own types, whose lazy-loading index lists
 //! names from source (as for `T.ext`, `derive_ext.rs`). A module that
-//! declares any of these ten names for the type keeps its own and gets none
+//! declares any of these twenty-one names for the type keeps its own and gets none
 //! of them (2025 day 4's `Cell.count`). `lessIndex` is left out when the
 //! type's `<` isn't the derived one, and `allLength` when its `Finite`
 //! instance isn't.
@@ -64,6 +77,17 @@ pub(crate) const NAMES: &[&str] = &[
     "indexInjective",
     "lessIndex",
     "allLength",
+    "after",
+    "before",
+    "afterIndex",
+    "afterCount",
+    "afterZero",
+    "afterAfter",
+    "afterMod",
+    "beforeIndex",
+    "beforeZero",
+    "beforeAfter",
+    "afterBefore",
 ];
 
 impl Elaborator {
@@ -419,6 +443,192 @@ impl Elaborator {
                 vec![s.equation(&name("allLength"), Vec::new(), by_computing())],
             ));
         }
+        // after and before: `c.after k` is the constructor numbered `(c.index
+        // + k) % count`, read by `%at`, which is total (past the
+        // constructors it gives the first, which no use reaches). `before`
+        // is `after` the rest of the way round.
+        let mut equations: Vec<Decl> = (0..n)
+            .map(|k| {
+                s.equation(
+                    &name("%at"),
+                    vec![Pattern::Num(BigUint::from(k), s.span)],
+                    s.var(&ctors[k]),
+                )
+            })
+            .collect();
+        equations.push(s.equation(
+            &name("%at"),
+            vec![Pattern::Wildcard(s.span)],
+            s.var(&ctors[0]),
+        ));
+        out.push((
+            s.signature(&name("%at"), s.arrow(nat(), this()), false),
+            equations,
+        ));
+        let past = impossible(s.app(s.var("Std.Bool.falseNotTrue"), vec![s.var("h")]));
+        let ty = s.pi(
+            &["i"],
+            false,
+            false,
+            nat(),
+            s.pi(
+                &["h"],
+                false,
+                false,
+                lt(s.var("i"), count()),
+                s.eq(
+                    index(s.app(s.var(&name("%at")), vec![s.var("i")])),
+                    s.var("i"),
+                ),
+            ),
+        );
+        out.push((
+            theorem("%atIndex", ty),
+            numbered("%atIndex", &["h"], &|_| by_computing(), true, past),
+        ));
+        out.push(per_ctor(
+            "%atIndexOf",
+            s.eq(
+                s.app(s.var(&name("%at")), vec![index(s.var("c"))]),
+                s.var("c"),
+            ),
+        ));
+        let add = |a: Expr, b: Expr| Expr::Binary(BinOp::Add, Box::new(a), Box::new(b));
+        let sub = |a: Expr, b: Expr| Expr::Binary(BinOp::Sub, Box::new(a), Box::new(b));
+        let modulo = |a: Expr, b: Expr| Expr::Binary(BinOp::Mod, Box::new(a), Box::new(b));
+        let after = |c: Expr, k: Expr| s.app(s.var(&name("after")), vec![c, k]);
+        let before = |c: Expr, k: Expr| s.app(s.var(&name("before")), vec![c, k]);
+        let (c, j, k) = (|| s.var("c"), || s.var("j"), || s.var("k"));
+        out.push((
+            s.signature(
+                &name("after"),
+                s.arrow(this(), s.arrow(nat(), this())),
+                false,
+            ),
+            vec![s.equation(
+                &name("after"),
+                vec![var_pattern("c"), var_pattern("k")],
+                s.app(
+                    s.var(&name("%at")),
+                    vec![modulo(add(index(c()), k()), count())],
+                ),
+            )],
+        ));
+        out.push((
+            s.signature(
+                &name("before"),
+                s.arrow(this(), s.arrow(nat(), this())),
+                false,
+            ),
+            vec![s.equation(
+                &name("before"),
+                vec![var_pattern("c"), var_pattern("k")],
+                after(c(), sub(count(), modulo(k(), count()))),
+            )],
+        ));
+        // The std lemmas of `Nat/Cycle.sw`, at this type's index, `%at` and
+        // count.
+        let cycle = |lemma: &str, args: &[&str], rest: Vec<Expr>| {
+            let mut all = vec![s.var(&name("index")), s.var(&name("%at")), count()];
+            for a in args {
+                all.push(match *a {
+                    "ok" => s.app(s.var("Std.Nat.succNotZero"), vec![number(n - 1)]),
+                    "lt" => s.var(&name("indexLt")),
+                    "indexAt" => s.var(&name("%atIndex")),
+                    _ => s.var(&name("%atIndexOf")),
+                });
+            }
+            all.extend(rest);
+            s.app(s.var(&format!("Std.Nat.{lemma}")), all)
+        };
+        let step = |m: &str, vars: &[(&str, bool)], statement: Expr, proof: Expr| {
+            let mut ty = statement;
+            for (v, is_this) in vars.iter().rev() {
+                ty = s.pi(
+                    &[*v],
+                    false,
+                    false,
+                    if *is_this { this() } else { nat() },
+                    ty,
+                );
+            }
+            let patterns = vars.iter().map(|(v, _)| var_pattern(v)).collect();
+            (theorem(m, ty), vec![s.equation(&name(m), patterns, proof)])
+        };
+        let ck = [("c", true), ("k", false)];
+        let cjk = [("c", true), ("j", false), ("k", false)];
+        out.push(step(
+            "afterIndex",
+            &ck,
+            s.eq(
+                index(after(c(), k())),
+                modulo(add(index(c()), k()), count()),
+            ),
+            cycle("cycleIndex", &["ok", "indexAt"], vec![c(), k()]),
+        ));
+        out.push(step(
+            "afterCount",
+            &[("c", true)],
+            s.eq(after(c(), count()), c()),
+            cycle("cycleCount", &["lt", "atIndex"], vec![c()]),
+        ));
+        out.push(step(
+            "afterZero",
+            &[("c", true)],
+            s.eq(after(c(), number(0)), c()),
+            cycle("cycleNone", &["lt", "atIndex"], vec![c()]),
+        ));
+        out.push(step(
+            "afterAfter",
+            &cjk,
+            s.eq(after(after(c(), j()), k()), after(c(), add(j(), k()))),
+            cycle("cycleTwice", &["ok", "indexAt"], vec![c(), j(), k()]),
+        ));
+        out.push(step(
+            "afterMod",
+            &ck,
+            s.eq(after(c(), modulo(k(), count())), after(c(), k())),
+            cycle("cycleReduce", &[], vec![c(), k()]),
+        ));
+        out.push(step(
+            "beforeIndex",
+            &ck,
+            s.eq(
+                index(before(c(), k())),
+                modulo(add(index(c()), sub(count(), modulo(k(), count()))), count()),
+            ),
+            cycle(
+                "cycleIndex",
+                &["ok", "indexAt"],
+                vec![c(), sub(count(), modulo(k(), count()))],
+            ),
+        ));
+        out.push(step(
+            "beforeZero",
+            &[("c", true)],
+            s.eq(before(c(), number(0)), c()),
+            cycle("cycleCount", &["lt", "atIndex"], vec![c()]),
+        ));
+        out.push(step(
+            "beforeAfter",
+            &ck,
+            s.eq(before(after(c(), k()), k()), c()),
+            cycle(
+                "cycleBeforeAfter",
+                &["ok", "lt", "indexAt", "atIndex"],
+                vec![c(), k()],
+            ),
+        ));
+        out.push(step(
+            "afterBefore",
+            &ck,
+            s.eq(after(before(c(), k()), k()), c()),
+            cycle(
+                "cycleAfterBefore",
+                &["ok", "lt", "indexAt", "atIndex"],
+                vec![c(), k()],
+            ),
+        ));
         out
     }
 }

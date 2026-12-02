@@ -25,25 +25,13 @@ type Direction = | Up | Right | Down | Left
 def directions: List Direction := [Up, Right, Down, Left]
 
 --| A quarter turn clockwise.
-def Direction.turnRight: Direction → Direction
-  | Up => Right
-  | Right => Down
-  | Down => Left
-  | Left => Up
+def Direction.turnRight (direction: Direction): Direction := direction.after 1
 
 --| A quarter turn anticlockwise.
-def Direction.turnLeft: Direction → Direction
-  | Up => Left
-  | Left => Down
-  | Down => Right
-  | Right => Up
+def Direction.turnLeft (direction: Direction): Direction := direction.before 1
 
 --| A half turn.
-def Direction.opposite: Direction → Direction
-  | Up => Down
-  | Right => Left
-  | Down => Up
-  | Left => Right
+def Direction.opposite (direction: Direction): Direction := direction.after 2
 
 --| The position one step in `direction`: none above row 0 or left of
 --| column 0. Past the far edges there is no limit here; `Position.within`

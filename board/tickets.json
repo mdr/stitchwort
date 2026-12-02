@@ -36559,7 +36559,7 @@
     {
       "id": 5538,
       "title": "Enum stepping: a derived total c.after k (k constructors on, wrapping) and c.before k, with lemmas ((c.after k).index = (c.index + k) % T.count; after count = identity; after/before inverse), likely via a T.position: Mod T.count; then Aoc.Common's Direction/Heading turnRight/turnLeft/opposite become after 1/before 1/after 2",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5538",
       "labels": [
@@ -36567,10 +36567,13 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session, reviewing the AoC 2026 day 2 community thread): stepping round enum constructors 'would be cool'. Precedents: Haskell Enum, mstksg's Finite 6, Factor's <circular>. Evidence: Aoc.Common Grid.sw:28-42 and Plane.sw:104-126 hand-write 4-arm turns. Builds on SW-5491 (enum index); fromIndex is an Option today. Declared enums first (std's own enums don't get the index yet, SW-5510). User-visible: guide and syntax.md.",
+      "body": "Matt, 2 Dec 2026 (via the AoC session, reviewing the AoC 2026 day 2 community thread): stepping round enum constructors 'would be cool'. Precedents: Haskell Enum, mstksg's Finite 6, Factor's <circular>. Evidence: Aoc.Common Grid.sw:28-42 and Plane.sw:104-126 hand-write 4-arm turns. Builds on SW-5491 (enum index); fromIndex is an Option today. Declared enums first (std's own enums don't get the index yet, SW-5510). User-visible: guide and syntax.md.\n\nLane (Sonnet): derived T.after/T.before + 11 lemmas in crates/elab/src/derive_index.rs, proved by new std/Nat/Cycle.sw (Nat.cycle*); module.rs adds that file to a module's needs when it declares an enumeration. Aoc.Common Direction/Heading turns now after 1/before 1/after 2; docs, guide section, examples/accept/enum-step.sw, reject enum-step-own-name.sw; 66 hash snaps and prelude re-recorded. Model result: Sonnet, worked, ~35 min (est. 60).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "89415dcc2",
+        "b57b5d43e"
+      ]
     },
     {
       "id": 5539,

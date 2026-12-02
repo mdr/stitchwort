@@ -37,6 +37,16 @@ test "round the end" := Suit.Spades.next == Some Clubs
 theorem sameSuit ∀ (a b: Suit) (h: a.index = b.index): a = b := Suit.indexInjective a b h
 -- end enum-index
 
+-- begin enum-step
+def Suit.previous (s: Suit): Suit := s.before 1
+
+test "a step on" := Suit.Clubs.after 2 == Hearts
+test "wraps round" := Suit.Spades.after 1 == Clubs ∧ Suit.Clubs.before 1 == Spades
+test "more than a turn" := Suit.Diamonds.after 9 == Hearts
+
+theorem backAgain ∀ (s: Suit): s.after 3 |>.before 3 = s := Suit.beforeAfter s 3
+-- end enum-step
+
 -- begin interface
 interface Describe (a: Type) = { describe: a → Text }
 

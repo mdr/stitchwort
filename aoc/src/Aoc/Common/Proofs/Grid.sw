@@ -11,13 +11,17 @@ import Std (Bool, DecEq, Decidable, Eq, Exists, Iff, List, Nat, Option, Void)
 
 theorem turnRightFour ∀ (direction: Direction): direction.turnRight.turnRight.turnRight.turnRight = direction := cases
 
-theorem turnLeftRight ∀ (direction: Direction): direction.turnRight.turnLeft = direction := cases
+theorem turnLeftRight ∀ (direction: Direction): direction.turnRight.turnLeft = direction :=
+  Direction.beforeAfter direction 1
 
-theorem turnRightLeft ∀ (direction: Direction): direction.turnLeft.turnRight = direction := cases
+theorem turnRightLeft ∀ (direction: Direction): direction.turnLeft.turnRight = direction :=
+  Direction.afterBefore direction 1
 
-theorem oppositeTwoTurns ∀ (direction: Direction): direction.turnRight.turnRight = direction.opposite := cases
+theorem oppositeTwoTurns ∀ (direction: Direction): direction.turnRight.turnRight = direction.opposite :=
+  Direction.afterAfter direction 1 1
 
-theorem oppositeOpposite ∀ (direction: Direction): direction.opposite.opposite = direction := cases
+theorem oppositeOpposite ∀ (direction: Direction): direction.opposite.opposite = direction :=
+  Eq.trans (Direction.afterAfter direction 2 2) (Direction.afterCount direction)
 
 theorem memDirections ∀ (direction: Direction): direction ∈ directions := match direction with
   | Up => Inl byComputing
@@ -137,15 +141,9 @@ theorem directionsDistinct: List.Distinct (directions.map (direction => directio
       (notMemDirections Right [Down, Left] byComputing)
       (Both (notMemDirections Down [Left] byComputing) (Both (notMemDirections Left [] byComputing) ())))
 
-def directionIndex: Direction → Nat
-  | Up => 0
-  | Right => 1
-  | Down => 2
-  | Left => 3
-
 --| A direction whose index none of `others` has isn't one of them.
 theorem notMemDirections ∀ (direction: Direction) (others: List Direction)
-    (differ: others.all (other => directionIndex other != directionIndex direction) = True):
+    (differ: others.all (other => other.index != direction.index) = True):
     direction ∉ others :=
   match others with
     | [] => member => member
