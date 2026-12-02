@@ -52,8 +52,7 @@ theorem inPassRange ∀ (changes: NonEmptyList Int) (r: Nat)
   )
 
 --| With no net change, one pass is checked.
-theorem passesOne ∀ (pass: Pass) (zero: pass.net = 0): pass.passesToCheck = 1 := match pass with
-  | { net, lowest, highest } => rewrite zero
+theorem passesOne ∀ (pass: Pass) (zero: pass.net = 0): pass.passesToCheck = 1 := rewrite zero
 
 --| The passes checked cover the first pass's range: that many passes' net change is wider than the range.
 theorem passesCover ∀ (pass: Pass)

@@ -27,8 +27,7 @@ def solvePart1 (boxIds: List BoxId): Nat := boxIds.count (.hasLetterTimes 2) * b
 type BoxId = { letters: Text }
 
 --| Whether some letter occurs exactly `times` times in the ID.
-def BoxId.hasLetterTimes (boxId: BoxId) (times: Nat): Bool :=
-  boxId.letters.toList |> Map.counts |> .values |> .contains times
+def BoxId.hasLetterTimes (boxId: BoxId) (times: Nat): Bool := times ∈ (boxId.letters.toList |> Map.counts |> .values)
 
 --| The letters the two boxes of prototype fabric have in common: theirs are
 --| the IDs that differ at exactly one position. Each ID is filed under each of

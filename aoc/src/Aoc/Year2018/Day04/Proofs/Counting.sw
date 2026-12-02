@@ -73,15 +73,7 @@ theorem minutesAsleepSlept ∀ (naps: List Nap) (guard: GuardId):
   calc minutesAsleep (naps.filter (.length > 0)) guard
     _ = (naps.filter (.length > 0)).sumBy theirs := List.sumByFilter _ _ _
     _ = naps.sumBy (nap => if nap.length > 0 then theirs nap else 0) := List.sumByFilter _ _ _
-    _ = naps.sumBy theirs := List.sumByCong naps _ _ (nap =>
-      match long: nap.length > 0 with
-        | True => byComputing
-        | False =>
-          match mine: nap.guard == guard with
-            | True =>
-              let lasts := napLength nap
-              arithmetic
-            | False => byComputing)
+    _ = naps.sumBy theirs := List.sumByCong naps _ _ (nap => cases then arithmetic [napLength nap])
     _ = minutesAsleep naps guard := (List.sumByFilter _ _ _).flipped
 
 --| How often a guard was asleep at a minute doesn't change if naps that last
@@ -101,7 +93,7 @@ def Scores [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (score: k → Nat
     ∧ (∀ (key: k) => m.get key = None → score key = 0)
 
 --| A winner scores at least as much as any key.
-theorem winnerAtLeast ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (score: k → Nat)
+theorem winnerAtLeast ∀ [auto ord: Ord k] [m: Map k v] [f: k → v → Nat] [score: k → Nat]
     (scores: Scores m f score) (winner: k)
     (won: winner ∈ m.maxKeysBy f) (other: k):
     score other ≤ score winner :=
@@ -112,7 +104,7 @@ theorem winnerAtLeast ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (s
       | Some otherValue => rewrite scores.left other otherValue theirs then most other otherValue theirs
 
 --| A lone winner that scores anything beats every other key.
-theorem onlyWinnerBeats ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (score: k → Nat)
+theorem onlyWinnerBeats ∀ [auto ord: Ord k] [m: Map k v] [f: k → v → Nat] [score: k → Nat]
     (scores: Scores m f score) (winner: k)
     (won: m.maxKeysBy f = [winner])
     (positive: 0 < score winner) (other: k)
@@ -125,15 +117,15 @@ theorem onlyWinnerBeats ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) 
       rewrite scores.left other otherValue theirs, scores.left winner value there then beaten
 
 --| With two winners tied, no key beats every other.
-theorem tiedNoneBeats ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (score: k → Nat)
+theorem tiedNoneBeats ∀ [auto ord: Ord k] [m: Map k v] [f: k → v → Nat] [score: k → Nat]
+    [first second: k] [rest: List k]
     (scores: Scores m f score)
-    (first second: k) (rest: List k)
     (tied: m.maxKeysBy f = [first, second, ..rest]) (best: k)
     (beatsAll: ∀ (other: k) => other ≠ best → score other < score best):
     Void :=
   match bests: m.get best with
     | None =>
-      let firstAtLeast := winnerAtLeast m f score scores first (rewrite tied then Inl byComputing) best
+      let firstAtLeast := winnerAtLeast scores first (rewrite tied then Inl byComputing) best
       let (_, firstThere, _) := (Map.memMaxKeysBy m f first).forward (rewrite tied then Inl byComputing)
       let differs: first ≠ best := same =>
         (rewrite same, bests at firstThere then Option.someNotNone _ firstThere.flipped)
@@ -150,7 +142,7 @@ theorem tiedNoneBeats ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (s
     )
 
 --| A key that beats every other key is the lone winner.
-theorem beaterIsWinner ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (score: k → Nat)
+theorem beaterIsWinner ∀ [auto ord: Ord k] [m: Map k v] [f: k → v → Nat] [score: k → Nat]
     (scores: Scores m f score) (winner: k)
     (won: m.maxKeysBy f = [winner]) (best: k)
     (beatsAll: ∀ (other: k) => other ≠ best → score other < score best):
@@ -158,13 +150,12 @@ theorem beaterIsWinner ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (
   match same: best == winner with
     | True => same.read
     | False =>
-      let atLeast := winnerAtLeast m f score scores winner (rewrite won then Inl byComputing) best
+      let atLeast := winnerAtLeast scores winner (rewrite won then Inl byComputing) best
       let beaten := beatsAll winner (isBest => same.read isBest.flipped)
-      let impossible: Void := arithmetic
-      impossible.impossible
+      arithmetic
 
 --| A map with a key scoring anything has winners.
-theorem positiveWins ∀ [auto ord: Ord k] (m: Map k v) (f: k → v → Nat) (score: k → Nat)
+theorem positiveWins ∀ [auto ord: Ord k] [m: Map k v] [f: k → v → Nat] [score: k → Nat]
     (scores: Scores m f score) (key: k)
     (positive: 0 < score key)
     (none: m.maxKeysBy f = []):

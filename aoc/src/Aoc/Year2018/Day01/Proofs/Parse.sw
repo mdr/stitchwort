@@ -23,9 +23,7 @@ theorem eachLineGaveChanges ∀ (input: Text) (changes: NonEmptyList Int)
     Fail.toResult (() => Parse.eachLine input Parse.int) = Ok changes.toList :=
   let split := rewrite repeatedly [Fail.toResultThen] at parsed
   match Fail.toResult (() => Parse.eachLine input Parse.int) with
-    | Ok values =>
-      match values with
-        | [first, ..rest] => rewrite (Result.okInjective split).flipped
+    | Ok [first, ..rest] => rewrite (Result.okInjective split).flipped
 
 --| If the lines of `input` and `changes` pair up one to one, each line
 --| writing its change, then `input` parses as `changes`: the converse of
