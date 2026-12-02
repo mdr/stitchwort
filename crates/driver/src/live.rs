@@ -6,12 +6,20 @@
 //! ([`LiveProject::step`]), marking the session before each. When a file's
 //! text changes, it rewinds to the mark before the first namespace whose
 //! files changed. The session's rewind is a stack, so every namespace
-//! checked after that mark goes with it; those that neither changed nor
-//! use what did are checked again first (replayed from the check cache,
-//! when the session has one), then the edited namespaces, then what uses
-//! them. So the edited namespace and its dependants end up the last steps,
-//! and the next edit to them rewinds no further. The caller decides
-//! when to stop between steps, and takes what to show
+//! checked after that mark goes with it. The edited namespaces are checked
+//! again first, with what they use, so that their diagnostics come at once;
+//! then what uses them, and last those that neither changed nor use what
+//! did (replayed from the check cache, when the session has one).
+//!
+//! With a focus (the file being edited, [`LiveProject::set_focus`], and the
+//! `also` files), the steps are kept in the order `[rest] [cone]`: the
+//! *cone* is the focus's namespaces and every namespace that uses one of
+//! them, and nothing in the rest uses the cone. An edit in the cone then
+//! rewinds into the cone only, and re-checks the cone alone. The rest of
+//! the project (the sweep) goes under the cone: before a step of it, the
+//! cone's steps are taken off the stack, and once the sweep is done they
+//! are checked again on top (docs/proposals/incremental-recheck.md §3.1).
+//! The caller decides when to stop between steps, and takes what to show
 //! ([`LiveProject::answers`]) whenever it likes: diagnostics and navigation,
 //! as plain data with LSP positions.
 //!
@@ -621,6 +629,15 @@ pub struct LiveProject {
     /// [`LiveProject::next_namespace`] made the plan the next step uses:
     /// that step counts as the one that planned.
     planned_ahead: bool,
+    /// The focus's cone ([`LiveProject::cone`]), while the focus and the
+    /// analysis it was made from stay the same.
+    cone: Option<BTreeSet<String>>,
+    /// Namespaces of the cone taken off the stack to sweep under them
+    /// ([`LiveProject::lift_cone`]), to be checked again at the end of the
+    /// plan. Their answers were given before they were taken off, and the
+    /// sweep can't change them, so checking them again doesn't count as
+    /// checking the focus: it isn't published on its own.
+    lifted: BTreeSet<String>,
     /// Namespaces to leave unchecked: see [`Exhausted`].
     exhausted: std::sync::Arc<Exhausted>,
     /// The part of the project to check, if not all of it
@@ -841,6 +858,8 @@ impl LiveProject {
             declared: None,
             names: BTreeMap::new(),
             planned_ahead: false,
+            cone: None,
+            lifted: BTreeSet::new(),
             exhausted: Default::default(),
             scope: None,
             fill_ahead: None,
@@ -998,7 +1017,10 @@ impl LiveProject {
     /// be checked, it is checked as soon as what it uses has been, before
     /// any other namespace, so that its diagnostics come first.
     pub fn set_focus(&mut self, path: &str) {
-        self.focus = Some(path.to_string());
+        if self.focus.as_deref() != Some(path) {
+            self.focus = Some(path.to_string());
+            self.cone = None;
+        }
     }
 
     /// The files whose namespaces are wanted along with the focus's (the
@@ -1011,15 +1033,18 @@ impl LiveProject {
             return;
         }
         self.also = paths;
+        self.cone = None;
         if self.dirty || self.plan.is_empty() {
             return;
         }
-        // The plan is made: order what is left of it again.
+        // The plan is made: order what is left of it again. The new files
+        // want publishing, so nothing waits as lifted.
         let Some(analysis) = self.analysis.take() else {
             return;
         };
+        self.lifted.clear();
         let rest: BTreeSet<String> = self.plan.iter().cloned().collect();
-        self.plan = self.order_rest(&analysis, &rest).into();
+        self.plan = self.order_plan(&analysis, &rest, &rest).into();
         self.analysis = Some(analysis);
     }
 
@@ -1069,7 +1094,7 @@ impl LiveProject {
             return true;
         }
         let focus = self.focus_namespaces();
-        self.plan.iter().any(|n| focus.contains(n))
+        (self.plan.iter()).any(|n| focus.contains(n) && !self.lifted.contains(n))
     }
 
     /// The namespace the next step checks, if any; planning it first if
@@ -1164,6 +1189,7 @@ impl LiveProject {
         if self.dirty {
             self.make_plan();
         }
+        self.lift_cone();
         let Some(name) = self.plan.pop_front() else {
             // A project that can't be analysed has nothing to check; its
             // errors are the answer, and are published like any other.
@@ -1177,6 +1203,7 @@ impl LiveProject {
         };
         phases::begin(&name);
         let focus = self.focus_namespaces().contains(&name);
+        let put_back = self.lifted.contains(&name);
         let mark = self.session.mark();
         let files = self.namespace_files.get(&name).cloned().unwrap_or_default();
         let project = self.project.clone();
@@ -1251,6 +1278,7 @@ impl LiveProject {
             }
         };
         let last = self.env_sizes();
+        self.lifted.remove(&name);
         self.steps.push(Step {
             name,
             mark,
@@ -1262,9 +1290,68 @@ impl LiveProject {
             defs: first.1..last.1,
         });
         Ok(Progress::Checked {
-            focus,
+            focus: focus && !put_back,
             done: self.plan.is_empty(),
         })
+    }
+
+    /// The focus's cone: the namespaces of the focus and the `also` files,
+    /// and every namespace that uses one of them, directly or not. Empty
+    /// without a focus, or before the first plan.
+    fn cone(&mut self) -> &BTreeSet<String> {
+        if self.cone.is_none() {
+            let mut cone = BTreeSet::new();
+            if let Some(analysis) = &self.analysis {
+                for name in self.focus_namespaces() {
+                    cone.extend(dependents(analysis, &name));
+                }
+            }
+            self.cone = Some(cone);
+        }
+        self.cone.as_ref().expect("made above")
+    }
+
+    /// Before a step of the sweep (a namespace outside the cone), takes the
+    /// cone's steps off the stack, so that the sweep goes under them: the
+    /// steps from the first of the cone's on are rewound, those outside the
+    /// cone are checked with the sweep, and the cone's again after it, as
+    /// [`LiveProject::lifted`]. Nothing outside the cone uses the cone, so
+    /// the order stays one the imports allow, and what the sweep checks is
+    /// what it would have with the cone below it. The next edit in the cone
+    /// then rewinds no further than the cone.
+    fn lift_cone(&mut self) {
+        let Some(next) = self.plan.front().cloned() else {
+            return;
+        };
+        if self.analysis.is_none() || self.cone().contains(&next) {
+            return;
+        }
+        let cone = self.cone().clone();
+        // Not while the cone is still being checked: what it uses outside
+        // it may come after some of it.
+        if (self.plan.iter()).any(|n| cone.contains(n) && !self.lifted.contains(n)) {
+            return;
+        }
+        let Some(first) = self.steps.iter().position(|s| cone.contains(&s.name)) else {
+            return;
+        };
+        let began = Instant::now();
+        let dropped: Vec<String> = self.steps[first..].iter().map(|s| s.name.clone()).collect();
+        let plan = std::mem::take(&mut self.plan);
+        self.rewind_to(first);
+        let analysis = self.analysis.take().expect("checked above");
+        self.lifted
+            .extend(dropped.iter().filter(|n| cone.contains(*n)).cloned());
+        let (back, sweep): (BTreeSet<String>, BTreeSet<String>) =
+            (dropped.into_iter().chain(plan)).partition(|n| cone.contains(n));
+        let ordered = |among: &BTreeSet<String>| {
+            canonical_order(&analysis, among).expect("a part of an acyclic project is acyclic")
+        };
+        let mut order = ordered(&sweep);
+        order.extend(ordered(&back));
+        self.plan = order.into();
+        self.analysis = Some(analysis);
+        phases::add("lift cone", began.elapsed());
     }
 
     /// What the namespaces checked so far found, for their files and the
@@ -1448,33 +1535,52 @@ impl LiveProject {
             .collect()
     }
 
-    /// The order to check `rest` in: the focus namespaces and what they use,
-    /// then the others, each in canonical order.
-    fn order_rest(&self, analysis: &Analysis, rest: &BTreeSet<String>) -> Vec<String> {
+    /// The order to check `rest` in, where `front` (a part of `rest` that
+    /// holds what each of its namespaces uses in `rest`) wants checking
+    /// before the others. First the focus's cone ([`LiveProject::cone`]):
+    /// the focus's own namespaces as soon as what they use is checked, so
+    /// that an edit's diagnostics come at once; then what the rest of the
+    /// cone uses outside it, and the rest of the cone. Then the sweep: the
+    /// rest of `front`, then the others. Each part uses nothing in a later
+    /// one. What the cone uses outside it is checked again with the sweep
+    /// if it came after some of the cone, when the cone is taken off the
+    /// stack ([`LiveProject::lift_cone`]); after that it stays below.
+    fn order_plan(
+        &self,
+        analysis: &Analysis,
+        rest: &BTreeSet<String>,
+        front: &BTreeSet<String>,
+    ) -> Vec<String> {
         let ordered = |among: &BTreeSet<String>| {
             canonical_order(analysis, among).expect("a part of an acyclic project is acyclic")
         };
-        let focus: BTreeSet<String> = self
-            .focus_namespaces()
-            .into_iter()
-            .filter(|f| rest.contains(f))
-            .collect();
-        if focus.is_empty() {
-            return ordered(rest);
-        }
-        let needs: BTreeSet<String> = closure(analysis, &focus.iter().cloned().collect::<Vec<_>>())
-            .into_iter()
-            .filter(|n| !focus.contains(n) && rest.contains(n))
-            .collect();
-        let after: BTreeSet<String> = rest
-            .iter()
-            .filter(|n| !focus.contains(*n) && !needs.contains(*n))
+        let in_rest = |names: Vec<String>| -> BTreeSet<String> {
+            names.into_iter().filter(|n| rest.contains(n)).collect()
+        };
+        let focus: Vec<String> = self.focus_namespaces().into_iter().collect();
+        let cone = in_rest(focus.iter().flat_map(|n| dependents(analysis, n)).collect());
+        let all: BTreeSet<String> =
+            in_rest(closure(analysis, &cone.iter().cloned().collect::<Vec<_>>()));
+        let needs: BTreeSet<String> = all.difference(&cone).cloned().collect();
+        let own: BTreeSet<String> = in_rest(closure(analysis, &focus))
+            .intersection(&cone)
             .cloned()
             .collect();
-        // One order for both: a namespace that is only needed can itself
-        // use a focus namespace.
-        let mut plan = ordered(&needs.union(&focus).cloned().collect());
-        plan.extend(ordered(&after));
+        let own_needs: BTreeSet<String> = in_rest(closure(analysis, &focus))
+            .difference(&cone)
+            .cloned()
+            .collect();
+        let mut plan = ordered(&own_needs);
+        plan.extend(ordered(&own));
+        plan.extend(ordered(&needs.difference(&own_needs).cloned().collect()));
+        plan.extend(ordered(&cone.difference(&own).cloned().collect()));
+        plan.extend(ordered(&front.difference(&all).cloned().collect()));
+        plan.extend(ordered(
+            &(rest.iter())
+                .filter(|n| !front.contains(*n) && !all.contains(*n))
+                .cloned()
+                .collect(),
+        ));
         plan
     }
 
@@ -1620,7 +1726,8 @@ impl LiveProject {
         // What the edit changed is checked first, with what it uses, so
         // that its diagnostics come at once; the settled steps (checked
         // again from the cache, or in full without one: minutes, for a
-        // large project) follow. None of them uses the first part, as
+        // large project) follow, but for those in the focus's cone, which
+        // stay with it (`order_plan`). None of them uses the first part, as
         // `settled` was made above.
         let mut front: BTreeSet<String> = rest.difference(&settled).cloned().collect();
         front.extend(
@@ -1633,11 +1740,7 @@ impl LiveProject {
             .filter(|n| rest.contains(n))
             .chain(front)
             .collect();
-        let tail: BTreeSet<String> = settled.difference(&front).cloned().collect();
-        let mut plan = self.order_rest(&analysis, &front);
-        plan.extend(
-            canonical_order(&analysis, &tail).expect("a part of an acyclic project is acyclic"),
-        );
+        let plan = self.order_plan(&analysis, &rest, &front);
         if self.session.elab.uses_check_cache() {
             let namespaces: Vec<NamespaceSources> = analysis
                 .namespaces
@@ -1660,6 +1763,8 @@ impl LiveProject {
         }
         self.fatal.clear();
         self.analysis = Some(analysis);
+        self.cone = None;
+        self.lifted.clear();
         self.canonical = canonical;
         self.plan = plan.into();
     }

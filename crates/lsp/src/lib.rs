@@ -83,11 +83,14 @@ pub struct Options {
     /// set it: `initializationOptions: {"debounceMs": 50}`.
     pub debounce: Duration,
     /// How long after the last edit the rest of a project (what is not
-    /// being looked at, nor needed by it) waits before it is checked. An
-    /// edit rewinds the session to the edited namespace, so a sweep that
-    /// typing interrupts is thrown away and started again by the next key:
-    /// waiting until typing pauses leaves the worker idle between keys. The
-    /// edited file's own diagnostics are not held back. Zero checks at once.
+    /// being looked at, nor needed by it) waits before it is checked. The
+    /// rest is checked under the edited namespace and what uses it (the
+    /// cone, `LiveProject`), so a sweep typing interrupts is kept; but what
+    /// uses the edited namespace is checked again at each key, and taking
+    /// the cone off the stack to sweep under it means checking it again
+    /// after: waiting until typing pauses leaves the worker idle between
+    /// keys. The edited file's own diagnostics are not held back. Zero
+    /// checks at once.
     /// The client can set it: `initializationOptions: {"sweepQuietMs": 300}`.
     pub sweep_quiet: Duration,
     /// Check only the open files of a project, what uses them and what
