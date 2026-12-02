@@ -544,6 +544,7 @@ pub fn index_data_within(
                 full_range: None,
                 body_error: symbol.body_error,
                 container: symbol.container,
+                written: None,
                 ty: None,
                 signature: None,
                 header: None,
