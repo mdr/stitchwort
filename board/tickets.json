@@ -35881,9 +35881,9 @@
     {
       "id": 5502,
       "title": "E-INSTANCE-NONE's note on a record with a proof field says two values 'equal in their data can still differ there', which proof irrelevance makes untrue (the real reason: the proof's type depends on the data); also (J motive base proof) q gives E-ARITY 'J takes 3 arguments' though given three; and a syntax.md crib line for proving a record with a dependent proof field equal (Eq.subst ...)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5502",
       "labels": [
         "kind:bug",
         "impact:low",
@@ -36255,9 +36255,9 @@
     {
       "id": 5523,
       "title": "2025 day 8 Boxes: an invariant as a proof field (sorted: pairs = closestFirst points), restating its theorems for any boxes (abstract-types.md stage 0; needs no decision)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5523",
       "labels": [
         "kind:cleanup",
         "impact:medium"
