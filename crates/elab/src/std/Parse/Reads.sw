@@ -666,11 +666,13 @@ theorem Parse.readsLiteralSame ∀ [inv: Parse.Invariant t] (literal: Parse.Lite
 
 -- Failing: none of these succeeds.
 
+@[walk]
 theorem Parse.readsExpected ∀ [inv: Parse.Invariant t] (what: Text) [spec: List t → a → Prop]:
     Parse.ReadsIn inv (() => Parse.expected what) spec :=
   start fine total state value after here honest h => (Result.errNotOk h).impossible
 
-theorem Parse.readsFail ∀ [inv: Parse.Invariant t] (message: Text) (spec: List t → a → Prop):
+@[walk]
+theorem Parse.readsFail ∀ [inv: Parse.Invariant t] (message: Text) [spec: List t → a → Prop]:
     Parse.ReadsIn inv (() => Parse.fail message) spec :=
   start fine total state value after here honest h => (Result.errNotOk h).impossible
 
@@ -860,6 +862,7 @@ theorem Parse.readsAtOptional ∀ [start: Parse.Mark t] [p: () → {Parse t} a] 
         ([], (rewrite <- valueSame, <- atSame, back, here then (byComputing, honest, byComputing)))
 
 --| `one` reads the item `select` gives its value for.
+@[walk]
 theorem Parse.readsOne ∀ [inv: Parse.Invariant t] (what: Text) (select: t → Option a):
     Parse.ReadsIn inv (() => Parse.one what select) (read value =>
       ∃ (item: t) => read = [item] ∧ select item = Some value) :=
@@ -957,7 +960,7 @@ theorem Parse.readsNeed ∀ [inv: Parse.Invariant t] (found: Option a) (message:
   match found with
     | Some v =>
       Parse.readsWeaken (Parse.readsPure v) (read value both => Both both.left (Eq.cong Some both.right.flipped))
-    | None => Parse.readsFail message _
+    | None => Parse.readsFail message
 
 theorem Parse.readsEnd [inv: Parse.Invariant t]: Parse.ReadsIn inv Parse.end ((read: List t) u => read = []) :=
   Parse.readsWeaken

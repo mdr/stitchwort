@@ -35716,7 +35716,7 @@
     {
       "id": 5494,
       "title": "Parse.readsFail (and probably Parse.readsOne) aren't @[walk]: passed in a walk's brackets, the walk weakens readsFail with an open spec and leaves a leaf with an unknown fact, blocking byWalking for parsers that call Parse.fail (2018 day 4 readsNap)",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5494",
       "labels": [
@@ -35725,7 +35725,7 @@
         "sev:minor"
       ],
       "epic": "proof-automation",
-      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n\nReproduced (readsOne/readsFail in a walk's brackets left a spec goal). Fix: readsFail/readsExpected/readsOne @[walk], readsFail's spec implicit (aoc call sites updated). Example walk-parse-fail-and-one. 2018 day 4 readsNap drops to a 5-line byWalking (patch in lane scratch, not committed).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

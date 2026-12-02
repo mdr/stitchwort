@@ -49,9 +49,9 @@ theorem readsNap ∀ (guard: GuardId): Parse.Reads (() => nap guard) (NapRead gu
   Parse.readsThen (Parse.readsOne "a guard falling asleep" .fellAsleep) (sleepRead sleep (fellItem, sleepIs, fell) =>
     Parse.readsThen (Parse.readsOne "a guard waking up" .wokeUp) (wakeRead wake (wokeItem, wakeIs, woke) =>
       Parse.readsIf _ _ _ _
-        (Parse.readsFail _ _)
+        (Parse.readsFail _)
         (Parse.readsIf _ _ _ _
-          (Parse.readsFail _ _)
+          (Parse.readsFail _)
           (Parse.readsDone _ (
             sleep,
             wake,
