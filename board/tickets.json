@@ -37788,7 +37788,7 @@
     {
       "id": 5609,
       "title": "AoC bounds L6: time for point-free definitions (solvePart2 := solvePart1 ∘ furthestFirst gives E-UNKNOWN-FIELD, not a time function)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5609",
       "labels": [
@@ -37799,7 +37799,9 @@
       "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L6). Priority goal (Matt, 2 Dec 2026).\n\nModel result: Sonnet (Overmind), worked, 68 min (est. 25; build waits under load). Conflicts with main (SW-5596, SW-5605, SW-5620 in time.rs): an Opus lane on Speedwell merges main into it.\n\nMerge lane: Opus, worked, 36 min (est. 35); one named-function mechanism kept (main's named_cost_function); @[time] on function-valued definitions refused for now (orchestrator's call: feature from today, nothing caught).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "1b1a0382f 122a5ba59 b70192a30 da6ecbcd0 6d2000575 da0d3dcc8 bba44ff1a 138e68549 111d1967a"
+      ]
     },
     {
       "id": 5610,
