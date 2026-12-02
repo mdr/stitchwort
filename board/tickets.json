@@ -35321,7 +35321,7 @@
     {
       "id": 5474,
       "title": "test:all red: nesting::nested_calls_of_one_definition_unify_under_the_playground_guard now hits E-RESOURCE (nesting.rs:242, expected none): nested calls of one definition exceed the playground's resource guard; likely today's inference changes (SW-5451/5454/5466) or pair eta",
-      "status": "review",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5474",
       "labels": [
@@ -35330,10 +35330,15 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nLane (Opus, 2 Dec): reproduced. Cause: 1 Dec's merges grew the unifier's per-level stack 3,248 -> 3,632 bytes (stack:peak, 16f08bd58 vs e8fe77281): the SW-5462 trace kept its state in run_tasks's frame (752 -> 976) and its Nested guard in every inlined nested (same_heads, unify_step_rest +64 each); SW-5454 added calls to unify_step (+48). Fix 10d5992c0: boxed RunTrace made only when tracing, nested's guard in a cold copy, call rules in an out-of-line calls_step. Now 2,848 bytes a level (12% under 16f08bd58); guard unchanged; trace output identical. Tests: nesting:: (23 pass, the failing one included), unify::tests + held_size_is_bounded (45), hash_stability::prelude, examples higher-order-in-place/composition (7), kernel_dump trace test, rejected_examples_fail_for_the_expected_reason: all pass.",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nLane (Opus, 2 Dec): reproduced. Cause: 1 Dec's merges grew the unifier's per-level stack 3,248 -> 3,632 bytes (stack:peak, 16f08bd58 vs e8fe77281): the SW-5462 trace kept its state in run_tasks's frame (752 -> 976) and its Nested guard in every inlined nested (same_heads, unify_step_rest +64 each); SW-5454 added calls to unify_step (+48). Fix 10d5992c0: boxed RunTrace made only when tracing, nested's guard in a cold copy, call rules in an out-of-line calls_step. Now 2,848 bytes a level (12% under 16f08bd58); guard unchanged; trace output identical. Tests: nesting:: (23 pass, the failing one included), unify::tests + held_size_is_bounded (45), hash_stability::prelude, examples higher-order-in-place/composition (7), kernel_dump trace test, rejected_examples_fail_for_the_expected_reason: all pass.\n\nModel result: Opus, worked, 21 min (est. 45). Cause: stack per unifier level grew 3248 -> 3632 B (SW-5462's trace state in run_tasks's frame and its Nested guard in every inlined nested; SW-5454's two calls), so the 320 KiB guard held 88 levels, not 100. Fix: boxed RunTrace made only when tracing, nested_traced, calls_step out of line: 2848 B a level. Trace output byte-identical. Verified on main: nesting:: 23, unify, held_size, recursion, hash_stability prelude, traces_unification: 75 with SW-5476. Follow-up SW-5484.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "474687378",
+        "b4c340dd2",
+        "10d5992c0",
+        "e8fe77281"
+      ]
     },
     {
       "id": 5475,
@@ -35355,7 +35360,7 @@
     {
       "id": 5476,
       "title": "test:all red: import_cost::importing_std_namespaces_stays_within_recorded_step_counts: Map 43.9M steps vs recorded 37.4M (+18%), Float 15.0M vs 11.8M (+27%); find the change (pair eta's extra conversion work, or a new std proof) and fix or re-record with a reason",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5476",
       "labels": [
@@ -35364,10 +35369,15 @@
         "sev:minor"
       ],
       "epic": "performance",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nSonnet lane: three causes found by bisecting std with the run-time STITCHWORT_STD_DIR against a built older test binary. (1) Float +2.8M: 6da49aa00's lint fix wrote (Float.toInt x).flatMap, a dot call that loads Result/Result.sw and List/Zip, Sort, Take, Option/Lemmas; now Option.flatMap (same term, hash unchanged). (2) Map +2.0M: SW-5411's minUniqueBy/maxUniqueBy proofs (335 lines in List/Membership.sw, a973ad1dc) moved to List/UniqueBy.sw. (3) Int/Range.sw loaded by every List import (SW-5477's first half): List/Toolkit.sw's six CongRange proofs wrote from ..< until (lint sweep, then SW-5401 made a file that writes a range need Int/Range.sw); written List.range from until again. Left: Map 41.9M vs 37.4M recorded (+12%): new Map/List lemmas and functions from 30 Nov (maxKeysBy/minKeysBy +2.9M, Map.invert +0.4M, others); bound not re-recorded, awaiting the orchestrator.",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nSonnet lane: three causes found by bisecting std with the run-time STITCHWORT_STD_DIR against a built older test binary. (1) Float +2.8M: 6da49aa00's lint fix wrote (Float.toInt x).flatMap, a dot call that loads Result/Result.sw and List/Zip, Sort, Take, Option/Lemmas; now Option.flatMap (same term, hash unchanged). (2) Map +2.0M: SW-5411's minUniqueBy/maxUniqueBy proofs (335 lines in List/Membership.sw, a973ad1dc) moved to List/UniqueBy.sw. (3) Int/Range.sw loaded by every List import (SW-5477's first half): List/Toolkit.sw's six CongRange proofs wrote from ..< until (lint sweep, then SW-5401 made a file that writes a range need Int/Range.sw); written List.range from until again. Left: Map 41.9M vs 37.4M recorded (+12%): new Map/List lemmas and functions from 30 Nov (maxKeysBy/minKeysBy +2.9M, Map.invert +0.4M, others); bound not re-recorded, awaiting the orchestrator.\n\nModel result: Sonnet, worked, 42 min incl. re-record (est. 40). Float +2.8M from 6da49aa00's dot call loading Result + 4 List files (fixed, same term); Map: +2.0M from SW-5411's minUniqueBy/maxUniqueBy proofs (moved to List/UniqueBy.sw, AoC 2018 Day06 checks), +3.7M genuine 30 Nov Map/List lemmas (re-recorded, orchestrator's call, reason in import_cost.rs). List/Toolkit's six CongRange proofs back to List.range (Int/Range.sw load; answers SW-5477's first half; six L-RANGE hints on std). Verified: import_cost, small_programs_load_only, hash_stability prelude; check --std of the 10 touched files; Day06. Follow-up SW-5483.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "f43593881",
+        "97b2fa533",
+        "c62f0b515",
+        "f49fb36d6"
+      ]
     },
     {
       "id": 5477,
@@ -35381,7 +35391,7 @@
         "sev:minor"
       ],
       "epic": "std-library",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nFirst half answered and fixed by SW-5476 (List/Toolkit's range syntax made every List import load Int/Range.sw). Remaining: library_tests_run_only_under_the_library_target lists compose.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
