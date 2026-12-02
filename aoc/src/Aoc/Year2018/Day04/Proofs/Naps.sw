@@ -46,18 +46,15 @@ theorem shiftGuardSome ∀ (record: Record) (guard: GuardId)
   match record with | { time = at, event = BeginsShift began } => rewrite Option.someInjective h
 
 theorem readsNap ∀ (guard: GuardId): Parse.Reads (() => nap guard) (NapRead guard) :=
-  Parse.readsThen (Parse.readsOne "a guard falling asleep" .fellAsleep) (sleepRead sleep (fellItem, sleepIs, fell) =>
-    Parse.readsThen (Parse.readsOne "a guard waking up" .wokeUp) (wakeRead wake (wokeItem, wakeIs, woke) =>
-      Parse.readsIf _ _ _ _
-        (Parse.readsFail _)
-        (Parse.readsIf _ _ _ _
-          (Parse.readsFail _)
-          (Parse.readsDone _ (
-            sleep,
-            wake,
-            (rewrite sleepIs, wakeIs, fellAsleepSome fellItem sleep fell, wokeUpSome wokeItem wake woke),
-            byComputing
-          )))))
+  byWalking [] then
+    let (fellItem, sleepIs, fell) := asleepFacts
+    let (wokeItem, wakeIs, woke) := awakeFacts
+    (
+      asleep,
+      awake,
+      (rewrite sleepIs, wakeIs, fellAsleepSome fellItem asleep fell, wokeUpSome wokeItem awake woke),
+      byComputing
+    )
 
 theorem readsShift: Parse.Reads shift ShiftRead :=
   Parse.readsThen (Parse.readsOne "a shift beginning" .event.shiftGuard) (beganRead guard (item, readIs, began) =>
