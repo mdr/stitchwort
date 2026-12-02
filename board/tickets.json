@@ -36184,7 +36184,7 @@
     {
       "id": 5520,
       "title": "Bag.entries: each distinct item with its count, with lemmas; move AoC off .toBag.counts",
-      "status": "doing",
+      "status": "review",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5520",
       "labels": [
@@ -36192,7 +36192,7 @@
         "impact:medium"
       ],
       "epic": "std-library",
-      "body": "Matt, via the AoC 2018 session, 2 Dec 2026: Bag has no function giving each distinct item with its count, so callers reach into the representation (2026 day 1: idCounts = ids.toBag.counts.toList; Ranking.sw works through Map.memToList and Map.keysDistinct on .counts). bag.toList repeats items; toSet drops counts.\nAdd Bag.entries: List (k, Nat), each distinct item once with its count, in item order (name: orchestrator's call, 'entries', since toList is the repeated items; Map's pairs are Map.toList), with lemmas so proofs never need the map: (x, n) ∈ bag.entries ↔ 0 < n ∧ bag.count x = n; (bag.entries.map .fst).Distinct; the entries' items are bag.toSet; sumBy .snd = bag.size; sorted by item. Then move 2026 day 1 (idCounts = ids.toBag.entries; Ranking.sw drops its Map steps) and the other aoc .toBag.counts / .counts.toList uses that read better with it (8 files; coordinate: the AoC session is fixing day 1's pipe meanwhile, so pull first). Also note in the ticket: Matt raised encapsulation of a library type's representation (Bag's counts field); the AoC session is discussing it with him.\n",
+      "body": "Matt, via the AoC 2018 session, 2 Dec 2026: Bag has no function giving each distinct item with its count, so callers reach into the representation (2026 day 1: idCounts = ids.toBag.counts.toList; Ranking.sw works through Map.memToList and Map.keysDistinct on .counts). bag.toList repeats items; toSet drops counts.\nAdd Bag.entries: List (k, Nat), each distinct item once with its count, in item order (name: orchestrator's call, 'entries', since toList is the repeated items; Map's pairs are Map.toList), with lemmas so proofs never need the map: (x, n) ∈ bag.entries ↔ 0 < n ∧ bag.count x = n; (bag.entries.map .fst).Distinct; the entries' items are bag.toSet; sumBy .snd = bag.size; sorted by item. Then move 2026 day 1 (idCounts = ids.toBag.entries; Ranking.sw drops its Map steps) and the other aoc .toBag.counts / .counts.toList uses that read better with it (8 files; coordinate: the AoC session is fixing day 1's pipe meanwhile, so pull first). Also note in the ticket: Matt raised encapsulation of a library type's representation (Bag's counts field); the AoC session is discussing it with him.\n\nLane: Bag.entries + 5 lemmas in Bag.sw, guide and syntax.md lines; 2026 day 1 and 2025 day 8 moved (sizes uses .entries |> .map .snd, proofs Map-free). Left on .counts (need the Map): 2024 day 11 (iterates blinkCounts on a Map), 2021 day 5 (Map.filter), 2018 day 4 (Scores over a Map), 2025 day 8 not in these. Tests: check --std Bag, std test Bag (10 pass), unreachable_arms, hash_stability::prelude (7 added lines), audit Std.Bag 47 pass, guide test, check of Day01 and Day08.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
