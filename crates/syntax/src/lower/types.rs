@@ -78,8 +78,9 @@ impl<'f> Lower<'f> {
             }
         }
         let last = required(last_token(root), kind, "its tokens")?;
+        let is_abstract = abstract_word(root);
         Ok(Decl::Data {
-            span: keyword.span().to(last),
+            span: is_abstract.unwrap_or(keyword.span()).to(last),
             name,
             params,
             auto_params,
@@ -89,6 +90,7 @@ impl<'f> Lower<'f> {
             record: kind != NodeKind::DataType,
             interface: kind == NodeKind::Interface,
             new_type: None,
+            is_abstract: is_abstract.is_some(),
             attrs,
         })
     }
@@ -145,8 +147,9 @@ impl<'f> Lower<'f> {
             braced: false,
         };
         let last = required(last_token(root), kind, "its tokens")?;
+        let is_abstract = abstract_word(root);
         Ok(Decl::Data {
-            span: keyword.span().to(last),
+            span: is_abstract.unwrap_or(keyword.span()).to(last),
             name,
             params,
             auto_params,
@@ -160,6 +163,7 @@ impl<'f> Lower<'f> {
                 arithmetic,
                 span: word.span(),
             }),
+            is_abstract: is_abstract.is_some(),
             attrs,
         })
     }
@@ -513,6 +517,13 @@ impl<'f> Lower<'f> {
             span,
         })
     }
+}
+
+/// Where the word `abstract` before `type` is, if the declaration starts
+/// with it: its first own token, past any attributes (which are a node).
+fn abstract_word(root: Node<'_>) -> Option<crate::Span> {
+    let first = root.own_leaves().next()?;
+    matches!(first.tok(), Tok::Lower(w) if w == "abstract").then(|| first.span())
 }
 
 /// The token right after `node`'s own token `tok`, if that is a token.

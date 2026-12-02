@@ -126,6 +126,15 @@ checkout without that file (a branch older than the hook, before its first
 `nix develop`) commits without the checks instead of failing; run `nix develop
 -c true` there to get them.
 
+The generated config names `dev/hooks/stitchwort-fmt-check` by its path in the
+checkout, not a store copy, and prek runs it from the repository root: every
+worktree runs its own commit's script, so moving a worktree to another commit
+never leaves it with an old hook (SW-5530; before, the script was baked into
+the config as a `/nix/store` path at shell entry, and a worktree moved forward
+kept the old one, which could skip the `.sw` check). The config itself changes
+only when `flake.nix` changes the hook list: a worktree older than that needs
+one `nix develop -c true`.
+
 ## Reviewing a lane
 
 These tiers are current practice (Matt, 16 Nov 2026: "these aren't set in

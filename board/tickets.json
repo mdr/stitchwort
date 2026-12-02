@@ -1,5 +1,5 @@
 {
-  "next": 5531,
+  "next": 5553,
   "tickets": [
     {
       "id": 47,
@@ -1173,7 +1173,7 @@
     {
       "id": 1065,
       "title": "Construction privacy / abstract types for invariants (D2171, undecided; D2170 note)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": ".claude/worktrees/SW-1065",
       "labels": [
@@ -1184,12 +1184,14 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided\n\nMatt, 2 Dec 2026 (via the AoC 2018 session): design note now, on Fable. Worked examples: std Bag (counts + positive proof; 2026 day 1 reached into .counts for lack of entries, SW-5520) and 2025 day 8 Boxes.\n\nMatt, 2 Dec 2026: compare what other languages do (Lean, Rocq, Agda and others in the space). Added to the brief: F*, Dafny, Idris 2, Isabelle/HOL, plus a comparison table.\n\nDesign note merged (docs/proposals/abstract-types.md, Fable). Rec: abstract type T hides building, fields, matching and update outside T's home (declaring namespace and beneath; std: the type's namespace) as E-ABSTRACT; no way in from outside; names only, bodies compute; elaborator-only (kernel unchanged); no derived instances; Text stays open. Hiding doesn't make invariants true: proof fields do (stage 0: Boxes). D3867-D3869 on the decisions page. Stages: 0 Boxes proof field (Sonnet 40), 1 feature (Opus 90), 2 Bag (Sonnet 45), 3 Set, Map, 4 std reports after SW-2037. Model result: Fable, worked, ~10 min (est. 60).\n\nD3867 (Matt, 2 Dec 2026 11:18, decisions page): accept the recommendation: abstract type T hides building, fields, matching and update outside T's home, E-ABSTRACT, no way in from outside. D3868 (do bodies still compute) and D3869 (migrate Bag, Set, Map) still open; stage 1's lane needs D3868.\n\nD3869 (Matt, 2 Dec 2026 11:20): Bag only for now: pilot first, then decide on Set and Map. D3868 under discussion (third option: compute on values, not on variables; Fable check offered).\n\nD3868 (Matt, 2 Dec 2026 11:25): 'Compute on values, not on variables ... sounds like the right balance ... have Fable ponder the question.' His view: whatever callers need is exposed through lemmas, about the abstract type, never implementation details; a missing lemma means upgrading std. Fable follow-up lane started.",
+      "body": "D2171 (not decided; from the language-productivity report). Construction privacy / abstract types: stop code outside a namespace from building a value that breaks its invariant (e.g. a 2025 day 8 `Boxes` that isn't valid), so invariants needn't be re-proved at every use. Recommendation: [later: one Opus design note after function equations (D2163) and audit stage 2 (SW-1029)]. Also D2170 (not decided): the report's human-editor features (no agent evidence) get no tickets; recommendation [yes, note them as \"no agent evidence\" only].\n\nFrom docs/proposals/private-helpers.md §5 (D2893): construction privacy stays a separate enforced feature, sharing only @[internal]'s owning-namespace boundary.\n\nAudit note (22 Nov): Audit 22 Nov: Keep: records D2171 and D2170 (undecided, Matt's); no commit touches it; docs/proposals/private-helpers.md is the nearest design.\n\nTriage (D3799, 2026-11-29): Decision: whether to have construction privacy / abstract types (D2171). Size L. Evidence: docs/proposals/private-helpers.md §5 keeps construction privacy separate; D2171 undecided\n\nMatt, 2 Dec 2026 (via the AoC 2018 session): design note now, on Fable. Worked examples: std Bag (counts + positive proof; 2026 day 1 reached into .counts for lack of entries, SW-5520) and 2025 day 8 Boxes.\n\nMatt, 2 Dec 2026: compare what other languages do (Lean, Rocq, Agda and others in the space). Added to the brief: F*, Dafny, Idris 2, Isabelle/HOL, plus a comparison table.\n\nDesign note merged (docs/proposals/abstract-types.md, Fable). Rec: abstract type T hides building, fields, matching and update outside T's home (declaring namespace and beneath; std: the type's namespace) as E-ABSTRACT; no way in from outside; names only, bodies compute; elaborator-only (kernel unchanged); no derived instances; Text stays open. Hiding doesn't make invariants true: proof fields do (stage 0: Boxes). D3867-D3869 on the decisions page. Stages: 0 Boxes proof field (Sonnet 40), 1 feature (Opus 90), 2 Bag (Sonnet 45), 3 Set, Map, 4 std reports after SW-2037. Model result: Fable, worked, ~10 min (est. 60).\n\nD3867 (Matt, 2 Dec 2026 11:18, decisions page): accept the recommendation: abstract type T hides building, fields, matching and update outside T's home, E-ABSTRACT, no way in from outside. D3868 (do bodies still compute) and D3869 (migrate Bag, Set, Map) still open; stage 1's lane needs D3868.\n\nD3869 (Matt, 2 Dec 2026 11:20): Bag only for now: pilot first, then decide on Set and Map. D3868 under discussion (third option: compute on values, not on variables; Fable check offered).\n\nD3868 (Matt, 2 Dec 2026 11:25): 'Compute on values, not on variables ... sounds like the right balance ... have Fable ponder the question.' His view: whatever callers need is exposed through lemmas, about the abstract type, never implementation details; a missing lemma means upgrading std. Fable follow-up lane started.\n\nD3868 (Matt, 2 Dec 2026 11:43): accept the recommendation: compute on values, not on variables (abstract-types.md §6a). 'Let's proceed with that, and we can use the bag use case as an example of how much friction this adds to better understand this approach.' D3871 (may a lane add a missing lemma itself) open.",
       "created": "2026-11-02",
       "updated": "2026-12-02",
       "commits": [
         "51b0b36e0",
-        "4ef746540"
+        "4ef746540",
+        "641389ca5",
+        "e7b7c8c91"
       ]
     },
     {
@@ -2294,9 +2296,9 @@
     {
       "id": 1382,
       "title": "LSP: each edit re-checks a whole file (1.46 s natively on a 226-line AoC day, 2.15 s in wasm); check only what the edit can change",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-1382",
       "labels": [
         "lsp",
         "perf",
@@ -2304,9 +2306,9 @@
         "impact:medium"
       ],
       "epic": "performance",
-      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.",
+      "body": "From SW-1375's trial, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: no work merged; the editor's re-check per edit is unchanged as far as the code shows.\n\nTriage (D3799, 2026-11-29): every edit re-checks the whole file; incremental checking is a big change Size L. Evidence: crates/lsp/src/lib.rs:10-11 still re-checks the edited namespace whole\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nStages 0-1 done on lane/SW-1382 (Opus, ~50 of 75 min): an AoC edit re-checks 3 namespaces instead of 322 (2.2-3.0 s vs 3.5-4.9 s), but the edit's diagnostics arrive at 0.7-0.85 s instead of 0.2-0.35 s, because navigation_index_for costs ~0.5 s a call whatever the filter. Orchestrator's call: don't merge stage 1 alone; stage 2 (per-step navigation answers) from the same branch, merge together.",
       "created": "2026-11-05",
-      "updated": "2026-12-01",
+      "updated": "2026-12-02",
       "commits": []
     },
     {
@@ -2417,7 +2419,7 @@
     {
       "id": 1404,
       "title": "Playground: open AoC days as project files, not lone files (an edit re-checks 0.31 s as part of the project vs 2.2 s alone)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-1404",
       "labels": [
@@ -2427,10 +2429,13 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nSW-3114 design (1 Dec): web/index.html:2308 already hands the server the whole project when a day loads, so this may be partly done; its lane checks what's left first.",
+      "body": "From SW-1384, 5 Nov 2026.\n\nAudit note (22 Nov): Audit 22 Nov: still open; no commit besides board edits mentions it and no later ticket covers it.\n\nTriage (D3799, 2026-11-29): Playground AoC days as project files: 0.31 s vs 2.2 s per edit. Size M. Evidence: audit 22 Nov: still open\n\nMatt, 1 Dec 2026: go (playground should be nippy for people landing on it). Order: SW-3114's design (Opus paper lane, covering SW-1382 too) now; SW-1404 after SW-3061; SW-1382/SW-3114 implementation from the design.\n\nSW-3114 design (1 Dec): web/index.html:2308 already hands the server the whole project when a day loads, so this may be partly done; its lane checks what's left first.\n\nLane (Sonnet, 2 Dec): already done. A day loads through loadProject (web/index.html) as a project file; no lone-file path for days. Measured in headless Chrome (2026 day 1, Proofs/Part1.sw, one-line edit, machine load ~12): published after 1040-1236 ms, of which the server's three ticks 690 ms, the rest page/timers. Added a browser test (structural: day's files shown as a project tree, published under project paths, project mode on; plus a 2.5 s bound). Further speed-up is SW-1382's. Model result: Sonnet, worked, 25 min (est. 45).\n\nMerged: no playground change needed; AoC days already open as project files (loadProject). Browser test added: a day opens as project files, an edit of a proof re-checks within 2.5 s (structure first). Measured: 1.04-1.24 s keystroke to diagnostics (lane, load ~12), 1.02 s on main's verify (3 server ticks ~0.5-0.7 s). Verified on main: the browser test after web:pkg. Model result: Sonnet, worked, ~25 min (est. 45).",
       "created": "2026-11-05",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "156238b1b",
+        "b1cd5782b"
+      ]
     },
     {
       "id": 1414,
@@ -6612,7 +6617,7 @@
     {
       "id": 1981,
       "title": "[DeepSeek] Playground worker: the same restart budget and notice wording as the language server",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -6621,10 +6626,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From docs/proposals/lsp-failure-policy.md. Stage 7, after SW-1948. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the playground gives up after 3 restarts (web/editor/src/editor-entry.js:248) while the language server's budget is 5 (crates/lsp/src/lib.rs:1149).\n\nTriage (D3799, 2026-11-29): Same restart budget and notice wording as the server. Size S. Evidence: web/editor/src/editor-entry.js:318 gives up after 3 restarts; crates/lsp/src/lib.rs budget is 5",
+      "body": "From docs/proposals/lsp-failure-policy.md. Stage 7, after SW-1948. 30 min.\n\nAudit note (22 Nov): Audit 22 Nov: still true: the playground gives up after 3 restarts (web/editor/src/editor-entry.js:248) while the language server's budget is 5 (crates/lsp/src/lib.rs:1149).\n\nTriage (D3799, 2026-11-29): Same restart budget and notice wording as the server. Size S. Evidence: web/editor/src/editor-entry.js:318 gives up after 3 restarts; crates/lsp/src/lib.rs budget is 5\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-11-07",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "f890262fd"
+      ]
     },
     {
       "id": 1984,
@@ -33555,7 +33562,7 @@
     {
       "id": 5379,
       "title": "Playground browser tests pick AoC days by dropdown index, which goes stale when a new day is added at the top; look them up by name",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -33563,10 +33570,12 @@
         "impact:low"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5373's lane (1 Dec 2026): adding AoC 2026 day 1 at the top of the picker shifted openDay's index and the 2024 day 1 test's (9 → 10), breaking four browser tests; fixed by hand in c8a31dc2b. Look days up by year and day (the manifest or the option text) in web/tests/browser.mjs.",
+      "body": "From SW-5373's lane (1 Dec 2026): adding AoC 2026 day 1 at the top of the picker shifted openDay's index and the 2024 day 1 test's (9 → 10), breaking four browser tests; fixed by hand in c8a31dc2b. Look days up by year and day (the manifest or the option text) in web/tests/browser.mjs.\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-12-01",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "7fc8d8879"
+      ]
     },
     {
       "id": 5380,
@@ -33587,7 +33596,7 @@
     {
       "id": 5381,
       "title": "Playground line links take the full path (src/Aoc/Year2026/Day01/Proofs/Part1.sw); a short path not in the manifest silently opens the day's main file instead of saying so or resolving it",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -33596,15 +33605,17 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "From SW-5376's lane (1 Dec 2026): #aoc/2026/day01:Proofs/Part1.sw:15 opens Day01.sw with no message; lineHashFor writes the path from the project root. Accept a path relative to the day's folder, or say the file wasn't found.",
+      "body": "From SW-5376's lane (1 Dec 2026): #aoc/2026/day01:Proofs/Part1.sw:15 opens Day01.sw with no message; lineHashFor writes the path from the project root. Accept a path relative to the day's folder, or say the file wasn't found.\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-12-01",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "f20609182"
+      ]
     },
     {
       "id": 5382,
       "title": "task web:pkg doesn't rebuild the editor bundle (web/dist/editor.bundle.js) when web/editor/src changes: its sources list leaves web/editor out",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": ".claude/worktrees/scratch-sw-5382",
       "labels": [
@@ -33613,10 +33624,12 @@
         "sev:minor"
       ],
       "epic": "editor-playground",
-      "body": "1 Dec 2026, verifying SW-5376: after editor-entry.js changed (10:11), web:pkg called the bundle current (built 10:05), so the browser tests ran the old editor and two tree tests failed with the pre-fix symptom. Add web/editor/src/** and web/editor/package-lock.json to web:pkg's sources (Taskfile.yml, around line 1134).",
+      "body": "1 Dec 2026, verifying SW-5376: after editor-entry.js changed (10:11), web:pkg called the bundle current (built 10:05), so the browser tests ran the old editor and two tree tests failed with the pre-fix symptom. Add web/editor/src/** and web/editor/package-lock.json to web:pkg's sources (Taskfile.yml, around line 1134).\n\nModel result: DeepSeek, worked, batch of four 71 min (11:20-12:31, incl. an 8 min cold web:pkg build and two ~21 min whole browser suites it wasn't asked for). Verified on main: 7 named browser tests passed.",
       "created": "2026-12-01",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "3a21c5445"
+      ]
     },
     {
       "id": 5383,
@@ -36231,7 +36244,7 @@
     {
       "id": 5521,
       "title": "docs/testing.md recommends task snap:one, which builds the whole workspace's test targets (and its memguard outlived a timeout kill, blocking the build lock); point lanes at test:one with INSTA_UPDATE=always instead; and note check --expand-walk rewrites the file in place",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5530",
       "labels": [
@@ -36239,10 +36252,13 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From SW-5494, 2 Dec 2026 (~10 min lost).",
+      "body": "From SW-5494, 2 Dec 2026 (~10 min lost).\n\nMerged (Overmind's sixth D3866 lane, 2 min, with SW-5530/5521 together). SW-5530: the hook entry is dev/hooks/stitchwort-fmt-check in the checkout, not a store copy, so a moved worktree runs its own script; verified refusing an unformatted .sw. SW-5521: testing.md points lanes at test:one with INSTA_UPDATE=always; .snap.new and --expand-walk notes. Verified on main: generated config names the repo script. Model result: Sonnet (Overmind), worked, 2 min (est. 30).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "c0dc8dfa9",
+        "eafb47a73"
+      ]
     },
     {
       "id": 5522,
@@ -36302,15 +36318,15 @@
     {
       "id": 5525,
       "title": "W-UNREACHABLE refuter: peel Succ (Succ a = Succ b gives a = b) so length-guarded or-pattern alternatives like [_] | [_, _] in a length-3 match are refuted too, and the three AoC sites (2020 day 1 :241, 2024 day 23 :131, 2025 day 3 :274) can drop them",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "next",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5525",
       "labels": [
         "kind:improvement",
         "impact:low"
       ],
       "epic": "diagnostics",
-      "body": "From SW-5519 (DeepSeek), 2 Dec 2026.",
+      "body": "From SW-5519 (DeepSeek), 2 Dec 2026.\n\nOpus review (2 Dec 2026): don't merge yet. (1) High: peel goes into a field whose type depends on an earlier field (Dyn = MkDyn (tag: Tag) (value: tag.carrier)); the motive's case is ill-typed → false W-UNREACHABLE and a newly refused program (main fills from v: Void): skip fields whose declared type mentions an earlier field. (2) High: peel is bounded by depth, not work: h: full 28 = full 28 (a shared binary tree) hangs >90 s vs 0.85 s on main; and it forces folded calls: budget the nodes visited or memoise visited pairs. (3) Low: Depth comments off by one (257 frames). Clean: field indexing, Unit/Void motive, literals and Succ chains, other callers of ctor_side, the 5 std deletions (Compare 2, Zip 2, Int/Lemmas 1) and 2 AoC. Fix lane next (Sonnet, from origin/lane/SW-5525), with both probes as accepted examples.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -36333,7 +36349,7 @@
     {
       "id": 5527,
       "title": "VS Code: hovering an operator (%, -, ==, ∈, |>, …) shows its type and documentation, like hovering a function (today it shows only the result type, e.g. Nat)",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5527",
       "labels": [
@@ -36341,10 +36357,14 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'",
+      "body": "Matt, 2 Dec 2026, with a screenshot: hovering % in (Color.count - color.index) % Color.count shows only 'Nat'. 'In VS Code it should be possible to hover an operator and get the type for it from the documentation just like hovering a function definition.'\n\nProgress: hover on an operator token resolves the function the elaborator built (Nat.mod, Nat.add, Nat.sub, Decidable.holds; ∈ was already List.Mem); built-ins show type and a fixed line. Elab notes operations by whole-operation span (Recorder.operators), driver finds the token in the text (operator_hover.rs). Playground shares crates/lsp so gets it. Not done: library files replayed from the check cache, <, <=, ++ and the rest have no resolved function (type and description only).\n\nMerged: hover on +, -, *, /, % (Nat/Int/Float) shows the function the elaborator chose with its doc; == shows Decidable.holds; ∈ as before; built-ins (=, ≠, &&, ||, ¬, ++, |>, ranges) show type + a fixed line. Recorder.operators kept apart from refs (no rename effect). Playground shares hover_at. Follow-ups → SW-5531. Verified on main: driver elaboration hover/operator/at, lsp hover, prelude: 45; clippy. Model result: Sonnet, worked, ~23 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "156bd3eaf",
+        "2728a25ad",
+        "b8e9dccff"
+      ]
     },
     {
       "id": 5528,
@@ -36381,7 +36401,7 @@
     {
       "id": 5530,
       "title": "A lane whose worktree is fast-forwarded after worktree:new keeps the old pre-commit hook script (.pre-commit-config.yaml bakes a nix store path at nix develop time), so it ran SW-5514's pre-fix hook; rerun the hook install after the lane reaches its final start commit, or have the hook config point at the repo script",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind: .claude/worktrees/SW-5530",
       "labels": [
@@ -36389,7 +36409,376 @@
         "impact:low"
       ],
       "epic": "test-infra",
-      "body": "From Overmind's SW-5524 lane, 2 Dec 2026.",
+      "body": "From Overmind's SW-5524 lane, 2 Dec 2026.\n\nMerged (Overmind's sixth D3866 lane, 2 min, with SW-5530/5521 together). SW-5530: the hook entry is dev/hooks/stitchwort-fmt-check in the checkout, not a store copy, so a moved worktree runs its own script; verified refusing an unformatted .sw. SW-5521: testing.md points lanes at test:one with INSTA_UPDATE=always; .snap.new and --expand-walk notes. Verified on main: generated config names the repo script. Model result: Sonnet (Overmind), worked, 2 min (est. 30).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": [
+        "c0dc8dfa9",
+        "dc521837c"
+      ]
+    },
+    {
+      "id": 5531,
+      "title": "Operator hover follow-ups (SW-5527): resolve <, <=, >, >= to the Ord method and ++ to Text/List.append; keep the operators map in the check cache so replayed library files show the function too; give |> its type; record the operator token's span in Expr::Binary instead of re-lexing",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5527, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5532,
+      "title": "Abstract types stage 1 (D3867, D3868, D3869 Bag pilot): measure first: seal Bag's functions in a scratch std and check the AoC files that use Bag, recording each break (the friction D3868 adds); then abstract type in parser, both formatters and elaborator (E-ABSTRACT, home rule, compute on values not variables per §6a), docs and examples; then mark Bag abstract",
+      "status": "done",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5532",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/proposals/abstract-types.md §6a, §7. Matt 2 Dec 2026: use the Bag case to see how much friction this adds.\n\nD3871 (Matt, 2 Dec 2026 11:43): accept: a lane may add a missing lemma about an abstract type itself, if stated with the type's public functions only, placed in the type's std file, and listed in its report for statement review; it stops and reports if the fact needs a new function or the representation. Applies to the Bag pilot (stage 2).\nStage 1 (lane, 2 Dec 2026, Opus): the feature is built on lane/SW-5532 (242632853, 2c7f51987). abstract type on records, data types and new types (E-PARSE on a synonym); E-ABSTRACT outside the home on building, field reads, patterns, cases, updates, unfolding of a sealed function and its generated equations; every def in a home opaque, unfolding the home's earlier ones; §6a rule 3 as a lifted helper theorem (byComputing on a closed plain-data equation) whose unfolding list is the sealed functions reached; no derived instances; homes in the interface digest (FORMAT 51), in no content hash (hash_stability::prelude unchanged). Examples: examples/projects/accept/abstract-type, reject/abstract-type-* (7). Docs: syntax.md, guide ch. 6, docs/codes/E-ABSTRACT.md. Not done: the Bag pilot (stage 2) and the leak reports. Departures from the note are in the lane report.\nReview fixes (7513ca6b6): F1 rule 3 now accepts only computed first-order values (leak-{list,synonym,opaque} reject projects); F2 sealed functions keep unfold/eqN/induct in the home (abstract-type-equations); F5 notes name the function's own type. F3, F4 left for the orchestrator to file.\n\nStage 1 merged (Opus, ~50 + 15 min fix; est. 150). Opus review docs/reviews/SW-5532-abstract-types-review.md: F1 rule-3 leak through lambdas in data (fixed: both sides must compute to first-order data), F2 home equations lost (fixed), F5 wording (fixed); F3/F4 → SW-5550. Orchestrator's call: f.induct refused outside the home too (follows D3868). Verified on main: abstract-type examples 7/7, digest pin, prelude hashes, guide, codes, golden fmt, abstract-type hashes. Next: stage 2, Bag pilot.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": [
+        "7513ca6b6",
+        "82a962c3b",
+        "d97967964",
+        "2c7f51987",
+        "242632853",
+        "4a20195f2"
+      ]
+    },
+    {
+      "id": 5533,
+      "title": "Design note: proving running-time (big-O) bounds in Stitchwort: cost model, f.time derivation, big-O in std, built-in costs, a pilot (feasibility)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.\n\nNote merged (docs/proposals/cost-bounds.md, Fable). Finding: right fold linear / left fold quadratic holds only for the checker's definitions; on the runtime both are quadratic (++ copies both sides), only Text.concat is linear. Rec: derive f.time (one per call) beside each pure def, bounds as ordinary theorems; native cost table = runtime's, audited against machine instruction counts; stage 0 hand pilot (Sonnet 45). D3872-D3874 on the decisions page. Findings → SW-5535 (Map balance), SW-5536 (steps CLI), SW-5537 (Text ++ perf). Model result: Fable, worked, ~13 min (est. 60).\n\nD3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot (stage 0) first. D3873, D3874 open.\n\nD3873 (Matt, 2 Dec 2026 12:15): accept: cost theorems describe the running program; built-in costs in a std table audited against machine instruction counts. (SW-5543 in-place append would change Text.append's entry.) D3874 open.\n\nD3874 (Matt, 2 Dec 2026 12:16): accept: explicit bounds, exact where they exist, ∃ c d with named measures for public statements; no O notation yet.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": [
+        "207018a78",
+        "baa7dc42e"
+      ]
+    },
+    {
+      "id": 5534,
+      "title": "Playground test view: clicking a test in the list jumps to its definition in the editor (opens the file, selects the test's line)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5534",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 2 Dec 2026: 'In the Playground test view, it should be possible to navigate from a test in the list to its definition in the editor.'",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5535,
+      "title": "Map's doc claims O(log n) insert/lookup/remove but std proves no balance or height invariant; no Nat.log2 in std",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "From SW-5533 (cost-bounds note), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5536,
+      "title": "No CLI command prints the evaluation steps of one expression (workaround: a byComputing theorem under STITCHWORT_STEP_PHASES=1 check --timings=all); add one or document the workaround in testing.md Counts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5533 (cost-bounds note), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5537,
+      "title": "Runtime Text ++ in a loop is slow: 200 KB from ten-character parts ~5 s, 800 KB ~70 s by either fold (flat buffer copy; constant looks high): profile it; and a lint suggesting Text.concat for ++ in a fold",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-5533 (cost-bounds note), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5538,
+      "title": "Enum stepping: a derived total c.after k (k constructors on, wrapping) and c.before k, with lemmas ((c.after k).index = (c.index + k) % T.count; after count = identity; after/before inverse), likely via a T.position: Mod T.count; then Aoc.Common's Direction/Heading turnRight/turnLeft/opposite become after 1/before 1/after 2",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 2 Dec 2026 (via the AoC session, reviewing the AoC 2026 day 2 community thread): stepping round enum constructors 'would be cool'. Precedents: Haskell Enum, mstksg's Finite 6, Factor's <circular>. Evidence: Aoc.Common Grid.sw:28-42 and Plane.sw:104-126 hand-write 4-arm turns. Builds on SW-5491 (enum index); fromIndex is an Option today. Declared enums first (std's own enums don't get the index yet, SW-5510). User-visible: guide and syntax.md.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5539,
+      "title": "A - operator on Mod n (design first: a Sub interface and how it relates to Nat's truncating and Int's -, or a narrower fix); today only Mod.sub, no Sub or Neg interface",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5540,
+      "title": "List.permutations with lemmas: length is n!, p ∈ xs.permutations ↔ List.Perm p xs (and distinct for distinct xs)",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5540",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'definitely ... just a very useful gadget'. Uses: AoC 2026 day 2 brute force (720 orders), 2015 days 9 and 13, 2016 day 21; specs saying 'the best over all orders', checked by computing on small cases. User-visible: guide and syntax.md.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5541,
+      "title": "Cost bounds stage 0: hand pilot (D3872): write T functions by hand for three std functions (List.reverse naive and accumulator, one more), prove explicit bounds by induction, compare with the evaluator's call counts; measure proof length against the ~80-line prediction (docs/proposals/cost-bounds.md stage 0)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:proof",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "D3872 (Matt, 2 Dec 2026 12:04): accept: hand pilot first, then decide on stages 1-4. D3873/D3874 still open (runtime vs definitions; bound form).\n\nD3873 (runtime costs) and D3874 (explicit bounds, no O) decided 2 Dec 2026; the pilot follows both.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5542,
+      "title": "Friction from AoC 2026 day 2 proofs: (1) Void.absurd x with a Prop goal gives E-UNIVERSE with a Type: Type note; add a note naming x.impossible; (2) dot calls on a bare constructor of a known type (Red.backFromRed) are E-UNKNOWN-NAME: let a constructor take dot calls as values do; (3) which way a membership's Inl equation points (color = next vs next = color) isn't visible: show it in hover or the goal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC session's 2026 day 2 proofs (24bddafb6), 2 Dec 2026. (2) is user-visible syntax: guide and syntax.md if done.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5543,
+      "title": "Runtime: append Text in place when the left text is uniquely owned (as Rust String / Swift), so building text in a loop (a left fold of ++) is amortised linear instead of quadratic; check the native and JS backends too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:medium"
+      ],
+      "epic": "performance",
+      "body": "Matt, 2 Dec 2026: 'an interesting feature to support append in place whenever we can for text. Let's have it on the backlog.' Today TextAppend (crates/rt/src/prims.rs) copies both sides into a new flat buffer (Text::join), so both folds are quadratic (SW-5533's measurements: 80,000 parts ~72 s either fold, Text.concat 1.3 s). Related: SW-5537 (profile ++, lint for Text.concat), D3873 (cost theorems describe the runtime or the definitions).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5544,
+      "title": "testing.md: a new example also needs its hash_stability::examples snapshot recorded (STITCHWORT_TIER=all, EXAMPLES=name); and run cargo fmt before the last build (fmt after it costs a 4-5 min elab rebuild)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low"
+      ],
+      "epic": "test-infra",
+      "body": "From SW-5525 (Overmind), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5545,
+      "title": "Four playground browser tests fail on main (DeepSeek's SW-5382 run, twice, also with main's served files): 'every guide example opens…', 'a damaged AoC check-cache file…', 'a book chapter's error comes first…', 'after the stack runs out in a project…' (60 s timeouts and shipped-cache expectations); reproduce and fix or re-baseline. Also the browser suite takes ~13-21 min, not the 35 s docs/testing.md says",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "From the SW-5382 batch (DeepSeek), 2 Dec 2026. Not covered by Overmind's rolling check (no browser tier there).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5546,
+      "title": "rewind::an_edit_checks_again_only_what_uses_it and rewind::a_language_servers_check_cancelled_at_each_namespace_rewinds fail on main: after a rewind the library's navigation answers differ (extra operator references in std files); likely SW-5527's operator hover recording operators. Reproduce on main, fix, name the commit that broke it",
+      "status": "done",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5546",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Found by SW-1382's lane (Opus), 2 Dec 2026; confirmed failing with SW-1382's change reverted.\n\nModel result: Sonnet, worked (digest pins re-pinned at merge), 8 min (est. 30 min). Verified on main: rewind::, operator hover, cache::, live_references, digest pin (39 tests).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": [
+        "238fee87b",
+        "31d6f5f00",
+        "1a6f0071c"
+      ]
+    },
+    {
+      "id": 5547,
+      "title": "Aoc.Year2021.Day12.Proofs (~0.5 s) and Aoc.Year2024.Day17.Tests are elaborated and written to the check cache on every LSP re-check though their text is unchanged: their cache entry is never found again; find why the key differs",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "performance",
+      "body": "From SW-1382 stage 0, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5548,
+      "title": "Hover a proof tactic (byComputing, rewrite, arithmetic, byFacts, byDecision, byWalking, cases, induction, …) in VS Code and the playground to get a short explanation of what it does and when to reach for it, with a link to its guide section (docs/guide/10-proofs.md)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 2 Dec 2026: 'if you hovered a sort of proof tactic keyword like by computing or by rewriting or arithmetic, that it told you what that tactic was doing. A little sort of hint ... to help you learn what these things are.' Today hover on a tactic gives nothing. Same path as SW-5527's operator hover (crates/driver/src/at.rs hover_at, shared by the playground). One source of truth for the text, ideally the tactics' own doc strings, so the guide, hover and completion agree; a test that every tactic has one.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5549,
+      "title": "Colour rewrite's contextual words as keywords in VS Code and the playground: 'at' (and 'repeatedly') after a rewrite's rules are white today, read as a variable; mark them through the language server's semantic tokens (they're names elsewhere), and the TextMate grammar where it can tell from context",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 2 Dec 2026, on a screenshot of 'rewrite … missing at found then byFacts': 'Is \"at\" a keyword?' It is contextual: parser.rs rewrite_target reads a lower-case 'at' after the rules; elsewhere 'at' is an ordinary name. SW-5548 (tactic hover) should explain 'at' too.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5550,
+      "title": "Abstract types follow-ups from the SW-5532 review: (F3) byDecision on a closed goal outside the home fails E-AUTO-STUCK though rule 3 would compute it; (F4) a home declaration's unfolding list is every earlier sealed function, so an edit re-hashes and re-checks everything after it in the home: list only the functions it reaches; also stitchwort doc lists an abstract type's constructors outside the home",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "docs/reviews/SW-5532-abstract-types-review.md (Opus, 2 Dec 2026).",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5551,
+      "title": "Lint hint L-FOLD (like L-COMPOSE, with --fix): a recursive definition over a list that is a fold. Left: '| [] => acc | [x, ..xs] => f (g acc x) xs' → xs.foldLeft acc g; right: '| [] => z | [x, ..xs] => g x (f xs)' → xs.foldRight z g (check std's argument order); prefer sumBy/map/all/any/count where one fits. A hint, not a warning; the fix proved equal as L-COMPOSE's is, noting the hash change and uses of f.eqN / match induct f",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "diagnostics",
+      "body": "Matt's idea via the AoC session, 2 Dec 2026: AoC 2026 day 2's simulateRobot was program.foldLeft position nextOf (21c3bdc83; proofs unchanged). A rough scan finds ~20 left-fold shapes: aoc 2021 d10 completionTotal, 2021 d16 versionSum, 2024 d21 cost/lastFrom; std NonEmptyList.reverseOnto/lastFrom, List.runsCount, List.mergeRuns, Text.wordsFrom, Map.Spec.lastOr; tools/fmt lastArg, lastToken, shapesLast, lastTrails, bumpAll (some false matches; right folds not counted). Std helpers may be recursive on purpose for proofs: judge each. User-visible (a new lint): guide and docs/codes entry.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5552,
+      "title": "nav.rs canonical_dump doesn't list Recorder.operators, so dump comparisons can't see them; and a note (or a test) that a new logged Recorder map needs three things: rewind logs, canonical_dump, and the cache entry's write/read/replay (SW-5527 missed the cache)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low"
+      ],
+      "epic": "editor-playground",
+      "body": "From SW-5546 (Sonnet), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []

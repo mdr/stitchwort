@@ -1,0 +1,3 @@
+# expect-error: E-REFL
+# A function field behind a synonym is still a function: comparing two would
+# compute on a variable Tally (D3868).

@@ -8113,6 +8113,8 @@ fn rfl_against_equation(
         || crate::queue::compare_waiting(cx, a, b, crate::queue::Failure::Refl)?
     {
         Ok(Term::Refl)
+    } else if let Some(term) = crate::abstract_types::closed_sealed_refl(cx, a, b, expected)? {
+        Ok(term)
     } else if let Some(term) = refl_refined_again(cx, expected)? {
         Ok(term)
     } else if cx.e.decl.quiet_refl.get() > 0 {

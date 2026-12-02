@@ -162,9 +162,49 @@ The rules, in brief (the full set is in [projects.md](../projects.md)):
 - All files of a namespace see each other's declarations, in any order. Imports are per file.
 - A namespace uses another by importing from it or writing a full name. Namespaces can't depend on each other in a cycle; definitions within one namespace can.
 - `Std`, the library's namespaces (`List`, `Text`, …) and `Main` are reserved as namespace names.
-- There is no `private`: anything can be named from anywhere.
+- There is no `private`: anything can be named from anywhere. What a type can hide is its representation, by being `abstract` (below).
 - A namespace may add functions to another namespace's type: in `Shop.Tests`, `def Order.isLarge (order: Order): Bool := order.quantity > 10` is `Shop.Tests.Order.isLarge`. `order.isLarge` finds it in `Shop.Tests` and in files that `import Shop.Tests (..)`, nowhere else. The library's types can't be added to.
 - Files and folders mean nothing to the compiler. The convention, followed by `aoc/`, is a folder per namespace: `Aoc.Year2025.Day01` in `src/Aoc/Year2025/Day01/`, with `Aoc.Year2025.Day01.Tests` and `Aoc.Year2025.Day01.Proofs` in subfolders.
+
+## Abstract types
+
+A library type often has a representation its callers shouldn't depend on: a tally kept as two counts today might be kept as a list of votes tomorrow. `abstract type` hides it. Inside the type's **home**, the namespace that declares it (and the namespaces beneath it), it is an ordinary type. Everywhere else it is used only through the functions and lemmas the home declares:
+
+<!-- snippet: ../../../examples/projects/accept/abstract-type/src/counts.sw@Tally,Tally.empty,Tally.vote,Tally.yeses,Tally.yesesVote -->
+```stitchwort
+abstract type Tally = { yes: Nat, no: Nat }
+
+def Tally.empty: Tally := { yes = 0, no = 0 }
+
+def Tally.vote (tally: Tally) (choice: Bool): Tally :=
+  if choice then { tally | yes = tally.yes + 1 } else { tally | no = tally.no + 1 }
+
+def Tally.yeses (tally: Tally): Nat := tally.yes
+
+theorem Tally.yesesVote ∀ (tally: Tally) (choice: Bool):
+    (tally.vote choice).yeses = if choice then tally.yeses + 1 else tally.yeses :=
+  cases choice
+```
+
+Outside `Counts`, building a `Tally` from its fields, reading or updating `yes`, or taking a tally apart with a pattern is an error, and the message lists what to use instead:
+
+<!-- output: check --project ../../../examples/projects/reject/abstract-type-field -->
+```text
+[E-ABSTRACT] Error: `Tally` is abstract: its field `yes` can't be read outside `Counts`
+   ╭─[ abstract-type-field/src/voting.sw:6:40 ]
+   │
+ 6 │ def yesOf (tally: Tally): Nat := tally.yes
+   │                                        ─┬─
+   │                                         ╰─── reads `Tally`'s representation
+   │
+   │ Note 1: outside `Counts`, a `Tally` is made, read and changed with its functions: `Tally.empty`, `Tally.vote`, `Tally.yeses`
+   │
+   │ Note 2: if none of them does what you need, a function is missing from `Tally`'s library: add it in `Counts`, stated with `Tally`'s functions only
+───╯
+1 error: in `Voting.yesOf`
+```
+
+The home's functions are sealed outside it as well: they compute on values, not on variables. `byComputing` still proves a fact about a value with no variables in it, such as `(count [True, False, True]).yeses = 2`, but a proof about a variable `tally` can't unfold `Tally.vote`: it uses the home's lemmas, such as `Tally.yesesVote`, and a missing lemma is added in the home. So the home can change the representation, keeping its lemmas true, without breaking any proof outside it. An abstract type gets no derived `==`, `show` or ordering either: the home declares the instances it wants, written with its functions. The details are in [syntax.md](../syntax.md#abstract-types).
 
 ## The standard library
 

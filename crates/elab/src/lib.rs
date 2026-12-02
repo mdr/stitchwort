@@ -10,6 +10,7 @@ use stitchwort_core::ProofMark;
 #[cfg(test)]
 use stitchwort_test_alloc as _;
 
+mod abstract_types;
 mod arm_display;
 mod arrow_bind;
 mod assume;
@@ -2510,6 +2511,7 @@ impl Elaborator {
             record: false,
             interface: false,
             new_type: None,
+            is_abstract: false,
             attrs: Vec::new(),
             span: *span,
         };
@@ -3391,6 +3393,12 @@ impl Elaborator {
         if self.unit.loading_prelude {
             self.bind_builtin_data(d)?;
         }
+        if let Decl::Data {
+            is_abstract: true, ..
+        } = decl
+        {
+            self.mark_abstract(d);
+        }
         self.data_attributes(decl, d)?;
         if let Decl::Data {
             new_type: Some(new_type),
@@ -3420,12 +3428,17 @@ impl Elaborator {
             if !operations {
                 self.accessors(d, "")?;
             }
+            let is_abstract = self.is_abstract(d);
             self.unnoted(|e| {
-                e.derive_data_eq(d)?;
-                e.derive_data_show(d)?;
-                e.derive_data_ord(d)?;
-                e.derive_data_finite(d)?;
-                e.derive_data_index(d)?;
+                if is_abstract {
+                    e.no_derived_instances(d);
+                } else {
+                    e.derive_data_eq(d)?;
+                    e.derive_data_show(d)?;
+                    e.derive_data_ord(d)?;
+                    e.derive_data_finite(d)?;
+                    e.derive_data_index(d)?;
+                }
                 e.derive_nested(d)?;
                 if !operations {
                     e.derive_update_lemmas(d, decl)?;
@@ -4307,7 +4320,10 @@ impl Elaborator {
                 out.push((item, d));
             }
             out.extend(self.unit.warnings.drain(..).map(|w| (item, w)));
-            if let Decl::Signature { name, .. } = signature
+            if let Decl::Signature {
+                name, unfolding, ..
+            } = signature
+                && unfolding.is_empty()
                 && let Err(d) = self.opaque_unfold(name, *id)
             {
                 out.push((item, d));
@@ -4333,7 +4349,9 @@ impl Elaborator {
             let Some(id) = self.lookup_def(&key) else {
                 continue;
             };
-            let kind = if *opaque {
+            // A sealed definition (`abstract_types.rs`) is opaque with no
+            // `opaque` written.
+            let kind = if *opaque || self.kernel.def(id).opaque() {
                 equations::Kind::Opaque
             } else {
                 equations::Kind::Plain
@@ -6079,7 +6097,21 @@ impl Elaborator {
     /// The constructor `pattern` matches, if any, and its argument patterns.
     /// A number `n` is `Succ` of `n - 1`, or `OfNat n` where `ty` is `Int`;
     /// a record pattern is resolved by `ty`, the type of what it matches.
+    /// `E-ABSTRACT` for a pattern of an abstract type outside its home.
     fn pattern_ctor<'a>(
+        &self,
+        pattern: &Pat<'a>,
+        ty: Option<&Value>,
+    ) -> Result<Option<CtorPattern<'a>>> {
+        let found = self.pattern_ctor_any(pattern, ty)?;
+        if let Some(found) = &found {
+            self.check_abstract(found.data, found.span, abstract_types::Use::Match)?;
+        }
+        Ok(found)
+    }
+
+    /// [`Self::pattern_ctor`], whatever the type.
+    fn pattern_ctor_any<'a>(
         &self,
         pattern: &Pat<'a>,
         ty: Option<&Value>,
@@ -6135,7 +6167,7 @@ impl Elaborator {
                 span,
                 ..
             } => {
-                let (data, ctor) = self.ctor_named(&name.text, name.span)?;
+                let (data, ctor) = self.pattern_ctor_named(&name.text, name.span)?;
                 // Declared with brackets, the braces are a record pattern for
                 // its argument, as `C ({ … })` is
                 // (docs/proposals/brace-syntax-review.md §5).
@@ -6280,7 +6312,7 @@ impl Elaborator {
                 } else if let Some(found) = internal_ctor(&n.text) {
                     found
                 } else {
-                    self.ctor_named(&n.text, n.span)?
+                    self.pattern_ctor_named(&n.text, n.span)?
                 };
                 let args = match pattern {
                     Cow::Borrowed(Pattern::Ctor(_, args, _)) => {
@@ -6674,6 +6706,19 @@ impl Elaborator {
                 format!("this needs the prelude's `{}`", b.name()),
             )
         })
+    }
+
+    /// [`Self::ctor_named`] for a pattern: outside an abstract type's home,
+    /// one of its constructors there takes a value apart (`E-ABSTRACT`).
+    fn pattern_ctor_named(&self, ctor: &str, span: Span) -> Result<(DataId, usize)> {
+        if let scope::Resolved::Found {
+            global: Global::Ctor(d, _),
+            ..
+        } = self.resolve_any(ctor)
+        {
+            self.check_abstract(d, span, abstract_types::Use::Match)?;
+        }
+        self.ctor_named(ctor, span)
     }
 
     fn ctor_named(&self, ctor: &str, span: Span) -> Result<(DataId, usize)> {

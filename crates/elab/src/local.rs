@@ -327,6 +327,7 @@ fn component(cx: &mut Ctx, defs: &[LocalDef], keys: &[String], members: &[usize]
             update: None,
             motive_later: false,
             columns: None,
+            unfolding: None,
         });
     }
     Ok(())
@@ -478,6 +479,7 @@ pub(crate) fn draft(
         update: None,
         motive_later: false,
         columns: None,
+        unfolding: None,
     });
     Ok(call)
 }

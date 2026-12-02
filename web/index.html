@@ -2374,7 +2374,9 @@ export def area: Shape -> Nat
   // Software Foundations port) and `#book/3` (the book's chapter 3): the entry's
   // `slug` in the manifest. A project entry may name a line (`#book/2:167`)
   // or, with a line, another file of the project (`#book/2:src/Book/Chapter1.sw:30`);
-  // the path is one of the manifest's `files`, and lines are 1-based.
+  // the path is one of the manifest's `files`, from the project root as
+  // lineHashFor writes it, or relative to the entry's folder (`#aoc/2026/day01:Proofs/Part1.sw:15`),
+  // and lines are 1-based.
   const linkNotice = document.getElementById("link-notice");
   const slugOf = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   const dayNumber = (day) => String(day.open.match(/Day(\d+)\.sw$/)?.[1] ?? "").padStart(2, "0");
@@ -2482,9 +2484,15 @@ export def area: Shape -> Nat
         try { history.replaceState(null, "", `#${hash}`); } catch {}
       }
     };
-    let file = path ?? day.open;
-    if (path !== null && !project.manifest.files.includes(path)) {
-      notify(`No such file in this project: ${path}`);
+    // A path is from the project root, as lineHashFor writes it, or relative
+    // to the day's folder, which is shorter to write by hand.
+    const dayFolder = day.open.replace(/[^/]*$/, "");
+    const file = path === null ? day.open
+      : project.manifest.files.includes(path) ? path
+      : project.manifest.files.includes(dayFolder + path) ? dayFolder + path
+      : null;
+    if (file === null) {
+      notify(`No such file: ${path}`);
       if (project.open !== day.open) openFile(day.open);
       entryOnly();
       return;

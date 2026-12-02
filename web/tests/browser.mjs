@@ -333,7 +333,7 @@ test("direct links open the dropdown's entries, and follow it", async (page) => 
   const blank = `document.getElementById("status").textContent = "(changed)";`;
   await page.open({ hash: "#aoc/2025/day02" });
   await page.untilStatus(dayStatus(2), 60000);
-  assert.equal(await page.ev(`document.getElementById("example").value`), "aoc:1");
+  assert.equal(await page.ev(`document.getElementById("example").value`), await aocDayId(page, 2));
   assert.equal(await sourceText(page), await bundled(page, DAY2), "Day 2's program is open");
   assert.equal(await hash(), "#aoc/2025/day02");
   // Picking another entry updates the address bar, without a history entry.
@@ -341,7 +341,7 @@ test("direct links open the dropdown's entries, and follow it", async (page) => 
   await page.pick("ex-division");
   await page.untilChecked();
   assert.equal(await hash(), "#example/safe-division");
-  await page.pick("aoc:2");
+  await page.pick(await aocDayId(page, 3));
   await page.untilStatus(dayStatus(3), 60000);
   assert.equal(await hash(), "#aoc/2025/day03");
   assert.equal(await length(), before, "no history entries are added");
@@ -351,10 +351,10 @@ test("direct links open the dropdown's entries, and follow it", async (page) => 
   assert.equal(await page.ev(`document.getElementById("example").value`), "ex-lists");
   await page.ev(`(() => { ${blank} location.hash = "#aoc/2025/day01"; })()`);
   await page.untilStatus(dayStatus(1), 60000);
-  assert.equal(await page.ev(`document.getElementById("example").value`), "aoc:0");
+  assert.equal(await page.ev(`document.getElementById("example").value`), await aocDayId(page, 1));
   await page.ev(`(() => { ${blank} location.hash = "#aoc/2024/day01"; })()`);
   await page.untilStatus(dayStatus(1, 2024), 60000);
-  assert.equal(await page.ev(`document.getElementById("example").value`), "aoc:9");
+  assert.equal(await page.ev(`document.getElementById("example").value`), await aocDayId(page, 1, 2024));
   // An unknown fragment gives the default example, with a notice.
   await page.ev(`(() => { ${blank} location.hash = "#example/nonsense"; })()`);
   await page.untilChecked();
@@ -625,7 +625,7 @@ test("the compiler's files are asked for by content hash (pkg/version.json)", as
   assert.ok(asked.includes(`stitchwort_web_bg.wasm?v=${version.compiler}`), `the WebAssembly: ${asked}`);
   assert.ok(asked.includes(`playground-worker.js?v=${version.compiler}`), `the worker: ${asked}`);
   assert.ok(!asked.some((a) => a.includes("load=")), `no ?load=: ${asked}`);
-  await page.pick("aoc:0");
+  await page.pick(await aocDayId(page, 1));
   await page.untilStatus(dayStatus(1), 60000);
   const manifest = await page.ev(`performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname.split("/").pop() + new URL(e.name).search).filter((a) => a.startsWith("manifest.json"))`);
   // One per bundled project: aoc, rogue, sf and book.
@@ -1351,7 +1351,7 @@ test("Share warns about a long link, and a project shares as a link to the day",
   await page.setSource(`-- ${noise}\n`);
   await page.click("#share");
   await page.until(`/KB/.test(document.getElementById("link-notice").textContent)`, 10000, "the warning");
-  await page.pick("aoc:0");
+  await page.pick(await aocDayId(page, 1));
   await page.until(`!document.getElementById("filebar").hidden`, 30000, "the project");
   await page.click("#share");
   await page.until(`/without your edits/.test(document.getElementById("link-notice").textContent)`, 10000, "the notice");
@@ -1943,6 +1943,19 @@ test("the engine's stack running out in the language server is reported as E-RES
   assert.equal(await page.ev(`window.editor.stats.restarts`), 0);
 }, { ms: 150000 });
 
+// SW-1981: the worker gets the checker's restart budget (5 in 3 minutes, crates/lsp/src/lib.rs
+// `Budget`), not 3 restarts ever; past it, checking stops with the language server's notice.
+test("a repeatedly crashing language server is restarted 5 times, then stops with a notice", async (page) => {
+  overrides.set("/lsp-worker.js", `self.onmessage = ({ data }) => { if (data.init) postMessage({ crashed: "a test crash" }); };`);
+  await page.open();
+  await page.until(`window.editor?.stats?.stopped === true`, 30000, "the worker to stop");
+  assert.equal(await page.ev(`window.editor.stats.restarts`), 6, "5 restarts, then the crash that stops it");
+  assert.equal(await page.ev(`window.editor.stats.crashed`), "a test crash");
+  assert.match(await page.ev(`document.getElementById("link-notice").textContent`),
+    /^Stitchwort stopped checking after repeated internal errors\. Reload the page to start again\.$/);
+  assert.equal(await page.ev(`document.getElementById("link-notice").hidden`), false);
+}, { ms: 60000 });
+
 // SW-4871: after the engine's stack runs out in a project namespace, the new worker is handed the check
 // cache entries the old one wrote (`editor.cacheEntries`), so it replays the namespaces already checked
 // instead of checking the project again, and the namespaces that import the exhausted one (Day 2's tests
@@ -2318,17 +2331,20 @@ const DAY2_DIR = "src/Aoc/Year2025/Day02/";
 
 /** The labels of the file tabs. */
 const fileTabs = (page) => page.ev(`[...document.querySelectorAll("#filetabs [role=tab]")].map((b) => b.firstChild.textContent)`);
-/** Opens day `day` of `year` from the dropdown (`index` is no longer used: new years shifted the days), and waits for it to check; its tabs are those of
+/** The dropdown value for day `day` of `year`, found by its label: adding a day or year shifts the values,
+ *  which are positions in the manifest. */
+const aocDayId = (page, day, year = 2025) => page.ev(`[...document.querySelectorAll("#example option")]
+  .find((o) => o.textContent === ${JSON.stringify(`${year} / Day ${day}`)})?.value`);
+/** Opens day `day` of `year` from the dropdown, by its name, and waits for it to check; its tabs are those of
  *  its namespaces. */
-async function openEntry(page, index, day, year = 2025) {
-  const id = await page.ev(`[...document.querySelectorAll("#example option")].find((o) => o.textContent === ${JSON.stringify(`${year} / Day ${day}`)})?.value`);
-  await page.pick(id);
+async function openEntry(page, day, year = 2025) {
+  await page.pick(await aocDayId(page, day, year));
   await page.untilStatus(dayStatus(day, year), 60000);
 }
 /** The text the closed picker shows. */
 const pickerLabel = (page) => page.ev(`document.getElementById("example").selectedOptions[0].textContent`);
 /** Opens a day of 2025. */
-const openDay = (page, day) => openEntry(page, day - 1, day);
+const openDay = (page, day) => openEntry(page, day);
 /** Opens a file by clicking through the tree: unfolds the folders above it, then clicks it. */
 const openFromTree = (page, path) => page.ev(`(() => {
   const path = ${JSON.stringify(path)}, parts = path.split("/");
@@ -2380,7 +2396,7 @@ test("the AoC days are listed, and a day opens its program with its files as tab
     10000, "the AoC groups");
   assert.deepEqual(years, bundledAocGroups());
   // The closed picker and the status name the year.
-  await openEntry(page, 10, 1, 2024);
+  await openEntry(page, 1, 2024);
   assert.equal(await pickerLabel(page), "2024 / Day 1");
   assert.equal(await page.status(), "2024 / Day 1 and its proofs checked by the kernel");
   await shots(page, "year-label-2024");
@@ -2415,10 +2431,10 @@ test("the AoC days are listed, and a day opens its program with its files as tab
 test("every day checks, with its proofs, and runs on its example and on its puzzle input", async (page) => {
   await page.open();
   await page.untilChecked();
-  for (const [index, { year, day, example, puzzle }] of AOC_DAYS.entries()) {
+  for (const { year, day, example, puzzle } of AOC_DAYS) {
     const name = `${year} day ${day}`;
     const file = `${year}/day0${day}.txt`;
-    await openEntry(page, index, day, year);
+    await openEntry(page, day, year);
     const input = await page.until(`document.getElementById("run-input")?.value || (document.getElementById("run").click(), false)`, 10000, "the input");
     assert.equal(input, await page.ev(`fetch("pkg/projects/aoc/examples/${file}").then((r) => r.text())`), `${name}: the input box has the example`);
     assert.equal(await page.ev(`document.getElementById("run").title`), `Run Aoc.Year${year}.Day0${day}.main (Ctrl+Enter)`);
@@ -3207,6 +3223,34 @@ test("in a project, an error in the day's program is underlined", async (page) =
   assert.equal(await page.ev(`window.editor.stats.restarts`), 0, "the server didn't crash");
 }, { ms: 280000 });
 
+// SW-1404: an AoC day is opened as files of its project, so an edit of a proof is re-checked through the
+// project session (the whole project's check cache), not as a lone file that is elaborated afresh. A lone
+// file would be published under a name that is not the project's path for the file.
+test("an AoC day opens as project files, and an edit of a proof is checked again at once", async (page) => {
+  await page.open({ hash: "#aoc/2026/day01" });
+  await page.until(`/checked by the kernel|goals? open/.test(document.getElementById("status").textContent)`, 240000, "the first check");
+  await page.until(`window.editor.stats.idle`, 120000, "the day's check to end");
+  const dir = "src/Aoc/Year2026/Day01/";
+  const files = await page.ev(`[...document.querySelectorAll("#filetree .file")].map((f) => f.title)`);
+  assert.ok(files.length > 1, `the day is shown with its project's files: ${files}`);
+  await openFromTree(page, dir + "Proofs/Part1.sw");
+  await page.until(`document.querySelector('#filetabs [aria-selected="true"]').firstChild.textContent === "Proofs/Part1.sw"`, 10000, "the proof file");
+  const published = await page.ev(`[...new Set(window.editor.stats.published.map((p) => p.uri))].filter((u) => u.includes("Year2026/Day01/"))`);
+  assert.ok(published.length > 0 && published.every((u) => u.includes("/Aoc/Year2026/Day01/") || u.includes("Year2026/Day01")), `published under the project's paths: ${published}`);
+  assert.ok(await page.ev(`document.getElementById("check-project") && !document.getElementById("filebar").hidden`), "the page is in project mode");
+  const own = await sourceText(page);
+  const before = await page.ev(`window.editor.stats.publishedTotal`);
+  await page.ev(`window.editor.resetPhases()`);
+  const t = Date.now();
+  await page.setSource(own + "\n-- an edit\n");
+  await page.until(`window.editor.stats.published.some((p) => p.n > ${before} && p.uri.includes("Proofs/Part1.sw"))`, 60000, "diagnostics for the edit");
+  const ms = Date.now() - t;
+  console.log(`    (an edit of Proofs/Part1.sw published after ${ms} ms; phases: ${JSON.stringify(await page.ev(`window.editor.stats.phases`))})`);
+  // Timings are noisy; this bound is several times what the project session takes and well under a lone file's.
+  assert.ok(ms < 2500, `the edit is checked within 2.5 s: ${ms} ms`);
+  assert.equal(await page.ev(`window.editor.stats.restarts`), 0, "the server didn't crash");
+}, { ms: 400000 });
+
 // The page asks the compiler's worker for the project's outline after each
 // pause in typing (index.html's `render`), and the outline parses every file
 // of the project: about 400 ms for the AoC project here. A newer outline used
@@ -3599,6 +3643,22 @@ test("a link to a line of another file opens it in a tab and the tree, with the 
   // The day's own folder is open in the tree, other years' are not.
   assert.equal(await page.ev(`document.querySelector('#filetree [data-folder="${DAY1.slice(0, -1)}"]').getAttribute("aria-expanded")`), "true");
   assert.equal(await page.ev(`document.querySelector('#filetree [data-folder="src/Aoc/Year2025"]')?.getAttribute("aria-expanded")`), "false");
+}, { ms: 120000 });
+
+test("a line link's short path is relative to the day's folder, and an unknown file says so", async (page) => {
+  await page.open({ hash: "#aoc/2026/day01:Proofs/Part1.sw:15" });
+  await page.until(DAY2_TABS_READY, 60000, "the day's tabs and tree");
+  const part1 = DAY1 + "Proofs/Part1.sw";
+  await page.until(`document.querySelector('#filetabs [aria-selected="true"]')?.dataset.path === ${JSON.stringify(part1)}`, 60000, "the linked file");
+  assert.equal(await sourceText(page), await bundled(page, part1));
+  await untilCaret(page, 10000, "line 15", "t === 15");
+  // The address bar gets the path from the project root, which is what lineHashFor writes.
+  assert.equal(await page.ev(`location.hash`), `#aoc/2026/day01:${part1}:15`);
+  // A path that matches no file says so, and stays on the entry's own file.
+  await page.ev(`location.hash = "#aoc/2026/day01:Proofs/Nope.sw:15"`);
+  await page.until(`/No such file/.test(document.getElementById("link-notice").textContent)`, 10000, "the file notice");
+  assert.match(await page.ev(`document.getElementById("link-notice").textContent`), /No such file: Proofs\/Nope\.sw/);
+  assert.equal(await page.ev(`location.hash`), "#aoc/2026/day01");
 }, { ms: 120000 });
 
 async function main() {

@@ -346,6 +346,13 @@ pub fn hover_at(
         }
         return Some(hover_of(&r));
     }
+    // An operator's own token (a name's is found above): the function it
+    // stands for.
+    if let Some(shown) =
+        text.and_then(|t| crate::operator_hover::hover_for(file, t, line, character))
+    {
+        return Some(shown);
+    }
     if let Some(shown) =
         text.and_then(|t| crate::comprehension_hover::hover_for(t, line, character))
     {

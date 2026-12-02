@@ -520,6 +520,8 @@ pub(crate) fn variant_update(
     let Value::Data(d, args) = force(&g, ty.clone())? else {
         unreachable!("only called on a data type")
     };
+    let span = crate::records::fields_span(cx, fields);
+    cx.e.check_abstract(d, span, crate::abstract_types::Use::Update)?;
     let shared = cx.e.shared_fields(d)?.shared;
     let data = g.data(d);
     let type_name = crate::scope::display(&cx.e.data_key(d)).to_string();

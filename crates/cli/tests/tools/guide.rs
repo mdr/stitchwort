@@ -103,6 +103,10 @@ fn normalised(text: &str) -> String {
 /// Whether `line` starts the top-level declaration called `name`.
 fn declares(line: &str, name: &str) -> bool {
     let line = line.strip_prefix("export ").unwrap_or(line);
+    let line = (line
+        .strip_prefix("abstract ")
+        .or_else(|| line.strip_prefix("opaque ")))
+    .unwrap_or(line);
     [
         "def ",
         "theorem ",

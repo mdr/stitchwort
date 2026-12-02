@@ -1,0 +1,2 @@
+# expect-error: E-ABSTRACT
+# A Tally's function unfolded with `unfolding` outside its home, Counts: sealed (D3868).

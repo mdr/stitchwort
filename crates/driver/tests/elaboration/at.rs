@@ -311,3 +311,84 @@ fn hover_on_a_library_function_does_not_write_names_longer() {
     let hover = at::hover_at(&file, &place, Some(source), line, col, None).expect("a hover");
     assert!(!hover.markdown.contains("Std.Effect"), "{}", hover.markdown);
 }
+
+const OPERATORS: &str = "namespace Demo
+
+def backFromRed (count: Nat) (index: Nat): Nat := (count - index) % count
+
+def sameAs (a: Nat) (b: Nat): Bool := a == b
+
+def isIn (x: Nat) (xs: List Nat): Prop := x ∈ xs
+
+def piped (xs: List Nat): Nat := xs |> List.length
+
+def total (a: Nat) (b: Nat): Nat := a + b
+
+def smaller (a: Nat) (b: Nat): Prop := a < b
+
+def both (p: Bool) (q: Bool): Bool := p && q
+
+def joined (xs: List Nat) (ys: List Nat): List Nat := xs ++ ys
+";
+
+/// The hover on the first `needle` of the operators' source, shifted by
+/// `shift` columns.
+fn operator_hover(needle: &str, shift: usize) -> String {
+    let file = answers(OPERATORS);
+    let place = Place::Program("demo.sw".into());
+    let (line, col) = at_text(OPERATORS, needle, shift);
+    at::hover_at(&file, &place, Some(OPERATORS), line, col, None)
+        .map(|h| h.markdown)
+        .unwrap_or_default()
+}
+
+/// An operator's token shows the function it stands for, as the function's
+/// own name does: its header and its doc (SW-5527).
+#[test]
+fn hover_on_an_operator_shows_the_function_it_calls() {
+    let hover = operator_hover("% count", 0);
+    assert!(
+        hover.contains("def Std.Nat.mod (n: Nat) (divisor: Nat): Nat"),
+        "{hover}"
+    );
+    assert!(hover.contains("the remainder of"), "{hover}");
+    let hover = operator_hover("+ b", 0);
+    assert!(
+        hover.contains("def Std.Nat.add (m: Nat) (n: Nat): Nat"),
+        "{hover}"
+    );
+    let hover = operator_hover("- index", 0);
+    assert!(hover.contains("def Std.Nat.sub"), "{hover}");
+    // `==` is decided: the `Bool` of a decision procedure.
+    let hover = operator_hover("== b", 0);
+    assert!(hover.contains("Std.Decidable.holds"), "{hover}");
+    assert!(hover.contains("Bool"), "{hover}");
+    // `∈` is `List.Mem`, found as a name.
+    let hover = operator_hover("∈ xs", 0);
+    assert!(hover.contains("def Std.List.Mem"), "{hover}");
+}
+
+/// An operator that is no function shows its type and what it means.
+#[test]
+fn hover_on_a_built_in_operator_says_what_it_is() {
+    let hover = operator_hover("|> List", 0);
+    assert!(hover.contains("first explicit argument"), "{hover}");
+    let hover = operator_hover("< b", 0);
+    assert!(hover.contains("Prop"), "{hover}");
+    assert!(hover.contains("Is less than"), "{hover}");
+    let hover = operator_hover("&& q", 0);
+    assert!(hover.contains("Bool"), "{hover}");
+    assert!(hover.contains("both"), "{hover}");
+    let hover = operator_hover("++ ys", 0);
+    assert!(hover.contains("List Nat"), "{hover}");
+    assert!(hover.contains("Joins"), "{hover}");
+}
+
+/// Off the operator, a hover is what it was: the operand's.
+#[test]
+fn hover_beside_an_operator_is_the_operand_s() {
+    let hover = operator_hover("count - index", 1);
+    assert!(hover.contains("Nat"), "{hover}");
+    assert!(!hover.contains("Std.Nat.mod"), "{hover}");
+    assert!(!hover.contains("Std.Nat.sub"), "{hover}");
+}

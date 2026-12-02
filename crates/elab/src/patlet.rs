@@ -467,6 +467,7 @@ fn destructure(cx: &mut Ctx, p: &Pattern, level: usize, lets: &mut Lets) -> Resu
         Pattern::Record { .. } if crate::reading::test_fact(cx, &ty)?.is_some() => Ok(false),
         Pattern::Record { fields, rest, span } => {
             let pattern = cx.e.record_pattern(fields, *rest, *span, Some(&ty))?;
+            (cx.e).check_abstract(pattern.data, *span, crate::abstract_types::Use::Match)?;
             let Value::Data(_, params) = ty else {
                 unreachable!("`record_pattern` accepts only a record type")
             };
@@ -492,7 +493,7 @@ fn destructure(cx: &mut Ctx, p: &Pattern, level: usize, lets: &mut Lets) -> Resu
         }
         Pattern::Ctor(n, args, span) => {
             let (data, accessors) = proof_ctor(cx, &n.text).expect("checked by `applies`");
-            cx.e.ctor_named(&n.text, n.span)?;
+            cx.e.pattern_ctor_named(&n.text, n.span)?;
             // A test fact is taken apart by what its test reads as
             // (docs/proposals/bool-as-proposition.md §6.1), bound to a
             // hidden variable the accessors then project.

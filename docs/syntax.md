@@ -58,7 +58,7 @@ Whitespace around `:` doesn't matter to the parser: `(n : Nat)`, `(n: Nat)` and 
 
 ## Doc comments
 
-A declaration's **doc** is the comment above it (docs/proposals/documentation.md; stage 1a, SW-1018). No syntax is new: `--|` is a `--` comment, and the compiler ignores both. Tools read the text when they show it: `stitchwort search` prints a one-line summary under each result, `check --index` gives each symbol its `doc`, `summary` and `docMarker`, `stitchwort doc NAME` prints the full doc with the declaration's examples and theorems (below), and the language server shows the full doc when you hover a name (the playground shows only the summary).
+A declaration's **doc** is the comment above it (docs/proposals/documentation.md; stage 1a, SW-1018). No syntax is new: `--|` is a `--` comment, and the compiler ignores both. Tools read the text when they show it: `stitchwort search` prints a one-line summary under each result, `check --index` gives each symbol its `doc`, `summary` and `docMarker`, `stitchwort doc NAME` prints the full doc with the declaration's examples and theorems (below), and the language server shows the full doc when you hover a name (the playground shows only the summary). Hovering an operator (`%`, `==`, `+`, `∈`, …) shows the function it calls at that use, as hovering its name would, with its doc (`a % b` on numbers is `Nat.mod`); an operator that is no function (`|>`, `&&`, `++`, `=`, `..<`) shows the type of the operation and a line saying what it means (SW-5527).
 
 ```
 --| Keeps the `Some` results, in order.
@@ -1528,6 +1528,52 @@ theorem doubleTwo: double 2 = 4 := rewrite double.unfold then byComputing
 - `opaque` and `unfolding` are keywords.
 
 Examples: `examples/accept/opaque-*.sw`, `examples/reject/opaque-*.sw`.
+
+## Abstract types
+
+(D3867, D3868; docs/proposals/abstract-types.md.) **`abstract type`** hides
+a record's fields or a data type's constructors outside the type's
+**home**: the namespace that declares it and the namespaces beneath it (in
+the standard library, the type's own namespace, `Std.Bag`). Inside the home
+it is an ordinary type. Outside, it is used only through the functions and
+lemmas the home declares.
+
+```
+namespace Counts
+
+abstract type Tally = { yes: Nat, no: Nat }
+
+def Tally.empty: Tally := { yes = 0, no = 0 }
+def Tally.yeses (tally: Tally): Nat := tally.yes
+theorem Tally.yesesEmpty: Tally.empty.yeses = 0 := byComputing
+```
+
+- On a record, a data type or a `new type`; on a type synonym it's
+  `E-PARSE` (a synonym has nothing to hide). `abstract` is a keyword only
+  before `type`.
+- **Hidden outside the home** (`E-ABSTRACT`): building a value from its
+  fields or constructors, reading a field (`tally.yes`), updating one
+  (`{ tally | yes = 0 }`), and taking one apart with `match`, a pattern
+  (`let { yes, .. } := tally`) or `cases`. The message lists the type's
+  functions, and says that if none fits, a function is missing from the
+  home.
+- **Sealed functions** (D3868, compute on values, not on variables): every
+  `def` in the home is opaque, and unfolds the home's earlier ones. Outside
+  the home, naming one in `unfolding` or using its generated equations
+  (`f.unfold`, `f.eqK`, `f.induct`) is `E-ABSTRACT`, so a proof about a
+  variable uses the home's lemmas, and `byComputing` on a variable is
+  stuck (`E-REFL`, whose notes list the lemmas). A **closed** equation (no
+  variables, its type data all the way down, such as `Nat` or `List Bool`)
+  still computes: `byComputing` proves `(count [True, False]).yeses = 1`
+  with a generated helper theorem that unfolds the sealed functions it
+  reaches. Running a program ignores all of this.
+- No derived `Eq`, `Show`, `Ord`, `Finite` or `Decide` instances: the home
+  declares those it wants, with its own functions.
+- The flag is in no content hash; it is in the namespace's interface, so a
+  dependent is rechecked when it changes.
+
+Examples: `examples/projects/accept/abstract-type`,
+`examples/projects/reject/abstract-type-*`.
 
 ## Generated equations
 
