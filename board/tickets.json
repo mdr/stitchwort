@@ -37838,7 +37838,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §3.4, §4 L9; cost-bounds.md stage 6). D3881 (Matt, 2 Dec 2026): tighten day 1 with stage 6, started in the same wave.\n\nPart 1 merged (balance theorems, height ≤ 3·log2(size+1)+2; 490 lines vs ~900 estimated). Balance as a Map.Raw field is on lane/SW-5612-field (1a1991ac2): moves 1077 prelude hashes and revisits D865 → D3882 for Matt. Model result: Opus, worked, 17 min (est. 90).",
+      "body": "AoC bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §3.4, §4 L9; cost-bounds.md stage 6). D3881 (Matt, 2 Dec 2026): tighten day 1 with stage 6, started in the same wave.\n\nPart 1 merged (balance theorems, height ≤ 3·log2(size+1)+2; 490 lines vs ~900 estimated). Balance as a Map.Raw field is on lane/SW-5612-field (1a1991ac2): moves 1077 prelude hashes and revisits D865 → D3882 for Matt. Model result: Opus, worked, 17 min (est. 90).\n\nD3882 (Matt, 2 Dec 2026 18:21): accept: balance becomes a Map.Raw proof field. Lane resumed to finish lane/SW-5612-field (hashes, docs).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": [
