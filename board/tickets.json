@@ -35304,7 +35304,7 @@
     {
       "id": 5473,
       "title": "test:all red: search_bench::proof_uses_find_their_lemma_among_the_first_ten hits 'internal error: projecting field 0 of a constructor' (crates/core/src/value.rs:3978) checking Std.Bool.inspect (used in Std.Text.linesFrom.induct) against Std.Doc.Proofs.readsMaybeNil: an internal error in evaluation, likely pair eta (SW-1851) projecting from a constructor; reproduce, find the term, fix",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5473",
       "labels": [
@@ -35313,7 +35313,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n",
+      "body": "Found by task test:all at 54e14d3d1, 1 Dec 2026 22:59-01:22 (D3854); log /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/test-all-2026-12-01.log. Rerun only this test. Read the assertion and the day's merges (pair eta SW-1851, SW-5451/5454/5466 inference, composition SW-5431, L-COMPOSE) before bisecting.\n\nLane (Opus, 2 Dec, ~30 min of 60 est.): cause is the unifier, not eta. first_order (?m … x = f … y) paired List Char-typed and List Told-typed arguments because types_apart compared only outermost forms (List = List); a Char unknown got MaybeGap, and afresh's re-evaluation projected Char.code from a Told constructor. Pair eta by shape (SW-1851) only made the ill-typed solution panic where it used to stay stuck. Fix: types_apart compares the arguments of two applications of one data type (unify.rs). Tests: search_bench::proof_use_of_inspect_in_lines_from_searches_without_internal_errors (fails before, ~30 s), examples/reject/unify-last-arguments-data-arguments-differ.sw (before: the message showed the bad solution True.code = True.code).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -35440,7 +35440,7 @@
     {
       "id": 5481,
       "title": "fuzz:elab internal error: 'variable at level 18446744073709551615 read back with 0 in scope' (value.rs:5545, a level of -1 quoted outside its context) on a mutation of accept/field-defaults.sw",
-      "status": "doing",
+      "status": "review",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5473",
       "labels": [
@@ -35449,7 +35449,7 @@
         "sev:major"
       ],
       "epic": "elaborator-kernel",
-      "body": "Reproduce: task fuzz:elab CASES=15000 SEED=0x12021 (case 14082, rng state 0x83f960a481f82f4c, from accept/field-defaults.sw); FUZZ_CASE-style replay if the harness offers one. Found overnight 2 Dec 2026 at 54e14d3d1 (D3854). Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-replay.log. Possibly related to SW-5473 (also an internal error in evaluation after the day's eta/inference merges).\n",
+      "body": "Reproduce: task fuzz:elab CASES=15000 SEED=0x12021 (case 14082, rng state 0x83f960a481f82f4c, from accept/field-defaults.sw); FUZZ_CASE-style replay if the harness offers one. Found overnight 2 Dec 2026 at 54e14d3d1 (D3854). Log: /private/tmp/claude-550/-Users-agent-repos-mdr-stitchwort/8230e28a-2fab-4832-920d-c5160adb7e00/scratchpad/fuzz-2026-12-02/elab-replay.log. Possibly related to SW-5473 (also an internal error in evaluation after the day's eta/inference merges).\n\nLane (Opus, 2 Dec): defaults::construct put unused() in env for a field no later field type mentions, but ctor_with_defaults evaluates the result indices in that env; a field only the result mentions (Floor [n] [m] {below: Tower m, name := …}: Tower (Succ n)) gave a wrong type and the mismatch message panicked reading the placeholder. Fix keeps such fields, as check.rs's plain path already did. Test: examples/accept/field-default-index-field.sw (panics before). Not related to SW-5473 beyond both being internal errors.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
