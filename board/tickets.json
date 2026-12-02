@@ -1,5 +1,5 @@
 {
-  "next": 5621,
+  "next": 5622,
   "tickets": [
     {
       "id": 47,
@@ -37972,6 +37972,22 @@
       ],
       "epic": "test-infra",
       "body": "Overmind's rolling check of c60b8e56a, 2 Dec 2026 18:46. Last passing: 9d3d3fece.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5621,
+      "title": "Compiler-tree span check: a statement 'X.time ∈ Cost.O (…) where n := …' lowered its ∈ and Cost.O … with spans matching no tree node (16 hits); fixed in the SW-5620 lane (size lets take the bound's own span)",
+      "status": "review",
+      "agent": "Sonnet",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium"
+      ],
+      "epic": "test-infra",
+      "body": "Overmind's rolling check of c60b8e56a, tree step, 2 Dec 2026 18:55; last passing 9d3d3fece. Fixed on lane/SW-5620 (1f13e3b79).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
