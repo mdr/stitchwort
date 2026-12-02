@@ -1,6 +1,8 @@
 # Abstract types: hiding a library type's representation (SW-1065)
 
-**Status:** proposed, 2 December 2026: D3867-D3869 for Matt. A paper lane: nothing in
+**Status:** 2 December 2026: D3867 yes, D3869 Bag only as a pilot; D3868 open, with a
+new recommendation in §6a (compute on values, not on variables), which replaces option
+B's "bodies compute" wherever the two differ. A paper lane: nothing in
 the tree changed. Follows D2171 (undecided) and D2893 (`private-helpers.md` §5:
 construction privacy is its own enforced feature, sharing only the owning-namespace
 boundary with `@[internal]`).
@@ -324,6 +326,191 @@ For scale: D3736's `E-PROOF-PRIVATE`, a similar name-resolution check, was decid
 Stage 1 alone changes nothing for users; stage 2 is the first visible slice, and tests
 whether §5.4's checklist is enough.
 
+## 6a. D3868: compute on values, not on variables
+
+Added 2 December 2026. It replaces option B's "bodies compute" and §5.2's goal note;
+§5.1, §5.3's elaborator check and §5.4-§5.5 stand. Matt (2 Dec): "whatever we need to
+reason about the implementation as an abstract type should be provided by the lemmas".
+
+### The rule
+
+Outside an abstract type's home, the home's functions (**sealed** below) compute only
+inside a **closed computation**: an equation whose two sides have no variable in them
+and whose type is data all the way down, with no function type inside it and not `Prop`
+or `Type` itself (`Nat`, `Bool`, `List (Nat, Text)`, `Bag Nat`; not `Bag Nat → Nat`).
+Everywhere else a call of one is stuck, like a call of a
+function variable: `(bag.add 3).count 3`, `(Bag.empty.add x).count x` and `Bag.fromList
+[x, ..xs]` stay exactly as written, and a proof about them uses a lemma. A value is
+"closed" by what the term mentions, so `let b := [1, 3].toBag` then `b.count 3` is a
+value, and a goal that becomes closed after `rewrite h` is one too.
+
+### The mechanism: what exists, plus three elaborator rules
+
+The checker already has the hard part [checked]. `opaque def` makes a call neutral in
+the kernel's one evaluator (`value.rs:4570`, `hidden`), which conversion, the unifier,
+`rewrite`, `match`/`cases`, `walk` and `byComputing` all compute through, so one switch
+covers them. A declaration's `unfolding` list is the kernel-checked way back
+(`docs/core.md`, "Opaque definitions", rules 1-4); tests and `run` ignore opacity (rule
+5); and the elaborator and kernel already single out a closed `byComputing` ("no
+unknown or variable left in either" side, `check.rs:8047`).
+
+On a scratch type with `opaque def` functions (`Tally.empty`, `.add`, `.count`)
+[measured]: a test of `(Tally.empty.add 3).count 3 == 1` passes; the same as a theorem
+by `byComputing` fails without a list and checks with `unfolding Tally.count`; `∀ t,
+(t.add 3).count 3 = t.count 3 + 1 := byComputing` fails, showing the goal as written. So:
+
+1. **Sealing.** Each `def` in an abstract type's home is checked as `opaque def`, with
+   the home's earlier functions in its `unfolding` list; the home's theorems get the
+   same list. Inside the home, proofs unfold on variables as today.
+2. **No way in from outside.** Outside the home, `unfolding f` and the generated
+   `f.unfold` / `f.eqN` of a sealed `f` are `E-ABSTRACT` (today `rewrite
+   Tally.bump.unfold` from another namespace checks [measured]).
+3. **Closed computations get the list automatically.** Where the elaborator must prove
+   a closed computation that mentions a sealed function (a `byComputing`, a `decide`,
+   the last step of a `rewrite`), it lifts it into a generated theorem of its own, whose
+   list is every sealed function the computation can reach, and uses that. The list
+   must be the whole reach: with `Tally.bump` calling an opaque `base`, `unfolding
+   Tally.bump` alone is stuck on `base` [measured].
+
+**Where it is checked.** All three rules are the elaborator's; the kernel is not
+changed, and sees only `opaque` marks and `unfolding` lists, under today's rules. So it
+is sound for §5.3's reason: only fewer proofs are accepted.
+
+**Is the line robust?** The kernel's opacity is absolute, so no trick inside a proof (a
+`let`, a lambda, a helper) unfolds a sealed function; the only door is rule 3. A list
+covers a whole declaration, so the door must be narrow: with a list, `(t => (t.add
+3).count 3) = (t => …) := byComputing` checks today [measured], a fact about a variable
+written as a closed term. Hence "data all the way down": such a term computes to plain
+data, and comparing data never goes under a binder (a proof field is never looked at). Stating rule 3's
+theorem as `term = the value the elaborator computed` closes the one contrived case
+left (both sides stuck on the caller's own opaque function applied to lambdas)
+[inferred].
+
+**What it doesn't reach.** (a) A value inside a goal with variables elsewhere: `n + [1,
+3].toBag.count 3 = n + 1 := byComputing` fails (the probe's `openSub` [measured]); the
+user states the closed part first (`let three: [1, 3].toBag.count 3 = 1 :=
+byComputing`) and rewrites. The elaborator could do that step itself; build it only if
+the pilot meets the case. (b) Types: a signature is checked with every opaque
+definition hidden, so `Vec [1, 3].toBag.size Nat` is not `Vec 2 Nat`; no such use is
+known [not measured].
+
+**The alternative, a kernel rule** ("a sealed call unfolds when all its arguments are
+closed values") reaches (a) and (b), but makes the kernel's evaluator walk each
+argument (a whole map, at every `add` of a fold) or keep a closed bit on every value,
+for a rule that guards no soundness property. Not recommended; it could replace rule 3
+later without changing what users write.
+
+**Cost on today's checks** [inferred]: none without an abstract type. With one, a stuck
+call is compared by its arguments, not unfolded into the map, which is cheaper; closed
+computations do today's work. Each sealed function's hash changes once (the opaque flag
+is hashed); the `abstract` mark itself stays out of hashes (§5.2).
+
+### Is it the right balance? [measured, by grep; the real count needs a run]
+
+- Outside std, no proof names a generated equation of a Bag, Set or Map function
+  (`Bag.f.unfold`, `.eqN`: 0 lines in `aoc`, `games`, `tools`, `examples`).
+- Unfolding on a variable is mostly useless for these types already:
+  `(bag.add 3).count 3 = bag.count 3 + 1 := byComputing` fails today, stuck in `Map`'s
+  quotient (§2.3). Of Bag's 47 theorems, three are `byComputing` over a variable
+  (`countEmpty`, `sumEntries`, one `calc` step), all in the home.
+- 30 AoC files use Bag. Which of their proofs lean on an unfolding without naming it
+  (a `byComputing` that silently opens `Bag.singleton`) grep can't find. The
+  measurement is stage 1's first step: mark Bag's functions `opaque` in a scratch std
+  and check those 30 files (a verifier or Overmind job); each failure is a missing lemma.
+- Where unfolding on a variable *is* useful, a lemma states it better. Two kinds:
+  - a function written with other API functions: `Bag.singleton x = Bag.empty.add x`,
+    `bag.add x = bag.addCount x 1`. One named theorem each, `byComputing` in the home.
+  - a function over a list or number, one step per case: `[].toBag = Bag.empty` and
+    `[x, ..xs].toBag = xs.toBag.add x`. **Std has neither today** (no `fromListCons`,
+    `fromListNil` or `toBagCons` under `std/Bag` [measured]); callers get there through
+    `Bag.countFromList` and `Bag.ext`, or by unfolding to `foldLeft`.
+
+**The completeness rule**, replacing §5.4's items 2-4 (1, 5 and 6 stand). An abstract
+type names its **primary readers**, the functions that decide a value (`count` for
+Bag, `get` for Map, `contains` for Set), and owes:
+
+1. **Extensionality** over them (`Bag.ext`).
+2. **Every other function through them**: for a function returning the type, each
+   primary reader of its result (`countAdd`, `countAddOther`, `countTake`,
+   `countFromList`); for any other reader, a statement in terms of the primary ones
+   (`containsReads`, `memEntries`, `sizeToList`).
+3. **Case equations**: for each function taking a list, number or option, one equation
+   per constructor of that argument, in API terms (`toBagNil`, `toBagCons`).
+4. **Defining equations between API functions** (`singletonAdd`), as named theorems.
+5. **Nothing else.** No lemma's statement mentions a hidden field or constructor (the
+   leak report of §5.4), and generated `f.unfold`s are not part of the API.
+
+Why that is enough [inferred]: by 1, an equation between two values is an equation
+between primary readings; by 2-4 every reading of an API expression rewrites to
+readings of its variables; closed terms compute. A report can test it: the home's
+theorems after its core block (ext and the reader lemmas) should check with the
+functions sealed against *them* too.
+
+### Goals and errors
+
+A stuck goal prints as the user wrote it, so §5.2's goal note and its "doesn't paste
+back" exception are not needed. The message, extending today's `E-REFL` notes:
+
+```
+[E-REFL] `byComputing` can't prove this
+  `(bag.add 3).count 3` and `bag.count 3 + 1` aren't equal
+  Note 1: `Bag.count` and `Bag.add` are functions of the abstract type `Bag`. Outside
+          `Std.Bag` they compute only on values with no variables in them; `bag` is a variable
+  Note 2: lemmas about `Bag.count` of `Bag.add`: `Bag.countAdd`, `Bag.countAddOther`, `Bag.countAddAny`
+  Note 3: if none says what you need, a lemma is missing from `Bag`: add it in `Std.Bag`,
+          stated with `Bag`'s functions only
+```
+
+Note 2 lists the home's theorems whose statements mention the stuck functions. For
+case (a) above, Note 1 says which part is a value and to state it on its own.
+
+### Tests, examples and instances
+
+- **Tests and `run`**: unchanged, opacity is ignored while a program runs [measured].
+- **Examples** (`theorem X.yExample: [1, 3].toBag.count 3 = 1 := byComputing`) and
+  **instances on concrete values** (`([1, 3].toBag == [3, 1].toBag) = True`) are closed
+  computations: rule 3. `show` runs. `decide` on a closed proposition should take the
+  same route [inferred: check in stage 1 how `decide`'s term is built].
+- **Instances can't be sealed** (`opaque instance` is `E-PARSE`), so an instance in the
+  home must be written with sealed functions. `Bag.instOrd` is `Ord.byKey (bag =>
+  bag.counts) …` (`Bag.sw:166`), which would unfold `a < b` to a comparison of maps for
+  callers; it becomes `Ord.byKey Bag.toMap …` or goes through a sealed function. The
+  leak report should cover instances.
+
+### Precedent [cited, fetched 2 December 2026]
+
+No system read does exactly this (bodies hidden, closed data computations let through
+automatically). The nearest:
+
+| System | What it does | Like this? |
+| --- | --- | --- |
+| Rocq's kernel [R2] | A `fix` reduces only "when the structural argument … starts with a constructor", a restriction "needed in order to keep strong normalization" | By the argument's shape, but its head only, and for termination, not abstraction |
+| Lean, `decide` [L5] | Works by "reducing that instance to evaluate the truth value"; "The target is not allowed to contain local variables or metavariables" | A closed-only evaluator. Whether it unfolds irreducible definitions [L3] was not on the page [unverified] |
+| Dafny [D2, D3] | Functions unroll "only once"; opaque ones "behave like uninterpreted functions"; a later encoding "lets the SMT solver evaluate 'safe' function applications while guarding against matching loops for others" | Closest in spirit: automatic computing where it is safe. That "safe" means literal arguments is in the paper's body, which I couldn't fetch [unverified] |
+| Agda, `opaque` [A3] | "Outside of `opaque` blocks, these behave like postulates"; the unfolding set "is per-*block*"; opaque definitions "do not reduce in type signatures, even inside opaque blocks" | Stitchwort's `opaque def`, including the types rule. No exception for closed terms on the page |
+
+Lean's smart unfolding looks like the same idea in its elaborator, not unfolding into
+a stuck `match` [inferred from one docstring]: "`match` expressions marked with
+`markSmartUnfoldingMatch` (*) must be reduced" [L4]. Lean 4.9's irreducible
+well-founded definitions [L3] and Rocq's `Qed` [R3] are the designs this rule is
+measured against (read by the orchestrator, not re-read here). F\*'s `normalize_term`
+was not read [unverified].
+
+### Process: a lemma found missing mid-proof
+
+Recommended: **the lane adds it, in the same lane**, when it is a theorem, not a new
+function; its statement uses only the type's public functions (the leak check); it
+goes in the type's std file with a doc comment; and the lane's report lists it, so
+review reads the statement as it does any new theorem (D2436). The lane **stops and
+reports** when the fact needs a new function or can only be stated with the
+representation: those are API design. Stopping for every lemma would stall a day on a
+one-line theorem; Matt: "if we don't have a lemma, we can always upgrade the standard
+library".
+
+**Cost** [estimated, agent time]: stage 1 of §6 grows from 90 to about 150 minutes
+(Opus): sealing, the two refusals, rule 3's theorem, the message. Stage 2 (Bag) grows by
+the measurement run and its lemmas: `toBagNil`, `toBagCons`, `singletonAdd`, `Bag.instOrd`.
+
 ## 7. Questions for Matt
 
 - **D3867: add `abstract type`, one switch per type?** *Problem:* callers reach inside
@@ -335,13 +522,29 @@ whether §5.4's checklist is enough.
   behind its lemmas. [rec: yes, with the word `abstract`: OCaml's, Agda's and Dafny's
   for this; `opaque` already means "the body doesn't unfold", and `private` would
   suggest the type's name is hidden]
-- **D3868: do the type's functions still compute for outside proofs?** *Problem:* the
-  alternative (option C) seals bodies too, as Agda, Rocq and Lean's modules do; it
-  keeps goals clean but breaks `[1, 3].toBag.count 3 = 1 := byComputing` outside std.
-  *Change:* none beyond D3867: names hidden, bodies compute, a note on goals that show
-  the insides; `opaque def` stays the per-function tool. *Should do:* every proof by
-  computation keeps working; some open-term proofs can still lean on how a function is
-  written, as with any std function today. [rec: yes, names only]
+- **D3868: do the type's functions still compute for outside proofs?** (§6a; this
+  replaces the first answer, "names only".) *Problem:* if bodies compute everywhere,
+  outside proofs can lean on how a function is written, and goals show the insides
+  (`Quot.lift …`); if they never compute (Agda, Rocq, Lean's modules),
+  `[1, 3].toBag.count 3 = 1 := byComputing` breaks outside std. *Change:* outside the
+  home, the type's functions compute on values and are stuck on variables: tests,
+  examples and `byComputing` on a closed computation work as now; a proof about a
+  variable bag uses the lemmas, and neither `unfolding` nor `f.unfold` opens the
+  functions from outside. Built from `opaque def` and `unfolding` lists, which exist;
+  no kernel change. *Should do:* callers' proofs depend only on the lemmas, so std can
+  change a representation by re-proving them; stuck goals read as written, with the
+  lemmas named. *Costs:* about an hour more in stage 1 [estimated]; std owes the
+  lemmas of §6a's completeness rule (for Bag, at least `toBagNil`, `toBagCons`,
+  `singletonAdd`); a value inside a goal that has variables elsewhere must be stated on
+  its own first; how many AoC proofs break is not known until the stage 1 run over
+  the 30 files that use Bag. [rec: yes, values not variables]
+- **D3870 (number to confirm): may a lane add a missing lemma to an abstract type
+  itself?** *Problem:* sealed functions make a missing lemma a hard stop in the middle
+  of a proof. *Change:* the lane adds it in the same lane if it is a theorem stated
+  with the type's public functions only, in the type's std file, and listed in its
+  report for review; it stops and reports if it needs a new function or the
+  representation. *Should do:* no lane waits on a one-line lemma; the API's shape
+  stays reviewed. [rec: yes]
 - **D3869: migrate std's Bag, Set and Map (stages 2-3), and leave Text open?**
   *Problem:* the feature does nothing until types use it, and each migration adds API
   first. *Change:* Bag as the pilot, then Set and Map; Text stays a visible list of
@@ -357,6 +560,14 @@ abstract type; the two std reports of §5.4.
 
 Fetched 2 December 2026.
 
+- [L3] Lean 4.9.0 release notes (well-founded definitions irreducible by default; `seal`, `unseal`): <https://lean-lang.org/doc/reference/stable/releases/v4.9.0/> (read by the orchestrator)
+- [L4] Lean API, `Lean.Meta.WHNF`, `smartUnfoldingReduce?`: <https://lean-lang.org/doc/api/Lean/Meta/WHNF.html>
+- [L5] Lean reference, tactic reference, `decide` (from character 200,000; the entry was cut off after its first paragraphs): <https://lean-lang.org/doc/reference/latest/Tactic-Proofs/Tactic-Reference/>
+- [A3] Agda 2.6.4 manual, "Opaque definitions": <https://agda.readthedocs.io/en/v2.6.4/language/opaque-definitions.html>
+- [R2] Rocq manual, "Inductive types and recursive functions", the fixpoint reduction rule (from character 100,000): <https://rocq-prover.org/doc/master/refman/language/core/inductive.html>
+- [R3] Chlipala, CPDT, "General Recursion" (`Qed` against `Defined`): <https://adam.chlipala.net/cpdt/html/GeneralRec> (read by the orchestrator)
+- [D2] Dafny, "Dafny compilation to Boogie" (fuel, opaque functions): <https://dafny.org/dafny/Compilation/Boogie>
+- [D3] Amin, Leino and Rompf, "Computing with an SMT Solver" (TAP 2014), abstract only: <https://www.microsoft.com/en-us/research/publication/computing-smt-solver/>
 - [L1] Lean reference, "Source Files and Modules": <https://lean-lang.org/doc/reference/latest/Source-Files-and-Modules/>
 - [L2] Lean reference, "Inductive Types" (structure constructors, private fields): <https://lean-lang.org/doc/reference/latest/The-Type-System/Inductive-Types/> (first 100,000 characters read)
 - [A1] Agda manual, "Abstract definitions": <https://agda.readthedocs.io/en/latest/language/abstract-definitions.html>
