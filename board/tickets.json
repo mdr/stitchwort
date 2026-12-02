@@ -1,5 +1,5 @@
 {
-  "next": 5503,
+  "next": 5507,
   "tickets": [
     {
       "id": 47,
@@ -35862,6 +35862,73 @@
       ],
       "epic": "diagnostics",
       "body": "From SW-5501's report, 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5503,
+      "title": "f.induct for a proposition guard (if x = y, if h: P) in a match on an expression; and a guarded alternative's hypothesis in a match on several expressions (both refuse with a reason today)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "proof-automation",
+      "body": "From SW-5492's report, 2 Dec 2026: needs the guard's decision term, which the lifted-match route lacks. Add a reject example for the proposition-guard refusal.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5504,
+      "title": "patlet::proposition misses a stuck call of a definition into Prop (FullyReacted (react polymer)); check_let may lose proof-mode handling for let (a, b) := … against such a goal",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5492, 2 Dec 2026: induct_match switched to cases::is_proposition, which asks the goal's type; patlet::proposition looks only at the head. Reproduce first.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5505,
+      "title": "rewrite with a lemma whose function argument can't be inferred reports a |> pipe mismatch that isn't in the source",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": "Overmind: .claude/worktrees/SW-5505",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC 2018 session (Matt), 2 Dec 2026, proving AoC 2026 day 2 part 2 (aoc/src/Aoc/Year2026/Day02/Proofs/Part2.sw, 1ea2c3ef9). `rewrite Map.getAlter bag next, found then …` with getAlter's f left to be inferred (goal has (bag.take next).get next; Bag.take = bag.alter color (match some | Some count if count > 1 => count - 1)) gave E-TYPE-MISMATCH 'the value piped in doesn't fit the function … |> passes the value as the first argument …' though the source has no |>. Passing the lambda explicitly fixed it. The message should name the rewrite, say the function argument couldn't be inferred, and point at syntax.md's 'write the program's lambda again'. Reproduce from the AoC file first.\n\nD3866 (Matt, 2 Dec 08:52): first Overmind build lane, monitored trial. Started ~09:05 on Overmind as a sonnet-lane; est. 40 min; branch lane/SW-5505 pushed to origin for review here.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5506,
+      "title": "Impossible cases not left out of a two-scrutinee match when a hypothesis relates them (remaining.length = moves)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "elaborator-kernel",
+      "body": "From the AoC 2018 session (Matt), 2 Dec 2026: in aoc/src/Aoc/Year2026/Day02/Proofs/Part2.sw rearrangeFromCorrect, `match moves, remaining with` with `length: remaining.length = moves` in scope: the cases Zero, [_, .._] and Succ _, [] are E-NONEXHAUSTIVE, though List.length is structural (core/Data.sw:85) so length computes to Succ (List.length _) = Zero and should be ruled out as syntax.md's 'Impossible cases' describes. Written out as arithmetic [length], they don't warn W-UNREACHABLE. Suspects: the hypothesis's direction (scrutinee on the right of =) or the order of refining two scrutinees. Reproduce with a minimal example first (both directions, one and two scrutinees).\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
