@@ -1449,10 +1449,14 @@ fn finish(
     )?;
     crate::probe::record_sides(cx, expr, op, &a, &b);
     let prop = Value::Sort(Sort::Prop);
-    match op {
-        BinOp::Lt | BinOp::Le => Ok((operator(cx, op, t, kind, a, b)?, prop)),
-        _ => equation(cx, op, a, b, t),
+    let (term, ty) = match op {
+        BinOp::Lt | BinOp::Le => (operator(cx, op, t, kind, a, b)?, prop),
+        _ => equation(cx, op, a, b, t)?,
+    };
+    if let (Term::Def(id), _) = term.spine() {
+        cx.e.note_operator(expr.span(), *id);
     }
+    Ok((term, ty))
 }
 
 /// K4 for a group (docs/proposals/postponement.md §5.4): a group that
@@ -2033,7 +2037,11 @@ fn build(
             let saved = std::mem::replace(&mut cx.span, span);
             let term = operator(cx, op, t, kind, a, b);
             cx.span = saved;
-            Ok(Term::Loc(span, Rc::new(term?)))
+            let term = term?;
+            if let (Term::Def(id), _) = term.spine() {
+                cx.e.note_operator(span, *id);
+            }
+            Ok(Term::Loc(span, Rc::new(term)))
         }
         Node::Neg(x, span) => {
             let x = build(cx, *x, t, kind, leaves)?;
@@ -2042,6 +2050,7 @@ fn build(
             } else {
                 builtin_def(cx, Builtin::IntNeg)?
             };
+            cx.e.note_operator(span, neg);
             Ok(Term::Loc(span, Rc::new(Term::app(Term::Def(neg), x))))
         }
     }

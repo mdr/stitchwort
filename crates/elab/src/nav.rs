@@ -72,6 +72,10 @@ pub(crate) struct Recorder {
     /// by the head's span: the defaults it used; and on a term a test fact
     /// was built from, what it built (`build.rs`).
     pub(crate) call_defaults: Logged<Span, String>,
+    /// The function an operator stands for, by the span of the whole
+    /// operation (`a % b`): the operator's own token isn't in the syntax
+    /// tree, so the language server finds it in the text.
+    pub(crate) operators: Logged<Span, Noted>,
 }
 
 impl Recorder {
@@ -198,6 +202,7 @@ pub(crate) struct Positions {
     expr_types: usize,
     expr_unfolded: usize,
     call_defaults: usize,
+    operators: usize,
 }
 
 impl Recorder {
@@ -233,7 +238,7 @@ impl Recorder {
     }
 
     /// The logged maps, with what each does in [`Logs`]'s methods.
-    fn logged(&mut self) -> [&mut dyn Logs<Positions = usize>; 7] {
+    fn logged(&mut self) -> [&mut dyn Logs<Positions = usize>; 8] {
         let Recorder {
             refs,
             local_types,
@@ -242,6 +247,7 @@ impl Recorder {
             expr_types,
             expr_unfolded,
             call_defaults,
+            operators,
             // Lists, cut back by `rewind`, or put back from the mark.
             pending: _,
             locals: _,
@@ -260,6 +266,7 @@ impl Recorder {
             expr_types,
             expr_unfolded,
             call_defaults,
+            operators,
         ]
     }
 }
@@ -280,6 +287,7 @@ impl Logs for Recorder {
             expr_types: self.expr_types.position(),
             expr_unfolded: self.expr_unfolded.position(),
             call_defaults: self.call_defaults.position(),
+            operators: self.operators.position(),
         }
     }
 
@@ -292,8 +300,9 @@ impl Logs for Recorder {
             expr_types,
             expr_unfolded,
             call_defaults,
+            operators,
         } = at;
-        let [a, b, c, d, e, f, g] = self.logged();
+        let [a, b, c, d, e, f, g, h] = self.logged();
         a.undo_to(refs)
             + b.undo_to(local_types)
             + c.undo_to(local_unfolded)
@@ -301,6 +310,7 @@ impl Logs for Recorder {
             + e.undo_to(expr_types)
             + f.undo_to(expr_unfolded)
             + g.undo_to(call_defaults)
+            + h.undo_to(operators)
     }
 
     fn set_generation(&mut self, g: Option<u32>) {
@@ -315,6 +325,7 @@ impl Logs for Recorder {
             + self.expr_types.entries()
             + self.expr_unfolded.entries()
             + self.call_defaults.entries()
+            + self.operators.entries()
     }
 
     fn bytes(&self) -> usize {
@@ -325,6 +336,7 @@ impl Logs for Recorder {
             + self.expr_types.bytes()
             + self.expr_unfolded.bytes()
             + self.call_defaults.bytes()
+            + self.operators.bytes()
     }
 
     fn distinct_keys(&self) -> usize {
@@ -335,6 +347,7 @@ impl Logs for Recorder {
             + self.expr_types.distinct_keys()
             + self.expr_unfolded.distinct_keys()
             + self.call_defaults.distinct_keys()
+            + self.operators.distinct_keys()
     }
 }
 
@@ -401,6 +414,10 @@ pub struct NavIndex {
     /// third is the type with an outermost `Not` written as `p → Void`
     /// (`not_unfolded`), when it has one.
     pub exprs: Vec<(Span, String, Option<String>)>,
+    /// The function each operation (`a % b`, by the span of the whole
+    /// operation) was elaborated to, as a reference whose span is the
+    /// operation's, not the operator's.
+    pub operators: Vec<NavRef>,
 }
 
 pub struct NavSymbol {
@@ -708,6 +725,33 @@ impl Elaborator {
         }
     }
 
+    /// The operation written at `at` (`a % b`, all of it) was elaborated to
+    /// a call of the definition `id`.
+    pub(crate) fn note_operator(&self, at: Span, id: DefId) {
+        let Some(nav) = &self.present.nav else {
+            return;
+        };
+        if nav.borrow().generated != 0 {
+            return;
+        }
+        let def = self.kernel.def(id);
+        let path = def.path().to_string();
+        let relative = path.strip_prefix("Main.").unwrap_or(&path);
+        let target = match self.scope.get(&path).or_else(|| self.scope.get(relative)) {
+            Some((Global::Def(found), span)) if found == id => span,
+            _ => def.span(),
+        };
+        nav.borrow_mut().operators.insert(
+            at,
+            Noted {
+                key: path,
+                target,
+                global: Global::Def(id),
+                dot: None,
+            },
+        );
+    }
+
     /// `.field` found the definition `id` by the type of what's before it.
     pub(crate) fn note_dot(&self, field: &ast::Name, id: DefId) {
         self.note_lint_dot(field.span, id);
@@ -944,6 +988,7 @@ impl Elaborator {
                 symbols: Vec::new(),
                 refs: Vec::new(),
                 exprs: Vec::new(),
+                operators: Vec::new(),
             };
         };
         let nav = nav.borrow();
@@ -978,10 +1023,12 @@ impl Elaborator {
             });
         }
         let mut refs: Vec<NavRef> = Vec::new();
+        let mut operators: Vec<NavRef> = Vec::new();
         // In source order, so that the symbols made for the library's
         // declarations (and the name and type each is shown with) don't
         // depend on the hash map's order.
-        let mut noted_refs: Vec<(&Span, &Noted)> = nav.refs.iter().collect();
+        let mut noted_refs: Vec<(&Span, &Noted, bool)> =
+            nav.refs.iter().map(|(at, n)| (at, n, false)).collect();
         // The field of a constructor named in a named argument or pattern
         // (`VCons [n := k] …`) is a reference to the field.
         let named_fields: Vec<(Span, Noted)> = nav
@@ -1006,8 +1053,9 @@ impl Elaborator {
                 })
             })
             .collect();
-        noted_refs.extend(named_fields.iter().map(|(at, noted)| (at, noted)));
-        noted_refs.sort_by_key(|(at, _)| (at.file.index(), at.start, at.end));
+        noted_refs.extend(named_fields.iter().map(|(at, noted)| (at, noted, false)));
+        noted_refs.extend(nav.operators.iter().map(|(at, noted)| (at, noted, true)));
+        noted_refs.sort_by_key(|(at, _, _)| (at.file.index(), at.start, at.end));
         // The symbols whose name is one a user writes (not a generated `%`
         // member's): the first such reference names the symbol.
         let mut visible: stitchwort_core::collections::HashSet<usize> =
@@ -1015,8 +1063,15 @@ impl Elaborator {
         let field_binders: stitchwort_core::collections::HashSet<Span> =
             nav.field_spans.values().copied().collect();
         let mut by_name: HashMap<(Span, String), usize> = HashMap::default();
-        for (at, noted) in noted_refs {
-            if !wanted(*at, noted.dot.as_deref()) {
+        for (at, noted, operation) in noted_refs {
+            // An operation's span is the whole of it, which `wanted` doesn't
+            // take for a name: only the files' say.
+            let wanted = if operation {
+                files_in(at.file)
+            } else {
+                wanted(*at, noted.dot.as_deref())
+            };
+            if !wanted {
                 continue;
             }
             let mut global = noted.global;
@@ -1106,7 +1161,7 @@ impl Elaborator {
             } else if symbols[index].ty.is_none() {
                 symbols[index].ty = ty_of();
             }
-            refs.push(NavRef {
+            let found = NavRef {
                 span: *at,
                 dot: noted.dot.clone(),
                 target: NavTarget::Symbol(index),
@@ -1115,7 +1170,12 @@ impl Elaborator {
                 defaults: nav.call_defaults.get(at).cloned(),
                 pun: false,
                 binding: false,
-            });
+            };
+            if operation {
+                operators.push(found);
+            } else {
+                refs.push(found);
+            }
         }
         // A name taken for an implicitly bound variable (`implicit_guesses`)
         // that is a declaration's: its binder is its own first use, and a
@@ -1375,6 +1435,7 @@ impl Elaborator {
             symbols,
             refs,
             exprs,
+            operators,
         }
     }
 

@@ -46,6 +46,11 @@ pub struct Index {
     pub symbols: Vec<Symbol>,
     /// Sorted by file, then position.
     pub refs: Vec<Ref>,
+    /// The function each operation (`a % b`) is a call of, as a reference
+    /// whose range is the whole operation. Not among `refs`: nothing is
+    /// written at that range that a rename or a search for uses could
+    /// edit.
+    pub operators: Vec<Ref>,
     /// The type of each expression of the program's files, if the session
     /// recorded them (`Elaborator::enable_expression_types`): file (of
     /// `files`), range, and the type as printed. The last is the type with
@@ -586,14 +591,16 @@ pub fn index_data_of(
     }
     // Sorted by the file's place in `files` (which is not the order of the
     // source map: the project's files are first), then by position.
-    let mut ordered: Vec<(usize, &stitchwort_elab::NavRef)> = index
-        .refs
-        .iter()
-        .map(|r| (file_of(r.span, &mut files), r))
-        .collect();
-    ordered.sort_by_key(|(file, r)| (*file, r.span.start, r.span.end));
+    let mut ordered: Vec<(usize, &stitchwort_elab::NavRef, bool)> = Vec::new();
+    for (list, operation) in [(&index.refs, false), (&index.operators, true)] {
+        for r in list {
+            ordered.push((file_of(r.span, &mut files), r, operation));
+        }
+    }
+    ordered.sort_by_key(|(file, r, _)| (*file, r.span.start, r.span.end));
     let mut refs = Vec::with_capacity(ordered.len());
-    for (file, r) in ordered {
+    let mut operators = Vec::new();
+    for (file, r, operation) in ordered {
         let at = range(&mut lines, sources, r.span, r.dot.as_deref());
         let target = match &r.target {
             NavTarget::Symbol(s) => RefTarget::Symbol(*s),
@@ -613,7 +620,7 @@ pub fn index_data_of(
             }
             NavTarget::Binder { .. } => (at, false),
         };
-        refs.push(Ref {
+        let found = Ref {
             file,
             range: at,
             target,
@@ -624,7 +631,12 @@ pub fn index_data_of(
             alias,
             pun: r.pun,
             binding: r.binding,
-        });
+        };
+        if operation {
+            operators.push(found);
+        } else {
+            refs.push(found);
+        }
     }
     // A link in a doc is a reference to the declaration it names.
     let by_name: HashMap<&str, usize> = symbols
@@ -771,6 +783,7 @@ pub fn index_data_of(
         files,
         symbols,
         refs,
+        operators,
         exprs,
         diagnostics: diags,
     }

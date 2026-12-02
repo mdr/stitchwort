@@ -25,6 +25,7 @@ pub mod lint_fix;
 pub mod live;
 pub mod marks;
 pub mod nav;
+pub mod operator_hover;
 pub mod palette;
 pub mod parallel;
 pub mod project;

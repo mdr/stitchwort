@@ -58,7 +58,7 @@ Whitespace around `:` doesn't matter to the parser: `(n : Nat)`, `(n: Nat)` and 
 
 ## Doc comments
 
-A declaration's **doc** is the comment above it (docs/proposals/documentation.md; stage 1a, SW-1018). No syntax is new: `--|` is a `--` comment, and the compiler ignores both. Tools read the text when they show it: `stitchwort search` prints a one-line summary under each result, `check --index` gives each symbol its `doc`, `summary` and `docMarker`, `stitchwort doc NAME` prints the full doc with the declaration's examples and theorems (below), and the language server shows the full doc when you hover a name (the playground shows only the summary).
+A declaration's **doc** is the comment above it (docs/proposals/documentation.md; stage 1a, SW-1018). No syntax is new: `--|` is a `--` comment, and the compiler ignores both. Tools read the text when they show it: `stitchwort search` prints a one-line summary under each result, `check --index` gives each symbol its `doc`, `summary` and `docMarker`, `stitchwort doc NAME` prints the full doc with the declaration's examples and theorems (below), and the language server shows the full doc when you hover a name (the playground shows only the summary). Hovering an operator (`%`, `==`, `+`, `∈`, …) shows the function it calls at that use, as hovering its name would, with its doc (`a % b` on numbers is `Nat.mod`); an operator that is no function (`|>`, `&&`, `++`, `=`, `..<`) shows the type of the operation and a line saying what it means (SW-5527).
 
 ```
 --| Keeps the `Some` results, in order.
