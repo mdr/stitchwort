@@ -982,6 +982,21 @@ impl Elaborator {
         wanted: &dyn Fn(Span, Option<&str>) -> bool,
         files_in: &dyn Fn(FileId) -> bool,
     ) -> NavIndex {
+        self.navigation_index_within(wanted, files_in, None)
+    }
+
+    /// [`Self::navigation_index_for`]; with `only`, for the answers of those
+    /// files alone: a declaration outside them gets its type, signature and
+    /// header only if a reference in them names it (printing them for every
+    /// declaration of a large project is most of an index's cost), and
+    /// doesn't refer to itself. What it gives for the files `only` says is
+    /// what it gives without `only`.
+    pub fn navigation_index_within(
+        &self,
+        wanted: &dyn Fn(Span, Option<&str>) -> bool,
+        files_in: &dyn Fn(FileId) -> bool,
+        only: Option<&dyn Fn(FileId) -> bool>,
+    ) -> NavIndex {
         self.flush_navigation();
         let Some(nav) = &self.present.nav else {
             return NavIndex {
@@ -994,26 +1009,31 @@ impl Elaborator {
         let nav = nav.borrow();
         let mut symbols: Vec<NavSymbol> = Vec::new();
         let mut by_span: HashMap<Span, usize> = HashMap::default();
+        // Which of the outline's symbols have their types: all of them,
+        // without `only`.
+        let mut typed: Vec<bool> = Vec::with_capacity(nav.outline.len());
+        let type_outline = |i: usize, symbols: &mut Vec<NavSymbol>, typed: &mut Vec<bool>| {
+            if i >= typed.len() || typed[i] {
+                return;
+            }
+            typed[i] = true;
+            if let Some((global, _)) = self.scope.get(&nav.outline[i].key) {
+                let symbol = &mut symbols[i];
+                symbol.ty = self.global_type(global);
+                symbol.signature = self.global_signature(global);
+                symbol.header = self.global_header(global);
+                symbol.unfolded = self.global_not_unfolded(global);
+            }
+        };
+        let in_only = |file: FileId| only.is_none_or(|only| only(file));
         for item in &nav.outline {
             by_span.insert(item.span, symbols.len());
-            let key = item.key.clone();
+            typed.push(false);
             symbols.push(NavSymbol {
-                ty: self
-                    .scope
-                    .get(&key)
-                    .and_then(|(global, _)| self.global_type(global)),
-                signature: self
-                    .scope
-                    .get(&key)
-                    .and_then(|(global, _)| self.global_signature(global)),
-                header: self
-                    .scope
-                    .get(&key)
-                    .and_then(|(global, _)| self.global_header(global)),
-                unfolded: self
-                    .scope
-                    .get(&key)
-                    .and_then(|(global, _)| self.global_not_unfolded(global)),
+                ty: None,
+                signature: None,
+                header: None,
+                unfolded: None,
                 name: item.name.clone(),
                 kind: item.kind,
                 span: item.span,
@@ -1021,6 +1041,9 @@ impl Elaborator {
                 body_error: item.body_error,
                 container: item.container,
             });
+            if in_only(item.span.file) {
+                type_outline(symbols.len() - 1, &mut symbols, &mut typed);
+            }
         }
         let mut refs: Vec<NavRef> = Vec::new();
         let mut operators: Vec<NavRef> = Vec::new();
@@ -1055,6 +1078,17 @@ impl Elaborator {
             .collect();
         noted_refs.extend(named_fields.iter().map(|(at, noted)| (at, noted, false)));
         noted_refs.extend(nav.operators.iter().map(|(at, noted)| (at, noted, true)));
+        // An operation's span is the whole of it, which `wanted` doesn't
+        // take for a name: only the files' say. Those not wanted are left
+        // out before sorting: with a few files wanted of a large project,
+        // the sort is most of the cost.
+        noted_refs.retain(|(at, noted, operation)| {
+            if *operation {
+                files_in(at.file)
+            } else {
+                wanted(**at, noted.dot.as_deref())
+            }
+        });
         noted_refs.sort_by_key(|(at, _, _)| (at.file.index(), at.start, at.end));
         // The symbols whose name is one a user writes (not a generated `%`
         // member's): the first such reference names the symbol.
@@ -1064,16 +1098,6 @@ impl Elaborator {
             nav.field_spans.values().copied().collect();
         let mut by_name: HashMap<(Span, String), usize> = HashMap::default();
         for (at, noted, operation) in noted_refs {
-            // An operation's span is the whole of it, which `wanted` doesn't
-            // take for a name: only the files' say.
-            let wanted = if operation {
-                files_in(at.file)
-            } else {
-                wanted(*at, noted.dot.as_deref())
-            };
-            if !wanted {
-                continue;
-            }
             let mut global = noted.global;
             if matches!(global, Global::Pending(..))
                 && let Some((now, _)) = self.scope.get(&noted.key)
@@ -1144,6 +1168,7 @@ impl Elaborator {
             } else {
                 by_span.insert(target, index);
             }
+            type_outline(index, &mut symbols, &mut typed);
             if symbols[index].range.is_none() {
                 // The elaborator's name is the one a reference was resolved
                 // by. A field is reached both by its projection (`Ord.equal`)
@@ -1265,7 +1290,10 @@ impl Elaborator {
         let mut taken: stitchwort_core::collections::HashSet<(FileId, u32)> =
             refs.iter().map(|r| (r.span.file, r.span.start)).collect();
         for (i, item) in nav.outline.iter().enumerate() {
-            if item.kind == "test" || !taken.insert((item.span.file, item.span.start)) {
+            if item.kind == "test"
+                || !in_only(item.span.file)
+                || !taken.insert((item.span.file, item.span.start))
+            {
                 continue;
             }
             let last = item.name.rsplit('.').next().unwrap_or_default();
@@ -1319,6 +1347,7 @@ impl Elaborator {
                 });
                 symbols.len() - 1
             });
+            type_outline(index, &mut symbols, &mut typed);
             refs.push(NavRef {
                 span,
                 dot: None,

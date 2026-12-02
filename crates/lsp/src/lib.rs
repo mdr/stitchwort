@@ -4659,11 +4659,10 @@ impl Checker {
             && (focus || done)
         {
             let started = Instant::now();
-            // The focus's answers alone until the plan is done: the rest of
-            // a project, below the focus, is answered then.
+            // Those of the namespaces checked since the last publish: the
+            // others' are as published.
             let answers = match work {
-                Work::Project(p) if !done => p.live.focus_answers(),
-                Work::Project(p) => p.live.answers(),
+                Work::Project(p) => p.live.fresh_answers(),
                 Work::File(f) => f.answers(),
             };
             let project = matches!(work, Work::Project(_));

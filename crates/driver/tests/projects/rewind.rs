@@ -981,6 +981,7 @@ fn an_edit_in_the_focus_rechecks_only_its_cone() {
         assert!(!live.focus_pending());
         let stats = |live: &LiveProject| live.session.elab.check_cache_stats();
 
+        live.fresh_answers();
         let before = stats(&live);
         let edited = format!("{order_a}\ndef more: Nat := base + 1\n");
         live.set_text("src/a.sw", Some(edited.clone()));
@@ -995,10 +996,27 @@ fn an_edit_in_the_focus_rechecks_only_its_cone() {
             after.namespace_hits, before.namespace_hits,
             "C not replayed"
         );
-        // What the focus publishes covers the cone's files, not C's.
-        let answered: Vec<Place> = live.focus_answers().into_keys().collect();
+        // The answers since the last cover A's and B's files, not C's, and
+        // say of them what the whole project's answers say.
+        let focus = live.fresh_answers();
+        let answered: Vec<&Place> = focus.keys().collect();
         let program = |p: &str| Place::Program(p.to_string());
-        assert_eq!(answered, [program("src/a.sw"), program("src/b.sw")]);
+        assert_eq!(
+            answered,
+            [
+                &program("src/a.sw"),
+                &program("src/b.sw"),
+                &program("stitchwort.yaml")
+            ]
+        );
+        let all = live.answers();
+        for (place, file) in &focus {
+            assert_eq!(
+                format!("{file:?}"),
+                format!("{:?}", all[place]),
+                "{place:?}"
+            );
+        }
 
         // The focus moves to C: the next edit there drops everything, C is
         // checked first, A and B go back under it, and C on top again.
@@ -1030,6 +1048,41 @@ fn an_edit_in_the_focus_rechecks_only_its_cone() {
             answers.values_mut().for_each(|file| file.names.clear());
         }
         assert_eq!(format!("{now:?}"), format!("{then:?}"));
+        let _ = std::fs::remove_dir_all(&cache);
+    });
+}
+
+/// The answers since the last call (SW-1382) cover every file whose answers
+/// changed: here B, edited to use A's record's generated `ext`, the case
+/// in which a later namespace could add to an earlier one's answers.
+#[test]
+fn fresh_answers_cover_every_file_whose_answers_changed() {
+    with_stack(STACK, || {
+        let nonce = nonce();
+        let cache = order_cache(&nonce);
+        let a = format!("namespace Gen.A\n\ntype Pt = {{ x: Nat }}\n\ndef tag: Nat := {nonce}\n");
+        let b = "namespace Gen.B\n\nimport Gen.A (Pt)\n\ndef origin: Pt := { x = 0 }\n";
+        let files = BTreeMap::from([
+            ("src/a.sw".to_string(), a),
+            ("src/b.sw".to_string(), b.to_string()),
+        ]);
+        let mut live = order_project(files, &cache);
+        live.set_focus("src/b.sw");
+        checked_log(&mut live);
+        live.fresh_answers();
+        let before = live.answers();
+        let uses = format!("{b}\ntheorem same ∀ (p q: Pt) (h: p.x = q.x): p = q := Pt.ext p q h\n");
+        live.set_text("src/b.sw", Some(uses));
+        checked_log(&mut live);
+        let fresh = live.fresh_answers();
+        let all = live.answers();
+        for (place, file) in &all {
+            let shown = format!("{file:?}");
+            match fresh.get(place) {
+                Some(given) => assert_eq!(format!("{given:?}"), shown, "{place:?}"),
+                None => assert_eq!(format!("{:?}", before[place]), shown, "{place:?}"),
+            }
+        }
         let _ = std::fs::remove_dir_all(&cache);
     });
 }

@@ -629,6 +629,9 @@ pub struct LiveProject {
     /// [`LiveProject::next_namespace`] made the plan the next step uses:
     /// that step counts as the one that planned.
     planned_ahead: bool,
+    /// How many of the first steps [`LiveProject::fresh_answers`] has
+    /// answered since they were checked.
+    answered: usize,
     /// The focus's cone ([`LiveProject::cone`]), while the focus and the
     /// analysis it was made from stay the same.
     cone: Option<BTreeSet<String>>,
@@ -858,6 +861,7 @@ impl LiveProject {
             declared: None,
             names: BTreeMap::new(),
             planned_ahead: false,
+            answered: 0,
             cone: None,
             lifted: BTreeSet::new(),
             exhausted: Default::default(),
@@ -1363,41 +1367,71 @@ impl LiveProject {
     /// such as a record's `ext` makes it a symbol, at its declaration).
     pub fn answers(&mut self) -> Answers {
         let began = Instant::now();
-        let answers = self.answers_inner(false);
+        let answers = self.answers_inner(None);
         phases::add("answers", began.elapsed());
         answers
     }
 
-    /// [`LiveProject::answers`] for the files of the focus's cone checked
-    /// so far only: what a caller publishes as soon as the focus is
-    /// checked, without indexing the rest of the project below the cone.
-    /// The cone is on top, so what is below it can't add to its answers;
-    /// what the cone adds to the files below (a use of a generated
-    /// declaration) waits for the next [`LiveProject::answers`].
-    pub fn focus_answers(&mut self) -> Answers {
+    /// [`LiveProject::answers`] for the files of the namespaces checked
+    /// since the last call (all of them, the first time): what a caller
+    /// that keeps the answers it was given publishes after each step it
+    /// publishes, so that its cost follows the namespaces just checked, not
+    /// the project (docs/proposals/incremental-recheck.md §3.2). A step
+    /// below them is unchanged, so are its answers, but for one case: a
+    /// reference to a generated declaration (a record's `ext`) makes it a
+    /// symbol at its declaration, in an earlier file, whose namespace is
+    /// then answered too. Diagnostics with no place are all given, on
+    /// `stitchwort.yaml`, as [`LiveProject::answers`] gives them.
+    pub fn fresh_answers(&mut self) -> Answers {
         let began = Instant::now();
-        let answers = self.answers_inner(true);
+        let since = std::mem::replace(&mut self.answered, self.steps.len());
+        let since = (since > 0 && self.fatal.is_empty()).then_some(since);
+        let answers = self.answers_inner(since);
         phases::add("answers", began.elapsed());
         answers
     }
 
-    fn answers_inner(&mut self, cone_only: bool) -> Answers {
-        let cone = if cone_only && self.fatal.is_empty() {
-            Some(self.cone().clone())
-        } else {
-            None
+    /// The answers of the steps from `since` on (with the namespaces of the
+    /// files their references add to), or of all of them.
+    fn answers_inner(&mut self, since: Option<usize>) -> Answers {
+        let mut chosen: BTreeSet<usize> = match since {
+            Some(since) => (since..self.steps.len()).collect(),
+            None => (0..self.steps.len()).collect(),
         };
-        let (diagnostics, wanted): (Vec<Diagnostic>, BTreeSet<String>) = if self.fatal.is_empty() {
-            let fresh: Vec<&Step> = (self.steps.iter())
-                .filter(|s| cone.as_ref().is_none_or(|c| c.contains(&s.name)))
+        loop {
+            let (answers, outside) = self.answers_of(&chosen, since.is_some());
+            let more: Vec<usize> = (0..self.steps.len())
+                .filter(|k| !chosen.contains(k))
+                .filter(|k| (self.steps[*k].files.iter()).any(|(p, _)| outside.contains(p)))
                 .collect();
-            (
-                fresh.iter().flat_map(|s| s.diagnostics.clone()).collect(),
-                fresh
-                    .iter()
-                    .flat_map(|s| s.files.iter().map(|(p, _)| p.clone()))
-                    .collect(),
-            )
+            if more.is_empty() {
+                return answers;
+            }
+            chosen.extend(more);
+        }
+    }
+
+    /// The answers of the files of the steps `chosen`, with only their
+    /// files indexed if `within`; and the program's files outside them that
+    /// their references add to ([`crate::nav::Index::outside`]).
+    fn answers_of(&mut self, chosen: &BTreeSet<usize>, within: bool) -> (Answers, Vec<String>) {
+        let (diagnostics, wanted): (Vec<Diagnostic>, BTreeSet<String>) = if self.fatal.is_empty() {
+            let mut diagnostics = Vec::new();
+            let mut wanted = BTreeSet::new();
+            for (k, step) in self.steps.iter().enumerate() {
+                if chosen.contains(&k) {
+                    diagnostics.extend(step.diagnostics.iter().cloned());
+                    wanted.extend(step.files.iter().map(|(p, _)| p.clone()));
+                } else {
+                    // Those with no place all go on `stitchwort.yaml`.
+                    diagnostics.extend(
+                        (step.diagnostics.iter())
+                            .filter(|d| d.labels.is_empty())
+                            .cloned(),
+                    );
+                }
+            }
+            (diagnostics, wanted)
         } else {
             (self.fatal.clone(), self.texts.keys().cloned().collect())
         };
@@ -1414,29 +1448,25 @@ impl LiveProject {
         }
         let root = format!("{}/", self.project);
         // The library's answers come with the first answers of the whole
-        // project, never with the cone's.
-        let library = !self.library_answered && cone.is_none();
+        // project, never with a part's.
+        let library = !self.library_answered && !within;
         let began = Instant::now();
         let sources = &self.session.sources;
-        let within = |file: stitchwort_syntax::FileId| {
-            cone.is_none() || {
-                let name = &sources.get(file).name;
-                name.strip_prefix(&root).is_some_and(|p| wanted.contains(p))
-            }
+        let in_files = |file: stitchwort_syntax::FileId| {
+            let name = &sources.get(file).name;
+            name.strip_prefix(&root).is_some_and(|p| wanted.contains(p))
         };
-        let index = index_data_within(&self.session, &root, &diagnostics, library, &within);
+        let in_files: Option<&dyn Fn(stitchwort_syntax::FileId) -> bool> =
+            within.then_some(&in_files);
+        let mut index = index_data_within(&self.session, &root, &diagnostics, library, in_files);
         phases::add("answers: index", began.elapsed());
         self.library_answered |= library;
+        let outside = std::mem::take(&mut index.outside);
         let began = Instant::now();
         let mut answers = answers_from_with(&index, &wanted, "stitchwort.yaml", |path| {
             self.texts.get(path).map(String::as_str)
         });
         phases::add("answers: by file", began.elapsed());
-        if cone.is_some() {
-            // It gathers what has no place from every namespace: the
-            // whole project's answers give it.
-            answers.remove(&Place::Program("stitchwort.yaml".to_string()));
-        }
         let began = Instant::now();
         if (answers.keys())
             .any(|p| matches!(p, Place::Program(path) if self.names.contains_key(path)))
@@ -1460,7 +1490,7 @@ impl LiveProject {
             // navigation inside a library document would stop working.
             answers.retain(|place, _| !matches!(place, Place::Library(_)));
         }
-        answers
+        (answers, outside)
     }
 
     /// The declarations of the project's other namespaces that the file at
@@ -1824,6 +1854,7 @@ impl LiveProject {
             self.session.rewind(&self.base);
         }
         self.steps.truncate(keep);
+        self.answered = self.answered.min(keep);
         self.plan.clear();
         // The logs of failed declarations and broken tests aren't rewound
         // with the session; those of the namespaces dropped go here.
