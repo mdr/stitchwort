@@ -36434,7 +36434,7 @@
     {
       "id": 5531,
       "title": "Operator hover follow-ups (SW-5527): resolve <, <=, >, >= to the Ord method and ++ to Text/List.append; keep the operators map in the check cache so replayed library files show the function too; give |> its type; record the operator token's span in Expr::Binary instead of re-lexing",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5531",
       "labels": [
@@ -36445,7 +36445,9 @@
       "body": "From SW-5527, 2 Dec 2026.\n\nModel result: Sonnet, worked (items 1 and 3; 2 already done by SW-5546; 4 split off), 25 min (est. 40).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "3df8d9d31 de13f4395 1be64a98d"
+      ]
     },
     {
       "id": 5532,
@@ -36909,7 +36911,7 @@
     {
       "id": 5558,
       "title": "Learner-friendly docs for byComputing and byDecision (their hover is their std doc): say in plain words what each proves, when to reach for it, and a tiny example, matching SW-5548's tactic hints",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5558",
       "labels": [
@@ -36920,7 +36922,9 @@
       "body": "Matt asked for tactic hints including 'by computing' (2 Dec 2026); SW-5548 left these two to their std docs, which are technical (Builtins.sw:13).\n\nModel result: Sonnet, worked, 4 min (est. 25). Prelude hashes unchanged by doc comments.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "4a598784c 3e262002e 1ed606cf7"
+      ]
     },
     {
       "id": 5559,
@@ -37255,7 +37259,7 @@
     {
       "id": 5579,
       "title": "A fully cached 'stitchwort run' takes ~3.6 s and 'check' ~2.4 s, mostly loading the cached check for std and the project; every run-based test (and the commit-hook check, D3877) pays it: profile the cache load",
-      "status": "doing",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5579",
       "labels": [
@@ -37274,7 +37278,7 @@
     {
       "id": 5580,
       "title": "f.time follows the runtime (D3873's principle) for constants and if-glue: (a) a constant (no parameters) is charged as the runtime computes it: check whether JS/native compute top-level constants once, and make counter and derivation agree with that; (b) if/==/< glue: Decidable.elim compiles to a branch (crates/js/src/expr.rs:361), so 'if n < 3' should cost the comparison, not 5 calls; make derivation, counter and docs/syntax.md's 'Time functions' agree; add each shape to cost_audit SHAPES",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5580",
       "labels": [
@@ -37285,12 +37289,14 @@
       "body": "SW-5564 review (docs/reviews/SW-5564-time-review.md) findings 1 and 3. Orchestrator's call (2 Dec 2026): both follow D3873 ('the runtime's costs'), so no new D question; if the runtime check shows constants are recomputed per use, charge per use instead and say so.\n\nModel result: Opus, worked, 21 min (est. 50). Orchestrator's call: a decision procedure that builds its decision without a match counts as if-glue (matches JS inlining and the machine optimiser), by shape not name. Lane used Python scripts for 3 multi-anchor edits against the Edit-tool rule (checked exactly-once anchors).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "d08974663 41aa9dba0 c22cb3ff0 b49bfb9d2 c65629646"
+      ]
     },
     {
       "id": 5581,
       "title": "Cost counter counts calls inside proof arguments (reference.rs Term::App evaluates every argument) while f.time correctly doesn't (proofs are erased): skip proof arguments in the counter; add a shape with a call in a proof argument to cost_audit",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": ".claude/worktrees/SW-5580",
       "labels": [
@@ -37301,7 +37307,9 @@
       "body": "SW-5564 review finding 2.\n\nFolded into SW-5580's lane (both change the counter in reference.rs).\n\nModel result: Opus (in SW-5580's lane), worked.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "c22cb3ff0"
+      ]
     },
     {
       "id": 5582,
@@ -37338,7 +37346,7 @@
     {
       "id": 5584,
       "title": "Server (LSP) tests still pin qualified hover names after SW-5559: lsp::hover_shows_the_doc (lsp.rs:632), lsp::parameter_defaults_show_in_hover_and_completion (lsp.rs:2970), lsp::hover_shows_the_parameters_by_name (lsp.rs:687); grep the server and LSP tests for every other 'Main.'/'Std.' hover expectation and update them; run the whole lsp:: hover set by name",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": ".claude/worktrees/SW-5584",
       "labels": [
@@ -37349,7 +37357,9 @@
       "body": "Overmind's cycle acdf35478 found three (fixed in a partial commit); the orchestrator's rerun found these. Each should be a wording update, but check each new text is right (short where the file allows, qualified where it doesn't).\n\nUpdated 8 stale hover expectations in crates/cli/tests/server/lsp.rs to SW-5559's short names; 16 cli hover/doc/param/completion tests and 10 lsp hover tests pass. No bug found.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "785686122 babc572cc 2a8117162 7dfd771a7"
+      ]
     },
     {
       "id": 5585,
