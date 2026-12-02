@@ -107,6 +107,8 @@ pub(crate) struct Tables {
     /// `@[walk.weaken]`, by theorem: which, and where it was written
     /// (`walk.rs`).
     pub(crate) walk_tags: OwnedBy<DefId, (String, Span)>,
+    /// Each definition's declared time function (`@[time]`, `crate::time`).
+    pub(crate) declared_times: OwnedBy<DefId, DefId>,
     /// A data type's fields' default values (docs/proposals/named-arguments.md
     /// §5.1, §5.2): for each constructor and field, the generated helper that
     /// computes the default, if it has one. Set once the type is admitted (or
@@ -174,6 +176,7 @@ pub(crate) struct Mark {
     total_rows: OwnedMark,
     rule_sets: OwnedMark,
     walk_tags: OwnedMark,
+    declared_times: OwnedMark,
     field_defaults: OwnedMark,
     param_defaults: OwnedMark,
     update_shown: OwnedMark,
@@ -207,6 +210,7 @@ pub(crate) struct Delta {
     total_rows: Vec<(DefId, Span)>,
     rule_sets: Vec<(DefId, Rc<RuleSet>)>,
     walk_tags: Vec<(DefId, (String, Span))>,
+    declared_times: Vec<(DefId, DefId)>,
     field_defaults: Vec<(DataId, Rc<FieldDefaults>)>,
     param_defaults: Vec<(DefId, Rc<ParamDefaults>)>,
     update_shown: Vec<(DefId, Rc<UpdateShown>)>,
@@ -295,6 +299,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            declared_times,
             field_defaults,
             param_defaults,
             update_shown,
@@ -328,6 +333,7 @@ impl Tables {
             total_rows: total_rows.mark(ids),
             rule_sets: rule_sets.mark(ids),
             walk_tags: walk_tags.mark(ids),
+            declared_times: declared_times.mark(ids),
             field_defaults: field_defaults.mark(ids),
             param_defaults: param_defaults.mark(ids),
             update_shown: update_shown.mark(ids),
@@ -362,6 +368,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            declared_times,
             field_defaults,
             param_defaults,
             update_shown,
@@ -394,6 +401,7 @@ impl Tables {
         total_rows.rewind(&m.total_rows);
         rule_sets.rewind(&m.rule_sets);
         walk_tags.rewind(&m.walk_tags);
+        declared_times.rewind(&m.declared_times);
         field_defaults.rewind(&m.field_defaults);
         param_defaults.rewind(&m.param_defaults);
         update_shown.rewind(&m.update_shown);
@@ -437,6 +445,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            declared_times,
             field_defaults,
             param_defaults,
             update_shown,
@@ -519,6 +528,7 @@ impl Tables {
         total_rows.encode_since(&m.total_rows, e)?;
         rule_sets.encode_since(&m.rule_sets, e)?;
         walk_tags.encode_since(&m.walk_tags, e)?;
+        declared_times.encode_since(&m.declared_times, e)?;
         extensions(e);
         tests.encode_since(&m.tests, e)?;
         Ok(())
@@ -559,6 +569,7 @@ impl Tables {
         let total_rows = OwnedBy::decode(b)?;
         let rule_sets = OwnedBy::decode(b)?;
         let walk_tags = OwnedBy::decode(b)?;
+        let declared_times = OwnedBy::decode(b)?;
         extensions(b)?;
         let tests = GrowVec::decode(b)?;
         Ok(Delta {
@@ -582,6 +593,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            declared_times,
             field_defaults,
             param_defaults,
             update_shown,
@@ -614,6 +626,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            declared_times,
             field_defaults,
             param_defaults,
             update_shown,
@@ -648,6 +661,7 @@ impl Tables {
             total_rows: d_total_rows,
             rule_sets: d_rule_sets,
             walk_tags: d_walk_tags,
+            declared_times: d_declared_times,
             field_defaults: d_field_defaults,
             param_defaults: d_param_defaults,
             update_shown: d_update_shown,
@@ -675,6 +689,7 @@ impl Tables {
         total_rows.replay(d_total_rows, owners);
         rule_sets.replay(d_rule_sets, owners);
         walk_tags.replay(d_walk_tags, owners);
+        declared_times.replay(d_declared_times, owners);
         field_defaults.replay(d_field_defaults, owners);
         param_defaults.replay(d_param_defaults, owners);
         update_shown.replay(d_update_shown, owners);
@@ -710,6 +725,7 @@ impl Tables {
             total_rows,
             rule_sets,
             walk_tags,
+            declared_times,
             field_defaults,
             param_defaults,
             update_shown,
@@ -736,6 +752,7 @@ impl Tables {
         total_rows.dump("total_row", out);
         rule_sets.dump("rule_set", out);
         walk_tags.dump("walk_tag", out);
+        declared_times.dump("declared_time", out);
         field_defaults.dump("field defaults", out);
         param_defaults.dump("param defaults", out);
         update_shown.dump("update shown", out);
@@ -832,6 +849,7 @@ impl Tables {
             total_rows: _,
             rule_sets: _,
             walk_tags: _,
+            declared_times: _,
             field_defaults: _,
             param_defaults: _,
             update_shown: _,

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-TIME-BOUND] Error: `double.time` can't be declared by this theorem
+    ╭─[ reject/time-bound-wrong-statement.sw:14:3 ]
+    │
+ 14 │ @[time "double"]
+    │   ──────┬──────  
+    │         ╰──────── why: it doesn't state that the time bounds `double`'s derived time, which is `∀ (n: Nat) => 1 + 1 ≤ doubleTime n`
+    │ 
+    │ Note: `@[time "f"]` on a theorem `∀ … => T ≤ g …` makes `g` the time of `f`, where `T` is the time derived from `f`'s body; for a body that lifts a function over a quotient, the function's time on every representative `r` of it (docs/syntax.md, "Declared times")
+────╯

@@ -17,9 +17,10 @@
 //! [`audit`] takes any session and pair list.
 
 use crate::common::STACK;
+use stitchwort_core::machine::TransparencyGuard;
 use stitchwort_core::reference;
 use stitchwort_core::value::Value;
-use stitchwort_core::{Icit, Term};
+use stitchwort_core::{DefId, Icit, Term};
 use stitchwort_driver::driver::Session;
 use stitchwort_driver::project::{DiskFiles, Target};
 
@@ -218,6 +219,7 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
     };
     let unit = performs.then(|| elaborate(session, "()"));
     let g = &session.elab.ev();
+    let _sealed = unsealed(g);
     reference::set_plain(true);
     let (head, args) = spine(&term);
     let head = reference::eval(g, &[], head).unwrap();
@@ -244,11 +246,23 @@ fn count(session: &mut Session, call: &str) -> (u64, String) {
     (calls.total(), breakdown)
 }
 
+/// Every opaque definition's body in use until the guard is dropped, as
+/// when a program runs: an abstract type's definitions (`Bag`'s) are
+/// sealed while checking.
+fn unsealed(g: &stitchwort_core::Ev) -> TransparencyGuard {
+    let opaque: Vec<DefId> = (g.env.defs().iter().enumerate())
+        .filter(|(_, d)| d.opaque())
+        .map(|(i, _)| DefId(i))
+        .collect();
+    g.machine.transparent.set(opaque.into())
+}
+
 /// A time function's value: a number, read off the plain evaluator's
 /// `Succ`s.
 fn time(session: &mut Session, call: &str) -> u64 {
     let term = elaborate(session, call);
     let g = &session.elab.ev();
+    let _sealed = unsealed(g);
     reference::set_plain(true);
     let mut value = reference::eval(g, &[], &term).unwrap();
     reference::set_plain(false);
@@ -314,7 +328,7 @@ fn the_pilots_time_functions_count_its_calls_exactly() {
 /// Recursion of the shapes the pilot lacks, for [`SHAPES`].
 const SHAPES_SOURCE: &str = "namespace CostAuditShapes
 
-import Std (List, Nat)
+import Std (Bag, List, Nat, Map)
 
 def digitsOnto (n: Nat) (acc: List Nat): List Nat
     decreasing n
@@ -409,6 +423,10 @@ def total (xs: List Nat): Nat := xs.sumBy (x => x)
 def sortNat (xs: List Nat): List Nat := xs.sortOn (x => x)
 
 def sortColorDown (xs: List Color): List Color := xs.sortOnDescending (c => c)
+
+def countAll (xs: List Nat): Map Nat Nat := xs.foldLeft Map.empty (m x => m.insertWith x 1 Nat.add)
+
+def bagOf (xs: List Nat): Bag Nat := xs.toBag
 ";
 
 /// `n` colours, cycling.
@@ -628,6 +646,85 @@ fn derived_time_counts_calls_for_every_recursion_shape() {
         }
         let mismatches = audit(session, SHAPES);
         assert!(mismatches.is_empty(), "{mismatches:#?}");
+    });
+}
+
+/// `n` keys `0, 1, …`, each counted once.
+fn counts(n: usize) -> String {
+    let items: Vec<String> = (0..n).map(|i| format!("({i}, 1)")).collect();
+    format!("(Std.Map.fromList [{}]: Map Nat Nat)", items.join(", "))
+}
+
+/// `n` items with repeats: `0, 1, 2, 0, 1, 2, …`.
+fn repeats(n: usize) -> String {
+    let items: Vec<String> = (0..n).map(|i| (i % 3).to_string()).collect();
+    format!("([{}]: List Nat)", items.join(", "))
+}
+
+/// Times through a quotient (`Map`, and `Bag` built on it): declared
+/// bounds (`@[time]`), so the audit checks that the calls counted are at
+/// most the time claimed, on whichever tree the runtime holds.
+const BOUNDS: &[Pair] = &[
+    Pair {
+        f: "Std.Map.insertWith {} 1 1 Std.Nat.add",
+        time: "Std.Map.insertWith.time {} 1 1 Std.Nat.add (a b => 1) Std.Nat.compare.time",
+        args: |n| vec![counts(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.Map.toList",
+        time: "Std.Map.toList.time",
+        args: |n| vec![counts(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.countAll",
+        time: "CostAuditShapes.countAll.time",
+        args: |n| vec![repeats(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.bagOf",
+        time: "CostAuditShapes.bagOf.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.bagOf",
+        time: "CostAuditShapes.bagOf.time",
+        args: |n| vec![repeats(n)],
+        audited: true,
+    },
+    Pair {
+        f: "Std.Bag.entries",
+        time: "Std.Bag.entries.time",
+        args: |n| vec![format!("(CostAuditShapes.bagOf {})", repeats(n))],
+        audited: true,
+    },
+];
+
+#[test]
+fn declared_times_bound_the_calls_counted() {
+    with_pilot(Some(SHAPES_SOURCE), |session| {
+        // Loads `Map`'s and `Bag`'s library files, where their times are
+        // declared, before `ensure_time` looks for them.
+        elaborate(
+            session,
+            "Std.Bag.entries (CostAuditShapes.bagOf ([1]: List Nat))",
+        );
+        let mut over = Vec::new();
+        for pair in BOUNDS {
+            for s in samples(session, pair) {
+                eprintln!(
+                    "{}: counted {}, claimed at most {} ({})",
+                    s.call, s.counted, s.claimed, s.breakdown
+                );
+                if s.counted > s.claimed {
+                    over.push(s);
+                }
+            }
+        }
+        assert!(over.is_empty(), "{over:#?}");
     });
 }
 

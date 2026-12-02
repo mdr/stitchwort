@@ -69,6 +69,12 @@ pub(crate) const TAILREC: &str = "tailrec";
 /// checked and filed by `reading.rs`.
 pub(crate) const READING: &str = "reading";
 
+/// `@[time "f"]`: the theorem, `∀ … => T ≤ g …`, declares `g` as `f`'s
+/// time function, a bound on the calls `f` makes (`time.rs`,
+/// `Elaborator::declare_time_of`): for a definition whose time can't be
+/// derived because it computes with a quotient.
+pub(crate) const TIME: &str = "time";
+
 /// One attribute the compiler knows.
 pub(crate) struct Spec {
     pub(crate) name: &'static str,
@@ -107,6 +113,14 @@ pub(crate) const REGISTRY: &[Spec] = &[
         doc: "a theorem `test = True ↔ P` (or `= False`) that says what its test reads as, so \
               a fact about the test can be taken apart and built like `P`, and `.read` gives \
               `P`; one per test, declared with the test's function",
+    },
+    Spec {
+        name: TIME,
+        targets: &[Target::Theorem],
+        argument: "DEFINITION",
+        doc: "a theorem `∀ … => T ≤ g …`, where `T` is the time derived from the named \
+              definition's body (on every representative of a quotient it computes with), \
+              that makes `g` that definition's time, `f.time`: a bound, proved",
     },
     Spec {
         name: crate::walk::WALK,
@@ -190,6 +204,8 @@ pub(crate) struct DefinitionAttributes {
     pub(crate) tailrec: Option<Span>,
     /// Where `@[reading]` is written, if it is.
     pub(crate) reading: Option<Span>,
+    /// `@[time "f"]`: the definition named, and where it is written.
+    pub(crate) time: Option<(String, Span)>,
     /// A walk attribute (`@[walk]`, `@[walk.bind]`, …) and where it is
     /// written, if there is one (`walk.rs`).
     pub(crate) walk: Option<(&'static str, Span)>,
@@ -401,6 +417,7 @@ impl Elaborator {
             no_receiver: checked.get(NO_RECEIVER).is_some(),
             tailrec: checked.get(TAILREC).map(|(a, _)| a.span),
             reading: checked.get(READING).map(|(a, _)| a.span),
+            time: checked.get(TIME).map(|(a, arg)| (arg.to_string(), a.span)),
             walk: [
                 crate::walk::WALK,
                 crate::walk::WALK_BIND,

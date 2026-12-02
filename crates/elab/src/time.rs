@@ -92,6 +92,16 @@
 //! is charged by `f.failTime`, made the same way with its row parameters
 //! kept ([`Member::failing`]); at the empty row it equals `f.time`.
 //!
+//! **Declared times** (SW-5607, docs/proposals/aoc-2026-bounds.md §3.4). A
+//! definition that lifts a function over a quotient (`Quot.lift f h q`) has
+//! no derived time: the runtime holds some representative of `q`. A theorem
+//! with `@[time "f"]`, `∀ … => T ≤ g …`, makes `g` its time
+//! ([`Elaborator::declare_time_of`]) once its statement is the one made
+//! here: `T` is the time derived from the body with the lifted function
+//! applied to a representative `r`, under `same: q = Quot.mk r`, for every
+//! `r` ([`Elaborator::check_declared`]). So a declared time is a proved
+//! bound, and callers' times derived through it are bounds too.
+//!
 //! **Not made** (`E-NO-TIME` when named, with the reason): theorems; a
 //! definition, or one it calls, whose result is a function or a
 //! computation in a row with an ability that may resume, or that calls a
@@ -103,7 +113,7 @@ use std::rc::Rc;
 
 use num_bigint::BigUint;
 use stitchwort_core::registry::Builtin;
-use stitchwort_core::term::{Branch, NumArm};
+use stitchwort_core::term::{Branch, NumArm, QuotForm};
 use stitchwort_core::{DataId, DefId, Icit, Name, ProofMark, Term};
 use stitchwort_syntax::ast::{self, Decl};
 use stitchwort_syntax::{Diagnostic, Span};
@@ -142,6 +152,27 @@ struct Member {
     /// parameters are kept (only its divergence indices are `Total`), and
     /// it is used where it is called at such a row.
     failing: bool,
+    /// Its time function, when it is declared rather than derived.
+    declared: Option<DefId>,
+    /// The quotient its body lifts a function over, for a declared time.
+    lift: Option<Lift>,
+}
+impl Member {
+    /// The binders a time function's tree is under after the cost
+    /// parameters: for a declared time over a quotient, the representative
+    /// and the proof that it represents the quotient lifted.
+    fn extra(&self) -> usize {
+        if self.lift.is_some() { 2 } else { 0 }
+    }
+}
+
+/// The one `Quot.lift [A] [R] [B] f h q` of a definition with a declared
+/// time: `A`, `R` and `q`, in the context of its parameters.
+#[derive(Clone)]
+struct Lift {
+    ty: Term,
+    rel: Term,
+    quot: Term,
 }
 
 /// A method of a dictionary parameter that a time function takes the cost
@@ -258,6 +289,14 @@ impl Elaborator {
         {
             return Ok(t);
         }
+        // Declared in a unit replayed from the check cache: in scope again.
+        if !failing && let Some(t) = self.declared_time(owner) {
+            let key = self.time_key(owner, false);
+            let span = self.kernel.def(owner).span();
+            self.scope.insert(&key, Global::Def(t), span, false);
+            self.tables.helper_keys.add(key);
+            return Ok(t);
+        }
         // One level per callee not yet made, down a chain of calls.
         nesting(self)?;
         if making.contains(&(owner, failing)) {
@@ -266,6 +305,46 @@ impl Elaborator {
                 self.kernel.def(owner).name()
             ));
         }
+        let (ids, mut members) = self.prepared(owner, failing, making, None)?;
+        for m in &mut members {
+            m.time = Some(self.declare_time(m)?);
+        }
+        let mut bodies = Vec::new();
+        for m in &members {
+            bodies.push((m.time.unwrap(), self.time_body(m, &members, None)?));
+        }
+        kernel::define_group(&mut self.kernel, &self.tables, &bodies)
+            .map_err(|d| format!("the kernel refused it: {}", d.message))?;
+        for m in &members {
+            let time = m.time.unwrap();
+            if let Some(item) = self.unit.module.item {
+                self.unit.module.note_def(time, item);
+            }
+            let key = self.time_key(m.id, failing);
+            let span = self.kernel.def(m.id).span();
+            self.scope.insert(&key, Global::Def(time), span, false);
+            self.tables.helper_keys.add(key);
+        }
+        making.retain(|(id, _)| !ids.contains(id));
+        Ok(members
+            .iter()
+            .find(|m| m.id == owner)
+            .unwrap()
+            .time
+            .unwrap())
+    }
+
+    /// The members of `owner`'s group, read and walked once their callees'
+    /// time functions are made, with the methods each takes the cost of.
+    /// `declared` is the time `owner` is being declared to have, for
+    /// [`Self::declare_time_of`].
+    fn prepared(
+        &mut self,
+        owner: DefId,
+        failing: bool,
+        making: &mut Vec<(DefId, bool)>,
+        declared: Option<DefId>,
+    ) -> std::result::Result<(Vec<DefId>, Vec<Member>), Why> {
         let def = self.kernel.def(owner);
         if def.state() != stitchwort_core::globals::State::Final {
             return Err(format!("`{}` isn't checked yet", def.name()));
@@ -278,6 +357,18 @@ impl Elaborator {
         let mut members = Vec::new();
         for &id in &ids {
             members.push(self.member(id, failing)?);
+        }
+        if let Some(time) = declared {
+            let [m] = &mut members[..] else {
+                return Err(format!(
+                    "`{}` is in a recursive group, where a time can't be declared",
+                    self.kernel.def(owner).name()
+                ));
+            };
+            let body = self.kernel.def(owner).computing_body().expect("final");
+            m.lift = find_lift(body.peel_lams(m.params.len()))?;
+            m.declared = Some(time);
+            m.time = Some(time);
         }
         // The callees outside the group first: their time functions are
         // final before this group's are checked. Each is called at the pure
@@ -353,32 +444,7 @@ impl Elaborator {
                 .borrow_mut()
                 .insert((m.id, m.failing), m.methods.clone());
         }
-        for m in &mut members {
-            m.time = Some(self.declare_time(m)?);
-        }
-        let mut bodies = Vec::new();
-        for m in &members {
-            bodies.push((m.time.unwrap(), self.time_body(m, &members, None)?));
-        }
-        kernel::define_group(&mut self.kernel, &self.tables, &bodies)
-            .map_err(|d| format!("the kernel refused it: {}", d.message))?;
-        for m in &members {
-            let time = m.time.unwrap();
-            if let Some(item) = self.unit.module.item {
-                self.unit.module.note_def(time, item);
-            }
-            let key = self.time_key(m.id, failing);
-            let span = self.kernel.def(m.id).span();
-            self.scope.insert(&key, Global::Def(time), span, false);
-            self.tables.helper_keys.add(key);
-        }
-        making.retain(|(id, _)| !ids.contains(id));
-        Ok(members
-            .iter()
-            .find(|m| m.id == owner)
-            .unwrap()
-            .time
-            .unwrap())
+        Ok((ids, members))
     }
 
     /// Whether a call of `id` is charged by a time function of its own.
@@ -441,7 +507,18 @@ impl Elaborator {
             && def
                 .own_run_body()
                 .is_some_and(|run| runs_step(&name, def.arity(), run, &self.kernel));
+        let declared = self.declared_time(id).filter(|_| !failing);
+        let lift = match declared {
+            Some(_) => find_lift(
+                def.computing_body()
+                    .expect("checked")
+                    .peel_lams(params.len()),
+            )?,
+            None => None,
+        };
         let m = Member {
+            declared,
+            lift,
             id,
             time: None,
             params,
@@ -545,6 +622,26 @@ impl Elaborator {
     /// Declares `m`'s time function: `m`'s parameters, then a cost function
     /// for each function parameter, to `Nat`.
     fn declare_time(&mut self, m: &Member) -> std::result::Result<DefId, Why> {
+        let nat = self.nat()?;
+        let binders = self.time_binders(m)?;
+        let ty = binders.iter().rev().fold(nat, |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, Rc::new(dom.clone()), Rc::new(cod), *mark)
+        });
+        let def = self.kernel.def(m.id);
+        let suffix = if m.failing { FAIL_SUFFIX } else { SUFFIX };
+        let name: Name = format!("{}.{suffix}", def.name()).into();
+        let path: Name = format!("{}.{suffix}", def.path()).into();
+        let span = def.span();
+        kernel::declare_def_at(&mut self.kernel, &self.tables, &name, &path, &ty, span)
+            .map_err(|d| format!("its type was refused: {}", d.message))
+    }
+
+    /// The parameters of `m`'s time function: `m`'s, then the cost
+    /// parameters.
+    fn time_binders(
+        &self,
+        m: &Member,
+    ) -> std::result::Result<Vec<(Name, Icit, Term, ProofMark)>, Why> {
         let g = &self.ev();
         let n = m.params.len();
         let nat = self.nat()?;
@@ -591,16 +688,165 @@ impl Elaborator {
             let (at, k_end) = if pos < n { (0, pos) } else { (pos - n, n) };
             binder.2 = self.pure_rows(m, binder.2.clone(), at, k_end)?;
         }
-        let ty = binders.iter().rev().fold(nat, |cod, (x, i, dom, mark)| {
-            Term::Pi(x.clone(), *i, Rc::new(dom.clone()), Rc::new(cod), *mark)
-        });
-        let def = self.kernel.def(m.id);
-        let suffix = if m.failing { FAIL_SUFFIX } else { SUFFIX };
-        let name: Name = format!("{}.{suffix}", def.name()).into();
-        let path: Name = format!("{}.{suffix}", def.path()).into();
-        let span = def.span();
-        kernel::declare_def_at(&mut self.kernel, &self.tables, &name, &path, &ty, span)
-            .map_err(|d| format!("its type was refused: {}", d.message))
+        Ok(binders)
+    }
+
+    /// The time `id` was declared to have (`@[time]`, [`Self::declare_time_of`]),
+    /// if it has one: its `f.time` isn't derived.
+    fn declared_time(&self, id: DefId) -> Option<DefId> {
+        self.tables.declared_times.get(&id).copied()
+    }
+
+    /// `@[time "f"]` on the theorem `proof`, `∀ … => T ≤ g …`: `g` becomes
+    /// `f.time`, a declared time, once [`Self::check_declared`] finds that
+    /// the theorem states what it must. So a declared time exists only with
+    /// its proof. `E-TIME-BOUND` if it doesn't.
+    pub(crate) fn declare_time_of(
+        &mut self,
+        proof: DefId,
+        owner: &str,
+        at: Span,
+    ) -> std::result::Result<(), Diagnostic> {
+        let fail = |why: String| {
+            Diagnostic::error(
+                "E-TIME-BOUND",
+                format!("`{owner}.{SUFFIX}` can't be declared by this theorem"),
+            )
+            .with_label(at, format!("why: {why}"))
+            .with_note(
+                "`@[time \"f\"]` on a theorem `∀ … => T ≤ g …` makes `g` the time of `f`, where \
+                 `T` is the time derived from `f`'s body; for a body that lifts a function over \
+                 a quotient, the function's time on every representative `r` of it \
+                 (docs/syntax.md, \"Declared times\")",
+            )
+        };
+        let id = match self.resolve(owner) {
+            crate::scope::Resolved::Found {
+                global: Global::Def(id),
+                rest,
+                ..
+            } if rest.is_empty() => id,
+            _ => return Err(fail(format!("`{owner}` isn't a definition in scope"))),
+        };
+        if self.scope.get(&self.time_key(id, false)).is_some() || self.declared_time(id).is_some() {
+            return Err(fail(format!("`{owner}` has a time already")));
+        }
+        // So the declared time is in scope wherever `owner` is: a time
+        // derived through `owner` never depends on what else was loaded.
+        if !self.unit.module.def_items.contains_key(&id) {
+            return Err(fail(format!(
+                "it must be declared with `{owner}`: in its namespace, or its file in the library"
+            )));
+        }
+        let time = claimed_time(self.kernel.def(proof).ty()).ok_or_else(|| {
+            fail("its statement doesn't end in `… ≤ g …`, a call of the declared time".into())
+        })?;
+        let mut making = Vec::new();
+        let (_, members) = self
+            .prepared(id, false, &mut making, Some(time))
+            .map_err(fail)?;
+        self.check_declared(&members[0], proof).map_err(fail)?;
+        self.caches
+            .time_methods
+            .borrow_mut()
+            .insert((id, false), members[0].methods.clone());
+        if let Some(item) = self.unit.module.item {
+            self.unit.module.note_def(time, item);
+        }
+        self.tables
+            .declared_times
+            .insert(&self.session.owners, id, time);
+        let key = self.time_key(id, false);
+        self.scope.insert(&key, Global::Def(time), at, false);
+        // Read as one name, `f.time`, as a derived time is.
+        self.tables.helper_keys.add(key);
+        Ok(())
+    }
+
+    /// Holds the declared time of `m` to its proof, the theorem `proof`,
+    /// whose statement must be the one made here: for every argument (and,
+    /// for a definition that lifts a function over a quotient, every
+    /// representative `r` of the quotient lifted, with `same: q = Quot.mk
+    /// r`), the time derived from `m`'s body, with the lifted function
+    /// applied to `r`, is at most the declared time. So the declared time
+    /// bounds the calls `m` makes whichever representative the runtime
+    /// holds, and nothing about it is trusted.
+    fn check_declared(&self, m: &Member, proof: DefId) -> std::result::Result<(), Why> {
+        let g = &self.ev();
+        let name = self.kernel.def(m.id).name().to_string();
+        let time = m.declared.expect("declared");
+        let n = m.params.len();
+        let c = m.functions.len() + m.methods.len();
+        let mut binders = self.time_binders(m)?;
+        let shift = |t: &Term, by: usize| t.shift(g, by, 0).map_err(|d| d.to_string());
+        if let Some(lift) = &m.lift {
+            binders.push((
+                "r".into(),
+                Icit::Explicit,
+                shift(&lift.ty, c)?,
+                ProofMark::NotProof,
+            ));
+            let (ty, rel) = (shift(&lift.ty, c + 1)?, shift(&lift.rel, c + 1)?);
+            let quot = Term::quot(QuotForm::Type, vec![ty.clone(), rel.clone()]);
+            let mk = Term::quot(QuotForm::Mk, vec![ty, rel, Term::Var(0)]);
+            binders.push((
+                "same".into(),
+                Icit::Explicit,
+                Term::Eq(
+                    Some(Rc::new(quot)),
+                    Rc::new(shift(&lift.quot, c + 1)?),
+                    Rc::new(mk),
+                ),
+                ProofMark::Proof,
+            ));
+        }
+        let tree = self.time_tree(m, std::slice::from_ref(m), None)?;
+        if matches!(tree.strip_loc(), Term::Case(..) | Term::NumCase(..)) {
+            return Err(format!(
+                "`{name}` has a `match` at its root, which a declared time doesn't cover yet"
+            ));
+        }
+        let total = binders.len();
+        let claimed = (binders[..n + c].iter().enumerate()).fold(
+            Term::Def(time),
+            |f, (p, (_, icit, _, _))| {
+                Term::App(Rc::new(f), Rc::new(Term::Var(total - 1 - p)), *icit)
+            },
+        );
+        let registry = self.kernel.env.registry();
+        let leq = registry.def(Builtin::Leq).ok_or("no `Nat.leq`")?;
+        let (bool_data, true_ix) = registry.ctor(Builtin::True).ok_or("no `True`")?;
+        let le = Term::App(
+            Rc::new(Term::App(
+                Rc::new(Term::Def(leq)),
+                Rc::new(tree),
+                Icit::Explicit,
+            )),
+            Rc::new(claimed),
+            Icit::Explicit,
+        );
+        let statement = Term::Eq(
+            Some(Rc::new(Term::data(bool_data, Vec::new()))),
+            Rc::new(le),
+            Rc::new(Term::Ctor(bool_data, true_ix, Vec::new())),
+        );
+        let statement = binders
+            .iter()
+            .rev()
+            .fold(statement, |cod, (x, i, dom, mark)| {
+                Term::Pi(x.clone(), *i, Rc::new(dom.clone()), Rc::new(cod), *mark)
+            });
+        let shown = || stitchwort_core::pretty::term_for_message(g, &[], &statement);
+        let expected =
+            stitchwort_core::value::eval(g, &[], &statement).map_err(|d| d.to_string())?;
+        let stated = kernel::def_ty(g, proof).map_err(|d| d.to_string())?;
+        if !stitchwort_core::value::conv(g, 0, &expected, &stated).map_err(|d| d.to_string())? {
+            return Err(format!(
+                "it doesn't state that the time bounds `{name}`'s derived time, which is `{}`",
+                shown()
+            ));
+        }
+        Ok(())
     }
 
     fn nat(&self) -> std::result::Result<Term, Why> {
@@ -616,26 +862,7 @@ impl Elaborator {
         group: &[Member],
         discovery: Option<&Discovery>,
     ) -> std::result::Result<Term, Why> {
-        let def = self.kernel.def(m.id);
-        let body = def.computing_body().cloned().expect("final");
-        let n = m.params.len();
-        let c = m.functions.len() + m.methods.len();
-        let tree = body.peel_lams(n);
-        let tree = if c > 0 {
-            tree.shift(&self.ev(), c, 0).map_err(|d| d.to_string())?
-        } else {
-            tree.clone()
-        };
-        let tree = self.pure_rows(m, tree, c, n)?;
-        let walk = Walk {
-            e: self,
-            m,
-            group,
-            n,
-            c,
-            discovery,
-        };
-        let tree = walk.tree(&tree, 0)?;
+        let tree = self.time_tree(m, group, discovery)?;
         let mut names: Vec<(Name, Icit, ProofMark)> = (m.params.iter())
             .map(|(x, i, _, mark)| (x.clone(), *i, *mark))
             .collect();
@@ -652,6 +879,38 @@ impl Elaborator {
         Ok(names.into_iter().rev().fold(tree, |body, (x, i, mark)| {
             Term::Lam(x, i, Rc::new(body), mark)
         }))
+    }
+
+    /// `m`'s case tree with each leaf's cost, under `m`'s parameters, its
+    /// cost parameters and [`Member::extra`]'s binders.
+    fn time_tree(
+        &self,
+        m: &Member,
+        group: &[Member],
+        discovery: Option<&Discovery>,
+    ) -> std::result::Result<Term, Why> {
+        let def = self.kernel.def(m.id);
+        let body = def.computing_body().cloned().expect("final");
+        let n = m.params.len();
+        let c = m.functions.len() + m.methods.len();
+        let x = m.extra();
+        let tree = body.peel_lams(n);
+        let tree = if c + x > 0 {
+            tree.shift(&self.ev(), c + x, 0)
+                .map_err(|d| d.to_string())?
+        } else {
+            tree.clone()
+        };
+        let tree = self.pure_rows(m, tree, c + x, n)?;
+        let walk = Walk {
+            e: self,
+            m,
+            group,
+            n,
+            c: c + x,
+            discovery,
+        };
+        walk.tree(&tree, 0)
     }
 
     /// Walks each member's body until the methods every member takes the
@@ -1177,6 +1436,61 @@ fn at_failing_row(e: &Elaborator, id: DefId, args: &[(&Rc<Term>, Icit)]) -> bool
     false
 }
 
+/// The head of `… ≤ g …` at the end of a theorem's statement: `g`.
+fn claimed_time(statement: &Term) -> Option<DefId> {
+    let mut t = statement.strip_loc();
+    while let Term::Pi(_, _, _, cod, _) = t {
+        t = cod.strip_loc();
+    }
+    // `a ≤ b` is a proposition of its own, which unfolds to `Nat.leq a b =
+    // True`: either form.
+    let le = match t {
+        Term::Eq(_, le, _) => le.strip_loc(),
+        t => t,
+    };
+    let (_, args) = spine(le);
+    let (rhs, _) = args.last()?;
+    match spine(rhs.strip_loc()).0 {
+        Term::Def(id) => Some(*id),
+        _ => None,
+    }
+}
+
+/// A term with its locations and type annotations peeled.
+fn peel_ann(mut term: &Term) -> &Term {
+    while let Term::Loc(_, t) | Term::Ann(t, _) = term {
+        term = t;
+    }
+    term
+}
+
+/// The `Quot.lift` a body with a declared time computes with, if any: one
+/// at most, outside every binder, so that its quotient is a term in the
+/// parameters that the time's proof can name.
+fn find_lift(body: &Term) -> std::result::Result<Option<Lift>, Why> {
+    let mut found = None;
+    for (t, under) in body.subterms() {
+        let Term::Quot(QuotForm::Lift, args, erased, mark) = t else {
+            continue;
+        };
+        if *erased || mark.is_proof() {
+            continue;
+        }
+        if under > 0 || found.is_some() {
+            return Err(
+                "a declared time covers one `Quot.lift`, outside every `match`, `let` and lambda"
+                    .into(),
+            );
+        }
+        found = Some(Lift {
+            ty: Term::clone(&args[0]),
+            rel: Term::clone(&args[1]),
+            quot: Term::clone(&args[5]),
+        });
+    }
+    Ok(found)
+}
+
 /// Every definition at the head of an application in `term`, with whether
 /// it is called at a row that isn't the empty one ([`at_failing_row`]);
 /// and in `bare`, every definition named without arguments, which may be
@@ -1603,7 +1917,29 @@ impl Walk<'_> {
             // parameter (else that call is refused): so a lambda stored in
             // data or in a proof costs nothing here and is never lost.
             Term::Lam(..) => Ok(None),
-            Term::Quot(..) => Err("it computes with a quotient, which isn't covered yet".into()),
+            Term::Quot(_, _, erased, mark) if *erased || mark.is_proof() => Ok(None),
+            Term::Quot(QuotForm::Mk, args, _, _) => self.cost(&args[2], d),
+            Term::Quot(QuotForm::Lift, args, _, _) if self.m.lift.is_some() && d == 0 => {
+                // The lifted function on the representative `r`, bound
+                // just outside the tree, under `same`.
+                let r = d + 1;
+                let applied = match peel_ann(&args[3]) {
+                    Term::Lam(_, _, body, _) => body
+                        .instantiate_var(&self.e.ev(), r)
+                        .map_err(|d| d.to_string())?,
+                    f => Term::App(Rc::new(f.clone()), Rc::new(Term::Var(r)), Icit::Explicit),
+                };
+                let quot = self.cost(&args[5], d)?;
+                Ok(self.plus(quot, self.cost(&applied, d)?))
+            }
+            Term::Quot(QuotForm::Lift, ..) => Err(
+                "it computes with a quotient, whose representative the runtime chooses: declare \
+                 its time as a bound with its proof (`@[time \"f\"]`, docs/syntax.md, \
+                 \"Declared times\")"
+                    .into(),
+            ),
+            Term::Quot(..) => Ok(None),
+
             Term::Case(..) | Term::NumCase(..) => {
                 Err("a `case` below a leaf of its case tree".into())
             }
