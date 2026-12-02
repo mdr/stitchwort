@@ -38151,9 +38151,9 @@
     {
       "id": 5631,
       "title": "AoC bounds: charge calls of function-valued (point-free) definitions through their time function: accept own + eta arguments at a call (solvePart2 program), and let callee checks take arity-0 definitions with a function type; needed by both days' dayBound",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5631",
       "labels": [
         "kind:feature",
         "impact:high"
