@@ -1,5 +1,5 @@
 {
-  "next": 5492,
+  "next": 5498,
   "tickets": [
     {
       "id": 47,
@@ -35654,6 +35654,108 @@
       ],
       "epic": "syntax-language",
       "body": "Asked by the AoC 2018 session for Matt, 2 Dec 2026. AoC 2026 day 2 (aoc/src/Aoc/Year2026/Day02/Day02.sw) hand-writes Color.position and hard-codes 6; today an enum derives Finite (Finite.all in declaration order), == and <, but no constructor index; the workaround is (Finite.all: List Color).indexOf color. Sketch to confirm or change: derive T.index: T → Nat and T.count: Nat for field-less data types, with lemmas tying them to Finite.all (Finite.all.get t.index = Some t, t.index < T.count, index injective). Open: names (index/ordinal/position; count/size); an inverse fromIndex (Nat → Option T or Fin T.count → T); types with fields via Finite.all or enums only; cost against docs/proposals/derived-instances-rethink.md; opt-in vs always. Precedents to check with sources: Haskell deriving Enum/Bounded (fromEnum/toEnum), Lean 4 deriving (e.g. toCtorIdx, Fintype/Fin equivs in Mathlib), Rust as-casts of fieldless enums, OCaml ppx. Paper lane: a design note in docs/proposals/, decisions for Matt.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5492,
+      "title": "f.induct isn't generated for a match with a guarded arm followed by a catch-all ('an alternative's hypothesis isn't v = pattern → Void'), e.g. react in aoc/src/Aoc/Year2018/Day05/React.sw; blocks match induct for a common shape",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "proof-automation",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Opus.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5493,
+      "title": "== on Char reads as a.code = b.code, not a = b, so .read and byFacts can't give a Char equation and cases fails on it; proofs fall back to DecEq.sound (2018 day 5 reactsWithIff, day 6 finiteKeep*)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium",
+        "sev:minor"
+      ],
+      "epic": "proof-automation",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Decide whether Char's == should read as a = b (it is a one-field type: with eta by shape, a.code = b.code ↔ a = b is provable) or whether .read/byFacts should finish the step. Opus.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5494,
+      "title": "Parse.readsFail (and probably Parse.readsOne) aren't @[walk]: passed in a walk's brackets, the walk weakens readsFail with an open spec and leaves a leaf with an unknown fact, blocking byWalking for parsers that call Parse.fail (2018 day 4 readsNap)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "proof-automation",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5495,
+      "title": "check --expand-facts --stdout printed an unrelated cases instead of the term byFacts found (2018 day 3 addCount's level-0 contradiction)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "proof-automation",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Sonnet.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5496,
+      "title": "std: three lemma groups from AoC 2018 days 2-3: Text.toList injective; Bool.eqOfIff (replaces Bool.eqOf plus two directions); Nat grid-index facts i < w * h → i / w < h, x < w → y < h → y * w + x < w * h, and injectivity of (x, y) ↦ y * w + x for x < w",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "std-library",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. Then point the AoC session at them (2018 day 2 boxIdOfLetters, day 3 countInPoints, fabricAt, inchAtInside, cellInside, cellInjective). Sonnet or DeepSeek.\n",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5497,
+      "title": "Docs: proving guide's --only loop (several theorems are --only A --only B or --only A,B; a second bare name is read as a namespace, E-NAMESPACE-UNKNOWN: say so, and consider a better message); vacuity witnesses must be closed with explicit arguments (one with a parameter or _ arguments isn't recognised by the audit: document, or make the audit accept it); syntax.md: an or-pattern across several columns is written one column at a time (| A | B, Zero | Succ _), whole rows are a parse error",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:docs",
+        "impact:low",
+        "sev:minor"
+      ],
+      "epic": "docs-tutorials",
+      "body": "From the AoC 2018 session's review of 2018 days 1-6 and 2026 days 1-2 (pushed through ab1791f75), relayed for Matt, 2 Dec 2026. Repros not re-verified: reproduce first. DeepSeek, docs checked by guide tests.\n",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
