@@ -37494,7 +37494,7 @@
     {
       "id": 5592,
       "title": "stitchwort check: a flag to check one namespace without the namespaces under it, so the commit hook's check of a tools/fmt file in Syntax or Fmt takes seconds, not 60-80 s (the whole project)",
-      "status": "review",
+      "status": "done",
       "agent": "Sonnet",
       "where": "Overmind lane/SW-5592",
       "labels": [
@@ -37505,7 +37505,9 @@
       "body": "From SW-5578 step 2, 2 Dec 2026: FollowsBase.sw (own namespace Syntax.FollowsBase) 3.5 s; Lexer.sw (Syntax) 62.9 s; Rules.sw (Fmt) 79.6 s. Passing the file alone gives false errors (it needs its namespace's other files).\n\nModel result: Sonnet (Overmind), worked, 29 min (est. 40). --exact; after adding a definition Lexer.sw 89 s (capped) → 14 s, Rules.sw 90 s (capped) → 39 s; a whitespace edit gains nothing (the namespace's own recheck, 30-38 s, remains: per-declaration recheck is SW-1382 stage 4). Trade-off (orchestrator's call): the hook no longer checks sub-namespaces that import the edited one; the rolling check catches those.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
-      "commits": []
+      "commits": [
+        "bd9af2592 27978b378 ef0cd5279 9d3807f9d"
+      ]
     },
     {
       "id": 5593,
