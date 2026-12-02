@@ -10,10 +10,14 @@ import Std (Eq, List)
 --| The arithmetic gives the distance the search finds.
 theorem distanceAgrees ∀ (here target: Color): distanceTo here target = walkedDistance here target := cases here, target
 
---| Following a program, the arithmetic and the walk go the same distance.
-theorem travelAgrees ∀ (here: Color) (program: Program): travel here program = walked here program := match program with
-  | [] => byComputing
-  | [next, ..rest] => arithmetic [distanceAgrees here next, travelAgrees next rest]
+--| Summing the moves along a program gives the distance the robot walks:
+--| by induction on the program, each move's arithmetic agreeing with the
+--| walk's search (`distanceAgrees`).
+theorem movesAgree ∀ (here: Color) (program: Program):
+    [here, ..program].zipWithNext.sumBy (((from, next)) => distanceTo from next) = walked here program :=
+  match program with
+    | [] => byComputing
+    | [next, ..rest] => rewrite List.sumByCons, distanceAgrees here next, movesAgree next rest
 
 --| Part 1's answer is the distance the robot walks from the red waypoint.
-theorem part1Correct ∀ (program: Program): solvePart1 program = walked Red program := travelAgrees Red program
+theorem part1Correct ∀ (program: Program): solvePart1 program = walked Red program := movesAgree Red program

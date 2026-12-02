@@ -45,10 +45,6 @@ def Color.position: Color → Nat
 --| `+ 5` is `- 1` round the run of six, kept from going below zero.
 def distanceTo (here target: Color): Nat := (target.position + 5 - here.position) % 6 + 1
 
---| How far the robot travels following the program from a waypoint of this colour.
-def travel (here: Color): Program → Nat
-  | [] => 0
-  | [next, ..rest] => distanceTo here next + travel next rest
-
---| The distance the program takes the robot, starting at a red waypoint.
-def solvePart1 (program: Program): Nat := travel Red program
+--| The distance the program takes the robot, starting at a red waypoint: the
+--| sum of its moves, each from one waypoint's colour to the next's.
+def solvePart1 (program: Program): Nat := [Red, ..program].zipWithNext.sumBy (((here, next)) => distanceTo here next)
