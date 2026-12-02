@@ -861,7 +861,8 @@ fn no_library_file_declares_a_decision_procedure() {
         // helper `List.decLeHead` (SW-1273), which decide `List.Sorted` and
         // `List.LeHead`, declared beside them in std/List/Sort.sw. And
         // `NonEmptyList.decEq`, which decides equality of `NonEmptyList`s: an
-        // equation between them needs std/NonEmptyList/Basics.sw loaded.
+        // equation between them needs std/NonEmptyList/Basics.sw loaded. And
+        // `Bag.decEq` (SW-5501), likewise for bags and std/Bag/Bag.sw.
         // The compiler's own `%` names (a derived equality's `T.%decide`) are
         // no file's declaration, and `auto` takes them only as instances.
         let procedures: Vec<String> = session
@@ -888,7 +889,8 @@ fn no_library_file_declares_a_decision_procedure() {
                 "Std.Float.decLessEq",
                 "Std.Float.decLessThan",
                 "Std.Map.decEq",
-                "Std.Set.decEq"
+                "Std.Set.decEq",
+                "Std.Bag.decEq"
             ],
             "every `Decidable` procedure stays in the core (D58), so `auto` never \
          depends on what is loaded"

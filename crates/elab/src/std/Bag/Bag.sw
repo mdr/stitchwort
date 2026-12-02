@@ -393,14 +393,8 @@ theorem Bag.sizeTakeMostCommon ∀ (bag: Bag k [ord := o]) (x: k)
 --| `bag.contains x` reads as `x` having a count of at least 1.
 @[reading]
 theorem Bag.containsReads ∀ [auto ord: Ord k] (bag: Bag k) (x: k): (bag.contains x = True) ↔ 0 < bag.count x := {
-  forward = holds =>
-    match there: Map.get bag.counts x with
-      | Some n => bag.positive x n there
-      | None => (Bool.falseNotTrue holds).impossible,
-  backward = more =>
-    match there: Map.get bag.counts x with
-      | Some n => byComputing
-      | None => (Nat.lessIrrefl 0 more).impossible
+  forward = holds => match there: Map.get bag.counts x with | Some n => bag.positive x n there,
+  backward = more => match there: Map.get bag.counts x with | Some n => byComputing
 }
 
 def Bag.example: Bag Nat := [3, 1, 3, 2, 3].toBag
