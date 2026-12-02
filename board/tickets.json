@@ -1,5 +1,5 @@
 {
-  "next": 5534,
+  "next": 5535,
   "tickets": [
     {
       "id": 47,
@@ -36453,6 +36453,22 @@
       ],
       "epic": "syntax-language",
       "body": "Matt, 2 Dec 2026: 'is there any way that we could prove asymptotic complexity bounds for operations? ... a function which took a list of strings and concatenated them all ... a proof that that was done in time linear in the length.' Then: 'Please can you run a feasibility design note about how this might work for the cost model big O stuff?' Precedents found: Isabelle time_fun (Nipkow), Danielsson's Thunk (Agda), Liquid Haskell RTick, CFML time credits, RaML.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5534,
+      "title": "Playground test view: clicking a test in the list jumps to its definition in the editor (opens the file, selects the test's line)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "editor-playground",
+      "body": "Matt, 2 Dec 2026: 'In the Playground test view, it should be possible to navigate from a test in the list to its definition in the editor.'",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
