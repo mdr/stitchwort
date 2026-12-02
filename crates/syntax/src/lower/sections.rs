@@ -67,7 +67,7 @@ pub(crate) fn ne_form(at: Span) -> NeForm {
 
 /// `lhs op rhs` for the operator token `tok` written at `at`.
 pub(crate) fn operation(tok: &Tok, at: Span, lhs: Expr, rhs: Expr) -> Expr {
-    let plain = |op, lhs, rhs| Expr::Binary(op, Box::new(lhs), Box::new(rhs));
+    let plain = |op, lhs, rhs| Expr::Binary(op, Box::new(lhs), Box::new(rhs), at);
     match tok {
         Tok::Plus => plain(BinOp::Add, lhs, rhs),
         Tok::Minus => plain(BinOp::Sub, lhs, rhs),
@@ -80,12 +80,12 @@ pub(crate) fn operation(tok: &Tok, at: Span, lhs: Expr, rhs: Expr) -> Expr {
         Tok::EqEq => plain(BinOp::EqEq, lhs, rhs),
         Tok::Lt => plain(BinOp::Lt, lhs, rhs),
         Tok::Le => plain(BinOp::Le, lhs, rhs),
-        Tok::Gt => binary(BinOp::Lt, true, lhs, rhs),
-        Tok::Ge => binary(BinOp::Le, true, lhs, rhs),
+        Tok::Gt => binary(BinOp::Lt, true, at, lhs, rhs),
+        Tok::Ge => binary(BinOp::Le, true, at, lhs, rhs),
         Tok::AndAnd => plain(BinOp::And, lhs, rhs),
         Tok::OrOr => plain(BinOp::Or, lhs, rhs),
-        Tok::KwIn => plain(BinOp::In(at), lhs, rhs),
-        Tok::NotIn => prefix_op(true, at, plain(BinOp::In(at), lhs, rhs)),
+        Tok::KwIn => plain(BinOp::In, lhs, rhs),
+        Tok::NotIn => prefix_op(true, at, plain(BinOp::In, lhs, rhs)),
         Tok::Iff => {
             let iff = var("Std.Iff", at);
             Expr::App(
@@ -131,7 +131,7 @@ fn is_section_var(e: &Expr) -> bool {
 /// expression that a leading section stands in for.
 fn leftmost_child(e: &Expr) -> Option<&Expr> {
     match e {
-        Expr::Binary(_, lhs, rhs) => Some(if lhs.span().start <= rhs.span().start {
+        Expr::Binary(_, lhs, rhs, _) => Some(if lhs.span().start <= rhs.span().start {
             lhs
         } else {
             rhs
@@ -158,7 +158,7 @@ fn leftmost_child_mut(e: &mut Expr) -> Option<&mut Expr> {
         _ => 0,
     };
     match e {
-        Expr::Binary(_, lhs, rhs) => Some(if lhs.span().start <= rhs.span().start {
+        Expr::Binary(_, lhs, rhs, _) => Some(if lhs.span().start <= rhs.span().start {
             lhs
         } else {
             rhs

@@ -252,7 +252,7 @@ fn is_arith(op: BinOp) -> bool {
 /// to `Nat`.
 fn numeric_group<'e>(expr: &'e Expr, leaves: &mut Vec<&'e Expr>) -> bool {
     match expr {
-        Expr::Binary(op, a, b)
+        Expr::Binary(op, a, b, _)
             if is_arith(*op)
                 || matches!(
                     op,
@@ -277,7 +277,7 @@ fn numeric_group<'e>(expr: &'e Expr, leaves: &mut Vec<&'e Expr>) -> bool {
 /// The leaves of the `++` chain at `expr`.
 fn append_chain<'e>(expr: &'e Expr, leaves: &mut Vec<&'e Expr>) {
     match expr {
-        Expr::Binary(BinOp::Append, a, b) => {
+        Expr::Binary(BinOp::Append, a, b, _) => {
             append_chain(a, leaves);
             append_chain(b, leaves);
         }
@@ -321,7 +321,7 @@ fn ambiguities(expr: &Expr, out: &mut Vec<Ambiguity>) {
                 ambiguities(leaf, out);
             }
         }
-        Expr::Binary(_, a, b)
+        Expr::Binary(_, a, b, _)
         | Expr::App(a, b)
         | Expr::Arrow(a, b)
         | Expr::Tuple(a, b, _)
@@ -572,7 +572,7 @@ fn has_row(e: &Expr) -> bool {
             Expr::App(a, b)
             | Expr::Arrow(a, b)
             | Expr::Tuple(a, b, _)
-            | Expr::Binary(_, a, b)
+            | Expr::Binary(_, a, b, _)
             | Expr::Ann(a, b, _) => go(a, stack) || go(b, stack),
             Expr::Pi { dom, cod, .. } => go(dom, stack) || go(cod, stack),
             _ => false,

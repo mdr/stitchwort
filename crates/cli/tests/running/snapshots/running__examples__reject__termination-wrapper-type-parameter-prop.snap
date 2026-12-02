@@ -20,5 +20,5 @@ expression: output
     │             ──┬─  
     │               ╰─── expected something of type `Type`, but this has type `Prop`
     │ 
-    │ Note: `Type n` lives in `Type (n+1)`; allowing `Type: Type` would make the logic inconsistent
+    │ Note: `Prop` and `Type` are separate universes: a proposition isn't a type of data, and a type of data isn't a proposition
 ────╯

@@ -645,7 +645,7 @@ pub(crate) fn written_reading(decl: &Decl) -> Option<(WrittenHead, bool)> {
         }
     };
     let (mut test, polarity) = match unbracket(lhs) {
-        Expr::Binary(BinOp::Eq, test, b) => match unbracket(b) {
+        Expr::Binary(BinOp::Eq, test, b, _) => match unbracket(b) {
             Expr::Var(n) if n.text == "False" => (&**test, false),
             Expr::Var(n) if n.text == "True" => (&**test, true),
             _ => return None,

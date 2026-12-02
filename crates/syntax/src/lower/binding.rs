@@ -272,9 +272,10 @@ pub(crate) fn forall_of(
 /// `at`. The variable's span is the binder's name, so errors land on it.
 fn member(name: &Name, at: Span, range: Expr) -> Expr {
     Expr::Binary(
-        BinOp::In(at),
+        BinOp::In,
         Box::new(Expr::Var(name.clone())),
         Box::new(range),
+        at,
     )
 }
 
@@ -285,7 +286,7 @@ fn exists_bounded(keyword: Span, start: Span, bounded: Bounded, mut body: Expr, 
     let (vars, at, range) = bounded;
     for (name, ty) in vars.into_iter().rev() {
         let premise = member(&name, at, range.clone());
-        let inner = Expr::Binary(BinOp::And, Box::new(premise), Box::new(body));
+        let inner = Expr::Binary(BinOp::And, Box::new(premise), Box::new(body), at);
         let span = start.to(end);
         let lambda = match ty {
             Some(ty) => Expr::TypedLam(name, Mode::Explicit, Box::new(ty), Box::new(inner), span),

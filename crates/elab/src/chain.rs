@@ -99,21 +99,21 @@ pub(crate) fn on_spine<'a>(cx: &Ctx, expr: &'a Expr) -> Option<(&'a AstName, &'a
     }
     match classify(cx, expr)? {
         Logic::And(a, b) | Logic::Or(a, b) => {
-            let Expr::Binary(op, ..) = expr else {
+            let Expr::Binary(op, _, _, at) = expr else {
                 return None;
             };
             if let Some((name, value, rest)) = on_spine(cx, a) {
                 return Some((
                     name,
                     value,
-                    Expr::Binary(*op, Box::new(rest), Box::new(b.clone())),
+                    Expr::Binary(*op, Box::new(rest), Box::new(b.clone()), *at),
                 ));
             }
             let (name, value, rest) = on_spine(cx, b)?;
             Some((
                 name,
                 value,
-                Expr::Binary(*op, Box::new(a.clone()), Box::new(rest)),
+                Expr::Binary(*op, Box::new(a.clone()), Box::new(rest), *at),
             ))
         }
         Logic::Not(a, _) => {

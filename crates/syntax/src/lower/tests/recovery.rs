@@ -15,7 +15,7 @@ fn an_operand_that_runs_out_is_missing_and_the_block_goes_on() {
     let Expr::Let { value, body, .. } = equation_rhs(&module, "f") else {
         panic!("{module:?}")
     };
-    let Expr::Binary(BinOp::Add, _, missing) = &**value else {
+    let Expr::Binary(BinOp::Add, _, missing, _) = &**value else {
         panic!("{value:?}")
     };
     let plus = text.find('+').unwrap() as u32;

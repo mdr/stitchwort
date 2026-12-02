@@ -47,7 +47,7 @@ impl<'f> Lower<'f> {
             lets.push((name, self.expr(value)?, at));
         }
         let span = sizes.span().unwrap_or(statement.span());
-        let Expr::Binary(op @ crate::ast::BinOp::In(_), t, bound) = &statement else {
+        let Expr::Binary(op @ crate::ast::BinOp::In, t, bound, op_span) = &statement else {
             return Err(Unsupported::Invalid(Box::new(
                 crate::Diagnostic::error(
                     "E-PARSE",
@@ -90,7 +90,7 @@ impl<'f> Lower<'f> {
                 )));
             }
         };
-        Ok(Expr::Binary(*op, t.clone(), Box::new(bound)))
+        Ok(Expr::Binary(*op, t.clone(), Box::new(bound), *op_span))
     }
 
     /// `def f (x: A): R := e`, or with arms, or with no body (a primitive);

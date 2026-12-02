@@ -474,6 +474,7 @@ impl<'f> Lower<'f> {
     #[inline(never)]
     fn binary(&self, node: Node<'f>) -> Lowering<Expr> {
         let (lhs, op, rhs) = operation(node)?;
+        let at = op.span();
         let (op, flip) = match op.tok() {
             Tok::Plus => (BinOp::Add, false),
             Tok::Minus => (BinOp::Sub, false),
@@ -502,7 +503,7 @@ impl<'f> Lower<'f> {
             _ => return Err(Unsupported::Missing(NodeKind::Binary, "its operator")),
         };
         let rhs = self.part_or_missing(rhs, node, "its right operand")?;
-        Ok(binary(op, flip, self.expr(lhs)?, rhs))
+        Ok(binary(op, flip, at, self.expr(lhs)?, rhs))
     }
 
     /// `a <= b < c …`: the links joined with `&&`, its middle operands
@@ -518,10 +519,10 @@ impl<'f> Lower<'f> {
             }
             let link = match part {
                 Element::Leaf(op) => match op.tok() {
-                    Tok::Lt => Some((BinOp::Lt, false)),
-                    Tok::Le => Some((BinOp::Le, false)),
-                    Tok::Gt => Some((BinOp::Lt, true)),
-                    Tok::Ge => Some((BinOp::Le, true)),
+                    Tok::Lt => Some((BinOp::Lt, false, op.span())),
+                    Tok::Le => Some((BinOp::Le, false, op.span())),
+                    Tok::Gt => Some((BinOp::Lt, true, op.span())),
+                    Tok::Ge => Some((BinOp::Le, true, op.span())),
                     _ => None,
                 },
                 Element::Node(_) => None,
@@ -545,7 +546,7 @@ impl<'f> Lower<'f> {
         };
         let at = op.span();
         let rhs = self.part_or_missing(rhs, node, "its right operand")?;
-        let member = Expr::Binary(BinOp::In(at), Box::new(self.expr(lhs)?), Box::new(rhs));
+        let member = Expr::Binary(BinOp::In, Box::new(self.expr(lhs)?), Box::new(rhs), at);
         Ok(if negated {
             prefix_op(true, at, member)
         } else {
@@ -557,13 +558,19 @@ impl<'f> Lower<'f> {
     #[inline(never)]
     fn range(&self, node: Node<'f>) -> Lowering<Expr> {
         let (lhs, op, rhs) = operation(node)?;
+        let at = op.span();
         let op = match op.tok() {
             Tok::DotDotLt => BinOp::Range,
             Tok::DotDotEq => BinOp::RangeThrough,
             _ => return Err(Unsupported::Missing(NodeKind::Range, "its operator")),
         };
         let rhs = self.part_or_missing(rhs, node, "its right operand")?;
-        Ok(Expr::Binary(op, Box::new(self.expr(lhs)?), Box::new(rhs)))
+        Ok(Expr::Binary(
+            op,
+            Box::new(self.expr(lhs)?),
+            Box::new(rhs),
+            at,
+        ))
     }
 
     /// `x |> f` ([`piped`]); `x |> g ∘ f` is `(g ∘ f) x`, the composite
@@ -636,7 +643,8 @@ impl<'f> Lower<'f> {
         let mut items = items.into_iter().rev();
         let mut expr = required(items.next(), kind, "a piece")?;
         for lhs in items {
-            expr = Expr::Binary(BinOp::Append, Box::new(lhs), Box::new(expr));
+            let at = lhs.span();
+            expr = Expr::Binary(BinOp::Append, Box::new(lhs), Box::new(expr), at);
         }
         Ok(Expr::Interpolated(Box::new(expr), whole(node)?))
     }
@@ -796,9 +804,9 @@ fn is_atom(expr: &Expr) -> bool {
 /// the earlier links hold. A `>` link is `<` turned round, as a single one
 /// is, with the links in the order written. The result is one operand of a
 /// longer `&&`.
-pub(crate) fn chain(operands: Vec<Expr>, links: &[(BinOp, bool)]) -> Expr {
+pub(crate) fn chain(operands: Vec<Expr>, links: &[(BinOp, bool, Span)]) -> Expr {
     struct Chain<'a> {
-        links: &'a [(BinOp, bool)],
+        links: &'a [(BinOp, bool, Span)],
         spans: Vec<Span>,
         last: usize,
     }
@@ -831,7 +839,7 @@ pub(crate) fn chain(operands: Vec<Expr>, links: &[(BinOp, bool)]) -> Expr {
             let last = operands[self.last]
                 .take()
                 .expect("each operand is used once");
-            let (op, flip) = self.links[self.last - 1];
+            let (op, flip, at) = self.links[self.last - 1];
             // Only operand `i - 1` can be more than an atom, and it is
             // used once, so it is moved, not cloned.
             let take_left = |seen: &mut Vec<Expr>, k: usize| {
@@ -842,15 +850,16 @@ pub(crate) fn chain(operands: Vec<Expr>, links: &[(BinOp, bool)]) -> Expr {
                 }
             };
             let left = take_left(&mut seen, self.last - i);
-            let mut acc = binary(op, flip, left, last);
+            let mut acc = binary(op, flip, at, left, last);
             for j in (i..self.last).rev() {
-                let (op, flip) = self.links[j - 1];
+                let (op, flip, at) = self.links[j - 1];
                 let right = seen[j - i + 1].clone();
                 let left = take_left(&mut seen, j - i);
                 let body = Expr::Binary(
                     BinOp::And,
-                    Box::new(binary(op, flip, left, right)),
+                    Box::new(binary(op, flip, at, left, right)),
                     Box::new(acc),
+                    at,
                 );
                 acc = match bound[j - i].take() {
                     Some(value) => self.bind(j, value, body),
@@ -892,11 +901,11 @@ pub(crate) fn chain(operands: Vec<Expr>, links: &[(BinOp, bool)]) -> Expr {
 /// parsing functions keep small stack frames (nesting depth is bounded by
 /// stack use).
 #[inline(never)]
-pub(crate) fn binary(op: BinOp, flip: bool, lhs: Expr, rhs: Expr) -> Expr {
+pub(crate) fn binary(op: BinOp, flip: bool, at: Span, lhs: Expr, rhs: Expr) -> Expr {
     if flip {
-        Expr::Binary(op, Box::new(rhs), Box::new(lhs))
+        Expr::Binary(op, Box::new(rhs), Box::new(lhs), at)
     } else {
-        Expr::Binary(op, Box::new(lhs), Box::new(rhs))
+        Expr::Binary(op, Box::new(lhs), Box::new(rhs), at)
     }
 }
 

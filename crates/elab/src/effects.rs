@@ -2558,12 +2558,12 @@ fn walk_from(
             }
             Expr::Var(_) | Expr::App(..) => return call_performs(cx, expr, 0, live),
             Expr::Binary(BinOp::Eq, ..) => return compound_performs(cx, expr, expected, live),
-            Expr::Binary(_, a, b) => {
+            Expr::Binary(_, a, b, _) => {
                 // The operators down the left, then the operand at the
                 // bottom and the right operands from the bottom up.
                 let mut rights = vec![&**b];
                 let mut left = &**a;
-                while let Expr::Binary(op, a, b) = left
+                while let Expr::Binary(op, a, b, _) = left
                     && *op != BinOp::Eq
                 {
                     cx.g().machine.budget.nesting(crate::check::PASS)?;
@@ -2659,7 +2659,7 @@ fn compound_performs(cx: &Ctx, expr: &Expr, expected: Option<&Value>, live: bool
                 }
         }
         // An operand of `=` that is a computation is passed (D1140 (a)).
-        Expr::Binary(BinOp::Eq, a, b) => {
+        Expr::Binary(BinOp::Eq, a, b, _) => {
             let mut performs = false;
             for side in [&**a, &**b] {
                 if may_perform(cx, side)? && !passed_operand(cx, side)? {
@@ -3281,7 +3281,7 @@ fn comp_check_in(
         // the rest; a pure `a` is the condition of the `Bool` reading, with
         // computations as its branches. Either way, in the empty row the
         // term computes to the one a pure `a op b` gets.
-        Expr::Binary(op @ (BinOp::And | BinOp::Or), a, b) if may_perform(cx, expr)? => {
+        Expr::Binary(op @ (BinOp::And | BinOp::Or), a, b, at) if may_perform(cx, expr)? => {
             // An unannotated `let`'s value has no expected type yet, but a
             // proposition can't perform: this is the `Bool` reading.
             if is_unknown(cx, t)? {
@@ -3323,7 +3323,7 @@ fn comp_check_in(
                 text: "%left".into(),
                 span: a.span(),
             });
-            let rest = Expr::Binary(*op, Box::new(left), b.clone());
+            let rest = Expr::Binary(*op, Box::new(left), b.clone(), *at);
             sequence(cx, row, t, "%left", c, bool_ty, true, |cx| {
                 comp_check_in(cx, &rest, row, t, as_written)
             })
@@ -4700,7 +4700,7 @@ fn comp_compound(
     // that is passed.
     let leaves = |cx: &mut Ctx, expr: &Expr, bound: &mut Vec<Bound>| -> Result<Expr> {
         let sides: Vec<&Expr> = match expr {
-            Expr::Binary(BinOp::Eq, a, b) => vec![&**a, &**b],
+            Expr::Binary(BinOp::Eq, a, b, _) => vec![&**a, &**b],
             _ => Vec::new(),
         };
         crate::numbers::map_leaves(cx, expr, &mut |cx, leaf| {
@@ -4760,25 +4760,25 @@ fn comp_compound(
             }
             Expr::Field(Box::new(receiver), name.clone(), NodeId::fresh())
         }
-        Expr::Binary(BinOp::Append, a, b) => {
+        Expr::Binary(BinOp::Append, a, b, at) => {
             let a = run_first(cx, a, row, &mut bound)?;
             let b = run_first(cx, b, row, &mut bound)?;
-            Expr::Binary(BinOp::Append, Box::new(a), Box::new(b))
+            Expr::Binary(BinOp::Append, Box::new(a), Box::new(b), *at)
         }
         // `x in c`: the element runs first, then the container. It isn't
         // arithmetic or a comparison, so as a group it would be one leaf,
         // itself, and run first again without end (SW-573).
-        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b) => {
+        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, at) => {
             let a = run_first(cx, a, row, &mut bound)?;
             let b = run_first(cx, b, row, &mut bound)?;
-            Expr::Binary(*op, Box::new(a), Box::new(b))
+            Expr::Binary(*op, Box::new(a), Box::new(b), *at)
         }
-        Expr::Binary(BinOp::In(op), a, b) => {
+        Expr::Binary(BinOp::In, a, b, at) => {
             let a = run_first(cx, a, row, &mut bound)?;
             let b = run_first(cx, b, row, &mut bound)?;
-            Expr::Binary(BinOp::In(*op), Box::new(a), Box::new(b))
+            Expr::Binary(BinOp::In, Box::new(a), Box::new(b), *at)
         }
-        Expr::Binary(op, a, b) if nested_effects(cx, a, b)? => {
+        Expr::Binary(op, a, b, at) if nested_effects(cx, a, b)? => {
             // As before groups where that works, so existing programs
             // elaborate to the same terms: each operand runs as a
             // computation of its own. Otherwise, as for `(1 + get ()) * i`
@@ -4787,7 +4787,7 @@ fn comp_compound(
                 let mut bound = Vec::new();
                 let a = operand(cx, *op, a, &mut bound)?;
                 let b = operand(cx, *op, b, &mut bound)?;
-                let pure = Expr::Binary(*op, Box::new(a), Box::new(b));
+                let pure = Expr::Binary(*op, Box::new(a), Box::new(b), *at);
                 let (term, ty) = infer(cx, &pure)?;
                 let (term, ty) = insert(cx, term, ty)?;
                 if let Some(t) = expected
@@ -4859,7 +4859,7 @@ fn comp_compound(
         }
         // Membership, and a comparison that is a proposition where a `Bool`
         // is expected, are checked, so that they're decided (SW-573).
-        (Some(t), Expr::Binary(BinOp::In(_), ..)) => (check(cx, &pure, t)?, t.clone()),
+        (Some(t), Expr::Binary(BinOp::In, ..)) => (check(cx, &pure, t)?, t.clone()),
         (Some(t), _) if is_proposition(&pure) && is_bool(cx, t)? => {
             (check(cx, &pure, t)?, t.clone())
         }
@@ -4878,7 +4878,7 @@ fn is_proposition(e: &Expr) -> bool {
     matches!(
         e,
         Expr::Binary(
-            BinOp::In(_) | BinOp::Eq | BinOp::Ne(_) | BinOp::Lt | BinOp::Le,
+            BinOp::In | BinOp::Eq | BinOp::Ne(_) | BinOp::Lt | BinOp::Le,
             ..
         )
     )

@@ -135,7 +135,10 @@ fn without_statements(expr: &Expr) -> bool {
             | Expr::Str(..)
             | Expr::Unit(_)
             | Expr::Hole(_) => {}
-            Expr::App(a, b) | Expr::Binary(_, a, b) | Expr::Pipe(a, b) | Expr::Tuple(a, b, _) => {
+            Expr::App(a, b)
+            | Expr::Binary(_, a, b, _)
+            | Expr::Pipe(a, b)
+            | Expr::Tuple(a, b, _) => {
                 pending.push(a);
                 pending.push(b);
             }

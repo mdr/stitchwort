@@ -99,8 +99,18 @@ clones.
 Unformatted `.sw` and `.rs` files that reach `main` turn Overmind's rolling
 check red (`fmt::the_repository_sources_are_formatted`), so `git commit`
 checks the staged ones (D3681, SW-3952). The hooks are declared in
-`flake.nix` with git-hooks.nix and run by prek; there are two, nothing else
-(no clippy, no tests, and the hook is not in `nix flake check`):
+`flake.nix` with git-hooks.nix and run by prek. Checks at commit time are
+format, type check and, for merges, `cargo check`; nothing else (no clippy, no
+tests, and the hooks are not in `nix flake check`). prek stashes unstaged
+changes for each commit and restores them after the hooks run: it saves them
+as a patch under `~/.cache/prek/patches/`, cleans the working tree, runs the
+hooks on what is staged, then re-applies the patch (and if a hook's own
+changes conflict with them, reverts the hook's changes). Its messages say
+"Unstaged changes detected. Temporarily saving them to ..." and "Restored
+unstaged changes from ..."; this is read from prek 0.4.14's binary and its
+patch folder here, not from upstream docs. Costs and the limits' reasons:
+[reviews/SW-5578-commit-check-cost.md](reviews/SW-5578-commit-check-cost.md)
+(D3877, D3879):
 
 - `rustfmt --check` on the staged `.rs` files (the dev shell's toolchain);
 - `dev/hooks/stitchwort-fmt-check` on the staged `.sw` files: `stitchwort fmt
@@ -115,10 +125,42 @@ checks the staged ones (D3681, SW-3952). The hooks are declared in
   the main checkout's older binary and judges the lane's files by it. The hook
   is `verbose` in `flake.nix`, so prek shows the skip warning (it hides a
   passing hook's output otherwise).
+- `dev/hooks/stitchwort-check` on the staged `.sw` files (SW-5578): `stitchwort
+  check` with the same binary lookup and the check cache, `STITCHWORT_JOBS=2`.
+  A std file is checked with `--std`; an `examples/accept/*.sw` file by itself;
+  any other file in a project (aoc, tools/fmt, games/rogue, an
+  `examples/projects/accept` project, ...) by its own `namespace` alone, from
+  the project folder, with `check --exact` (SW-5592: without the namespaces
+  under it, which a plain `check Syntax` or `check Fmt` includes). Measured
+  on a lane's checkout at load 6 to 10, after a change to the file that adds
+  a definition: `Lexer.sw` 14 s (plain `check Syntax`: over the 90 s cap),
+  `Rules.sw` 39 s (plain: over 90 s). A whitespace-only change leaves the
+  other namespaces cached, so plain `check` took 21 s and 41 s there and
+  `--exact` 30 s and 38 s: the edited namespace's own check is then the
+  cost, which `--exact` can't remove. `FollowsBase.sw` 9 s plain, 15 s
+  `--exact` (noise at that load) Not checked: `docs/`,
+  `reject` and `goals` examples, a file with no `namespace`. Errors refuse the
+  commit and are printed; open holes (`?`) pass, though aoc's
+  `open-goals: error` makes `check` exit 1 on one. Let through with a warning:
+  no release binary; a binary older or newer than the std (the "prelude doesn't
+  declare ..." or another internal error; run `task build`); and 90 s in all
+  (`HOOK_BUDGET` seconds, in the environment, changes it).
+- `dev/hooks/cargo-check-merge`: `cargo check -p CRATE...` for the crates under
+  `crates/` whose `.rs` files a merge changes (the index against `HEAD`), with
+  the flake's toolchain, capped at 90 s (let through with a warning). Two hooks
+  run it, because git runs `pre-merge-commit` only for a merge without
+  conflicts and `pre-commit` for one that had them (the second does nothing
+  unless `MERGE_HEAD` exists, so ordinary commits aren't checked). The
+  `pre-merge-commit` stage is git-hooks.nix's `stages` option
+  (`modules/hook.nix:192-198`, with `"pre-merge-commit"` in
+  `modules/supported-hooks.nix:11`; `modules/pre-commit.nix:532` installs a shim
+  per stage). A merge with no Rust change costs about 0.2 s; one that changes
+  a small crate, 1 to 4 s warm, 13 to 26 s on a first build.
 
 A refused commit lists the files; run `stitchwort fmt FILE` or `rustfmt
 --edition 2024 FILE` and commit again. To commit unformatted files on
-purpose, `git commit --no-verify`. Entering `nix develop` installs the hook
+purpose, `git commit --no-verify` (also skips the type check; `git merge
+--no-verify` skips the merge check). Entering `nix develop` installs the hook
 (into the shared git dir, with an absolute `core.hooksPath`, so every
 worktree has it) and writes `.pre-commit-config.yaml` (gitignored) in the
 checkout. The installed shim has prek's `--allow-missing-config`, so a

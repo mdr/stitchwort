@@ -1532,17 +1532,23 @@ impl<'e> Ctx<'e> {
     pub(crate) fn mismatch(&self, expected: &Value, found: &Value) -> Diagnostic {
         let expected_shown = self.show_expected(expected);
         let found_shown = self.show(found);
-        if let (Ok(Value::Sort(_)), Ok(Value::Sort(_))) = (
+        if let (Ok(Value::Sort(e)), Ok(Value::Sort(f))) = (
             force(&self.g(), expected.clone()),
             force(&self.g(), found.clone()),
         ) {
+            let note = if (e == Sort::Prop) != (f == Sort::Prop) {
+                "`Prop` and `Type` are separate universes: a proposition isn't a type of data, \
+                 and a type of data isn't a proposition"
+            } else {
+                "`Type n` lives in `Type (n+1)`; allowing `Type: Type` would make the logic inconsistent"
+            };
             return self
                 .error(
                     "E-UNIVERSE",
                     "universe mismatch",
                     format!("expected something of type `{expected_shown}`, but this has type `{found_shown}`"),
                 )
-                .with_note("`Type n` lives in `Type (n+1)`; allowing `Type: Type` would make the logic inconsistent");
+                .with_note(note);
         }
         // Two types that print the same may differ only in something the
         // compiler fills in (an implicit argument, a proof): show those.
@@ -3128,8 +3134,8 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::Char(c, _) => infer_char(cx, *c),
         Expr::Str(s, _) => infer_text(cx, s),
         Expr::Include(path, span) => infer_include(cx, path, *span),
-        Expr::Binary(BinOp::Append, a, b) => append(cx, expr.span(), a, b),
-        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b) => range(cx, *op, a, b),
+        Expr::Binary(BinOp::Append, a, b, _) => append(cx, expr.span(), a, b),
+        Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, _) => range(cx, *op, a, b),
         Expr::Type(i, span) => infer_universe(*i, *span),
         Expr::Prop(_) => Ok((Term::Sort(Sort::Prop), Value::Sort(Sort::Type(0)))),
         Expr::Hole(_) | Expr::Goal(_) | Expr::Missing(_) => infer_hole(cx, expr),
@@ -3142,7 +3148,7 @@ pub(crate) fn infer_value(cx: &mut Ctx, expr: &Expr) -> Result<(Term, Value)> {
         Expr::Pi { .. } => infer_pi(cx, expr),
         Expr::Arrow(a, b) => infer_arrow(cx, a, b),
         // `x in c`: a proposition, by the type of `c`.
-        Expr::Binary(BinOp::In(op), a, b) => crate::membership::infer_member(cx, *op, a, b),
+        Expr::Binary(BinOp::In, a, b, op) => crate::membership::infer_member(cx, *op, a, b),
         // Arithmetic and comparisons: typed a group at a time.
         Expr::Binary(..) => crate::numbers::group(cx, expr, None),
         Expr::If { .. } => infer_if(cx, expr),
@@ -7084,6 +7090,9 @@ pub fn check(cx: &mut Ctx, expr: &Expr, expected: &Value) -> Result<Term> {
         cx.e.note_lint_bool_membership(span);
     }
     with_span(cx, span, |cx| {
+        if let Some(d) = absurd_for_proposition(cx, expr, expected)? {
+            return Err(d);
+        }
         let term = match whole_test(cx, expr, expected) {
             Ok(Some(term)) => Ok(term),
             Ok(None) => check_inner(cx, expr, expected),
@@ -7616,13 +7625,13 @@ fn check_value_against(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Valu
             crate::numbers::check_decimal(cx, text, negative, &expected)
         }
         // A range checked against `List Int` has `Int` ends, numerals too.
-        (Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b), _)
+        (Expr::Binary(op @ (BinOp::Range | BinOp::RangeThrough), a, b, _), _)
             if is_int_list(cx, &expected)? =>
         {
             let call = range_call(*op, a, b, true);
             check(cx, &call, &expected).map_err(|e| range_error_note(e, *op, a, b, true))
         }
-        (Expr::Binary(BinOp::In(op), a, b), _) => {
+        (Expr::Binary(BinOp::In, a, b, op), _) => {
             crate::membership::check_member(cx, *op, a, b, &expected)
         }
         (Expr::Binary(op, ..), _) if crate::numbers::is_arith(*op) => {
@@ -8407,6 +8416,7 @@ fn range_call(op: BinOp, a: &Expr, b: &Expr, int: bool) -> Expr {
             BinOp::Add,
             Box::new(b.clone()),
             Box::new(Expr::Num(1u32.into(), b.span())),
+            b.span(),
         ),
         _ => b.clone(),
     };
@@ -9235,7 +9245,7 @@ fn check_if_in(
 /// Whether `cond` is `… = True`, an `if h:` guard written as a `Bool` test.
 fn is_true_test(cond: &Expr) -> bool {
     match cond {
-        Expr::Binary(BinOp::Eq, _, rhs) => matches!(&**rhs, Expr::Var(x) if x.text == "True"),
+        Expr::Binary(BinOp::Eq, _, rhs, _) => matches!(&**rhs, Expr::Var(x) if x.text == "True"),
         Expr::Bracketed(inner, _) => is_true_test(inner),
         _ => false,
     }
@@ -9348,6 +9358,79 @@ fn fallback_named(cx: &mut Ctx, expr: &Expr, expected: &Value, named: &Value) ->
         }
         (result, ..) => result,
     }
+}
+
+/// `E-UNIVERSE` for `Void.absurd v` (or `v.absurd`) where a proposition is
+/// expected, with a note that names `Void.impossible`, the same eliminator
+/// for propositions. `absurd`'s result type is a `Type`, and without
+/// universe polymorphism a proposition can't be one. Unification solves the
+/// result's unknown with the proposition without checking its sort, so the
+/// kernel would refuse it later, with only a note about `Type: Type`.
+fn absurd_for_proposition(cx: &Ctx, expr: &Expr, expected: &Value) -> Result<Option<Diagnostic>> {
+    let void = match expr {
+        Expr::App(head, arg) => match &**head {
+            Expr::Var(n) if n.text.ends_with("absurd") && names_void_absurd(cx, &n.text) => &**arg,
+            _ => return Ok(None),
+        },
+        Expr::Var(n)
+            if let Some(("absurd", local)) = n.text.rsplit_once('.').map(|(l, f)| (f, l))
+                && local_of_void(cx, local)? =>
+        {
+            expr
+        }
+        Expr::Field(recv, f, _)
+            if f.text == "absurd"
+                && matches!(&**recv, Expr::Var(n) if local_of_void(cx, &n.text)?) =>
+        {
+            &**recv
+        }
+        _ => return Ok(None),
+    };
+    if !crate::patlet::proposition(cx, expected)? {
+        return Ok(None);
+    }
+    let fix = match void {
+        Expr::Var(n) if !n.text.starts_with('%') => {
+            let local = n.text.strip_suffix(".absurd").unwrap_or(&n.text);
+            format!("`{local}.impossible`")
+        }
+        _ => "`Void.impossible v`".to_string(),
+    };
+    Ok(Some(
+        cx.error(
+            "E-UNIVERSE",
+            "universe mismatch",
+            format!(
+                "`Void.absurd` gives a value of a type of data, but `{}` is a proposition",
+                cx.show(expected)
+            ),
+        )
+        .with_note(format!(
+            "for a proposition, write {fix} (`Void.impossible`)"
+        )),
+    ))
+}
+
+/// Whether `written` names the library's `Void.absurd` here.
+fn names_void_absurd(cx: &Ctx, written: &str) -> bool {
+    cx.lookup(written).is_none()
+        && matches!(
+            cx.e.resolve(written),
+            scope::Resolved::Found { global: Global::Def(id), .. }
+                if cx.g().env.registry().def(Builtin::VoidAbsurd) == Some(id)
+        )
+}
+
+/// Whether `name` is a local variable of type `Void`.
+fn local_of_void(cx: &Ctx, name: &str) -> Result<bool> {
+    let Some(level) = cx.lookup(name) else {
+        return Ok(false);
+    };
+    let g = cx.g();
+    Ok(matches!(
+        force(&g, cx.types[level].clone())?,
+        Value::Data(d, _) if g.env.registry().data(Builtin::Void) == Some(d)
+    ))
 }
 
 /// The key [`holes_by_arguments`] would elaborate `expr` again under (the

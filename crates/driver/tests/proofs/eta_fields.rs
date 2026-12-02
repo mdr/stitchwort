@@ -16,7 +16,7 @@ def blinkCounts (counts: Map Nat Nat): Map Nat Nat :=
   counts.foldLeft Map.empty (blinked stone count => blinked.insertWith stone count Nat.add)
 
 def countAfter (blinks: Nat) (stones: List Nat): Nat :=
-  blinks.iterate blinkCounts stones.toBag.counts |> .values |> .sum
+  blinks.iterate blinkCounts stones.toBag.toMap |> .values |> .sum
 
 def solve (stones: List Nat): Nat := countAfter 24 stones
 

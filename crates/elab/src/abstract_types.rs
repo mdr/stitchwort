@@ -202,7 +202,7 @@ impl Elaborator {
     pub(crate) fn unfold_sealed_error(&self, id: DefId, home: &str, span: Span) -> Diagnostic {
         let shown = in_home(self.kernel.def(id).path(), home).to_string();
         let types = self.own_types(home, &[id]);
-        let lemmas = self.lemmas_about(id, home);
+        let lemmas = self.lemmas_about(&[id], home);
         let mut d = Diagnostic::error(
             "E-ABSTRACT",
             format!("`{shown}` is sealed: it can't be unfolded outside `{home}`"),
@@ -220,23 +220,34 @@ impl Elaborator {
         d.with_note(missing_lemma(&lemmas, home, &types))
     }
 
-    /// The theorems of `home` whose statements mention `id`, as written
-    /// from outside it, at most eight.
-    fn lemmas_about(&self, id: DefId, home: &str) -> Vec<String> {
+    /// The theorems of `home` whose statements mention any of `ids`, as
+    /// written from outside it: those mentioning every one first (the
+    /// likeliest to be the missing step), then those mentioning some, each
+    /// group in source order; at most eight per id.
+    fn lemmas_about(&self, ids: &[DefId], home: &str) -> Vec<String> {
         let g = self.ev();
-        (g.env.defs().iter())
+        let mut found: Vec<(usize, String)> = (g.env.defs().iter())
             .filter(|def| {
                 def.theorem()
                     && under(def.path(), home)
                     && !def.path().contains('%')
                     && !generated_equation(def.path())
-                    && def
-                        .ty()
-                        .subterms()
-                        .any(|(t, _)| matches!(t, Term::Def(f) if *f == id))
             })
-            .take(8)
-            .map(|def| format!("`{}`", in_home(def.path(), home)))
+            .filter_map(|def| {
+                let ty = def.ty();
+                let mentioned = (ids.iter())
+                    .filter(|id| {
+                        ty.subterms()
+                            .any(|(t, _)| matches!(t, Term::Def(f) if f == *id))
+                    })
+                    .count();
+                (mentioned > 0).then(|| (mentioned, format!("`{}`", in_home(def.path(), home))))
+            })
+            .collect();
+        found.sort_by_key(|(mentioned, _)| std::cmp::Reverse(*mentioned));
+        (found.into_iter())
+            .take(8 * ids.len())
+            .map(|(_, lemma)| lemma)
             .collect()
     }
 
@@ -272,14 +283,7 @@ impl Elaborator {
                 type_word(&types),
                 crate::opaque::join_and(&types, "and"),
             ));
-            let mut lemmas: Vec<String> = Vec::new();
-            for &id in &mine {
-                for lemma in self.lemmas_about(id, &home) {
-                    if !lemmas.contains(&lemma) {
-                        lemmas.push(lemma);
-                    }
-                }
-            }
+            let lemmas = self.lemmas_about(&mine, &home);
             if !lemmas.is_empty() {
                 notes.push(format!(
                     "lemmas about {}: {}",

@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Pre-commit hook (flake.nix, `git-hooks`): type-checks the .sw files being
+# committed with `stitchwort check`, so an error doesn't reach main (SW-5578,
+# D3879). Takes the staged file names as arguments, from prek.
+#
+# What is checked, per staged file:
+# - crates/elab/src/std/PATH.sw: `check --std --std-dir ... PATH.sw` from the
+#   checkout's root;
+# - examples/accept/FILE.sw (no project): that file, from its folder;
+# - a file in a project (the nearest folder above with a stitchwort.yaml: aoc,
+#   tools/fmt, games/rogue, an examples/projects/accept project, ...): the
+#   file's own `namespace` alone (`check --exact`: not the namespaces under
+#   it, so a file in `Syntax` or `Fmt` takes seconds, not a whole project's
+#   check; SW-5592), from the project folder. Not docs/, examples that must
+#   fail (a `reject` or `goals` folder), or a file with no `namespace` line.
+# The check cache is on and STITCHWORT_JOBS is 2. Open holes pass: `check`
+# fails on them in a project whose stitchwort.yaml says `open-goals: error`
+# (aoc), so a failure with a "goals open" line and no "errors" line is let through.
+#
+# Never the commit's fault, so let through with a warning: no release binary
+# (this checkout's, the main one's or one above; see find-stitchwort.sh); a
+# binary older than the std it reads ("the prelude doesn't declare ..."), or
+# any other internal error; and more than 90 s in all (HOOK_BUDGET to change).
+# `git commit --no-verify` skips the hook.
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=find-stitchwort.sh
+. "$here/find-stitchwort.sh"
+# shellcheck source=run-limited.sh
+. "$here/run-limited.sh"
+
+if [ -z "$bin" ]; then
+  echo "stitchwort-check: no release stitchwort (target/release or target/<triple>/release) in this checkout, the main one or a folder above; skipping the .sw type check" >&2
+  exit 0
+fi
+
+budget=${HOOK_BUDGET:-90}
+export STITCHWORT_JOBS=2
+std=crates/elab/src/std
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+std_files=()
+examples=()
+pairs=$tmp/pairs   # "project folder TAB namespace" lines (no associative arrays: bash 3.2)
+: >"$pairs"
+for file in "$@"; do
+  [ -f "$root/$file" ] || continue
+  case $file in
+    "$std"/*) std_files+=("${file#"$std"/}"); continue ;;
+    docs/* | */reject/* | */goals/* | examples/reject/* | examples/goals/*) continue ;;
+    examples/accept/*.sw) examples+=("$file"); continue ;;
+  esac
+  dir=$(dirname "$file")
+  while [ "$dir" != . ] && [ ! -f "$root/$dir/stitchwort.yaml" ]; do dir=$(dirname "$dir"); done
+  [ "$dir" = . ] && continue
+  ns=$(sed -n 's/^namespace[[:space:]][[:space:]]*\([A-Za-z0-9_.]*\).*/\1/p' "$root/$file" | head -1)
+  [ -n "$ns" ] || continue
+  printf '%s\t%s\n' "$dir" "$ns" >>"$pairs"
+done
+
+# The jobs to run, each "folder|args".
+jobs=()
+if [ ${#std_files[@]} -gt 0 ]; then
+  jobs+=(".|--std --std-dir $root/$std ${std_files[*]}")
+fi
+for f in "${examples[@]+"${examples[@]}"}"; do
+  jobs+=("$(dirname "$f")|$(basename "$f")")
+done
+for dir in $(cut -f1 "$pairs" | sort -u); do
+  mine=$(awk -F'\t' -v d="$dir" '$1 == d { print $2 }' "$pairs" | sort -u)
+  jobs+=("$dir|--exact $mine")
+done
+[ ${#jobs[@]} -gt 0 ] || exit 0
+
+start=$SECONDS
+status=0
+n=0
+for job in "${jobs[@]}"; do
+  n=$((n + 1))
+  dir=${job%%|*}
+  args=${job#*|}
+  left=$((budget - (SECONDS - start)))
+  if [ $left -le 0 ]; then
+    echo "stitchwort-check: over ${budget} s; the rest is not checked, commit let through" >&2
+    break
+  fi
+  out=$tmp/out.$n
+  # shellcheck disable=SC2086 # args are words by construction
+  (cd "$root/$dir" && run_limited "$left" "$out" "$bin" check $args)
+  rc=$?
+  if [ $rc = 124 ]; then
+    echo "stitchwort-check: over ${budget} s checking $dir ($args); commit let through, check it with \`stitchwort check\`" >&2
+    break
+  fi
+  [ $rc = 0 ] && continue
+  if grep -qE "the prelude doesn't declare|E-INTERNAL|panicked" "$out"; then
+    echo "stitchwort-check: stitchwort failed inside ($dir: $args), probably a binary older or newer than the std (\`task build\`); skipped:" >&2
+    grep -m3 -E "the prelude doesn't declare|E-INTERNAL|panicked" "$out" >&2
+    continue
+  fi
+  if grep -qE '^[0-9]+ errors?\b' "$out" || ! grep -qE 'goals? open' "$out"; then
+    echo "stitchwort-check: errors in $dir ($args):" >&2
+    head -n 150 "$out" >&2
+    status=1
+  fi
+done
+exit $status

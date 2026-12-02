@@ -237,7 +237,7 @@ impl Walk {
                 self.expr(b);
             }
             Expr::Arrow(a, b)
-            | Expr::Binary(_, a, b)
+            | Expr::Binary(_, a, b, _)
             | Expr::Seq(a, b)
             | Expr::Ann(a, b, _)
             | Expr::Tuple(a, b, _) => {

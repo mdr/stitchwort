@@ -9,9 +9,10 @@
 //!
 //! Two records are equal when their data fields are: there's a hypothesis
 //! `x.f = y.f` for each data field `f`, and the proof fields are left out,
-//! as any two proofs of the same equation are equal (`DecEq.uniqueEq`,
-//! Hedberg's theorem; there's no definitional proof irrelevance). The proof
-//! is the one derived `==` uses (`derive::fields_equal`): each data field's
+//! as any two proofs of the same equation are equal: conversion treats two
+//! proofs as equal (rule I, docs/core.md "Proof irrelevance"), so
+//! `Refl`/`J` carrying a field's proof along needs no equation between
+//! proofs. The proof is the one derived `==` uses (`derive::fields_equal`): each data field's
 //! `J`, carrying the proofs along. It's source, elaborated and checked like
 //! any theorem, so the kernel checks it.
 //!
@@ -107,7 +108,7 @@ impl Elaborator {
             span,
         };
         let var = |text: &str| Expr::Var(n(text));
-        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b));
+        let eq = |a: Expr, b: Expr| Expr::Binary(BinOp::Eq, Box::new(a), Box::new(b), span);
         let pi = |x: &str, implicit: bool, dom: Expr, cod: Expr| Expr::Pi {
             name: n(x),
             implicit,

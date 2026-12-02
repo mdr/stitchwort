@@ -4660,18 +4660,18 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
             | Expr::Goal(_)
             | Expr::Missing(_)
             | Expr::Unit(_) => {}
-            Expr::Binary(BinOp::In(_), a, b) => {
+            Expr::Binary(BinOp::In, a, b, _) => {
                 out.extend(MEMBERSHIP.iter().map(Ref::Name));
                 out.push(Ref::Dot(&MEMBERSHIP[0], "contains".to_string(), None));
                 then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);
             }
-            Expr::Binary(BinOp::Range | BinOp::RangeThrough, a, b) => {
+            Expr::Binary(BinOp::Range | BinOp::RangeThrough, a, b, _) => {
                 out.extend(RANGE.iter().map(Ref::Name));
                 then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);
             }
             Expr::App(a, b)
             | Expr::Arrow(a, b)
-            | Expr::Binary(_, a, b)
+            | Expr::Binary(_, a, b, _)
             | Expr::Pipe(a, b)
             | Expr::Seq(a, b) => {
                 then(&mut stack, vec![Work::Expr(a), Work::Expr(b)]);

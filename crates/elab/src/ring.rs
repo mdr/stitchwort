@@ -294,16 +294,16 @@ fn split_fact<'a>(
             *minus = true;
             split_fact(e, !negative, coefficients, minus, out);
         }
-        Expr::Binary(ast::BinOp::Add, a, b) => {
+        Expr::Binary(ast::BinOp::Add, a, b, _) => {
             split_fact(a, negative, coefficients.clone(), minus, out);
             split_fact(b, negative, coefficients, minus, out);
         }
-        Expr::Binary(ast::BinOp::Sub, a, b) => {
+        Expr::Binary(ast::BinOp::Sub, a, b, _) => {
             *minus = true;
             split_fact(a, negative, coefficients.clone(), minus, out);
             split_fact(b, !negative, coefficients, minus, out);
         }
-        Expr::Binary(ast::BinOp::Mul, c, e) => {
+        Expr::Binary(ast::BinOp::Mul, c, e, _) => {
             let (mut c, mut negative) = (&**c, negative);
             while let Expr::Neg(inner, _, _) = c {
                 *minus = true;

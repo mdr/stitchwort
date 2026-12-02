@@ -211,8 +211,9 @@ pub enum Expr {
     Missing(Span),
     /// `A -> B`
     Arrow(Box<Expr>, Box<Expr>),
-    /// `a = b`, `a + b`, …
-    Binary(BinOp, Box<Expr>, Box<Expr>),
+    /// `a = b`, `a + b`, …, with the span of the operator's token (a
+    /// synthesized operation: the span it is written at, or the whole's).
+    Binary(BinOp, Box<Expr>, Box<Expr>, Span),
     /// `x |> f a b`: `f a b x`, with `x` elaborated (and run) first.
     Pipe(Box<Expr>, Box<Expr>),
     /// A prefix minus: `-e`, or a negative argument `f -e`.
@@ -617,7 +618,7 @@ impl Expr {
         let mut first = self;
         let start = loop {
             match first {
-                Expr::Binary(BinOp::Lt | BinOp::Le, a, b) => break a.span().to(b.span()),
+                Expr::Binary(BinOp::Lt | BinOp::Le, a, b, _) => break a.span().to(b.span()),
                 Expr::App(f, arg) if is_operator_head_var(f) => {
                     break f.own_span().to(arg.span());
                 }
@@ -633,7 +634,7 @@ impl Expr {
                 }
                 Expr::App(a, _)
                 | Expr::Arrow(a, _)
-                | Expr::Binary(_, a, _)
+                | Expr::Binary(_, a, _, _)
                 | Expr::Pipe(a, _)
                 | Expr::Seq(a, _) => {
                     first = a;
@@ -645,13 +646,13 @@ impl Expr {
         let mut last = self;
         let end = loop {
             match last {
-                Expr::Binary(BinOp::Lt | BinOp::Le, a, b) => break a.span().to(b.span()),
+                Expr::Binary(BinOp::Lt | BinOp::Le, a, b, _) => break a.span().to(b.span()),
                 // A composition's operands are in neither order (above).
                 Expr::App(c, x) if is_compose_call(c) => break c.span().to(x.span()),
                 Expr::App(gf, f) if is_compose_head(gf) => break gf.span().to(f.span()),
                 Expr::App(_, b)
                 | Expr::Arrow(_, b)
-                | Expr::Binary(_, _, b)
+                | Expr::Binary(_, _, b, _)
                 | Expr::Pipe(_, b)
                 | Expr::Seq(_, b)
                 | Expr::Effect(_, b) => last = b,
@@ -747,7 +748,7 @@ fn has_nested(expr: &Expr) -> bool {
     match expr {
         Expr::App(a, b)
         | Expr::Arrow(a, b)
-        | Expr::Binary(_, a, b)
+        | Expr::Binary(_, a, b, _)
         | Expr::Pipe(a, b)
         | Expr::Seq(a, b) => nested(a) || nested(b),
         Expr::Lam(_, b, _)
@@ -838,7 +839,7 @@ fn take_children(expr: &mut Expr, pending: &mut Vec<Expr>) {
     match expr {
         Expr::App(a, b)
         | Expr::Arrow(a, b)
-        | Expr::Binary(_, a, b)
+        | Expr::Binary(_, a, b, _)
         | Expr::Pipe(a, b)
         | Expr::Seq(a, b) => {
             take(a);
@@ -1026,9 +1027,9 @@ pub enum BinOp {
     Div,
     Mod,
     /// `x in c` (or `x ∈ c`): membership in a list, a set or a map's keys
-    /// (D1201), with the operator's span. `x !in c` is parsed as
+    /// (D1201); the operator's span is the `Binary`'s. `x !in c` is parsed as
     /// `!(x in c)`.
-    In(Span),
+    In,
 }
 
 impl Expr {
@@ -1066,7 +1067,7 @@ impl BinOp {
             BinOp::Mul => "*",
             BinOp::Div => "/",
             BinOp::Mod => "%",
-            BinOp::In(_) => "in",
+            BinOp::In => "in",
         }
     }
 }

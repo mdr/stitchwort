@@ -1295,7 +1295,7 @@ fn abilities_note(expr: &Expr, d: Diagnostic) -> Diagnostic {
             }
             Expr::Arrow(a, b)
             | Expr::Tuple(a, b, _)
-            | Expr::Binary(_, a, b)
+            | Expr::Binary(_, a, b, _)
             | Expr::Ann(a, b, _) => hole_applied(a, at, stack) || hole_applied(b, at, stack),
             Expr::Pi { dom, cod, .. } => {
                 hole_applied(dom, at, stack) || hole_applied(cod, at, stack)

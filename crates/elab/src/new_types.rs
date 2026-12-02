@@ -383,6 +383,7 @@ pub(crate) fn range(cx: &mut Ctx, op: BinOp, a: &Expr, b: &Expr) -> Result<Optio
             BinOp::Add,
             Box::new(value(b)),
             Box::new(Expr::Num(1u32.into(), b.span())),
+            b.span(),
         ),
         _ => value(b),
     };

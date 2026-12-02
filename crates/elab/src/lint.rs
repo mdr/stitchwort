@@ -1273,7 +1273,7 @@ impl Elaborator {
                     found.push(option_map_diagnostic(flat, expr.span()));
                 }
             }
-            Expr::Binary(BinOp::EqEq, l, r) => {
+            Expr::Binary(BinOp::EqEq, l, r, _) => {
                 for (operand, literal) in [(l, r), (r, l)] {
                     let truth = if self.is_ctor_expr(literal, Builtin::True) {
                         Some(true)
@@ -1495,7 +1495,7 @@ impl Elaborator {
             found.extend(self.expression_lints(expr));
             // `x in List.range a b` is a membership test of the list, which
             // `x in a ..< b` is not (it is `List.inRange`): not the same term.
-            if let Expr::Binary(BinOp::In(_), _, range) = expr {
+            if let Expr::Binary(BinOp::In, _, range, _) = expr {
                 not_ranges.insert(&**range as *const Expr);
             }
             if !not_ranges.contains(&(expr as *const Expr))
@@ -1640,7 +1640,7 @@ fn same_expr(a: &Expr, b: &Expr) -> bool {
             (Expr::App(f, x), Expr::App(g, y)) | (Expr::Tuple(f, x, _), Expr::Tuple(g, y, _)) => {
                 work.extend([(&**x, &**y), (&**f, &**g)]);
             }
-            (Expr::Binary(o, x, y), Expr::Binary(p, z, w))
+            (Expr::Binary(o, x, y, _), Expr::Binary(p, z, w, _))
                 if std::mem::discriminant(o) == std::mem::discriminant(p) =>
             {
                 work.extend([(&**y, &**w), (&**x, &**z)]);
@@ -1822,7 +1822,7 @@ fn conjuncts(expr: &Expr) -> usize {
     // Depth: a `∧` chain groups to the right, one parser level a link, so
     // the parser's nesting limit bounds it.
     match expr {
-        Expr::Binary(stitchwort_syntax::ast::BinOp::And, a, b) => conjuncts(a) + conjuncts(b),
+        Expr::Binary(stitchwort_syntax::ast::BinOp::And, a, b, _) => conjuncts(a) + conjuncts(b),
         Expr::Bracketed(e, _) => conjuncts(e),
         _ => 1,
     }
@@ -2176,8 +2176,9 @@ pub fn method_section_of(expr: &Expr) -> Option<(Vec<&str>, bool)> {
         | BinOp::Mul
         | BinOp::Div
         | BinOp::Mod
-        | BinOp::In(_),
+        | BinOp::In,
         l,
+        _,
         _,
     )
     | Expr::Pipe(l, _) = operand
@@ -2431,7 +2432,7 @@ pub fn membership_parts(expr: &Expr) -> Option<Membership<'_>> {
     };
     inner[1] = core as *const Expr;
     let (form, elem, container, head, dotted) = match core {
-        Expr::Binary(BinOp::Eq, l, r) if matches!(&**r, Expr::Var(n) if n.text.ends_with("True")) =>
+        Expr::Binary(BinOp::Eq, l, r, _) if matches!(&**r, Expr::Var(n) if n.text.ends_with("True")) =>
         {
             inner[2] = &**l as *const Expr;
             let (form, elem, container, head, dotted) = membership_call(l)?;
@@ -2530,14 +2531,14 @@ pub fn bounded_fold(expr: &Expr) -> Option<BoundedFold<'_>> {
                 }
                 _ => return None,
             };
-            let Expr::Binary(BinOp::And, premise, rest) = body else {
+            let Expr::Binary(BinOp::And, premise, rest, _) = body else {
                 return None;
             };
             (name, ty, &**premise, &**rest, keyword.span.to(lam))
         }
         _ => return None,
     };
-    let Expr::Binary(BinOp::In(_), elem, range) = premise else {
+    let Expr::Binary(BinOp::In, elem, range, _) = premise else {
         return None;
     };
     let Expr::Var(var) = &**elem else {
@@ -2570,7 +2571,7 @@ pub fn range_args(expr: &Expr) -> Option<(&Expr, &Expr)> {
 
 /// Whether `end` is `b + 1`, and so `List.range a end` is `a ..= b`.
 pub fn range_through_of(end: &Expr) -> bool {
-    matches!(end, Expr::Binary(BinOp::Add, _, one) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1))
+    matches!(end, Expr::Binary(BinOp::Add, _, one, _) if matches!(&**one, Expr::Num(n, _) if n.bits() == 1))
 }
 
 fn range_diagnostic(span: Span, _start: &Expr, end: &Expr) -> Diagnostic {

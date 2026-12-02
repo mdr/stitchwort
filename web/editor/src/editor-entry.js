@@ -20,6 +20,9 @@ import { indentUnit } from "@codemirror/language";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { LSPClient, LSPPlugin, languageServerExtensions, jumpToDefinition, formatDocument } from "@codemirror/lsp-client";
 
+/** How long after the last change the editor sends it to the server (SW-5568). */
+const SYNC_DELAY_MS = 30;
+
 /** The prefix of the library's documents: `stitchwort-std:Std/List.sw`. */
 const STD = "stitchwort-std:";
 /** The document of a program that isn't a file of a project. */
@@ -545,10 +548,20 @@ export class Editor {
         queueMicrotask(() => view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head, { y: "center" }) }));
       }
     });
+    // The client's own auto-sync waits a fixed 500 ms after the last change before sending it
+    // (`autoSync` in @codemirror/lsp-client, not configurable); this sends it sooner, which leaves
+    // that timer with nothing to send. A pause that short still groups the transactions of one edit.
+    let syncTimer;
+    const quickSync = EditorView.updateListener.of((u) => {
+      if (!u.docChanged || readOnly) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => LSPPlugin.get(u.view)?.client.sync(), SYNC_DELAY_MS);
+    });
     return EditorState.create({
       doc: text,
       extensions: [
         lineNumbers(), drawSelection(), history(), lintGutter(),
+        quickSync,
         indentUnit.of("  "), EditorState.tabSize.of(2),
         this.colourField,
         serverMarks(),

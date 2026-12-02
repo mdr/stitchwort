@@ -88,7 +88,7 @@ theorem orderShortfall ∀ (program arranged: Program)
     (holds: ∀ (color ∈ program) => color ∈ arranged):
     [Red, ..arranged].zipWithNext.sumBy distanceTo.uncurry + (program.maximumOf .backFromRed).getOr 0
       ≤ Color.count * arranged.length :=
-  let redHome: Color.backFromRed Red = 0 := byComputing
+  let redHome: Red.backFromRed = 0 := byComputing
   rewrite List.maximumOfMap program .backFromRed then
     match found: (program.map .backFromRed).maximum with
       | None => arithmetic [movesAtMostLaps Red arranged]
