@@ -65,3 +65,78 @@ theorem List.mapTimeConstant ∀ (xs: List a) (f: a → b) (k: Nat):
 --| in all, whatever that cost is.
 theorem List.mapTimeBound: List.map.time ∈ Cost.O (xs.sumBy fTime + n) where n := xs.length :=
   Cost.ofLe _ _ 1 1 (args => arithmetic [List.mapTimeIs args.fst args.snd.fst args.snd.snd])
+
+--| `List.sumBy` of `Nat`s is a `List.foldLeft` whose step calls `f` and `+`
+--| (`addTime`, the cost of one `+`), and one call of its own, plus one for
+--| the start `Add.zero` and itself.
+theorem List.sumByTimeIs ∀ (xs: List a) (f fTime: a → Nat) (addTime: Nat → Nat → Nat):
+    List.sumBy.time xs f fTime addTime
+      = List.foldLeft.time xs 0 (acc x => acc + f x) (acc x => fTime x + addTime acc (f x) + 1) + 2 :=
+  byComputing
+
+--| `List.sumBy` of `Nat`s with an `f` costing at most `k` a call and a `+`
+--| costing at most `j`: `k + j + 2` calls per element, and three more.
+theorem List.sumByTimeAtMost ∀ (xs: List a) (f fTime: a → Nat) (addTime: Nat → Nat → Nat) (k j: Nat)
+    (most: ∀ (x: a) => fTime x ≤ k)
+    (mostAdd: ∀ (acc y: Nat) => addTime acc y ≤ j):
+    List.sumBy.time xs f fTime addTime ≤ (k + j + 2) * xs.length + 3 :=
+  let step: ∀ (acc: Nat) (x: a) => fTime x + addTime acc (f x) + 1 ≤ k + j + 1 := acc x =>
+    arithmetic [most x, mostAdd acc (f x)]
+  let fold :=
+    List.foldLeftTimeAtMost xs 0 (acc x => acc + f x) (acc x => fTime x + addTime acc (f x) + 1) (k + j + 1) step
+  arithmetic [List.sumByTimeIs xs f fTime addTime, fold]
+
+--| Folding a computation with a cost that stops at an operation (`Fail`'s
+--| `stop`, which no handler resumes) costs at most what the finished case
+--| costs.
+theorem Effect.foldCompStopAtMost ∀ [op: Type] [res: op → Type] [a: Type] (done: a → Nat) (bound: Nat)
+    (comp: Effect.Comp op res a)
+    (most: ∀ (x: a) => done x ≤ bound):
+    Effect.foldComp done (o rest => 0) comp ≤ bound :=
+  match comp with
+    | Effect.Comp.Done x => most x
+    | Effect.Comp.Call o rest => arithmetic
+
+--| A sum of `Nat`s that are each at most `k` is at most `k` for each element.
+theorem List.sumByTimesAtMost ∀ (xs: List a) (f: a → Nat) (k: Nat)
+    (most: ∀ (x: a) => f x ≤ k):
+    xs.sumBy f ≤ xs.length * k :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let spread: (rest.length + 1) * k = rest.length * k + k := algebra
+      arithmetic [List.sumByTimesAtMost rest f k most, List.sumByCons rest x f, most x, spread]
+
+--| `List.map` in a use that can only fail calls `f` on each element up to the
+--| first failure, so it makes at most what the pure `List.map` does
+--| (`List.mapTimeIs`): `f`'s calls on every element, and one call per element
+--| and for `[]`.
+theorem List.mapFailTimeLe ∀ [op: Type] [res: op → Type] (xs: List a)
+    (f: a → Effect.Comp op res b) (fTime: a → Nat):
+    List.map.failTime [e := Effect.Effects.Ops op res] xs f fTime ≤ xs.sumBy fTime + xs.length + 1 :=
+  match xs with
+    | [] => byComputing
+    | [x, ..rest] =>
+      let ih := List.mapFailTimeLe rest f fTime
+      let stop :=
+        Effect.foldCompStopAtMost
+          (y => List.map.failTime [e := Effect.Effects.Ops op res] rest f fTime)
+          (rest.sumBy fTime + rest.length + 1)
+          (f x)
+          (y => ih)
+      calc List.map.failTime [e := Effect.Effects.Ops op res] [x, ..rest] f fTime
+        _ = fTime x
+            + Effect.foldComp (y => List.map.failTime [e := Effect.Effects.Ops op res] rest f fTime) (o r => 0) (f x)
+            + 1 := byComputing
+        _ ≤ [x, ..rest].sumBy fTime + [x, ..rest].length + 1 := arithmetic [stop, List.sumByCons rest x fTime]
+
+--| `List.map` in a use that can only fail, with a function that costs at most
+--| `k` a call: `k + 1` calls per element, and one for `[]`.
+theorem List.mapFailTimeAtMost ∀ [op: Type] [res: op → Type] (xs: List a)
+    (f: a → Effect.Comp op res b)
+    (fTime: a → Nat) (k: Nat)
+    (most: ∀ (x: a) => fTime x ≤ k):
+    List.map.failTime [e := Effect.Effects.Ops op res] xs f fTime ≤ (k + 1) * xs.length + 1 :=
+  let sum := List.sumByTimesAtMost xs fTime k most
+  let spread: (k + 1) * xs.length = xs.length * k + xs.length := algebra
+  arithmetic [List.mapFailTimeLe xs f fTime, sum, spread, Nat.mulComm k xs.length]

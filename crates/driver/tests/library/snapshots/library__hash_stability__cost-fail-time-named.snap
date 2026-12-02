@@ -1,0 +1,13 @@
+---
+source: crates/driver/tests/library/hash_stability.rs
+expression: "lines(session, d, f)"
+---
+Main.small 369105e9356c7011e9ec8004d7529a6e8fae276ded346f1361330b2cfac548ee
+Std.Decidable.elim.%match1.time fc6b7fc8ef8eb55e11d4653e40446c6ceb3c757f52380b70eab189e12febec16
+Std.Decidable.holds.time 83503d9746ff766815077570ac2cf099fff7699a9b364193fdad98667796179a
+Std.Decidable.elim.time 6fa8c88ecab769704cf77cf04782a6a9139a5852f0ffc827343645896e6e667e
+Std.Nat.decLessEq.time 9dda9c2a64b7f57cf716376aa058516f2b9eb045d532f96bc9e43bb63c40bd2c
+Std.Empty.absurd.time f8f449d31813f0b03d607ee0ec9e99707d0d1cd83b5cc1acdbff587d5bd77728
+Std.Fail.fail.time 73f9898bfbd30226529ff41f2e1fca3412927537459a10743c2617428a15f402
+Main.small.time 0eb0a81f402605df09d41db52ec97bf19b86f856fd0f344478751725aaf485c7
+Main.mapSmallTimeNamed 39b63f220dd22128558bb44c060e0e121ff31d46c42fe0fe8e44e6746c2b0fda

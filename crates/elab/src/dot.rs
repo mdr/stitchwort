@@ -791,7 +791,8 @@ fn helper_keyed(cx: &Ctx, recv: &Expr, field: &AstName) -> Option<(String, DefId
 /// function couldn't be made (`crate::time`).
 fn no_time(cx: &Ctx, recv: &Expr, field: &AstName) -> Result<()> {
     // Not for a local variable: `record.time` is its field.
-    if field.text != crate::time::SUFFIX || helper_owner(cx, recv).is_none() {
+    let is_time = field.text == crate::time::SUFFIX || field.text == crate::time::FAIL_SUFFIX;
+    if !is_time || helper_owner(cx, recv).is_none() {
         return Ok(());
     }
     let Some((written, span)) = dotted(recv) else {

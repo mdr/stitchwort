@@ -4752,6 +4752,7 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 if let Expr::Var(owner) = &**e
                     && (field.text == "induct"
                         || field.text == crate::time::SUFFIX
+                        || field.text == crate::time::FAIL_SUFFIX
                         || crate::equations::is_equation_name(&format!("f.{}", field.text)))
                 {
                     out.push(Ref::Dot(owner, field.text.clone(), None));
