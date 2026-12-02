@@ -48,8 +48,9 @@ def solvePart1 (program: Program): Nat := [Red, ..program].zipWithNext.sumBy dis
 --| the next one back. So the Elves' trick takes the colours in this order.
 def Color.backFromRed (color: Color): Nat := (Color.count - color.index) % Color.count
 
---| The program rearranged by the Elves' trick, starting at a red waypoint.
-def Program.rearranged (program: Program): Program := program.sortOn .backFromRed
+--| The program in the order the Elves' trick gives, each move as far as
+--| any instruction left could take the robot, starting at a red waypoint.
+def furthestFirst (program: Program): Program := program.sortOn .backFromRed
 
---| The distance the rearranged program takes the robot.
-def solvePart2: Program → Nat := solvePart1 ∘ Program.rearranged
+--| The distance the program takes the robot, put furthest-first.
+def solvePart2: Program → Nat := solvePart1 ∘ furthestFirst

@@ -54,20 +54,21 @@ theorem sortedFurthest ∀ (here: Color) (arranged: Program)
           arithmetic [after other later]
       (farthest, sortedFurthest next rest restSorted after)
 
---| The rearranged program is in order of `backFromRed`.
-theorem rearrangedSorted ∀ (program: Program): List.Sorted (x y => x.backFromRed <= y.backFromRed) program.rearranged :=
+--| The program put furthest-first is in order of `backFromRed`.
+theorem furthestFirstSorted ∀ (program: Program):
+    List.Sorted (x y => x.backFromRed <= y.backFromRed) (furthestFirst program) :=
   List.sortedCong _ _
     (x y => Nat.compareLeq x.backFromRed y.backFromRed)
-    program.rearranged
+    (furthestFirst program)
     (List.sortBySorted
       (x y => Ord.compare x.backFromRed y.backFromRed)
       (x y => Ord.leTotal x.backFromRed y.backFromRed)
       program)
 
---| The rearranged program is one the Elves' trick allows.
-theorem rearrangedRearranged ∀ (program: Program): Rearranged program program.rearranged := (
+--| The program put furthest-first is one the Elves' trick allows.
+theorem furthestFirstRearranged ∀ (program: Program): Rearranged program (furthestFirst program) := (
   List.sortOnPerm program .backFromRed,
-  sortedFurthest Red program.rearranged (rearrangedSorted program) (_ _ => arithmetic)
+  sortedFurthest Red (furthestFirst program) (furthestFirstSorted program) (_ _ => arithmetic)
 )
 
 --| Two furthest-first orders of the same instructions are the same order:
@@ -96,18 +97,18 @@ theorem furthestUnique ∀ (here: Color) (a b: Program)
       let tails: List.Perm xs ys := p => rewrite heads at same then arithmetic [same p]
       rewrite heads, furthestUnique y xs ys tails (rewrite heads at xsFurthest) ysFurthest
 
---| The rearranged program is one the Elves' trick allows.
-
 --| Part 2 is correct: whichever order the Elves' trick gives, `solvePart2`
 --| is the distance the robot walks following it.
 theorem part2Correct ∀ (program arranged: Program)
     (rearranged: Rearranged program arranged):
     solvePart2 program = walked Red arranged :=
-  let (ours, oursFurthest) := rearrangedRearranged program
+  let (ours, oursFurthest) := furthestFirstRearranged program
   let (theirs, theirsFurthest) := rearranged
   let same :=
-    furthestUnique Red program.rearranged arranged
+    furthestUnique Red
+      (furthestFirst program)
+      arranged
       (List.permTrans _ _ _ ours (List.permSym _ _ theirs))
       oursFurthest
       theirsFurthest
-  rewrite <- same then part1Correct program.rearranged
+  rewrite <- same then part1Correct (furthestFirst program)
