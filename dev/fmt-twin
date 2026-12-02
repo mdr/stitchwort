@@ -810,7 +810,7 @@ def main() -> int:
     ap.add_argument("--exe", help="the executable to compare (default: build --project's --main natively)")
     ap.add_argument("--project", default="tools/fmt", help="the Stitchwort formatter's project folder")
     ap.add_argument("--main", default="Fmt.Twin.main", help="the function to build as the executable")
-    ap.add_argument("--sw", default=str(ROOT / "target/release/stitchwort"), help="the Rust side's stitchwort")
+    ap.add_argument("--sw", default=str(ROOT / "target" / os.environ.get("CARGO_BUILD_TARGET", "") / "release/stitchwort"), help="the Rust side's stitchwort")
     ap.add_argument("--fuzz-seed", default="0x9e3779b97f4a7c15")
     ap.add_argument("--fuzz-cases", type=int, default=200)
     ap.add_argument("--fuzz-comments", default="", help="the fuzzer's comment rate, 0 to 1")

@@ -63,7 +63,9 @@ vars:
     # No build here (SW-5032): the caller is an orchestrator that must stay
     # responsive, and a release build is minutes when the compiler crates
     # changed. The lane's first build fills target/release/stitchwort through
-    # kache, seconds once main's code has been built in another checkout.
+    # kache, seconds once the same code has been built in another checkout
+    # (37 s on Overmind, SW-5514); a lane that changes stitchwort_elab or
+    # stitchwort_driver still compiles them, 3 to 10 min under load.
   # The release CLI the AoC and `.sw` tasks run (on Linux the devShell sets
   # CARGO_BUILD_TARGET, the musl target, which cargo puts in its own folder).
   SW: '{{.ROOT_DIR}}/target/{{if .CARGO_BUILD_TARGET}}{{.CARGO_BUILD_TARGET}}/{{end}}release/stitchwort'
@@ -497,9 +499,9 @@ tasks:
       Runs `stitchwort dev cache-compare A B` (SW-4839): the entries only in
       A, only in B, and how many are the same, with the build prefix and the
       build-specific scan and ran entries left out. Exit status 1 if they
-      differ. The binary is target/release/stitchwort (build it first).
+      differ. The binary is target/<triple>/release on Linux (build it first).
     cmds:
-      - '{{.ROOT_DIR}}/target/release/stitchwort dev cache-compare {{.CLI_ARGS}}'
+      - '{{.SW}} dev cache-compare {{.CLI_ARGS}}'
 
   trace:resource:
     desc: 'Where a resource error is raised: a trusted backtrace (task trace:resource -- FILE.sw)'

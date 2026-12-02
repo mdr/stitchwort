@@ -247,7 +247,7 @@ def main():
     ap.add_argument("-v", "--verbose", action="store_true", help="list every pair, not only the differing and unconfirmed")
     ap.add_argument("--cache-dir", help="the compiler's cache (default: a temporary one, so each run starts cold)")
     ap.add_argument("--keep", metavar="DIR", help="write each pair's two files under DIR")
-    ap.add_argument("--stitchwort", default=str(MAIN / "target/release/stitchwort"))
+    ap.add_argument("--stitchwort", default=str(MAIN / "target" / os.environ.get("CARGO_BUILD_TARGET", "") / "release/stitchwort"))
     ap.add_argument("--twin", default=str(MAIN / "target/fmt-twin/fmt"))
     args = ap.parse_args()
     for exe in (args.stitchwort, args.twin):
