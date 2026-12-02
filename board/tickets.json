@@ -36184,9 +36184,9 @@
     {
       "id": 5520,
       "title": "Bag.entries: each distinct item with its count, with lemmas; move AoC off .toBag.counts",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5520",
       "labels": [
         "kind:feature",
         "impact:medium"
