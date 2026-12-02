@@ -1,5 +1,5 @@
 {
-  "next": 5538,
+  "next": 5541,
   "tickets": [
     {
       "id": 47,
@@ -36520,6 +36520,54 @@
       ],
       "epic": "performance",
       "body": "From SW-5533 (cost-bounds note), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5538,
+      "title": "Enum stepping: a derived total c.after k (k constructors on, wrapping) and c.before k, with lemmas ((c.after k).index = (c.index + k) % T.count; after count = identity; after/before inverse), likely via a T.position: Mod T.count; then Aoc.Common's Direction/Heading turnRight/turnLeft/opposite become after 1/before 1/after 2",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 2 Dec 2026 (via the AoC session, reviewing the AoC 2026 day 2 community thread): stepping round enum constructors 'would be cool'. Precedents: Haskell Enum, mstksg's Finite 6, Factor's <circular>. Evidence: Aoc.Common Grid.sw:28-42 and Plane.sw:104-126 hand-write 4-arm turns. Builds on SW-5491 (enum index); fromIndex is an Option today. Declared enums first (std's own enums don't get the index yet, SW-5510). User-visible: guide and syntax.md.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5539,
+      "title": "A - operator on Mod n (design first: a Sub interface and how it relates to Nat's truncating and Int's -, or a narrower fix); today only Mod.sub, no Sub or Neg interface",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:low"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5540,
+      "title": "List.permutations with lemmas: length is n!, p ∈ xs.permutations ↔ List.Perm p xs (and distinct for distinct xs)",
+      "status": "next",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:feature",
+        "impact:medium"
+      ],
+      "epic": "std-library",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'definitely ... just a very useful gadget'. Uses: AoC 2026 day 2 brute force (720 orders), 2015 days 9 and 13, 2016 day 21; specs saying 'the best over all orders', checked by computing on small cases. User-visible: guide and syntax.md.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
