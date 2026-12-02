@@ -147,8 +147,10 @@ thread_local! {
 /// natives their own charges), a lifted helper (`f.%match1`, any name with
 /// `.%`) is part of the call that reached it, a `decreasing` definition
 /// runs as written, one call per step ([`counted_body`]), and a definition with no
-/// parameters is a value, never counted. A proof is never computed while
-/// checking (rule F), so it is never counted either.
+/// parameters (a constant) is a value the runtimes compute once, so neither
+/// it nor the calls computing it are counted where it is used. A proof is
+/// erased: neither it nor anything in its arguments, nor an argument passed
+/// for a proof parameter, is counted.
 #[derive(Debug, Default, Clone)]
 pub struct Calls {
     by_def: crate::collections::HashMap<DefId, u64>,
@@ -193,7 +195,7 @@ fn count_call(g: &Ev, id: DefId) -> bool {
         return false;
     }
     let type_former = g.def(id).ty.is_type_former_type();
-    if !type_former {
+    if !type_former && !g.env.is_if_glue(id) {
         CALLS.with(|c| {
             if let Some(calls) = c.borrow_mut().as_mut() {
                 *calls.entry(id).or_insert(0) += 1;
@@ -207,16 +209,57 @@ fn count_call(g: &Ev, id: DefId) -> bool {
     uncounted
 }
 
-/// Runs `f`, evaluating part of a type, with nothing it calls counted: the
-/// checker computes types, a program never does.
+/// Runs `f` with nothing it calls counted, for what a program never
+/// computes, or doesn't compute where it is used: part of a type (the
+/// checker computes types), a proof (erased), and a constant's value (the
+/// runtimes compute it once, before or at its first use, and keep it).
 fn in_type<T>(f: impl FnOnce() -> T) -> T {
-    if CALLS.with(|c| c.borrow().is_none()) {
+    if !counting() {
         return f();
     }
     let was = IN_NATIVE.with(|n| n.replace(true));
     let out = f();
     IN_NATIVE.with(|n| n.set(was));
     out
+}
+
+/// Whether a count is running ([`count_calls`]).
+fn counting() -> bool {
+    CALLS.with(|c| c.borrow().is_some())
+}
+
+/// Whether the argument `f` is applied to next is erased at run time, so a
+/// count charges nothing for computing it: a proof, as the parameter it is
+/// passed for says.
+fn erased_argument(g: &Ev, f: &Value) -> bool {
+    match f {
+        Value::Lam(_, _, _, mark) => mark.is_proof(),
+        Value::Neutral(Head::Def(id), spine) => {
+            let mut ty = g.def(*id).ty.strip_loc();
+            for _ in 0..spine.len() {
+                match ty {
+                    Term::Pi(_, _, _, cod, _) => ty = cod.strip_loc(),
+                    _ => return false,
+                }
+            }
+            matches!(ty, Term::Pi(_, _, _, _, mark) if mark.is_proof())
+        }
+        _ => false,
+    }
+}
+
+/// Whether `term` is an application of a proof (a theorem, or a lemma
+/// applied to the facts it needs): erased at run time, so nothing in it is
+/// computed, its arguments included.
+fn proof_application(g: &Ev, term: &Term) -> bool {
+    let mut head = term;
+    loop {
+        match head {
+            Term::App(f, _, _) | Term::Loc(_, f) | Term::Ann(f, _) => head = f,
+            Term::Def(id) => return g.def(*id).proof,
+            _ => return false,
+        }
+    }
 }
 
 /// The body a count runs for `def`: a `decreasing` definition's run body
@@ -368,6 +411,22 @@ pub fn compact_or_lazy(g: &Ev, value: &Value) -> Option<&'static str> {
     }
 }
 
+/// `f a`: an argument for a proof parameter is computed uncounted, as the
+/// program never computes it.
+#[inline(always)]
+fn eval_app(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
+    let Term::App(f, a, i) = term else {
+        unreachable!("an application")
+    };
+    let f = eval(g, env, f)?;
+    let a = if counting() && erased_argument(g, &f) {
+        in_type(|| eval(g, env, a))?
+    } else {
+        eval(g, env, a)?
+    };
+    apply_icit(g, f, a, *i)
+}
+
 pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
     step()?;
     let _nest = Nest::enter()?;
@@ -379,7 +438,7 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
         Term::Def(id) => {
             let def = g.def(*id);
             match seen(g, *id) {
-                Some(body) if def.arity == 0 && !folds(g, *id) => eval(g, &[], body)?,
+                Some(body) if def.arity == 0 && !folds(g, *id) => in_type(|| eval(g, &[], body))?,
                 _ => Value::Neutral(Head::Def(*id), Spine::new()),
             }
         }
@@ -414,10 +473,10 @@ pub fn eval(g: &Ev, env: &[Value], term: &Term) -> Result<Value> {
             },
             *mark,
         ),
-        Term::App(f, a, i) => {
-            let f = eval(g, env, f)?;
-            apply_icit(g, f, eval(g, env, a)?, *i)?
+        Term::App(..) if counting() && proof_application(g, term) => {
+            in_type(|| eval_app(g, env, term))?
         }
+        Term::App(..) => eval_app(g, env, term)?,
         Term::Ann(e, _) => eval(g, env, e)?,
         Term::Let(_, _, value, body, _, _) => {
             let mut env = env.to_vec();

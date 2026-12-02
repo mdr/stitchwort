@@ -1874,13 +1874,30 @@ Examples: `examples/accept/match-induct.sw`, `examples/goals/match-induct.sw`,
 definition `f` has a time function: `f.time` takes `f`'s parameters and gives
 the number of calls `f` makes on them, counting its own call. A call of a
 definition costs 1 plus the calls its body makes on the path it takes:
-arguments are counted (they are computed before the call), a `match` or an
-`if` counts only the branch taken, and a `let` counts its value once.
-Constructors, pattern matching, field access, literals, types and proofs cost
-nothing. A built-in that the runtime computes natively (today the number
-operations: `+`, `*`, `/`, `%`, comparisons) counts as one call. A
-`decreasing` definition counts one call per step, as it runs; the measure
-costs nothing.
+arguments are counted (they are computed before the call), a `match` counts
+only the branch taken, and a `let` counts its value once. The costs are what
+the runtimes charge (D3873):
+
+- Constructors, pattern matching, field access, literals, types and proofs
+  cost nothing, and so does an argument passed for a proof parameter
+  (`needsProof (double n) (Nat.leAddRight (double n) 1)` costs only the
+  first `double n`): proofs are erased.
+- A built-in that the runtime computes natively (today the number
+  operations: `+`, `*`, `/`, `%`, `==`, `<`, `≤`) counts as one call.
+- An `if` is a branch on its test, as a `match` on a `Bool` is: it costs
+  its test plus the branch taken, and the `if` itself nothing. A comparison
+  costs what computing it does, so `if n < 3 then a else b` is 1 (the native
+  `Nat.leq`) plus the branch, and `n == 0` is 1 (`Nat.equal`). The same
+  holds for `if h: p`, `!=` and `not`: the glue that turns a decision into
+  a branch (`Bool.ifThenElse`, `Decidable.elim`, `Decidable.holds`,
+  `Bool.not`, and a decision procedure that builds its decision without a
+  `match`, such as `Nat.decLessThan`) is compiled away. A decision procedure
+  with a `match` (`Bool.decEq`) is a call.
+- A constant (a definition with no parameters) is computed once, when the
+  program first needs it, and kept: a use of one costs nothing, and
+  computing it is outside every `f.time`.
+- A `decreasing` definition counts one call per step, as it runs; the
+  measure costs nothing.
 
 ```
 def revNaive: List a → List a

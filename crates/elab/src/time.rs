@@ -9,8 +9,13 @@
 //! where `T` sums the calls `e` makes, arguments included, in a strict
 //! evaluation: a `let` adds its value's time once and keeps the `let` so
 //! later costs can use it; a constructor, a projection or a cast adds its
-//! parts'; a variable, a literal, a type, a proof or a lambda adds
-//! nothing (a closure is charged where it is called). A call of `g` with
+//! parts'; a variable, a literal, a type, a proof, an argument for a proof
+//! parameter, a constant (computed once by the runtimes, so no use of it
+//! pays) or a lambda adds nothing (a closure is charged where it is
+//! called). The glue of an `if` or a comparison (`Env::is_if_glue`:
+//! `Bool.ifThenElse`, `Decidable.elim`, a decision built without a case)
+//! is compiled away by the runtimes, so like a helper it adds only what it
+//! calls. A call of `g` with
 //! all its arguments adds `g.time` on them (made first, on demand), a
 //! native adds 1 (stage 4 gives natives the runtime's charges), and a
 //! member of `f`'s own group adds that member's `.time`, so the time
@@ -174,6 +179,8 @@ impl Elaborator {
         if let Some(Global::Def(t)) = self.scope.get(&self.time_key(owner)).map(|(g, _)| g) {
             return Ok(t);
         }
+        // One level per callee not yet made, down a chain of calls.
+        nesting(self)?;
         if making.contains(&owner) {
             return Err(format!(
                 "`{}` is reached again while its time is being made",
@@ -197,8 +204,13 @@ impl Elaborator {
         // final before this group's are checked.
         let mut callees = Vec::new();
         for m in &members {
-            let body = self.kernel.def(m.id).body().cloned().expect("final");
-            collect_callees(&body, &mut callees);
+            let body = self
+                .kernel
+                .def(m.id)
+                .computing_body()
+                .cloned()
+                .expect("final");
+            collect_callees(self, &body, &mut callees)?;
         }
         for callee in callees {
             if ids.contains(&callee) || !self.charged_by_time(callee) {
@@ -270,7 +282,7 @@ impl Elaborator {
                 "`{name}` is a proof: a proof is never computed, so it costs nothing"
             ));
         }
-        if def.body().is_none() {
+        if def.computing_body().is_none() {
             return Err(format!("`{name}` has no body to count"));
         }
         let helper = name.contains(".%");
@@ -316,7 +328,9 @@ impl Elaborator {
             time: None,
             params,
             functions,
-            counted: !wrapper && (!helper || name.ends_with(".%step")),
+            counted: !wrapper
+                && (!helper || name.ends_with(".%step"))
+                && !self.kernel.env.is_if_glue(id),
             wrapper,
         })
     }
@@ -362,7 +376,7 @@ impl Elaborator {
     /// bound, then `m`'s case tree with each leaf's cost.
     fn time_body(&self, m: &Member, group: &[Member]) -> std::result::Result<Term, Why> {
         let def = self.kernel.def(m.id);
-        let body = def.body().cloned().expect("final");
+        let body = def.computing_body().cloned().expect("final");
         let n = m.params.len();
         let c = m.functions.len();
         let tree = body.peel_lams(n);
@@ -419,18 +433,37 @@ fn is_function(ty: &Term) -> bool {
     arrows > 0 && !matches!(t, Term::Sort(_))
 }
 
+/// Which of the first `n` parameters of a definition of type `ty` are
+/// proofs.
+fn proof_params(ty: &Term, n: usize) -> Vec<bool> {
+    let mut out = Vec::with_capacity(n);
+    let mut t = ty.strip_loc();
+    while out.len() < n {
+        match t {
+            Term::Pi(_, _, _, cod, mark) => {
+                out.push(mark.is_proof());
+                t = cod.strip_loc();
+            }
+            _ => out.push(false),
+        }
+    }
+    out
+}
+
 /// `ty`, a `Pi`, with its final codomain replaced by `nat` (closed).
 fn with_codomain(ty: &Term, nat: &Term) -> Term {
-    match ty.strip_loc() {
-        Term::Pi(x, i, dom, cod, mark) => Term::Pi(
-            x.clone(),
-            *i,
-            dom.clone(),
-            Rc::new(with_codomain(cod, nat)),
-            *mark,
-        ),
-        _ => nat.clone(),
+    let mut binders = Vec::new();
+    let mut t = ty.strip_loc();
+    while let Term::Pi(x, i, dom, cod, mark) = t {
+        binders.push((x, i, dom, mark));
+        t = cod.strip_loc();
     }
+    binders
+        .into_iter()
+        .rev()
+        .fold(nat.clone(), |cod, (x, i, dom, mark)| {
+            Term::Pi(x.clone(), *i, dom.clone(), Rc::new(cod), *mark)
+        })
 }
 
 /// The head and arguments of an application, locations and annotations
@@ -483,8 +516,23 @@ fn annotated_lambda(term: &Term, n: usize) -> Option<(Vec<(Name, Icit, ProofMark
     (n > 0 && names.len() == n && arrows == n).then_some((names, body, ty))
 }
 
+/// One level of a walk over a term or down a chain of callees: refused
+/// once the walk has used the stack it may.
+fn nesting(e: &Elaborator) -> std::result::Result<(), Why> {
+    (e.kernel.machine.budget)
+        .nesting(PASS)
+        .map_err(|r| r.to_string())
+}
+
+const PASS: &str = "time function derivation";
+
 /// Every definition at the head of an application in `term`.
-fn collect_callees(term: &Term, out: &mut Vec<DefId>) {
+fn collect_callees(
+    e: &Elaborator,
+    term: &Term,
+    out: &mut Vec<DefId>,
+) -> std::result::Result<(), Why> {
+    nesting(e)?;
     if let Term::App(..) = term.strip_loc() {
         let (head, args) = spine(term.strip_loc());
         if let Term::Def(id) = head
@@ -493,34 +541,41 @@ fn collect_callees(term: &Term, out: &mut Vec<DefId>) {
             out.push(*id);
         }
         for (a, _) in args {
-            collect_callees(a, out);
+            collect_callees(e, a, out)?;
         }
         if !matches!(head, Term::Def(_)) {
-            collect_callees(head, out);
+            collect_callees(e, head, out)?;
         }
-        return;
+        return Ok(());
     }
     match term {
         Term::Loc(_, t) | Term::Ann(t, _) | Term::Lam(_, _, t, _) | Term::Proj(_, _, t) => {
-            collect_callees(t, out)
+            collect_callees(e, t, out)?
         }
         Term::Ctor(_, _, args) | Term::Quot(_, args, _, _) => {
-            args.iter().for_each(|a| collect_callees(a, out))
+            for a in args.iter() {
+                collect_callees(e, a, out)?;
+            }
         }
         Term::Let(_, _, v, b, _, _) => {
-            collect_callees(v, out);
-            collect_callees(b, out);
+            collect_callees(e, v, out)?;
+            collect_callees(e, b, out)?;
         }
-        Term::J(_, base, _, _) => collect_callees(base, out),
-        Term::Case(_, _, branches) => (branches.iter())
-            .filter_map(|b| b.body.as_ref())
-            .for_each(|b| collect_callees(b, out)),
+        Term::J(_, base, _, _) => collect_callees(e, base, out)?,
+        Term::Case(_, _, branches) => {
+            for b in branches.iter().filter_map(|b| b.body.as_ref()) {
+                collect_callees(e, b, out)?;
+            }
+        }
         Term::NumCase(_, arms, default) => {
-            arms.iter().for_each(|a| collect_callees(&a.body, out));
-            collect_callees(default, out);
+            for a in arms.iter() {
+                collect_callees(e, &a.body, out)?;
+            }
+            collect_callees(e, default, out)?;
         }
         _ => {}
     }
+    Ok(())
 }
 
 /// Builds one member's time function's tree. Depth `d` is the binders
@@ -536,6 +591,7 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     fn tree(&self, term: &Term, d: usize) -> std::result::Result<Term, Why> {
+        nesting(self.e)?;
         match term {
             Term::Loc(s, t) => Ok(Term::Loc(*s, Rc::new(self.tree(t, d)?))),
             Term::Case(ix, data, branches) => {
@@ -606,6 +662,11 @@ impl Walk<'_> {
             return Ok(Callee::Free);
         }
         if g.env.builtins().has_native(id) {
+            // A native `if` glue's work is the test the runtime makes,
+            // charged where the test is computed.
+            if g.env.is_if_glue(id) {
+                return Ok(Callee::Free);
+            }
             return Ok(Callee::Native);
         }
         if let Some(m) = self.group.iter().find(|m| m.id == id) {
@@ -655,6 +716,7 @@ impl Walk<'_> {
     /// The calls a strict evaluation of `term` makes, at depth `d`: `None`
     /// for none.
     fn cost(&self, term: &Term, d: usize) -> std::result::Result<Option<Term>, Why> {
+        nesting(self.e)?;
         match term {
             Term::Loc(_, t) | Term::Ann(t, _) | Term::Proj(_, _, t) => self.cost(t, d),
             Term::Var(_)
@@ -716,6 +778,7 @@ impl Walk<'_> {
         let (head, args) = spine(term);
         let arg_terms = || args.iter().map(|(a, _)| &***a);
         if let Some((names, body, ty)) = annotated_lambda(term, args.len()) {
+            let marks: Vec<ProofMark> = names.iter().map(|(_, _, mark)| *mark).collect();
             // `(x => b: (x: A) → B) a`, which `if h: p` elaborates to: the
             // arguments' calls, then the body's with `x` bound to `a`, as
             // `(x => cost of b: (x: A) → Nat) a`.
@@ -729,7 +792,13 @@ impl Walk<'_> {
                 Term::Ann(Rc::new(lam), Rc::new(with_codomain(ty, &nat))),
                 |f, (a, icit)| Term::App(Rc::new(f), (*a).clone(), *icit),
             );
-            let args_cost = self.costs(arg_terms(), d)?;
+            // An argument for a proof parameter is erased: never computed.
+            let args_cost = self.costs(
+                (args.iter().zip(&marks))
+                    .filter(|(_, mark)| !mark.is_proof())
+                    .map(|((a, _), _)| &***a),
+                d,
+            )?;
             return Ok(self.plus(args_cost, Some(call)));
         }
         match head {
@@ -747,20 +816,23 @@ impl Walk<'_> {
                         def.arity()
                     ));
                 }
+                // An argument for a proof parameter is erased: never computed.
+                let erased = proof_params(def.ty(), args.len());
+                let computed = |skip: &[usize]| -> Vec<&Term> {
+                    (args.iter().enumerate())
+                        .filter(|(k, _)| !erased[*k] && !skip.contains(k))
+                        .map(|(_, (a, _))| &***a)
+                        .collect()
+                };
                 let callee = self.callee(*id)?;
                 match callee {
-                    Callee::Free => self.costs(arg_terms(), d),
+                    Callee::Free => self.costs(computed(&[]).into_iter(), d),
                     Callee::Native => {
-                        let args = self.costs(arg_terms(), d)?;
+                        let args = self.costs(computed(&[]).into_iter(), d)?;
                         Ok(self.plus(args, Some(number(1))))
                     }
                     Callee::Time(time, functions) => {
-                        let args_cost = self.costs(
-                            (args.iter().enumerate())
-                                .filter(|(k, _)| !functions.contains(k))
-                                .map(|(_, (a, _))| &***a),
-                            d,
-                        )?;
+                        let args_cost = self.costs(computed(&functions).into_iter(), d)?;
                         let mut call = args.iter().fold(Term::Def(time), |f, (a, icit)| {
                             Term::App(Rc::new(f), (*a).clone(), *icit)
                         });
@@ -795,8 +867,8 @@ impl Walk<'_> {
                 let mut rest = Vec::new();
                 for (a, icit) in &args {
                     match body.strip_loc() {
-                        Term::Lam(_, _, b, _) if rest.is_empty() => {
-                            if self.cost(a, d)?.is_some() {
+                        Term::Lam(_, _, b, mark) if rest.is_empty() => {
+                            if !mark.is_proof() && self.cost(a, d)?.is_some() {
                                 return Err("it applies a lambda in place to an argument that \
                                             makes calls"
                                     .into());

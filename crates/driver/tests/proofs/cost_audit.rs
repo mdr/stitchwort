@@ -302,6 +302,38 @@ def doubleLength (xs: List Nat): Nat :=
 def keepSmall: List Nat → List Nat
   | [] => []
   | [x, ..xs] => if x < 3 then [x, ..keepSmall xs] else keepSmall xs
+
+def add (a: Nat) (b: Nat): Nat := a + b
+
+def five: Nat := add 2 3
+
+def useFive (n: Nat): Nat := add five (add five n)
+
+def double (n: Nat): Nat := n + n
+
+def needsProof (n: Nat) (p: n ≤ n + 1): Nat := n
+
+def withProof (n: Nat): Nat := needsProof (double n) (Nat.leAddRight (double n) 1)
+
+def ifBool (b: Bool): Nat := if b then 1 else 2
+
+def matchBool (b: Bool): Nat := match b with
+  | True => 1
+  | False => 2
+
+def ifLess (n: Nat): Nat := if n < 3 then 1 else 2
+
+def ifEqual (n: Nat): Nat := if n == 3 then 1 else 2
+
+def ifDecided (n: Nat): Nat := if h: n < 3 then 1 else 2
+
+def isZero (n: Nat): Bool := n == 0
+
+def viaMatch (n: Nat): Nat := match n with
+  | 0 => 1
+  | _ => 2
+
+def viaIf (n: Nat): Nat := if n == 0 then 1 else 2
 ";
 
 /// A `decreasing` definition, a mutual pair, a `let` and an `if`, by their
@@ -331,6 +363,66 @@ const SHAPES: &[Pair] = &[
         args: |n| vec![numbers(n)],
         audited: true,
     },
+    Pair {
+        f: "CostAuditShapes.useFive",
+        time: "CostAuditShapes.useFive.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.withProof",
+        time: "CostAuditShapes.withProof.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.ifBool",
+        time: "CostAuditShapes.ifBool.time",
+        args: |n| vec![if n % 2 == 0 { "True" } else { "False" }.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.matchBool",
+        time: "CostAuditShapes.matchBool.time",
+        args: |n| vec![if n % 2 == 0 { "True" } else { "False" }.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.ifLess",
+        time: "CostAuditShapes.ifLess.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.ifEqual",
+        time: "CostAuditShapes.ifEqual.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.ifDecided",
+        time: "CostAuditShapes.ifDecided.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.isZero",
+        time: "CostAuditShapes.isZero.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.viaMatch",
+        time: "CostAuditShapes.viaMatch.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.viaIf",
+        time: "CostAuditShapes.viaIf.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
 ];
 
 #[test]
@@ -346,6 +438,34 @@ fn derived_time_counts_calls_for_every_recursion_shape() {
         }
         let mismatches = audit(session, SHAPES);
         assert!(mismatches.is_empty(), "{mismatches:#?}");
+    });
+}
+
+/// What the runtimes charge (D3873): a constant is computed once, so a use
+/// of one is free; a proof argument is erased; an `if` is a branch on its
+/// test, and a comparison on numbers is one native call. So an `if` and a
+/// `match` making the same choice cost the same.
+#[test]
+fn constants_proofs_and_if_cost_what_the_runtime_does() {
+    with_pilot(Some(SHAPES_SOURCE), |session| {
+        let expected = [
+            ("useFive 1", 5),
+            ("withProof 1", 4),
+            ("ifBool True", 1),
+            ("matchBool True", 1),
+            ("ifLess 1", 2),
+            ("ifLess 7", 2),
+            ("ifDecided 1", 2),
+            ("ifEqual 3", 2),
+            ("isZero 0", 2),
+            ("viaMatch 0", 1),
+            ("viaIf 0", 2),
+        ];
+        for (call, n) in expected {
+            let call = format!("CostAuditShapes.{call}");
+            let (counted, breakdown) = count(session, &call);
+            assert_eq!(counted, n, "{call}: {breakdown}");
+        }
     });
 }
 
