@@ -1,6 +1,6 @@
 # E-NO-TIME: A time function that isn't derived
 
-`f.time` is made on demand for a pure definition `f`: it takes `f`'s parameters and gives the number of calls `f` makes on them. A function parameter `g` gets a cost parameter, `gTime`, for what a call of `g` costs. It isn't made for a definition, or for one it calls, that performs abilities, returns a function it builds, or calls a function it wasn't given as a parameter (one taken from data): the cost of a returned function depends on where it's called, and an effect's on its handler. Naming `f.time` for one is this error, and the label says which definition and why. Write a time function by hand for it, or keep that part out of the definition you measure.
+`f.time` is made on demand for a pure definition `f`: it takes `f`'s parameters and gives the number of calls `f` makes on them. A function parameter `g` gets a cost parameter, `gTime`, for what a call of `g` costs. It isn't made for a definition, or for one it calls, that performs abilities, returns a function that takes a function, or calls a function it wasn't given as a parameter (one taken from data): the cost of a call of such a function depends on where it's called, and an effect's on its handler. A definition whose body is a function (`def f: A → B := g ∘ h`) has `f.time` on the function's arguments. Naming `f.time` for one is this error, and the label says which definition and why. Write a time function by hand for it, or keep that part out of the definition you measure.
 
 ```sw broken
 import Std (List, Nat)

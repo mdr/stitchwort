@@ -1936,10 +1936,22 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   a definition (`crates/rt/src/specialise.rs`, `empty_body`), it runs the
   generic code, which makes a constant factor more calls: `O` bounds still
   hold, but exact counts are those of the specialised code.
+- **A function value** as the result takes the function's parameters too,
+  after the definition's own (before the cost parameters): `def sumReversed:
+  List Nat → Nat := sumAll ∘ reverseAll` has `sumReversed.time xs`, and
+  `def addTo (n: Nat): Nat → Nat := compose …` has `addTo.time n x`. It is
+  the time of `body x`: a constant (no parameters of its own) isn't a call,
+  so `sumReversed.time xs` is `∘`'s call, `Function.compose.time`, which is
+  1 plus `reverseAll.time xs` plus `sumAll.time (reverseAll xs)`. A
+  definition whose body is a lambda (`def addTo (n: Nat): Nat → Nat := k =>
+  k + n`) has the lambda's parameter among its own, so its call counts 1.
+  A named function passed where a function is taken (`∘`'s two) is charged
+  by its time function; one that is applied to explicit arguments
+  (`∘` of `∘`, `add 3`) isn't yet.
 - `E-NO-TIME` (with the reason) for a theorem, a definition that returns a
-  function or performs abilities (a row with abilities in it, `{Fail}`),
-  or calls a function that isn't its parameter (one taken from data or a
-  record).
+  function that takes a function, or performs abilities (a row with
+  abilities in it, `{Fail}`), or calls a function that isn't its parameter
+  (one taken from data or a record).
 
 ### Time bounds: `O`
 

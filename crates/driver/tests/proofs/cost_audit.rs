@@ -364,6 +364,18 @@ def twice (f: Nat → Nat) (n: Nat): Nat := f (f n)
 def twiceBump (n: Nat): Nat := twice (k => k + 1) n
 
 def mapWith (f: Nat → Nat) (xs: List Nat): List Nat := xs.map f
+
+def sumAll (xs: List Nat): Nat := xs.foldLeft 0 (acc x => acc + x)
+
+def reverseAll (xs: List Nat): List Nat := xs.reverse
+
+def sumReversed: List Nat → Nat := sumAll ∘ reverseAll
+
+def addTo (n: Nat): Nat → Nat := k => k + n
+
+def bumpTwice (n: Nat): Nat → Nat := bump ∘ bump
+
+def bumpAlias: Nat → Nat := bump
 ";
 
 /// A `decreasing` definition, a mutual pair, a `let` and an `if`, by their
@@ -497,6 +509,34 @@ const SHAPES: &[Pair] = &[
         f: "Std.List.map {} CostAuditShapes.bump",
         time: "Std.List.map.time {} CostAuditShapes.bump CostAuditShapes.bump.time",
         args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    // Point-free (L6 of aoc-2026-bounds.md): a constant whose body is a
+    // function value takes the function's parameters, and `∘` is a call
+    // of `Function.compose` over both calls.
+    Pair {
+        f: "CostAuditShapes.sumReversed",
+        time: "CostAuditShapes.sumReversed.time",
+        args: |n| vec![numbers(n)],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.bumpAlias",
+        time: "CostAuditShapes.bumpAlias.time",
+        args: |n| vec![n.to_string()],
+        audited: true,
+    },
+    // A parameter, then the function it returns: one call on both.
+    Pair {
+        f: "CostAuditShapes.addTo",
+        time: "CostAuditShapes.addTo.time",
+        args: |n| vec![n.to_string(), n.to_string()],
+        audited: true,
+    },
+    Pair {
+        f: "CostAuditShapes.bumpTwice",
+        time: "CostAuditShapes.bumpTwice.time",
+        args: |n| vec![n.to_string(), n.to_string()],
         audited: true,
     },
     // A function parameter passed on to another higher-order function: its
