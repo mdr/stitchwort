@@ -36815,9 +36815,9 @@
     {
       "id": 5554,
       "title": "Abstract types stage 2: mark Bag abstract (the friction pilot D3868 asked for), add the lemmas its users need (toBagNil, toBagCons, singletonAdd; Bag.instOrd reads .counts), the leak reports (T.ext states the fields), then report the friction measured",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": ".claude/worktrees/SW-5554",
       "labels": [
         "kind:feature",
         "impact:medium"
@@ -36895,9 +36895,9 @@
     {
       "id": 5559,
       "title": "Hover on a declaration in its own file still prints qualified names: in AoC 2026 day 2, hovering solvePart2 at its def shows 'Aoc.Year2026.Day02.Program → Nat' and 'def Aoc.Year2026.Day02.solvePart2' (VS Code and the playground, 2 Dec 2026), though SW-5132/5140/5335 made hovers print names as short as the file's scope allows. Program is a type synonym (type Program = List Color): check synonyms, and the header line's own name",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5559",
       "labels": [
         "kind:bug",
         "impact:medium"
