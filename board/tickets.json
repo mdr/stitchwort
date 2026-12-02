@@ -1,5 +1,5 @@
 {
-  "next": 5617,
+  "next": 5620,
   "tickets": [
     {
       "id": 47,
@@ -37722,7 +37722,7 @@
         "impact:high"
       ],
       "epic": "syntax-language",
-      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L2). Priority goal (Matt, 2 Dec 2026).\n\nD3880 (Matt, 2 Dec 2026 17:56): accept the recommendation: time a {Fail} function up to its first failure.",
+      "body": "AoC 2026 bounds chain (SW-5602, docs/proposals/aoc-2026-bounds.md §4, lane L2). Priority goal (Matt, 2 Dec 2026).\n\nD3880 (Matt, 2 Dec 2026 17:56): accept the recommendation: time a {Fail} function up to its first failure.\n\nModel result: Opus, worked, 41 min (est. 60). Adds f.failTime for effect-polymorphic callees at a failing row. Open: one row-generic time function instead of f.time + f.failTime (SW-5617, a D question later).",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
@@ -37798,9 +37798,9 @@
     {
       "id": 5610,
       "title": "AoC bounds L7: day 2's bounds: parse O(L), distanceTo O(1), part 1 O(n), furthestFirst and part 2 O(n log n), a solve wrapper O(L log L)",
-      "status": "next",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Sonnet",
+      "where": ".claude/worktrees/SW-5610",
       "labels": [
         "kind:proof",
         "impact:high"
@@ -37906,6 +37906,54 @@
       ],
       "epic": "test-infra",
       "body": "2 Dec 2026, verifying SW-5612 part 2. Same hash 8608cb80… in both the prelude and the pilot.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5617,
+      "title": "One row-generic time function instead of f.time plus f.failTime (the fail version already equals f.time at the empty row); end-state naming, a D question for Matt before doing it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:improvement",
+        "impact:medium"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5618,
+      "title": "stitchwort eval FILE EXPR in aoc/: after the first eval, later ones say there's no namespace for one that check and test accept, even with --no-project-cache",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug",
+        "impact:low"
+      ],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.",
+      "created": "2026-12-02",
+      "updated": "2026-12-02",
+      "commits": []
+    },
+    {
+      "id": 5619,
+      "title": "Time functions: a failed attempt to make a referenced (not called) definition's time function isn't cached, so it is retried on every derivation",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:perf",
+        "impact:low"
+      ],
+      "epic": "syntax-language",
+      "body": "From SW-5605 (Opus), 2 Dec 2026.",
       "created": "2026-12-02",
       "updated": "2026-12-02",
       "commits": []
