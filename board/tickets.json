@@ -38033,7 +38033,7 @@
     {
       "id": 5624,
       "title": "docs/syntax.md time section: how to state lemmas about {Fail} computations (quantify over Comp op res, row as [e := Effects.Ops op res]), failTime's hidden implicit arguments, and that dev term --std prints full .time terms (20-30 s each)",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
