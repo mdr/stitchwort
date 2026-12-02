@@ -51,12 +51,19 @@ theorem DecEq.eqComm ∀ [auto eq: DecEq a] (x y: a): (x == y) = (y == x) :=
   Bool.eqOf (x == y) (y == x) (h => rewrite DecEq.sound h then DecEq.refl y) (h =>
     rewrite DecEq.sound h then DecEq.refl x)
 
---| A closed decidable statement, proved by deciding it.
---| `auto` finds its decision procedure, the elaborator runs it, and the proof
---| is `d.sound byComputing`, which the kernel checks by running `d`'s test
---| again: `theorem small: 2 + 2 < 5 := byDecision`, `theorem found: Enter ∈
---| keys := byDecision`. A false one is `E-AUTO-FALSE`; one whose procedure is
---| stuck on a variable is `E-AUTO-STUCK` (split the variable with `cases`, or
---| check every value with [`Finite.check`]).
+--| Proves a yes-or-no statement by running a checker for it. Write `2 + 2 < 5
+--| := byDecision`, or `Enter ∈ keys := byDecision`: Stitchwort finds the
+--| checker for that kind of statement, runs it, and accepts the proof if the
+--| answer is yes. Reach for it when the statement has no variables and its kind
+--| is decidable (comparisons, membership, `∧`, `∨`, `¬`). It won't work when
+--| the statement is false (`E-AUTO-FALSE`), when a variable blocks the checker
+--| (`E-AUTO-STUCK`: split the variable with `cases`, or check every value with
+--| [`Finite.check`]), or when the checking would take too long.
+--|
+--| Details: a closed decidable statement, proved by deciding it. `auto` finds
+--| its decision procedure, the elaborator runs it, and the proof is `d.sound
+--| byComputing`, which the kernel checks by running `d`'s test again:
+--| `theorem small: 2 + 2 < 5 := byDecision`, `theorem found: Enter ∈ keys :=
+--| byDecision`.
 -- (docs/proposals/decide.md §2, §6.2)
 def byDecision [p: Prop] [auto h: p]: p := h
