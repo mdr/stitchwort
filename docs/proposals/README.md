@@ -100,6 +100,7 @@ status line now says the wrong thing; the details are in
 | [derived-equality.md](derived-equality.md) | Derived `==`, `<` and `${…}` for every data type | built, stages 1-3 (SW-3369-SW-3371) | SW-3354, SW-3358, SW-3369-SW-3371 |
 | [derived-instances-import-cost.md](derived-instances-import-cost.md) | What std's derived instances cost every importer | proposed: options A-D, measured | SW-3710 |
 | [derived-instances-rethink.md](derived-instances-rethink.md) | Derived instances' cost, thought through again | proposed | SW-3725 |
+| [enum-index.md](enum-index.md) | A derived `index`, `count` and `fromIndex` for enumerations, with lemmas | proposed: D3856-D3858 | SW-5491 |
 | [goal-printing-gaps.md](goal-printing-gaps.md) | Goals that print forms the source doesn't have, outside bounded read-back | proposed: D3090 | SW-2143 |
 | [match-call-field.md](match-call-field.md) | `match` and `rewrite` on a field of a call, `(f x).i` | proposed: D2990-D2992 | SW-1999 |
 | [match-refinement.md](match-refinement.md) | What a `match` refines | proposed | SW-3754 |
