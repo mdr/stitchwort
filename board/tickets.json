@@ -37698,7 +37698,7 @@
     {
       "id": 5604,
       "title": "Test helper: at::hover_at (and similar elaboration test helpers) should assert the source elaborates without errors, so a broken test source doesn't look like a missing hover",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [
