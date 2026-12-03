@@ -1,5 +1,5 @@
 {
-  "next": 5831,
+  "next": 5832,
   "tickets": [
     {
       "id": 47,
@@ -39584,7 +39584,7 @@
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.\n\nStage 1 of SW-5741's design: generalise a leading auto parameter like a leading implicit. Next free build slot.\n\n14:16 3 Dec: Fable build lane, est. 40 min.",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.\n\nStage 1 of SW-5741's design: generalise a leading auto parameter like a leading implicit. Next free build slot.\n\n14:16 3 Dec: Fable build lane, est. 40 min.\n\n14:33: lane done (0a69d3b15, 16 min, est. 40). Statement check: Set.fromListTimeBound same meaning (all instances, exact-c cost), params reordered (c before k, ord), no users. Merged; verifier running. Findings SW-5831; open-cost-parameter silence is SW-5742's W-COST-UNBOUNDED.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39770,12 +39770,12 @@
     {
       "id": 5742,
       "title": "Readable time bounds stage 2: `x costs ≤ e` where-item (parser, elab cost.rs, errors, W-COST-UNBOUNDED, Rust formatter, hover, docs+guide)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5742",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.",
+      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.\n\n14:33 3 Dec: Fable build lane, est. 50 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40940,6 +40940,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5805 (docs/proposals/membership-open-result.md). Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5831,
+      "title": "hash_stability snapshot cost-fail-time-named: line Std.Decidable.holds.time no longer produced (seen in SW-5728's worktree; snapshot recorded 2 Dec, before SW-5726/5727)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5728. Check on main; re-record if the drift is from today's time-function merges. Orchestrator, 5 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
