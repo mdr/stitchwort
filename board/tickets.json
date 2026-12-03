@@ -39279,7 +39279,7 @@
     {
       "id": 5707,
       "title": "Aoc.Common: Coords/Plane time bounds (minus, plus, turnRight) from 2026 day 3",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5799",
       "labels": [],
@@ -39287,7 +39287,9 @@
       "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "7c15aabaf"
+      ]
     },
     {
       "id": 5708,
@@ -40525,15 +40527,17 @@
     {
       "id": 5799,
       "title": "Aoc.Common Plane: locationCompareCost and locationCompareAtMost (≤ 11), the derived Ord comparison cost generalised to Coords f; with SW-5707 (minus/plus/turnRight)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5799",
       "labels": [],
       "epic": "aoc-common",
-      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. Fold into the SW-5707 lane. Sonnet, 30 min.\n\nSW-5798 notes Coords minus (≤ 23), plus (≤ 19), turnRight (≤ 40) bounds are still local to day 3; move with this.\n\n14:10 3 Dec: Fable build lane with SW-5707, est. 30 min.\n\n14:15: lane done (7c15aabaf, 5 min, est. 30). Statements checked by orchestrator: all frames, all inputs; turnRight bound 38 (day 3 had 40). Merged; verifier running. Findings SW-5818 SW-5819.",
+      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. Fold into the SW-5707 lane. Sonnet, 30 min.\n\nSW-5798 notes Coords minus (≤ 23), plus (≤ 19), turnRight (≤ 40) bounds are still local to day 3; move with this.\n\n14:10 3 Dec: Fable build lane with SW-5707, est. 30 min.\n\n14:15: lane done (7c15aabaf, 5 min, est. 30). Statements checked by orchestrator: all frames, all inputs; turnRight bound 38 (day 3 had 40). Merged; verifier running. Findings SW-5818 SW-5819.\n\nVerified on main: Aoc.Common.Proofs, 2026 day 3 and its proofs check. Model result: Fable, worked, 5 min (est. 30).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "7c15aabaf"
+      ]
     },
     {
       "id": 5800,
