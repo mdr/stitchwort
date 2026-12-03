@@ -40244,12 +40244,12 @@
     {
       "id": 5779,
       "title": "L-MEMBERSHIP quick fix breaks a thunk whose result type isn't known: (_ => set.contains x) → (_ => x ∈ set) elaborates as the proposition; don't fire (or keep the Bool) when the expected type is open",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5779",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Passed to Bool.ifThenElse.time with the result type open. Workaround: [a := Bool] on the call. Sonnet, 30 min.",
+      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Passed to Bool.ifThenElse.time with the result type open. Workaround: [a := Bool] on the call. Sonnet, 30 min.\n\n13:30 3 Dec: Fable build lane, est. 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
