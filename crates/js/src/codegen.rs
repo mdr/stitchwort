@@ -1059,7 +1059,15 @@ impl<'g> Gen<'g> {
         if data.sort() == Sort::Prop {
             // The proof doesn't exist at runtime. Matching on it into data is
             // only allowed for at most one constructor with only proof fields.
+            // With indices, the match is a cast along the proof, which may
+            // rely on an open goal: there the run stops (D3820).
+            let stops = self.g.machine.erasure.cast_stops();
             match branches.first() {
+                Some(_)
+                    if let Some(hole) = stops.and_then(|s| s.stop_match(self.g, *d, branches)) =>
+                {
+                    let _ = writeln!(out, "{pad}return {};", goal_stop(self.g, hole));
+                }
                 Some(b) => branch(&mut out, 0, b, depth)?,
                 None => {
                     let _ = writeln!(out, "{pad}throw new Error(\"unreachable\");");
