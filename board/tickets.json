@@ -1,5 +1,5 @@
 {
-  "next": 5664,
+  "next": 5665,
   "tickets": [
     {
       "id": 47,
@@ -38199,7 +38199,7 @@
     {
       "id": 5633,
       "title": "'f.time ∈ O (…) where n := x.length' can't name a point-free definition's eta parameter (solvePart2.time's argument is anonymous: E-UNKNOWN-NAME), so day 2's part2Bound is written as unfolded Cost.O; let where bind the eta parameter's name, e.g. from the type or a binder",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5633",
       "labels": [
@@ -38207,10 +38207,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5610 (Sonnet), 2 Dec 2026. Matt's target statements use the where form (docs/proposals/aoc-2026-bounds.md §1).\n\n3 Dec: Fable build lane, est. 60 min; stops for a D question if new syntax is needed",
+      "body": "From SW-5610 (Sonnet), 2 Dec 2026. Matt's target statements use the where form (docs/proposals/aoc-2026-bounds.md §1).\n\n3 Dec: Fable build lane, est. 60 min; stops for a D question if new syntax is needed\n\nMerged: named the parameter in solvePart2's type; part2Bound now in the where form (both forms prove each other); error note for unnamed parameters. Model result: Fable, worked, 23 min (est. 60).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "2c23bb892"
+      ]
     },
     {
       "id": 5634,
@@ -38670,6 +38672,19 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "From SW-5640.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5664,
+      "title": "stitchwort doc omits 'n = count' when a size is exactly a parameter (where n := count)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5633: examples/accept/time-bound-point-free.sw's quadruple shows 'time O(n), proved'. crates/driver/src/cost_bounds.rs.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
