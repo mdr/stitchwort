@@ -1,5 +1,5 @@
 {
-  "next": 5732,
+  "next": 5735,
   "tickets": [
     {
       "id": 47,
@@ -39378,7 +39378,7 @@
         "kind:bug"
       ],
       "epic": "audit-fuzzing",
-      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.\n\n11:18 3 Dec: Fable build lane, est. 60 min.",
+      "body": "From SW-5687 kernel audit (docs/reviews/SW-5687-kernel-audit-dec.md; probes in docs/reviews/SW-5687-probes/). Breaks D3820's promise. Causes: cast_stops.rs:176-196 counts data variables as clean; walk's Case arm only walks branches. Opus, 60-90 min; core.md and syntax.md with it. Probes f1-cast-through-definition.sw, f2-cast-by-match.sw.\n\n11:18 3 Dec: Fable build lane, est. 60 min.\n\n11:47: lane done (0570648e5, 29 min, est. 60): F1 transitive proof-field rule; F2 proof-match is a cast on reference, rt, js; F5 gone; test shows fail before / pass after; no false stops on 3 AoC days. Fable review running. Findings SW-5732 SW-5733 SW-5734.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39605,6 +39605,45 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5732,
+      "title": "Give Case a key that survives the lowerer's rebuilds (dispatch, fusion, specialise), so proof-match cast stops are per site, not per proposition",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5715 (Fable). Small; Opus/Fable.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5733,
+      "title": "Std-wide count: does any std run code have a cast that SW-5715's F1 rule now stops (e.g. along an Ord law) when a hole is present?",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5715 (Fable). For the verifier or Overmind, with a hole present.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5734,
+      "title": "run has no flag to allow running a project with holes (aoc/stitchwort.yaml open-goals: error had to be edited)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "audit-fuzzing",
+      "body": "From SW-5715 (Fable). Friction from SW-5715; DeepSeek/Sonnet, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
