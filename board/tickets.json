@@ -1,5 +1,5 @@
 {
-  "next": 5820,
+  "next": 5823,
   "tickets": [
     {
       "id": 47,
@@ -40737,12 +40737,12 @@
     {
       "id": 5815,
       "title": "Language gap: a derived Ord instance's comparison time can't be named in source, so every record key in a Set/Map cost proof restates it by hand (day 3's locationCompareCost)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "scratchpad/sw-5815",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5798 (Fable). Design question; Fable paper, 25 min.\n\n14:16 3 Dec: Fable paper lane, est. 25 min.",
+      "body": "From SW-5798 (Fable). Design question; Fable paper, 25 min.\n\n14:16 3 Dec: Fable paper lane, est. 25 min.\n\n14:20: note done (10 min, est. 25), docs/proposals/derived-instance-times.md. Rec A: Ord.compare.cost. D3938 on the decisions page. Stages ; finding SW-5822. Model result: Fable, worked, 10 min (est. 25).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40795,6 +40795,45 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5799 (Fable). DeepSeek/Sonnet, 10 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5820,
+      "title": "Ord.compare.cost (a method's .cost): the elaborator resolves the instance and yields the cost term method_cost already produces; tests, docs, guide",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5821,
+      "title": "Use Ord.compare.cost in Aoc.Common PlaneCost, day 3 Cost.sw, std Ord/Time.sw and docs/syntax.md's spotCost paragraph (replaces the hand-copy trick)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5822,
+      "title": "a.compare b doesn't resolve on a record with a derived Ord (E-UNKNOWN-FIELD), though it does on Int and Nat",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Sonnet, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
