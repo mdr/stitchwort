@@ -1,5 +1,5 @@
 {
-  "next": 5742,
+  "next": 5745,
   "tickets": [
     {
       "id": 47,
@@ -39562,7 +39562,7 @@
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.\n\nStage 1 of SW-5741's design: generalise a leading auto parameter like a leading implicit. Next free build slot.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39730,12 +39730,53 @@
     {
       "id": 5741,
       "title": "Design: how time bounds read: O sugar for auto parameters, comparison-cost assumptions (at most c, not exactly c), hover lines; rewrite of std's Set/Map/Bag bounds as the target",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5741",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'it would be nice to have better sugar for some of these bounds because it reads pretty hard to understand as it stands' (on Set.fromListTimeBound). Covers SW-5728 (auto params refused) and SW-5710 (bounded, not exact, comparison cost). Fable paper lane, 30 min; implementation follows.",
+      "body": "Matt, 3 Dec: 'it would be nice to have better sugar for some of these bounds because it reads pretty hard to understand as it stands' (on Set.fromListTimeBound). Covers SW-5728 (auto params refused) and SW-5710 (bounded, not exact, comparison cost). Fable paper lane, 30 min; implementation follows.\n\nFable note docs/proposals/readable-time-bounds.md, 5 min (est. 30). D3934 (costs ≤ c) on the page. D3935 (no sugar on …AtMost lemmas; it would weaken them) is the orchestrator's call: yes, keep them, doc lines point to O theorems. Stages: 1 = SW-5728 (Fable today, 30 min, no wait); 2 costs ≤ (after D3934, 60); 3 std rewrite (Sonnet 45), supersedes SW-5710. Model result: Fable, worked, 5 min (est. 30).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": [
+        "6b9f869f2"
+      ]
+    },
+    {
+      "id": 5742,
+      "title": "Readable time bounds stage 2: `x costs ≤ e` where-item (parser, elab cost.rs, errors, W-COST-UNBOUNDED, Rust formatter, hover, docs+guide)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5743,
+      "title": "Readable time bounds stage 3: rewrite std's 5 O theorems with costs ≤, add Map and Bag.add O theorems, doc lines on …AtMost; close SW-5710",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5741. After stage 2. Sonnet, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5744,
+      "title": "Rename Map's @[time] declarations …TimeBound → …TimeDeclared, freeing …TimeBound for O theorems; one spelling n * log2 n across std (List.sortWithTimeBound)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5741 findings. DeepSeek/Sonnet, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
