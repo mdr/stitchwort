@@ -1,5 +1,5 @@
 {
-  "next": 5805,
+  "next": 5807,
   "tickets": [
     {
       "id": 47,
@@ -40252,7 +40252,7 @@
       "where": "SW-5779",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Passed to Bool.ifThenElse.time with the result type open. Workaround: [a := Bool] on the call. Sonnet, 30 min.\n\n13:30 3 Dec: Fable build lane, est. 25 min.",
+      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Passed to Bool.ifThenElse.time with the result type open. Workaround: [a := Bool] on the call. Sonnet, 30 min.\n\n13:30 3 Dec: Fable build lane, est. 25 min.\n\n13:49: lane done (6705018dc, 19 min, est. 25): brief's case didn't reproduce; real bug was a late-typed receiver (fix made List.Mem on a Set). Now quiet where the container's or expected type is open. Reviewed by orchestrator; merged; verifier running. Findings SW-5805 SW-5806.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40580,6 +40580,32 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. Opus/Fable, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5805,
+      "title": "Design: x ∈ s in a thunk whose result type is an open variable becomes a proposition and silently turns a sibling False into False = True; warn, or let ∈ wait for the expected type as a dot call does",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5779 (Fable): the AoC session's actual day 3 surprise. Language design question; Fable paper, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5806,
+      "title": "Lint facts (LintFacts) survive Snapshot::restore, so a discarded attempt's fact can persist; restore them with the snapshot. Also verify method-section's fix on a late-receiver lambda",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5779 (Fable). Sonnet, 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
