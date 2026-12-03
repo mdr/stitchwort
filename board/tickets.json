@@ -39218,7 +39218,7 @@
       "where": "SW-5704",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
