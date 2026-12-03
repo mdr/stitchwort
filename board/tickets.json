@@ -39773,15 +39773,17 @@
     {
       "id": 5742,
       "title": "Readable time bounds stage 2: `x costs ≤ e` where-item (parser, elab cost.rs, errors, W-COST-UNBOUNDED, Rust formatter, hover, docs+guide)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5742",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.\n\n14:33 3 Dec: Fable build lane, est. 50 min.\n\n15:19: lane done (4313afa7a, 44 min, est. 50). Statement check: Set.fromListTimeBound now hypothesis form (∀ compareTime, (∀ a b, compareTime a b ≤ c) → O …): strictly stronger, old form derived in the example. mapLinear likewise stronger. Merge after the web:pkg verifier. Findings SW-5841 SW-5842 SW-5843.",
+      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.\n\n14:33 3 Dec: Fable build lane, est. 50 min.\n\n15:19: lane done (4313afa7a, 44 min, est. 50). Statement check: Set.fromListTimeBound now hypothesis form (∀ compareTime, (∀ a b, compareTime a b ≤ c) → O …): strictly stronger, old form derived in the example. mapLinear likewise stronger. Merge after the web:pkg verifier. Findings SW-5841 SW-5842 SW-5843.\n\nVerified on main: 139/139 named tests (examples, hashes, fmt, syntax, cost hover), std Set/Time; web:pkg passes. Model result: Fable, worked, 44 min (est. 50).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "4313afa7a"
+      ]
     },
     {
       "id": 5743,
@@ -40651,15 +40653,19 @@
     {
       "id": 5808,
       "title": "Stage 5b.2: the web build writes std.cache/ (one gzipped entry per library file + index) and each day's library list in the AoC cache index; LibraryBundle takes entries in parts",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5808",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 40 min. After 5b.1.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\n14:27 3 Dec: Fable build lane, est. 40 min.\n\n15:05: lane done (515e455a1, ~37 min, est. 40). Split +0.49%; day 1 first load 2.43 MB (−61%), day 3 3.37 MB (−45%). Sent back to merge main (SW-5823 conflict in bundle-aoc-cache.mjs); then merge + web:pkg on main. Findings SW-5837 SW-5838 SW-5839 SW-5840.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 40 min. After 5b.1.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\n14:27 3 Dec: Fable build lane, est. 40 min.\n\n15:05: lane done (515e455a1, ~37 min, est. 40). Split +0.49%; day 1 first load 2.43 MB (−61%), day 3 3.37 MB (−45%). Sent back to merge main (SW-5823 conflict in bundle-aoc-cache.mjs); then merge + web:pkg on main. Findings SW-5837 SW-5838 SW-5839 SW-5840.\n\nVerified on main: 139/139 named tests (split_replay, aoc_cache_order with lists, check_cache bundle); web:pkg passes: std.cache/ 137 files +0.49%, 81 days' lists, 377 namespaces replayed, 0 checked again; list step ~73 s per guard. Model result: Fable, needed fixes (merge with SW-5823), 37+50 min (est. 40).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "515e455a1",
+        "bef794849",
+        "56f968dba"
+      ]
     },
     {
       "id": 5809,
