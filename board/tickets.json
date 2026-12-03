@@ -38495,14 +38495,14 @@
     {
       "id": 5650,
       "title": "AoC 2026 day 1 dayBound runs out of resources in the playground (E-RESOURCE), breaking 5 browser tests on main",
-      "status": "doing",
+      "status": "done",
       "agent": "Opus",
       "where": "SW-5650",
       "labels": [
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.\n\n11:02: merged after Fable review (sound and equivalent) + fix; verifying. Browser: 4/5, remaining is speed only (SW-5720). Model result: Opus, needed fixes (stale recursion allowlist; nesting test re-aimed after SW-5634), 85 + 30 min (est. 60).",
+      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.\n\n11:02: merged after Fable review (sound and equivalent) + fix; verifying. Browser: 4/5, remaining is speed only (SW-5720). Model result: Opus, needed fixes (stale recursion allowlist; nesting test re-aimed after SW-5634), 85 + 30 min (est. 60).\n\nVerified on main (core it 477, nesting, soundness corpus, prelude hashes, omega/arithmetic examples, Day01 proofs). Deploying (Matt, 3 Dec).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
@@ -38778,7 +38778,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5665 §6.3 stage 2 (Sonnet, 45 min). Every ∈ O theorem today comes from Cost.ofLe on an explicit AtMost bound; callers carry callee constants (day 1 Cost.sw:74).\n\n3 Dec: after SW-5696 (stage 2 of SW-5665).",
+      "body": "From SW-5665 §6.3 stage 2 (Sonnet, 45 min). Every ∈ O theorem today comes from Cost.ofLe on an explicit AtMost bound; callers carry callee constants (day 1 Cost.sw:74).\n\n3 Dec: after SW-5696 (stage 2 of SW-5665).\n\nFrom SW-5696 (stage 1 done): add Cost.linearInLogLinear (O(n) ⊆ O(n log2 n)) and a two-size Cost.comp in this lane; expect gaps: splitting the time function by an equation, a sum of three with different bounds, sizes equal only by a lemma (List.permLength), and whether Cost.compose matches the where sugar's tuple shapes (main unknown).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39115,15 +39115,17 @@
     {
       "id": 5696,
       "title": "Cost strict core: Cost.Dominates (∃ c, ∀ x, t x ≤ c * g x), Cost.O g t ↔ Dominates (g + 1) t, product and loop rules with + 1 corollaries for O, bridges to the threshold form; header and syntax.md wording",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5696",
       "labels": [],
       "epic": "proof-automation",
-      "body": "SW-5665 §6.3 stage 1; D3906 (uniform) and D3907 (hidden + 1) accepted by Matt 3 Dec 10:44. Absorbs SW-5656 (bridges) and SW-5657 (Cost.mul). Test: check --std of Cost/Cost.sw. Then SW-5670 (pilot). Fable today, ~30 min.\n\n10:49 3 Dec: Fable build lane, est. 40 min.",
+      "body": "SW-5665 §6.3 stage 1; D3906 (uniform) and D3907 (hidden + 1) accepted by Matt 3 Dec 10:44. Absorbs SW-5656 (bridges) and SW-5657 (Cost.mul). Test: check --std of Cost/Cost.sw. Then SW-5670 (pilot). Fable today, ~30 min.\n\n10:49 3 Dec: Fable build lane, est. 40 min.\n\n11:08: done (be389b0ce), 21 new declarations, prelude hashes additions only, audit Std.Cost 37/0; waiting to merge after the SW-5650 verifier. Model result: Fable, worked, 19 min (est. 40).\n\nVerified on main (check --std Cost.sw, Day01/02 proofs, prelude/projects hashes).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "be389b0ce"
+      ]
     },
     {
       "id": 5697,
@@ -39224,7 +39226,7 @@
       "where": "SW-5704",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.\n\n11:09 3 Dec: phase 2 started (Matt: top priority for the next 2-3 h).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []

@@ -880,7 +880,7 @@ theorem applyTwiceTime ∀ (f fTime: Nat → Nat) (n: Nat): applyTwice.time f n 
 
 So std's `List.mapTimeIs` says `List.map.time xs f fTime = xs.sumBy fTime + xs.length + 1`. A definition whose body is a function (`def solve: (program: Program) → Nat := part1 ∘ furthestFirst`) has a time function on that function's arguments too, `solve.time program`. Naming the argument in the type, as here, lets a bound's `where` mention it. Naming `f.time` for a function that performs abilities that may resume (`{IO}`, not `{Fail}`), or returns a function that takes a function, is an error that says why.
 
-An exact count is a fragile promise: change how `sumAll` adds up and every caller's proof breaks. A public bound hides the constants, as `O(…)` does on paper. `t ∈ O (g)` says that some `c` and `d` make `t ≤ c * g + d` for every argument, with the sizes in `g` named after `where`:
+An exact count is a fragile promise: change how `sumAll` adds up and every caller's proof breaks. A public bound hides the constants, as `O(…)` does on paper. `t ∈ O (g)` says that `t` is at most a constant times `g + 1` on every input (some `c` and `d` make `t ≤ c * g + d` for every argument), with the sizes in `g` named after `where`:
 
 <!-- snippet: proofs.sw#time-bound -->
 ```stitchwort
@@ -895,7 +895,7 @@ theorem sumAllTime ∀ (xs: List Nat): sumAll.time xs = 2 * xs.length + 1 := mat
 theorem sumAllLinear: sumAll.time ∈ O (n) where n := xs.length := Cost.ofLe _ _ 2 1 (xs => arithmetic [sumAllTime xs])
 ```
 
-`O` is std's `Cost.O` (`import Std (Cost)`, `import Std.Cost (O)`), and `Cost.ofLe` proves one from explicit constants; `Cost.trans`, `Cost.add` and the other `Cost` lemmas combine bounds without them. Hover on `sumAll` shows the bound as `time O(n), n = xs.length, proved`. The details are in [the syntax reference](../syntax.md#time-functions).
+`O` is std's `Cost.O` (`import Std (Cost)`, `import Std.Cost (O)`), and `Cost.ofLe` proves one from explicit constants; `Cost.trans`, `Cost.add` and the other `Cost` lemmas combine bounds without them. Products and loops show the hidden `+ 1`: `Cost.mul` puts a product of an `O (f)` and an `O (g)` in `O ((f + 1) * (g + 1))`. Hover on `sumAll` shows the bound as `time O(n), n = xs.length, proved`. The details are in [the syntax reference](../syntax.md#time-functions).
 
 ## Tests and propositions
 
