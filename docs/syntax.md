@@ -1941,6 +1941,19 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   and a definition that sorts `Nat`s, or a type with a derived `Ord`, has no
   cost parameter for it. `List.sumBy.time xs f fTime addTime` is the same
   with `Add`.
+- **A partly applied function** (`Nat.add n`, a definition given fewer
+  arguments than it has parameters) builds a closure and calls nothing: it
+  costs its arguments, once, where it is built (SW-5726). So an instance
+  with parameters has a time: its dictionary is a record of partly applied
+  functions, built by one call (`Pair.instOrd`; a derived instance's
+  generated definition is free, like any helper), and each method call
+  then costs the function's time on all its arguments. The same holds
+  where one is passed as a function: `xs.map (Nat.add (f n))` costs
+  `f.time n` once, where it is passed, and each call the callee makes
+  costs `Nat.add`'s only. A method given only its dictionary (`Ord.compare`
+  passed as a function, as `Pair.instOrd` does) costs 1 where it is passed,
+  for taking the field out, and each call costs what the field does. A
+  closure kept in data and called from there still has no known cost.
 - **An effect-polymorphic definition** (`List.map`, whose `f` may perform
   abilities) is timed in a pure use, as the runtimes run it: its row is the
   empty one, and the row's plumbing (`bindIn`, `doneIn` and the like, which
@@ -2073,8 +2086,11 @@ theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := 
   A definition that looks a `Spot` up has that cost in its own time (`def
   has (set: Set Spot) (at: Spot): Bool := at ∈ set` has `has.time set at`,
   bounded by the lemma above with `arithmetic`). A key type whose instance
-  takes parameters (a pair, a list, a record with a type parameter) has no
-  time yet: `E-NO-TIME`, "a partly applied function".
+  takes parameters (a pair, a list, a record with a type parameter) works
+  the same way: building its dictionary is one call per instance with a
+  name (`Pair.instOrd`; a derived instance's is free), and the comparison's
+  cost is the instance's comparison's time (`Pair.compare.time`, with the
+  parts' comparison costs as its cost arguments).
 - A definition whose body is a function value (`def f: A → B := …`, no
   parameters for `A`) can't have a declared time: write its parameters.
 

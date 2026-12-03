@@ -390,6 +390,11 @@ cost its arguments; the methods are already charged where they are called
 (`known_dictionary`). An Opus lane, with audit shapes for a pair key and a parameterised
 record key.
 
+Fixed in SW-5726: a partly applied function costs its arguments where it is built, so an
+instance with parameters has a time (`crates/elab/src/time.rs`, "Partly applied
+functions"), and the audit has exact shapes for a pair, a list, a record with a type
+parameter and a list of pairs.
+
 **F2, answered.** A program can't write `Spot.%compare.time` (`E-PARSE` at `.%`), but it
 doesn't need to: a definition with the same body as the generated comparison's cost
 (`Int.compare.time a.x b.x + Int.compare.time a.y b.y + Ordering.andThen.time … + 2`) is
