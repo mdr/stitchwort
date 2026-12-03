@@ -39081,12 +39081,12 @@
     {
       "id": 5693,
       "title": "Playground loading stage 5a: size a per-namespace split of std's check results (report only)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5693",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 30 min; 5b (Opus, 90 min) only if a third or more saved.",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 30 min; 5b (Opus, 90 min) only if a third or more saved.\n\n13:43 3 Dec: Fable lane, est. 35 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
