@@ -31,24 +31,10 @@ theorem coordsTurnRightTimeAtMost ∀ [auto frame: Frame f] (coords: Coords f): 
     Int.addTimeAtMost 0 (-(frame.up * coords.x))
   ]
 
---| What comparing two coordinates costs: the derived order compares `x`,
---| then `y`. Source can't name the derived comparison's time, so this has
---| the same body, and the two agree by computing (docs/syntax.md, "Declared
---| times"). It is the comparison cost to give `Set.contains.time`,
---| `Set.fromList.time` and the like for a set or map keyed by coordinates.
-def coordsCompareCost (coords other: Coords f): Nat :=
-  Int.compare.time coords.x other.x
-    + Int.compare.time coords.y other.y
-    + Std.Ordering.andThen.time (coords.x.compare other.x) (coords.y.compare other.y)
-    + 2
-
---| `coordsCompareCost` is the cost of the derived comparison itself, in
---| every frame: what `Ord.compare.cost` names.
-theorem coordsCompareCostIs ∀ (coords other: Coords f):
-    Ord.compare.cost coords other = coordsCompareCost coords other :=
-  byComputing
-
-theorem coordsCompareCostAtMost ∀ (coords other: Coords f): coordsCompareCost coords other ≤ 11 :=
+--| Comparing two coordinates (the derived order: `x`, then `y`) takes at
+--| most 11 calls: the cost to give `Set.contains.time`, `Set.fromList.time`
+--| and the like for a set or map keyed by coordinates.
+theorem coordsCompareCostAtMost ∀ (coords other: Coords f): Ord.compare.cost coords other ≤ 11 :=
   arithmetic [
     Int.compareTimeAtMost coords.x other.x,
     Int.compareTimeAtMost coords.y other.y,

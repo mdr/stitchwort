@@ -8,20 +8,19 @@ namespace Aoc.Year2026.Day03.Proofs
 import Aoc.Year2026.Day03 (..)
 import Aoc.Common (Coords)
 import Aoc.Common.Proofs (
-  coordsCompareCost,
   coordsCompareCostAtMost,
   coordsMinusTimeAtMost,
   coordsPlusTimeAtMost,
   coordsTurnRightTimeAtMost
 )
-import Std (Bool, Cost, Int, List, Nat, Set)
+import Std (Bool, Cost, Int, List, Nat, Ord, Set)
 import Std.Cost (O)
 import Std.Nat (log2)
 
 --| One lookup in a set of trees: O(log n) for its `n` trees.
 theorem lookupAtMost ∀ (trees: Set Location) (key: Location):
-    Set.contains.time trees key coordsCompareCost ≤ (3 * log2 (trees.size + 1) + 3) * 13 + 7 :=
-  Set.containsTimeAtMost trees key coordsCompareCost 11 (other => coordsCompareCostAtMost key other)
+    Set.contains.time trees key Ord.compare.cost ≤ (3 * log2 (trees.size + 1) + 3) * 13 + 7 :=
+  Set.containsTimeAtMost trees key Ord.compare.cost 11 (other => coordsCompareCostAtMost key other)
 
 --| The corner arithmetic, a lookup of the bottom left corner and, only if a
 --| tree is there (`&&` stops at a `False`), a lookup of the bottom right.
@@ -31,13 +30,13 @@ theorem completesSquareTimeIs ∀ (forest: Forest) (topLeft topRight: Location):
         + Coords.turnRight.time (topRight - topLeft)
         + Coords.plus.time topLeft (topRight - topLeft).turnRight
         + Coords.plus.time topRight (topRight - topLeft).turnRight
-        + Set.contains.time forest.trees (topLeft + (topRight - topLeft).turnRight) coordsCompareCost
+        + Set.contains.time forest.trees (topLeft + (topRight - topLeft).turnRight) Ord.compare.cost
         + Bool.ifThenElse.time
           [a := Bool]
           (topLeft + (topRight - topLeft).turnRight ∈ forest.trees)
           (_ => topRight + (topRight - topLeft).turnRight ∈ forest.trees)
           (_ => False)
-          (_ => Set.contains.time forest.trees (topRight + (topRight - topLeft).turnRight) coordsCompareCost + 2)
+          (_ => Set.contains.time forest.trees (topRight + (topRight - topLeft).turnRight) Ord.compare.cost + 2)
           (_ => 0)
         + 3 :=
   arithmetic
@@ -55,7 +54,7 @@ theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
       (topLeft + down ∈ forest.trees)
       (_ => topRight + down ∈ forest.trees)
       (_ => False)
-      (_ => Set.contains.time forest.trees (topRight + down) coordsCompareCost + 2)
+      (_ => Set.contains.time forest.trees (topRight + down) Ord.compare.cost + 2)
       (_ => 0)
       (13 * (3 * log2 (forest.trees.size + 1) + 3) + 9)
       (arithmetic [second])
@@ -154,7 +153,7 @@ theorem fromTreesAtMost ∀ (trees: List Location):
     Forest.fromTrees.time trees ≤ (46 * (3 * log2 (trees.length + 1) + 3) + 8) * trees.length + 9 :=
   let levels := 3 * log2 (trees.length + 1) + 3
   let regroup: (levels * (11 + 35) + 8) * trees.length = (46 * levels + 8) * trees.length := algebra
-  arithmetic [Set.fromListTimeAtMostLength trees coordsCompareCost 11 coordsCompareCostAtMost, regroup]
+  arithmetic [Set.fromListTimeAtMostLength trees _ 11 (a b => coordsCompareCostAtMost a b), regroup]
 
 --| Building the forest and counting its squares with a test that costs at
 --| most `testCost`: what both parts do.
