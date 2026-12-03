@@ -67,6 +67,12 @@ test "parse a short row" := parsedGrid "123\n45\n" == Err "line 2: expected 3 ce
 test "parse a letter" :=
   parsedGrid "123\n4x6\n" == Err "line 2, column 2: expected a digit or the end of the line, got 'x'"
 test "parse nothing" := parsedGrid "" == Err "expected a grid, got no cells"
+test "parse a grid by its legend" :=
+  (Fail.toResult (() => parseGridWith [('#', True), ('.', False)] "#.\n.#\n") |> .map (.rows))
+    == Ok [[True, False], [False, True]]
+test "a character not in the legend" :=
+  (Fail.toResult (() => parseGridWith [('#', True), ('.', False)] "#x\n") |> .map (.rows))
+    == Err "line 1, column 2: expected '#', '.' or the end of the line, got 'x'"
 test "an empty line has no cells" :=
   parsedGrid "\n\n" == Err "line 1, column 1: expected a digit, got the end of the line"
 

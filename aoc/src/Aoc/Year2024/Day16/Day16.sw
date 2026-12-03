@@ -12,7 +12,7 @@
 --| (`Heading.toDirection` maps them onto the grid's directions).
 
 namespace Aoc.Year2024.Day16
-import Aoc.Common (Heading, Position, headings, parseGrid)
+import Aoc.Common (Heading, Position, headings, parseGridWith)
 import Std (Bool, DecEq, Eq, Exists, Fail, Graph, IO, List, Map, Nat, Option, Parse, Set, Text, Void)
 
 def main(): {IO, Fail} () :=
@@ -26,12 +26,10 @@ type Maze = { openTiles: Set Position, start: Position, end: Position }
 
 type Tile = | Wall | Floor | Start | End
 
-def tile(): {Parse Char} Tile := Parse.pick [("#", Wall), (".", Floor), ("S", Start), ("E", End)]
-
---| One row of tiles per line, every row as long as the first (`parseGrid`
+--| One row of tiles per line, every row as long as the first (`parseGridWith`
 --| checks it), with one S and one E.
 def parseMaze (input: Text): {Fail} Maze :=
-  let tiles := parseGrid input tile
+  let tiles := parseGridWith [('#', Wall), ('.', Floor), ('S', Start), ('E', End)] input
   {
     openTiles = tiles.positionsWhere (!= Wall) |> .toSet,
     start = tiles.findOnly Start "S tile",

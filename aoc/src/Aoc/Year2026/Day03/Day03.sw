@@ -6,9 +6,8 @@
 --| The tests are in `Aoc.Year2026.Day03.Tests` (Tests/).
 
 namespace Aoc.Year2026.Day03
-import Aoc.Common (Position, parseGrid)
-import Std (Fail, IO, List, Map, NonEmptyList, Option, Parse, Set, Text)
-import Std.Parse (char)
+import Aoc.Common (Position, parseGridWith)
+import Std (Fail, IO, List, Map, NonEmptyList, Option, Set, Text)
 
 def main(): {IO, Fail} () :=
   let forest := IO.readAll() |> parseForest
@@ -19,10 +18,8 @@ type Spot = | Tree | Ground
 --| `rows` holds the trees again, by row, to find those right of a tree quickly.
 type Forest = { trees: Set Position, rows: Map Nat (NonEmptyList Position) }
 
-def spot(): {Parse Char} Spot := Parse.oneOf [() => (char '#'; Tree), () => (char '.'; Ground)]
-
 def parseForest (input: Text): {Fail} Forest :=
-  let trees := parseGrid input spot |> .positionsWhere (== Tree)
+  let trees := parseGridWith [('#', Tree), ('.', Ground)] input |> .positionsWhere (== Tree)
   { trees = trees.toSet, rows = trees.groupBy .row }
 
 def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees
