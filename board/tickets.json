@@ -1,5 +1,5 @@
 {
-  "next": 5813,
+  "next": 5815,
   "tickets": [
     {
       "id": 47,
@@ -40135,7 +40135,7 @@
       "where": "SW-5770",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5747 (Fable). Every caller writes a 100-char lambda today. Helps day 3; overlaps SW-5742 (costs ≤). Opus/Fable, 40 min.\n\n12:44 3 Dec: Fable build lane.\n\n13:45: lane done (aa4f2a1a5, 59 min, est. 40): unifier reads a repeated scope variable as the argument in a gated last-resort fallback; _ works for compareTime with a variable key. One example hash moved (lambdaBeforeHole, convertible); prelude unchanged. Which-reading-wins: orchestrator's call, accept as is (follow-up ). Fable review running. Findings SW-5793 SW-5794 SW-5795.",
+      "body": "From SW-5747 (Fable). Every caller writes a 100-char lambda today. Helps day 3; overlaps SW-5742 (costs ≤). Opus/Fable, 40 min.\n\n12:44 3 Dec: Fable build lane.\n\n13:45: lane done (aa4f2a1a5, 59 min, est. 40): unifier reads a repeated scope variable as the argument in a gated last-resort fallback; _ works for compareTime with a variable key. One example hash moved (lambdaBeforeHole, convertible); prelude unchanged. Which-reading-wins: orchestrator's call, accept as is (follow-up ). Fable review running. Findings SW-5793 SW-5794 SW-5795.\n\nFable review: merge after fixes (stale recorded type bypasses the type refusal, probe H; accept example passes without the change). Sent back. Findings SW-5813 SW-5814.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40436,7 +40436,7 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5770 (Fable). Follow-up to SW-5770's last-resort reading. Fable/Opus, 40 min.",
+      "body": "From SW-5770 (Fable). Follow-up to SW-5770's last-resort reading. Fable/Opus, 40 min.\n\nReview: also prefer reading the solution folded before computed, or run the fallback after the written-arguments pass.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40684,6 +40684,32 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). After 5b. Sonnet/Fable, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5813,
+      "title": "Diagnostics: when SW-5770's argument reading solved a _ and a later comparison fails, add a note naming the _ and the reading taken",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5770 review (docs/reviews/SW-5770-review.md). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5814,
+      "title": "STITCHWORT_TRACE_UNIFY panics 'variable at level 4 read back with 4 in scope' (trace::compare under unify::learn_types, unify.rs ~3460): uses the recorded type out of its context; on main too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5770 review (docs/reviews/SW-5770-review.md). Sonnet/Fable, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
