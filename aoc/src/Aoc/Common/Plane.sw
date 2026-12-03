@@ -21,7 +21,7 @@
 --| (Proofs/Plane.sw), the tests in `Aoc.Common.Tests` (Tests/Plane.sw).
 
 namespace Aoc.Common
-import Std (Bool, Int, List, Nat, NonEmptyList, Option)
+import Std (Add, Bool, Int, List, Nat, NonEmptyList, Option)
 
 --| What a frame of reference says about the plane: which way `y` grows,
 --| as `1` (up the page) or `-1` (down it). Its law is all the turning
@@ -60,6 +60,24 @@ def Coords.zero: Coords f := { x = 0, y = 0 }
 
 --| Coordinates added: the step `other` taken from `coords`.
 def Coords.plus (coords other: Coords f): Coords f := { x = coords.x + other.x, y = coords.y + other.y }
+
+theorem coordsExt ∀ (coords other: Coords f) (sameX: coords.x = other.x) (sameY: coords.y = other.y): coords = other :=
+  match coords, other with | { x, y }, { x = otherX, y = otherY } => rewrite sameX, sameY
+
+theorem coordsPlusComm ∀ (coords other: Coords f): coords.plus other = other.plus coords :=
+  coordsExt _ _ (arithmetic) (arithmetic)
+
+theorem coordsPlusAssoc ∀ (coords other third: Coords f):
+    (coords.plus other).plus third = coords.plus (other.plus third) :=
+  coordsExt _ _ (arithmetic) (arithmetic)
+
+theorem coordsPlusZero ∀ (coords: Coords f): coords.plus Coords.zero = coords := coordsExt _ _ (arithmetic) (arithmetic)
+
+theorem coordsZeroPlus ∀ (coords: Coords f): Coords.zero.plus coords = coords := coordsExt _ _ (arithmetic) (arithmetic)
+
+--| `+` on coordinates is `plus`.
+instance Coords.instAdd: Add (Coords f) :=
+  { zero = Coords.zero, add = Coords.plus, zeroAdd = coordsZeroPlus, assoc = coordsPlusAssoc, comm = coordsPlusComm }
 
 --| The step from `other` to `coords`, so that `other.plus (coords.minus other)` is `coords`.
 def Coords.minus (coords other: Coords f): Coords f := { x = coords.x - other.x, y = coords.y - other.y }

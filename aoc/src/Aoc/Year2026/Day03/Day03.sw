@@ -21,8 +21,8 @@ def Forest.hasTree (forest: Forest) (at: Location): Bool := at ∈ forest.trees
 
 def Forest.completesSquare (forest: Forest) (topLeft topRight: Location): Bool :=
   let down := topRight.minus topLeft |> .turnRight
-  let bottomLeft := topLeft.plus down
-  let bottomRight := topRight.plus down
+  let bottomLeft := topLeft + down
+  let bottomRight := topRight + down
   forest.hasTree bottomLeft && forest.hasTree bottomRight
 
 def Forest.countSquares (forest: Forest) (canBeTopRight: Location → Location → Bool): Nat :=
