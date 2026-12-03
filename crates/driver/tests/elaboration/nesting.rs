@@ -492,6 +492,7 @@ fn casts_under_a_term_too_deep_to_walk_all_stop() {
             )
         };
         let (f, natural) = (find(g, "f"), find(g, "natIsNat"));
+        let hole = find(g, "natIsBool");
         let id = find(g, "g");
         // `n => f (f (… (J _ n natIsNat)))`: the proof relies on no hole.
         let cast = Term::J(
@@ -511,7 +512,8 @@ fn casts_under_a_term_too_deep_to_walk_all_stop() {
                     Rc::new(body),
                     ProofMark::Unknown,
                 ))));
-            let analysis = stitchwort_core::cast_stops::CastStops::of(&g.ev()).expect("holes");
+            let analysis =
+                stitchwort_core::cast_stops::CastStops::of(&g.ev(), &[id, hole]).expect("holes");
             stops.push(analysis.stop(&g.ev(), &cast));
         }
         assert_eq!(stops[0], None);

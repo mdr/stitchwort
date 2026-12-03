@@ -559,8 +559,6 @@ fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A test that only mentions a theorem with an open goal, which is erased
-/// when the test runs, isn't affected.
 /// Two casts along a `?`'s proof that stop the run too (SW-5715): one whose
 /// proof leaves a record inside a definition or a theorem (`proofOf box`),
 /// and a `match` on a proof of an equality of the user's own, which is a
@@ -674,6 +672,87 @@ fn a_cast_through_a_definition_or_by_a_match_stops_the_run() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A `?` the program never uses stops none of its casts (SW-5715): with an
+/// unused false theorem in the file, a cast along a field matched out of a
+/// record, one along a proved lemma that matches on the record, and a
+/// `match` on an indexed proof taken from a constructor all run, as does
+/// `examples/accept/quot-protomap.sw` (a cast along a lemma that reads a
+/// proof field). So does a cast in a program that relies on another `?`,
+/// when only code the program never runs passes its function a hole.
+#[test]
+fn a_hole_the_program_never_uses_stops_no_cast() {
+    let dir = project("run-cast-unused", "sources: [src]\n");
+    std::fs::write(
+        dir.join("src/m.sw"),
+        "namespace Unused\n\n\
+         theorem unrelated: 1 + 1 = 3 := ?\n\n\
+         type Box = | MkBox (n: Nat) (h: n = n)\n\n\
+         theorem proofOf ∀ (b: Box): Nat = Nat := match b with\n  \
+           | MkBox n h => byComputing\n\n\
+         def direct (b: Box) (k: Nat): Nat := match b with\n  \
+           | MkBox n h => J (t p => Nat) k h\n\n\
+         def through (b: Box) (k: Nat): Nat := J (t p => t) k (proofOf b)\n\n\
+         type Same (a: Type): Type → Prop =\n  \
+           | Here: Same a a\n\n\
+         type SBox = | MkSBox (h: Same Nat Nat)\n\n\
+         def carry [a b: Type] (h: Same a b) (x: a): b := match h with\n  \
+           | Here => x\n\n\
+         def unboxS (b: SBox) (n: Nat): Nat := match b with\n  \
+           | MkSBox h => carry h n\n\n\
+         theorem sameHole: Same Nat Bool := ?\n\n\
+         def neverRun (n: Nat): Bool := carry sameHole n\n\n\
+         theorem sameNat: Same Nat Nat := Here\n\n\
+         theorem other: 2 + 2 = 5 := ?\n\n\
+         def ignoring (h: 2 + 2 = 5) (n: Nat): Nat := n\n\n\
+         def viaField(): {IO} () := IO.print \"${direct (MkBox 1 byComputing) 4}\"\n\n\
+         def viaLemma(): {IO} () := IO.print \"${through (MkBox 1 byComputing) 4}\"\n\n\
+         def viaMatch(): {IO} () := IO.print \"${unboxS (MkSBox Here) 4}\"\n\n\
+         def besideAnother(): {IO} () := IO.print \"${ignoring other (carry sameNat 4)}\"\n",
+    )
+    .unwrap();
+    let example =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept/quot-protomap.sw");
+    let mut example = std::fs::read_to_string(example).unwrap();
+    example.push_str("\ntheorem unrelated: 1 + 1 = 3 := ?\n");
+    std::fs::write(dir.join("q.sw"), example).unwrap();
+    let runs = [
+        ("Unused.viaField", "4\n"),
+        ("Unused.viaLemma", "4\n"),
+        ("Unused.viaMatch", "4\n"),
+        ("Unused.besideAnother", "4\n"),
+        ("q.sw", "True\nFalse\nTrue\nTrue\naBcd\n5\n42\nGreater\n0\n"),
+    ];
+    let mut runners: Vec<Vec<&str>> = vec![vec![], vec!["--reference"]];
+    if Command::new("node").arg("--version").output().is_ok() {
+        runners.push(vec!["--js"]);
+    }
+    for runner in runners {
+        for (entry, expected) in runs {
+            let mut args = vec!["run"];
+            args.extend(&runner);
+            args.push(entry);
+            let out = stitchwort(&dir, &args);
+            let stderr = text(&out.stderr);
+            assert_eq!(out.status.code(), Some(0), "{runner:?} {entry}: {stderr}");
+            assert_eq!(text(&out.stdout), expected, "{runner:?} {entry}: {stderr}");
+        }
+    }
+    if Command::new("cc").arg("--version").output().is_ok() {
+        for (entry, expected) in runs.iter().filter(|(entry, _)| *entry != "q.sw") {
+            let exe = dir.join(format!("built-{entry}"));
+            let built = stitchwort(&dir, &["build", entry, "-o", exe.to_str().unwrap()]);
+            assert!(built.status.success(), "{entry}: {}", text(&built.stderr));
+            let ran = Command::new(&exe).output().expect("run the executable");
+            let (stdout, stderr) = (text(&ran.stdout), text(&ran.stderr));
+            assert!(ran.status.success(), "{entry}: {stdout}{stderr}");
+            assert_eq!(stdout, *expected, "{entry}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A test that only mentions a theorem with an open goal, which is erased
+/// when the test runs, isn't affected.
 #[test]
 fn a_test_that_mentions_an_unfinished_theorem_still_runs() {
     let dir = project("test-theorem", "check:\n  open-goals: warn\n");

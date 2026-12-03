@@ -12,11 +12,14 @@
 //! type: the run would print something wrong, or crash. So when `run` or
 //! `build` goes ahead with holes (D3818), each such cast stops the run where
 //! it's reached, naming a `?`, as a `?` standing for data does. A program
-//! whose environment holds no assumption has no stops, and is lowered and
-//! run exactly as before.
+//! is its entry points and everything they mention, at any depth
+//! ([`crate::assumption::mentions`]). One that reaches no assumption has
+//! no stops, and is lowered and run exactly as before, whatever else is
+//! loaded beside it; and calls from definitions outside the program taint
+//! nothing, so a `?` it never uses changes nothing.
 //!
-//! The analysis over-approximates: in a program with holes, a cast stops
-//! unless its proof is shown to rely on none. A proof is shown to when
+//! The analysis over-approximates: in a program that relies on a hole, a
+//! cast stops unless its proof is shown to rely on none. A proof is shown to when
 //! everything it mentions is: a definition that relies on no assumption
 //! ([`crate::assumption::relies_on`]) and takes no proof out of data; a
 //! variable that is data (a value can't make a proof false; a proof it
@@ -26,11 +29,12 @@
 //! environment, per definition, not per call). What can't be traced counts
 //! as relying on a hole: a proof bound by a lambda (unless applied there
 //! and then) or taken out of a field of data (by a match or a projection,
-//! there or anywhere in a definition the proof mentions, or one that
-//! mentions: `proofOf box`, where `proofOf` matches on the box, is as
-//! untraced as `box.proof`), and a proof parameter of a definition used as
-//! a value, applied to too few arguments, or exported. A cast that stops because of one of those names
-//! the program's first open goal, since it can't know which.
+//! there or anywhere in a definition the proof mentions, or in one that
+//! definition mentions in turn: `proofOf box`, where `proofOf` matches on
+//! the box, is as untraced as `box.proof`), and a proof parameter of a
+//! definition used as a value, applied to too few arguments, or exported.
+//! A cast that stops because of one of those names the first open goal the
+//! program relies on, since it can't know which.
 //!
 //! A `J` is named by the address of its proof in a definition's checked
 //! body, which the reference evaluator reads in place, and the lowerers in
@@ -44,7 +48,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use crate::assumption::{Decl, relies_on};
+use crate::assumption::{Decl, mentions, relies_on};
 use crate::budget::{Limits, Result};
 use crate::collections::{HashMap, HashSet};
 use crate::ev::Ev;
@@ -57,7 +61,7 @@ pub struct CastStops {
     /// assumption was made, so rely on none.
     floor: usize,
     /// The hole named where the analysis can't tell which: the first open
-    /// goal (or, failing one, the first assumption).
+    /// goal the program relies on (or, failing one, its first assumption).
     unknown: DefId,
     /// The walk ran out of nesting (or work) before finishing, so what it
     /// found is incomplete: every cast stops, naming `unknown`.
@@ -70,6 +74,9 @@ pub struct CastStops {
     /// that may rely on an assumption, with one such assumption: what a
     /// copy of a `case` is judged by.
     matched: HashMap<DataId, DefId>,
+    /// Whether the definition being walked is one the program runs: only
+    /// those count towards `matched`.
+    running: bool,
     /// For each definition asked about, whether it may take a proof out of
     /// data ([`CastStops::extracts`]).
     extracting: RefCell<HashMap<DefId, bool>>,
@@ -82,15 +89,27 @@ const PASS: &str = "cast stops";
 type Bound = Option<DefId>;
 
 impl CastStops {
-    /// The stops of the programs `g` can run, or `None` if it holds no
+    /// The stops of the program whose entry points are `roots` (one
+    /// `main`, or every export of a build), or `None` if it relies on no
     /// assumption, so that no cast needs one.
-    pub fn of(g: &Ev) -> Option<Rc<CastStops>> {
+    pub fn of(g: &Ev, roots: &[DefId]) -> Option<Rc<CastStops>> {
         let defs = g.env.defs();
         let floor = defs.iter().position(|d| d.assumption.is_some())?;
-        let unknown = defs[floor..]
-            .iter()
-            .position(|d| d.is_open_goal())
-            .map_or(DefId(floor), |i| DefId(floor + i));
+        let mut program: HashSet<Decl> = HashSet::default();
+        let mut reached: Vec<Decl> = roots.iter().map(|id| Decl::Def(*id)).collect();
+        while let Some(node) = reached.pop() {
+            if program.insert(node) {
+                mentions(g, node, &mut |d| reached.push(d));
+            }
+        }
+        let in_program = |id: DefId| program.contains(&Decl::Def(id));
+        let relied = |goal: bool| {
+            (floor..defs.len()).map(DefId).find(|id| {
+                let def = &defs[id.0];
+                in_program(*id) && def.assumption.is_some() && (!goal || def.is_open_goal())
+            })
+        };
+        let unknown = relied(true).or_else(|| relied(false))?;
         // `Budget::nesting` checks the stack only inside an operation. This
         // one starts with fresh counters (so no earlier exhaustion makes a
         // cast stop) and ends, restoring the caller's, when `of` returns.
@@ -104,6 +123,7 @@ impl CastStops {
             overflowed: false,
             found: HashMap::default(),
             matched: HashMap::default(),
+            running: false,
             extracting: RefCell::default(),
         };
         // For each definition, what each of its proof parameters may be
@@ -134,16 +154,25 @@ impl CastStops {
                 .unwrap_or_else(|| vec![None; def.arity()]);
             env.resize(def.arity(), None);
             let mut calls: Vec<(DefId, usize, DefId)> = Vec::new();
+            stops.running = in_program(id);
             for body in def.body.iter().chain(def.run_body.iter()) {
-                if let Some(tree) = peel(body, def.arity())
-                    && stops.walk(g, tree, &mut env, &mut calls).is_err()
-                {
+                // A body that doesn't open as its arity says can't be
+                // walked, which counts as unfinished too.
+                let walked = peel(body, def.arity())
+                    .is_some_and(|tree| stops.walk(g, tree, &mut env, &mut calls).is_ok());
+                if !walked {
                     // The analysis is unfinished: over-approximate by
                     // stopping at every cast (D3820), never running one
                     // unchecked.
                     stops.overflowed = true;
                     return Some(Rc::new(stops));
                 }
+            }
+            // A definition outside the program isn't run, so what it passes
+            // reaches no cast. Its own casts are still judged, in case a
+            // runtime copies one from it.
+            if !in_program(id) {
+                continue;
             }
             for (callee, i, hole) in calls {
                 let arity = g.def(callee).arity();
@@ -267,7 +296,10 @@ impl CastStops {
     /// An assumption proof `term` may rely on, over `env`: through a
     /// definition it mentions, a variable of `env` (any variable from
     /// outside, if `untraced`), or a proof taken out of a field, by `term`
-    /// or by a definition it mentions.
+    /// or by a definition it mentions. A variable counts only where it is
+    /// a sub-term, which is everywhere a proof can use one: a `case`, whose
+    /// scrutinee is an index and no sub-term, appears only in a
+    /// definition's case tree, never inline in a proof.
     fn mentioned(&self, g: &Ev, term: &Term, env: &[Bound], untraced: bool) -> Option<DefId> {
         term.subterms().find_map(|(t, under)| match t {
             Term::Def(id) => self
@@ -290,6 +322,17 @@ impl CastStops {
                 .then_some(self.unknown),
             _ => None,
         })
+    }
+
+    /// Records what the cast at `address` may rely on. An assumption found
+    /// on any walk stays: the same term may be walked under several
+    /// environments (a definition walked again, a term shared by two
+    /// places), and the cast stops if any of them finds one.
+    fn note(&mut self, address: usize, relied: Bound) {
+        let known = self.found.entry(address).or_insert(relied);
+        if known.is_none() {
+            *known = relied;
+        }
     }
 
     /// What a binder marked `mark`, bound to something untraced, may rely
@@ -323,7 +366,7 @@ impl CastStops {
             Term::J(_, base, proof, mark) => {
                 if *mark != ProofMark::Proof {
                     let relied = self.mentioned(g, proof, env, false);
-                    self.found.insert(Rc::as_ptr(proof) as usize, relied);
+                    self.note(Rc::as_ptr(proof) as usize, relied);
                 }
                 self.walk(g, base, env, calls)?;
             }
@@ -396,8 +439,10 @@ impl CastStops {
                 let scrutinee =
                     (env.len().checked_sub(ix + 1)).map_or(Some(self.unknown), |l| env[l]);
                 if casts(g, *d) && !branches.is_empty() {
-                    self.found.insert(branches.as_ptr() as usize, scrutinee);
-                    if let Some(hole) = scrutinee {
+                    self.note(branches.as_ptr() as usize, scrutinee);
+                    if let Some(hole) = scrutinee
+                        && self.running
+                    {
                         self.matched.entry(*d).or_insert(hole);
                     }
                 }
