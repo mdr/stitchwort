@@ -40813,12 +40813,12 @@
     {
       "id": 5820,
       "title": "Ord.compare.cost (a method's .cost): the elaborator resolves the instance and yields the cost term method_cost already produces; tests, docs, guide",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5820",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.\n\n20:17 3 Dec: Fable build lane, est. 35 min. Matt: burn the week's usage on Fable, one lane at a time, then reset.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
