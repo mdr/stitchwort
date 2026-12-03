@@ -1,5 +1,5 @@
 {
-  "next": 5724,
+  "next": 5726,
   "tickets": [
     {
       "id": 47,
@@ -39484,6 +39484,32 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5661 (Fable). SW-5640 review ticket 4. DeepSeek/Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5724,
+      "title": "arithmetic doesn't merge an atom made stale during its own run with a fresh one read earlier ('u k and u k differ only in k and pick _c k')",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the SW-5661 Fable review (docs/reviews/SW-5661-conv-review.md; repro in docs/reviews/SW-5661-probes/). Same on main. Repro probe-finding1.sw. Sonnet/Opus, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5725,
+      "title": "A kept atom isn't computed once its unknown is solved: tri (half ?n) becomes tri 5 and stays an atom while another fact's tri 5 computes away",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From the SW-5661 Fable review (docs/reviews/SW-5661-conv-review.md; repro in docs/reviews/SW-5661-probes/). Same on main. Repro sameHead in probe-batch1.sw. Opus, 45 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
