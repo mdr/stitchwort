@@ -118,6 +118,11 @@ impl DeclPaths {
         self.datas.unique(path)
     }
 
+    /// Whether any definition has `path`.
+    pub(crate) fn has_def(&self, path: &str) -> bool {
+        self.defs.by_path.contains_key(path)
+    }
+
     /// Forgets the declarations from `ids` on, which have been removed.
     pub(crate) fn truncate(&mut self, ids: Ids) {
         self.defs.truncate(ids.defs);

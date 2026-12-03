@@ -407,7 +407,10 @@ written that file's cache entry, a program that uses a lemma from it and then
 `List.foldLeftTimeAtMost` fails in `arithmetic`: the goal's `List.foldLeft.time` and the
 lemma's `Std.List.foldLeft.time` are two definitions. With `--no-cache` it checks. It
 happens on main's std too (reproduced with `Bag.entriesTimeIs`), so it predates this lane;
-it would bite day 3's `Proofs/Cost.sw`, which uses both kinds of lemma.
+it would bite day 3's `Proofs/Cost.sw`, which uses both kinds of lemma. Fixed in SW-5727:
+`Bag/Time.sw`'s entry held the `List.foldLeft.time` it had made, and was replayed after
+`List/Time.sw`, checked afresh, had made its own; replay now keeps one per definition
+(`crates/elab/src/cache/mod.rs`, "Time functions").
 
 **More findings.**
 

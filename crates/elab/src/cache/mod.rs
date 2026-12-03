@@ -62,6 +62,14 @@
 //!   it means a key that misses an input or an encoder that is wrong, so
 //!   it is counted (`Stats::refused`) and the differential tests check
 //!   there are none (docs/proposals/check-cache-trust.md).
+//! - **Time functions** (`f.time`, `crate::time`) are made by the first
+//!   unit that names them, which need not be `f`'s, so which entry holds
+//!   one depends on what the writing session had loaded, and no key covers
+//!   that. Replay keeps one per definition: an entry that depends on one
+//!   not made yet has it made first (`make_time_dependencies`), and an
+//!   entry that holds one made already is a miss (`decode`). The unit is
+//!   then elaborated and its entry rewritten to depend on it, which loads
+//!   in every session.
 //!
 //! This module only encodes and replays. Where entries are kept is the
 //! [`Store`] a host gives the elaborator (the CLI's is a directory).
@@ -1892,6 +1900,7 @@ impl Elaborator {
         if self.options.fail_replays_late {
             return Err(Miss::Late("a test made it fail".to_string()));
         }
+        self.make_time_dependencies(&deps);
         // What `--recheck` computes the digest again against, as
         // `capture_after_needs` notes it when elaborating.
         let before = hit.recheck.then(|| {
@@ -4404,6 +4413,38 @@ impl Elaborator {
         })
     }
 
+    /// Makes the time functions (`f.time`, `crate::time`) among `deps` that
+    /// aren't made yet, before an entry that depends on them is decoded.
+    /// They are made on demand by the first unit that names them, so the
+    /// unit that made one when the entry was written may not be loaded in
+    /// this session; made here it has the hash the entry expects, or the
+    /// entry misses as for any other dependency. In a unit of their own:
+    /// the names they add are no namespace's, should the replay miss after
+    /// this and the namespace be elaborated and written.
+    fn make_time_dependencies(&mut self, deps: &[Dep]) {
+        self.session.paths.borrow_mut().sync(&self.kernel.env);
+        let missing: Vec<(DefId, bool)> = {
+            let paths = self.session.paths.borrow();
+            deps.iter()
+                .filter(|(kind, path, _)| *kind == 0 && !paths.has_def(path))
+                .filter_map(|(_, path, _)| {
+                    let (owner, failing) = crate::time::owner_path(path)?;
+                    Some((DefId(paths.unique_def(owner)?), failing))
+                })
+                .collect()
+        };
+        if missing.is_empty() {
+            return;
+        }
+        let outer = self.session.owners.enter(self.ids());
+        self.unit_changed();
+        for (owner, failing) in missing {
+            self.make_time_of(owner, failing);
+        }
+        self.session.owners.leave(self.ids(), outer);
+        self.unit_changed();
+    }
+
     /// Reads the rest of an entry, in this session: its dependencies must
     /// be here, with the hashes it was made with. Without `proofs`, part B
     /// is stepped over, and the theorems whose proofs it holds are read
@@ -4522,6 +4563,18 @@ impl Elaborator {
                 def.run_body = Some(body.term()?);
             }
             def.hash = body.hash()?;
+        }
+        // A time function is made once for its definition, by whichever
+        // unit names it first, so an entry written where this one wasn't
+        // made yet holds it. Admitting it beside the one made since would
+        // give `f.time` two identities, and facts about one wouldn't apply
+        // to the other: the unit is elaborated instead, and finds the one
+        // that is here.
+        if let Some(def) = defs
+            .iter()
+            .find(|def| crate::time::owner_path(&def.path).is_some() && paths.has_def(&def.path))
+        {
+            return bad(format!("`{}` is made already", def.path));
         }
         let n_defs = defs.len();
         let n = body.count()?;
@@ -4688,6 +4741,7 @@ impl Elaborator {
         if !head.pre.is_empty() {
             return bad("a library file's entry with a namespace's parts");
         }
+        self.make_time_dependencies(&deps);
         let d = self.decode(&deps, head, &[], self.loads_proofs(hit))?;
         if !d.rest.tables.tests.is_empty() {
             return bad("a library file's entry with tests");
