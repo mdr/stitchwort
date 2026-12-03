@@ -1,5 +1,5 @@
 {
-  "next": 5787,
+  "next": 5788,
   "tickets": [
     {
       "id": 47,
@@ -40262,7 +40262,7 @@
       "where": "SW-5780",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.\n\n13:10 3 Dec: Fable build lane, est. 40 min (hit while writing day 3's bounds).",
+      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.\n\n13:10 3 Dec: Fable build lane, est. 40 min (hit while writing day 3's bounds).\n\n13:30: lane done (c8f2c2708, ~19 min, est. 40): proof was fine; omega's emit pre-check used unify, which lacks conv's stuck-case rule; now falls back to conv_now. Accept + reject examples. Day 3 completesSquareTimeIs checks without [a := Bool]. Merge after SW-5749 verifier. Finding SW-5787.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40341,6 +40341,19 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5749 review (docs/reviews/SW-5749-review.md). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5787,
+      "title": "Unification lacks the kernel's stuck-case rule (two calls stuck on one case, differing only where the case tree ignores them): byComputing E-REFL on such equations; check ring/rewrite pre-checks for the same false-internal-error shape",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5780 (Fable). Core: Fable/Opus, 45 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
