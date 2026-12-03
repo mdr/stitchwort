@@ -39820,12 +39820,12 @@
     {
       "id": 5747,
       "title": "std: bound Pair.compareWith.time and List.compareLex.time by the parts' comparison bounds",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5747",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5726 (Fable). Saves each AoC day redoing it; day 3 needs the pair case. Sonnet, 30 min.",
+      "body": "From SW-5726 (Fable). Saves each AoC day redoing it; day 3 needs the pair case. Sonnet, 30 min.\n\n12:33 3 Dec: Fable build lane, est. 35 min (day 3, tier 1).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
