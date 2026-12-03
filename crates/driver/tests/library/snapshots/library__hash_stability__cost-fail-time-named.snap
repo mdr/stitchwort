@@ -4,7 +4,6 @@ expression: "lines(session, d, f)"
 ---
 Main.small 369105e9356c7011e9ec8004d7529a6e8fae276ded346f1361330b2cfac548ee
 Std.Decidable.elim.%match1.time fc6b7fc8ef8eb55e11d4653e40446c6ceb3c757f52380b70eab189e12febec16
-Std.Decidable.holds.time 83503d9746ff766815077570ac2cf099fff7699a9b364193fdad98667796179a
 Std.Decidable.elim.time 6fa8c88ecab769704cf77cf04782a6a9139a5852f0ffc827343645896e6e667e
 Std.Nat.decLessEq.time 9dda9c2a64b7f57cf716376aa058516f2b9eb045d532f96bc9e43bb63c40bd2c
 Std.Empty.absurd.time f8f449d31813f0b03d607ee0ec9e99707d0d1cd83b5cc1acdbff587d5bd77728

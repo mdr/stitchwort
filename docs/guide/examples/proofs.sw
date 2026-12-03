@@ -1,5 +1,5 @@
 -- Chapter 10: proofs.
-import Std (Cost, Eq, Exists, Fail, Fin, Function, Iff, Int, List, Nat, Option, Parse, Quot, Vec, byDecision)
+import Std (Cost, Eq, Exists, Fail, Fin, Function, Iff, Int, List, Nat, Option, Parse, Quot, Set, Vec, byDecision)
 import Std.Cost (O)
 import Std.Exists (Witness)
 
@@ -521,3 +521,14 @@ theorem sumAllTime ∀ (xs: List Nat): sumAll.time xs = 2 * xs.length + 1 := mat
 
 theorem sumAllLinear: sumAll.time ∈ O (n) where n := xs.length := Cost.ofLe _ _ 2 1 (xs => arithmetic [sumAllTime xs])
 -- end time-bound
+
+-- begin time-bound-auto
+def distinct [auto ord: Ord k] (xs: List k): Nat := xs.toSet.size
+
+theorem distinctTime ∀ [auto ord: Ord k] (xs: List k) (c: Nat):
+    distinct.time xs (a b => c) ≤ Set.fromList.time xs (a b => c) + 9 :=
+  arithmetic
+
+theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c :=
+  Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c) (Cost.const _ 9)) (xs => distinctTime xs c)
+-- end time-bound-auto

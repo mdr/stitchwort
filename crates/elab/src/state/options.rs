@@ -78,9 +78,9 @@ pub struct Options {
     /// Whether the check cache loads exact entries without their proofs
     /// (`set_load_without_proofs`; `check --jobs`'s workers).
     pub(crate) without_proofs: bool,
-    /// Whether a library file's entry that holds another file's time
-    /// function is a miss (`set_time_functions_apart`): for the session
-    /// that makes a read-only bundle.
+    /// Whether an entry that holds a time function of a definition outside
+    /// its unit is a miss (`set_time_functions_apart`): for the session
+    /// that makes entries their readers can't rewrite.
     pub(crate) times_apart: bool,
     /// The project namespace checked as an interface pass, if any
     /// (`set_interface_pass`; `check --jobs`'s workers, stage 3).

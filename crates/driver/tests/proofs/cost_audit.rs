@@ -1294,10 +1294,15 @@ def shoutAll (xs: List Nat): {IO} List Nat := xs.map shout
 
 const BOUND_LINES: &str = "namespace CostBoundLines
 
-import Std (List, Nat, Cost)
+import Std (List, Nat, Cost, Ord, Set)
 import Std.Cost (O)
 
 def app (xs ys: List Nat): List Nat := List.append xs ys
+
+def distinct [auto ord: Ord k] (xs: List k): Nat := xs.toSet.size
+
+theorem distinctOpen ∀ (c: Nat):
+    distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c := ?
 
 theorem appConstant: app.time ∈ O (1) where xs := [] := Cost.ofLe _ _ 0 2 (ys => byComputing)
 
@@ -1306,8 +1311,9 @@ theorem appOpen: app.time ∈ O (n) where n := xs.length, ys := [] := ?
 
 /// Hover's and `doc`'s line for each bound: a `where` entry that fixes a
 /// parameter is shown after `with`, a bound under the theorem's own `∀`
-/// (the pilot's `mapLinear`) is shown, and one whose proof is a `?` doesn't
-/// say proved.
+/// (the pilot's `mapLinear`) is shown, one whose proof is a `?` doesn't
+/// say proved, and the bounded function's `auto` parameter, which the
+/// statement takes as its own, doesn't hide the bound.
 #[test]
 fn bound_lines_show_fixed_parameters_and_open_proofs() {
     with_pilot(Some(BOUND_LINES), |session| {
@@ -1317,6 +1323,13 @@ fn bound_lines_show_fixed_parameters_and_open_proofs() {
             Some(&vec![
                 "time O(1), with xs = [], proved".to_string(),
                 "time O(n), n = xs.length, with ys = [], not yet proved (a `?`)".to_string(),
+            ])
+        );
+        assert_eq!(
+            bounds.get("CostBoundLines.distinct"),
+            Some(&vec![
+                "time O(n * n.log2), n = xs.length, with compareTime = a b => c, not yet proved (a `?`)"
+                    .to_string(),
             ])
         );
         assert_eq!(

@@ -895,7 +895,23 @@ theorem sumAllTime ∀ (xs: List Nat): sumAll.time xs = 2 * xs.length + 1 := mat
 theorem sumAllLinear: sumAll.time ∈ O (n) where n := xs.length := Cost.ofLe _ _ 2 1 (xs => arithmetic [sumAllTime xs])
 ```
 
-`O` is std's `Cost.O` (`import Std (Cost)`, `import Std.Cost (O)`), and `Cost.ofLe` proves one from explicit constants; `Cost.trans`, `Cost.add` and the other `Cost` lemmas combine bounds without them. Products and loops show the hidden `+ 1`: `Cost.mul` puts a product of an `O (f)` and an `O (g)` in `O ((f + 1) * (g + 1))`. Hover on `sumAll` shows the bound as `time O(n), n = xs.length, proved`. The details are in [the syntax reference](../syntax.md#time-functions).
+`O` is std's `Cost.O` (`import Std (Cost)`, `import Std.Cost (O)`), and `Cost.ofLe` proves one from explicit constants; `Cost.trans`, `Cost.add` and the other `Cost` lemmas combine bounds without them. Products and loops show the hidden `+ 1`: `Cost.mul` puts a product of an `O (f)` and an `O (g)` in `O ((f + 1) * (g + 1))`. Hover on `sumAll` shows the bound as `time O(n), n = xs.length, proved`.
+
+A function that takes an interface, such as an `Ord` on its keys, is bounded for every instance at once. Its time function takes the cost of each method it calls as a parameter (`compareTime` for `compare`), and a `where` entry with that name says what a call costs:
+
+<!-- snippet: proofs.sw#time-bound-auto -->
+```stitchwort
+def distinct [auto ord: Ord k] (xs: List k): Nat := xs.toSet.size
+
+theorem distinctTime ∀ [auto ord: Ord k] (xs: List k) (c: Nat):
+    distinct.time xs (a b => c) ≤ Set.fromList.time xs (a b => c) + 9 :=
+  arithmetic
+
+theorem distinctBound ∀ (c: Nat): distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a b => c :=
+  Cost.mono _ _ _ (Cost.add _ _ _ (Set.fromListTimeBound c) (Cost.const _ 9)) (xs => distinctTime xs c)
+```
+
+`distinctBound` reads: for any key type with an order, if a comparison costs `c`, counting the distinct items of `n` is O(n log n). It is built from std's bound on `Set.fromList`, stated the same way, plus a constant. The details are in [the syntax reference](../syntax.md#time-functions).
 
 ## Tests and propositions
 

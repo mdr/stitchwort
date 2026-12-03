@@ -1,5 +1,5 @@
 {
-  "next": 5825,
+  "next": 5837,
   "tickets": [
     {
       "id": 47,
@@ -36593,12 +36593,13 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.\n\n10:48 3 Dec: stage 1 merged (c6427807e); verifying. Calls: an undecided - group still waits for a number type (not built at an unknown type like +); guide passage in ch. 5. Stage 3 must reword syntax.md's Mod paragraph. Findings SW-5701 SW-5702 SW-5703. Model result: Fable, worked, 22 min (est. 50).\n\nStage 1 verified on main (operators tests incl. library+AoC lowering, prelude/projects/examples hashes, pinned hashes, examples filtered, Day01 proofs). Next: stage 2 (Neg + prefix -) on Fable.\n\n11:18 3 Dec: stage 2 (Neg, prefix -) on Fable, est. 35 min.\n\n11:42: stage 2 done (e60736052, 24 min, est. 35): Neg extends Sub, Int instance only, prefix -x through Neg.neg; prelude +8 lines, no hash moved. Merge after the SW-5704 verifier. Small finding: prefix - title in a numbers-only expression still says 'gives a Nat or an Int'.\n\nStage 2 verified on main (operators, pinned and prelude hashes, examples, Int.sw, AoC 2026 days 1-3). Model result: Fable, worked, 24 min (est. 35). Next: stage 3 (Mod instances).",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).\n\nD3883 (Matt, 3 Dec ~09:35): accepted, a lawful Sub over Add and Neg over Sub. D3884 (names) and D3885 (prefix -x now) on the decisions page.\n\nD3884 (Matt, 3 Dec ~09:36): names Sub and Neg. D3885: prefix -x through Neg, as stage 2. Stage 1 queued on Fable for the next free build slot.\n\n10:26 3 Dec: stage 1 (Sub, binary -) on Fable, est. 50 min.\n\n10:48 3 Dec: stage 1 merged (c6427807e); verifying. Calls: an undecided - group still waits for a number type (not built at an unknown type like +); guide passage in ch. 5. Stage 3 must reword syntax.md's Mod paragraph. Findings SW-5701 SW-5702 SW-5703. Model result: Fable, worked, 22 min (est. 50).\n\nStage 1 verified on main (operators tests incl. library+AoC lowering, prelude/projects/examples hashes, pinned hashes, examples filtered, Day01 proofs). Next: stage 2 (Neg + prefix -) on Fable.\n\n11:18 3 Dec: stage 2 (Neg, prefix -) on Fable, est. 35 min.\n\n11:42: stage 2 done (e60736052, 24 min, est. 35): Neg extends Sub, Int instance only, prefix -x through Neg.neg; prelude +8 lines, no hash moved. Merge after the SW-5704 verifier. Small finding: prefix - title in a numbers-only expression still says 'gives a Nat or an Int'.\n\nStage 2 verified on main (operators, pinned and prelude hashes, examples, Int.sw, AoC 2026 days 1-3). Model result: Fable, worked, 24 min (est. 35). Next: stage 3 (Mod instances).\n\n14:54: stage 4 done by the AoC session (51f3e1ba3): Coords.instSub/instNeg in Aoc.Common Plane (laws coordsPlusMinus, coordsPlusNegate); 2026 day 3 writes (topRight - topLeft).turnRight; Aoc.Common 100 tests, day 3 26 tests pass. Stage 3 (Mod instances) still to do.",
       "created": "2026-12-02",
       "updated": "2026-12-03",
       "commits": [
         "c6427807e",
-        "e60736052"
+        "e60736052",
+        "51f3e1ba3"
       ]
     },
     {
@@ -39577,17 +39578,19 @@
     {
       "id": 5728,
       "title": "f.time ∈ O (…) where … refuses a function with an auto parameter (E-COST-BOUND), so Set/Map/Bag O theorems are written as raw Cost.O over tuples with no hover line",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5728",
       "labels": [
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.\n\nStage 1 of SW-5741's design: generalise a leading auto parameter like a leading implicit. Next free build slot.\n\n14:16 3 Dec: Fable build lane, est. 40 min.",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.\n\nStage 1 of SW-5741's design: generalise a leading auto parameter like a leading implicit. Next free build slot.\n\n14:16 3 Dec: Fable build lane, est. 40 min.\n\n14:33: lane done (0a69d3b15, 16 min, est. 40). Statement check: Set.fromListTimeBound same meaning (all instances, exact-c cost), params reordered (c before k, ord), no users. Merged; verifier running. Findings SW-5831; open-cost-parameter silence is SW-5742's W-COST-UNBOUNDED.\n\nVerified on main: time-bound examples, bound_lines hover test, prelude hashes, std Set/Time; examples hash failure was SW-5831's pre-existing drift (re-recorded). Model result: Fable, worked, 16 min (est. 40).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "0a69d3b15"
+      ]
     },
     {
       "id": 5729,
@@ -39770,12 +39773,12 @@
     {
       "id": 5742,
       "title": "Readable time bounds stage 2: `x costs ≤ e` where-item (parser, elab cost.rs, errors, W-COST-UNBOUNDED, Rust formatter, hover, docs+guide)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5742",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.",
+      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.\n\n14:33 3 Dec: Fable build lane, est. 50 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40607,12 +40610,12 @@
     {
       "id": 5805,
       "title": "Design: x ∈ s in a thunk whose result type is an open variable becomes a proposition and silently turns a sibling False into False = True; warn, or let ∈ wait for the expected type as a dot call does",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "scratchpad/sw-5805",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5779 (Fable): the AoC session's actual day 3 surprise. Language design question; Fable paper, 25 min.\n\n14:21 3 Dec: Fable paper lane, est. 25 min.",
+      "body": "From SW-5779 (Fable): the AoC session's actual day 3 surprise. Language design question; Fable paper, 25 min.\n\n14:21 3 Dec: Fable paper lane, est. 25 min.\n\n14:28: note done (7 min, est. 25): wider than ∈ (≤, =, ⊆, list literals, if branches). Rec: ∈/⊆/comparisons wait. D3939, D3940 on the decisions page. Stages SW-5825 SW-5826 SW-5827; findings SW-5828 SW-5829 SW-5830. Model result: Fable, worked, 7 min (est. 25).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40633,15 +40636,17 @@
     {
       "id": 5807,
       "title": "Stage 5b.1: split-order replay test (a day's library list loaded alone, then the rest; f.time held by a file not in the list); fix the bundle build if it fails",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5807",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 30 min. Safe first.\n\n14:01 3 Dec: Fable build lane, est. 30 min.\n\n14:27: lane done (bcb21cacc, 24 min, est. 30): split replay failed before (136/137 hits), makers now rewrite 10 entries. Orchestrator review: option only turns hits into fresh checks. Merged; verifier running. Findings SW-5823 SW-5824.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 30 min. Safe first.\n\n14:01 3 Dec: Fable build lane, est. 30 min.\n\n14:27: lane done (bcb21cacc, 24 min, est. 30): split replay failed before (136/137 hits), makers now rewrite 10 entries. Orchestrator review: option only turns hits into fresh checks. Merged; verifier running. Findings SW-5823 SW-5824.\n\nVerified on main: 8/8 (split_replay days 1 and 3, check_cache bundle and time-function tests, prelude hashes). Model result: Fable, worked, 24 min (est. 30).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "bcb21cacc"
+      ]
     },
     {
       "id": 5808,
@@ -40807,7 +40812,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40820,7 +40825,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40841,12 +40846,12 @@
     {
       "id": 5823,
       "title": "AoC cache: test whether a day's entry can hold a library time function a later day depends on (opening the later day first would miss the earlier day's entry and check it in the tab); extend set_time_functions_apart to the AoC cache if so",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5823",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.",
+      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.\n\n14:29: held, load 33 (> 15); worktree ready, agent starts when load drops.\n\n14:57: lane done (654e70842, 24 min, est. 30): hazard confirmed (Day02.Proofs entry re-checked), fixed for project entries; maker loops up to 4 passes. Merged; verifier running incl. task web:pkg (script unrun in lane). Findings SW-5832 SW-5833 SW-5834.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40860,6 +40865,162 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5807 friction. Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5825,
+      "title": "∈ and ⊆ wait while the expected type is an unsolved unknown (queue item, proposition default); pinned examples; hashes re-recorded with moved declarations reported",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 1. Waits for D3939/D3940. Opus/Fable, 40 min. Test an ability-performing operand (effects.rs reads Bool params early) and the Decide item.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5826,
+      "title": "Comparisons (≤ < = …) wait for an unknown expected type through the same queue item as ∈",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 2. Opus/Fable, 30 min.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5827,
+      "title": "Docs for waiting ∈/comparisons; drop day 3's [a := Bool] workaround",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 3. Sonnet, 20 min.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5828,
+      "title": "∉ tries Bool first while ∈ makes a Prop in an open position; align them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Fold into stage 1 if D3939 yes. Opus, 20 min.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5829,
+      "title": "container_kind takes an unknown container type to be a list; wait there too (closes SW-5779's bug class; lets L-MEMBERSHIP drop that narrowing)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). After stage 1. Opus/Fable, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5830,
+      "title": "Printer: size c (_ => y ∈ s) (_ => c) with c: Bool at a := Prop prints (_ => c); check whether a c = True coercion is hidden",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5831,
+      "title": "hash_stability snapshot cost-fail-time-named: line Std.Decidable.holds.time no longer produced (seen in SW-5728's worktree; snapshot recorded 2 Dec, before SW-5726/5727)",
+      "status": "done",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5728. Check on main; re-record if the drift is from today's time-function merges. Orchestrator, 5 min.\n\nSeen on main after SW-5728's merge too; the example no longer defines Std.Decidable.holds.time (it's made outside the example's unit since today's time-function changes, SW-5727 era). Hash list only; re-recorded by orchestrator.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5832,
+      "title": "Task to run only web/bundle-aoc-cache.mjs against an existing web/pkg, so lanes can test the AoC cache maker without the whole web build",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From SW-5823 (Fable). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5833,
+      "title": "Playground: does the page fetch other days' cache files before the whole-project sweep reaches them? (SW-5823 fixed order of time functions only)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5823 (Fable). Fable paper, 20 min. Relevant to 5b stage 4.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5834,
+      "title": "Tier the heavy lsp it tests (aoc_cache_order ~150 s each, split_replay) like other slow tests",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5823 (Fable). Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5835,
+      "title": "Playground: the Tests pane (and any right-hand pane) is blank white during the first load; show a loading state saying what it's waiting for",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5835",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Matt, 3 Dec ~15:00, with a screenshot of the deployed playground at 2026 day 3: 'While first loading the playground, the test pane is just blank and white. Is there a way that we can sort of show a loading indicator…'. Fable, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5836,
+      "title": "VS Code: the ▶ Run lens above main fails for any file in a project (E-FILE-MODE): runMain (editors/vscode/runs.js:80-90) always runs the file alone from its folder; run <namespace>.main from the project root as the test lenses do (runner.js:272-280); add 'Run with input file…' (file picker, piped to stdin)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "dev-loop-speed",
+      "body": "From the AoC session, hit by Matt 3 Dec: open aoc/src/Aoc/Year2026/Day03/Day03.sw, click Run above main → E-FILE-MODE. A lone file keeps today's behaviour. Orchestrator's call: in a project, Run runs in the terminal (stdin typed there) and a second lens 'Run with input file…' asks for a file to pipe in; no AoC-specific input path guessing. Bug fix carries a test (the extension's tests). Sonnet, 30 min. Next build slot.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []

@@ -70,7 +70,8 @@
 //!   entry that holds one made already is a miss (`decode`). The unit is
 //!   then elaborated and its entry rewritten to depend on it, which loads
 //!   in every session. A read-only bundle can't be rewritten by its
-//!   readers, so its maker rewrites those entries itself
+//!   readers, and nor are the namespace entries the playground ships, so
+//!   their makers rewrite those entries themselves
 //!   (`set_time_functions_apart`).
 //!
 //! This module only encodes and replays. Where entries are kept is the
@@ -593,22 +594,29 @@ impl Elaborator {
         self.options.without_proofs = on;
     }
 
-    /// Whether a library file's entry that holds a time function of a
-    /// definition in another file is a miss (off by default). The time
-    /// function is then made first, apart from any file, and the file is
-    /// elaborated: with a store that keeps what is written, its entry is
-    /// rewritten to depend on the time function, as every entry written
-    /// since would.
+    /// Whether an entry (a library file's or a project namespace's) that
+    /// holds a time function of a definition outside its unit is a miss
+    /// (off by default). The time function is then made first, apart from
+    /// any unit, and the unit is elaborated: with a store that keeps what
+    /// is written, its entry is rewritten to depend on the time function,
+    /// as every entry written since would.
     ///
-    /// For the session that makes a read-only bundle of the library
-    /// (`LibraryBundle`). Which entry holds `f.time` depends on the order
+    /// For the session that makes entries their readers can't rewrite: a
+    /// bundle of the library (`LibraryBundle`), and the namespace entries
+    /// the playground ships for a project, whose reader checks the day
+    /// they open first. Which entry holds `f.time` depends on the order
     /// the writing session loaded files in; a reader that loads them in
     /// another order makes `f.time` before the holder's entry arrives, and
     /// that entry then misses for good, since a bundle can't be rewritten
     /// (docs/reviews/SW-5693-std-cache-split-sizing.md §5.3). With every
     /// such entry rewritten, none holds a time function that anything
-    /// loaded before it could have made, so the bundle's files replay in
-    /// any order that loads a file's needs first.
+    /// loaded before it could have made, so the entries replay in any
+    /// order that loads a unit's needs first.
+    ///
+    /// A rewritten namespace entry can have another interface digest, and
+    /// the namespaces that use it then get new keys and are written again
+    /// too: the maker keeps each unit's last entry, and checks again until
+    /// nothing is written.
     pub fn set_time_functions_apart(&mut self, on: bool) {
         self.options.times_apart = on;
     }
@@ -1930,6 +1938,11 @@ impl Elaborator {
             (self.snapshot(), loaded, self.session.journal.segments())
         });
         let d = (self.decode(&deps, head, &pre.early, self.loads_proofs(hit))).map_err(late)?;
+        if self.options.times_apart && self.make_held_time_functions(&d) {
+            return Err(Miss::Late(
+                "it holds a time function of a definition outside it".to_string(),
+            ));
+        }
         let mut warnings = std::mem::take(&mut pre.warnings);
         let base_defs = self.kernel.env.defs().len();
         self.admit_replayed(&d.defs, &d.datas, &d.bound, &d.rest.tables, false, hit)
@@ -4488,6 +4501,20 @@ impl Elaborator {
         true
     }
 
+    /// For `set_time_functions_apart`: makes the time functions the decoded
+    /// entry holds whose definitions are loaded already, and says whether
+    /// there were any. A definition of the entry's own unit isn't here
+    /// before the entry is admitted, so one that is here is another unit's:
+    /// a session that loads units in another order could make its time
+    /// function before this entry arrives.
+    fn make_held_time_functions(&mut self, d: &Decoded) -> bool {
+        let held: Vec<&str> = (d.defs.iter())
+            .map(|def| &*def.path)
+            .filter(|path| crate::time::owner_path(path).is_some())
+            .collect();
+        self.make_time_functions(&held)
+    }
+
     /// Reads the rest of an entry, in this session: its dependencies must
     /// be here, with the hashes it was made with. Without `proofs`, part B
     /// is stepped over, and the theorems whose proofs it holds are read
@@ -4789,16 +4816,8 @@ impl Elaborator {
         if !d.rest.tables.tests.is_empty() {
             return bad("a library file's entry with tests");
         }
-        if self.options.times_apart {
-            // The owner of a time function the file's own declarations
-            // have isn't here yet, so one found is another file's.
-            let held: Vec<&str> = (d.defs.iter())
-                .map(|def| &*def.path)
-                .filter(|path| crate::time::owner_path(path).is_some())
-                .collect();
-            if self.make_time_functions(&held) {
-                return bad("it holds another file's time function");
-            }
+        if self.options.times_apart && self.make_held_time_functions(&d) {
+            return bad("it holds another file's time function");
         }
         self.admit_replayed(&d.defs, &d.datas, &d.bound, &d.rest.tables, true, hit)?;
         self.replay_tables(d.rest, &[]);

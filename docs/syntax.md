@@ -2216,6 +2216,22 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   which computes to `∃ (c d: Nat) => ∀ (x: List a) => List.reverse.time x ≤
   c * x.length + d`. A leading implicit parameter of `f.time` (a list's
   element type) is a parameter of the theorem, outside the constants.
+- A leading `auto` parameter of `f.time` is a parameter of the theorem in
+  the same way, so a bound on a function that takes an interface holds for
+  every instance, and none is searched for at the statement. With `def
+  distinct [auto ord: Ord k] (xs: List k): Nat := xs.toSet.size`, whose
+  time function is `distinct.time [k: Type] [auto ord: Ord k] (xs: List k)
+  (compareTime: k → k → Nat)`, the theorem `distinctBound ∀ (c: Nat):
+  distinct.time ∈ O (n * Nat.log2 n) where n := xs.length, compareTime := a
+  b => c` states `∀ (c: Nat) [k: Type] [auto ord: Ord k] => Cost.O (xs =>
+  let n := xs.length; n * Nat.log2 n) (xs => distinct.time xs (a b =>
+  c))`. A use at one key type finds the instance as any `auto` argument is
+  found: `distinctBound 3` where a bound on lists of `Nat` is expected.
+  Implicit and `auto` parameters may come in any order before the first
+  explicit one; either kind after an explicit parameter is `E-COST-BOUND`
+  (`examples/accept/time-bound-auto-parameter.sw`,
+  `examples/reject/time-bound-auto-after-explicit.sw`). Std's
+  `Set.fromListTimeBound` is stated this way.
 - Prove one from an explicit bound with `Cost.ofLe g t c d (args => …)`
   (`_ _` for `g` and `t`), and combine them without unfolding:
   `Cost.trans` (inclusion), `Cost.ofPointwise` and `Cost.linearInSquare`
@@ -2253,9 +2269,9 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   proved". A bound under the theorem's own parameters (`∀ (k: Nat)`) is
   shown too, naming them as the theorem does.
 - `where` after a statement that isn't `… ∈ …` is `E-PARSE`; one whose bound
-  isn't `O(…)`, a bound on something that isn't a function to `Nat`, or
-  one whose later parameters' types mention earlier ones, is
-  `E-COST-BOUND`. The self-hosted formatter
+  isn't `O(…)`, a bound on something that isn't a function to `Nat`, one
+  with an implicit or `auto` parameter after an explicit one, or one whose
+  later parameters' types mention earlier ones, is `E-COST-BOUND`. The self-hosted formatter
   (`tools/fmt`) refuses a file with `where` after a statement: it is outside
   its slices.
 
