@@ -39519,14 +39519,14 @@
     {
       "id": 5726,
       "title": "Instances with parameters have no time: a derived Ord of a parameterised type (Coords YDown), Pair.instOrd, List.instOrd passed to Set.contains is E-NO-TIME ('applies Coords.%decide to 1 arguments where it takes 3'); blocks AoC 2026 day 3's bounds",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5726",
       "labels": [
         "kind:bug"
       ],
       "epic": "proof-automation",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F8. Fix in crates/elab/src/time.rs: building a dictionary stores functions and calls none, so a partly applied function only stored should cost its arguments; methods are charged where called. Audit shapes: pair key, parameterised record key. Fable today. Then tell the AoC session (day 3 blocked).",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F8. Fix in crates/elab/src/time.rs: building a dictionary stores functions and calls none, so a partly applied function only stored should cost its arguments; methods are charged where called. Audit shapes: pair key, parameterised record key. Fable today. Then tell the AoC session (day 3 blocked).\n\n11:39 3 Dec: Fable build lane, est. 50 min (Matt: day 3 top priority).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
