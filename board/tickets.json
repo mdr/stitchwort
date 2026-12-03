@@ -1,5 +1,5 @@
 {
-  "next": 5666,
+  "next": 5669,
   "tickets": [
     {
       "id": 47,
@@ -38494,7 +38494,7 @@
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.",
+      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.\n\n10:25: lane done (85 min, est. 60): kernel check_ctor loop, omega quote loop, termination walk loop; wasm stack 846 -> 180 KiB; day 1 proofs check in the playground. 4/5 browser tests pass; 'opens as project' fails a 2.5 s speed limit (SW-5666). Fable review + soundness corpus running before merge.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38698,6 +38698,45 @@
       "labels": [],
       "epic": "proof-automation",
       "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5666,
+      "title": "Keep k * x folded when x is a folded call (native::folds_mul), so 853 * (5 * …) doesn't expand to 853 copies; dayBound is 21.7M steps / 6.5 s in wasm",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "performance",
+      "body": "From SW-5650 (finding 1). Breaks the browser test 'an AoC day opens as project files' (2.5 s limit). Changes when terms are computed: Opus/Fable.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5667,
+      "title": "Termination walk loops on an application's last argument too (about 700 frames deep on day 1, near Safari's limit)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5650 (finding 2).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5668,
+      "title": "A playground-guard flag for stitchwort check, or make SW-5650's guarded.mjs a task, to reproduce playground E-RESOURCE natively",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5650 (finding 4); repro needed a wasm build and a Node script (~13 min a measurement).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
