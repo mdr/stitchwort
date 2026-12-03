@@ -1,5 +1,5 @@
 {
-  "next": 5678,
+  "next": 5679,
   "tickets": [
     {
       "id": 47,
@@ -130,17 +130,17 @@
     {
       "id": 548,
       "title": "Effect.bindAssoc and bindDone use Quot.funext, so Quot.sound is an axiom (Effect/Laws.sw:3): can a design avoid it?",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-548",
       "labels": [
         "kind:proof",
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n\nTriage (D3799, 2026-11-29): Part done: it is a proved theorem now; left is avoiding Quot.sound (via Quot.funext, Laws.sw:3), which needs a design Size M. Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem now, but via Quot.funext so Quot.sound is its one axiom (Laws.sw:3)\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Effect.bindAssoc's proof uses Quot.sound: can it avoid it?). the proof exists; only axiom avoidance is left Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem; its one axiom is Quot.sound via Quot.funext",
+      "body": "The problem: `Effect.bindAssoc` (associativity of bind) is assumed as an axiom in std. Every theorem that uses it shows up in `stitchwort audit` with an axiom, and the roguelike had to restructure its code (draw first, then plan) to avoid needing a proved monad law under handlers (rogue PROOFS.md gap 2).\n\nThe change: prove it (probably needs a computation-equality/extensionality principle for Comp), or restrict it to the handler-free case.\n\nWhat it should do: no axiom left in std for the effect monad laws; `audit` clean on the roguelike generation theorems. Related: SW-570 (symbolic stepping through handlers), SW-660.\n\nBoard audit (5 Nov 2026): Effect.bindAssoc is a proved theorem since SW-405; what remains is only its use of Quot.sound.\n\nAudit note (22 Nov): 22 Nov: still true. std/Effect/Laws.sw:3 says Quot.sound is the one axiom the effect laws use; an audit (7b953ad86) found nothing against it. Keep as a question.\n\nTriage (D3799, 2026-11-29): Part done: it is a proved theorem now; left is avoiding Quot.sound (via Quot.funext, Laws.sw:3), which needs a design Size M. Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem now, but via Quot.funext so Quot.sound is its one axiom (Laws.sw:3)\n\nGrooming pass 2 (SW-5095, 2026-11-29): retitled to what is left (was: Effect.bindAssoc's proof uses Quot.sound: can it avoid it?). the proof exists; only axiom avoidance is left Evidence: Effect/Laws.sw:25 bindAssoc is a proved theorem; its one axiom is Quot.sound via Quot.funext\n\n10:37 3 Dec: Fable paper lane (design note docs/proposals/effect-laws-without-quot-sound.md), est. 60 min; D3914-3917.",
       "created": "2026-10-26",
-      "updated": "2026-11-29",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
@@ -179,18 +179,18 @@
     {
       "id": 555,
       "title": "Effect runtime option B: run state-handler loops at an open effect row (design note and soundness argument)",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-555",
       "labels": [
         "kind:docs",
         "state:needs-decision",
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "The problem: the effect runtime handles a state loop by capturing a resumption per operation. Option B in docs/proposals/effect-runtime.md section 9.11 (D1291) runs such loops directly when the handler's row is open.\n\nThe change: write the design note with a soundness argument and a measured cost model; no code until Matt agrees. Related: SW-593 (effect representation change, D1297 trigger met) and SW-1087 (report on handler fast paths).\n\nWhat it should do: Matt decides D1291 from the note.\n\nAudit note (22 Nov): Awaits Matt's decision D1291 from the note.\n\nTriage (D3799, 2026-11-29): The design note and soundness argument for option B (D1291) is still to write; Matt decides D1291 from it. Size M. Evidence: docs/research/effects.md:104 lists it open; docs/proposals/README.md:180 'option B open'",
+      "body": "The problem: the effect runtime handles a state loop by capturing a resumption per operation. Option B in docs/proposals/effect-runtime.md section 9.11 (D1291) runs such loops directly when the handler's row is open.\n\nThe change: write the design note with a soundness argument and a measured cost model; no code until Matt agrees. Related: SW-593 (effect representation change, D1297 trigger met) and SW-1087 (report on handler fast paths).\n\nWhat it should do: Matt decides D1291 from the note.\n\nAudit note (22 Nov): Awaits Matt's decision D1291 from the note.\n\nTriage (D3799, 2026-11-29): The design note and soundness argument for option B (D1291) is still to write; Matt decides D1291 from it. Size M. Evidence: docs/research/effects.md:104 lists it open; docs/proposals/README.md:180 'option B open'\n\n10:37 3 Dec: Fable paper lane (docs/proposals/effect-runtime-option-b.md), est. 60 min; D3918-3921.",
       "created": "2026-10-26",
-      "updated": "2026-11-29",
+      "updated": "2026-12-03",
       "commits": []
     },
     {
@@ -38647,7 +38647,7 @@
       "where": "",
       "labels": [],
       "epic": "elaborator-kernel",
-      "body": "From SW-5640 audit (docs/reviews/SW-5640-conv-solved-unknowns.md), stage 1. Needs D3890. Opus or Fable, 60 min; docs/core.md; repros R1-R6 as examples; soundness set needs Matt's agreement in the brief. Then a Fable review (20 min).\n\nD3890 (Matt, 3 Dec ~09:46): yes. Queued on Fable for a build slot (kernel crate: soundness set to run in-lane per soundness-for-kernel-changes; Fable review after).",
+      "body": "From SW-5640 audit (docs/reviews/SW-5640-conv-solved-unknowns.md), stage 1. Needs D3890. Opus or Fable, 60 min; docs/core.md; repros R1-R6 as examples; soundness set needs Matt's agreement in the brief. Then a Fable review (20 min).\n\nD3890 (Matt, 3 Dec ~09:46): yes. Queued on Fable for a build slot (kernel crate: soundness set to run in-lane per soundness-for-kernel-changes; Fable review after).\n\n3 Dec: next build slot, on Fable (Matt: burn Fable today).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38794,7 +38794,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sources: aoc/src/Aoc/Year2026/Day03/Proofs/Lists.sw, Day01 locals. Sonnet, ~40 min; days switch to the std versions.",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sources: aoc/src/Aoc/Year2026/Day03/Proofs/Lists.sw, Day01 locals. Sonnet, ~40 min; days switch to the std versions.\n\n3 Dec: next build slot, on Fable (Matt: burn Fable today).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38807,7 +38807,7 @@
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sonnet, ~40 min.",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sonnet, ~40 min.\n\n3 Dec: next build slot, on Fable (Matt: burn Fable today).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38846,7 +38846,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sonnet, ~30 min; check how cases treats structure goals first.",
+      "body": "From the AoC session, 2026 day 3 proofs (519213bbc). Sonnet, ~30 min; check how cases treats structure goals first.\n\n3 Dec: next build slot, on Fable (Matt: burn Fable today).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38860,6 +38860,19 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From the AoC session, 2026 day 3 proofs (519213bbc). parseTrees's pipeline elaborates as two pure steps after parseGrid, so one Fail.toResultThen rewrite finds nothing. DeepSeek, ~25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5678,
+      "title": "Playground first visit and revisit: design so a shared AoC day link shows coloured code fast, becomes interactive soon, loads the rest lazily, and caches usefully on revisit",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5678",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Matt, 3 Dec: 'a good experience if I link someone for the first time to an Advent of Code day solution on playground that loads reasonably quickly and allows them to get syntax highlighting pretty fast ... even if other stuff has to lazily load ... if they revisit ... cached usefully'. Fable paper lane: end-state design + stages.\n\n10:37 3 Dec: Fable paper lane, est. 50 min; D3910-3913.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
