@@ -38443,12 +38443,12 @@
     {
       "id": 5648,
       "title": "Set.sumBy (and Map/Bag), with a lemma tying it to toList.sumBy",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "DeepSeek",
+      "where": "scratch-sw-5648",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session for Matt (3 Dec): 2026 day 3's solvePart1 is forest.trees.toList.sumBy forest.squaresFrom; with Set.sumBy it reads forest.trees.sumBy forest.squaresFrom. Sketch, like Set.count: Set.foldLeft set 0 (acc key => acc + f key). Add a lemma, set.sumBy f = set.toList.sumBy f, so proofs can use it. Consider Map and Bag too. Tell the AoC session when it lands.",
+      "body": "From the AoC session for Matt (3 Dec): 2026 day 3's solvePart1 is forest.trees.toList.sumBy forest.squaresFrom; with Set.sumBy it reads forest.trees.sumBy forest.squaresFrom. Sketch, like Set.count: Set.foldLeft set 0 (acc key => acc + f key). Add a lemma, set.sumBy f = set.toList.sumBy f, so proofs can use it. Consider Map and Bag too. Tell the AoC session when it lands.\n\n3 Dec: DeepSeek run in scratch-sw-5648, est. 20 min; Set first, Map/Bag only if time.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
