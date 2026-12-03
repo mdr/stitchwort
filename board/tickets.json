@@ -40841,12 +40841,12 @@
     {
       "id": 5823,
       "title": "AoC cache: test whether a day's entry can hold a library time function a later day depends on (opening the later day first would miss the earlier day's entry and check it in the tab); extend set_time_functions_apart to the AoC cache if so",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5823",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.",
+      "body": "From SW-5807 (Fable), finding 1, unverified. Fable/Opus, 30 min.\n\n14:28 3 Dec: Fable build lane, est. 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
