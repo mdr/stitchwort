@@ -21,7 +21,7 @@ def occurrences (ids: List ContainerId) (id: ContainerId): Nat := ids.count (== 
 --| which occurs more often than every other ID in the list.
 def MostCommonThree (ids: List ContainerId) (answer: Nat): Prop :=
   ∃ (a b c: ContainerId) => [a, b, c].Distinct
-    ∧ (∀ (id ∈ [a, b, c]) => id ∈ ids)
+    ∧ [a, b, c] ⊆ ids
     ∧ (∀ (id other: ContainerId) => id ∈ [a, b, c]
       → other ∈ ids
       → other ∉ [a, b, c]
@@ -32,7 +32,7 @@ def MostCommonThree (ids: List ContainerId) (answer: Nat): Prop :=
 --| which occurs less often than every other ID in the list.
 def LeastCommonThree (ids: List ContainerId) (answer: Nat): Prop :=
   ∃ (a b c: ContainerId) => [a, b, c].Distinct
-    ∧ (∀ (id ∈ [a, b, c]) => id ∈ ids)
+    ∧ [a, b, c] ⊆ ids
     ∧ (∀ (id other: ContainerId) => id ∈ [a, b, c]
       → other ∈ ids
       → other ∉ [a, b, c]

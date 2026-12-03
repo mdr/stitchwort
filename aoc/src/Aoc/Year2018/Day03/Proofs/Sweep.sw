@@ -278,7 +278,7 @@ theorem sweepColumns ∀ (claims: List Claim) (width height: Nat)
   let ends: Claim → List Nat := claim => [claim.rect.corner.x, claim.rect.right]
   let raw := claims.flatMap ends
   let edges := raw.sort.dedupAdjacent
-  let inEdges: ∀ (edge ∈ raw) => edge ∈ edges := edge member =>
+  let inEdges: raw ⊆ edges := edge member =>
     List.memDedupAdjacentIntro edge raw.sort
       (List.memPerm raw raw.sort (List.permSym raw.sort raw (List.sortPerm raw)) edge member)
   let hasEdges: ∀ (claim ∈ claims) => claim.rect.corner.x ∈ edges ∧ claim.rect.right ∈ edges := claim member =>

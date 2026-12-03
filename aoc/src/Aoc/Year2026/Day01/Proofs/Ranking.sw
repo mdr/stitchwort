@@ -49,7 +49,7 @@ def Ahead (descending: Bool) (first later: Nat): Prop := if descending then late
 --| `leastCommonIsTop`).
 def TopThree (descending: Bool) (ids: List ContainerId) (answer: Nat): Prop :=
   ∃ (a b c: ContainerId) => [a, b, c].Distinct
-    ∧ (∀ (id ∈ [a, b, c]) => id ∈ ids)
+    ∧ [a, b, c] ⊆ ids
     ∧ (∀ (id other: ContainerId) => id ∈ [a, b, c]
       → other ∈ ids
       → other ∉ [a, b, c]

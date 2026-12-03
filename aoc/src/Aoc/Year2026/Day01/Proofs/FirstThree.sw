@@ -28,7 +28,7 @@ theorem threeEntries ∀ (descending: Bool) (ids: List ContainerId) (ranked: Lis
     3 ≤ ranked.length :=
   let (_, every, _) := ranks
   let (a, b, c, distinct, inIds, _) := top
-  let drawn: ∀ (id ∈ [a, b, c]) => id ∈ ranked.map Pair.fst := id three =>
+  let drawn: [a, b, c] ⊆ ranked.map Pair.fst := id three =>
     List.memMap ranked (id, occurrences ids id) (every id (inIds id three)) Pair.fst
   rewrite <- List.lengthMap ranked Pair.fst then List.distinctLength [a, b, c] _ distinct drawn
 
@@ -54,7 +54,7 @@ theorem tiedNoTop ∀ (descending: Bool) (ids: List ContainerId) [a b c d: Conta
   let leftOutLoses: ∀ (k: ContainerId) => (k, countC) ∈ [(c, countC), ..rest] → k ∉ [x, y, z] → Void :=
     k later outside =>
       let (kIds, kCount) := listed k countC (Inr (Inr later))
-      let front: ∀ (t ∈ [x, y, z]) => t ∈ [a, b] := t inThree =>
+      let front: [x, y, z] ⊆ [a, b] := t inThree =>
         let beaten: Beats descending (occurrences ids t) countC := rewrite kCount then beats t k inThree kIds outside
         match every t (inIds t inThree) with
           | Inl same => Inl (Eq.cong Pair.fst same)
@@ -81,7 +81,7 @@ theorem tiedNoTop ∀ (descending: Bool) (ids: List ContainerId) [a b c d: Conta
             (none => none),
             ()
           )
-          let inThree: ∀ (t ∈ [a, b, c, d]) => t ∈ [x, y, z] := t inFour => cases inFour
+          let inThree: [a, b, c, d] ⊆ [x, y, z] := t inFour => cases inFour
           let fits: 4 ≤ 3 := List.distinctLength [a, b, c, d] [x, y, z] four inThree
           Bool.falseNotTrue fits
         else

@@ -83,7 +83,7 @@ theorem furthestBound ∀ (program: Program) (color: Color)
 --| Any order holding the program's colours falls short of full laps by at
 --| least the program's furthest back.
 theorem orderShortfall ∀ (program arranged: Program)
-    (holds: ∀ (color ∈ program) => color ∈ arranged):
+    (holds: program ⊆ arranged):
     [Red, ..arranged].zipWithNext.sumBy distanceTo.uncurry + (program.maximumOf .backFromRed).getOr 0
       ≤ Color.count * arranged.length :=
   let redHome: Red.backFromRed = 0 := byComputing
