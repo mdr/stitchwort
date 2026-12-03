@@ -39846,12 +39846,12 @@
     {
       "id": 5749,
       "title": "Playground loading stage A: publish the day's diagnostics before indexing the library for navigation (live.rs:1476-1488, nav.rs:472); every visit spends ~3 s of its 5.2-6.6 s first check indexing",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5749",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.\n\n12:44 3 Dec: Fable build lane.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40119,12 +40119,12 @@
     {
       "id": 5770,
       "title": "Cost lemmas: _ for compareTime isn't worked out (Set.containsTimeAtMost set at _ 10 (Pair.compareIntsTimeAtMost at)); solve ?f at kk from cheap's type, or name std cost functions like Pair.compareIntsTime",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5770",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5747 (Fable). Every caller writes a 100-char lambda today. Helps day 3; overlaps SW-5742 (costs ≤). Opus/Fable, 40 min.",
+      "body": "From SW-5747 (Fable). Every caller writes a 100-char lambda today. Helps day 3; overlaps SW-5742 (costs ≤). Opus/Fable, 40 min.\n\n12:44 3 Dec: Fable build lane.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
