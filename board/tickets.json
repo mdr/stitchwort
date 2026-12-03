@@ -1,5 +1,5 @@
 {
-  "next": 5687,
+  "next": 5688,
   "tickets": [
     {
       "id": 47,
@@ -38979,6 +38979,19 @@
       "labels": [],
       "epic": "performance",
       "body": "From SW-5666 (stopped: no day 1 gain after SW-5634). Probe: 853 * (m * m) 186,643 → 835 steps, frames 857 → 6. Patch text below. Backlog until a real program needs it.\n\ndiff --git a/crates/core/src/native.rs b/crates/core/src/native.rs\nindex 5ee1cb5c0..c94b75ef1 100644\n--- a/crates/core/src/native.rs\n+++ b/crates/core/src/native.rs\n@@ -582,8 +582,9 @@ pub fn from_view(k: BigUint, base: Option<Value>) -> Value {\n     }\n }\n \n-/// Whether `mul k x`, for a number `k > 0` and an `x` that is a variable\n-/// (applied to anything), stays folded as the call while checking (SW-321).\n+/// Whether `mul k x`, for a number `k > 0` and an `x` that is stuck for\n+/// good ([`stuck_product`]), stays folded as the call while checking\n+/// (SW-321, SW-5666).\n /// Its definition recurses on `k`, so unfolding it all gives\n /// `x + (x + … + 0)` with `k` additions, each stuck on `x`: millions of\n /// steps for `100000 * x`, deep enough to overflow the stack when dropped.\n@@ -594,18 +595,50 @@ pub fn from_view(k: BigUint, base: Option<Value>) -> Value {\n /// only when it's computed. Not while a program runs, nor with natives off.\n pub fn folds_mul(g: &Ev, id: DefId, spine: &[Elim]) -> bool {\n     match spine {\n-        [\n-            Elim::App(Value::Nat(k), _),\n-            Elim::App(Value::Neutral(Head::Var(..), _), _),\n-        ] => {\n+        [Elim::App(Value::Nat(k), _), Elim::App(x, _)] => {\n             !k.is_zero()\n                 && g.env.builtins().native(id) == Some(Native::Mul)\n                 && !g.machine.erasure.program_running()\n+                && stuck_product(g, x)\n         }\n         _ => false,\n     }\n }\n \n+/// How many products [`stuck_product`] looks through. A chain nested\n+/// deeper than this is only computed as it was before, never wrongly; the\n+/// limit keeps the test's cost fixed, since evaluation asks it of every\n+/// `mul` call.\n+const STUCK_PRODUCT_DEPTH: usize = 16;\n+\n+/// Whether `x` is a number stuck on a variable for good, whatever is\n+/// substituted for metavariables: a variable (applied to anything), or a\n+/// product stuck on one, which is `mul a b` with such an `a` (`mul` recurses\n+/// on its first argument, and no rule looks at its second) or `mul k b` with\n+/// a number `k > 0` and such a `b` (which unfolds to `add b …`, stuck on\n+/// `b`). So `853 * (5 * (m * n))` stays folded at both numbers, where the\n+/// outer one alone would unfold to 853 copies of the inner. A call folded by\n+/// name (`log2 m`) isn't one: it may compute to a number.\n+fn stuck_product(g: &Ev, x: &Value) -> bool {\n+    let mut x = x;\n+    for _ in 0..STUCK_PRODUCT_DEPTH {\n+        x = match x {\n+            Value::Neutral(Head::Var(..), _) => return true,\n+            Value::Neutral(Head::Def(id), spine)\n+                if g.env.builtins().native(*id) == Some(Native::Mul) =>\n+            {\n+                match &spine[..] {\n+                    [Elim::App(Value::Nat(k), _), Elim::App(b, _)] if !k.is_zero() => b,\n+                    [Elim::App(a @ Value::Neutral(..), _), Elim::App(..)] => a,\n+                    _ => return false,\n+                }\n+            }\n+            _ => return false,\n+        };\n+    }\n+    false\n+}\n+\n /// Whether `value` is built from numbers: a number, `k + x`, `Zero` or `Succ`.\n pub fn nat_like(g: &Ev, value: &Value) -> bool {\n     match value {",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5687,
+      "title": "Fable soundness audit of kernel changes since 19 Nov (record eta by shape SW-1851, byComputing glued fallback SW-4896, cast stops, new_type one-field records, cost/time derivation, SW-5650 loops)",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5687",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "Fable paper audit, 3 Dec (Matt: burn Fable). Probes with main's release binary only; no builds.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
