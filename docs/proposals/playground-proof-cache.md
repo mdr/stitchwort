@@ -326,7 +326,7 @@ In order. Stage 0 gates the rest; 1 to 3 are independent after it.
 | # | Stage | Model | Est. | Targeted tests |
 |---|---|---|---|---|
 | 0 | Confirm on a fresh build that day proofs are in the cache and replay (§7); report the three numbers. If they are missing, find why the build's check stops early. Needs SW-5650 merged first, or day 1 clouds it. | Sonnet | 30 min (mostly the build) | browser: "an AoC day's first check replays the entries shipped with the page" |
-| 1 | 6.1: the completeness gate and exceptions list in `bundle-aoc-cache.mjs`; 6.2's source hash in `index.json`, checked by `write-version.sh`. Decided by D3898. | Sonnet | 45 min | `task web:aoc-cache` passing with the list and failing with one entry removed; `task web:manifests` (the name at `Taskfile.yml:484`) |
+| 1 | 6.1: the completeness gate and exceptions list in `bundle-aoc-cache.mjs`; 6.2's source hash in `index.json`, checked by `write-version.sh`. Decided by D3898. | Sonnet | 45 min | `task web:aoc-cache` passing with the list and failing with one entry removed; `task test:bundles` (`Taskfile.yml:483`) |
 | 2 | 6.3 and the page half of 6.2: the proofs-replay browser test (failing with the day's file overridden), and the console warning with its `stats` field. Absorbs SW-5651. | Sonnet | 45 min | the new test; the two cache tests at `browser.mjs:759` and `:777` |
 | 3 | 6.4: the button fetches the remaining files, with progress. D3899's line, if yes, rides here. | Sonnet | 45 min | browser: "Check whole project checks…" (SW-5433's), extended to require zero namespaces written |
 
