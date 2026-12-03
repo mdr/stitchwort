@@ -22,7 +22,7 @@
 --| `Aoc.Common.Tests` (Tests/Plane.sw).
 
 namespace Aoc.Common
-import Std (Add, Bool, Int, List, Nat, NonEmptyList, Option)
+import Std (Add, Bool, Int, List, Nat, Neg, NonEmptyList, Option, Sub)
 
 --| What a frame of reference says about the plane: which way `y` grows,
 --| as `1` (up the page) or `-1` (down it). Its law is all the turning
@@ -85,6 +85,18 @@ def Coords.minus (coords other: Coords f): Coords f := { x = coords.x - other.x,
 
 --| The same distance the other way.
 def Coords.negate (coords: Coords f): Coords f := { x = 0 - coords.x, y = 0 - coords.y }
+
+theorem coordsPlusMinus ∀ (coords other: Coords f): (coords.plus other).minus other = coords :=
+  coordsExt _ _ (arithmetic) (arithmetic)
+
+theorem coordsPlusNegate ∀ (coords: Coords f): coords.plus coords.negate = Coords.zero :=
+  coordsExt _ _ (arithmetic) (arithmetic)
+
+--| `-` on coordinates is `minus`.
+instance Coords.instSub: Sub (Coords f) := { add = Coords.instAdd, sub = Coords.minus, addSub = coordsPlusMinus }
+
+--| Prefix `-` on coordinates is `negate`.
+instance Coords.instNeg: Neg (Coords f) := { sub = Coords.instSub, neg = Coords.negate, addNeg = coordsPlusNegate }
 
 --| `factor` times as far.
 def Coords.times (coords: Coords f) (factor: Int): Coords f := { x = coords.x * factor, y = coords.y * factor }

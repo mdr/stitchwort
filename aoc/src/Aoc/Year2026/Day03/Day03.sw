@@ -19,7 +19,7 @@ type Forest = { trees: Set Location, treesInReadingOrder: List Location }
 def Forest.fromTrees (trees: List Location): Forest := { trees = trees.toSet, treesInReadingOrder = trees }
 
 def Forest.completesSquare (forest: Forest) (topLeft topRight: Location): Bool :=
-  let down := topRight.minus topLeft |> .turnRight
+  let down := (topRight - topLeft).turnRight
   let bottomLeft := topLeft + down
   let bottomRight := topRight + down
   bottomLeft ∈ forest.trees && bottomRight ∈ forest.trees

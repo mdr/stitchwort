@@ -28,16 +28,16 @@ theorem lookupAtMost ∀ (trees: Set Location) (key: Location):
 theorem completesSquareTimeIs ∀ (forest: Forest) (topLeft topRight: Location):
     Forest.completesSquare.time forest topLeft topRight
       = Coords.minus.time topRight topLeft
-        + Coords.turnRight.time (topRight.minus topLeft)
-        + Coords.plus.time topLeft (topRight.minus topLeft).turnRight
-        + Coords.plus.time topRight (topRight.minus topLeft).turnRight
-        + Set.contains.time forest.trees (topLeft + (topRight.minus topLeft).turnRight) coordsCompareCost
+        + Coords.turnRight.time (topRight - topLeft)
+        + Coords.plus.time topLeft (topRight - topLeft).turnRight
+        + Coords.plus.time topRight (topRight - topLeft).turnRight
+        + Set.contains.time forest.trees (topLeft + (topRight - topLeft).turnRight) coordsCompareCost
         + Bool.ifThenElse.time
           [a := Bool]
-          (topLeft + (topRight.minus topLeft).turnRight ∈ forest.trees)
-          (_ => topRight + (topRight.minus topLeft).turnRight ∈ forest.trees)
+          (topLeft + (topRight - topLeft).turnRight ∈ forest.trees)
+          (_ => topRight + (topRight - topLeft).turnRight ∈ forest.trees)
           (_ => False)
-          (_ => Set.contains.time forest.trees (topRight + (topRight.minus topLeft).turnRight) coordsCompareCost + 2)
+          (_ => Set.contains.time forest.trees (topRight + (topRight - topLeft).turnRight) coordsCompareCost + 2)
           (_ => 0)
         + 3 :=
   arithmetic
@@ -47,7 +47,7 @@ theorem completesSquareTimeIs ∀ (forest: Forest) (topLeft topRight: Location):
 --| [`lookupAtMost`], the second through [`Bool.ifThenElseTimeAtMost`].
 theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
     Forest.completesSquare.time forest topLeft topRight ≤ 26 * (3 * log2 (forest.trees.size + 1) + 3) + 121 :=
-  let down := (topRight.minus topLeft).turnRight
+  let down := (topRight - topLeft).turnRight
   let second := lookupAtMost forest.trees (topRight + down)
   let rest :=
     Bool.ifThenElseTimeAtMost
@@ -63,7 +63,7 @@ theorem completesSquareAtMost ∀ (forest: Forest) (topLeft topRight: Location):
   arithmetic [
     completesSquareTimeIs forest topLeft topRight,
     coordsMinusTimeAtMost topRight topLeft,
-    coordsTurnRightTimeAtMost (topRight.minus topLeft),
+    coordsTurnRightTimeAtMost (topRight - topLeft),
     coordsPlusTimeAtMost topLeft down,
     coordsPlusTimeAtMost topRight down,
     lookupAtMost forest.trees (topLeft + down),
