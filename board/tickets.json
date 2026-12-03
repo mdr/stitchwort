@@ -38428,16 +38428,16 @@
       "id": 5647,
       "title": "Playground loads take minutes: the AoC project is fetched as 806 separate files, 16 at a time through the COI service worker, before the day shows; plus the 17 MB wasm and the 6.5 MB std cache, which GitHub Pages serves with max-age=600. Bundle each project into one archive like std.bundle, fetch the opened day's files first, and keep versioned assets in Cache Storage across visits",
       "status": "doing",
-      "agent": "DeepSeek",
+      "agent": "Opus",
       "where": ".claude/worktrees/scratch-sw-5646",
       "labels": [
         "kind:perf",
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).",
+      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).\n\n08:10 3 Dec: Opus lane from DeepSeek's cbd6c5856+a8e17185d; finding why the shipped AoC cache stops replaying. DeepSeek's 0a4fb4d98 (skips deep proofs on first load) rejected: Matt, 'don't skip proofs'. Est. 45 min.",
       "created": "2026-12-02",
-      "updated": "2026-12-02",
+      "updated": "2026-12-03",
       "commits": []
     }
   ]
