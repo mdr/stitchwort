@@ -2105,9 +2105,10 @@ derived function, not in a loop.
 ### Time bounds: `O`
 
 **`f.time ∈ O(g) where n := …`** (D3876, stage 3) states a bound with its
-constants hidden: some `c` and `d` make `f.time args ≤ c * g + d` for every
-argument, with each size named after `where` standing for its expression
-in `g`:
+constants hidden: `f.time` is at most a constant times `g + 1`, on every
+input (D3906, D3907). In full, some `c` and `d` make `f.time args ≤ c * g +
+d` for every argument, which is the same thing (`Cost.iffOneConstant`).
+Each size named after `where` stands for its expression in `g`:
 
 ```
 import Std (List, Nat, Cost)
@@ -2146,6 +2147,24 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
   `Cost.comp` (a size map, and a monotone bound such as `Nat.log2` by
   `Nat.log2Mono`). `n * n.log2` reads as "n log n" (`Nat.log2`, rounded
   down).
+- The `+ 1` is hidden in the notation, and it matters in three places.
+  Where `g` is at least 1 from some size on, the bound gives the textbook
+  statement, "at most a constant times `g` for all large enough inputs"
+  (`Cost.threshold`; `Cost.ofThreshold` is the way back for functions of
+  one number). It is stricter than the textbook on small inputs and in
+  several sizes: `O (n * m)` promises a constant cost wherever `m = 0`, so
+  a cost that stays when a size is 0 is written out, `O (n * (log2 d +
+  1))`. And products need it: `Cost.mul` is `O(f) * O(g) ⊆ O((f + 1) * (g
+  + 1))` (`Cost.mulPositive` gives `O(f * g)` for bounds that are never
+  0), and a loop is `Cost.times` (`u` steps in `O(g)` are in `O(u * (g +
+  1))`) or `Cost.sumBy` (a step per item: the sum of `g` over the items,
+  plus their number).
+- Underneath is the strict relation `Cost.Dominates g t`, `∃ c, ∀ x, t x ≤
+  c * g x`, with `Cost.O g t ↔ Cost.Dominates (x => g x + 1) t`
+  (`Cost.iffDominates`). Its rules have no `+ 1`: `Cost.dominatesRefl`,
+  `dominatesTrans`, `dominatesAdd`, `dominatesAddSum`, `dominatesCompose`,
+  `dominatesMul` (the product), `dominatesTimes` and `dominatesSumBy` (the
+  loop), and `Cost.ofDominates` returns to `O`.
 - `O` is an ordinary name: the statement form needs std's `Cost.O` in
   scope, as `O` (`import Std.Cost (O)`) or `Cost.O`. Products are `*`
   (`·` is refused, as everywhere, and `n ^ 2` isn't an operator), and the
