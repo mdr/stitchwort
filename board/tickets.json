@@ -39599,12 +39599,12 @@
     {
       "id": 5731,
       "title": "Design: set operators ⊆, ∪, ∩ (and ∖, ⊂?) in the language, at proposition and Bool levels",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "SW-5731",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.",
+      "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.\n\n11:51: Fable note done (lane/SW-5731 eb1a7ef94, 9 min): ⊆ beside ∈ (Prop, Bool via isSubset); ∪ ∩ lawful interfaces beside +/-; Unicode only. D3930-D3932 on the page. Stages: 1 ⊆⊇ (Opus 50), 2 ∪∩ (Opus 50), 3 std lemmas, 4 lint+sweep, 5 guide/VS Code, 6 ∖ ∅ design. Merge after the current verifier. Model result: Fable, worked, 9 min (est. 50).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
