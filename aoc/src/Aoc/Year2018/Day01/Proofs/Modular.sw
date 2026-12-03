@@ -54,7 +54,7 @@ theorem firstPassHas ∀ (changes: NonEmptyList Int) (k: Nat)
       _ = Some ((changes.toList.take k).foldLeft 0 (+)) := List.getScanLeft (+) changes.toList 0 k arithmetic
       _ = Some (frequencyAfter changes k) := rewrite frequencyWithin changes k arithmetic
   let indexed := (List.memWithIndex (frequencies.take changes.length) k (frequencyAfter changes k)).backward got
-  List.memMap _ _ indexed (((position, frequency)) => { position, frequency })
+  List.memMap _ _ indexed ((position, frequency) => { position, frequency })
 
 --| A moment in `Moment.firstPass` is in the first pass, at the frequency there.
 --| It comes from an indexed element of the running sums cut to one pass, so
@@ -66,7 +66,7 @@ theorem firstPassMoment ∀ (changes: NonEmptyList Int) (moment: Moment)
   let frequencies := (changes.toList.scanLeft 0 (+)).toList
   let pass := frequencies.take changes.length
   let ((i, x), indexed, made) :=
-    List.memMapElim (((position, frequency)) => { position, frequency }) moment pass.withIndex member
+    List.memMapElim ((position, frequency) => { position, frequency }) moment pass.withIndex member
   let got := (List.memWithIndex pass i x).forward indexed
   let size: frequencies.length = Succ changes.length := List.lengthScanLeft changes.toList 0 (+)
   let length: pass.length = changes.length := List.lengthTake frequencies changes.length arithmetic

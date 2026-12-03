@@ -121,7 +121,7 @@ def solvePart1 (naps: List Nap): {Fail} Nat :=
     naps.filter (.length > 0)
       |> .groupBy .guard
       |> .toList
-      |> .maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length)
+      |> .maxAllBy ((_, guardNaps) => guardNaps.sumBy .length)
       |> theOne "guards tie for the most minutes asleep"
   guard.value * (mostAsleepMinute guardNaps).value
 

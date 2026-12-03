@@ -10,9 +10,9 @@ import Std (Bag, Eq, Fail, List, Map, Nat, Option, Result)
 --| The tallies `solvePart2` compares are how often each guard was asleep at
 --| each minute.
 theorem pairCounted ∀ (naps: List Nap):
-    Counted [for nap in naps, minute in nap.minutes => (nap.guard, minute)].toBag (((guard, minute)) =>
+    Counted [for nap in naps, minute in nap.minutes => (nap.guard, minute)].toBag ((guard, minute) =>
       timesAsleep naps guard minute) :=
-  ((guard, minute)) =>
+  (guard, minute) =>
     Eq.trans
       (Bag.countFromList [for nap in naps, minute in nap.minutes => (nap.guard, minute)] (guard, minute))
       (pairsCount naps guard minute)

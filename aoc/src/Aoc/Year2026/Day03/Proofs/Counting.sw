@@ -98,7 +98,7 @@ theorem countedPair ∀ (trees: List Location)
       let (canBe, completes) := kept.read
       let (isTop, isAllowed) := (picks topLeft topRight before).forward canBe
       (isTop, isAllowed, (completesSquareReads trees topLeft topRight leftTree rightTree).forward completes),
-    backward = ((isTop, isAllowed, allTrees)) =>
+    backward = (isTop, isAllowed, allTrees) =>
       let leftTree: topLeft ∈ trees :=
         allTrees topLeft ((memCorners topLeft top topLeft).backward (Inl (byComputing, byComputing)))
       let rightTree: topRight ∈ trees :=
@@ -139,7 +139,7 @@ theorem memCountedSquares ∀ (trees: List Location)
             (countedPair trees ordered canBeTopRight allowed picks topLeft topRight).forward counted
           rewrite <- same then
             ((topEdged _).backward (topLeft, topRight.minus topLeft, isTop, isAllowed, byComputing), allTrees),
-    backward = ((isShape, allTrees)) =>
+    backward = (isShape, allTrees) =>
       let (topLeft, top, isTop, isAllowed, same) := (topEdged corners).forward isShape
       let topRight := topLeft + top
       let sameEdge: topRight.minus topLeft = top := coordsExt _ _ (arithmetic) (arithmetic)
@@ -246,10 +246,10 @@ theorem strictlyRightFinds: Finds (topLeft topRightCandidate => topRightCandidat
   picks = topLeft topRight before => { forward = right => ((arithmetic, cases), ()), backward = top => arithmetic },
   topEdged = corners =>
     {
-      forward = ((start, edge, nonZero, same)) =>
+      forward = (start, edge, nonZero, same) =>
         let (topLeft, top, isTop, _, sameSquare) := topEdgeExists start edge nonZero
         (topLeft, top, isTop, (), Eq.trans same sameSquare.flipped),
-      backward = ((topLeft, top, isTop, _, same)) => (topLeft, top, topEdgeNonZero top isTop, same)
+      backward = (topLeft, top, isTop, _, same) => (topLeft, top, topEdgeNonZero top isTop, same)
     }
 }
 
@@ -260,9 +260,9 @@ theorem levelFinds: Finds (topLeft topRightCandidate => topRightCandidate.y == t
     { forward = level => ((cases, arithmetic), arithmetic), backward = top => arithmetic },
   topEdged = corners =>
     {
-      forward = ((start, edge, nonZero, aligned, same)) =>
+      forward = (start, edge, nonZero, aligned, same) =>
         let (topLeft, top, isTop, level, sameSquare) := topEdgeExists start edge nonZero
         (topLeft, top, isTop, level aligned, Eq.trans same sameSquare.flipped),
-      backward = ((topLeft, top, isTop, level, same)) => (topLeft, top, topEdgeNonZero top isTop, Inr level, same)
+      backward = (topLeft, top, isTop, level, same) => (topLeft, top, topEdgeNonZero top isTop, Inr level, same)
     }
 }

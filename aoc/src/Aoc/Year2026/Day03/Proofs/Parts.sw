@@ -57,7 +57,7 @@ theorem withSameTrees ∀ [isTree otherIsTree: Location → Prop]
     forward = member =>
       let (isShape, allTrees) := (exactly corners).forward member
       (isShape, at corner => (same at).forward (allTrees at corner)),
-    backward = ((isShape, allTrees)) =>
+    backward = (isShape, allTrees) =>
       (exactly corners).backward (isShape, at corner => (same at).backward (allTrees at corner))
   }
 

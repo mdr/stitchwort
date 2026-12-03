@@ -104,7 +104,7 @@ theorem firstThreeCorrect ∀ (descending: Bool) (ids: List ContainerId) (ranked
     TopThree descending ids answer :=
   match ranked with
     | [(a, countA), (b, countB), (c, countC), ..rest] =>
-      match untied: rest.any (((_, other)) => other == countC) with
+      match untied: rest.any ((_, other) => other == countC) with
         | False =>
           let (listed, every, distinct) := ranks
           let (aOut, bOut, _, _) := distinct
@@ -165,7 +165,7 @@ theorem firstThreeFails ∀ (descending: Bool) (ids: List ContainerId) (ranked: 
         let three := threeEntries descending ids ranked ranks answer top
         match ranked with
           | [(a, countA), (b, countB), (c, countC), ..rest] =>
-            match tie: rest.any (((_, other)) => other == countC) with
+            match tie: rest.any ((_, other) => other == countC) with
               | True =>
                 let ((d, count), inRest, tied) := (List.anyReads rest _).forward tie
                 let same: count = countC := arithmetic
