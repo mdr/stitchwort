@@ -1,5 +1,5 @@
 {
-  "next": 5735,
+  "next": 5741,
   "tickets": [
     {
       "id": 47,
@@ -39600,12 +39600,12 @@
     {
       "id": 5731,
       "title": "Design: set operators ⊆, ∪, ∩ (and ∖, ⊂?) in the language, at proposition and Bool levels",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5731",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.\n\n11:51: Fable note done (lane/SW-5731 eb1a7ef94, 9 min): ⊆ beside ∈ (Prop, Bool via isSubset); ∪ ∩ lawful interfaces beside +/-; Unicode only. D3930-D3932 on the page. Stages: 1 ⊆⊇ (Opus 50), 2 ∪∩ (Opus 50), 3 std lemmas, 4 lint+sweep, 5 guide/VS Code, 6 ∖ ∅ design. Merge after the current verifier. Model result: Fable, worked, 9 min (est. 50).\n\nD3930 (Matt, 3 Dec 11:53): accept rec: ⊆ is the proposition, decided by isSubset as a Bool.\n\nD3931 (Matt, 3 Dec 11:53): accept rec: lawful Union and Intersect interfaces, Set instances only.",
+      "body": "Matt, 3 Dec: 'I'd be interested in supporting adding these operators to the language: ⊆, ∪, ∩ - Possibly at both proposition and bool levels.' Fable paper design lane; D3930-D3933.\n\n11:51: Fable note done (lane/SW-5731 eb1a7ef94, 9 min): ⊆ beside ∈ (Prop, Bool via isSubset); ∪ ∩ lawful interfaces beside +/-; Unicode only. D3930-D3932 on the page. Stages: 1 ⊆⊇ (Opus 50), 2 ∪∩ (Opus 50), 3 std lemmas, 4 lint+sweep, 5 guide/VS Code, 6 ∖ ∅ design. Merge after the current verifier. Model result: Fable, worked, 9 min (est. 50).\n\nD3930 (Matt, 3 Dec 11:53): accept rec: ⊆ is the proposition, decided by isSubset as a Bool.\n\nD3931 (Matt, 3 Dec 11:53): accept rec: lawful Union and Intersect interfaces, Set instances only.\n\nD3932 (Matt, 11:53): accept rec: Unicode only. Stages SW-5735 SW-5736 SW-5737 SW-5738 SW-5739 SW-5740.\n\nD3932 (Matt, 11:53): accept rec: Unicode only. Stages SW-5735 to SW-5740.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39645,6 +39645,84 @@
       "labels": [],
       "epic": "audit-fuzzing",
       "body": "From SW-5715 (Fable). Friction from SW-5715; DeepSeek/Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5735,
+      "title": "Set operators stage 1: ⊆ and ⊇ as the proposition ∀ (x ∈ a) => x ∈ b, decided by isSubset as a Bool; tokens, precedence, subset.rs, printer, Rust formatter, tools/fmt refuses, syntax.md",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5735",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Fable today (design said Opus), 50 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5736,
+      "title": "Set operators stage 2: ∪ and ∩ via lawful Union and Intersect interfaces in std/Set, Set instances, elaboration beside ++, printer, Map/List error notes",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). After stage 1 (shared lexer/parser tables). Fable/Opus, 50 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5737,
+      "title": "Set operators stage 3: std lemmas stated with ⊆ ∪ ∩",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Sonnet, 30 min, after stage 2.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5738,
+      "title": "Set operators stage 4: a subset lint and a sweep of the 32 long forms (∀ (x ∈ a) => x ∈ b) in std, aoc, tools",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). DeepSeek, 30 min, after stage 1.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5739,
+      "title": "Set operators stage 5: guide chapters, a feature-tour page, typing ⊆ ∪ ∩ in VS Code",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5740,
+      "title": "Set operators stage 6 (design): ∖ and ∅ as a third lawful interface; Bag's union, intersection and subset",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
