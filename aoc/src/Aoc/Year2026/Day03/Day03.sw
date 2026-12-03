@@ -6,8 +6,45 @@
 --| The tests are in `Aoc.Year2026.Day03.Tests` (Tests/).
 
 namespace Aoc.Year2026.Day03
-import Std (Fail, IO)
+import Aoc.Common (Position, parseGrid)
+import Std (Fail, IO, List, Map, NonEmptyList, Option, Parse, Set, Text)
+import Std.Parse (char)
 
 def main(): {IO, Fail} () :=
-  let input := IO.readAll()
-  IO.print "Read ${input.length} characters; not solved yet"
+  let forest := IO.readAll() |> parseForest
+  IO.print "Part 1: ${solvePart1 forest}"
+
+type Spot = | Tree | Ground
+
+--| Where the trees are, and the same trees by row, left to right, to find
+--| the trees right of one quickly.
+type Forest = { trees: Set Position, rows: Map Nat (NonEmptyList Position) }
+
+def spot(): {Parse Char} Spot := Parse.oneOf [() => (char '#'; Tree), () => (char '.'; Ground)]
+
+--| The puzzle input: one row of spots per line, every row as long as the
+--| first.
+def parseForest (input: Text): {Fail} Forest :=
+  let trees := parseGrid input spot |> .positionsWhere (== Tree)
+  { trees = trees.toSet, rows = trees.groupBy .row }
+
+def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees
+
+--| The trees further right in a tree's row.
+def Forest.rightOf (forest: Forest) (tree: Position): List Position := match forest.rows.get tree.row with
+  | Some row => row.toList.filter (.column > tree.column)
+  | None => []
+
+--| How many squares have this tree as their top left corner. Each tree
+--| further right in its row is a top right corner that sets the side, so
+--| the bottom two corners are where they must be.
+def Forest.squaresFrom (forest: Forest) (topLeft: Position): Nat :=
+  forest.rightOf topLeft
+    |> .count (topRight =>
+      let bottom := topLeft.row + (topRight.column - topLeft.column)
+      forest.hasTree { row = bottom, column = topLeft.column }
+        && forest.hasTree { row = bottom, column = topRight.column })
+
+--| Part 1: the squares with a tree at each corner, each counted once, from
+--| its top left corner.
+def solvePart1 (forest: Forest): Nat := forest.trees.toList.sumBy forest.squaresFrom
