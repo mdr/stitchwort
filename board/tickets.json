@@ -1,5 +1,5 @@
 {
-  "next": 5807,
+  "next": 5813,
   "tickets": [
     {
       "id": 47,
@@ -39086,7 +39086,7 @@
       "where": "SW-5693",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 30 min; 5b (Opus, 90 min) only if a third or more saved.\n\n13:43 3 Dec: Fable lane, est. 35 min.",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 30 min; 5b (Opus, 90 min) only if a third or more saved.\n\n13:43 3 Dec: Fable lane, est. 35 min.\n\n13:51: lane done (b67a895f4, ~8 min, est. 35): recommend 5b (orchestrator's call: yes). Stages SW-5807 SW-5808 SW-5809 SW-5810 SW-5811. Idea SW-5811. Model result: Fable, worked, 8 min (est. 35). Merge after SW-5779 verifier.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40606,6 +40606,84 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5779 (Fable). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5807,
+      "title": "Stage 5b.1: split-order replay test (a day's library list loaded alone, then the rest; f.time held by a file not in the list); fix the bundle build if it fails",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 30 min. Safe first.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5808,
+      "title": "Stage 5b.2: the web build writes std.cache/ (one gzipped entry per library file + index) and each day's library list in the AoC cache index; LibraryBundle takes entries in parts",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 40 min. After 5b.1.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5809,
+      "title": "Stage 5b.3: the language server starts with part of the library (LiveProject::new_except loads all today); never elaborate against a partial library; replay the day when the rest lands",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 60 min. After 5b.2.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5810,
+      "title": "Stage 5b.4: page and workers fetch the day's list beside the compiler and the rest after live; remove the one-file bundle",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5811,
+      "title": "Stage 5b.5: measure with task web:load-timing at 10 Mbit/s; update docs/proposals/playground-loading.md §4.5 (projects load the whole library up front)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5812,
+      "title": "Playground idea: first-load library entries without navigation records (~30% of entry size; library_unnavigated exists); check hovers into the library survive",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). After 5b. Sonnet/Fable, 40 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
