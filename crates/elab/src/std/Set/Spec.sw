@@ -474,6 +474,10 @@ theorem Set.foldLeftToList ∀ (s: Set k [ord := o]) (initial: b) (f: b → k �
 theorem Set.countToList ∀ (s: Set k [ord := o]) (p: k → Bool): Set.count s p = List.count (Set.toList s) p :=
   Set.foldLeftToList s 0 (n key => Nat.succIf n (p key))
 
+--| Summing over a set sums over its list of keys.
+theorem Set.sumByToList ∀ (s: Set k [ord := o]) (f: k → Nat): Set.sumBy s f = List.sumBy (Set.toList s) f :=
+  Set.foldLeftToList s 0 (acc key => acc + f key)
+
 --| A set's list of keys holds what the set holds.
 theorem Set.memToList ∀ [auto ord: Ord k] (s: Set k) (key: k): (key ∈ Set.toList s) ↔ (key ∈ s) :=
   Map.memKeys s.items key
