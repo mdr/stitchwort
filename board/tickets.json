@@ -38473,14 +38473,14 @@
     {
       "id": 5650,
       "title": "AoC 2026 day 1 dayBound runs out of resources in the playground (E-RESOURCE), breaking 5 browser tests on main",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5650",
       "labels": [
         "kind:bug"
       ],
       "epic": "editor-playground",
-      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.",
+      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.\n\n09:00 3 Dec: Matt, 'please can you fix the playground?' Opus lane, est. 60 min: fix the checker's depth, not the proof.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
