@@ -1636,6 +1636,36 @@ fn a_time_function_in_a_namespaces_entry_is_not_made_twice() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// A check of everything writes `A`'s entry holding `count.time`, which a
+/// session that loads `B` first would make before `A`'s entry arrives. With
+/// `set_time_functions_apart`, the maker of entries their readers can't
+/// rewrite finds it: the entry is a miss once, written again to depend on
+/// `count.time`, and then every entry is one a session in any order uses.
+#[test]
+fn a_namespaces_entry_rewritten_apart_holds_no_other_namespaces_time_function() {
+    let dir = temp_project("apart-time", SHARED_TIME);
+    let cache = temp_dir("apart-time-cache");
+    let (all, _) = run_target(&dir, &target(&[]), Some(&cache), false);
+    assert_eq!(all.stats.namespace_written, 4);
+    let apart = || {
+        with_stack(STACK, || {
+            let mut session = Session::navigable_for_stack(STACK);
+            session.elab.set_time_functions_apart(true);
+            session.use_check_cache(&cache);
+            let files = DiskFiles { root: dir.clone() };
+            (session.load_project(&files, "p", &target(&[]))).expect("the project checks");
+            let stats = session.elab.check_cache_stats();
+            (stats.late_misses, stats.namespace_written)
+        })
+    };
+    let (late, written) = apart();
+    assert_eq!(late, 1, "the entry that holds `count.time`");
+    assert!(written >= 1);
+    assert_eq!(apart(), (0, 0), "nothing left to rewrite");
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
+}
+
 /// `aoc`'s namespaces each on their own (as `run` and the editor's save
 /// load them), from a cache the whole project wrote.
 #[test]

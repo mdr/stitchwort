@@ -150,6 +150,11 @@ pub struct Options {
     /// (unit, key, entry), put in a project's cache when it is first loaded, or
     /// at the next tick if it is loaded already.
     pub restored: Arc<Mutex<RestoredEntries>>,
+    /// Whether the projects loaded from now on check with
+    /// `Elaborator::set_time_functions_apart`: for the host that makes the
+    /// namespace entries a page ships (`web/bundle-aoc-cache.mjs`), whose
+    /// readers check the project in another order and can't rewrite them.
+    pub time_functions_apart: Arc<AtomicBool>,
     /// For tests: every namespace entry a project's in-memory check cache
     /// (the one used with `library`) is asked for, and whether it had it.
     #[doc(hidden)]
@@ -556,6 +561,7 @@ impl Options {
             exhausted: Arc::default(),
             entry_sink: None,
             restored: Arc::default(),
+            time_functions_apart: Arc::default(),
             namespace_log: None,
             settings: Arc::default(),
             refresh_tokens: false,
@@ -5368,6 +5374,9 @@ impl Checker {
                 &self.options,
             );
             session.elab.set_check_cache(store);
+            (session.elab).set_time_functions_apart(
+                self.options.time_functions_apart.load(Ordering::Relaxed),
+            );
             skip = bundle.left_out.clone();
         }
         if let Some(include) = self.source.files(dir).include_files() {

@@ -21,6 +21,8 @@ pub struct LanguageServer {
     exhausted: Arc<stitchwort_driver::live::Exhausted>,
     /// The server's [`Options::restored`](stitchwort_lsp::Options::restored).
     restored: Arc<std::sync::Mutex<stitchwort_lsp::RestoredEntries>>,
+    /// The server's [`Options::time_functions_apart`](stitchwort_lsp::Options::time_functions_apart).
+    time_functions_apart: Arc<std::sync::atomic::AtomicBool>,
 }
 
 #[wasm_bindgen]
@@ -36,13 +38,29 @@ impl LanguageServer {
         let library = options.library.clone();
         let exhausted = options.exhausted.clone();
         let restored = options.restored.clone();
+        let time_functions_apart = options.time_functions_apart.clone();
         Ok(LanguageServer {
             inner: stitchwort_lsp::Inline::new(options, projects.clone())?,
             projects,
             library,
             exhausted,
             restored,
+            time_functions_apart,
         })
+    }
+
+    /// For the build's maker of a project's shipped entries
+    /// (`web/bundle-aoc-cache.mjs`), before the project is added: an entry
+    /// restored that holds a step-count function (`f.time`) of a definition
+    /// outside its namespace is not used, and the namespace is checked and
+    /// its entry written again to depend on `f.time`. Which entry holds
+    /// `f.time` follows the order the namespaces were checked in; a reader
+    /// who opens another day checks them in another order, and makes
+    /// `f.time` before the entry that holds it arrives, which then can't be
+    /// used. Checked again with this until nothing is written, the entries
+    /// replay in any order.
+    pub fn set_time_functions_apart(&self, on: bool) {
+        (self.time_functions_apart).store(on, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// An entry of the project in `root`'s check cache that an earlier
