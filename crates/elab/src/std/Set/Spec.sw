@@ -685,6 +685,26 @@ theorem Set.sizeInsertNew ∀ [auto ord: Ord k] (s: Set k) (key: k)
     Set.size (Set.insert s key) = Set.size s + 1 :=
   rewrite Map.sizeInsert s.items key (), absent
 
+--| Inserting adds at most one key.
+theorem Set.sizeInsertAtMost ∀ [auto ord: Ord k] (s: Set k) (key: k): Set.size (Set.insert s key) ≤ Set.size s + 1 :=
+  match c: Set.contains s key with
+    | True => rewrite Set.sizeInsert s key, c then arithmetic
+    | False => rewrite Set.sizeInsertNew s key c then arithmetic
+
+--| Inserting never takes a key away.
+theorem Set.sizeInsertAbove ∀ [auto ord: Ord k] (s: Set k) (key: k): Set.size s ≤ Set.size (Set.insert s key) :=
+  Map.sizeInsertAbove s.items key ()
+
+theorem Set.sizeFoldInsertAtMost ∀ [auto ord: Ord k] (xs: List k) (s: Set k):
+    Set.size (List.foldLeft xs s (set key => Set.insert set key)) ≤ Set.size s + xs.length :=
+  match xs with
+    | [] => arithmetic
+    | [x, ..rest] => arithmetic [Set.sizeFoldInsertAtMost rest (Set.insert s x), Set.sizeInsertAtMost s x]
+
+--| A list's set has at most as many keys as the list has elements.
+theorem Set.sizeFromList ∀ [auto ord: Ord k] (xs: List k): Set.size xs.toSet ≤ xs.length :=
+  arithmetic [Set.sizeFoldInsertAtMost xs Set.empty]
+
 --| Removing a key the set holds takes one away.
 theorem Set.sizeRemovePresent ∀ [auto ord: Ord k] (s: Set k) (key: k)
     (present: key ∈ s):
