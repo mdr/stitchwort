@@ -1,5 +1,5 @@
 {
-  "next": 5654,
+  "next": 5656,
   "tickets": [
     {
       "id": 47,
@@ -38523,6 +38523,32 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From the AoC session for Matt (3 Dec). 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw) has [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other], where row: NonEmptyList Location (from groupBy). Writing 'other in row' gives E-TYPE-MISMATCH (expected List _a): generators lower to List.filterMap/flatMap in crates/syntax/src/lower/comprehension.rs, before types are known. Wanted: a NonEmptyList generator iterates its items; the result is still a List. Tell the AoC session when it lands.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5654,
+      "title": "Comprehension hover shows List.map for a NonEmptyList source, without the toList it is read through",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Found by SW-5653: crates/driver/src/comprehension_hover.rs works from text alone; for a NonEmptyList generator source it shows a call that isn't the real term.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5655,
+      "title": "Hint: drop .toList on a NonEmptyList comprehension generator source",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "Found by SW-5653: x in xs.toList with xs a NonEmptyList can drop .toList; same term.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
