@@ -39223,15 +39223,20 @@
     {
       "id": 5704,
       "title": "Declared times for std's Map and Set (get, insert, contains, fromList, …): general design, then implement, so AoC 2026 day 3's solvers get O (n * n * log2 n) bounds",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5704",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.\n\n11:09 3 Dec: phase 2 started (Matt: top priority for the next 2-3 h).\n\n11:39: tier 1 merged (fbb3595b5, f6ad3ec54, d0c536f4c); hashes moved only for Map.insertWithTime restatement and dependent Bag times (statements unchanged). Day 3 still E-NO-TIME: blocked on  (parameterised instances). Probe with day 3's shape proves O(n*n*log2 n) for a parameterless key. Model result: Fable, worked, 30 + 30 min (est. 30 + 75).",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.\n\n11:09 3 Dec: phase 2 started (Matt: top priority for the next 2-3 h).\n\n11:39: tier 1 merged (fbb3595b5, f6ad3ec54, d0c536f4c); hashes moved only for Map.insertWithTime restatement and dependent Bag times (statements unchanged). Day 3 still E-NO-TIME: blocked on  (parameterised instances). Probe with day 3's shape proves O(n*n*log2 n) for a parameterless key. Model result: Fable, worked, 30 + 30 min (est. 30 + 75).\n\nTier 1 verified on main (check --std of 5 files, prelude/projects hashes, cost_audit).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "c0d3a1c46",
+        "fbb3595b5",
+        "f6ad3ec54",
+        "d0c536f4c"
+      ]
     },
     {
       "id": 5705,
