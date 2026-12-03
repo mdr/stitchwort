@@ -40,7 +40,7 @@ theorem memPairsOrdered ∀ (rel: a → a → Prop) (xs: List a)
     (oneWay: ∀ (x y: a) => rel x y → rel y x → Void) (first second: a):
     (first, second) ∈ xs.pairs ↔ first ∈ xs ∧ second ∈ xs ∧ rel first second :=
   match xs, ordered with
-    | [], _ => { forward = .impossible, backward = ((member, _, _)) => member.impossible }
+    | [], _ => { forward = .impossible, backward = (member, _, _) => member.impossible }
     | [x, ..rest], (afterX, more) =>
       let later := memPairsOrdered rel rest more oneWay first second
       {
@@ -51,7 +51,7 @@ theorem memPairsOrdered ∀ (rel: a → a → Prop) (xs: List a)
             | Inr inPairs =>
               let (firstInRest, secondInRest, related) := later.forward inPairs
               (Inr firstInRest, Inr secondInRest, related),
-        backward = ((firstIn, secondIn, related)) =>
+        backward = (firstIn, secondIn, related) =>
           (List.memPairsCons first second x rest).backward
             (match firstIn, secondIn with
               | Inl firstIsX, Inl secondIsX =>

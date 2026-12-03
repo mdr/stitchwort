@@ -18,16 +18,14 @@ type Forest = { trees: Set Location, treesInReadingOrder: List Location }
 
 def Forest.fromTrees (trees: List Location): Forest := { trees = trees.toSet, treesInReadingOrder = trees }
 
-def Forest.hasTree (forest: Forest) (at: Location): Bool := at ∈ forest.trees
-
 def Forest.completesSquare (forest: Forest) (topLeft topRight: Location): Bool :=
   let down := topRight.minus topLeft |> .turnRight
   let bottomLeft := topLeft + down
   let bottomRight := topRight + down
-  forest.hasTree bottomLeft && forest.hasTree bottomRight
+  bottomLeft ∈ forest.trees && bottomRight ∈ forest.trees
 
 def Forest.countSquares (forest: Forest) (canBeTopRight: Location → Location → Bool): Nat :=
-  forest.treesInReadingOrder.pairs.count (((topLeft, topRightCandidate)) =>
+  forest.treesInReadingOrder.pairs.count ((topLeft, topRightCandidate) =>
     canBeTopRight topLeft topRightCandidate && forest.completesSquare topLeft topRightCandidate)
 
 def solvePart1 (trees: List Location): Nat :=

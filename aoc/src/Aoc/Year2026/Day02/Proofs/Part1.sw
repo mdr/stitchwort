@@ -22,7 +22,7 @@ theorem firstSixDistance ∀ (place: Nat)
     (waypointsAfter place).findIndex 6 (== target) = Some (distanceTo (colorAt place) target - 1) :=
   let checked :=
     Finite.check
-      (((at, target)) =>
+      ((at, target) =>
         (waypointsAfter at.toNat).findIndex 6 (== target) == Some (distanceTo (colorAt at.toNat) target - 1))
       byComputing
       (Fin.ofNatLt 6 place small, target)

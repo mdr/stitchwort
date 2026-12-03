@@ -25,7 +25,7 @@ theorem memLocationsOf ∀ [auto eq: DecEq a] (rows: List (List a)) (wanted: a) 
     forward = member =>
       let (position, inPositions, same) := List.memMapElim Position.toCoords location _ member
       (position, same.flipped, (memPositionsOf rows wanted position).forward inPositions),
-    backward = ((position, same, found)) =>
+    backward = (position, same, found) =>
       rewrite same then List.memMap _ position ((memPositionsOf rows wanted position).backward found) Position.toCoords
   }
 
@@ -38,9 +38,9 @@ theorem treeAtCell ∀ (input: Text) (location: Location):
     TreeAt input location
       ↔ ∃ (position: Position) => location = position.toCoords ∧ cellAt (mapRows input) position = Some '#' :=
   {
-    forward = ((row, column, line, same, atRow, atColumn)) =>
+    forward = (row, column, line, same, atRow, atColumn) =>
       ({ row, column }, same, rewrite List.getMap input.lines Text.toList row, atRow then atColumn),
-    backward = ((position, same, found)) =>
+    backward = (position, same, found) =>
       let (chars, atRow, atColumn) := cellAtElim (mapRows input) position '#' found
       let lineRead: (input.lines.get position.row).map Text.toList = Some chars :=
         rewrite <- List.getMap input.lines Text.toList position.row then atRow

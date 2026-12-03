@@ -80,7 +80,7 @@ type Moment = { position: Nat, frequency: Int }
 def Moment.firstPass (changes: NonEmptyList Int): List Moment :=
   (changes.toList.scanLeft 0 (+)).toList.take changes.length
     |> .withIndex
-    |> .map (((position, frequency)) => { position, frequency })
+    |> .map ((position, frequency) => { position, frequency })
 
 --| A frequency's place on the repeat lines, as `(group, level)`, for passes
 --| whose net change is `net` (not 0). Measured the way the passes go, its

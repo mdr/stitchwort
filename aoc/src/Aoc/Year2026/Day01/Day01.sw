@@ -22,6 +22,6 @@ def idCounts (ids: List ContainerId): List (ContainerId, Nat) := ids.toBag.entri
 --| third and the fourth leaves the three unsettled, so that fails.
 def productOfFirstThree (ranked: List (ContainerId, Nat)): {Fail} Nat := match ranked with
   | [(first, _), (second, _), (third, count), ..rest] =>
-    if rest.any (((_, other)) => other == count) then Fail.fail "the third and fourth IDs in the ranking tie"
+    if rest.any ((_, other) => other == count) then Fail.fail "the third and fourth IDs in the ranking tie"
     else first.value * second.value * third.value
   | _ => Fail.fail "there are fewer than three different IDs"

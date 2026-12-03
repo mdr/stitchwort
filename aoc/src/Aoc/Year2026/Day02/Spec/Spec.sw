@@ -33,7 +33,7 @@ theorem alwaysFound ∀ (position: Nat) (target: Color): (waypointsAfter positio
   let small := Nat.modLess position 6 arithmetic
   let place := Fin.ofNatLt 6 (position % 6) small
   let found :=
-    Finite.check (((place, target)) => (waypointsAfter place.toNat).findIndex 6 (== target) |> .isSome) byComputing (
+    Finite.check ((place, target) => (waypointsAfter place.toNat).findIndex 6 (== target) |> .isSome) byComputing (
       place,
       target
     )

@@ -80,7 +80,7 @@ theorem guardKeys ∀ (naps: List Nap) (winners: List (GuardId, NonEmptyList Nap
     (found: (naps.filter (.length > 0)
       |> .groupBy .guard
       |> .toList
-      |> .maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length))
+      |> .maxAllBy ((_, guardNaps) => guardNaps.sumBy .length))
       = winners):
     (naps.filter (.length > 0) |> .groupBy .guard).maxKeysBy (_ guardNaps => guardNaps.sumBy .length)
       = winners.map Pair.fst :=
@@ -91,7 +91,7 @@ theorem guardEntry ∀ (naps: List Nap) (guard: GuardId) (guardNaps: NonEmptyLis
     (won: (guard, guardNaps) ∈ (naps.filter (.length > 0)
       |> .groupBy .guard
       |> .toList
-      |> .maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length))):
+      |> .maxAllBy ((_, guardNaps) => guardNaps.sumBy .length))):
     Map.get (naps.filter (.length > 0) |> .groupBy .guard) guard = Some guardNaps :=
   let (inList, _) := (List.memMaxAllBy _ _ (guard, guardNaps)).forward won
   (Map.memToList _ guard guardNaps).forward inList
@@ -112,7 +112,7 @@ theorem part1Correct ∀ (naps: List Nap) (answer: Nat)
     (solved: Fail.toResult (() => solvePart1 naps) = Ok answer):
     Strategy1 naps answer :=
   let byGuard := naps.filter (.length > 0) |> .groupBy .guard
-  match sleepiest: byGuard.toList.maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length) with
+  match sleepiest: byGuard.toList.maxAllBy ((_, guardNaps) => guardNaps.sumBy .length) with
     | [(guard, guardNaps)] =>
       let keys := guardKeys naps [(guard, guardNaps)] sleepiest
       let there := guardEntry naps guard guardNaps (rewrite sleepiest then Inl byComputing)
@@ -151,7 +151,7 @@ theorem part1Fails ∀ (naps: List Nap):
   {
     forward = (message, failed) =>
       (answer, (best, bestMinute, _, beatsGuards, beatsMinutes, _)) =>
-        match sleepiest: byGuard.toList.maxAllBy (((_, guardNaps)) => guardNaps.sumBy .length) with
+        match sleepiest: byGuard.toList.maxAllBy ((_, guardNaps) => guardNaps.sumBy .length) with
           | [] =>
             let keys := guardKeys naps [] sleepiest
             positiveWins (guardScores naps) best (beaterSlept naps best beatsGuards) keys
