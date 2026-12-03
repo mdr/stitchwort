@@ -39029,15 +39029,18 @@
     {
       "id": 5689,
       "title": "Playground loading stage 1: show the day's own file first (before the project archive and check results), with wording and request priorities",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5689",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 45 min.\n\n13:15 3 Dec: Fable build lane, est. 50 min.\n\n13:42: lane done (524f21ccf, 27 min, est. 50): code in colour on a 10 Mbit/s first visit 3.1-3.8 → 0.5-0.7 s (measured, local Pages-like serving); live unchanged. Compiler held until first sight (cap 3 s). Pill wording 'Downloading the compiler: 2.1 of 17.2 MB · hovers and errors follow' kept as orchestrator's call. Fable review running. Findings SW-5788 SW-5789 SW-5790 SW-5791 SW-5792.\n\nFable review: merge after fix (loadProject race saves one project's file as another's edit); sent back. Findings SW-5796 SW-5797, SW-5790 extended.",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 45 min.\n\n13:15 3 Dec: Fable build lane, est. 50 min.\n\n13:42: lane done (524f21ccf, 27 min, est. 50): code in colour on a 10 Mbit/s first visit 3.1-3.8 → 0.5-0.7 s (measured, local Pages-like serving); live unchanged. Compiler held until first sight (cap 3 s). Pill wording 'Downloading the compiler: 2.1 of 17.2 MB · hovers and errors follow' kept as orchestrator's call. Fable review running. Findings SW-5788 SW-5789 SW-5790 SW-5791 SW-5792.\n\nFable review: merge after fix (loadProject race saves one project's file as another's edit); sent back. Findings SW-5796 SW-5797, SW-5790 extended.\n\nMerged; web/ on main identical to the lane's tested tree (8 browser tests passed there). Model result: Fable, needed fixes (loadProject race from review), 27+4 min (est. 50).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "524f21ccf",
+        "d90048589"
+      ]
     },
     {
       "id": 5690,
@@ -39081,7 +39084,7 @@
     {
       "id": 5693,
       "title": "Playground loading stage 5a: size a per-namespace split of std's check results (report only)",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5693",
       "labels": [],
@@ -39089,7 +39092,9 @@
       "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 30 min; 5b (Opus, 90 min) only if a third or more saved.\n\n13:43 3 Dec: Fable lane, est. 35 min.\n\n13:51: lane done (b67a895f4, ~8 min, est. 35): recommend 5b (orchestrator's call: yes). Stages SW-5807 SW-5808 SW-5809 SW-5810 SW-5811. Idea SW-5811. Model result: Fable, worked, 8 min (est. 35). Merge after SW-5779 verifier.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "b67a895f4"
+      ]
     },
     {
       "id": 5694,
