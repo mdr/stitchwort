@@ -18,7 +18,8 @@
 --| frame; `Heading.toDirection` converts. Only turning a `Coords` and
 --| stepping it along a `Heading` ask the frame, and "clockwise" means
 --| clockwise as drawn in both. The proofs are in `Aoc.Common.Proofs`
---| (Proofs/Plane.sw), the tests in `Aoc.Common.Tests` (Tests/Plane.sw).
+--| (Proofs/Plane.sw; the time bounds in Proofs/PlaneCost.sw), the tests in
+--| `Aoc.Common.Tests` (Tests/Plane.sw).
 
 namespace Aoc.Common
 import Std (Add, Bool, Int, List, Nat, NonEmptyList, Option)
