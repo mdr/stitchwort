@@ -12,17 +12,12 @@ namespace Aoc.Year2026.Day02.Spec
 import Aoc.Year2026.Day02 (..)
 import Std (Eq, Fin, Finite, List, Nat, NonEmptyList, Option, Stream, Void)
 
---| The waypoints' colours, from waypoint 0, forever.
 def waypoints: Stream Color := Stream.cycle { head = Red, tail = [Orange, Yellow, Green, Blue, Violet] }
 
---| The colour of the waypoint at a position.
 def colorAt (position: Nat): Color := waypoints.at position
 
---| The waypoints after a position, the next one first.
 def waypointsAfter (position: Nat): Stream Color := waypoints.drop (position + 1)
 
---| The waypoints after a position are those after its place in the first
---| six, as the colours repeat every six.
 theorem waypointsAfterLaps ∀ (position: Nat): waypointsAfter position = waypointsAfter (position % 6) :=
   Stream.ext _ _ (ahead =>
     rewrite Stream.dropAt waypoints (position + 1) ahead, Stream.dropAt waypoints (position % 6 + 1) ahead then
@@ -50,8 +45,6 @@ def nextOf (position: Nat) (target: Color): Nat := match found: (waypointsAfter 
   | Some ahead => position + ahead + 1
   | None => Void.absurd (alwaysFound position target found)
 
---| The waypoint where the robot ends up, following the program from a
---| position: each instruction's move in turn.
 def simulateRobot (position: Nat) (program: Program): Nat := program.foldLeft position nextOf
 
 --| Each move goes at least as far as any instruction still to come would

@@ -9,12 +9,10 @@ import Aoc.Year2026.Day02 (..)
 import Aoc.Year2026.Day02.Spec (..)
 import Std (DecEq, Eq, Fin, Finite, List, Nat, Option, Stream)
 
---| A waypoint has the colour of its place in the first six.
 theorem colorLaps ∀ (position: Nat): colorAt position = colorAt (position % 6) := calc waypoints.at position
   _ = waypoints.at (position / 6 * 6 + position % 6) := Eq.cong waypoints.at (Nat.divModEq position 6)
   _ = waypoints.at (position % 6) := Stream.cycleAtLaps _ (position / 6) (position % 6)
 
---| Every move goes at least one waypoint on.
 theorem distancePositive ∀ (here target: Color): 1 ≤ distanceTo here target := cases here, target
 
 --| From each of the first six waypoints, the search finds the target where
@@ -60,7 +58,6 @@ theorem movesAgree ∀ (position: Nat) (program: Program):
       let later := movesAgree (nextOf position next) rest
       rewrite List.sumByCons then rewrite landed at later then arithmetic [moved, later]
 
---| Part 1's answer is where the robot ends up, starting at waypoint 0.
 theorem part1Correct ∀ (program: Program): solvePart1 program = simulateRobot (position := 0) program :=
   let fromStart := movesAgree (position := 0) program
   arithmetic [fromStart]

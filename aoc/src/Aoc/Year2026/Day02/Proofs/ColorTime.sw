@@ -6,5 +6,4 @@ namespace Aoc.Year2026.Day02.Proofs
 import Aoc.Year2026.Day02 (..)
 import Std (Nat)
 
---| `Color.index` is one call, whichever colour it is given.
 theorem Color.indexTime ∀ (color: Color): Color.index.time color = 1 := cases color

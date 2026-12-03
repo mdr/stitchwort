@@ -49,7 +49,6 @@ theorem sortedFurthest ∀ (position: Nat) (arranged: Program)
           arithmetic [after other later]
       (farthest, sortedFurthest (nextOf position next) rest restSorted (rewrite landed then after))
 
---| The program put furthest-first is in order of `backFromRed`.
 theorem furthestFirstSorted ∀ (program: Program):
     List.Sorted (x y => x.backFromRed <= y.backFromRed) (furthestFirst program) :=
   List.sortedCong _ _
@@ -60,7 +59,6 @@ theorem furthestFirstSorted ∀ (program: Program):
       (x y => Ord.leTotal x.backFromRed y.backFromRed)
       program)
 
---| The program put furthest-first is one the Elves' trick allows.
 theorem furthestFirstRearranged ∀ (program: Program): Rearranged program (furthestFirst program) := (
   List.sortOnPerm program .backFromRed,
   sortedFurthest (position := 0) (furthestFirst program) (furthestFirstSorted program) (_ _ => arithmetic)
@@ -96,8 +94,6 @@ theorem furthestUnique ∀ (position: Nat) (a b: Program)
       let tails: List.Perm xs ys := p => rewrite heads at same then arithmetic [same p]
       rewrite heads, furthestUnique (nextOf position y) xs ys tails (rewrite heads at xsFurthest) ysFurthest
 
---| Part 2 is correct: whichever order the Elves' trick gives, `solvePart2`
---| is where the robot ends up following it.
 theorem part2Correct ∀ (program arranged: Program)
     (rearranged: Rearranged program arranged):
     solvePart2 program = simulateRobot (position := 0) arranged :=
