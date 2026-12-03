@@ -2237,7 +2237,7 @@ impl Walk<'_> {
                 }
                 if args.len() != takes {
                     return Err(format!(
-                        "it applies `{}` to {} arguments where it takes {takes}: a partly \
+                        "it applies `{}` to {} arguments where it takes {takes}: a \
                          function it returns has no known cost",
                         def.name(),
                         args.len(),
