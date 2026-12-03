@@ -1,5 +1,5 @@
 {
-  "next": 5746,
+  "next": 5749,
   "tickets": [
     {
       "id": 47,
@@ -39532,7 +39532,7 @@
         "kind:bug"
       ],
       "epic": "proof-automation",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F8. Fix in crates/elab/src/time.rs: building a dictionary stores functions and calls none, so a partly applied function only stored should cost its arguments; methods are charged where called. Audit shapes: pair key, parameterised record key. Fable today. Then tell the AoC session (day 3 blocked).\n\n11:39 3 Dec: Fable build lane, est. 50 min (Matt: day 3 top priority).",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F8. Fix in crates/elab/src/time.rs: building a dictionary stores functions and calls none, so a partly applied function only stored should cost its arguments; methods are charged where called. Audit shapes: pair key, parameterised record key. Fable today. Then tell the AoC session (day 3 blocked).\n\n11:39 3 Dec: Fable build lane, est. 50 min (Matt: day 3 top priority).\n\n12:10: lane done (6edc473b8, 30 min, est. 50): partly applied definitions cost their args where built; dictionary-only methods; stored args not charged twice; fixes a live under-count for f (g expensive) passed as a function. Day 3 solvePart1/2.time now derived (probe scratch sw-5726/TimeProbe.sw). No hashes moved. Fable review running. Findings SW-5746 SW-5747 SW-5748.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39790,6 +39790,45 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5746,
+      "title": "Time functions: a definition returning a closure after all its own parameters (addTo n alone) is refused; exact rule: its time once where built, then the closure's calls",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5726 (Fable). Matters when an instance field is written that way. Fable/Opus, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5747,
+      "title": "std: bound Pair.compareWith.time and List.compareLex.time by the parts' comparison bounds",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5726 (Fable). Saves each AoC day redoing it; day 3 needs the pair case. Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5748,
+      "title": "cost_audit: a quiet mode printing only mismatches (--no-capture prints tens of KB)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5726 (Fable). Friction. DeepSeek, 15 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
