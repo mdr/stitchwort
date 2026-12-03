@@ -1049,7 +1049,9 @@ export def area: Shape -> Nat
    * error's), as does `end()`.
    */
   const loading = (() => {
-    const STAGE_ORDER = ["compiler", "compile", "library", "project", "check"];
+    // The project's files arrive while the compiler downloads (SW-5646), and
+    // in less time, so they come first, or their stage would never show.
+    const STAGE_ORDER = ["project", "compiler", "compile", "library", "check"];
     const bar = document.getElementById("load-bar");
     const stages = new Map();
     let over = false;
@@ -1940,23 +1942,51 @@ export def area: Shape -> Nat
     return files;
   }
 
-  /** The project's one-file archive, with the download's progress, or throw if this build has none. */
-  async function fetchProjectBundle(name) {
+  /**
+   * The project's one-file archive, or throw if this build has none. Its
+   * progress is counted in files (of `files`), as the per-file fetches count
+   * it: a file counts once its last byte has arrived.
+   */
+  async function fetchProjectBundle(name, files) {
+    loading.set("project", "Loading the project", 0, files, "files");
     const r = await fetch(projectUrl("project.bundle", name));
     if (!r.ok) throw new Error(`project.bundle: HTTP ${r.status}`);
-    const total = Number(r.headers.get("content-length")) || 0;
     let bytes;
     if (!r.body) {
       bytes = new Uint8Array(await r.arrayBuffer());
     } else {
       const chunks = [];
       let done = 0;
+      // Walks the headers as the bytes arrive: `left` is what is still to
+      // come of the current file's body, or null while in a header.
+      let arrived = 0;
+      let header = [];
+      let left = null;
+      const walk = (chunk) => {
+        for (let i = 0; i < chunk.length; ) {
+          if (left === null) {
+            const nl = chunk.indexOf(10, i);
+            if (nl < 0) { header.push(chunk.subarray(i)); return; }
+            header.push(chunk.subarray(i, nl));
+            const text = header.map((part) => new TextDecoder().decode(part)).join("");
+            header = [];
+            left = Number(text.slice(text.lastIndexOf(" ") + 1)) || 0;
+            i = nl + 1;
+          } else {
+            const take = Math.min(left, chunk.length - i);
+            left -= take;
+            i += take;
+          }
+          if (left === 0) { arrived++; left = null; }
+        }
+      };
       for (const reader = r.body.getReader(); ;) {
         const { value, done: finished } = await reader.read();
         if (finished) break;
         chunks.push(value);
         done += value.length;
-        loading.set("project", "Loading the project", done, total);
+        walk(value);
+        loading.set("project", "Loading the project", Math.min(arrived, files), files, "files");
       }
       bytes = new Uint8Array(done);
       let at = 0;
@@ -1999,28 +2029,44 @@ export def area: Shape -> Nat
       return [await Promise.all(manifest.files.map(get)), await Promise.all((manifest.data ?? []).map(get))];
     };
     if (!bundlePromises.has(name)) bundlePromises.set(name, (async () => {
+      // A file with a saved edit is also asked for on its own, beside the
+      // archive: the edit is compared with the file as served, which a host
+      // may serve anew without rebuilding the archive.
+      const saved = new Map();
+      for (const path of manifest.files) {
+        let edit = null;
+        try { edit = JSON.parse(stored(fileKey(path, name))); } catch {}
+        if (edit && typeof edit.text === "string") saved.set(path, edit);
+      }
+      const asServed = new Map();
+      const fetchEdited = Promise.all([...saved.keys()].map(async (path) => {
+        try {
+          const r = await fetch(projectUrl(path, name));
+          if (r.ok) asServed.set(path, await r.text());
+        } catch {}
+      }));
       // One request for the whole project (SW-5647); the per-file fetches
       // remain for a page built before the archive was, whose fetch fails or
       // whose archive has lost a file.
       let bundle = null;
-      try { bundle = await fetchProjectBundle(name); } catch {}
+      try { bundle = await fetchProjectBundle(name, paths.length); } catch {}
       if (bundle && !paths.every((path) => bundle.has(path))) bundle = null;
       const [texts, data] = bundle
         ? [manifest.files.map((path) => bundle.get(path)), (manifest.data ?? []).map((path) => bundle.get(path))]
         : await fetchFiles();
-      if (bundle) loading.done("project");
-      const bundled = new Map(manifest.files.map((path, i) => [path, texts[i]]));
+      if (bundle) {
+        await fetchEdited;
+        loading.done("project");
+      }
+      const bundled = new Map(manifest.files.map((path, i) => [path, (bundle && asServed.get(path)) ?? texts[i]]));
       const state = { name, manifest, bundled, texts: new Map(bundled), stale: new Map(), dropped: [], day: 0, open: "",
                       openTabs: [], expanded: new Set(), tree: null, errors: new Set(), namespaceOf: new Map(), carets: new Map(),
                       examples: new Map(), data };
-      for (const path of manifest.files) {
-        let saved = null;
-        try { saved = JSON.parse(stored(fileKey(path, name))); } catch {}
-        if (!saved || typeof saved.text !== "string") continue;
-        if (saved.text === bundled.get(path)) { forget(fileKey(path, name)); continue; }
-        state.texts.set(path, saved.text);
+      for (const [path, edit] of saved) {
+        if (edit.text === bundled.get(path)) { forget(fileKey(path, name)); continue; }
+        state.texts.set(path, edit.text);
         // The bundled file changed since the edit: keep the edit, and ask.
-        if (saved.from !== shortHash(bundled.get(path))) state.stale.set(path, saved.from);
+        if (edit.from !== shortHash(bundled.get(path))) state.stale.set(path, edit.from);
       }
       try {
         const prefix = `${keysOf(name)}file.`;
