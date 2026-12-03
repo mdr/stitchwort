@@ -39730,12 +39730,12 @@
     {
       "id": 5741,
       "title": "Design: how time bounds read: O sugar for auto parameters, comparison-cost assumptions (at most c, not exactly c), hover lines; rewrite of std's Set/Map/Bag bounds as the target",
-      "status": "doing",
+      "status": "review",
       "agent": "Fable",
       "where": "SW-5741",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'it would be nice to have better sugar for some of these bounds because it reads pretty hard to understand as it stands' (on Set.fromListTimeBound). Covers SW-5728 (auto params refused) and SW-5710 (bounded, not exact, comparison cost). Fable paper lane, 30 min; implementation follows.",
+      "body": "Matt, 3 Dec: 'it would be nice to have better sugar for some of these bounds because it reads pretty hard to understand as it stands' (on Set.fromListTimeBound). Covers SW-5728 (auto params refused) and SW-5710 (bounded, not exact, comparison cost). Fable paper lane, 30 min; implementation follows.\n\nDesign written: docs/proposals/readable-time-bounds.md. Recommends auto parameters generalised in the statement form, a where item 'compare costs ≤ c' that elaborates to a hypothesis (five std theorems get stronger, SW-5710 superseded), no sugar for the AtMost lemmas. D3934 and D3935 for Matt. Three stages: Opus 30 min, Opus 60 min, Sonnet 45 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
