@@ -944,11 +944,8 @@ impl Reader {
                 return Ok(self.index[i]);
             }
         }
-        let mut resolved = None;
         for (i, a) in self.atoms.iter().enumerate() {
-            if a.sort == sort
-                && crate::omega::same_atom(cx, (&a.value, &a.term), (&value, &term), &mut resolved)
-            {
+            if a.sort == sort && crate::omega::same_atom(cx, &a.value, &value) {
                 return Ok(self.index[i]);
             }
         }

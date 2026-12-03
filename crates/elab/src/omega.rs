@@ -2854,11 +2854,12 @@ impl Quoter {
         {
             return Ok(i);
         }
-        let mut resolved = None;
-        for (i, a) in self.atoms.iter().enumerate() {
-            if a.int == int && same_atom(cx, (&a.value, &a.term), (&value, &term), &mut resolved) {
-                return Ok(i);
-            }
+        if let Some(i) = self
+            .atoms
+            .iter()
+            .position(|a| a.int == int && same_atom(cx, &a.value, &value))
+        {
+            return Ok(i);
         }
         // An unknown (`_`) in either atom is solved by unifying it with the
         // first earlier atom of the same shape that it fits; the goal's atoms
@@ -2896,55 +2897,22 @@ impl Quoter {
     }
 }
 
-/// Whether an earlier atom and a new one, each as its value and read-back,
-/// are convertible, within a small budget.
-///
-/// `conv` is the kernel's, which has no unknowns: it doesn't look through
-/// one solved since the value was made (a lemma's implicit argument, say,
-/// `List.map.failTime [a := ?0 xs] …`), so the two are then different to it
-/// although their read-backs, which fill solutions in, are alike but for
-/// η (`l => f.time l` against `f.time`, SW-5622). So two atoms of the same
-/// shape that `conv` finds different are compared again as their
-/// read-backs evaluated; `resolved` keeps the new atom's, made once.
-pub(crate) fn same_atom(
-    cx: &Ctx,
-    (earlier, earlier_term): (&Value, &Term),
-    (value, term): (&Value, &Term),
-    resolved: &mut Option<Value>,
-) -> bool {
+/// Whether two atoms' values are convertible, within a small budget;
+/// running out only means "not found the same". `conv` reads an unknown
+/// solved since a value was made as its solution, so an atom kept from
+/// before (a lemma's implicit argument, `List.map.failTime [a := ?0 xs] …`)
+/// is the same as its η-expanded form met later (`l => f.time l` against
+/// `f.time`, SW-5622).
+pub(crate) fn same_atom(cx: &Ctx, earlier: &Value, value: &Value) -> bool {
     let g = cx.g();
-    let budget = || {
-        g.machine.budget.attempt(Limits {
-            work: 20_000,
-            stack: 128 * 1024,
-            size: 10_000,
-            frames: 10_000,
-            native_frames: 10_000,
-        })
-    };
-    {
-        let _op = budget();
-        if conv(&g, cx.level(), earlier, value) == Ok(true) {
-            return true;
-        }
-    }
-    if !same_shape(earlier_term, term) {
-        return false;
-    }
-    // Running out here, as in the first comparison, only means "not found
-    // the same".
-    let _op = budget();
-    let new = match resolved {
-        Some(v) => v.clone(),
-        None => match cx.eval(term) {
-            Ok(v) => resolved.insert(v).clone(),
-            Err(_) => return false,
-        },
-    };
-    let Ok(earlier) = cx.eval(earlier_term) else {
-        return false;
-    };
-    conv(&g, cx.level(), &earlier, &new) == Ok(true)
+    let _op = g.machine.budget.attempt(Limits {
+        work: 20_000,
+        stack: 128 * 1024,
+        size: 10_000,
+        frames: 10_000,
+        native_frames: 10_000,
+    });
+    conv(&g, cx.level(), earlier, value) == Ok(true)
 }
 
 /// A stuck call computed again, if that gets further: it was stuck on an

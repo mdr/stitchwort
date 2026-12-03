@@ -1424,7 +1424,14 @@ fn conv_in(g: &Ev, level: usize, a: &Value, b: &Value) -> Result<bool> {
     // A call comes only from a value the machine made (a cast's ends,
     // [`force`]): compared as what the reference computes it to, never
     // quietly unequal to everything (SW-3941, SW-4693).
-    if matches!(a, Value::Call(..)) || matches!(b, Value::Call(..)) {
+    // A solved metavariable at the head is compared as its solution, as in
+    // the machine's conversion; there are none in the kernel's checking.
+    let forced = |v: &Value| match v {
+        Value::Call(..) => true,
+        Value::Neutral(Head::Meta(m), _) => g.meta_solution(*m).is_some(),
+        _ => false,
+    };
+    if forced(a) || forced(b) {
         return conv_in(g, level, &force(g, a.clone())?, &force(g, b.clone())?);
     }
     // Rule I: two proofs are equal, unlooked at. A proof against something
