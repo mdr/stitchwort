@@ -1,5 +1,5 @@
 {
-  "next": 5710,
+  "next": 5715,
   "tickets": [
     {
       "id": 47,
@@ -39218,7 +39218,7 @@
       "where": "SW-5704",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Matt asked for a Fable lane. E-NO-TIME on day 3's solvers: Map.get and Map.insert compute with a quotient and have no declared time; only Map.toList and Map.insertWith have one. Design first (which operations, how the quotient affects declared times, a list of missing times), then implement. Tell the AoC session when it lands.\n\n10:50 3 Dec: Fable, phase 1 paper design (30 min), then implementation on my go when a build slot frees; D3926-D3929.\n\n10:55 3 Dec: phase 1 design committed (c0d3a1c46); tier 1 (get, insert, size declared; Set derived) is phase 2, waiting for a build slot. Findings SW-5710 SW-5711 SW-5712 SW-5713 SW-5714.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39244,7 +39244,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.",
+      "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Sonnet, 30 min.\n\nAlso add Int.compareTimeAtMost (SW-5704 F3; SW-5704 phase 2 adds it if this hasn't landed).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39284,6 +39284,71 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From the AoC session, 2026 day 3 cost work (beb9fd719). Instance resolution doesn't find it in that goal. Sonnet, 30 min; repro first.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5710,
+      "title": "Monotonicity theorem for derived times: an O theorem stated at compareTime := a b => c can't be used by a caller whose cost is only bounded by c",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F1; for the SW-5670 pilot. Sonnet, 45 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5711,
+      "title": "Map times tier 2: declared/derived times for path operations (remove, alter, adjust, min, max, popMin, below, above)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F5; Sonnet, after SW-5704; run before tier 3 (both edit Map.sw's Time section).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5712,
+      "title": "Map times tier 3: whole-map walks (foldLeft, map, filter and what derives from them)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F5; Sonnet, after tier 2.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5713,
+      "title": "Map.liftBinary (union, intersect, difference) has no useful declared time: its raw operation's cost parameter is over representatives; short Opus note first (§5.4 sketches two ways)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F4.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5714,
+      "title": "Status edits: cost-bounds.md §9 stage 6 row and aoc-2026-bounds.md §3.4 still present pre-balance options as live",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5704 design (docs/proposals/map-set-times.md). F6; DeepSeek, 5 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
