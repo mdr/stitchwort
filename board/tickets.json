@@ -1,5 +1,5 @@
 {
-  "next": 5818,
+  "next": 5820,
   "tickets": [
     {
       "id": 47,
@@ -40530,7 +40530,7 @@
       "where": "SW-5799",
       "labels": [],
       "epic": "aoc-common",
-      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. Fold into the SW-5707 lane. Sonnet, 30 min.\n\nSW-5798 notes Coords minus (≤ 23), plus (≤ 19), turnRight (≤ 40) bounds are still local to day 3; move with this.\n\n14:10 3 Dec: Fable build lane with SW-5707, est. 30 min.",
+      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. Fold into the SW-5707 lane. Sonnet, 30 min.\n\nSW-5798 notes Coords minus (≤ 23), plus (≤ 19), turnRight (≤ 40) bounds are still local to day 3; move with this.\n\n14:10 3 Dec: Fable build lane with SW-5707, est. 30 min.\n\n14:15: lane done (7c15aabaf, 5 min, est. 30). Statements checked by orchestrator: all frames, all inputs; turnRight bound 38 (day 3 had 40). Merged; verifier running. Findings SW-5818 SW-5819.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40765,6 +40765,32 @@
       "labels": [],
       "epic": "docs-tutorials",
       "body": "From SW-5770 review (d). Sonnet, 15 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5818,
+      "title": "Diagnostic: a dotted theorem name in a Proofs namespace (Coords.x in Aoc.Common.Proofs) lands in Proofs.Coords, unreachable as Coords.x; the unknown-name error says only the type has no such member. Name the near miss, or let Proofs extend the type's namespace",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5799 (Fable). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5819,
+      "title": "Proving guide, cost section: an interface method's time on an abstract instance is opaque until you match the instance record; then byComputing gives 1 (SW-5799's frameUpTimeIs)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5799 (Fable). DeepSeek/Sonnet, 10 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
