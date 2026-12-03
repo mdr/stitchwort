@@ -589,6 +589,64 @@ fn entries_from_another_cache_directory_are_misses() {
     let _ = std::fs::remove_dir_all(&b);
 }
 
+/// A program that uses a lemma of `Bag/Time.sw`, whose statements name
+/// `List.foldLeft.time` without loading `List/Time.sw`.
+const BAG_TIME: &str = "\
+import Std (Bag)
+
+theorem entriesCost ∀ (bag: Bag Nat): Bag.entries.time bag ≤ 2 * bag.entries.length + 7 :=
+  arithmetic [Bag.entriesTimeIs bag]
+";
+
+/// [`BAG_TIME`], and a lemma of `List/Time.sw` about `List.foldLeft.time`
+/// used on a goal that names it.
+const BAG_AND_LIST_TIME: &str = "\
+import Std (Bag, List, Nat)
+
+theorem entriesCost ∀ (bag: Bag Nat): Bag.entries.time bag ≤ 2 * bag.entries.length + 7 :=
+  arithmetic [Bag.entriesTimeIs bag]
+
+theorem foldCost ∀ (xs: List Nat):
+    List.foldLeft.time xs 0 (acc x => acc + x) (acc x => 1) ≤ 2 * xs.length + 1 :=
+  let h := List.foldLeftTimeAtMost xs 0 (acc x => acc + x) (acc x => 1) 1 (acc x => Nat.leRefl 1)
+  arithmetic [h]
+";
+
+/// A time function is made by the first unit that names it, so the entry
+/// of `Bag/Time.sw` written by a run that loaded nothing else naming
+/// `List.foldLeft.time` holds it. A later run that loads `List/Time.sw`
+/// first has made it already: replaying that entry beside it gave
+/// `List.foldLeft.time` two identities, and `arithmetic` couldn't use the
+/// lemma about one on a goal about the other (SW-5727).
+#[test]
+fn a_time_function_in_an_entry_is_not_made_twice() {
+    let one = Source::File("one.sw".to_string(), BAG_TIME.to_string());
+    let both = Source::File("both.sw".to_string(), BAG_AND_LIST_TIME.to_string());
+    let dir = temp_dir("time-twice");
+    let accepted = |run: &Run| run.dump.contains("accepted true\n");
+    assert!(accepted(&run(&both, false, None)), "checks without a cache");
+    assert!(accepted(&run(&one, false, Some(&dir))));
+    let after = run(&both, false, Some(&dir));
+    assert!(
+        accepted(&after),
+        "after a run that wrote `Bag/Time.sw`'s entry:\n{}",
+        after.dump.rsplit("accepted ").next().unwrap_or_default()
+    );
+    // The entries written since depend on the time function instead of
+    // holding it, and load whether or not the session has made it.
+    for source in [&both, &one] {
+        let warm = run(source, false, Some(&dir));
+        assert!(accepted(&warm), "{}", source.name());
+        assert_eq!(
+            (warm.stats.hits, warm.stats.misses),
+            (warm.loaded, 0),
+            "{}",
+            source.name()
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A bundle of the library files `source` loads, as the build would make
 /// it for the whole library.
 fn bundle_of(source: &Source) -> std::sync::Arc<LibraryBundle> {
@@ -1464,6 +1522,67 @@ fn different_targets_share_one_cache() {
         assert_targets_share(&dir, writer, reader);
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// `A` and `B` each name the time of `Base`'s recursive `count` (two
+/// copies of it aren't convertible), neither uses the other, and `C` passes
+/// a fact from `A` to a lemma of `B`.
+const SHARED_TIME: &[(&str, &str)] = &[
+    (
+        "src/Base.sw",
+        "namespace Base\n\ndef count (n: Nat): Nat :=\n  match n with\n    | 0 => 0\n    \
+         | Succ k => count k + 1\n",
+    ),
+    (
+        "src/A.sw",
+        "namespace A\n\nimport Base (count)\n\n\
+         theorem keep ∀ (n: Nat) (h: count.time n ≤ 3): count.time n ≤ 3 :=\n  h\n",
+    ),
+    (
+        "src/B.sw",
+        "namespace B\n\nimport Base (count)\n\n\
+         theorem wrap ∀ (n: Nat) (h: count.time n ≤ 3): count.time n + 1 ≤ 4 :=\n  arithmetic [h]\n",
+    ),
+    (
+        "src/C.sw",
+        "namespace C\n\nimport A (keep)\nimport B (wrap)\nimport Base (count)\n\n\
+         theorem both ∀ (n: Nat) (h: count.time n ≤ 3): count.time n + 1 ≤ 4 :=\n  \
+         wrap n (keep n h)\n",
+    ),
+];
+
+/// As [`a_time_function_in_an_entry_is_not_made_twice`], for namespaces:
+/// `B` checked alone writes an entry that holds `count.time`; in a check of
+/// everything `A` is elaborated first and makes it, so `B`'s entry is
+/// elaborated instead of replayed beside it, and written to depend on it.
+/// That entry then loads where `A` made the time function, and where
+/// nothing has (`B` alone again): it is made for the replay (SW-5727).
+#[test]
+fn a_time_function_in_a_namespaces_entry_is_not_made_twice() {
+    let dir = temp_project("shared-time", SHARED_TIME);
+    let cache = temp_dir("shared-time-cache");
+    let accepted = |run: &Run| run.dump.contains("accepted true\n");
+    let (alone, _) = run_target(&dir, &target(&["B"]), Some(&cache), false);
+    assert!(accepted(&alone));
+    assert_eq!(alone.stats.namespace_written, 2);
+    let (all, _) = run_target(&dir, &target(&[]), Some(&cache), false);
+    assert!(
+        accepted(&all),
+        "after `B` alone:\n{}",
+        all.dump.rsplit("accepted ").next().unwrap_or_default()
+    );
+    assert_eq!((all.stats.namespace_hits, all.stats.late_misses), (1, 1));
+    for (names, namespaces) in [(&[][..], 4), (&["B"], 2), (&[], 4)] {
+        let (warm, _) = run_target(&dir, &target(names), Some(&cache), false);
+        assert!(accepted(&warm), "{names:?}");
+        assert_eq!(
+            (warm.stats.namespace_hits, warm.stats.namespace_misses),
+            (namespaces, 0),
+            "{names:?}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&cache);
 }
 
 /// `aoc`'s namespaces each on their own (as `run` and the editor's save

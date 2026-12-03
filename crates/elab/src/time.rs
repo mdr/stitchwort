@@ -222,6 +222,15 @@ enum Callee {
     Free,
 }
 
+/// The path of the definition that `path` would be the time function of,
+/// and whether as its `failTime`: `Std.List.map` for `Std.List.map.time`.
+pub(crate) fn owner_path(path: &str) -> Option<(&str, bool)> {
+    match path.strip_suffix(FAIL_SUFFIX) {
+        Some(owner) => Some((owner.strip_suffix('.')?, true)),
+        None => Some((path.strip_suffix(SUFFIX)?.strip_suffix('.')?, false)),
+    }
+}
+
 impl Elaborator {
     /// The time functions a group of declarations names (`f.time`, written
     /// as a name), made before the group is checked, since checking can't
@@ -296,6 +305,15 @@ impl Elaborator {
         let def = self.kernel.def(id);
         let takes = def.arity() > 0 || is_function(def.ty());
         (rest.is_empty() && missing && takes).then_some((id, failing))
+    }
+
+    /// Makes the time function of `owner` (its `failTime` with `failing`)
+    /// if it can be made and isn't yet: for the check cache, whose entries
+    /// depend on time functions that no loaded unit may have made.
+    pub(crate) fn make_time_of(&mut self, owner: DefId, failing: bool) {
+        if self.kernel.def(owner).state() == stitchwort_core::globals::State::Final {
+            let _ = self.time_of(owner, failing, &mut Vec::new());
+        }
     }
 
     /// The key a definition's time function is in scope under.
