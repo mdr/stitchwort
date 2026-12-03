@@ -1,5 +1,5 @@
 {
-  "next": 5825,
+  "next": 5831,
   "tickets": [
     {
       "id": 47,
@@ -40607,12 +40607,12 @@
     {
       "id": 5805,
       "title": "Design: x ∈ s in a thunk whose result type is an open variable becomes a proposition and silently turns a sibling False into False = True; warn, or let ∈ wait for the expected type as a dot call does",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "scratchpad/sw-5805",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5779 (Fable): the AoC session's actual day 3 surprise. Language design question; Fable paper, 25 min.\n\n14:21 3 Dec: Fable paper lane, est. 25 min.",
+      "body": "From SW-5779 (Fable): the AoC session's actual day 3 surprise. Language design question; Fable paper, 25 min.\n\n14:21 3 Dec: Fable paper lane, est. 25 min.\n\n14:28: note done (7 min, est. 25): wider than ∈ (≤, =, ⊆, list literals, if branches). Rec: ∈/⊆/comparisons wait. D3939, D3940 on the decisions page. Stages SW-5825 SW-5826 SW-5827; findings SW-5828 SW-5829 SW-5830. Model result: Fable, worked, 7 min (est. 25).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40860,6 +40860,84 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From SW-5807 friction. Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5825,
+      "title": "∈ and ⊆ wait while the expected type is an unsolved unknown (queue item, proposition default); pinned examples; hashes re-recorded with moved declarations reported",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 1. Waits for D3939/D3940. Opus/Fable, 40 min. Test an ability-performing operand (effects.rs reads Bool params early) and the Decide item.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5826,
+      "title": "Comparisons (≤ < = …) wait for an unknown expected type through the same queue item as ∈",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 2. Opus/Fable, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5827,
+      "title": "Docs for waiting ∈/comparisons; drop day 3's [a := Bool] workaround",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 3. Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5828,
+      "title": "∉ tries Bool first while ∈ makes a Prop in an open position; align them",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Fold into stage 1 if D3939 yes. Opus, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5829,
+      "title": "container_kind takes an unknown container type to be a list; wait there too (closes SW-5779's bug class; lets L-MEMBERSHIP drop that narrowing)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "elaborator-kernel",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). After stage 1. Opus/Fable, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5830,
+      "title": "Printer: size c (_ => y ∈ s) (_ => c) with c: Bool at a := Prop prints (_ => c); check whether a c = True coercion is hidden",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "diagnostics",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Sonnet, 20 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
