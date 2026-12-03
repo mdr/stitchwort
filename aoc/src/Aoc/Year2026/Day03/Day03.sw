@@ -38,12 +38,12 @@ def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position :
 --| Each tree further right in the row is a top right corner that sets the
 --| side, so the bottom two corners are where they must be.
 def Forest.countSquaresWithTopLeft (forest: Forest) (topLeft: Position): Nat :=
-  forest.findTreesToRightOf topLeft
-    |> .count (topRight =>
-      let side := topRight.column - topLeft.column
-      let bottomLeft := topLeft.below side
-      let bottomRight := topRight.below side
-      forest.hasTree bottomLeft && forest.hasTree bottomRight)
+  def completesSquare (topRight: Position): Bool :=
+    let side := topRight.column - topLeft.column
+    let bottomLeft := topLeft.below side
+    let bottomRight := topRight.below side
+    forest.hasTree bottomLeft && forest.hasTree bottomRight
+  forest.findTreesToRightOf topLeft |> .count completesSquare
 
 --| Part 1: the squares with a tree at each corner, each counted once, from
 --| its top left corner.
