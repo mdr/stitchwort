@@ -38458,17 +38458,20 @@
     {
       "id": 5649,
       "title": "L-UNUSED-ABILITY misses abilities performed on the left of a |> pipe",
-      "status": "doing",
+      "status": "done",
       "agent": "DeepSeek",
       "where": "scratch-sw-5649",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.",
+      "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.\n\nModel result: DeepSeek, needed fixes (didn't run the example's hash snapshot; I accepted it, additions only), ~20 min (est. 25).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "a34385fe1",
+        "39599c4e3"
+      ]
     },
     {
       "id": 5650,
