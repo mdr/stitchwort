@@ -1,5 +1,5 @@
 {
-  "next": 5741,
+  "next": 5742,
   "tickets": [
     {
       "id": 47,
@@ -39562,7 +39562,7 @@
         "kind:bug"
       ],
       "epic": "syntax-language",
-      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.",
+      "body": "From SW-5704 phase 2 (docs/proposals/map-set-times.md §11). F9. Sonnet/Opus, 45 min.\n\nMatt, 3 Dec: yes, do it; design first in SW-5741.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39723,6 +39723,19 @@
       "labels": [],
       "epic": "syntax-language",
       "body": "From SW-5731 (docs/proposals/set-operators.md §9; D3930-D3932 accepted by Matt 3 Dec 11:53). Opus/Fable paper, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5741,
+      "title": "Design: how time bounds read: O sugar for auto parameters, comparison-cost assumptions (at most c, not exactly c), hover lines; rewrite of std's Set/Map/Bag bounds as the target",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5741",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 3 Dec: 'it would be nice to have better sugar for some of these bounds because it reads pretty hard to understand as it stands' (on Set.fromListTimeBound). Covers SW-5728 (auto params refused) and SW-5710 (bounded, not exact, comparison cost). Fable paper lane, 30 min; implementation follows.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
