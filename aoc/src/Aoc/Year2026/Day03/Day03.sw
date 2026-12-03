@@ -1,6 +1,6 @@
 namespace Aoc.Year2026.Day03
 import Aoc.Common (Coords, YDown, parseGridWith)
-import Std (Fail, IO, Int, List, Map, NonEmptyList, Option, Set, Text)
+import Std (Bool, Fail, IO, List, Set, Text)
 
 def main(): {IO, Fail} () :=
   let forest := IO.readAll() |> parseForest
@@ -11,24 +11,13 @@ type Spot = | Tree | Ground
 
 type Location = Coords YDown
 
-type Forest = {
-  trees: Set Location,
-  treesIndexedByRow: Map Int (NonEmptyList Location)
-}
+type Forest = { trees: Set Location, treesInReadingOrder: List Location }
 
 def parseForest (input: Text): {Fail} Forest :=
   let trees := input |> parseGridWith [('#', Tree), ('.', Ground)] |> .positionsWhere (== Tree) |> .map .toCoords
-  { trees = trees.toSet, treesIndexedByRow = trees.groupBy .y }
+  { trees = trees.toSet, treesInReadingOrder = trees }
 
 def Forest.hasTree (forest: Forest) (at: Location): Bool := at ∈ forest.trees
-
-def Forest.findTreesRightInRow (forest: Forest) (tree: Location): List Location :=
-  match forest.treesIndexedByRow.get tree.y with
-    | Some row => row.toList.filter (.x > tree.x)
-    | None => []
-
-def Forest.findTreesRightAndBelow (forest: Forest) (tree: Location): List Location :=
-  [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other]
 
 def Forest.completesSquare (forest: Forest) (topLeft topRight: Location): Bool :=
   let down := topRight.minus topLeft |> .turnRight
@@ -36,9 +25,12 @@ def Forest.completesSquare (forest: Forest) (topLeft topRight: Location): Bool :
   let bottomRight := topRight.plus down
   forest.hasTree bottomLeft && forest.hasTree bottomRight
 
-def Forest.countSquares (forest: Forest) (findTopRights: Location → List Location): Nat :=
-  forest.trees.sumBy (topLeft => findTopRights topLeft |> .count (forest.completesSquare topLeft))
+def Forest.countSquares (forest: Forest) (canBeTopRight: Location → Location → Bool): Nat :=
+  forest.treesInReadingOrder.pairs.count (((topLeft, topRightCandidate)) =>
+    canBeTopRight topLeft topRightCandidate && forest.completesSquare topLeft topRightCandidate)
 
-def solvePart1 (forest: Forest): Nat := forest.countSquares forest.findTreesRightInRow
+def solvePart1 (forest: Forest): Nat :=
+  forest.countSquares (topLeft topRightCandidate => topRightCandidate.y == topLeft.y)
 
-def solvePart2 (forest: Forest): Nat := forest.countSquares forest.findTreesRightAndBelow
+def solvePart2 (forest: Forest): Nat :=
+  forest.countSquares (topLeft topRightCandidate => topRightCandidate.x > topLeft.x)
