@@ -40811,7 +40811,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 1. Waits for D3938. Opus/Fable, 35 min.\n\nD3938 on the decisions page.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40824,7 +40824,7 @@
       "where": "",
       "labels": [],
       "epic": "proof-automation",
-      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.",
+      "body": "From SW-5815 (docs/proposals/derived-instance-times.md). Stage 2, after stage 1. Sonnet, 15 min.\n\nD3938 (Matt, 3 Dec 14:39): accept rec, Ord.compare.cost.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40876,7 +40876,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 1. Waits for D3939/D3940. Opus/Fable, 40 min. Test an ability-performing operand (effects.rs reads Bool params early) and the Decide item.",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 1. Waits for D3939/D3940. Opus/Fable, 40 min. Test an ability-performing operand (effects.rs reads Bool params early) and the Decide item.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40889,7 +40889,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 2. Opus/Fable, 30 min.",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 2. Opus/Fable, 30 min.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40902,7 +40902,7 @@
       "where": "",
       "labels": [],
       "epic": "docs-tutorials",
-      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 3. Sonnet, 20 min.",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Stage 3. Sonnet, 20 min.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40915,7 +40915,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Fold into stage 1 if D3939 yes. Opus, 20 min.",
+      "body": "From SW-5805 (docs/proposals/membership-open-result.md). Fold into stage 1 if D3939 yes. Opus, 20 min.\n\nD3939 + D3940 (Matt, 3 Dec 14:39): accept recs: ∈/⊆/comparisons wait; proposition default.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
