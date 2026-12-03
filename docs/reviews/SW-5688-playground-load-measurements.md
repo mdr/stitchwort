@@ -390,3 +390,37 @@ and 1 don't depend on it.
 - The other projects and the single-file examples.
 - A local build with any of the changes: every figure is the deployed
   site's.
+
+## 10. After stage 1 (SW-5689)
+
+Stage 1 is built: a first visit asks for the day's own file as soon as the
+manifest is in and shows it; the project's archive and the day's check
+results start once it is on show, and so does the compiler's download.
+Measured the same day with the same script and machine, at 10 Mbit/s with
+40 ms, on a local build served as Pages serves it (gzip, ten minutes of
+freshness, no isolation headers, so the service worker registers and
+reloads). "Before" is the same build with the page and the editor's code
+of the commit before the change. Local serving has no real round trips or
+connection set-up beyond the emulated 40 ms, so expect the deployed site a
+few tenths of a second slower; before, the local figures matched the
+deployed ones (3.1 to 3.8 s here, 2.8 to 4.0 s deployed).
+
+| First visit, 10 Mbit/s | Before | After |
+|---|---|---|
+| Code in colour, 2026 day 1 (three visits each) | 3.14, 3.15, 3.76 s | 0.51, 0.68, 0.70 s |
+| Code in colour, 2024 day 6 (one each) | 3.22 s | 0.52 s |
+| Compiler downloaded | 7.3 to 7.8 s | 7.2 to 7.6 s |
+| First diagnostics | 18.3 to 18.6 s | 18.2 to 19.1 s |
+| Proofs replayed | 18.5 to 18.8 s | 18.4 to 19.4 s |
+
+A revisit at once (one each): code at 0.23 s before, 0.17 s after; live at
+5.7 s and 6.0 s, inside the first check's spread.
+
+Two things the numbers showed on the way. Asking for the day's file first
+was not enough on its own: with the compiler's download under way, the
+editor's code (0.14 MB) took until 1.3 s to arrive and the code showed at
+1.45 s. Holding the compiler's download until the first sight is on show
+(capped at 3 s) brought that to 0.5 to 0.7 s and cost the time to live
+nothing measurable, since the line is busy either way. And the web font
+(0.30 MB from fonts.gstatic.com) is asked for at 0.2 s and is twice the
+editor's code; it shares the line with it.

@@ -444,6 +444,9 @@ filters, `web/tests/browser.mjs:25-30`), never the whole file.
 | 5b | **Split the library's check results by namespace**, fetched by the day's recorded list and on demand. Only if 5a shows a third or more saved. Touches `crates/web` and `crates/lsp`. | Opus | 90 min | the std-cache browser tests by name; a new one: a day link fetches no library entry outside its list |
 | 6 | **Profile the compiler's size** with `twiggy` on a release build; report the top items and whether anything is worth a ticket. | Sonnet | 30 min | none |
 
+Stage 1 is built (SW-5689); its measurements are §10 of
+[the stage 0 review](../reviews/SW-5688-playground-load-measurements.md).
+
 SW-5651's stages (the build gate, the replay test, "Check whole project")
 are separate and unchanged; its stage 2 test and stage 3 here touch the
 same cache path, so run them one after the other.

@@ -681,7 +681,7 @@ test("the first load shows its progress, stage by stage, and the bar is gone aft
   const seen = await page.ev(`window.__seen`);
   const downloads = seen.filter((s) => s.text.startsWith("Downloading the compiler: "));
   // The server sends the WebAssembly gzipped, so its length is not the count's: the sizes in version.json are.
-  assert.match(downloads[0]?.text ?? "", /^Downloading the compiler: \d+\.\d of 1\d\.\d MB$/, "the compiler's download is counted in bytes, against its size as built");
+  assert.match(downloads[0]?.text ?? "", /^Downloading the compiler: \d+\.\d of 1\d\.\d MB(· hovers and errors follow)?$/, "the compiler's download is counted in bytes, against its size as built");
   const widths = [...new Set(downloads.map((s) => s.width))];
   assert.ok(widths.length >= 3 && widths.every((w, i) => i === 0 || w > widths[i - 1]) && widths.every((w) => w >= 0 && w <= 100),
     `the bar advances with the download: ${widths}`);
@@ -690,12 +690,71 @@ test("the first load shows its progress, stage by stage, and the bar is gone aft
   for (const stage of ["Downloading the compiler", "Loading the project"]) {
     assert.ok(stages.has(stage) || seen.some((s) => s.text.startsWith(stage)), `the stage "${stage}" was shown: ${[...stages]}`);
   }
-  const project = seen.find((s) => /^Loading the project: \d+ of \d+ files$/.test(s.text));
+  const project = seen.find((s) => /^Loading the project: \d+ of \d+ files(· hovers and errors follow)?$/.test(s.text));
   assert.ok(project, `the project's files are counted: ${[...stages]}`);
   const last = seen.at(-1);
   assert.ok(!last.bar, "the bar is gone after the first check");
   assert.ok(!(await page.ev(`document.getElementById("status").classList.contains("loading")`)), "the pill no longer says it is loading");
 });
+
+test("a day link shows the day's own file, in colour, before the project's archive and the compiler arrive", async (page) => {
+  const path = "src/Aoc/Year2026/Day01/Day01.sw";
+  // The compiler is held back until `__releaseCompiler()`, the archive and the day's check cache until
+  // `__release()`; what the page asks for is noted in order.
+  const hold = `const realFetch = window.fetch.bind(window);
+  window.__asked = [];
+  const compiler = new Promise((ok) => { window.__releaseCompiler = ok; });
+  const rest = new Promise((ok) => { window.__release = ok; });
+  window.fetch = (url, ...more) => {
+    const name = new URL(String(url), location.href).pathname.split("/").pop();
+    window.__asked.push(name);
+    const wait = /\\.wasm$/.test(name) ? compiler : /^project\\.bundle$|\\.cache\\.gz$/.test(name) ? rest : Promise.resolve();
+    return wait.then(() => realFetch(url, ...more));
+  };`;
+  await page.open({ patch: hold, hash: "#aoc/2026/day01" });
+  await page.until(`window.__asked?.includes("project.bundle")`, 30000, "the archive to be asked for");
+  const served = await bundled(page, path);
+  assert.ok(served.length > 200, "the day's file is served on its own");
+  assert.equal(await sourceText(page), served, "the day's file is in the editor while the archive is held back");
+  await page.until(`!!document.querySelector('#editor .cm-content [class*="hl-"]')`, 5000, "the code in colour");
+  const asked = await page.ev(`window.__asked`);
+  const at = (name) => asked.indexOf(name);
+  assert.ok(at("Day01.sw") >= 0 && at("Day01.sw") < at("project.bundle") && at("Day01.sw") < at("stitchwort_web_bg.wasm"),
+    `the day's file is asked for before the archive and the compiler: ${asked}`);
+  assert.match(await page.status(), /· hovers and errors follow$/, "the pill says what is still to come");
+  // With the compiler in and the archive still held back, the server is not told of the document: it would
+  // check the file as a program on its own. The messages wait for the project.
+  await page.ev(`window.__releaseCompiler()`);
+  await page.until(`window.editor.stats.ready !== null && window.editor.held.some((h) => h.method === "textDocument/didOpen")`, 60000, "the server ready and the day's document waiting");
+  await sleep(500);
+  assert.deepEqual(await page.ev(`[window.editor.projects.length, window.editor.published.has("file:///playground/aoc/${path}")]`), [0, false]);
+  // What is typed meanwhile is an edit of the day's file, not the draft of a program on its own.
+  const typed = served + "\n-- typed early\n";
+  await page.ev(`window.editor.setText(${JSON.stringify(typed)})`);
+  await page.ev(`window.__release()`);
+  await page.untilStatus(dayStatus(1, 2026), 120000);
+  assert.equal(await sourceText(page), typed, "the text is the same once the project is here");
+  assert.equal(await page.ev(`window.editor.held.length`), 0);
+  assert.deepEqual(await fileTabs(page), ["Day01.sw"]);
+  assert.equal(JSON.parse(await savedEdit(page, path)).text, typed);
+  assert.equal(await page.ev(`localStorage.getItem("stitchwort.draft")`), null);
+  // The early text can't differ from the archive's: each archive holds exactly the bytes served file by file.
+  for (const project of ["aoc", "rogue", "sf", "book"]) {
+    const dir = join(root, "pkg", "projects", project);
+    if (!existsSync(join(dir, "project.bundle"))) continue;
+    const bytes = readFileSync(join(dir, "project.bundle"));
+    let files = 0;
+    for (let at = 0; at < bytes.length; files++) {
+      const end = bytes.indexOf(10, at);
+      const header = bytes.subarray(at, end).toString("utf8");
+      const space = header.lastIndexOf(" ");
+      const length = Number(header.slice(space + 1));
+      assert.ok(bytes.subarray(end + 1, end + 1 + length).equals(readFileSync(join(dir, header.slice(0, space)))), `${project}: ${header.slice(0, space)} in the archive is the file served`);
+      at = end + 1 + length;
+    }
+    assert.ok(files > 0, `${project}'s archive has files`);
+  }
+}, { ms: 180000 });
 
 /**
  * Opens `hash` and measures its first check, in ms from the navigation: the compiler ready, the
