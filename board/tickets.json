@@ -36589,7 +36589,7 @@
         "impact:low"
       ],
       "epic": "std-library",
-      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.",
+      "body": "Matt, 2 Dec 2026 (via the AoC session): 'interesting to consider'. mstksg's day 2 part 1 used (next - prev - 1) + 1 in Finite 6. Needs a short design (Opus) before code.\n\n3 Dec, Matt via the AoC session: the design should also cover subtraction on Aoc.Common's Coords f (a proper group inverse, each field Int's -), not only Mod n. Day 3 (Year2026/Day03) has topRight.minus topLeft |> .turnRight; wants topRight - topLeft once - has an interface. Tell the AoC session when SW-5539 lands.\n\n09:18 3 Dec: Matt asked for a Fable design lane: docs/proposals/subtraction.md, est. 50 min, D base D3883.\n\n09:23 3 Dec: Fable design note docs/proposals/subtraction.md (lane/SW-5539, dd78d667f): rec lawful Sub over Add + Neg over Sub; D3883 (lawful?), D3884 (names), D3885 (prefix - now). D3883 on the decisions page. Model result: Fable, worked, 5 min (est. 50).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
       "commits": []
