@@ -1193,6 +1193,11 @@ tasks:
       - node --stack-size=3500 web/bundle-aoc-cache.mjs web/pkg
       - ./web/write-version.sh web
 
+  web:load-timing:
+    desc: 'Time how the playground loads, stage by stage, in headless Chrome: the deployed site by default (args after --: --url, --hash, --net 10mbit, --visits, --profile; web/tests/load-timing.mjs)'
+    cmds:
+      - node web/tests/load-timing.mjs {{.CLI_ARGS}}
+
   web:serve:
     desc: 'Build the playground, then serve web/ at http://127.0.0.1:8000 (PORT=…; -- --no-build to skip the build)'
     interactive: true
