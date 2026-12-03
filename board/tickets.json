@@ -38505,7 +38505,7 @@
       "where": "SW-5651",
       "labels": [],
       "epic": "editor-playground",
-      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md\n\n09:43 3 Dec: Fable design merged. The original premise (no proofs shipped) looks wrong: the 2 Dec build has 79/81 Proofs namespaces (Chrome); SW-5647's lane probably saw a stale cache (key covers the namespace list; day 3 added this morning). Stages 0-3 Sonnet; stage 0 (confirm on a fresh build) after SW-5650. D3898 (build gate), D3899 (say 'replayed') on the decisions page. Model result: Fable, worked, 5 min (est. 40).",
+      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.\n\n3 Dec: Fable design, est. 40 min -> docs/proposals/playground-proof-cache.md\n\n09:43 3 Dec: Fable design merged. The original premise (no proofs shipped) looks wrong: the 2 Dec build has 79/81 Proofs namespaces (Chrome); SW-5647's lane probably saw a stale cache (key covers the namespace list; day 3 added this morning). Stages 0-3 Sonnet; stage 0 (confirm on a fresh build) after SW-5650. D3898 (build gate), D3899 (say 'replayed') on the decisions page. Model result: Fable, worked, 5 min (est. 40).\n\nD3898 (Matt, 3 Dec ~09:48): yes, the build fails on a missing entry, with an exceptions list. Stages 0-3 queued after SW-5650. D3899 (say 'replayed') not yet asked.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
