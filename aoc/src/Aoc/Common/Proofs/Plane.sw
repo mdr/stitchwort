@@ -84,12 +84,6 @@ theorem headingToDirectionOpposite ∀ (heading: Heading): heading.opposite.toDi
 theorem coordsPlusMinus ∀ (coords other: Coords f): other.plus (coords.minus other) = coords :=
   coordsExt _ _ (arithmetic) (arithmetic)
 
-theorem coordsMinusPlus ∀ (coords other: Coords f): (coords.plus other).minus other = coords :=
-  coordsExt _ _ (arithmetic) (arithmetic)
-
-theorem coordsNegatePlus ∀ (coords: Coords f): coords.plus coords.negate = Coords.zero :=
-  coordsExt _ _ (arithmetic) (arithmetic)
-
 theorem coordsTimesPlus ∀ (coords other: Coords f) (factor: Int):
     (coords.plus other).times factor = (coords.times factor).plus (other.times factor) :=
   coordsExt _ _ (algebra) (algebra)

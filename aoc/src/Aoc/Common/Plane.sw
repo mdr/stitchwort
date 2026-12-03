@@ -86,17 +86,17 @@ def Coords.minus (coords other: Coords f): Coords f := { x = coords.x - other.x,
 --| The same distance the other way.
 def Coords.negate (coords: Coords f): Coords f := { x = 0 - coords.x, y = 0 - coords.y }
 
-theorem coordsPlusMinus ∀ (coords other: Coords f): (coords.plus other).minus other = coords :=
+theorem coordsMinusPlus ∀ (coords other: Coords f): (coords.plus other).minus other = coords :=
   coordsExt _ _ (arithmetic) (arithmetic)
 
-theorem coordsPlusNegate ∀ (coords: Coords f): coords.plus coords.negate = Coords.zero :=
+theorem coordsNegatePlus ∀ (coords: Coords f): coords.plus coords.negate = Coords.zero :=
   coordsExt _ _ (arithmetic) (arithmetic)
 
 --| `-` on coordinates is `minus`.
-instance Coords.instSub: Sub (Coords f) := { add = Coords.instAdd, sub = Coords.minus, addSub = coordsPlusMinus }
+instance Coords.instSub: Sub (Coords f) := { add = Coords.instAdd, sub = Coords.minus, addSub = coordsMinusPlus }
 
 --| Prefix `-` on coordinates is `negate`.
-instance Coords.instNeg: Neg (Coords f) := { sub = Coords.instSub, neg = Coords.negate, addNeg = coordsPlusNegate }
+instance Coords.instNeg: Neg (Coords f) := { sub = Coords.instSub, neg = Coords.negate, addNeg = coordsNegatePlus }
 
 --| `factor` times as far.
 def Coords.times (coords: Coords f) (factor: Int): Coords f := { x = coords.x * factor, y = coords.y * factor }
@@ -107,7 +107,7 @@ def Coords.manhattan (coords: Coords f): Nat := coords.x.natAbs + coords.y.natAb
 
 --| The Manhattan distance between two places: the length of the step from
 --| one to the other.
-def Coords.distance (coords other: Coords f): Nat := (coords.minus other).manhattan
+def Coords.distance (coords other: Coords f): Nat := (coords - other).manhattan
 
 --| A quarter turn clockwise as drawn about the origin, in either frame:
 --| with `y` up east becomes south, `(1, 0)` becomes `(0, -1)`; with `y` down
