@@ -1,5 +1,5 @@
 {
-  "next": 5815,
+  "next": 5817,
   "tickets": [
     {
       "id": 47,
@@ -40508,7 +40508,7 @@
       "where": "SW-5798",
       "labels": [],
       "epic": "std-library",
-      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. One consolidation lane with SW-5705, SW-5706; day 3 then uses the std names. Sonnet/Fable, 45 min.\n\n13:49 3 Dec: Fable build lane with SW-5705, SW-5706, est. 45 min.",
+      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. One consolidation lane with SW-5705, SW-5706; day 3 then uses the std names. Sonnet/Fable, 45 min.\n\n13:49 3 Dec: Fable build lane with SW-5705, SW-5706, est. 45 min.\n\n13:58: lane done (1220cf3ef, 7 min, est. 45). Statements checked by orchestrator (all-inputs; negAtMost strengthened to = 1). Merged; verifier running. Findings SW-5815 SW-5816.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40521,7 +40521,7 @@
       "where": "",
       "labels": [],
       "epic": "aoc-common",
-      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. Fold into the SW-5707 lane. Sonnet, 30 min.",
+      "body": "From the Fable agent that proved AoC 2026 day 3's part1Bound and part2Bound (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw, 68dd9e2ab), via the AoC session, 3 Dec. Fold into the SW-5707 lane. Sonnet, 30 min.\n\nSW-5798 notes Coords minus (≤ 23), plus (≤ 19), turnRight (≤ 40) bounds are still local to day 3; move with this.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40717,6 +40717,32 @@
       "labels": [],
       "epic": "elaborator-kernel",
       "body": "From SW-5770 review (docs/reviews/SW-5770-review.md). Sonnet/Fable, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5815,
+      "title": "Language gap: a derived Ord instance's comparison time can't be named in source, so every record key in a Set/Map cost proof restates it by hand (day 3's locationCompareCost)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5798 (Fable). Design question; Fable paper, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5816,
+      "title": "std: Int.sub, Int.leq, Int.subNatNat time lemmas in Int/Time.sw",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "std-library",
+      "body": "From SW-5798 (Fable). Small. Sonnet/DeepSeek, 15 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
