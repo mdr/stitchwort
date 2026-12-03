@@ -17,7 +17,9 @@ use stitchwort_core::partial::Primitive;
 use stitchwort_core::registry::Builtin;
 use stitchwort_core::value::{Head, eval, force, force_solved};
 use stitchwort_core::{DataId, DefId, Ev, Icit, Term, Value};
-use stitchwort_syntax::ast::{Bracket, Expr, Name as AstName, NodeId, NodeKey, SECTION};
+use stitchwort_syntax::ast::{
+    Bracket, Expr, Name as AstName, NodeId, NodeKey, SECTION, generator_method,
+};
 use stitchwort_syntax::{Diagnostic, Span};
 
 use crate::check::{Arg, Ctx, Result, apply_args, implicit_arg, infer, insert};
@@ -478,6 +480,10 @@ fn dot_on_reading(
         crate::build::note_read(cx, written);
         return Ok(Ok(crate::check::apply_args(cx, head, args)?));
     }
+    let (rterm, rty) = match generator_method(&field.text) {
+        Some(_) => through_to_list(cx, recv, rterm, rty)?,
+        None => (rterm, rty),
+    };
     let start = view_start(cx, &rterm, &rty)?;
     let (owner, f, key) = match find_or_block(cx, recv, field, start) {
         Ok(Lookup::Found(owner, f, key)) => (owner, f, key),
@@ -520,6 +526,59 @@ fn dot_on_reading(
     let (term, ty) = call(cx, recv, field, owner, f, &key, rterm, rty, args)?;
     let own = crate::check::own_dictionaries(&term);
     Ok(Ok((term, crate::check::found_dictionaries(cx, &own, ty)?)))
+}
+
+/// The `List` function a comprehension generator's method `field` calls
+/// (`ast::generator_method`), whatever the receiver's type: one that isn't
+/// a list is told so by the call, as when it was written in prefix form.
+/// `None` for any other field.
+fn generator_target(cx: &Ctx, field: &AstName) -> Option<Result<(TyHead, DefId, String)>> {
+    let method = generator_method(&field.text)?;
+    let key = format!("{}.List.{method}", scope::STD);
+    let shown_key = scope::display(&key).to_string();
+    let name = AstName {
+        text: shown_key.clone(),
+        span: field.span,
+    };
+    let list = match crate::check::builtin_data(cx, Builtin::List) {
+        Ok(list) => list,
+        Err(e) => return Some(Err(e)),
+    };
+    Some(match cx.e.scope.get(&key) {
+        Some((Global::Def(id), _)) => Ok((TyHead::Data(list), id, shown_key)),
+        Some((Global::Unchecked(item), _)) => Err(cx.e.unchecked(&name, item)),
+        Some((Global::Pending(file, _), _)) => Err(cx.e.unloaded(&name, file)),
+        Some((Global::Failed, _)) => Err(cx.e.failed_global(&name)),
+        _ => Err(cx.e.unknown(&name, None)),
+    })
+}
+
+/// A comprehension generator's source, `rterm` of type `rty`, as the list
+/// it goes through: a `NonEmptyList` as its `toList`, as if that had been
+/// written, and anything else as it is.
+fn through_to_list(cx: &mut Ctx, recv: &Expr, rterm: Term, rty: Value) -> Result<(Term, Value)> {
+    let non_empty = format!("{}.NonEmptyList", scope::STD);
+    let is_non_empty =
+        matches!(force(&cx.g(), rty.clone())?, Value::Data(d, _) if cx.e.data_key(d) == non_empty);
+    if !is_non_empty {
+        return Ok((rterm, rty));
+    }
+    let key = format!("{non_empty}.toList");
+    let Some((Global::Def(to_list), _)) = cx.e.scope.get(&key) else {
+        let name = AstName {
+            text: scope::display(&key).to_string(),
+            span: recv.span(),
+        };
+        return Err(cx.e.unknown(&name, None));
+    };
+    let piped = crate::check::Piped {
+        term: rterm,
+        ty: rty,
+        span: recv.span(),
+        origin: crate::check::PipeOrigin::Dot,
+    };
+    let head = (Term::Def(to_list), crate::kernel::def_ty(&cx.g(), to_list)?);
+    apply_args(cx, head, &[Arg::Piped(&piped)])
 }
 
 /// Which entry a queued dot call came in by, so that it is resumed by the
@@ -915,6 +974,10 @@ fn find_or_block_with(
     ty: Ty,
     quiet: bool,
 ) -> Result<Lookup> {
+    if let Some(target) = generator_target(cx, field) {
+        let (owner, f, key) = target?;
+        return Ok(Lookup::Found(owner, f, key));
+    }
     // `f.unfold` for an opaque `f` that has none, read as a field of `f`
     // (docs/proposals/opaque-definitions.md §6.3).
     if let Expr::Var(owner) = recv {
@@ -2153,6 +2216,10 @@ pub(crate) fn target_place(
     recv: &Expr,
     field: &AstName,
 ) -> Result<Option<(DefId, Option<usize>)>> {
+    // A generator's source is the `List` function's first explicit argument.
+    if let Some(target) = generator_target(cx, field) {
+        return Ok(target.ok().map(|(_, f, _)| (f, Some(0))));
+    }
     if let Some(f) = helper(cx, recv, field) {
         return Ok(Some((f, None)));
     }
@@ -2167,6 +2234,9 @@ pub(crate) fn target_place(
 }
 
 fn target_within(cx: &Ctx, recv: &Expr, field: &AstName, depth: usize) -> Result<Option<DefId>> {
+    if let Some(target) = generator_target(cx, field) {
+        return Ok(target.ok().map(|(_, f, _)| f));
+    }
     if helper(cx, recv, field).is_some() {
         return Ok(None);
     }

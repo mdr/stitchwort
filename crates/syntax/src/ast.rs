@@ -87,6 +87,26 @@ pub const BIND: &str = "%bind";
 pub const BIND_SOME: &str = "%bindSome";
 pub const BIND_OK: &str = "%bindOk";
 
+/// The methods a comprehension's generator calls on its source
+/// (docs/syntax.md, List comprehensions): `List.map`, `List.filterMap`
+/// and `List.flatMap`, by the library's full names, whatever the source's
+/// type. A `NonEmptyList` source is read through its `toList` first, so
+/// `x in xs` means what `x in xs.toList` does. Users can't write them.
+pub const FOR_MAP: &str = "%forMap";
+pub const FOR_FILTER_MAP: &str = "%forFilterMap";
+pub const FOR_FLAT_MAP: &str = "%forFlatMap";
+
+/// The `List` function a generator's method ([`FOR_MAP`] and the others)
+/// calls, `None` for any other name.
+pub fn generator_method(name: &str) -> Option<&'static str> {
+    match name {
+        FOR_MAP => Some("map"),
+        FOR_FILTER_MAP => Some("filterMap"),
+        FOR_FLAT_MAP => Some("flatMap"),
+        _ => None,
+    }
+}
+
 /// The name of an `auto` parameter written without one, `[auto Ord a]`
 /// (docs/proposals/interfaces.md §5.3): it can't be referred to, or given by
 /// name.
