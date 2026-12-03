@@ -1,5 +1,5 @@
 {
-  "next": 5837,
+  "next": 5841,
   "tickets": [
     {
       "id": 47,
@@ -40656,7 +40656,7 @@
       "where": "SW-5808",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 40 min. After 5b.1.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\n14:27 3 Dec: Fable build lane, est. 40 min.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Sonnet/Fable, 40 min. After 5b.1.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\n14:27 3 Dec: Fable build lane, est. 40 min.\n\n15:05: lane done (515e455a1, ~37 min, est. 40). Split +0.49%; day 1 first load 2.43 MB (−61%), day 3 3.37 MB (−45%). Sent back to merge main (SW-5823 conflict in bundle-aoc-cache.mjs); then merge + web:pkg on main. Findings SW-5837 SW-5838 SW-5839 SW-5840.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40669,7 +40669,7 @@
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 60 min. After 5b.2.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 60 min. After 5b.2.\n\nSW-5807: library now 137 files, day 3 list 74, day 1 53; rest replays with the day still loaded (no rewind needed).\n\nSW-5808: a session reading a partial bundle checks a lacking file itself (just a miss); the server must gate on LibraryBundle::lacking()/is_whole(). LibraryBundle lives in crates/driver/src/check_cache.rs.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -41021,6 +41021,58 @@
       "labels": [],
       "epic": "dev-loop-speed",
       "body": "From the AoC session, hit by Matt 3 Dec: open aoc/src/Aoc/Year2026/Day03/Day03.sw, click Run above main → E-FILE-MODE. A lone file keeps today's behaviour. Orchestrator's call: in a project, Run runs in the terminal (stdin typed there) and a second lens 'Run with input file…' asks for a file to pipe in; no AoC-specific input path guessing. Bug fix carries a test (the extension's tests). Sonnet, 30 min. Next build slot.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5837,
+      "title": "Web build: the day-list step makes a fresh session per day (81 days × 2 guards); use one session rewound between days; measure the step",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5808 (Fable). Sonnet/Fable, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5838,
+      "title": "crates/web check_project-style sessions (Run's worker) pass no config, so they can't replay the server's namespace entries (key covers config text)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5808 (Fable). Fable, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5839,
+      "title": "write-version.sh hashes std.cache.gz but not std.cache/ (split); include the split or its index in the compiler hash (needed by 5b.4)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5808 (Fable). Fold into SW-5810.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5840,
+      "title": "Task: run the web AoC cache step for one guard and a few named days against an existing web/pkg (lanes can't re-verify script changes otherwise)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5808 (Fable). Overlaps SW-5832; merge them. Sonnet, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
