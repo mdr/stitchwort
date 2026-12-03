@@ -559,6 +559,198 @@ fn a_cast_along_a_hole_stops_the_run_where_it_is_reached() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// Two casts along a `?`'s proof that stop the run too (SW-5715): one whose
+/// proof leaves a record inside a definition or a theorem (`proofOf box`),
+/// and a `match` on a proof of an equality of the user's own, which is a
+/// cast with no `J`. Their neighbours run: a cast whose proof goes through
+/// a lemma applied to plain data, and a `match` on a proof that relies on
+/// no `?`. On the interpreter, the reference evaluator, in native code and
+/// under `--js`.
+#[test]
+fn a_cast_through_a_definition_or_by_a_match_stops_the_run() {
+    let dir = project("run-cast-shapes", "sources: [src]\n");
+    std::fs::write(
+        dir.join("src/m.sw"),
+        "namespace Through\n\n\
+         theorem natIsBool: Nat = Bool := ?\n\n\
+         type Box = | MkBox (h: Nat = Bool)\n\n\
+         def proofOf (b: Box): Nat = Bool := match b with\n  \
+           | MkBox h => h\n\n\
+         def via (b: Box) (n: Nat): Bool := J (t p => t) n (proofOf b)\n\n\
+         theorem proofOfT ∀ (b: Box): Nat = Bool := match b with\n  \
+           | MkBox h => h\n\n\
+         def viaT (b: Box) (n: Nat): Bool := J (t p => t) n (proofOfT b)\n\n\
+         theorem natIsNat (k: Nat): Nat = Nat := byComputing\n\n\
+         def same (k: Nat) (n: Nat): Nat := J (t p => t) n (natIsNat k)\n\n\
+         def viaDef(): {IO} () := if via (MkBox natIsBool) 7 then IO.print \"a\" else IO.print \"b\"\n\n\
+         def viaTheorem(): {IO} () := if viaT (MkBox natIsBool) 7 then IO.print \"a\" else IO.print \"b\"\n\n\
+         def shown(): {IO} () := IO.print \"${via (MkBox natIsBool) 7}\"\n\n\
+         def sound(): {IO} () := IO.print \"${same 2 4}\"\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("src/n.sw"),
+        "namespace Matched\n\n\
+         type Same (a: Type): Type → Prop =\n  \
+           | Here: Same a a\n\n\
+         theorem natIsBool: Same Nat Bool := ?\n\n\
+         def carry [a b: Type] (h: Same a b) (x: a): b := match h with\n  \
+           | Here => x\n\n\
+         theorem natIsNat: Same Nat Nat := Here\n\n\
+         def keep [a b: Type] (h: Same a b) (x: a): b := match h with\n  \
+           | Here => x\n\n\
+         def direct(): {IO} () := if carry natIsBool 7 then IO.print \"a\" else IO.print \"b\"\n\n\
+         def shown(): {IO} () := IO.print \"${carry natIsBool 7}\"\n\n\
+         def sound(): {IO} () := IO.print \"${keep natIsNat 4}\"\n",
+    )
+    .unwrap();
+    let stopped = |what: &str, entry: &str, stderr: &str| {
+        let hole = match entry.starts_with("Through") {
+            true => "src/m.sw:3:34 (`natIsBool` isn't written yet)",
+            false => "src/n.sw:6:37 (`natIsBool` isn't written yet)",
+        };
+        assert!(
+            stderr.contains("reached `?` at ") && stderr.contains(hole),
+            "{what}: {stderr}"
+        );
+    };
+    let runs = [("Through.sound", "4\n"), ("Matched.sound", "4\n")];
+    let stops = [
+        "Through.viaDef",
+        "Through.viaTheorem",
+        "Through.shown",
+        "Matched.direct",
+        "Matched.shown",
+    ];
+    let mut runners: Vec<Vec<&str>> = vec![vec![], vec!["--reference"]];
+    if Command::new("node").arg("--version").output().is_ok() {
+        runners.push(vec!["--js"]);
+    }
+    for runner in runners {
+        let run = |name: &str| {
+            let mut args = vec!["run"];
+            args.extend(&runner);
+            args.push(name);
+            stitchwort(&dir, &args)
+        };
+        for (entry, expected) in runs {
+            let out = run(entry);
+            let stderr = text(&out.stderr);
+            assert_eq!(out.status.code(), Some(0), "{runner:?} {entry}: {stderr}");
+            assert_eq!(text(&out.stdout), expected, "{runner:?} {entry}: {stderr}");
+        }
+        for entry in stops {
+            let out = run(entry);
+            let stderr = text(&out.stderr);
+            assert_eq!(out.status.code(), Some(1), "{runner:?} {entry}: {stderr}");
+            assert_eq!(text(&out.stdout), "", "{runner:?} {entry}: {stderr}");
+            stopped(&format!("{runner:?} {entry}"), entry, &stderr);
+        }
+    }
+    if Command::new("cc").arg("--version").output().is_ok() {
+        let all = (runs.iter().map(|(e, out)| (*e, Some(*out)))).chain(stops.map(|e| (e, None)));
+        for (entry, expected) in all {
+            let exe = dir.join(format!("built-{entry}"));
+            let built = stitchwort(&dir, &["build", entry, "-o", exe.to_str().unwrap()]);
+            assert!(built.status.success(), "{entry}: {}", text(&built.stderr));
+            let ran = Command::new(&exe).output().expect("run the executable");
+            let (stdout, stderr) = (text(&ran.stdout), text(&ran.stderr));
+            assert_eq!(
+                ran.status.success(),
+                expected.is_some(),
+                "{entry}: {stdout}{stderr}"
+            );
+            match expected {
+                Some(out) => assert_eq!(stdout, out, "{entry}"),
+                None => {
+                    assert_eq!(stdout, "", "{entry}: {stderr}");
+                    stopped(entry, entry, &stderr);
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A `?` the program never uses stops none of its casts (SW-5715): with an
+/// unused false theorem in the file, a cast along a field matched out of a
+/// record, one along a proved lemma that matches on the record, and a
+/// `match` on an indexed proof taken from a constructor all run, as does
+/// `examples/accept/quot-protomap.sw` (a cast along a lemma that reads a
+/// proof field). So does a cast in a program that relies on another `?`,
+/// when only code the program never runs passes its function a hole.
+#[test]
+fn a_hole_the_program_never_uses_stops_no_cast() {
+    let dir = project("run-cast-unused", "sources: [src]\n");
+    std::fs::write(
+        dir.join("src/m.sw"),
+        "namespace Unused\n\n\
+         theorem unrelated: 1 + 1 = 3 := ?\n\n\
+         type Box = | MkBox (n: Nat) (h: n = n)\n\n\
+         theorem proofOf ∀ (b: Box): Nat = Nat := match b with\n  \
+           | MkBox n h => byComputing\n\n\
+         def direct (b: Box) (k: Nat): Nat := match b with\n  \
+           | MkBox n h => J (t p => Nat) k h\n\n\
+         def through (b: Box) (k: Nat): Nat := J (t p => t) k (proofOf b)\n\n\
+         type Same (a: Type): Type → Prop =\n  \
+           | Here: Same a a\n\n\
+         type SBox = | MkSBox (h: Same Nat Nat)\n\n\
+         def carry [a b: Type] (h: Same a b) (x: a): b := match h with\n  \
+           | Here => x\n\n\
+         def unboxS (b: SBox) (n: Nat): Nat := match b with\n  \
+           | MkSBox h => carry h n\n\n\
+         theorem sameHole: Same Nat Bool := ?\n\n\
+         def neverRun (n: Nat): Bool := carry sameHole n\n\n\
+         theorem sameNat: Same Nat Nat := Here\n\n\
+         theorem other: 2 + 2 = 5 := ?\n\n\
+         def ignoring (h: 2 + 2 = 5) (n: Nat): Nat := n\n\n\
+         def viaField(): {IO} () := IO.print \"${direct (MkBox 1 byComputing) 4}\"\n\n\
+         def viaLemma(): {IO} () := IO.print \"${through (MkBox 1 byComputing) 4}\"\n\n\
+         def viaMatch(): {IO} () := IO.print \"${unboxS (MkSBox Here) 4}\"\n\n\
+         def besideAnother(): {IO} () := IO.print \"${ignoring other (carry sameNat 4)}\"\n",
+    )
+    .unwrap();
+    let example =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/accept/quot-protomap.sw");
+    let mut example = std::fs::read_to_string(example).unwrap();
+    example.push_str("\ntheorem unrelated: 1 + 1 = 3 := ?\n");
+    std::fs::write(dir.join("q.sw"), example).unwrap();
+    let runs = [
+        ("Unused.viaField", "4\n"),
+        ("Unused.viaLemma", "4\n"),
+        ("Unused.viaMatch", "4\n"),
+        ("Unused.besideAnother", "4\n"),
+        ("q.sw", "True\nFalse\nTrue\nTrue\naBcd\n5\n42\nGreater\n0\n"),
+    ];
+    let mut runners: Vec<Vec<&str>> = vec![vec![], vec!["--reference"]];
+    if Command::new("node").arg("--version").output().is_ok() {
+        runners.push(vec!["--js"]);
+    }
+    for runner in runners {
+        for (entry, expected) in runs {
+            let mut args = vec!["run"];
+            args.extend(&runner);
+            args.push(entry);
+            let out = stitchwort(&dir, &args);
+            let stderr = text(&out.stderr);
+            assert_eq!(out.status.code(), Some(0), "{runner:?} {entry}: {stderr}");
+            assert_eq!(text(&out.stdout), expected, "{runner:?} {entry}: {stderr}");
+        }
+    }
+    if Command::new("cc").arg("--version").output().is_ok() {
+        for (entry, expected) in runs.iter().filter(|(entry, _)| *entry != "q.sw") {
+            let exe = dir.join(format!("built-{entry}"));
+            let built = stitchwort(&dir, &["build", entry, "-o", exe.to_str().unwrap()]);
+            assert!(built.status.success(), "{entry}: {}", text(&built.stderr));
+            let ran = Command::new(&exe).output().expect("run the executable");
+            let (stdout, stderr) = (text(&ran.stdout), text(&ran.stderr));
+            assert!(ran.status.success(), "{entry}: {stdout}{stderr}");
+            assert_eq!(stdout, *expected, "{entry}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A test that only mentions a theorem with an open goal, which is erased
 /// when the test runs, isn't affected.
 #[test]

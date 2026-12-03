@@ -1642,14 +1642,14 @@ impl Session {
     pub fn extract(&self) -> Result<stitchwort_js::Output, Diagnostic> {
         let g = &self.elab.ev();
         self.refuse_unfinished((0..g.env.defs().len()).map(stitchwort_core::DefId))?;
-        let _stops = self.register_goal_messages();
+        let _stops = self.register_goal_messages(&self.export_roots());
         stitchwort_js::generate(&self.elab.backend(), self.elab.options.limits)
     }
 
     /// [`stitchwort_js::audit_tailrec`] on what is loaded: the paths of the
     /// `@[tailrec]` definitions that each became a loop.
     pub fn audit_tailrec(&self) -> Result<Vec<String>, Diagnostic> {
-        let _stops = self.register_goal_messages();
+        let _stops = self.register_goal_messages(&self.export_roots());
         stitchwort_js::audit_tailrec(&self.elab.backend(), self.elab.options.limits)
     }
 
@@ -1688,7 +1688,7 @@ impl Session {
             .filter(|id| g.def(*id).export())
             .collect();
         self.refuse_unfinished(ids.iter().copied())?;
-        let _stops = self.register_goal_messages();
+        let _stops = self.register_goal_messages(&ids);
         stitchwort_js::generate_exports(
             &self.elab.backend(),
             self.elab.options.limits,
@@ -1713,7 +1713,7 @@ impl Session {
                 "run it without `--js`: `stitchwort run` and built executables perform `Files`",
             ));
         }
-        let _stops = self.register_goal_messages();
+        let _stops = self.register_goal_messages(&Self::main_roots(main));
         stitchwort_js::run::generate_program(
             &self.elab.backend(),
             self.elab.options.limits,

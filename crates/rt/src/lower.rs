@@ -1460,6 +1460,12 @@ impl<'g> Lowerer<'g> {
             let Some(branch) = branches.first() else {
                 return Ok(Expr::Unreachable);
             };
+            // With indices, the match is a cast along the proof, which may
+            // rely on an open goal: there the run stops (D3820).
+            let stops = self.g.machine.erasure.cast_stops();
+            if let Some(hole) = stops.and_then(|s| s.stop_match(self.g, d, branches)) {
+                return Ok(self.goal_stop(hole));
+            }
             let mark = self.mark();
             for _ in &data.ctors()[0].fields {
                 self.env.push(Bind::Erased);

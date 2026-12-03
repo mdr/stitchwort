@@ -3372,6 +3372,13 @@ fn branch_asked(
         // An erased proof: matching it into data is allowed only for one
         // constructor with only proof fields (`E-PROP-ELIM`, `erase.rs`).
         v if erase::is_erased(&v) && g.data(*d).sort == Sort::Prop && !branches.is_empty() => {
+            // With indices, the match is a cast along the proof (D3820).
+            if let Some(stops) = g.machine.erasure.cast_stops()
+                && let Some(hole) = stops.stop_match(g, *d, branches)
+            {
+                g.machine.erasure.note_reached(Some(hole));
+                return Err(ResourceError::Unreachable);
+            }
             (0, vec![erased(); g.data(*d).ctors[0].fields.len()])
         }
         // A proof of a proposition with no constructors (`Void`, `False =

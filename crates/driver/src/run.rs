@@ -284,10 +284,13 @@ impl Session {
     /// guard is dropped: what to say when a run reaches each `?` (D3818),
     /// so that a built executable or a JS module, which has no sources,
     /// says as `run` does; and which casts stop the run because their proof
-    /// relies on one (D3820, `stitchwort_core::cast_stops`). A program with
-    /// no holes is lowered and run as if this weren't called.
+    /// relies on one (D3820, `stitchwort_core::cast_stops`). The program is
+    /// what `roots` reach ([`Session::main_roots`],
+    /// [`Session::export_roots`]); one that relies on no hole is lowered
+    /// and run as if this weren't called, whatever holes are loaded beside
+    /// it.
     #[must_use]
-    pub fn register_goal_messages(&self) -> CastStopsSet<'_> {
+    pub fn register_goal_messages(&self, roots: &[stitchwort_core::DefId]) -> CastStopsSet<'_> {
         for (index, def) in self.elab.kernel.env.defs().iter().enumerate() {
             if def.is_open_goal() {
                 let id = stitchwort_core::DefId(index);
@@ -296,8 +299,28 @@ impl Session {
         }
         let g = self.elab.ev();
         let erasure = &g.machine.erasure;
-        erasure.set_cast_stops(stitchwort_core::cast_stops::CastStops::of(&g));
+        erasure.set_cast_stops(stitchwort_core::cast_stops::CastStops::of(&g, roots));
         CastStopsSet(erasure)
+    }
+
+    /// The entry points of the program that runs `main`: the definitions
+    /// its call mentions.
+    pub(crate) fn main_roots(main: &Main) -> Vec<stitchwort_core::DefId> {
+        (main.term().subterms())
+            .filter_map(|(t, _)| match t {
+                Term::Def(id) => Some(*id),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The entry points of a build of everything loaded: every export.
+    pub(crate) fn export_roots(&self) -> Vec<stitchwort_core::DefId> {
+        let defs = self.elab.kernel.env.defs();
+        (0..defs.len())
+            .filter(|i| defs[*i].export())
+            .map(stitchwort_core::DefId)
+            .collect()
     }
 
     /// The warning before running or building `main` when it relies on
@@ -541,7 +564,7 @@ impl Session {
     /// Lowers `main` for the machine of `stitchwort-rt`, as
     /// [`Session::run_main_fast`] does before running it.
     pub fn lower_fast(&self, main: &Main) -> Result<stitchwort_rt::Program, RunError> {
-        let _stops = self.register_goal_messages();
+        let _stops = self.register_goal_messages(&Self::main_roots(main));
         stitchwort_rt::lower_main(
             &self.elab.ev(),
             self.elab.options.limits,
@@ -675,7 +698,7 @@ impl Session {
     ) -> Result<Outcome, RunError> {
         let g = &self.elab.ev();
         let s = Shapes::new(self);
-        let _stops = self.register_goal_messages();
+        let _stops = self.register_goal_messages(&Self::main_roots(main));
         // Proofs and types aren't computed (`erase.rs`).
         let _erasing = g.machine.erasure.running();
         let mut lines = 0;
