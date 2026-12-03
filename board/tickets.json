@@ -38443,7 +38443,7 @@
     {
       "id": 5648,
       "title": "Set.sumBy (and Map/Bag), with a lemma tying it to toList.sumBy",
-      "status": "backlog",
+      "status": "review",
       "agent": "",
       "where": "",
       "labels": [],
