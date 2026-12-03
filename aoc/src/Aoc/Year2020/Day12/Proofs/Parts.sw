@@ -19,7 +19,7 @@ theorem foldLeftRelate ∀ (relate: s → t) (f: s → a → s) (g: t → a → 
     | [item, ..rest] => rewrite <- commutes x item then foldLeftRelate relate f g commutes rest (f x item)
 
 theorem alongTimes ∀ (location step: Location) (distance: Nat):
-    along location step distance = location.plus (step.times distance.toInt) :=
+    along location step distance = location + step.times distance.toInt :=
   Coords.ext _ _ (algebra) (algebra)
 
 theorem alongUnit ∀ (location: Location) (heading: Heading) (distance: Nat):

@@ -65,7 +65,7 @@ def placed (target: Target): Bool := 0 < target.left ∧ target.top < 0
 def launch (velocity: Velocity): Probe := { position = Coords.zero, velocity }
 
 def step (probe: Probe): Probe := {
-  position = probe.position.plus probe.velocity,
+  position = probe.position + probe.velocity,
   velocity = { x = probe.velocity.x - probe.velocity.x.sign, y = probe.velocity.y - 1 }
 }
 

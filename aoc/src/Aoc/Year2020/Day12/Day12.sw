@@ -85,7 +85,7 @@ def WaypointShip.start: WaypointShip := { location = Coords.zero, waypoint = { x
 def WaypointShip.follow (ship: WaypointShip) (instruction: Instruction): WaypointShip := match instruction.action with
   | Move heading => { ship | waypoint = ship.waypoint.moved heading instruction.value }
   | Turn side => { ship | waypoint = ship.waypoint.turned (clockwiseQuarters side instruction.value) }
-  | Forward => { ship | location = ship.location.plus (ship.waypoint.times instruction.value.toInt) }
+  | Forward => { ship | location = ship.location + ship.waypoint.times instruction.value.toInt }
 
 --| Part 1: how far the ship ends from its start.
 def Route.shipDistance (route: Route): Nat := (route.instructions.foldLeft Ship.start Ship.follow).location.manhattan
