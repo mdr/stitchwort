@@ -2089,8 +2089,34 @@ theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := 
   takes parameters (a pair, a list, a record with a type parameter) works
   the same way: building its dictionary is one call per instance with a
   name (`Pair.instOrd`; a derived instance's is free), and the comparison's
-  cost is the instance's comparison's time (`Pair.compare.time`, with the
-  parts' comparison costs as its cost arguments).
+  cost is the instance's comparison's time: `Pair.compareWith.time` for a
+  pair and `List.compareLex.time` for a list, with the parts' comparisons
+  and then their costs as arguments.
+- **Bounds on those comparisons** are in `std/Ord/Time.sw`.
+  `Int.compareTimeAtMost` is at most 4. `Pair.compareWithTimeIs` is exact
+  (both parts' costs plus 2: the second part is compared even when the
+  first decides), and `Pair.compareWithTimeAtMost` is `boundA + boundB + 2`
+  under bounds on the parts, with `Pair.compareIntsTimeAtMost` (10) and
+  `Pair.compareNatsTimeAtMost` (8) for the common keys.
+  `List.compareLexTimeAtMost` is `Nat.min xs.length ys.length * (bound + 2)
+  + 1` (`List.compareLexTimeAtMostProduct`: `(shorter + 1) * (bound + 2)`):
+  a list comparison walks to the end of the shorter list, past the first
+  difference. Each takes its pairs or lists last, so given all but the
+  last it is the `cheap` of a `Set` or `Map` lemma. The cost function is
+  written out, since a `_` for it isn't worked out:
+
+  ```
+  def hasPoint (set: Set (Int, Int)) (at: (Int, Int)): Bool := at ∈ set
+
+  theorem hasPointAtMost ∀ (set: Set (Int, Int)) (at: (Int, Int)):
+      hasPoint.time set at ≤ 36 * Nat.log2 (set.size + 1) + 49 :=
+    arithmetic [
+      Set.containsTimeAtMost set at
+        (p q => Pair.compareWith.time Int.compare Int.compare p q Int.compare.time Int.compare.time)
+        10
+        (Pair.compareIntsTimeAtMost at)
+    ]
+  ```
 - A definition whose body is a function value (`def f: A → B := …`, no
   parameters for `A`) can't have a declared time: write its parameters.
 
