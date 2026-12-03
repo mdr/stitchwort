@@ -1,5 +1,5 @@
 {
-  "next": 5656,
+  "next": 5659,
   "tickets": [
     {
       "id": 47,
@@ -38395,7 +38395,7 @@
     {
       "id": 5645,
       "title": "Fable paper lane: review Cost.O's definition (∃ c d, ∀ x, t x ≤ c·g x + d) against Mathlib's filter-based IsBigO and the textbook threshold form; check our composition lemmas hold under each, the O(0) = O(1) quirk, multivariate pitfalls (Guéneau, Charguéraud, Pottier 2018); recommend an end state for Matt",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5645",
       "labels": [
@@ -38403,10 +38403,12 @@
         "impact:medium"
       ],
       "epic": "syntax-language",
-      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).\n\n3 Dec: Fable paper lane, est. 45 min -> docs/reviews/SW-5645-cost-o-definition.md",
+      "body": "Matt, 2 Dec 2026 ~21:20, after comparing with Wikipedia's definition: 'Add it to the backlog to consider Fable paper lane later, we're well over token budget'. Rationale so far: docs/proposals/cost-bounds.md §6.2 (SW-5533).\n\n3 Dec: Fable paper lane, est. 45 min -> docs/reviews/SW-5645-cost-o-definition.md\n\nMerged: rec keep Cost.O (= t ≤ C·(g+1) on every input), add bridges (SW-5656). D3886/D3887 on the decisions page. Model result: Fable, worked, 5 min (est. 45).",
       "created": "2026-12-02",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "c2cb866a3"
+      ]
     },
     {
       "id": 5646,
@@ -38556,6 +38558,45 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "Found by SW-5653: x in xs.toList with xs a NonEmptyList can drop .toList; same term.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5656,
+      "title": "Cost.O bridge theorems: Cost.O g t ↔ ∃ C, ∀ x, t x ≤ C*(g x + 1), and the textbook threshold form when g ≥ 1 eventually; doc wording 'g + 1, on every input'",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5645 review (docs/reviews/SW-5645-cost-o-definition.md). Sonnet, ~30 min. Blocked on D3886.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5657,
+      "title": "Cost.mul: product rule O(f)·O(g) ⊆ O((f+1)·(g+1))",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5645: the naive product rule is false under Cost.O; the +1 form holds. Backlog until a proof wants it.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5658,
+      "title": "AoC 2026 cost headers and sugar: Day 1 header says O(n log d) but the theorem is n*(log2 d + 1); Day 2 part2Bound uses raw Cost.O (until SW-5633); annotate distanceToConstant",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "aoc-older",
+      "body": "From SW-5645 review. O(n * log2 d) would be false at d = 1. DeepSeek, ~10 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
