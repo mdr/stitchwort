@@ -47,3 +47,14 @@ test "part 2, a lattice of nine" := trySolve2 latticeOfNine == Ok 6
 test "part 2, a tilted lattice" := trySolve2 tiltedLattice == Ok 6
 test "part 2, among many trees" := trySolve2 oneAmongMany == Ok 5
 test "part 2, a full seven by seven" := trySolve2 fullSeven == Ok 196
+
+def rectangle: Text := "#..#\n....\n#..#\n"
+def rhombus: Text := "..#..\n#...#\n..#..\n"
+def threeCorners: Text := "#..#\n....\n....\n#...\n"
+def noTrees: Text := "....\n....\n"
+
+test "a rectangle isn't a square" := trySolve1 rectangle == Ok 0 && trySolve2 rectangle == Ok 0
+test "a rhombus isn't a square" := trySolve2 rhombus == Ok 0
+test "three corners aren't a square" := trySolve1 threeCorners == Ok 0 && trySolve2 threeCorners == Ok 0
+test "part 1 doesn't count a tilted square" := trySolve1 tilted == Ok 0 && trySolve1 diamond == Ok 0
+test "no trees, no squares" := trySolve1 noTrees == Ok 0 && trySolve2 noTrees == Ok 0
