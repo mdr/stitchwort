@@ -40260,15 +40260,17 @@
     {
       "id": 5780,
       "title": "arithmetic: E-ARITHMETIC-INTERNAL 'made a proof that doesn't check' after the L-MEMBERSHIP fix turned a Bool thunk into a proposition",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5780",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.\n\n13:10 3 Dec: Fable build lane, est. 40 min (hit while writing day 3's bounds).\n\n13:30: lane done (c8f2c2708, ~19 min, est. 40): proof was fine; omega's emit pre-check used unify, which lacks conv's stuck-case rule; now falls back to conv_now. Accept + reject examples. Day 3 completesSquareTimeIs checks without [a := Bool]. Merge after SW-5749 verifier. Finding SW-5787.",
+      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.\n\n13:10 3 Dec: Fable build lane, est. 40 min (hit while writing day 3's bounds).\n\n13:30: lane done (c8f2c2708, ~19 min, est. 40): proof was fine; omega's emit pre-check used unify, which lacks conv's stuck-case rule; now falls back to conv_now. Accept + reject examples. Day 3 completesSquareTimeIs checks without [a := Bool]. Merge after SW-5749 verifier. Finding SW-5787.\n\nVerified on main: omega tests, arithmetic/omega examples and hashes, prelude hashes, AoC 2026 days 1 and 3 with proofs. Model result: Fable, worked, 19 min (est. 40).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "c8f2c2708"
+      ]
     },
     {
       "id": 5781,
