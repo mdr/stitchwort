@@ -1,5 +1,5 @@
 {
-  "next": 5650,
+  "next": 5653,
   "tickets": [
     {
       "id": 47,
@@ -38466,6 +38466,47 @@
       ],
       "epic": "diagnostics",
       "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5650,
+      "title": "AoC 2026 day 1 dayBound runs out of resources in the playground (E-RESOURCE), breaking 5 browser tests on main",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "editor-playground",
+      "body": "Found by the SW-5647 lane (3 Dec): in Chrome, checking aoc/src/Aoc/Year2026/Day01/Proofs/Cost.sw fails at line 229 (dayBound): 'recursed more deeply than allowed'. Reproduced with main's page code. Arrived with SW-5611/SW-5644 on 2 Dec; the deployed playground (9185c1dfa) is affected. Breaks browser tests: shipped, damaged, both line-numbers, opens as project. Per readability-over-check-speed: prefer fixing the checker/limits over reshaping the proof.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5651,
+      "title": "The shipped AoC check cache has no entries for any day's Proofs namespaces",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "Found by SW-5647: since SW-5433 the cache build checks only days[0].open and its imports, so every day's proofs are checked in the browser on first open.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5652,
+      "title": "Browser test 'after the stack runs out... replays' is flaky: ~3 s navigation index in each new worker sets the floor",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "Found by SW-5647: replay takes 0.54 s but the navigation index takes ~3 s, so the new worker sits within ~2% of the test's half-time threshold, on main too. Make the index cheaper or lazier; changing the test is Matt's call.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
