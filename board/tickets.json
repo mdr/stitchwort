@@ -1,5 +1,5 @@
 {
-  "next": 5745,
+  "next": 5746,
   "tickets": [
     {
       "id": 47,
@@ -39777,6 +39777,19 @@
       "labels": [],
       "epic": "std-library",
       "body": "From SW-5741 findings. DeepSeek/Sonnet, 20 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5745,
+      "title": "Design: method-style match: foo.match | p => e, and .match | … as a dot-lambda in chains; relation to |> match | and clause lambdas",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5745",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
