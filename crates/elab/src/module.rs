@@ -2848,7 +2848,16 @@ impl Elaborator {
             decl @ Decl::Data { .. } => self.data(decl),
             decl @ Decl::Ability { .. } => self.ability(decl),
             Decl::Test { name, expr, span } => {
-                let result = self.test(name, expr, *span);
+                self.caches.cost_wanted.borrow_mut().clear();
+                let mut result = self.test(name, expr, *span);
+                // A `M.cost` in it that needs time functions not made yet:
+                // nothing of the test is kept, so they are made and it is
+                // checked once more (`time.rs`, `make_wanted_cost_times`).
+                while matches!(&result, Err(d) if !crate::undo::fatal(d))
+                    && self.make_wanted_cost_times()
+                {
+                    result = self.test(name, expr, *span);
+                }
                 if result.is_ok() {
                     let mut lints = self.lints(&[expr]);
                     if self.lints_on() {
@@ -4777,13 +4786,11 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 out.push(Ref::Dot(field, text, receiver));
                 // `f.eq2`, read as a field of `f`: the equations of `f`, which
                 // the library and the core make on demand (`equations.rs`).
-                // `f.time` too, which is made on demand (`time.rs`), and the
-                // time functions a method's `M.cost` needs.
+                // `f.time` too, which is made on demand (`time.rs`).
                 if let Expr::Var(owner) = &**e
                     && (field.text == "induct"
                         || field.text == crate::time::SUFFIX
                         || field.text == crate::time::FAIL_SUFFIX
-                        || field.text == crate::time::COST_SUFFIX
                         || crate::equations::is_equation_name(&format!("f.{}", field.text)))
                 {
                     out.push(Ref::Dot(owner, field.text.clone(), None));

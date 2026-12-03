@@ -11,6 +11,12 @@
 //! dictionary's term, so nothing is built until that is known: until then
 //! a queued check stands for it ([`Waiting`]), with the method's type,
 //! `Nat` for its result.
+//!
+//! The cost may need time functions that aren't made yet, and checking
+//! can't add definitions. So it is refused then, with what it needs left
+//! in `Caches::cost_wanted`; the declaration's check makes exactly those
+//! and reads the signature or the body once more (`lib.rs`,
+//! `Elaborator::make_wanted_cost_times`).
 
 use std::rc::Rc;
 
@@ -42,7 +48,7 @@ fn elaborate(cx: &mut Ctx, name: &AstName, iface: DataId, field: usize) -> Resul
     let arg = implicit_arg(cx, Icit::Implicit, &parameter);
     let goal = Value::Data(iface, vec![cx.eval(&arg)?].into());
     let dict = implicit_arg(cx, Icit::Auto, &goal);
-    let ty =
+    let (ty, arrows) =
         (cx.e.method_cost_type(iface, field, &arg, &dict)).map_err(|why| refused(name, &why))?;
     let result = cx.eval(&ty)?;
     let check = Waiting {
@@ -55,16 +61,24 @@ fn elaborate(cx: &mut Ctx, name: &AstName, iface: DataId, field: usize) -> Resul
     };
     let term = match check.cost(cx)? {
         Resumed::Waiting(needs) => {
+            let method = (name.text.rsplit_once('.')).map_or(&*name.text, |(method, _)| method);
             let error = cx
                 .error(
                     "E-CANNOT-INFER",
                     format!("can't tell which instance `{}` is the cost for", name.text),
-                    "its type isn't known here",
+                    "nothing here says which type's instance is meant",
                 )
-                .with_note(format!(
-                    "say the type: `({}: T → T → Nat)`, or give it arguments of that type",
-                    name.text
-                ));
+                .with_note(match arrows {
+                    0 => format!(
+                        "`{method}` takes no arguments, so `{}` has none to tell the type \
+                         from, and its own type is `Nat` at every instance",
+                        name.text
+                    ),
+                    _ => format!(
+                        "give it arguments, or say its type with an annotation: `{method}`'s \
+                         type at the instance meant, with `Nat` for the result"
+                    ),
+                });
             crate::queue::queue(cx, Rc::new(check), needs, result.clone(), error)?
         }
         Resumed::Done(term) => term,
@@ -109,6 +123,38 @@ impl Waiting {
         }
         let cost = (cx.e.instance_method_cost(self.iface, self.field, &dict))
             .map_err(|why| refused(&self.name, &why))?;
+        // The derivation's term for some instances isn't one the kernel can
+        // check as it stands: a field built by `Ord.byKey` from a lambda
+        // leaves that lambda applied, with no type to infer. Computed, it
+        // is the same cost without the redex. One that still doesn't check
+        // is refused here, on the name, not where the declaration's whole
+        // term is checked.
+        let ty = cx.eval(&self.ty)?;
+        let ty = cx.eval(&cx.quote_folded(&ty)?)?;
+        let checks = |cx: &mut Ctx, cost: &Term| {
+            let mut kernel = crate::rewrite::kernel_context(cx)?;
+            crate::kernel::without_glue(&cx.g(), || crate::kernel::check(&mut kernel, cost, &ty))
+        };
+        let cost = match checks(cx, &cost) {
+            Ok(_) => cost,
+            Err(d) if crate::undo::fatal(&d) => return Err(d),
+            Err(_) => {
+                let annotated = Term::Ann(Rc::new(cost), Rc::new(self.ty.clone()));
+                let computed = cx.quote_folded(&cx.eval(&annotated)?)?;
+                match checks(cx, &computed) {
+                    Ok(_) => computed,
+                    Err(d) if crate::undo::fatal(&d) => return Err(d),
+                    Err(d) => {
+                        let why = format!(
+                            "the cost of this instance's method isn't a term the kernel can \
+                             check ({}: {})",
+                            d.code, d.message
+                        );
+                        return Err(refused(&self.name, &why));
+                    }
+                }
+            }
+        };
         Ok(Resumed::Done(Term::Ann(
             Rc::new(cost),
             Rc::new(self.ty.clone()),

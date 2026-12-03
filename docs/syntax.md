@@ -1957,16 +1957,31 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   own in source), with a type parameter's cost filled in from its
   instance; for a pair or a list, `Pair.compareWith.time` or
   `List.compareLex.time` with the parts' comparisons and costs; for an
-  instance declared by hand, its comparison's. Goals show the term it
-  stands for. Where the instance is a parameter (`[auto ord: Ord k]`) the
-  cost isn't known, and `M.cost` is `E-NO-TIME`: take `compareTime` as a
-  parameter, as std's lemmas do. Where nothing says which type is meant it
-  is `E-CANNOT-INFER`; a type with no instance is `E-INSTANCE-NONE`; and
-  `f.cost` for a function that isn't a method is `E-UNKNOWN-FIELD`, with a
-  note pointing at `f.time`. Nothing new is hashed: a statement that uses
-  it has the hash of the term it stands for, and changes when the
-  comparison does (`examples/accept/method-cost.sw`,
-  `examples/reject/method-cost-*.sw`).
+  instance declared by hand with `Ord.fromCompare`, its comparison's time
+  (`Hand.cmp.time`). Any interface's method has one (`Add.add.cost` at
+  `Nat` is 1, `Show.toText.cost` at `Nat` is `Nat.toText.time`). Goals
+  show the term it stands for. It is `E-NO-TIME`, with the reason, where
+  the cost isn't known or can't be stated: where the instance is a
+  parameter (`[auto ord: Ord k]`), or is built from one (`List k`): take
+  `compareTime` as a parameter there, as std's lemmas do. For an instance
+  built by `Ord.byKey` from a lambda (`Mod n`'s is one), the derivation's
+  term isn't one the kernel can check as it stands, so `M.cost` is that
+  term computed out, which shows in goals as the comparison's steps (a
+  definition that looks such a key up has no `.time` yet, so there is
+  nothing for it to agree with); a cost that doesn't check even so is
+  `E-NO-TIME`. Where nothing says which type is meant it
+  is `E-CANNOT-INFER`, as it always is for a method that takes no
+  arguments (`Add.zero.cost`); a type with no instance is
+  `E-INSTANCE-NONE`; and `f.cost` for a function that isn't a method is
+  `E-UNKNOWN-FIELD`, with a note pointing at `f.time`. The time functions
+  the cost needs are made as `f.time`'s are, on demand, in the namespace
+  that names it. Nothing new is hashed: a statement that uses it has the
+  hash of the term it stands for, and changes when the comparison does
+  (`examples/accept/method-cost.sw`, `examples/reject/method-cost-*.sw`).
+  In the body of a `decreasing` or `{Partial}` definition, a `M.cost`
+  whose time functions nothing earlier made is `E-NO-TIME` ("isn't made
+  yet"); name it in the statement, or in a theorem or a plain definition
+  first.
 - **A partly applied function** (`Nat.add n`, a definition given fewer
   arguments than it has parameters) builds a closure and calls nothing: it
   costs its arguments, once, where it is built (SW-5726). So an instance

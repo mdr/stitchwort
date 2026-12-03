@@ -268,7 +268,6 @@ impl Elaborator {
     /// the error where it is named ([`no_time`]).
     pub(crate) fn ensure_named_times(&mut self, members: &[(usize, &Decl, &[Decl])]) {
         let mut owners = Vec::new();
-        let mut methods = Vec::new();
         for (_, decl, equations) in members {
             for (r, _) in crate::module::decl_refs(decl, equations) {
                 // `f.time` as one name, or as a field of `f`.
@@ -279,9 +278,6 @@ impl Elaborator {
                     {
                         format!("{}.{field}", owner.text)
                     }
-                    crate::module::Ref::Dot(owner, field, None) if field == COST_SUFFIX => {
-                        format!("{}.{field}", owner.text)
-                    }
                     _ => continue,
                 };
                 if let Some(key) = self.named_time_owner(&written)
@@ -289,15 +285,7 @@ impl Elaborator {
                 {
                     owners.push(key);
                 }
-                if let Some(method) = self.named_method_cost(&written)
-                    && !methods.contains(&method)
-                {
-                    methods.push(method);
-                }
             }
-        }
-        for (iface, field) in methods {
-            self.ensure_instance_times(iface, field);
         }
         for (id, failing) in owners {
             if (self.caches.time_skips.borrow()).contains_key(&(id, failing)) {
@@ -381,74 +369,42 @@ impl Elaborator {
         (rest.is_empty() && method).then_some((iface, field))
     }
 
-    /// Makes the time functions that `M.cost` may need, for the method
-    /// `field` of `iface`: those of the definitions that field is built
-    /// from in each instance, and in the instances of the interfaces whose
-    /// methods those fields call. Which instance a `M.cost` means is known
-    /// only while its declaration is checked, when no definition can be
-    /// added, so every instance's are made; one that can't be made is the
-    /// error where the cost is named, if that instance is the one meant.
-    fn ensure_instance_times(&mut self, iface: DataId, field: usize) {
-        let mut todo = vec![(iface, field)];
-        let mut done = Vec::new();
-        while let Some(at) = todo.pop() {
-            if done.contains(&at) {
+    /// Makes the time functions a `M.cost` in the declaration being checked
+    /// was refused for want of ([`Self::instance_method_cost`]), in the
+    /// order they were declared; whether there were any, so that checking
+    /// the declaration again gets further: to the cost, or to the reason
+    /// one of them can't be made.
+    pub(crate) fn make_wanted_cost_times(&mut self) -> bool {
+        let mut wanted = std::mem::take(&mut *self.caches.cost_wanted.borrow_mut());
+        wanted.sort_by_key(|id| id.0);
+        wanted.dedup();
+        let mut any = false;
+        for id in wanted {
+            if self.scope.get(&self.time_key(id, false)).is_some()
+                || (self.caches.time_skips.borrow()).contains_key(&(id, false))
+            {
                 continue;
             }
-            done.push(at);
-            let instances: Vec<DefId> = (self.tables.instances.iter())
-                .filter(|((i, _), info)| *i == at.0 && info.valid)
-                .map(|(_, info)| info.def)
-                .collect();
-            let mut reached = Vec::new();
-            for instance in instances {
-                // Its parameters stay variables: only the names in the
-                // field are read.
-                let Some(body) = self.kernel.def(instance).computing_body() else {
-                    continue;
-                };
-                let body = body.peel_lams(body.count_lams()).clone();
-                let Some(fields) = self.known_dictionary(&body) else {
-                    continue;
-                };
-                if let Some(value) = fields.get(at.1) {
-                    let mut seen = stitchwort_core::collections::HashSet::default();
-                    crate::cache::codec::defs_in(value, &mut seen, &mut |id| {
-                        if !reached.contains(&id) {
-                            reached.push(id);
-                        }
-                    });
-                }
-            }
-            for id in reached {
-                match self.interface_member(id) {
-                    Some((i, f, _)) => todo.push((i, f)),
-                    None if self.charged_by_time(id)
-                        && self.scope.get(&self.time_key(id, false)).is_none()
-                        && !(self.caches.time_skips.borrow()).contains_key(&(id, false)) =>
-                    {
-                        if let Err(why) = self.time_of(id, false, &mut Vec::new()) {
-                            (self.caches.time_skips.borrow_mut()).insert((id, false), why);
-                        }
-                    }
-                    None => {}
-                }
+            any = true;
+            if let Err(why) = self.time_of(id, false, &mut Vec::new()) {
+                (self.caches.time_skips.borrow_mut()).insert((id, false), why);
             }
         }
+        any
     }
 
     /// The type of `M.cost` for field `field` of the dictionary `dict` of
     /// `iface arg` (terms in one context): the method's, with `Nat` for
-    /// its result.
+    /// its result, and how many arguments it takes.
     pub(crate) fn method_cost_type(
         &self,
         iface: DataId,
         field: usize,
         arg: &Term,
         dict: &Term,
-    ) -> std::result::Result<Term, Why> {
+    ) -> std::result::Result<(Term, usize), Why> {
         let (ty, arrows) = self.method_type(iface, field, arg, dict)?;
-        Ok(with_codomain_after(&ty, arrows, &self.nat()?))
+        Ok((with_codomain_after(&ty, arrows, &self.nat()?), arrows))
     }
 
     /// What one call of field `field` costs at the known instance `dict`
@@ -456,7 +412,10 @@ impl Elaborator {
     /// call of the method itself: the cost function a time derivation
     /// passes for that method ([`Walk::method_cost`]), a function of the
     /// method's arguments. Refused for a dictionary that is a variable or
-    /// isn't known, and where a time function it needs isn't made.
+    /// isn't known, and where a time function it needs isn't made: those
+    /// that could be are left in `Caches::cost_wanted`, since checking
+    /// can't add definitions, for the declaration's check to make
+    /// ([`Self::make_wanted_cost_times`]) before it tries once more.
     pub(crate) fn instance_method_cost(
         &self,
         iface: DataId,
@@ -477,15 +436,35 @@ impl Elaborator {
             declared: None,
             lift: None,
         };
-        let walk = Walk {
+        let walk = |discovery| Walk {
             e: self,
             m: &member,
             group: &[],
             n: 0,
             c: 0,
-            discovery: None,
+            discovery,
+            outside: true,
         };
-        walk.method_cost(iface, field, dict, 0)
+        // First for the time functions it reaches that aren't made.
+        let found = Discovery::default();
+        walk(Some(&found)).method_cost(iface, field, dict, 0)?;
+        let mut missing = found.missing.take();
+        missing.sort_by_key(|id| id.0);
+        missing.dedup();
+        if let Some(&id) = missing.first() {
+            let name = self.kernel.def(id).name();
+            let skips = self.caches.time_skips.borrow();
+            return Err(
+                match missing.iter().find_map(|id| skips.get(&(*id, false))) {
+                    Some(why) => format!("`{name}`'s time isn't made: {why}"),
+                    None => {
+                        self.caches.cost_wanted.borrow_mut().extend(missing);
+                        format!("`{name}`'s time isn't made yet")
+                    }
+                },
+            );
+        }
+        walk(None).method_cost(iface, field, dict, 0)
     }
 
     /// The key a definition's time function is in scope under.
@@ -1194,6 +1173,7 @@ impl Elaborator {
             n,
             c: c + x,
             discovery,
+            outside: false,
         };
         walk.tree(&tree, 0)
     }
@@ -1886,6 +1866,9 @@ struct Walk<'a> {
     /// Set while the group's methods are being found: what the walk needs
     /// is recorded there, and the terms it builds are thrown away.
     discovery: Option<&'a Discovery>,
+    /// The walk is of a method's cost named in source (`M.cost`), outside
+    /// any definition: its refusals are worded for that.
+    outside: bool,
 }
 
 impl Walk<'_> {
@@ -2132,14 +2115,19 @@ impl Walk<'_> {
                 .name();
             name.to_string()
         };
+        let unknown = || match self.outside {
+            true => format!(
+                "an instance this one is built from is a parameter or isn't known, so what \
+                 its `{}` costs isn't known",
+                method_name()
+            ),
+            false => format!(
+                "it calls `{}` on a dictionary that isn't its parameter or a known instance",
+                method_name()
+            ),
+        };
         if let Term::Var(ix) = dict.strip_loc() {
-            let k = self.param(*ix, d).ok_or_else(|| {
-                format!(
-                    "it calls `{}` on a dictionary that isn't its parameter or a known \
-                     instance",
-                    method_name()
-                )
-            })?;
+            let k = self.param(*ix, d).ok_or_else(unknown)?;
             let method = (k, iface, field);
             return match self.m.methods.iter().position(|w| *w == method) {
                 Some(j) => Ok(Term::Var(d + self.c - 1 - (self.m.functions.len() + j))),
@@ -2152,12 +2140,7 @@ impl Walk<'_> {
                 },
             };
         }
-        let fields = self.e.known_dictionary(dict).ok_or_else(|| {
-            format!(
-                "it calls `{}` on a dictionary that isn't its parameter or a known instance",
-                method_name()
-            )
-        })?;
+        let fields = self.e.known_dictionary(dict).ok_or_else(unknown)?;
         let value = fields
             .get(field)
             .ok_or("a dictionary without the method's field")?;

@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: can't tell which instance `Add.zero.cost` is the cost for
+   ╭─[ reject/method-cost-no-arguments.sw:6:20 ]
+   │
+ 6 │ theorem zeroCost: (Add.zero.cost: Nat) = 0 := byComputing
+   │                    ──────┬──────  
+   │                          ╰──────── nothing here says which type's instance is meant
+   │ 
+   │ Note: `Add.zero` takes no arguments, so `Add.zero.cost` has none to tell the type from, and its own type is `Nat` at every instance
+───╯

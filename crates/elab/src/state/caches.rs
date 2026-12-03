@@ -63,6 +63,10 @@ pub(crate) struct Caches {
     /// The dictionary methods each final definition's `f.time` takes the
     /// cost of, once found (`crate::time`, found again the same way).
     pub(crate) time_methods: RefCell<HashMap<(DefId, bool), Vec<crate::time::Method>>>,
+    /// The definitions whose time functions a `M.cost` in the declaration
+    /// being checked needs and that aren't made yet (`crate::time`): made
+    /// between two checks of the declaration, which empties this.
+    pub(crate) cost_wanted: RefCell<Vec<DefId>>,
 }
 
 /// What a rewind mark keeps of [`Caches`]: nothing (see the module's
@@ -82,7 +86,9 @@ impl Caches {
             performs,
             time_skips,
             time_methods,
+            cost_wanted,
         } = self;
+        cost_wanted.get_mut().clear();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().clear();
         *decision_order.get_mut() = None;
@@ -121,7 +127,9 @@ impl Caches {
             performs,
             time_skips,
             time_methods,
+            cost_wanted,
         } = self;
+        cost_wanted.get_mut().clear();
         cong_candidates.get_mut().clear();
         result_heads.get_mut().truncate(defs);
         time_skips.get_mut().retain(|(id, _), _| id.0 < defs);

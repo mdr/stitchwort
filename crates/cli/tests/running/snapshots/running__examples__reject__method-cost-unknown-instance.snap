@@ -7,7 +7,7 @@ expression: output
    │
  5 │ def same: Bool := Ord.compare.cost == Ord.compare.cost
    │                   ────────┬───────  
-   │                           ╰───────── its type isn't known here
+   │                           ╰───────── nothing here says which type's instance is meant
    │ 
-   │ Note: say the type: `(Ord.compare.cost: T → T → Nat)`, or give it arguments of that type
+   │ Note: give it arguments, or say its type with an annotation: `Ord.compare`'s type at the instance meant, with `Nat` for the result
 ───╯

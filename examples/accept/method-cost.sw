@@ -2,7 +2,7 @@
 -- instance, whichever kind it is: the cost a time function passes for
 -- `compare` where it calls `Set.contains` and the like, so a cost proof
 -- about a record key can name it (SW-5820).
-import Std (Eq, Int, List, Nat, Ord, Ordering, Pair, Set)
+import Std (Add, Eq, Int, List, Mod, Nat, Ord, Ordering, Pair, Set, Show)
 
 type Spot = { x: Int, y: Int }
 
@@ -56,20 +56,65 @@ theorem listCost ∀ (xs ys: List Nat):
     Ord.compare.cost xs ys = List.compareLex.time Nat.compare xs ys Nat.compare.time :=
   byComputing
 
--- An instance declared by hand.
+-- An instance declared by hand from a named comparison: its cost is that
+-- comparison's time, and a lookup's time passes it.
+type Hand = { rank: Nat }
+
+def Hand.cmp (a b: Hand): Ordering := Nat.compare a.rank b.rank
+
+theorem Hand.cmpEqual ∀ (a b: Hand) (h: Hand.cmp a b = Equal): a = b := match a, b with
+  | { rank = m }, { rank = n } => rewrite Nat.compareEqual m n h
+
+instance Hand.instOrd: Ord Hand :=
+  Ord.fromCompare Hand.cmp Hand.cmpEqual (a b => Nat.compareFlip a.rank b.rank) (a b c =>
+    Nat.compareTrans a.rank b.rank c.rank)
+
+theorem Hand.compareCostIs ∀ (a b: Hand): Ord.compare.cost a b = Hand.cmp.time a b := byComputing
+
+def holds (hands: Set Hand) (hand: Hand): Bool := hand ∈ hands
+
+theorem holdsTime ∀ (hands: Set Hand) (hand: Hand):
+    holds.time hands hand = Set.contains.time hands hand Ord.compare.cost + 1 :=
+  byComputing
+
+-- An order built by `Ord.byKey` from a lambda: its cost is computed out,
+-- since the comparison as built isn't a term the kernel can check. Both
+-- with arguments and passed on as a cost.
 type Item = { name: Text, price: Nat }
 
-theorem Item.byPriceInjective ∀ (x y: Item) (h: (x.price, x.name) = (y.price, y.name)): x = y := match x, y with
+theorem Item.priceInjective ∀ (x y: Item) (h: (x.price, x.name) = (y.price, y.name)): x = y := match x, y with
   | { name = n1, price = p1 }, { name = n2, price = p2 } => rewrite Eq.cong Pair.fst h, Eq.cong Pair.snd h
 
-instance Item.instOrd: Ord Item := Ord.byKey ((i: Item) => (i.price, i.name)) Item.byPriceInjective
+instance Item.instOrd: Ord Item := Ord.byKey ((item: Item) => (item.price, item.name)) Item.priceInjective
 
 def tea: Item := { name = "tea", price = 3 }
 def jam: Item := { name = "jam", price = 4 }
 
 theorem itemCostCounts: (Ord.compare.cost tea jam == 0) = False := byComputing
 
+theorem itemLookup ∀ (items: Set Item) (item: Item):
+    Set.contains.time items item Ord.compare.cost = Set.contains.time items item (a b => Ord.compare.cost a b) :=
+  byComputing
+
+-- Found late: the function it is passed to says the type, under binders.
+theorem late ∀ (count: Nat) (xs ys: List Spot):
+    (f => f xs ys) Ord.compare.cost = List.compareLex.time Ord.compare xs ys Ord.compare.cost :=
+  byComputing
+
+-- An instance with a parameter that is a variable here.
+theorem modCost ∀ (n: Nat) (a b: Mod n): Ord.compare.cost a b = Ord.compare.cost a b := byComputing
+
+-- Other interfaces' methods.
+theorem addCost ∀ (a b: Nat): Add.add.cost a b = 1 := byComputing
+
+theorem showCost ∀ (n: Nat): Show.toText.cost n = Nat.toText.time n := byComputing
+
 -- Without arguments, where its type is known.
 def spotCost: Spot → Spot → Nat := Ord.compare.cost
 
 test "a comparison of two spots" := spotCost { x = 1, y = 2 } { x = 1, y = 3 } != 0
+
+-- In a test, at a type whose cost nothing above has named.
+type Peg = { hole: Nat }
+
+test "a comparison of two pegs" := Ord.compare.cost ({ hole = 1 }: Peg) { hole = 2 } != 0

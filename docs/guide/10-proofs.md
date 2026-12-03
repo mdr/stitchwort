@@ -919,7 +919,7 @@ theorem distinctNatBound: Cost.O ((xs: List Nat) => xs.length * Nat.log2 xs.leng
 
 `distinctBound` reads: for any key type with an order whose comparison costs at most `c`, counting the distinct items of `n` is O(n log n). The statement takes the comparison's cost and the fact that it is at most `c`, so the proof starts `compareTime cheap =>`. It is built from std's bound on `Set.fromList`, stated the same way, plus a constant. `distinctNatBound` uses it at one key type, with `Nat`'s own comparison and the lemma that it costs at most 3. The same works for a function argument, `List.map.time ∈ O (n) where n := xs.length, f costs ≤ k`. A bound that leaves the cost out is claimed for a comparison of any cost, which can't be proved; the checker warns (`W-COST-UNBOUNDED`). Hover on `distinct` shows `time O(n * n.log2), n = xs.length, when compare costs ≤ c, proved`. The details are in [the syntax reference](../syntax.md#time-functions).
 
-At a key type of your own, the comparison's cost has a name too: `Ord.compare.cost`, what one `compare` costs at that type's instance, whether the order is derived, declared by hand or std's. A record with a derived order compares its fields in turn, so its cost is bounded from the fields' bounds, and std's lemma about a set lookup takes it from there:
+At a key type of your own, the comparison's cost has a name too: `Ord.compare.cost`, what one `compare` costs at that type's instance, whether the order is derived, std's, or declared by hand. A record with a derived order compares its fields in turn, so its cost is bounded from the fields' bounds, and std's lemma about a set lookup takes it from there:
 
 <!-- snippet: proofs.sw#method-cost -->
 ```stitchwort
