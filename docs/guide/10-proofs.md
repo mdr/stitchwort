@@ -878,7 +878,7 @@ theorem applyTwiceTime ∀ (f fTime: Nat → Nat) (n: Nat): applyTwice.time f n 
   byComputing
 ```
 
-So std's `List.mapTimeIs` says `List.map.time xs f fTime = xs.sumBy fTime + xs.length + 1`. A definition whose body is a function (`def solve: Program → Nat := part1 ∘ furthestFirst`) has a time function on that function's arguments too, `solve.time program`. Naming `f.time` for a function that performs abilities that may resume (`{IO}`, not `{Fail}`), or returns a function that takes a function, is an error that says why.
+So std's `List.mapTimeIs` says `List.map.time xs f fTime = xs.sumBy fTime + xs.length + 1`. A definition whose body is a function (`def solve: (program: Program) → Nat := part1 ∘ furthestFirst`) has a time function on that function's arguments too, `solve.time program`. Naming the argument in the type, as here, lets a bound's `where` mention it. Naming `f.time` for a function that performs abilities that may resume (`{IO}`, not `{Fail}`), or returns a function that takes a function, is an error that says why.
 
 An exact count is a fragile promise: change how `sumAll` adds up and every caller's proof breaks. A public bound hides the constants, as `O(…)` does on paper. `t ∈ O (g)` says that some `c` and `d` make `t ≤ c * g + d` for every argument, with the sizes in `g` named after `where`:
 

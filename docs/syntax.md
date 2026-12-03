@@ -2119,7 +2119,13 @@ theorem reverseLinear: List.reverse.time ∈ O (n) where n := xs.length :=
 
 - The sizes are written in `f.time`'s parameters, by the names its
   definition gives them (`xs` here; a definition with arms names them in its
-  type, `def revNaive: (xs: List a) → List a`). Several sizes are one bound
+  type, `def revNaive: (xs: List a) → List a`, and so does one written
+  point-free, whose time function takes the arguments of the function it
+  evaluates to: `def solvePart2: (program: Program) → Nat := solvePart1 ∘
+  furthestFirst` gives `solvePart2.time ∈ O (n * log2 n) where n :=
+  program.length`; with the type `Program → Nat` the parameter has no name,
+  and a size that mentions one is `E-UNKNOWN-NAME`, with a note saying to
+  name it there). Several sizes are one bound
   in all of them: `len2.time ∈ O (n + m) where n := xs.length, m :=
   ys.length`. A `where` that names one of the parameters fixes it instead:
   `List.map.time ∈ O (n) where n := xs.length, fTime := x => k` bounds a

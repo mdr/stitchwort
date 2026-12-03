@@ -103,7 +103,7 @@ theorem part2AtMost ∀ (program: Program):
     _ = furthestFirst.time program + solvePart1.time (furthestFirst program) + 1 := byComputing
     _ ≤ 199 * (program.length * (program.length.log2 + 1)) + 13 := arithmetic [sorted, walked, same, atLeast]
 
-theorem part2Bound: Cost.O (program => program.length * log2 program.length) solvePart2.time :=
+theorem part2Bound: solvePart2.time ∈ O (n * log2 n) where n := program.length :=
   Cost.ofLe _ _ 398 212 (program => arithmetic [part2AtMost program, Nat.mulLog2SuccLe program.length])
 
 --| The day's work without its printing (`main` reads and prints, so it has no
