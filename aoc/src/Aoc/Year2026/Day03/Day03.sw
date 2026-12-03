@@ -22,7 +22,7 @@ def parseForest (input: Text): {Fail} Forest :=
 
 def Forest.hasTree (forest: Forest) (at: Location): Bool := at ∈ forest.trees
 
-def Forest.findTreesToRightOf (forest: Forest) (tree: Location): List Location :=
+def Forest.findTreesRightInRow (forest: Forest) (tree: Location): List Location :=
   match forest.treesIndexedByRow.get tree.y with
     | Some row => row.toList.filter (.x > tree.x)
     | None => []
@@ -41,6 +41,6 @@ def Forest.completesSquare (forest: Forest) (topLeft topRight: Location): Bool :
 def Forest.countSquares (forest: Forest) (findTopRights: Location → List Location): Nat :=
   forest.trees.sumBy (topLeft => findTopRights topLeft |> .count (forest.completesSquare topLeft))
 
-def solvePart1 (forest: Forest): Nat := forest.countSquares forest.findTreesToRightOf
+def solvePart1 (forest: Forest): Nat := forest.countSquares forest.findTreesRightInRow
 
 def solvePart2 (forest: Forest): Nat := forest.countSquares forest.findTreesRightAndBelow
