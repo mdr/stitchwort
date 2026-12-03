@@ -39854,15 +39854,18 @@
     {
       "id": 5749,
       "title": "Playground loading stage A: publish the day's diagnostics before indexing the library for navigation (live.rs:1476-1488, nav.rs:472); every visit spends ~3 s of its 5.2-6.6 s first check indexing",
-      "status": "doing",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-5749",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.\n\n12:44 3 Dec: Fable build lane.\n\n13:15: lane done (b26be7e0b, 30 min, est. 60): revisit day 1 first diagnostics 5.6 → 2.5 s, status 2.8 s (measured, local build, unthrottled); 2024 day 6 3.0-3.1 s. Unnamed 1.2 s = session load (library replay 0.7 s). Fable review running. Findings SW-5781 SW-5782 SW-5783 SW-5784.\n\nFable review: merge after 2 fixes (library_due race; freeze after deferred publish); sent back. Findings SW-5785 SW-5786.",
+      "body": "From SW-5688 (docs/reviews/SW-5688-playground-load-measurements.md). Est. revisit live 6.2 → ~3.2 s; 10 Mbit/s first visit 18.5 → ~15.5 s. Also name the unattributed ~1.2 s. Fable/Opus, 60 min. First playground stage.\n\n12:44 3 Dec: Fable build lane.\n\n13:15: lane done (b26be7e0b, 30 min, est. 60): revisit day 1 first diagnostics 5.6 → 2.5 s, status 2.8 s (measured, local build, unthrottled); 2024 day 6 3.0-3.1 s. Unnamed 1.2 s = session load (library replay 0.7 s). Fable review running. Findings SW-5781 SW-5782 SW-5783 SW-5784.\n\nFable review: merge after 2 fixes (library_due race; freeze after deferred publish); sent back. Findings SW-5785 SW-5786.\n\nVerified on main: 25/25 LSP navigation tests (memory + threaded server). Model result: Fable, needed fixes (race on library_due, freeze after deferred publish; from review), 30+6 min (est. 60).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
-      "commits": []
+      "commits": [
+        "b26be7e0b",
+        "5895f4395"
+      ]
     },
     {
       "id": 5750,
