@@ -349,6 +349,8 @@
   .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   /* First load: the pill names the stage, and a bar under the pane's header measures it. */
   .status.loading { color: var(--goal); }
+  .status .hint { font-weight: 400; }
+  @media (max-width: 820px) { .status .hint { display: none; } }
   .status.loading::before { box-sizing: border-box; width: 11px; height: 11px; background: none; border: 2px solid currentColor; border-right-color: transparent; }
   .load-bar { position: absolute; left: 0; right: 0; bottom: -6px; height: 4px; border-radius: 2px; background: var(--leaf-soft); overflow: hidden; }
   .load-bar[hidden] { display: none; }
@@ -650,8 +652,9 @@
 <main>
   <section class="pane" aria-label="Source">
     <div class="pane-head">
-      <div id="load-bar" class="load-bar unknown" role="progressbar" aria-label="Loading the compiler"><span></span></div>
-      <span id="status" class="status loading">Loading the compiler…</span>
+      <div id="load-bar" class="load-bar unknown" role="progressbar" aria-label="Downloading the compiler"><span></span></div>
+      <!-- The text the script's first stage shows, so the pill doesn't change as the script starts. -->
+      <span id="status" class="status loading">Downloading the compiler</span>
       <span id="link-notice" class="status idle" role="status" hidden></span>
       <button id="warning-count" class="status warn" type="button" title="Show the warnings" hidden></button>
       <button id="settings-button" type="button" aria-label="Editor settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-menu" title="Editor settings">⚙</button>
@@ -1055,22 +1058,33 @@ export def area: Shape -> Nat
     const bar = document.getElementById("load-bar");
     const stages = new Map();
     let over = false;
+    // Said beside the stage once there is code to read while the rest loads.
+    let hint = null;
     const mb = (n) => (n / 1e6).toFixed(1);
     function show() {
       if (over) return;
       const key = STAGE_ORDER.find((k) => stages.has(k));
       const { label, done, total, unit } = stages.get(key);
       const sized = total > 0;
-      status.textContent = !sized ? label : unit === "bytes" ? `${label}: ${mb(done)} of ${mb(total)} MB` : `${label}: ${done} of ${total} files`;
+      const text = !sized ? label : unit === "bytes" ? `${label}: ${mb(done)} of ${mb(total)} MB` : `${label}: ${done} of ${total} files`;
+      if (status.firstChild?.nodeValue !== text || status.lastChild !== (hint ?? status.firstChild)) status.replaceChildren(text, ...(hint ? [hint] : []));
       bar.classList.toggle("unknown", !sized);
       bar.firstElementChild.style.width = sized ? `${Math.min(100, (100 * done) / total)}%` : "";
-      bar.setAttribute("aria-label", status.textContent);
+      bar.setAttribute("aria-label", text);
       if (sized) bar.setAttribute("aria-valuenow", String(Math.round((100 * done) / total))); else bar.removeAttribute("aria-valuenow");
     }
     return {
       set(key, label, done = 0, total = 0, unit = "bytes") { stages.set(key, { label, done, total, unit }); show(); },
       done(key) { stages.delete(key); show(); },
       get over() { return over; },
+      /** The code is on show before the compiler is: the pill says what is still to come. */
+      reading() {
+        if (over || hint) return;
+        hint = document.createElement("span");
+        hint.className = "hint";
+        hint.textContent = " · hovers and errors follow";
+        show();
+      },
       end() { over = true; bar.hidden = true; },
     };
   })();
@@ -1081,10 +1095,11 @@ export def area: Shape -> Nat
    * The bytes of `url`, reporting how many have arrived of the file's size
    * (none known: `total` is 0). The body arrives decompressed, so a
    * compressed response's length can't be the total: the size recorded at
-   * build time is.
+   * build time is. Asked for at low priority: megabytes that should give
+   * way to the few small files the first sight of the code needs.
    */
   async function fetchBytes(url, onProgress, built = 0) {
-    const r = await fetch(url);
+    const r = await fetch(url, { priority: "low" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const total = r.headers.has("content-encoding") ? built : Number(r.headers.get("content-length")) || built;
     if (!r.body) return new Uint8Array(await r.arrayBuffer());
@@ -1103,7 +1118,14 @@ export def area: Shape -> Nat
     return bytes;
   }
 
-  const wasm = versionReady
+  // The compiler's megabytes start once there is something to read (the
+  // example, or a day's own file), or it is clear there won't be early: on a
+  // slow line they would otherwise share it with the editor's code and that
+  // first file, and hold the first sight back by a second. The first sight
+  // needs about 0.2 MB, so the wait is short; it is capped all the same.
+  let sighted;
+  const firstSight = Promise.race([new Promise((ok) => { sighted = ok; }), new Promise((ok) => setTimeout(ok, 3000))]);
+  const wasm = Promise.all([versionReady, firstSight])
     .then(() => fetchBytes(new URL(`pkg/stitchwort_web_bg.wasm${LOAD}`, import.meta.url),
       (done, total) => loading.set("compiler", "Downloading the compiler", done, total), SIZES["stitchwort_web_bg.wasm"]))
     .then((bytes) => {
@@ -1349,6 +1371,15 @@ export def area: Shape -> Nat
   let project = null;
   /** A project is being loaded: typing makes a draft, not a check, until its day is on show. */
   let loadingProject = false;
+  /** The file of a project still on its way that the editor shows: `{ name, path, text }`, or null. */
+  let preview = null;
+  /**
+   * Counts the project loads begun and the programs shown on their own. A
+   * project's load waits for its files several times; when it wakes to a
+   * higher count, something else was opened meanwhile and it stops, as the
+   * editor's text is no longer its own to read or replace.
+   */
+  let loads = 0;
   /** The editor's own text, even while a library file is shown. */
   const sourceText = () => source.value;
   const runHint = el("p", { className: "hint" });
@@ -1949,7 +1980,7 @@ export def area: Shape -> Nat
    */
   async function fetchProjectBundle(name, files) {
     loading.set("project", "Loading the project", 0, files, "files");
-    const r = await fetch(projectUrl("project.bundle", name));
+    const r = await fetch(projectUrl("project.bundle", name), { priority: "low" });
     if (!r.ok) throw new Error(`project.bundle: HTTP ${r.status}`);
     let bytes;
     if (!r.body) {
@@ -2415,7 +2446,37 @@ export def area: Shape -> Nat
     return [...views, ...warningsView(answer.warnings)];
   }
 
+  /**
+   * Shows the file `path` of a project that hasn't arrived yet: its saved
+   * edit, else its text as served on its own (the same build publishes each
+   * file and makes the archive from those copies, web/bundle-projects.sh).
+   * Left alone if the editor's text has changed since the load began (it
+   * was `unedited`), or something else was opened meanwhile (`overtaken`).
+   */
+  async function previewFile(name, path, unedited, overtaken) {
+    try {
+      let text = null;
+      try { text = JSON.parse(stored(fileKey(path, name))).text; } catch {}
+      if (typeof text !== "string") {
+        try {
+          const r = await fetch(projectUrl(path, name), { priority: "high" });
+          if (!r.ok) return;
+          text = await r.text();
+        } catch { return; }
+      }
+      if (overtaken() || project || source.value !== unedited) return;
+      preview = { name, path, text };
+      source.open({ uri: `file:///playground/${name}/${path}`, path, text });
+      loading.reading();
+    } finally {
+      sighted();
+    }
+  }
+
   async function loadProject(name, index, openPath) {
+    const mine = ++loads;
+    // Whoever overtook this load owns `loadingProject` and the editor now.
+    const overtaken = () => mine !== loads;
     loadingProject = true;
     // An empty editor's text typed while the compiler and the day were on
     // their way is kept as an edit of the day's file (SW-5646); anything
@@ -2423,20 +2484,27 @@ export def area: Shape -> Nat
     const unedited = project ? null : source.value;
     if (project) saveOpenFile();
     const manifest = await fetchManifest(name);
+    if (overtaken()) return;
     if (!manifest) {
       loadingProject = false;
       return loadExample("ex-lists");
     }
     const day = manifest.days[Math.min(index, manifest.days.length - 1)];
-    // The day's check cache and the project's files start together, while the
-    // compiler is still on its way: the cache must be in the server before
-    // the first check of the day, so `project` is set (and the file shown)
-    // only once both are here.
-    const cacheReady = giveShippedCache(name, day);
+    const open = openPath && manifest.files.includes(openPath) ? openPath : day.open;
+    // A first visit reads the day's own file while the rest is on its way:
+    // it is asked for alone, ahead of everything else, and the project's
+    // archive and the day's check cache start once it is on show, so they
+    // don't share the line with it.
+    const first = !project && !bundlePromises.has(name) ? previewFile(name, open, unedited, overtaken) : Promise.resolve().then(sighted);
+    // The cache must be in the server before the first check of the day, so
+    // `project` is set (and the server given the files) only once both the
+    // files and the cache are here.
+    const cacheReady = first.then(() => giveShippedCache(name, day));
     let state;
     try {
-      state = await fetchProject(manifest);
+      state = await first.then(() => fetchProject(manifest));
     } catch (e) {
+      if (overtaken()) return;
       loadingProject = false;
       setStatus("The project didn’t load", "bad");
       output.replaceChildren(el("p", {}, `The bundled project couldn’t be fetched: ${e.message}`));
@@ -2445,21 +2513,28 @@ export def area: Shape -> Nat
     try {
       await cacheReady;
     } catch (e) {
+      if (overtaken()) return;
       loadingProject = false;
       throw e;
     }
+    if (overtaken()) return;
     if (project) rememberCaret();
     project = state;
     giveServer(state);
     project.day = manifest.days.indexOf(day);
-    project.open = openPath && manifest.files.includes(openPath) ? openPath : day.open;
+    project.open = open;
     project.openTabs = [project.open];
     // The day's own folder, with its subfolders, is open: its files are what you came for.
     const dayFolder = day.open.replace(/[^/]*$/, "");
     project.expanded = new Set([...foldersOf(project.open), ...manifest.files.filter((p) => p.startsWith(dayFolder)).flatMap(foldersOf)]);
     project.checkOrder = null;
     project.errors = new Set();
-    if (unedited === "" && source.value !== "") project.texts.set(project.open, source.value);
+    // What was typed into the file shown early is an edit of it. The
+    // archive's text is the file's: `showFile` below puts it in place of an
+    // early text that differs and wasn't typed into.
+    const early = preview?.name === name && preview.path === open ? preview : null;
+    preview = null;
+    if (early ? source.value !== early.text : unedited === "" && source.value !== "") project.texts.set(project.open, source.value);
     focusDay(initialTabs());
     const id = `${name}:${project.day}`;
     picker.value = id;
@@ -2470,6 +2545,7 @@ export def area: Shape -> Nat
     // The day's file and its tree are on show now; the run input below can
     // still be on its way.
     showFile();
+    loading.reading();
     evalImports = [];
     evalInput = day.evalInput ?? (!day.main ? "" : day.main === "Aoc.Year2025.Day02.main" ? "Aoc.Year2025.Day02.Tests.exampleRanges.map Aoc.Year2025.Day02.solvePart1" : `${day.main.replace(/main$/, "Tests.example")}`);
     // The Run input: what was saved for this day, else the day's first
@@ -2479,6 +2555,7 @@ export def area: Shape -> Nat
     inputChoice.hidden = !(day.inputs ?? []).length;
     let input = stored(inputKey(day.main));
     if (input === null) input = (await bundledInput(day.inputs?.[0]?.path)) ?? day.defaultInput ?? "";
+    if (overtaken()) return;
     setRunInput(input);
     setRunHint();
     runResult.replaceChildren();
@@ -3572,7 +3649,11 @@ export def area: Shape -> Nat
 
   /** Shows a program on its own. */
   function showText(text) {
+    loads++;
+    loadingProject = false;
+    preview = null;
     source.open({ uri: SINGLE_URI, text });
+    sighted();
   }
   function exitStd() { source.exitStd(); }
 
@@ -3593,7 +3674,7 @@ export def area: Shape -> Nat
     const dir = shippedCacheDir();
     const read = async (group) => {
       try {
-        const r = await fetch(projectUrl(`../${dir}/${group}.cache.gz`, name));
+        const r = await fetch(projectUrl(`../${dir}/${group}.cache.gz`, name), { priority: "low" });
         if (!r.ok) return [];
         const packed = await r.arrayBuffer();
         const bytes = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
@@ -3638,7 +3719,8 @@ export def area: Shape -> Nat
   let timer = null;
   function refresh() {
     if (project) saveOpenFile();
-    else if (!sharedOpen) store("stitchwort.draft", source.value);
+    // What is typed into a file shown early becomes its edit when the project arrives, not the draft.
+    else if (!sharedOpen && !preview) store("stitchwort.draft", source.value);
     clearTimeout(timer);
     // While a project is loading its day's cache isn't in the server yet:
     // typing is kept (a draft, or an edit of the file on show) but not checked.

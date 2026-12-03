@@ -79,22 +79,27 @@ open_goals_of() {
   fi
 }
 
-# write_bundle OUT PATH...: writes OUT as one archive of the files PATH...
-# (paths relative to the current folder), in the format of pkg/std.bundle
-# (web/bundle-std.sh): for each, a header line `path bytes` and then that
-# many bytes of it. The page fetches one archive instead of hundreds of
-# requests through its service worker (SW-5647). It is written inside the
-# project's temporary folder, so the rename of that folder into place is
-# atomic with it.
+# write_bundle DIR PATH...: writes DIR/project.bundle, one archive of the
+# files PATH... of DIR, in the format of pkg/std.bundle (web/bundle-std.sh):
+# for each, a header line `path bytes` and then that many bytes of it. The
+# page fetches one archive instead of hundreds of requests through its
+# service worker (SW-5647). It is written inside the project's temporary
+# folder, so the rename of that folder into place is atomic with it.
+#
+# The archive is made from the copies in DIR, which are what the page is
+# served file by file, not from the sources again: the page shows a day's own
+# file from its own address before the archive arrives (SW-5689), and the two
+# must be the same bytes.
 write_bundle() {
-  local out=$1
+  local dir=$1
   shift
-  {
+  (
+    cd "$dir"
     for path in "$@"; do
       printf '%s %s\n' "$path" "$(wc -c <"$path" | tr -d ' ')"
       cat "$path"
     done
-  } >"$out"
+  ) >"$dir/project.bundle"
 }
 
 cd "$root/aoc"
@@ -120,7 +125,7 @@ for path in $files $examples; do
   mkdir -p "$tmp/$(dirname "$path")"
   cp "$path" "$tmp/$path"
 done
-write_bundle "$tmp/project.bundle" $files $examples
+write_bundle "$tmp" $files $examples
 
 # One day per src/Aoc/YearYYYY/DayNN/DayNN.sw, newest year first, with its
 # tests if the day's folder has Tests/, its proofs if it has Proofs/, and its
@@ -203,7 +208,7 @@ for path in $rogue_files; do
   mkdir -p "$tmp/$(dirname "$path")"
   cp "$path" "$tmp/$path"
 done
-write_bundle "$tmp/project.bundle" $rogue_files
+write_bundle "$tmp" $rogue_files
 # Two entries for Rogue.main, with its tests and proofs: "Play" runs live in
 # the terminal pane; "Play (scripted)" keeps the input box, which starts as a
 # short key script.
@@ -292,7 +297,7 @@ bundle_chapters() {
     mkdir -p "$tmp/$(dirname "$path")"
     cp "$path" "$tmp/$path"
   done
-  write_bundle "$tmp/project.bundle" $chapter_files
+  write_bundle "$tmp" $chapter_files
   {
     printf '{\n  "name": "%s",\n  "title": "%s",\n  "noRun": true,\n  "openGoals": "%s",\n  "files": [' "$name" "$title" "$open_goals"
     local sep=""

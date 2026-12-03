@@ -187,6 +187,12 @@ export class Editor {
     /** When the worker was last restarted, for the restart budget. */
     this.restartTimes = [];
     this.projects = [];
+    /**
+     * Messages about documents of a project the server hasn't been given yet, in order: the page shows a
+     * day's own file before the rest of its project has arrived, and a server that saw the document first
+     * would check it as a program on its own. `addProject` sends them.
+     */
+    this.held = [];
     /** The diagnostics the server last published for each document, by uri. */
     this.published = new Map();
     /** The version of each document that the server says it has checked what is on show for (`stitchwort/checked`). */
@@ -419,6 +425,8 @@ export class Editor {
     this.worker.terminate?.();
     this.checkedVersions.clear();
     this.client.disconnect();
+    // The client opens its documents again when it connects.
+    this.held = [];
     this.startWorker();
     for (const project of this.projects) this.worker.postMessage({ project });
     this.client.connect(this.transport());
@@ -438,14 +446,20 @@ export class Editor {
     if (log.length > 400) log.shift();
   }
 
+  /** Sends the server a message of the client's, counting it in `edits` if it makes a running check stale. */
+  post(message, method) {
+    if (this.edits && ["textDocument/didOpen", "textDocument/didChange", "textDocument/didClose"].includes(method)) Atomics.add(this.edits, 0, 1);
+    this.worker.postMessage(message);
+  }
+
   transport() {
-    const stale = new Set(["textDocument/didOpen", "textDocument/didChange", "textDocument/didClose"]);
     return {
       send: (message) => {
         const m = JSON.parse(message);
         this.log("out", m, message.length);
-        if (this.edits && stale.has(m.method)) Atomics.add(this.edits, 0, 1);
-        this.worker.postMessage(message);
+        const group = Editor.group(m.params?.textDocument?.uri ?? "");
+        if (group && !this.projects.some((p) => group === `file://${p.root}/`)) this.held.push({ group, message, method: m.method });
+        else this.post(message, m.method);
       },
       subscribe: (h) => { this.handlers.push(h); },
       unsubscribe: (h) => { this.handlers = this.handlers.filter((x) => x !== h); },
@@ -469,6 +483,10 @@ export class Editor {
     const project = { root, sources, paths, texts };
     this.projects.push(project);
     this.worker.postMessage({ project });
+    const group = `file://${root}/`;
+    const waiting = this.held.filter((h) => h.group === group);
+    this.held = this.held.filter((h) => h.group !== group);
+    for (const { message, method } of waiting) this.post(message, method);
   }
 
   /**
