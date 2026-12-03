@@ -1,5 +1,5 @@
 {
-  "next": 5670,
+  "next": 5672,
   "tickets": [
     {
       "id": 47,
@@ -38697,7 +38697,7 @@
       "where": "SW-5665",
       "labels": [],
       "epic": "proof-automation",
-      "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.",
+      "body": "Matt, 3 Dec: 'let's do a proper literature review. Let's not bias it towards any particular solution... I'm open to changing our definition of big O... survey the landscape... what are the major options... pros and cons of each.' Fable paper lane; output docs/reviews/<id>-big-o-literature.md.\n\n10:33 3 Dec: Fable review done (lane/SW-5665, 073560b81): rec uniform (every input), strict core + O as notation over it (g + 1 hidden), pilot of O-only composition. D3906-D3908 on the page. Merge after the SW-5634 verifier. Model result: Fable, worked, 12 min (est. 75).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -38752,6 +38752,32 @@
       ],
       "epic": "diagnostics",
       "body": "From the AoC session (2026 day 3, 519213bbc). isTree: ∀ (at: Location) => p at ↔ q at; 'at => Iff.symm (isTree at)' gets 'write Iff.symm ∘ isTree', which doesn't check: ∘ needs a non-dependent function. Expected: no hint when the inner function's type is dependent. DeepSeek, ~20 min, queued for a build slot. Tell the AoC session when it lands.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5670,
+      "title": "Pilot: prove a caller's bound (day 1 part1Bound) from its callees' O statements alone; no proof composes with O today",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5665 §6.3 stage 2 (Sonnet, 45 min). Every ∈ O theorem today comes from Cost.ofLe on an explicit AtMost bound; callers carry callee constants (day 1 Cost.sw:74).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5671,
+      "title": "Doc warning: a where that fixes a parameter hides a dependence (List.map.time ∈ O (n) where fTime := x => k has constants growing with k)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5665: one of Guéneau's four pitfalls; holds under every definition.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
