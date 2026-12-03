@@ -2338,6 +2338,64 @@ fn nested_applications_are_checked_in_a_loop() {
     assert!(matches!(ty, Value::Data(d, _) if d == p.nat), "{ty:?}");
 }
 
+/// `[0, 0, …, 0]` as `Cons Zero (Cons Zero (… Nil))`, checked against
+/// `List Nat`, `n` long, under the playground's guard.
+fn deep_list_checks(p: &Prelude, n: usize, element: impl Fn(usize) -> Term) -> &'static str {
+    let mut term = Term::ctor(p.list, 0, vec![]);
+    for i in (0..n).rev() {
+        term = Term::ctor(p.list, 1, vec![element(i), term]);
+    }
+    let ty = Term::data(p.list, vec![p.nat_ty()]);
+    let _op = p.g.machine.budget.operation(Limits {
+        stack: PLAYGROUND_STACK,
+        ..Limits::default()
+    });
+    infer_closed(&p.g.ev(), &Term::Ann(Rc::new(term), Rc::new(ty)), span())
+        .err()
+        .map_or("ok", |d| d.code)
+}
+
+/// A constructor whose field is a constructor is checked in `check_ctor`'s
+/// loop, not by a level of the Rust stack: a 10,000-long list and the
+/// number 10,000 as `Succ (Succ (… Zero))` check under the playground's
+/// guard. Each level took about 2.2 KiB natively, so about 140 fitted; the
+/// reflected sum of an `arithmetic` proof of `853 * x` is 850 deep
+/// (SW-5650).
+#[test]
+fn nested_constructors_are_checked_in_a_loop() {
+    let p = Prelude::new();
+    assert_eq!(deep_list_checks(&p, 10_000, |_| p.num(0)), "ok");
+    let _op = p.g.machine.budget.operation(Limits {
+        stack: PLAYGROUND_STACK,
+        ..Limits::default()
+    });
+    let number = Term::Ann(Rc::new(p.num(10_000)), Rc::new(p.nat_ty()));
+    let (_, ty) = infer_closed(&p.g.ev(), &number, span()).expect("checks");
+    assert!(matches!(ty, Value::Data(d, _) if d == p.nat), "{ty:?}");
+}
+
+/// The loop checks each field against its own type, with the parameters
+/// substituted: a `Bool` half-way down a long `List Nat` is refused, and so
+/// is a `Nat` where the list should end (SW-5650).
+#[test]
+fn a_bad_field_deep_in_nested_constructors_is_rejected() {
+    let mut p = Prelude::new();
+    let (_, _, tru) = with_bool(&mut p);
+    assert_eq!(
+        deep_list_checks(&p, 1_000, |i| if i == 500 { tru.clone() } else { p.num(0) }),
+        "E-TYPE-MISMATCH"
+    );
+    let ty = Term::data(p.list, vec![p.nat_ty()]);
+    let mut term = p.num(0);
+    for _ in 0..1_000 {
+        term = Term::ctor(p.list, 1, vec![p.num(0), term]);
+    }
+    assert_eq!(
+        infer_code(&p.g, &Term::Ann(Rc::new(term), Rc::new(ty))),
+        "E-TYPE-MISMATCH"
+    );
+}
+
 /// `not (not (… (not x)))` against itself, `not` defined by a `case`: two
 /// calls stuck on a variable are compared by their arguments, which are
 /// two such calls, so the comparison recurses once per level. That took
