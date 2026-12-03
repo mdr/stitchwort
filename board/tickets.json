@@ -1,5 +1,5 @@
 {
-  "next": 5669,
+  "next": 5670,
   "tickets": [
     {
       "id": 47,
@@ -38737,6 +38737,21 @@
       "labels": [],
       "epic": "test-infra",
       "body": "From SW-5650 (finding 4); repro needed a wasm build and a Node script (~13 min a measurement).",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5669,
+      "title": "L-COMPOSE suggests f ∘ g when g is a dependent ∀ (e.g. Iff.symm ∘ isTree), which fails E-TYPE-MISMATCH",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [
+        "kind:bug"
+      ],
+      "epic": "diagnostics",
+      "body": "From the AoC session (2026 day 3, 519213bbc). isTree: ∀ (at: Location) => p at ↔ q at; 'at => Iff.symm (isTree at)' gets 'write Iff.symm ∘ isTree', which doesn't check: ∘ needs a non-dependent function. Expected: no hint when the inner function's type is dependent. DeepSeek, ~20 min, queued for a build slot. Tell the AoC session when it lands.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
