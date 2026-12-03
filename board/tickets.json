@@ -181,7 +181,7 @@
     {
       "id": 555,
       "title": "Effect runtime option B: run state-handler loops at an open effect row (design note and soundness argument)",
-      "status": "review",
+      "status": "done",
       "agent": "Fable",
       "where": "SW-555",
       "labels": [
@@ -190,7 +190,7 @@
         "impact:low"
       ],
       "epic": "effects-native",
-      "body": "The problem: the effect runtime handles a state loop by capturing a resumption per operation. Option B in docs/proposals/effect-runtime.md section 9.11 (D1291) runs such loops directly when the handler's row is open.\n\nThe change: write the design note with a soundness argument and a measured cost model; no code until Matt agrees. Related: SW-593 (effect representation change, D1297 trigger met) and SW-1087 (report on handler fast paths).\n\nWhat it should do: Matt decides D1291 from the note.\n\nAudit note (22 Nov): Awaits Matt's decision D1291 from the note.\n\nTriage (D3799, 2026-11-29): The design note and soundness argument for option B (D1291) is still to write; Matt decides D1291 from it. Size M. Evidence: docs/research/effects.md:104 lists it open; docs/proposals/README.md:180 'option B open'\n\n10:37 3 Dec: Fable paper lane (docs/proposals/effect-runtime-option-b.md), est. 60 min; D3918-3921.\n\n10:47 3 Dec: Fable note merged (docs/proposals/effect-runtime-option-b.md): option B sound only at an applied-at-once site; no AoC/rogue program gains; rec don't build now. D1291/D3918/D3919 on the page. Finding SW-5700. Model result: Fable, worked, 10 min (est. 60).",
+      "body": "The problem: the effect runtime handles a state loop by capturing a resumption per operation. Option B in docs/proposals/effect-runtime.md section 9.11 (D1291) runs such loops directly when the handler's row is open.\n\nThe change: write the design note with a soundness argument and a measured cost model; no code until Matt agrees. Related: SW-593 (effect representation change, D1297 trigger met) and SW-1087 (report on handler fast paths).\n\nWhat it should do: Matt decides D1291 from the note.\n\nAudit note (22 Nov): Awaits Matt's decision D1291 from the note.\n\nTriage (D3799, 2026-11-29): The design note and soundness argument for option B (D1291) is still to write; Matt decides D1291 from it. Size M. Evidence: docs/research/effects.md:104 lists it open; docs/proposals/README.md:180 'option B open'\n\n10:37 3 Dec: Fable paper lane (docs/proposals/effect-runtime-option-b.md), est. 60 min; D3918-3921.\n\n10:47 3 Dec: Fable note merged (docs/proposals/effect-runtime-option-b.md): option B sound only at an applied-at-once site; no AoC/rogue program gains; rec don't build now. D1291/D3918/D3919 on the page. Finding SW-5700. Model result: Fable, worked, 10 min (est. 60).\n\nD1291, D3918 (Matt, 3 Dec 11:42): accept recs: don't build option B now; reopen when a real program's profile shows a fifth or more of its run in an open-row state handler's round trip. Closed as designed, not built.",
       "created": "2026-10-26",
       "updated": "2026-12-03",
       "commits": [
