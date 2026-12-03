@@ -38433,7 +38433,7 @@
         "impact:medium"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026 ~21:35, screenshot of an empty editor beside 'Downloading the compiler: 9.8 of 17.2 MB': 'could we show the code while the progress bar is loading? Or is that awkward'.\n\nModel result: DeepSeek, needed fixes (third commit skipped proofs to pass tests: rejected; Opus lane SW-5647 fixed progress and banner properly), ~40 min (est. 30).",
+      "body": "Matt, 2 Dec 2026 ~21:35, screenshot of an empty editor beside 'Downloading the compiler: 9.8 of 17.2 MB': 'could we show the code while the progress bar is loading? Or is that awkward'.\n\nModel result: DeepSeek, needed fixes (third commit skipped proofs to pass tests: rejected; Opus lane SW-5647 fixed progress and banner properly), ~40 min (est. 30).\n\nDeployed 3 Dec 11:24 UTC.",
       "created": "2026-12-02",
       "updated": "2026-12-03",
       "commits": [
@@ -38451,7 +38451,7 @@
         "impact:high"
       ],
       "epic": "editor-playground",
-      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).\n\n08:10 3 Dec: Opus lane from DeepSeek's cbd6c5856+a8e17185d; finding why the shipped AoC cache stops replaying. DeepSeek's 0a4fb4d98 (skips deep proofs on first load) rejected: Matt, 'don't skip proofs'. Est. 45 min.\n\nMerged: 121/126 browser tests on the lane, the 5 failures are day 1's dayBound E-RESOURCE, also on main (SW-5650). Model result: Opus, worked, 27 min (est. 45).",
+      "body": "Matt, 2 Dec 2026 ~21:40: 'Seems to take eternity to load the playground at the moment, like multiple minutes', with screenshots: 'Downloading the standard library: 9.6 of 10.0 MB', 'Loading the project: 166 of 806 files'. See SW-5646 (show code while loading).\n\n08:10 3 Dec: Opus lane from DeepSeek's cbd6c5856+a8e17185d; finding why the shipped AoC cache stops replaying. DeepSeek's 0a4fb4d98 (skips deep proofs on first load) rejected: Matt, 'don't skip proofs'. Est. 45 min.\n\nMerged: 121/126 browser tests on the lane, the 5 failures are day 1's dayBound E-RESOURCE, also on main (SW-5650). Model result: Opus, worked, 27 min (est. 45).\n\nDeployed 3 Dec 11:24 UTC.",
       "created": "2026-12-02",
       "updated": "2026-12-03",
       "commits": [
@@ -39011,12 +39011,12 @@
     {
       "id": 5688,
       "title": "Playground loading stage 0: measure first visit, revisit and revisit after 11 min on the deployed site (headless Chrome, throttled); also the service worker's reload cost, wasm code cache through it, and whether the first Run re-checks the day",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5688",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min. Needs today's merges deployed first (Matt's word).",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 60 min. Needs today's merges deployed first (Matt's word).\n\n11:25 3 Dec: playground deployed 11:24 UTC (compiler c7b4fd80a14d5e05; Matt's go). Fable measuring lane, est. 60 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
