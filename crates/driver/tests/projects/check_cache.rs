@@ -2380,6 +2380,71 @@ fn a_check_with_the_cache_holds_no_log_between_units() {
     let _ = std::fs::remove_dir_all(&cache);
 }
 
+/// A namespace that names a method's cost (`Ord.compare.cost`) holds the
+/// time functions that cost needs and no others, so its entry doesn't
+/// depend on what else the session has loaded: an edit to a namespace it
+/// doesn't import, with an order of its own, leaves it replayed
+/// (SW-5820). The key type is `A`'s own: an entry that holds a time
+/// function of another project file's definition holds a position there,
+/// and misses when any project file changes (rule 4), with plain `f.time`
+/// too.
+#[test]
+fn a_namespace_naming_a_method_cost_is_replayed_after_an_unrelated_edit() {
+    let dir = temp_project(
+        "method-cost-unrelated",
+        &[
+            (
+                "src/A.sw",
+                "namespace A\n\nimport Std (Int, Nat, Ord)\n\ntype Spot = { x: Int, y: Int }\n\n\
+                 theorem spotCostCounts ∀ (a b: Spot): 2 ≤ Ord.compare.cost a b := arithmetic\n",
+            ),
+            (
+                "src/B.sw",
+                "namespace B\n\nimport Std (Int, Nat, Text)\n\n\
+                 type Zed = | ZA (n: Nat) (t: Text) | ZB (i: Int) (m: Nat)\n\n\
+                 def zedLess (a b: Zed): Bool := a < b\n",
+            ),
+        ],
+    );
+    let warm = assert_replay_changes_nothing(&dir);
+    assert!(warm.contains("\naccepted true\n"), "{warm}");
+    assert!(warm.contains("Spot.%compare.time"), "{warm}");
+    assert!(
+        !warm.contains("Zed.%compare.time"),
+        "the time of a comparison nothing names was made: {warm}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A method's cost at another namespace's type, named in a namespace
+/// elaborated after that one is replayed: the time functions it needs are
+/// made there, and it agrees with a lemma the replayed namespace proved
+/// about the same cost (SW-5820).
+#[test]
+fn a_method_cost_at_a_replayed_namespaces_type_is_the_same_cost() {
+    let dir = temp_project(
+        "method-cost-across",
+        &[
+            (
+                "src/A.sw",
+                "namespace A\n\nimport Std (Int, Nat, Ord)\n\ntype Spot = { x: Int, y: Int }\n\n\
+                 theorem spotCostCounts ∀ (a b: Spot): 2 ≤ Ord.compare.cost a b := arithmetic\n",
+            ),
+            (
+                "src/B.sw",
+                "namespace B\n\nimport Std (Int, Nat, Ord, Set)\nimport A (Spot, spotCostCounts)\n\n\
+                 def has (set: Set Spot) (at: Spot): Bool := at ∈ set\n\n\
+                 theorem hasTime ∀ (set: Set Spot) (at: Spot):\n    \
+                 has.time set at = Set.contains.time set at Ord.compare.cost + 1 :=\n  byComputing\n\n\
+                 theorem again ∀ (a b: Spot): 1 ≤ Ord.compare.cost a b := arithmetic [spotCostCounts a b]\n",
+            ),
+        ],
+    );
+    let warm = assert_replay_changes_nothing(&dir);
+    assert!(warm.contains("\naccepted true\n"), "{warm}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A namespace's instance and extension of an older namespace's type, and
 /// its names, come back from its entry usable: a namespace elaborated after
 /// its replay uses them as after a fresh check (§4.8.6 item 2).

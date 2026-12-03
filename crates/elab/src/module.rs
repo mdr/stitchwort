@@ -2848,7 +2848,16 @@ impl Elaborator {
             decl @ Decl::Data { .. } => self.data(decl),
             decl @ Decl::Ability { .. } => self.ability(decl),
             Decl::Test { name, expr, span } => {
-                let result = self.test(name, expr, *span);
+                self.caches.cost_wanted.borrow_mut().clear();
+                let mut result = self.test(name, expr, *span);
+                // A `M.cost` in it that needs time functions not made yet:
+                // nothing of the test is kept, so they are made and it is
+                // checked once more (`time.rs`, `make_wanted_cost_times`).
+                while matches!(&result, Err(d) if !crate::undo::fatal(d))
+                    && self.make_wanted_cost_times()
+                {
+                    result = self.test(name, expr, *span);
+                }
                 if result.is_ok() {
                     let mut lints = self.lints(&[expr]);
                     if self.lints_on() {

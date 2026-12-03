@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-UNKNOWN-FIELD] Error: `Function` has no field or function `cost`
+   ╭─[ reject/method-cost-not-a-method.sw:5:39 ]
+   │
+ 5 │ theorem addCost ∀ (a b: Nat): Nat.add.cost a b = 1 := byComputing
+   │                                       ──┬─  
+   │                                         ╰─── looked in `Function`
+   │ 
+   │ Note: `M.cost` is what an interface's method `M` costs at an instance (`Ord.compare.cost`), and `Nat.add` isn't a method: the calls it makes are `Nat.add.time`
+───╯

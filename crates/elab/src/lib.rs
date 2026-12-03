@@ -137,6 +137,7 @@ pub use std_dir::{
     CORE_ORDER, STD_DIR_VAR, StdOrigin, StdText, load_std_text, set_build_tree, std_origin,
     std_text, use_std_bundle, use_std_dir,
 };
+mod method_cost;
 mod tailrec;
 mod time;
 mod type_arguments;
@@ -4198,8 +4199,18 @@ impl Elaborator {
             self.clear_metas();
             self.attempt.branch_errors.take();
             self.attempt.take_rigid_divergence();
+            self.caches.cost_wanted.borrow_mut().clear();
             let mut checked =
                 self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
+            // A body that failed at a `M.cost` whose time functions aren't
+            // made yet is checked again once they are (`time.rs`,
+            // `make_wanted_cost_times`), as below for a total row.
+            while matches!(&checked, Err(d) if !undo::fatal(d)) && self.make_wanted_cost_times() {
+                self.clear_metas();
+                self.attempt.branch_errors.take();
+                self.attempt.take_rigid_divergence();
+                checked = self.in_body_of(*id, &ids, |e| e.lifted_body(*id, def_name, equations));
+            }
             // A body that moves a computation in its bare row `{e}` into a
             // handler's row needs `e` total: checked again with it
             // (docs/proposals/partial-stage-3.md §2.2, D1215). So is one
@@ -4421,7 +4432,18 @@ impl Elaborator {
         let key = self.check_new_name(def_name)?;
         self.clear_metas();
         self.unit.module.phase = Phase::Signature;
-        let (ty, notes) = self.signature_type(ty, *instance, *span, &key)?;
+        self.caches.cost_wanted.borrow_mut().clear();
+        let warnings = self.unit.warnings.len();
+        let mut typed = self.signature_type(ty, *instance, *span, &key);
+        // A `M.cost` in it that needs time functions not made yet: nothing
+        // is declared so far, so they are made and the type read again
+        // (`time.rs`, `make_wanted_cost_times`).
+        while matches!(&typed, Err(d) if !undo::fatal(d)) && self.make_wanted_cost_times() {
+            self.unit.warnings.truncate(warnings);
+            self.clear_metas();
+            typed = self.signature_type(ty, *instance, *span, &key);
+        }
+        let (ty, notes) = typed?;
         self.check_redundant(&ty, def_name.span)?;
         let id = kernel::declare_def(
             &mut self.kernel,

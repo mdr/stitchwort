@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-CANNOT-INFER] Error: can't tell which instance `Ord.compare.cost` is the cost for
+   ╭─[ reject/method-cost-unknown-instance.sw:5:19 ]
+   │
+ 5 │ def same: Bool := Ord.compare.cost == Ord.compare.cost
+   │                   ────────┬───────  
+   │                           ╰───────── nothing here says which type's instance is meant
+   │ 
+   │ Note: give it arguments, or say its type with an annotation: `Ord.compare`'s type at the instance meant, with `Nat` for the result
+───╯

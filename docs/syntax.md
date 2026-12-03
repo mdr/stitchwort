@@ -1941,6 +1941,47 @@ theorem appendTimeIs ∀ (xs ys: List a): List.append.time xs ys = xs.length + 1
   and a definition that sorts `Nat`s, or a type with a derived `Ord`, has no
   cost parameter for it. `List.sumBy.time xs f fTime addTime` is the same
   with `Add`.
+- **`M.cost`: a method's cost at an instance** (SW-5820, D3938). For an
+  interface's method `M`, `M.cost` is what one call of the instance's
+  method costs, without the 1 for the call of `M` itself: the cost a
+  caller passes at a known instance, as above. So `Ord.compare.cost` is
+  the comparison cost to give `Set.contains.time`, `Set.fromList.time` and
+  the like, whatever the key type. Its type is the method's with `Nat` for
+  the result (`k → k → Nat`), and the instance is found as for a call of
+  `M`: from its arguments (`Ord.compare.cost a b` with `a b: Spot`) or from
+  the type expected (`Set.contains.time set at Ord.compare.cost`, `def
+  spotCost: Spot → Spot → Nat := Ord.compare.cost`). It stands for the
+  very term the derivation passes, so no definition has to agree with it
+  by computing: for `Int` it is `Int.compare.time`; for a record with a
+  derived order, the generated comparison's time (which has no name of its
+  own in source), with a type parameter's cost filled in from its
+  instance; for a pair or a list, `Pair.compareWith.time` or
+  `List.compareLex.time` with the parts' comparisons and costs; for an
+  instance declared by hand with `Ord.fromCompare`, its comparison's time
+  (`Hand.cmp.time`). Any interface's method has one (`Add.add.cost` at
+  `Nat` is 1, `Show.toText.cost` at `Nat` is `Nat.toText.time`). Goals
+  show the term it stands for. It is `E-NO-TIME`, with the reason, where
+  the cost isn't known or can't be stated: where the instance is a
+  parameter (`[auto ord: Ord k]`), or is built from one (`List k`): take
+  `compareTime` as a parameter there, as std's lemmas do. For an instance
+  built by `Ord.byKey` from a lambda (`Mod n`'s is one), the derivation's
+  term isn't one the kernel can check as it stands, so `M.cost` is that
+  term computed out, which shows in goals as the comparison's steps (a
+  definition that looks such a key up has no `.time` yet, so there is
+  nothing for it to agree with); a cost that doesn't check even so is
+  `E-NO-TIME`. Where nothing says which type is meant it
+  is `E-CANNOT-INFER`, as it always is for a method that takes no
+  arguments (`Add.zero.cost`); a type with no instance is
+  `E-INSTANCE-NONE`; and `f.cost` for a function that isn't a method is
+  `E-UNKNOWN-FIELD`, with a note pointing at `f.time`. The time functions
+  the cost needs are made as `f.time`'s are, on demand, in the namespace
+  that names it. Nothing new is hashed: a statement that uses it has the
+  hash of the term it stands for, and changes when the comparison does
+  (`examples/accept/method-cost.sw`, `examples/reject/method-cost-*.sw`).
+  In the body of a `decreasing` or `{Partial}` definition, a `M.cost`
+  whose time functions nothing earlier made is `E-NO-TIME` ("isn't made
+  yet"); name it in the statement, or in a theorem or a plain definition
+  first.
 - **A partly applied function** (`Nat.add n`, a definition given fewer
   arguments than it has parameters) builds a closure and calls nothing: it
   costs its arguments, once, where it is built (SW-5726). So an instance
@@ -2066,10 +2107,12 @@ theorem Map.toListTimeBound ∀ (m: Map k v [ord := o]) (r: Map.Raw k v [ord := 
   are listed in docs/proposals/map-set-times.md §5.
 - **A bound on a comparison** is what those lemmas take (`cheap: ∀ (kk: k)
   => compareTime key kk ≤ bound`). For `Nat` keys the cost is
-  `Nat.compare.time` (`Nat.compareTimeAtMost`, at most 3). For a record
-  with a derived order the cost is the generated comparison's, which
-  source can't name; write a definition with the same body and pass that,
-  since the two agree by computing:
+  `Nat.compare.time` (`Nat.compareTimeAtMost`, at most 3). For any key
+  type, `Ord.compare.cost` names it ([Time functions](#time-functions),
+  "`M.cost`"). For a record with a derived order the cost is the generated
+  comparison's, which has no name of its own; before `Ord.compare.cost`
+  the way to state it was a definition with the same body, which agrees
+  with it by computing:
 
   ```
   type Spot = { x: Int, y: Int }
