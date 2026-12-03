@@ -39,4 +39,4 @@ def Color.backFromRed (color: Color): Nat := (Color.count - color.index) % Color
 
 def furthestFirst (program: Program): Program := program.sortOn .backFromRed
 
-def solvePart2: Program → Nat := solvePart1 ∘ furthestFirst
+def solvePart2: (program: Program) → Nat := solvePart1 ∘ furthestFirst

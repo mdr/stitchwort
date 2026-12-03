@@ -260,7 +260,18 @@ fn bounded(
                 body: Box::new(body),
                 span: *span,
             });
-        let bound = check(cx, &sized, &nat_value)?;
+        let bound = check(cx, &sized, &nat_value).map_err(|d| {
+            // An arrow type's parameter (`Nat → Nat`) is `_`.
+            if d.code == "E-UNKNOWN-NAME" && params.iter().any(|p| p.name == "_") {
+                d.with_note(
+                    "the function bounded has a parameter with no name for a size to \
+                     mention: name it in the definition's type, `def f: (xs: List a) → Nat \
+                     := …`",
+                )
+            } else {
+                d
+            }
+        })?;
         Ok((call, bound))
     })();
     cx.reset(mark);
