@@ -1,5 +1,5 @@
 {
-  "next": 5761,
+  "next": 5764,
   "tickets": [
     {
       "id": 47,
@@ -39791,7 +39791,7 @@
       "where": "SW-5745",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.\n\nFable note, 5 min (est. 25). D3936 (e.match + pipe-into-match is a real match) and D3937 (.match | as a lambda too) on the page. Stages: 1 Opus 45, 2 Sonnet 25, 3 Sonnet 20, 4 DeepSeek 20; tier 3 priority. Findings SW-5756 SW-5757. Model result: Fable, worked, 5 min (est. 25).",
+      "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.\n\nFable note, 5 min (est. 25). D3936 (e.match + pipe-into-match is a real match) and D3937 (.match | as a lambda too) on the page. Stages: 1 Opus 45, 2 Sonnet 25, 3 Sonnet 20, 4 DeepSeek 20; tier 3 priority. Findings SW-5756 SW-5757. Model result: Fable, worked, 5 min (est. 25).\n\nD3936 (Matt, 12:19): accept rec. Stages SW-5761 SW-5762 SW-5763.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
@@ -39989,6 +39989,45 @@
       "labels": [],
       "epic": "audit-fuzzing",
       "body": "From SW-5715 re-review (docs/reviews/SW-5715-rereview.md). Sonnet/Fable, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5761,
+      "title": "Method match stage 1: e.match | … (.match some, .matches) as match e with; e |> match | … lowers to the match itself; errors, examples, re-record the 19 piped sites' hashes, Rust formatter rule, docs/syntax.md",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5745 (docs/proposals/method-match.md); D3936 accepted by Matt 3 Dec 12:19. Opus/Fable, 45 min. Tier 3 priority.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5762,
+      "title": "Method match stage 2: tools/fmt must-refuse cases for the new spellings; guide and feature-tour page",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5745 (docs/proposals/method-match.md); D3936 accepted by Matt 3 Dec 12:19. Sonnet, 25 min, after stage 1.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5763,
+      "title": "Method match stage 3: .match | … as a section lambda, and its argument-position error (per D3937)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From SW-5745 (docs/proposals/method-match.md); D3936 accepted by Matt 3 Dec 12:19. Sonnet, 20 min; waits for D3937.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
