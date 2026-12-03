@@ -38456,14 +38456,14 @@
     {
       "id": 5649,
       "title": "L-UNUSED-ABILITY misses abilities performed on the left of a |> pipe",
-      "status": "doing",
+      "status": "review",
       "agent": "DeepSeek",
       "where": "scratch-sw-5649",
       "labels": [
         "kind:bug"
       ],
       "epic": "diagnostics",
-      "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.",
+      "body": "From the AoC session for Matt (3 Dec). In 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw):\n  def parseForest (input: Text): {Fail} Forest :=\n    let trees := parseGrid input spot |> .positionsWhere (== Tree)\n    ...\nparseGrid is {Fail}. stitchwort lint says L-UNUSED-ABILITY 'Fail is declared but never performed' and offers to drop it; doing so gives E-ABILITY. Splitting the pipe into two lets silences it. Lint: crates/elab/src/lint_unused_ability.rs. Tell the AoC session when it lands.\n\nFixed in a34385fe1. Root cause: `x |> .f a` lowers to `App(Field(x, f), a)` (the pipe fills the section's receiver in), so the pipe's value is the Field's receiver, not one of the call's written arguments. `body_effects` pushed only the written arguments and never followed a Field's receiver, so the call in the receiver (the pipe's left side) was invisible and its abilities looked unused. The same gap hit a plain dot call on a call's result, `(f x).g a`.\n\nThe fix walks a Field head's receiver in both the App/Pipe branch and the bare Field branch (`call_receiver`). `x |> f` (a Var head) already worked. Method chains now follow receivers recursively.\n\nRegression in examples/accept/lint-unused-ability.sw: `parseGrid t |> .positionsWhere (== 1)` and `(parseGrid t).positionsWhere (== 1)`, with `parseGrid` `{Fail}`. Without the fix they add two false hints (8 total); with it 6, and the snapshot is unchanged.\n\nTests: `EXAMPLES=lint-unused-ability ... nextest -E 'package(stitchwort-cli) & test(accepted_examples_check)'` PASS; `test(an_unused_ability_is_dropped_from_the_row)` PASS. `cargo clippy -p stitchwort-elab --lib` clean.\n\nNoticed but not fixed: a lambda's body is still not walked (by design; the callback's row usually makes it unknown). A receiver that is a `handle` or local definition sets `unknown`, which is conservative and fine.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
