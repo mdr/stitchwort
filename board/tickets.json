@@ -40257,12 +40257,12 @@
     {
       "id": 5780,
       "title": "arithmetic: E-ARITHMETIC-INTERNAL 'made a proof that doesn't check' after the L-MEMBERSHIP fix turned a Bool thunk into a proposition",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5780",
       "labels": [],
       "epic": "diagnostics",
-      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.",
+      "body": "From the AoC 2018 session, 3 Dec, writing day 3's time bounds (aoc/src/Aoc/Year2026/Day03/Proofs/Cost.sw). Compiler bug in arithmetic's proof construction; reproduce from the L-MEMBERSHIP case (False as False = True). Opus/Fable, 40 min.\n\n13:10 3 Dec: Fable build lane, est. 40 min (hit while writing day 3's bounds).",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
