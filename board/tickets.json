@@ -40626,12 +40626,12 @@
     {
       "id": 5807,
       "title": "Stage 5b.1: split-order replay test (a day's library list loaded alone, then the rest; f.time held by a file not in the list); fix the bundle build if it fails",
-      "status": "backlog",
-      "agent": "",
-      "where": "",
+      "status": "doing",
+      "agent": "Fable",
+      "where": "SW-5807",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 30 min. Safe first.",
+      "body": "From SW-5693 (docs/reviews/SW-5693-std-cache-split-sizing.md): a day needs 34-50% of std's check results; split saves 46-61% of std.cache.gz; est. first visit live at 10 Mbit/s 12.5-13.5 s (target 15). Opus/Fable, 30 min. Safe first.\n\n14:01 3 Dec: Fable build lane, est. 30 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
