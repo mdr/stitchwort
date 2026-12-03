@@ -42,6 +42,12 @@ def coordsCompareCost (coords other: Coords f): Nat :=
     + Std.Ordering.andThen.time (coords.x.compare other.x) (coords.y.compare other.y)
     + 2
 
+--| `coordsCompareCost` is the cost of the derived comparison itself, in
+--| every frame: what `Ord.compare.cost` names.
+theorem coordsCompareCostIs ∀ (coords other: Coords f):
+    Ord.compare.cost coords other = coordsCompareCost coords other :=
+  byComputing
+
 theorem coordsCompareCostAtMost ∀ (coords other: Coords f): coordsCompareCost coords other ≤ 11 :=
   arithmetic [
     Int.compareTimeAtMost coords.x other.x,

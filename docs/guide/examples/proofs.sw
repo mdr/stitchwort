@@ -538,3 +538,18 @@ theorem distinctNatBound: Cost.O ((xs: List Nat) => xs.length * Nat.log2 xs.leng
       distinct.time xs Nat.compare.time) :=
   distinctBound 3 Nat.compare.time Nat.compareTimeAtMost
 -- end time-bound-auto
+
+-- begin method-cost
+type Spot = { x: Int, y: Int }
+
+theorem Spot.compareCostAtMost ∀ (a b: Spot): Ord.compare.cost a b ≤ 11 :=
+  arithmetic [
+    Int.compareTimeAtMost a.x b.x,
+    Int.compareTimeAtMost a.y b.y,
+    Std.Ordering.andThenTimeIs (a.x.compare b.x) (a.y.compare b.y)
+  ]
+
+theorem Spot.lookupAtMost ∀ (spots: Set Spot) (at: Spot):
+    Set.contains.time spots at Ord.compare.cost ≤ (3 * Nat.log2 (spots.size + 1) + 3) * 13 + 7 :=
+  Set.containsTimeAtMost spots at _ 11 (other => Spot.compareCostAtMost at other)
+-- end method-cost

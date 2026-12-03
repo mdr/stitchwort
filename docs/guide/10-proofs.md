@@ -919,6 +919,26 @@ theorem distinctNatBound: Cost.O ((xs: List Nat) => xs.length * Nat.log2 xs.leng
 
 `distinctBound` reads: for any key type with an order whose comparison costs at most `c`, counting the distinct items of `n` is O(n log n). The statement takes the comparison's cost and the fact that it is at most `c`, so the proof starts `compareTime cheap =>`. It is built from std's bound on `Set.fromList`, stated the same way, plus a constant. `distinctNatBound` uses it at one key type, with `Nat`'s own comparison and the lemma that it costs at most 3. The same works for a function argument, `List.map.time ∈ O (n) where n := xs.length, f costs ≤ k`. A bound that leaves the cost out is claimed for a comparison of any cost, which can't be proved; the checker warns (`W-COST-UNBOUNDED`). Hover on `distinct` shows `time O(n * n.log2), n = xs.length, when compare costs ≤ c, proved`. The details are in [the syntax reference](../syntax.md#time-functions).
 
+At a key type of your own, the comparison's cost has a name too: `Ord.compare.cost`, what one `compare` costs at that type's instance, whether the order is derived, declared by hand or std's. A record with a derived order compares its fields in turn, so its cost is bounded from the fields' bounds, and std's lemma about a set lookup takes it from there:
+
+<!-- snippet: proofs.sw#method-cost -->
+```stitchwort
+type Spot = { x: Int, y: Int }
+
+theorem Spot.compareCostAtMost ∀ (a b: Spot): Ord.compare.cost a b ≤ 11 :=
+  arithmetic [
+    Int.compareTimeAtMost a.x b.x,
+    Int.compareTimeAtMost a.y b.y,
+    Std.Ordering.andThenTimeIs (a.x.compare b.x) (a.y.compare b.y)
+  ]
+
+theorem Spot.lookupAtMost ∀ (spots: Set Spot) (at: Spot):
+    Set.contains.time spots at Ord.compare.cost ≤ (3 * Nat.log2 (spots.size + 1) + 3) * 13 + 7 :=
+  Set.containsTimeAtMost spots at _ 11 (other => Spot.compareCostAtMost at other)
+```
+
+`Ord.compare.cost` is the very cost a definition's time function passes where it looks a `Spot` up, so `Spot.lookupAtMost` applies to it as it stands. If `Spot` gains a field, the first lemma is the one that fails, and its goal shows the new field's comparison. The same spelling works for any interface's method (`M.cost`), at any instance that is known; inside `∀ [auto ord: Ord k]` the cost is a parameter instead, as in `distinctTime` above.
+
 ## Tests and propositions
 
 A program asks yes-or-no questions with a `Bool`: `booking.seats <= capacity`, `xs.all p`, `a == b`. A proof says the same things as statements: `booking.seats ≤ capacity`, `∀ x ∈ xs, p x`, `a = b`. This section is about moving between the two. Here is a record with a test on it:

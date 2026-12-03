@@ -400,6 +400,18 @@ fn dotted(e: &Expr) -> Option<(String, stitchwort_syntax::Span)> {
 /// [`infer_dot`], with a stop at an unknown left to the caller.
 fn dot_or_block(cx: &mut Ctx, recv: &Expr, field: &AstName, args: &[Arg]) -> Result<Dotted> {
     no_time(cx, recv, field)?;
+    if field.text == crate::time::COST_SUFFIX
+        && let Some((written, span)) = dotted(recv)
+    {
+        let name = AstName {
+            text: format!("{written}.{}", field.text),
+            span: span.to(field.span),
+        };
+        if let Some(cost) = crate::method_cost::infer(cx, &name) {
+            let (term, ty) = crate::check::apply_args(cx, cost?, args)?;
+            return Ok(Dotted::Done(term, ty));
+        }
+    }
     if let Some((key, id)) = helper_keyed(cx, recv, field) {
         if let Some(owner) = cx.e.proof_private_elsewhere(&key) {
             let span = dotted(recv).map_or(field.span, |(_, span)| span.to(field.span));
@@ -1668,6 +1680,13 @@ fn apply_first(cx: &Ctx, recv: &Expr, field: &AstName, ty: Ty) -> Result<Option<
         Expr::Var(n) if written(n) => (format!("`{}`", n.text), n.text.to_string()),
         _ => ("it".to_string(), "…".to_string()),
     };
+    if field.text == crate::time::COST_SUFFIX && helper_owner(cx, recv).is_some() {
+        return Ok(Some(format!(
+            "`M.cost` is what an interface's method `M` costs at an instance \
+             (`Ord.compare.cost`), and {whole} isn't a method: the calls it makes are \
+             `{call}.time`"
+        )));
+    }
     let what = if crate::cases::is_proposition(cx, &value)? {
         format!("{whole} is a proof for every `{argument}`")
     } else {

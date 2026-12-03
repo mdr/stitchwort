@@ -1,0 +1,13 @@
+---
+source: crates/cli/tests/running/examples.rs
+expression: output
+---
+[E-NO-TIME] Error: `Ord.compare.cost` has no cost here
+   ╭─[ reject/method-cost-parameter-instance.sw:6:45 ]
+   │
+ 6 │ theorem cheap ∀ [auto ord: Ord k] (a b: k): Ord.compare.cost a b ≤ 3 := arithmetic
+   │                                             ────────┬───────  
+   │                                                     ╰───────── why: the instance here is a parameter, so what its method costs isn't known
+   │ 
+   │ Note: `M.cost` is what one call of the method `M` costs at a known instance (a type's derived or declared one). Where the instance is a parameter (`[auto ord: Ord k]`), its cost isn't known: take the cost as a parameter instead, `(compareTime: k → k → Nat)`, as std's lemmas do (docs/syntax.md, "Time functions")
+───╯

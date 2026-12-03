@@ -50,6 +50,8 @@
 //! body's cost, or another dictionary's method's. A caller passes the
 //! same for a callee's method cost parameters. A dictionary that is
 //! neither (a superclass taken from a parameter, one from data) is refused.
+//! Source names a known instance's cost as `M.cost`, `Ord.compare.cost`
+//! (`method_cost.rs`, [`Elaborator::instance_method_cost`]).
 //!
 //! **Partly applied functions** (SW-5726). `g a` with fewer arguments than
 //! `g` has parameters builds a closure and calls nothing, so it costs what
@@ -171,6 +173,10 @@ pub(crate) const SUFFIX: &str = "time";
 /// abilities can only fail ([`Member::failing`]).
 pub(crate) const FAIL_SUFFIX: &str = "failTime";
 
+/// The suffix of an interface method's cost at an instance,
+/// `Ord.compare.cost` ([`Elaborator::instance_method_cost`]).
+pub(crate) const COST_SUFFIX: &str = "cost";
+
 /// Why a time function can't be made, for `E-NO-TIME`.
 type Why = String;
 
@@ -262,6 +268,7 @@ impl Elaborator {
     /// the error where it is named ([`no_time`]).
     pub(crate) fn ensure_named_times(&mut self, members: &[(usize, &Decl, &[Decl])]) {
         let mut owners = Vec::new();
+        let mut methods = Vec::new();
         for (_, decl, equations) in members {
             for (r, _) in crate::module::decl_refs(decl, equations) {
                 // `f.time` as one name, or as a field of `f`.
@@ -272,6 +279,9 @@ impl Elaborator {
                     {
                         format!("{}.{field}", owner.text)
                     }
+                    crate::module::Ref::Dot(owner, field, None) if field == COST_SUFFIX => {
+                        format!("{}.{field}", owner.text)
+                    }
                     _ => continue,
                 };
                 if let Some(key) = self.named_time_owner(&written)
@@ -279,7 +289,15 @@ impl Elaborator {
                 {
                     owners.push(key);
                 }
+                if let Some(method) = self.named_method_cost(&written)
+                    && !methods.contains(&method)
+                {
+                    methods.push(method);
+                }
             }
+        }
+        for (iface, field) in methods {
+            self.ensure_instance_times(iface, field);
         }
         for (id, failing) in owners {
             if (self.caches.time_skips.borrow()).contains_key(&(id, failing)) {
@@ -338,6 +356,136 @@ impl Elaborator {
         if self.kernel.def(owner).state() == stitchwort_core::globals::State::Final {
             let _ = self.time_of(owner, failing, &mut Vec::new());
         }
+    }
+
+    /// The interface method `written` names the cost of, with its field:
+    /// `Ord.compare` for `Ord.compare.cost`, unless that is a definition's
+    /// own name.
+    pub(crate) fn named_method_cost(&self, written: &str) -> Option<(DataId, usize)> {
+        let owner = written.strip_suffix(COST_SUFFIX)?.strip_suffix('.')?;
+        if matches!(
+            self.resolve(written),
+            crate::scope::Resolved::Found { rest, .. } if rest.is_empty()
+        ) {
+            return None;
+        }
+        let crate::scope::Resolved::Found {
+            global: Global::Def(id),
+            rest,
+            ..
+        } = self.resolve(owner)
+        else {
+            return None;
+        };
+        let (iface, field, method) = self.interface_member(id)?;
+        (rest.is_empty() && method).then_some((iface, field))
+    }
+
+    /// Makes the time functions that `M.cost` may need, for the method
+    /// `field` of `iface`: those of the definitions that field is built
+    /// from in each instance, and in the instances of the interfaces whose
+    /// methods those fields call. Which instance a `M.cost` means is known
+    /// only while its declaration is checked, when no definition can be
+    /// added, so every instance's are made; one that can't be made is the
+    /// error where the cost is named, if that instance is the one meant.
+    fn ensure_instance_times(&mut self, iface: DataId, field: usize) {
+        let mut todo = vec![(iface, field)];
+        let mut done = Vec::new();
+        while let Some(at) = todo.pop() {
+            if done.contains(&at) {
+                continue;
+            }
+            done.push(at);
+            let instances: Vec<DefId> = (self.tables.instances.iter())
+                .filter(|((i, _), info)| *i == at.0 && info.valid)
+                .map(|(_, info)| info.def)
+                .collect();
+            let mut reached = Vec::new();
+            for instance in instances {
+                // Its parameters stay variables: only the names in the
+                // field are read.
+                let Some(body) = self.kernel.def(instance).computing_body() else {
+                    continue;
+                };
+                let body = body.peel_lams(body.count_lams()).clone();
+                let Some(fields) = self.known_dictionary(&body) else {
+                    continue;
+                };
+                if let Some(value) = fields.get(at.1) {
+                    let mut seen = stitchwort_core::collections::HashSet::default();
+                    crate::cache::codec::defs_in(value, &mut seen, &mut |id| {
+                        if !reached.contains(&id) {
+                            reached.push(id);
+                        }
+                    });
+                }
+            }
+            for id in reached {
+                match self.interface_member(id) {
+                    Some((i, f, _)) => todo.push((i, f)),
+                    None if self.charged_by_time(id)
+                        && self.scope.get(&self.time_key(id, false)).is_none()
+                        && !(self.caches.time_skips.borrow()).contains_key(&(id, false)) =>
+                    {
+                        if let Err(why) = self.time_of(id, false, &mut Vec::new()) {
+                            (self.caches.time_skips.borrow_mut()).insert((id, false), why);
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+    }
+
+    /// The type of `M.cost` for field `field` of the dictionary `dict` of
+    /// `iface arg` (terms in one context): the method's, with `Nat` for
+    /// its result.
+    pub(crate) fn method_cost_type(
+        &self,
+        iface: DataId,
+        field: usize,
+        arg: &Term,
+        dict: &Term,
+    ) -> std::result::Result<Term, Why> {
+        let (ty, arrows) = self.method_type(iface, field, arg, dict)?;
+        Ok(with_codomain_after(&ty, arrows, &self.nat()?))
+    }
+
+    /// What one call of field `field` costs at the known instance `dict`
+    /// of `iface` (a term with no unknowns, in any context), without the
+    /// call of the method itself: the cost function a time derivation
+    /// passes for that method ([`Walk::method_cost`]), a function of the
+    /// method's arguments. Refused for a dictionary that is a variable or
+    /// isn't known, and where a time function it needs isn't made.
+    pub(crate) fn instance_method_cost(
+        &self,
+        iface: DataId,
+        field: usize,
+        dict: &Term,
+    ) -> std::result::Result<Term, Why> {
+        // No parameters, so every variable of `dict` is the context's.
+        let member = Member {
+            id: DefId(usize::MAX),
+            time: None,
+            params: Vec::new(),
+            eta: Vec::new(),
+            functions: Vec::new(),
+            methods: Vec::new(),
+            counted: false,
+            wrapper: false,
+            failing: false,
+            declared: None,
+            lift: None,
+        };
+        let walk = Walk {
+            e: self,
+            m: &member,
+            group: &[],
+            n: 0,
+            c: 0,
+            discovery: None,
+        };
+        walk.method_cost(iface, field, dict, 0)
     }
 
     /// The key a definition's time function is in scope under.

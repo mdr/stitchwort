@@ -137,6 +137,7 @@ pub use std_dir::{
     CORE_ORDER, STD_DIR_VAR, StdOrigin, StdText, load_std_text, set_build_tree, std_origin,
     std_text, use_std_bundle, use_std_dir,
 };
+mod method_cost;
 mod tailrec;
 mod time;
 mod type_arguments;

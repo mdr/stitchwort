@@ -4777,11 +4777,13 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                 out.push(Ref::Dot(field, text, receiver));
                 // `f.eq2`, read as a field of `f`: the equations of `f`, which
                 // the library and the core make on demand (`equations.rs`).
-                // `f.time` too, which is made on demand (`time.rs`).
+                // `f.time` too, which is made on demand (`time.rs`), and the
+                // time functions a method's `M.cost` needs.
                 if let Expr::Var(owner) = &**e
                     && (field.text == "induct"
                         || field.text == crate::time::SUFFIX
                         || field.text == crate::time::FAIL_SUFFIX
+                        || field.text == crate::time::COST_SUFFIX
                         || crate::equations::is_equation_name(&format!("f.{}", field.text)))
                 {
                     out.push(Ref::Dot(owner, field.text.clone(), None));
