@@ -1,5 +1,5 @@
 {
-  "next": 5653,
+  "next": 5654,
   "tickets": [
     {
       "id": 47,
@@ -38507,6 +38507,19 @@
       "labels": [],
       "epic": "test-infra",
       "body": "Found by SW-5647: replay takes 0.54 s but the navigation index takes ~3 s, so the new worker sits within ~2% of the test's half-time threshold, on main too. Make the index cheaper or lazier; changing the test is Matt's call.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5653,
+      "title": "Comprehension generators accept a NonEmptyList, iterating its items as if .toList were written",
+      "status": "doing",
+      "agent": "Opus",
+      "where": "SW-5653",
+      "labels": [],
+      "epic": "syntax-language",
+      "body": "From the AoC session for Matt (3 Dec). 2026 day 3 (aoc/src/Aoc/Year2026/Day03/Day03.sw) has [for (y, row) in forest.treesIndexedByRow.toList, if y >= tree.y, other in row.toList, if other.x > tree.x => other], where row: NonEmptyList Location (from groupBy). Writing 'other in row' gives E-TYPE-MISMATCH (expected List _a): generators lower to List.filterMap/flatMap in crates/syntax/src/lower/comprehension.rs, before types are known. Wanted: a NonEmptyList generator iterates its items; the result is still a List. Tell the AoC session when it lands.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
