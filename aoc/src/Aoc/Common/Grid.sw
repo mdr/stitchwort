@@ -48,14 +48,6 @@ def Position.step (position: Position): Direction → Option Position
       | Zero => None
       | Succ before => Some { position | column = before }
 
---| The position `distance` rows further down. Unlike up, there's no edge
---| to fall off, so it's always a position.
-def Position.below (position: Position) (distance: Nat): Position := { position | row = position.row + distance }
-
---| The position `distance` columns further right. Unlike left, there's no
---| edge to fall off, so it's always a position.
-def Position.across (position: Position) (distance: Nat): Position := { position | column = position.column + distance }
-
 --| The positions one step up, right, down and left: two to four of them.
 def Position.neighbours (position: Position): List Position := directions.filterMap position.step
 

@@ -221,5 +221,8 @@ def Coords.toPoint (coords: Coords YDown): Option Point :=
 --| rows, `y` down as rows are.
 def Offset.toCoords (offset: Offset): Coords YDown := { x = offset.columns, y = offset.rows }
 
+--| A grid position as `Coords YDown`: `x` the column and `y` the row.
+def Position.toCoords (position: Position): Coords YDown := { x = position.column.toInt, y = position.row.toInt }
+
 --| The grid offset of `YDown` coordinates: `x` columns, `y` rows.
 def Coords.toOffset (coords: Coords YDown): Offset := { rows = coords.y, columns = coords.x }
