@@ -16,27 +16,21 @@ def main(): {IO, Fail} () :=
 
 type Spot = | Tree | Ground
 
---| Where the trees are, and the same trees by row, left to right, to find
---| the trees right of one quickly.
+--| `rows` holds the trees again, by row, to find those right of a tree quickly.
 type Forest = { trees: Set Position, rows: Map Nat (NonEmptyList Position) }
 
 def spot(): {Parse Char} Spot := Parse.oneOf [() => (char '#'; Tree), () => (char '.'; Ground)]
 
---| The puzzle input: one row of spots per line, every row as long as the
---| first.
 def parseForest (input: Text): {Fail} Forest :=
   let trees := parseGrid input spot |> .positionsWhere (== Tree)
   { trees = trees.toSet, rows = trees.groupBy .row }
 
 def Forest.hasTree (forest: Forest) (at: Position): Bool := at ∈ forest.trees
 
---| The trees further right in a tree's row.
 def Forest.findTreesToRightOf (forest: Forest) (tree: Position): List Position := match forest.rows.get tree.row with
   | Some row => row.toList.filter (.column > tree.column)
   | None => []
 
---| Each tree further right in the row is a top right corner that sets the
---| side, so the bottom two corners are where they must be.
 def Forest.countSquaresWithTopLeft (forest: Forest) (topLeft: Position): Nat :=
   def completesSquare (topRight: Position): Bool :=
     let side := topRight.column - topLeft.column
@@ -45,6 +39,4 @@ def Forest.countSquaresWithTopLeft (forest: Forest) (topLeft: Position): Nat :=
     forest.hasTree bottomLeft && forest.hasTree bottomRight
   forest.findTreesToRightOf topLeft |> .count completesSquare
 
---| Part 1: the squares with a tree at each corner, each counted once, from
---| its top left corner.
 def solvePart1 (forest: Forest): Nat := forest.trees.toList.sumBy forest.countSquaresWithTopLeft
