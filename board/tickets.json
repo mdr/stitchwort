@@ -1,5 +1,5 @@
 {
-  "next": 5796,
+  "next": 5798,
   "tickets": [
     {
       "id": 47,
@@ -39034,7 +39034,7 @@
       "where": "SW-5689",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 45 min.\n\n13:15 3 Dec: Fable build lane, est. 50 min.\n\n13:42: lane done (524f21ccf, 27 min, est. 50): code in colour on a 10 Mbit/s first visit 3.1-3.8 → 0.5-0.7 s (measured, local Pages-like serving); live unchanged. Compiler held until first sight (cap 3 s). Pill wording 'Downloading the compiler: 2.1 of 17.2 MB · hovers and errors follow' kept as orchestrator's call. Fable review running. Findings SW-5788 SW-5789 SW-5790 SW-5791 SW-5792.",
+      "body": "From SW-5678 (docs/proposals/playground-loading.md §11). Sonnet, 45 min.\n\n13:15 3 Dec: Fable build lane, est. 50 min.\n\n13:42: lane done (524f21ccf, 27 min, est. 50): code in colour on a 10 Mbit/s first visit 3.1-3.8 → 0.5-0.7 s (measured, local Pages-like serving); live unchanged. Compiler held until first sight (cap 3 s). Pill wording 'Downloading the compiler: 2.1 of 17.2 MB · hovers and errors follow' kept as orchestrator's call. Fable review running. Findings SW-5788 SW-5789 SW-5790 SW-5791 SW-5792.\n\nFable review: merge after fix (loadProject race saves one project's file as another's edit); sent back. Findings SW-5796 SW-5797, SW-5790 extended.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40397,7 +40397,7 @@
       "where": "",
       "labels": [],
       "epic": "editor-playground",
-      "body": "From SW-5689 (Fable). Sonnet, 25 min.",
+      "body": "From SW-5689 (Fable). Sonnet, 25 min.\n\nReview adds: after a failed archive, preview is never cleared, typing is saved nowhere, and render() polls forever; before stage 1 the same failure left a working editor.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -40463,6 +40463,32 @@
       "labels": [],
       "epic": "diagnostics",
       "body": "From SW-5770 (Fable). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5796,
+      "title": "Playground: settled() never gives up on a uri with no document (a saved view tab's render() polls every 30 ms forever before the project lands); on main too",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5689 review (docs/reviews/SW-5689-review.md). Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5797,
+      "title": "Playground: typing in the early window (before the archive lands) isn't saved until it lands; a reload then loses it",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "editor-playground",
+      "body": "From SW-5689 review (docs/reviews/SW-5689-review.md). Sonnet, 25 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
