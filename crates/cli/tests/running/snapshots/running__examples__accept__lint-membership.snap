@@ -292,3 +292,13 @@ try: write ∈
     │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map or a bag, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
 ────╯
 try: write ∈
+[L-MEMBERSHIP] Hint: write `c.contains x` as `x ∈ c`
+    ╭─[ accept/lint-membership.sw:52:83 ]
+    │
+ 52 │ def typedParameter (y: Nat) (s: Set Nat): Bool := both ((t: Set Nat) => y == 0 || t.contains y) (_ => False) s
+    │                                                                                   ──────┬─────  
+    │                                                                                         ╰─────── `x ∈ c` says this shorter
+    │ 
+    │ Note: `x ∈ c` is `List.Mem x c` on a list, and `c.contains x = True` on a set, a map or a bag, where a `Bool` is expected `c.contains x`: the same term (docs/syntax.md, "Logic notation"); the quick fix "Write ∈" does it
+────╯
+try: write ∈

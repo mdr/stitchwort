@@ -46,3 +46,7 @@ def called (x: Nat) (s: Set Nat): Bool := Set.contains s x
 def shifted (x: Nat) (s: Set Nat): Bool := s.contains (x + 1)
 
 def optional (x: Nat) (s: Set Nat): Option Bool := Some (s.contains x)
+
+def both [a b: Type] (f g: b → a) (x: b): a := f x
+
+def typedParameter (y: Nat) (s: Set Nat): Bool := both ((t: Set Nat) => y == 0 || t.contains y) (_ => False) s
