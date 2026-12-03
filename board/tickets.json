@@ -1,5 +1,5 @@
 {
-  "next": 5841,
+  "next": 5844,
   "tickets": [
     {
       "id": 47,
@@ -39778,7 +39778,7 @@
       "where": "SW-5742",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.\n\n14:33 3 Dec: Fable build lane, est. 50 min.",
+      "body": "From SW-5741 (docs/proposals/readable-time-bounds.md). Waits for D3934. Opus/Fable, 60 min.\n\nD3934 (Matt, 3 Dec 12:06): accept rec: `compare costs ≤ c`. Unblocked; after SW-5728.\n\n14:33 3 Dec: Fable build lane, est. 50 min.\n\n15:19: lane done (4313afa7a, 44 min, est. 50). Statement check: Set.fromListTimeBound now hypothesis form (∀ compareTime, (∀ a b, compareTime a b ≤ c) → O …): strictly stronger, old form derived in the example. mapLinear likewise stronger. Merge after the web:pkg verifier. Findings SW-5841 SW-5842 SW-5843.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -39791,7 +39791,7 @@
       "where": "",
       "labels": [],
       "epic": "std-library",
-      "body": "From SW-5741. After stage 2. Sonnet, 45 min.",
+      "body": "From SW-5741. After stage 2. Sonnet, 45 min.\n\nSW-5742: List.sortWithTimeBound, Set.containsTimeBound, Set.insertTimeBound, Bag.fromListTimeBound still say 'exactly c'; their docs already quote a sugar form.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
@@ -41073,6 +41073,45 @@
       "labels": [],
       "epic": "editor-playground",
       "body": "From SW-5808 (Fable). Overlaps SW-5832; merge them. Sonnet, 25 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5841,
+      "title": "Cost bounds: replace the %costs typed-let encoding of 'x costs ≤ e' with a dedicated Expr variant (end state; a pass walking Expr::Let sees an unknown type name)",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "proof-automation",
+      "body": "From SW-5742 (Fable). Review point 1; orchestrator's call: merge as is, clean up after. Opus/Fable, 40 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5842,
+      "title": "codes::entry_examples_check takes 137-252 s (every code page, --no-cache); add a per-code filter like EXAMPLES=; also allow GOAL beside a W- code on a code page",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "test-infra",
+      "body": "From SW-5742 (Fable). Sonnet, 30 min.",
+      "created": "2026-12-03",
+      "updated": "2026-12-03",
+      "commits": []
+    },
+    {
+      "id": 5843,
+      "title": "Accept examples can't contain ? (open goals fail accepted_examples_check); say so in examples/README.md and the new-warning brief template",
+      "status": "backlog",
+      "agent": "",
+      "where": "",
+      "labels": [],
+      "epic": "docs-tutorials",
+      "body": "From SW-5742 (Fable). DeepSeek/Sonnet, 10 min.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
