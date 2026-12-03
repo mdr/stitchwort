@@ -39791,7 +39791,7 @@
       "where": "SW-5745",
       "labels": [],
       "epic": "syntax-language",
-      "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.\n\nFable note, 5 min (est. 25). D3936 (e.match + pipe-into-match is a real match) and D3937 (.match | as a lambda too) on the page. Stages: 1 Opus 45, 2 Sonnet 25, 3 Sonnet 20, 4 DeepSeek 20; tier 3 priority. Findings SW-5756 SW-5757. Model result: Fable, worked, 5 min (est. 25).\n\nD3936 (Matt, 12:19): accept rec. Stages SW-5761 SW-5762 SW-5763.",
+      "body": "Matt, 3 Dec: 'a sort of method syntax alternative where you can say things like: foo.match ...patterns..., and can make lambdas: |> .match ...patterns.' Fable paper lane, 25 min.\n\nFable note, 5 min (est. 25). D3936 (e.match + pipe-into-match is a real match) and D3937 (.match | as a lambda too) on the page. Stages: 1 Opus 45, 2 Sonnet 25, 3 Sonnet 20, 4 DeepSeek 20; tier 3 priority. Findings SW-5756 SW-5757. Model result: Fable, worked, 5 min (est. 25).\n\nD3936 (Matt, 12:19): accept rec. Stages SW-5761 SW-5762 SW-5763.\n\nD3937 (Matt, 12:19): accept rec.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": [
@@ -40027,7 +40027,7 @@
       "where": "",
       "labels": [],
       "epic": "syntax-language",
-      "body": "From SW-5745 (docs/proposals/method-match.md); D3936 accepted by Matt 3 Dec 12:19. Sonnet, 20 min; waits for D3937.",
+      "body": "From SW-5745 (docs/proposals/method-match.md); D3936 accepted by Matt 3 Dec 12:19. Sonnet, 20 min; waits for D3937.\n\nD3937 (Matt, 12:19): accept rec: both spellings, same term, no lint. Unblocked.",
       "created": "2026-12-03",
       "updated": "2026-12-03",
       "commits": []
