@@ -1356,6 +1356,7 @@ impl Elaborator {
         std::sync::LazyLock::force(&module::REWRITE_MARKER);
         std::sync::LazyLock::force(&module::MEMBERSHIP);
         std::sync::LazyLock::force(&module::RANGE);
+        std::sync::LazyLock::force(&module::GENERATOR);
         e
     }
 

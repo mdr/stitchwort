@@ -4246,6 +4246,17 @@ pub(crate) static RANGE: std::sync::LazyLock<[ast::Name; 2]> = std::sync::LazyLo
     })
 });
 
+/// What a comprehension's generators refer to, written nowhere: the
+/// library's `List` functions they call (`ast::generator_method`). The
+/// `toList` a `NonEmptyList` source is read through needs nothing more: it
+/// is in the file that defines the type.
+pub(crate) static GENERATOR: std::sync::LazyLock<[ast::Name; 3]> = std::sync::LazyLock::new(|| {
+    ["Std.List.map", "Std.List.filterMap", "Std.List.flatMap"].map(|text| ast::Name {
+        text: text.to_string(),
+        span: Span::NOWHERE,
+    })
+});
+
 /// A lemma of the `Int` range's lemma file, which `arithmetic` reads ranges with.
 const INT_RANGE_LEMMAS: &str = "Std.Int.memRangeBounds";
 
@@ -4737,6 +4748,14 @@ fn names_and_proofs(work: Vec<Work<'_>>) -> Vec<Ref<'_>> {
                     &mut stack,
                     fields.iter().map(|(_, e)| Work::Expr(e)).collect(),
                 );
+            }
+            Expr::Field(e, field, _) if ast::generator_method(&field.text).is_some() => {
+                let name = GENERATOR.iter().find(|n| {
+                    Some(n.text.rsplit('.').next().unwrap_or(""))
+                        == ast::generator_method(&field.text)
+                });
+                out.extend(name.map(Ref::Name));
+                stack.push(Work::Expr(e));
             }
             Expr::Field(e, field, _) => {
                 let receiver = expr_receiver(&bound, e);

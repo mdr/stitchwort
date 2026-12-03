@@ -2,7 +2,10 @@
 //! (docs/proposals/comprehensions.md §4.1): the calls of the library's
 //! `List.flatMap`, `List.map` and `List.filterMap` a person would write, by
 //! their full names, so a program's own functions of those names aren't
-//! picked up. The last generator is a `map`, or a `filterMap` when guards
+//! picked up. Each is a dot call on the source of a method only a
+//! generator can name ([`FOR_MAP`] and the others), which the elaborator
+//! takes to the `List` function, reading a `NonEmptyList` source through
+//! its `toList` first. The last generator is a `map`, or a `filterMap` when guards
 //! follow it or its pattern is marked `some`; each earlier one is a
 //! `flatMap`, and so is the last when the result is a spread, `=> ..e`
 //! (§4.7), which drops a combination as an earlier generator does, with
@@ -15,7 +18,10 @@
 //! ([`rest_at`]).
 
 use crate::Span;
-use crate::ast::{Alt, Expr, Guard, MatchKind, Name, Pattern, Scrutinee};
+use crate::ast::{
+    Alt, Expr, FOR_FILTER_MAP, FOR_FLAT_MAP, FOR_MAP, Guard, MatchKind, Name, NodeId, Pattern,
+    Scrutinee,
+};
 use crate::lexer::Tok;
 use crate::tree::{Element, Node, NodeKind};
 
@@ -142,14 +148,11 @@ impl<'f> Lower<'f> {
         } else {
             Expr::List(Vec::new(), at)
         };
-        let (function, success) = match (last, some.is_some() || guarded) {
-            (true, false) => ("Std.List.map", result),
-            (true, true) => ("Std.List.filterMap", clause_some(result, whole)),
-            (false, _) if inner.is_empty() => ("Std.List.flatMap", result),
-            (false, _) => (
-                "Std.List.flatMap",
-                self.nest(node, inner, result, spread, whole)?,
-            ),
+        let (method, success) = match (last, some.is_some() || guarded) {
+            (true, false) => (FOR_MAP, result),
+            (true, true) => (FOR_FILTER_MAP, clause_some(result, whole)),
+            (false, _) if inner.is_empty() => (FOR_FLAT_MAP, result),
+            (false, _) => (FOR_FLAT_MAP, self.nest(node, inner, result, spread, whole)?),
         };
         let function_arg = match some {
             None => bound(pattern, within(mids, success, &failure, whole), whole),
@@ -199,11 +202,12 @@ impl<'f> Lower<'f> {
                 Expr::Lam(vec![arg], Box::new(matched), whole)
             }
         };
+        let method = Name {
+            text: method.to_string(),
+            span: whole,
+        };
         Ok(Expr::App(
-            Box::new(Expr::App(
-                Box::new(library_var(function, whole)),
-                Box::new(source),
-            )),
+            Box::new(Expr::Field(Box::new(source), method, NodeId::fresh())),
             Box::new(function_arg),
         ))
     }
